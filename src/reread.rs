@@ -817,7 +817,7 @@ pub fn remove(engine: &mut Engine, gone: &[Old], project: &str) -> Result<Vec<i6
     // Older wordings of the same note go with it, others do not.
     let wording = |b: &Behind| b.source.as_deref() == Some(source::IMPORT) && !b.tidied();
     for id in ids {
-        if engine.forget_alone(&[id], wording)? > 0 {
+        if engine.undo_alone(&[id], wording)? > 0 {
             done.push(id);
         }
     }

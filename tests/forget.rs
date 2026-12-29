@@ -197,7 +197,7 @@ fn the_tool_says_it_and_the_server_removes_it_unasked() {
         );
     }
     let s = call("forget", json!({"key": "till", "older": "restore"}));
-    assert!(s.starts_with("forgot 1") && s.contains("holds again"), "{s}");
+    assert!(s.starts_with("forgot 1") && s.contains("Holds again"), "{s}");
     let s = call("list", json!({}));
     assert!(s.contains("port 7000") && !s.contains("port 7001"), "{s}");
 

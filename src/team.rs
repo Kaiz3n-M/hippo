@@ -84,7 +84,29 @@ CREATE TABLE IF NOT EXISTS team_born (
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS team_alone (memory_id INTEGER PRIMARY KEY, namespace TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS team_taken (memory_id INTEGER PRIMARY KEY);
+-- The user's own that the file has as taken back, not by them.
+-- To hold again once the shared one in front of it is undone too.
+CREATE TABLE IF NOT EXISTS team_due (memory_id INTEGER PRIMARY KEY);
+-- A teammate's that the user deleted as the history of another: only here.
+CREATE TABLE IF NOT EXISTS team_gone (memory_id INTEGER PRIMARY KEY);
+-- Undone here: what these lines had replaced and this store never had is to hold again.
+CREATE TABLE IF NOT EXISTS team_lift (namespace TEXT NOT NULL, sid TEXT NOT NULL, PRIMARY KEY (namespace, sid));
+-- What is live as a teammate's note that it stood behind went, by the lines of that.
+CREATE TABLE IF NOT EXISTS team_freed (
+    memory_id INTEGER NOT NULL, sid TEXT NOT NULL, tidied INTEGER NOT NULL, PRIMARY KEY (memory_id, sid));
+-- The user's own that a teammate deleted, behind the older one that the team has again.
+CREATE TABLE IF NOT EXISTS team_under (memory_id INTEGER PRIMARY KEY, by INTEGER NOT NULL);
+-- Lines that others replaced, and not this store: undoing a merge here leaves them so.
+CREATE TABLE IF NOT EXISTS team_others (namespace TEXT NOT NULL, sid TEXT NOT NULL, PRIMARY KEY (namespace, sid));
+CREATE TABLE IF NOT EXISTS team_kept (memory_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS team_met (memory_id INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS team_over (
+    namespace TEXT NOT NULL,
+    sid       TEXT NOT NULL,
+    by        TEXT NOT NULL,
+    PRIMARY KEY (namespace, sid)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS team_again (memory_id INTEGER PRIMARY KEY, first TEXT NOT NULL, line TEXT, made TEXT);
 ";
 
 /// Marked for sharing, not written yet.
@@ -97,7 +119,10 @@ const PRIVATE: i64 = 2;
 /// here with something else. It is not live here again, and nothing is written.
 const OVER: i64 = 3;
 /// Raised when `import` learns something new, so that every store syncs once.
-const LOGIC: i64 = 1;
+const LOGIC: i64 = 2;
+/// In `team_over`, in place of the line that replaced one: it was taken back
+/// here.
+const UNDONE: &str = "-";
 
 /// One line of the team file.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -128,6 +153,11 @@ pub struct Entry {
     /// field keeps it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paths: Vec<String>,
+    /// The line that this one brings back: a line only ends, so a value that
+    /// holds again, as what had replaced it was undone, gets a new one. A
+    /// version that does not know the field keeps it, and reads a new memory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again: Option<String>,
     /// Fields from newer versions of hippo, kept as they are.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -153,8 +183,16 @@ impl Entry {
         serde_json::to_string(self).expect("plain data")
     }
 
-    fn tombstone(id: &str) -> Self {
-        Entry { id: id.to_string(), deleted: true, ..Default::default() }
+    /// Nothing is left of it but which line of the same memory was the first.
+    fn tombstone(&self) -> Self {
+        Entry { id: self.id.clone(), deleted: true, again: self.again.clone(), ..Default::default() }
+    }
+
+    /// Line `sid` is deleted.
+    fn delete(entries: &mut BTreeMap<String, Entry>, sid: &str) {
+        if let Some(e) = entries.get_mut(sid) {
+            *e = e.tombstone();
+        }
     }
 
     fn of(sid: &str, m: &Memory) -> Self {
@@ -380,7 +418,7 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
             continue;
         }
         if e.deleted {
-            e = Entry::tombstone(&e.id);
+            e = e.tombstone();
         } else {
             e.key = e.key.as_deref().map(normalise).filter(|k| !k.is_empty());
             e.text = e.text.as_deref().map(normalise).filter(|t| !t.is_empty());
@@ -394,7 +432,7 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
             }
         }
         // Of two alike, the one with cues: they may be added later.
-        let rank = |e: &Entry| (e.stage(), !e.cues.is_empty(), e.line());
+        let rank = |e: &Entry| (e.stage(), !e.cues.is_empty(), e.again.is_some(), e.line());
         match out.get(&e.id) {
             Some(old) if rank(old) >= rank(&e) => {}
             _ => {
@@ -613,6 +651,269 @@ pub fn over(conn: &Connection, mid: i64) -> Result<bool> {
     Ok(knows(conn)? && theirs(conn, mid)? && conn.prepare_cached(q)?.exists([mid, OVER])?)
 }
 
+/// By which line `sid` was replaced, as the file had it last. None: it holds.
+fn by(conn: &Connection, ns: &str, sid: &str) -> Result<Option<String>> {
+    let q = "SELECT by FROM team_over WHERE namespace = ?1 AND sid = ?2";
+    Ok(conn.prepare_cached(q)?.query_row([ns, sid], |r| r.get(0)).optional()?)
+}
+
+/// The line of memory `old` that the team has as replaced only by what is undone now:
+/// one of `gone`, or, if `before`, something that was undone here before while
+/// one that is shared stood in between (`team_due`). Not if its writer, or
+/// somebody else, took it back or replaced it since.
+pub fn undone_by(conn: &Connection, old: i64, gone: &[i64], before: bool) -> Result<Option<String>> {
+    if !knows(conn)? {
+        return Ok(None);
+    }
+    conn.execute_batch(SCHEMA)?;
+    let sids = |id: i64| -> Result<Vec<(String, String, i64)>> {
+        let q = "SELECT namespace, sid, state FROM team_memories WHERE memory_id = ?1";
+        let mut q = conn.prepare_cached(q)?;
+        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+        Ok(q.query_map([id], row)?.collect::<rusqlite::Result<_>>()?)
+    };
+    let mine = sids(old)?;
+    if mine.iter().all(|m| m.2 == PRIVATE) {
+        return Ok(None);
+    }
+    for (ns, sid, _) in mine.iter().filter(|m| m.2 < PRIVATE) {
+        if by(conn, ns, sid)?.is_none() {
+            return Ok(None); // It holds.
+        }
+    }
+    let (mut end, mut first) =
+        (HashSet::new(), conn.prepare_cached("SELECT first FROM team_again WHERE memory_id = ?1")?);
+    for g in gone {
+        end.extend(sids(*g)?.into_iter().map(|s| s.1));
+        end.extend(first.query_map([g], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+    }
+    let due = "SELECT 1 FROM team_due WHERE memory_id = ?1";
+    let due = before && conn.prepare_cached(due)?.exists([old])?;
+    let between = "SELECT 1 FROM team_memories t JOIN memories m ON m.id = memory_id
+                   WHERE t.namespace = ?1 AND sid = ?2 AND state != ?3 AND memory_id != ?4";
+    let away = "SELECT 1 FROM team_memories t JOIN team_wrote w USING (memory_id)
+                WHERE t.namespace = ?1 AND sid = ?2 AND state != ?3 AND own = 0
+                  AND NOT EXISTS (SELECT 1 FROM memories m WHERE m.id = t.memory_id)";
+    // Through every line it had, and every line of what stood between.
+    let mut look: Vec<(String, String, String)> = mine.into_iter().map(|m| (m.0, m.1.clone(), m.1)).collect();
+    let mut seen = HashSet::new();
+    while let Some((ns, sid, from)) = look.pop() {
+        if !seen.insert((from.clone(), sid.clone())) {
+            continue;
+        }
+        match by(conn, &ns, &sid)? {
+            Some(to) if due && to == UNDONE || end.contains(&to) => return Ok(Some(from)),
+            Some(to) if !to.is_empty() => {
+                let q = "SELECT l.namespace, l.sid, l.state FROM team_memories l
+                         JOIN team_memories t USING (namespace, memory_id) WHERE t.namespace = ?1 AND t.sid = ?2
+                         UNION SELECT l.namespace, l.sid, l.state FROM team_memories l
+                         JOIN team_again USING (memory_id) WHERE l.namespace = ?1 AND first = ?2";
+                let mut q = conn.prepare_cached(q)?;
+                let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+                let same: Vec<(String, String, i64)> =
+                    q.query_map([&ns, &to], row)?.collect::<rusqlite::Result<_>>()?;
+                let mut holds = false;
+                for (ns, sid, state) in &same {
+                    holds |= *state < PRIVATE && by(conn, ns, sid)?.is_none();
+                }
+                // One that stood between and is here holds again itself; so does a teammate's
+                // that this store does not have (`lift`).
+                let missing = by(conn, &ns, &to)?.is_some_and(|b| !b.is_empty() && b != UNDONE);
+                holds |= missing && conn.prepare_cached(away)?.exists(params![ns, to, PRIVATE])?;
+                holds |= conn.prepare_cached(between)?.exists(params![ns, to, PRIVATE, old])?;
+                if !holds {
+                    look.extend(same.into_iter().map(|s| (s.0, s.1, from.clone())));
+                    look.push((ns, to, from));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(None)
+}
+
+/// `undone_by` for a merge that is undone: a line that others had replaced stays so.
+pub fn unmerged(conn: &Connection, old: i64, gone: &[i64]) -> Result<bool> {
+    let Some(line) = undone_by(conn, old, gone, true)? else { return Ok(false) };
+    let q = "SELECT 1 FROM team_others JOIN memories USING (namespace) WHERE id = ?1 AND sid = ?2";
+    Ok(!conn.prepare_cached(q)?.exists(params![old, line])?)
+}
+
+/// Before anything is written: what was live when last read and is replaced now.
+fn replaced_by_others(engine: &Engine, ns: &str, entries: &BTreeMap<String, Entry>) -> Result<()> {
+    let q = "INSERT OR IGNORE INTO team_others (namespace, sid) SELECT namespace, sid FROM team_memories m
+             WHERE namespace = ?1 AND sid = ?2 AND state = ?3 AND NOT EXISTS
+                 (SELECT 1 FROM team_over o WHERE o.namespace = m.namespace AND o.sid = m.sid)";
+    let mut q = engine.conn().prepare_cached(q)?;
+    for e in entries.values().filter(|e| e.stage() == 1) {
+        q.execute(params![ns, e.id, SYNCED])?;
+    }
+    Ok(())
+}
+
+/// Memory `id` of the user holds again, and `now` is what holds under its key: whether
+/// that is an older one of a teammate, which came as `id` was away (`import`).
+pub fn yields(conn: &Connection, now: i64, id: i64) -> Result<bool> {
+    let older = "SELECT 1 FROM memories n JOIN memories m ON m.id = ?2 WHERE n.id = ?1 AND n.created_at < m.created_at";
+    Ok(knows(conn)?
+        && theirs(conn, now)?
+        && !theirs(conn, id)?
+        && conn.prepare_cached(older)?.exists([now, id])?)
+}
+
+/// Memory `id` is live, as a teammate's `by` that it stood behind is deleted.
+pub fn freed(conn: &Connection, id: i64, by: i64, tidied: bool) -> Result<()> {
+    if !knows(conn)? {
+        return Ok(());
+    }
+    conn.execute_batch(SCHEMA)?;
+    let q = "INSERT OR REPLACE INTO team_freed (memory_id, sid, tidied)
+             SELECT ?1, sid, ?3 FROM team_memories WHERE memory_id = ?2
+             UNION SELECT ?1, first, ?3 FROM team_again WHERE memory_id = ?2";
+    conn.prepare_cached(q)?.execute(params![id, by, tidied])?;
+    Ok(())
+}
+
+/// What `gone` had replaced is undone: `ids`, that stood behind it, have their
+/// place in the team's file again if the team had it so. Of one that the team
+/// does not have, what stands behind it.
+pub fn hold_behind(conn: &Connection, ids: &[i64], gone: &[i64]) -> Result<()> {
+    let mut look = ids.to_vec();
+    while let Some(id) = look.pop() {
+        if let Some(line) = undone_by(conn, id, gone, ids.contains(&id))? {
+            hold_again(conn, id, &line)?;
+            continue;
+        }
+        let mut q = conn.prepare_cached("SELECT id FROM memories WHERE superseded_by = ?1")?;
+        for b in q.query_map([id], |r| r.get(0))? {
+            look.push(b?);
+        }
+    }
+    Ok(())
+}
+
+/// Whether memory `id` stands behind `by` only as a teammate deleted it (`older_again`).
+pub fn is_under(conn: &Connection, id: i64, by: i64) -> Result<bool> {
+    if !knows(conn)? {
+        return Ok(false);
+    }
+    conn.execute_batch(SCHEMA)?;
+    let q = "SELECT 1 FROM team_under WHERE memory_id = ?1 AND by = ?2";
+    Ok(conn.prepare_cached(q)?.exists([id, by])?)
+}
+
+/// Of `ids`, which are live again as `gone` was undone, those that a teammate had
+/// deleted and that only stood behind it for that (`older_again`): they go behind
+/// what else is live again.
+pub fn under(conn: &Connection, ids: &mut Vec<i64>, gone: i64) -> Result<()> {
+    if !knows(conn)? {
+        return Ok(());
+    }
+    let mut under = Vec::new();
+    for id in ids.iter() {
+        if is_under(conn, *id, gone)? {
+            under.push(*id);
+        }
+    }
+    let ends = |id: i64| -> Result<bool> {
+        let q = "SELECT 1 FROM memories WHERE id = ?1 AND expires_at IS NOT NULL";
+        Ok(conn.prepare_cached(q)?.exists([id])?)
+    };
+    let mut over = None;
+    for id in ids.iter().filter(|i| !under.contains(i)) {
+        if over.is_none() && !ends(*id)? {
+            over = Some(*id);
+        }
+    }
+    let Some(over) = over else { return Ok(()) };
+    for id in &under {
+        conn.execute("UPDATE memories SET superseded_by = ?2 WHERE id = ?1", [*id, over])?;
+        conn.execute("UPDATE team_under SET by = ?2 WHERE memory_id = ?1", [*id, over])?;
+    }
+    ids.retain(|i| !under.contains(i));
+    Ok(())
+}
+
+/// What had replaced memory `id` for the team was undone: it has its place in the
+/// team's file again, on a new line, whoever wrote it, unless something else
+/// that is shared stands in its place (`export`). `line` is what was replaced.
+fn hold_again(conn: &Connection, id: i64, line: &str) -> Result<()> {
+    let ns: String = conn.query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))?;
+    let m = conn.query_row("SELECT text, key, created_at FROM memories WHERE id = ?1", [id], |r| {
+        Ok(Memory { text: r.get(0)?, key: r.get(1)?, created_at: r.get(2)?, ..Memory::of_text("") })
+    })?;
+    conn.execute(
+        "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3",
+        [id, OVER, SYNCED],
+    )?;
+    let q = "INSERT INTO team_again (memory_id, first, line) VALUES (?1, ?2, ?2)
+             ON CONFLICT (memory_id) DO UPDATE SET line = ?2";
+    conn.execute(q, params![id, line])?;
+    conn.execute("DELETE FROM team_due WHERE memory_id = ?1", [id])?;
+    let mut there = conn.prepare_cached("SELECT 1 FROM team_memories WHERE namespace = ?1 AND sid = ?2")?;
+    let mut n = 1;
+    while there.exists(params![ns, sid(&m, n)])? {
+        n += 1;
+    }
+    let q =
+        "INSERT INTO team_memories (namespace, sid, memory_id, state, synced_at) VALUES (?1, ?2, ?3, ?4, ?5)";
+    conn.execute(q, params![ns, sid(&m, n), id, PENDING, now()])?;
+    Ok(())
+}
+
+fn was_undone(conn: &Connection, id: i64) -> Result<bool> {
+    let q =
+        "SELECT 1 FROM team_over JOIN team_memories USING (namespace, sid) WHERE memory_id = ?1 AND by = ?2";
+    Ok(conn.prepare_cached(q)?.exists(params![id, UNDONE])?)
+}
+
+/// Memory `id` is undone here: what its line had replaced may hold again.
+pub fn mark_undone(conn: &Connection, id: i64) -> Result<()> {
+    if knows(conn)? {
+        conn.execute_batch(SCHEMA)?;
+        let q = "INSERT OR REPLACE INTO team_over (namespace, sid, by)
+                 SELECT namespace, sid, ?2 FROM team_memories WHERE memory_id = ?1";
+        conn.execute(q, params![id, UNDONE])?;
+        let q = "INSERT OR IGNORE INTO team_lift (namespace, sid)
+                 SELECT namespace, sid FROM team_memories WHERE memory_id = ?1 AND state != ?2
+                 UNION SELECT namespace, first FROM team_again JOIN team_memories USING (memory_id)
+                 WHERE memory_id = ?1 AND state != ?2";
+        conn.execute(q, [id, PRIVATE])?;
+    }
+    Ok(())
+}
+
+/// Note by what each line known here was replaced, as the file has it now.
+fn note_over(engine: &Engine, ns: &str, entries: &BTreeMap<String, Entry>) -> Result<()> {
+    let c = engine.conn();
+    let had: HashMap<String, String> = c
+        .prepare_cached("SELECT sid, by FROM team_over WHERE namespace = ?1")?
+        .query_map([ns], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let here: HashSet<String> = c
+        .prepare_cached(
+            "SELECT sid FROM team_memories t JOIN memories ON id = memory_id WHERE t.namespace = ?1 AND state != ?2",
+        )?
+        .query_map(params![ns, PRIVATE], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (sid, e) in entries.iter().filter(|(s, _)| here.contains(*s)) {
+        let by = e.superseded_by.as_deref().filter(|_| !e.deleted).unwrap_or_default();
+        if e.live() {
+            if had.contains_key(sid) {
+                c.execute("DELETE FROM team_over WHERE namespace = ?1 AND sid = ?2", [ns, sid])?;
+            }
+        } else if had.get(sid).is_none_or(|h| h != by) {
+            c.prepare_cached("INSERT OR REPLACE INTO team_over (namespace, sid, by) VALUES (?1, ?2, ?3)")?
+                .execute([ns, sid, by])?;
+        }
+    }
+    Ok(())
+}
+
+fn met(conn: &Connection, mid: i64) -> Result<bool> {
+    Ok(conn.prepare_cached("SELECT 1 FROM team_met WHERE memory_id = ?1")?.exists([mid])?)
+}
+
 /// `gone` are about to be deleted: `asked` as the user said so, the others as
 /// they stand behind it. For a teammate's among those the line stays as it is.
 pub fn along(conn: &Connection, gone: &[i64], asked: Option<i64>) -> Result<()> {
@@ -624,7 +925,9 @@ pub fn along(conn: &Connection, gone: &[i64], asked: Option<i64>) -> Result<()> 
     let q = "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3
                AND NOT EXISTS (SELECT 1 FROM team_wrote WHERE memory_id = ?1 AND own = 1)";
     for g in gone.iter().filter(|g| Some(**g) != asked) {
-        conn.prepare_cached(q)?.execute([*g, OVER, SYNCED])?;
+        if conn.prepare_cached(q)?.execute([*g, OVER, SYNCED])? > 0 {
+            conn.execute("INSERT OR IGNORE INTO team_gone (memory_id) VALUES (?1)", [*g])?;
+        }
     }
     Ok(())
 }
@@ -693,14 +996,15 @@ pub fn leaves(engine: &Engine, keep: i64, drop: &[i64]) -> Result<Vec<i64>> {
     }
     let mut out = Vec::new();
     for &id in drop {
-        if state(id).is_some_and(|s| s < PRIVATE) && own(engine.conn(), id)? {
+        let c = engine.conn();
+        if state(id).is_some_and(|s| s < PRIVATE) && own(c, id)? && !met(c, id)? {
             out.push(id);
         }
     }
     Ok(out)
 }
 
-/// `tidy --undo` made `ids` live again: what left the file when it was merged
+/// An undo made `ids` live again: what left the file when it was merged
 /// is shared again. Not what the user unshared.
 pub fn again(conn: &Connection, ids: &[i64]) -> Result<()> {
     if !knows(conn)? {
@@ -709,7 +1013,14 @@ pub fn again(conn: &Connection, ids: &[i64]) -> Result<()> {
     conn.execute_batch(SCHEMA)?;
     for id in ids {
         if conn.execute("DELETE FROM team_taken WHERE memory_id = ?1", [id])? > 0 {
-            let q = "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3";
+            let q = "INSERT INTO team_again (memory_id, first, line)
+                     SELECT memory_id, sid, sid FROM team_memories WHERE memory_id = ?1 AND state = ?2
+                     ORDER BY synced_at DESC, rowid DESC LIMIT 1
+                     ON CONFLICT (memory_id) DO UPDATE SET line = excluded.line";
+            conn.execute(q, [*id, PRIVATE])?;
+            let q = "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3 AND sid =
+                         (SELECT sid FROM team_memories WHERE memory_id = ?1 AND state = ?3
+                          ORDER BY synced_at DESC, rowid DESC LIMIT 1)";
             conn.execute(q, [*id, PENDING, PRIVATE])?;
         }
     }
@@ -956,6 +1267,8 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     if share_all {
         mark_all(engine, ns)?;
     }
+    replaced_by_others(engine, ns, &entries)?;
+    lift(engine, ns, &mut entries)?;
     // Export, settle, import, then once more: importing can end local
     // memories (forgetting one also forgets what it replaced), and those
     // ends belong in the file in this same pass.
@@ -963,7 +1276,11 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     settle(&mut entries);
     import(engine, ns, &entries, &mut report)?;
     export(engine, ns, &mut entries, &mut report)?;
+    if behind_again(engine, ns)? {
+        export(engine, ns, &mut entries, &mut report)?;
+    }
     settle(&mut entries);
+    note_over(engine, ns, &entries)?;
     let after = render(&entries);
     if after != before {
         write_atomic(&path, &after)?;
@@ -972,6 +1289,31 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     let sig = signature(engine, ns, after.as_bytes(), share_all)?;
     engine.conn().execute("UPDATE team_repos SET seen = ?1 WHERE namespace = ?2", params![sig, ns])?;
     Ok(report)
+}
+
+/// What was live only as a teammate's note that it stood behind had gone, goes behind
+/// that again as it is back, also if both came in one sync.
+fn behind_again(engine: &mut Engine, ns: &str) -> Result<bool> {
+    let q = "SELECT f.memory_id, max(a.memory_id), f.tidied FROM team_freed f JOIN team_again a ON a.first = f.sid
+             JOIN memories m ON m.id = a.memory_id
+             WHERE m.namespace = ?1 AND m.superseded_by IS NULL AND a.memory_id != f.memory_id
+             GROUP BY f.memory_id";
+    let back: Vec<(i64, i64, bool)> = engine
+        .conn()
+        .prepare_cached(q)?
+        .query_map([ns], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut any = false;
+    for (id, by, tidied) in back {
+        engine.conn().execute("DELETE FROM team_freed WHERE memory_id = ?1", [id])?;
+        if row(engine, id)?.is_some_and(|r| r.0 == ns && r.2.is_none()) && engine.supersede(ns, id, by)? {
+            any = true;
+            if tidied {
+                engine.tag_tidied(id)?;
+            }
+        }
+    }
+    Ok(any)
 }
 
 fn write_atomic(path: &Path, text: &str) -> Result<()> {
@@ -1000,6 +1342,83 @@ fn mark_all(engine: &mut Engine, ns: &str) -> Result<()> {
 }
 
 /// What happened here, into the file.
+fn gone_here(conn: &Connection, mid: i64) -> Result<bool> {
+    Ok(conn.prepare_cached("SELECT 1 FROM team_gone WHERE memory_id = ?1")?.exists([mid])?)
+}
+
+/// Lines that were replaced by one that is undone here, and that this store does not
+/// have: they were replaced before it read them, or went with what stood in front, or
+/// the user deleted them, and then they stay deleted here. For the team they are back, on a new line each.
+fn lift(engine: &Engine, ns: &str, entries: &mut BTreeMap<String, Entry>) -> Result<()> {
+    let undone: Vec<String> = engine
+        .conn()
+        .prepare_cached("DELETE FROM team_lift WHERE namespace = ?1 RETURNING sid")?
+        .query_map([ns], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if undone.is_empty() {
+        return Ok(());
+    }
+    let known: HashMap<String, Mapped> =
+        mapped(engine, ns)?.into_iter().map(|m| (m.sid.clone(), m)).collect();
+    let over = |e: &&Entry| !e.deleted && e.superseded_by.as_ref().is_some_and(|s| undone.contains(s));
+    let back: Vec<Entry> = entries.values().filter(over).cloned().collect();
+    for e in back {
+        let mut here = known.get(&e.id).map(|t| t.mid);
+        if let Some(t) = known.get(&e.id)
+            && !gone_here(engine.conn(), t.mid)?
+        {
+            let (mine, row) = (own(engine.conn(), t.mid)?, row(engine, t.mid)?);
+            if mine && row.as_ref().is_some_and(|r| r.2.is_none()) {
+                // The user's own, which only the team had as over.
+                let kept = "DELETE FROM team_kept WHERE memory_id = ?1";
+                if t.state == PRIVATE && engine.conn().execute(kept, [t.mid])? > 0 {
+                    set_mapping(engine, ns, &e.id, t.mid, OVER)?;
+                    hold_again(engine.conn(), t.mid, &e.id)?;
+                }
+                continue;
+            }
+            // Its writer took it back since: so it stays.
+            let since = "SELECT o.sid FROM team_memories o JOIN team_memories t USING (memory_id)
+                         WHERE t.namespace = ?1 AND t.sid = ?2 AND o.rowid > t.rowid";
+            let mut since = engine.conn().prepare_cached(since)?;
+            let since: Vec<String> =
+                since.query_map([ns, &e.id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            let deleted = since.iter().any(|s| entries.get(s).is_some_and(|e| e.deleted));
+            if t.state != OVER || mine || deleted {
+                continue;
+            }
+            if row.is_some() {
+                // Behind a note of the user's that is not shared.
+                if !known.values().any(|o| o.mid == t.mid && o.state < PRIVATE) {
+                    hold_again(engine.conn(), t.mid, &e.id)?;
+                }
+                continue;
+            }
+            here = None;
+        }
+        let first = e.again.clone().unwrap_or_else(|| e.id.clone());
+        if entries.values().any(|x| x.live() && (x.id == first || x.again.as_ref() == Some(&first))) {
+            continue;
+        }
+        let m = Memory {
+            text: e.full_text(),
+            key: e.key.clone(),
+            created_at: e.at.unwrap_or(0),
+            ..Memory::of_text("")
+        };
+        let mut n = 1;
+        while entries.contains_key(&sid(&m, n)) {
+            n += 1;
+        }
+        let id = sid(&m, n);
+        if let Some(mid) = here {
+            set_mapping(engine, ns, &id, mid, OVER)?;
+        }
+        entries.insert(id.clone(), Entry { id, again: Some(first), superseded_by: None, ..e });
+    }
+    Ok(())
+}
+
 fn export(
     engine: &mut Engine,
     ns: &str,
@@ -1011,16 +1430,33 @@ fn export(
         let mut again = false;
         let by_mid: HashMap<i64, String> =
             mapped(engine, ns)?.into_iter().filter(|m| m.state < PRIVATE).map(|m| (m.mid, m.sid)).collect();
-        let private: HashSet<i64> =
-            mapped(engine, ns)?.into_iter().filter(|m| m.state == PRIVATE).map(|m| m.mid).collect();
+        // Of those to be written, whose id the file has as ended: they get another.
+        let renamed: HashSet<i64> = mapped(engine, ns)?
+            .into_iter()
+            .filter(|m| m.state == PENDING && entries.get(&m.sid).is_some_and(|e| !e.live()))
+            .map(|m| m.mid)
+            .collect();
+        let private: HashSet<i64> = mapped(engine, ns)?
+            .into_iter()
+            .filter(|m| m.state == PRIVATE && !by_mid.contains_key(&m.mid))
+            .map(|m| m.mid)
+            .collect();
         for t in mapped(engine, ns)? {
             let entry_stage = entries.get(&t.sid).map(Entry::stage);
             if t.state == OVER {
                 continue;
             }
             if t.state == PRIVATE {
-                if entry_stage.is_some_and(|s| s < 2) {
-                    entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                // Live again without an undo (what had replaced it ended): a later undo of
+                // something else does not share it.
+                let q = "DELETE FROM team_taken WHERE memory_id = ?1 AND EXISTS
+                             (SELECT 1 FROM memories WHERE id = ?1 AND superseded_by IS NULL)";
+                engine.conn().prepare_cached(q)?.execute([t.mid])?;
+                // One that the team replaced is over as it is, and may be brought back.
+                let kept = "SELECT 1 FROM team_kept WHERE memory_id = ?1";
+                let kept = entry_stage == Some(1) && engine.conn().prepare_cached(kept)?.exists([t.mid])?;
+                if entry_stage.is_some_and(|s| s < 2) && !kept {
+                    Entry::delete(entries, &t.sid);
                     report.ended += 1;
                 }
                 continue;
@@ -1028,7 +1464,7 @@ fn export(
             let Some((mns, m, sup)) = row(engine, t.mid)? else {
                 // Forgotten here.
                 if entry_stage.is_some_and(|s| s < 2) {
-                    entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                    Entry::delete(entries, &t.sid);
                     report.ended += 1;
                 }
                 // Known from now on as forgotten: another worktree or branch
@@ -1042,30 +1478,69 @@ fn export(
                 unmap(engine, ns, &t.sid)?;
                 continue;
             }
-            match sup {
+            let was: Option<(String, Option<String>, Option<String>)> = engine
+                .conn()
+                .prepare_cached("SELECT first, line, made FROM team_again WHERE memory_id = ?1")?
+                .query_row([m.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .optional()?;
+            let line = was.as_ref().and_then(|w| w.1.as_ref()).and_then(|l| entries.get(l));
+            let brought = t.state == PENDING
+                || entries.get(&t.sid).is_some_and(Entry::live)
+                    && was.as_ref().is_some_and(|w| w.2.as_ref() == Some(&t.sid));
+            if brought && line.is_some_and(|e| e.deleted) && theirs(engine.conn(), t.mid)? {
+                // Its writer took it back meanwhile, which was read only now.
+                Entry::delete(entries, &t.sid);
+                set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
+                engine.conn().execute("UPDATE team_again SET line = NULL WHERE memory_id = ?1", [m.id])?;
+                continue;
+            }
+            // The first of the lines of the one that was replaced: two that say the same
+            // are one memory here, and may be two for the others.
+            let of = line.map(|e| e.again.clone().unwrap_or_else(|| e.id.clone()));
+            let first = of.or(was.map(|w| w.0)).filter(|_| t.state == PENDING);
+            // A teammate's that the team has again, behind a note here that is not shared.
+            let holds = match sup {
+                Some(by)
+                    if first.is_some()
+                        && entry_stage.is_none()
+                        && (theirs(engine.conn(), t.mid)? || met(engine.conn(), t.mid)?) =>
+                {
+                    live_end(engine, by)?.is_some_and(|(_, l)| !by_mid.contains_key(&l.id))
+                }
+                _ => false,
+            };
+            match sup.filter(|_| !holds) {
                 None if t.state == PENDING => {
                     if let Some(why) = secret_in(&m) {
                         report.refused.push((m, why));
                         unmap(engine, ns, &t.sid)?;
                         continue;
                     }
-                    // An id deleted from the file stays deleted: sharing the
+                    // An id deleted or replaced in the file stays so: sharing the
                     // same memory again needs a fresh one.
                     let mut sid_now = t.sid.clone();
                     let mut n = 0;
-                    while entries.get(&sid_now).is_some_and(|e| e.deleted) {
+                    let taken: HashSet<String> =
+                        mapped(engine, ns)?.into_iter().map(|m| m.sid).filter(|s| *s != t.sid).collect();
+                    while entries.get(&sid_now).is_some_and(|e| !e.live()) || taken.contains(&sid_now) {
                         n += 1;
                         sid_now = sid(&m, n);
                     }
-                    if sid_now != t.sid {
+                    if sid_now != t.sid && first.is_some() {
+                        // What that line had replaced still names it.
+                        set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
+                    } else if sid_now != t.sid {
                         unmap(engine, ns, &t.sid)?;
                     }
+                    let q = "UPDATE team_again SET made = ?2 WHERE memory_id = ?1";
+                    engine.conn().execute(q, params![m.id, sid_now])?;
                     if !entries.contains_key(&sid_now) {
                         entries.insert(
                             sid_now.clone(),
                             Entry {
                                 cues: shared_cues(engine, m.id)?,
                                 paths: crate::paths::of(engine.conn(), m.id)?,
+                                again: first,
                                 ..Entry::of(&sid_now, &m)
                             },
                         );
@@ -1083,7 +1558,18 @@ fn export(
                 }
                 Some(_) if t.state == PENDING && entry_stage != Some(0) => {
                     // Replaced before it was ever written: share nothing.
-                    unmap(engine, ns, &t.sid)?;
+                    if first.is_some() && own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)? {
+                        // It was, once, and an undo shares it again.
+                        set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                        let q = "INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)";
+                        engine.conn().execute(q, [t.mid])?;
+                    } else {
+                        unmap(engine, ns, &t.sid)?;
+                        if first.is_some() {
+                            let q = "INSERT OR IGNORE INTO team_due (memory_id) VALUES (?1)";
+                            engine.conn().execute(q, [t.mid])?;
+                        }
+                    }
                 }
                 Some(by) => {
                     if entry_stage != Some(0) {
@@ -1097,8 +1583,13 @@ fn export(
                     }
                     // Replaced here, it no longer holds, whatever the new one
                     // is. A teammate's stays theirs to take back.
-                    let mine = own(engine.conn(), t.mid)?;
+                    // So does a line that says what a private note of theirs did.
+                    let mine = own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)?;
                     let target = match by_mid.get(&l.id) {
+                        Some(_) if renamed.contains(&l.id) => {
+                            again = true;
+                            continue;
+                        }
                         Some(s) => s.clone(),
                         // A value saved in its place after it was shared is an
                         // edit of it, and is shared too. Nothing else is.
@@ -1116,7 +1607,7 @@ fn export(
                         // Not to be shared: the user has not said so, a
                         // secret, or for a while.
                         None if mine => {
-                            entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                            Entry::delete(entries, &t.sid);
                             set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
                             let c = engine.conn();
                             c.execute("INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)", [t.mid])?;
@@ -1159,18 +1650,24 @@ fn import(
     let known: HashMap<String, Mapped> =
         mapped(engine, ns)?.into_iter().map(|m| (m.sid.clone(), m)).collect();
     // New memories, oldest first, so a key ends on its latest value.
-    for e in entries.values().filter(|e| e.live() && !known.contains_key(&e.id)) {
+    for e in entries.values().filter(|e| !e.deleted && !known.contains_key(&e.id)) {
+        if brought_back(engine, ns, e, entries, &known)? || !e.live() {
+            continue;
+        }
         let (text, at) = (e.full_text(), e.at.unwrap_or(0));
         if crate::off_record::strip_closed(&text).is_empty() {
             continue;
         }
+        let had = e.again.as_ref().and_then(|a| known.get(a)).map(|t| t.mid);
         if let Some(k) = &e.key {
-            // A newer value of your own under the same key wins here.
+            // A newer value of your own under the same key wins here. One that
+            // ends was beside a line that was here and is brought back now.
+
             let newer: bool = engine.conn().query_row(
                 "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2
-                 AND superseded_by IS NULL AND created_at > ?3 AND id NOT IN
+                 AND superseded_by IS NULL AND created_at > ?3 AND (expires_at IS NULL OR ?5) AND id NOT IN
                  (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4))",
-                params![ns, k, at, PRIVATE],
+                params![ns, k, at, PRIVATE, had.is_none()],
                 |r| r.get(0),
             )?;
             if newer {
@@ -1178,6 +1675,15 @@ fn import(
                 continue;
             }
         }
+        // Of the user's under that key, what ends and was said later stays beside it.
+        let beside: Vec<i64> = engine
+            .conn()
+            .prepare_cached(
+                "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND id > ?3
+                 AND superseded_by IS NULL AND expires_at IS NOT NULL",
+            )?
+            .query_map(params![ns, e.key, had], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
         let saved = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None);
         let Some(o) = crate::never::or_none(saved)? else {
             report.never += 1;
@@ -1193,12 +1699,27 @@ fn import(
                     engine.conn().execute("INSERT OR IGNORE INTO team_met (memory_id) VALUES (?1)", [d])?;
                 }
                 set_mapping(engine, ns, &e.id, d, SYNCED)?;
+                if let Some(first) = &e.again {
+                    let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
+                    engine.conn().execute(q, params![d, first])?;
+                }
             }
             None => {
                 engine.set_created_at(ns, o.id, at)?;
+                if let Some(first) = &e.again {
+                    its_lines(engine, ns, o.id, first, entries, &known)?;
+                }
                 set_mapping(engine, ns, &e.id, o.id, SYNCED)?;
                 wrote(engine, o.id, false)?;
                 report.imported += 1;
+                for b in beside {
+                    engine.beside(b, o.id)?;
+                }
+                if let Some(first) = &e.again {
+                    let c = engine.conn();
+                    let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
+                    c.execute(q, params![o.id, first])?;
+                }
             }
         }
     }
@@ -1222,6 +1743,110 @@ fn import(
     ends(engine, ns, entries, report)
 }
 
+/// Memory `mid` had these lines before: what they replaced names them. They are noted
+/// before the one that it has now, so that the last is the newest.
+fn its_lines(
+    engine: &Engine,
+    ns: &str,
+    mid: i64,
+    first: &String,
+    entries: &BTreeMap<String, Entry>,
+    known: &HashMap<String, Mapped>,
+) -> Result<()> {
+    for x in entries.values().filter(|x| x.superseded_by.is_some() && !x.deleted) {
+        if (x.id == *first || x.again.as_ref() == Some(first)) && !known.contains_key(&x.id) {
+            set_mapping(engine, ns, &x.id, mid, OVER)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether line `e`, new here, brings back a memory that is here: replaced,
+/// taken back by the team, or taken back by its writer. The first two are that
+/// line's again, and hold once what replaced them is gone (`ends`). The last
+/// stays taken back, so the line goes. One that was replaced in turn is noted. A row that is live is found by its words.
+fn brought_back(
+    engine: &mut Engine,
+    ns: &str,
+    e: &Entry,
+    entries: &BTreeMap<String, Entry>,
+    known: &HashMap<String, Mapped>,
+) -> Result<bool> {
+    let Some(first) = e.again.as_ref() else { return Ok(false) };
+    let of = |s: &String| s == first || entries.get(s).is_some_and(|x| x.again.as_ref() == Some(first));
+    // Deleted here once and read anew since: the newer one.
+    let mut same: Vec<&Mapped> = known.values().filter(|t| of(&t.sid)).collect();
+    same.sort_by_key(|t| std::cmp::Reverse(t.mid));
+    for t in same {
+        let there = row(engine, t.mid)?;
+        let mine = own(engine.conn(), t.mid)?;
+        let kept = "SELECT 1 FROM team_kept WHERE memory_id = ?1";
+        let kept = known.values().any(|o| o.mid == t.mid && o.state != PRIVATE)
+            || engine.conn().prepare_cached(kept)?.exists([t.mid])?;
+        let state = match there {
+            Some((mns, ..)) if mns != ns => continue,
+            None if gone_here(engine.conn(), t.mid)? => OVER,
+            // Forgotten here: the line is too.
+            None if mine || t.state == SYNCED => SYNCED,
+            Some(_) if mine && !kept => PRIVATE,
+            Some((_, m, Some(by))) if e.live() => {
+                // It went there as the file said so, which it no longer does.
+                if theirs(engine.conn(), by)? && !m.tags.iter().any(|t| t == crate::tidy::TAG) {
+                    engine.release(t.mid)?;
+                }
+                SYNCED
+            }
+            Some(_) if mine || !e.live() => SYNCED,
+            _ => continue,
+        };
+        if e.live() {
+            // It holds by a line of its own, also if what it stood behind is back too.
+            engine.conn().execute("DELETE FROM team_freed WHERE memory_id = ?1", [t.mid])?;
+        }
+        if engine.conn().execute("DELETE FROM team_kept WHERE memory_id = ?1", [t.mid])? > 0
+            && state == SYNCED
+        {
+            // The line that was taken back stays as it is: it is not its writer who did it.
+            engine.conn().execute(
+                "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3",
+                [t.mid, OVER, PRIVATE],
+            )?;
+        }
+        let q = "INSERT INTO team_again (memory_id, first) VALUES (?1, ?2)
+                 ON CONFLICT (memory_id) DO UPDATE SET line = NULL";
+        engine.conn().execute(q, params![t.mid, first])?;
+        its_lines(engine, ns, t.mid, first, entries, known)?;
+        set_mapping(engine, ns, &e.id, t.mid, state)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Where line `e` leads: the lines, live or deleted, at the end of what replaced it,
+/// also of what replaced the lines that brought it, or one on the way, back since.
+fn leads_to<'a>(e: &'a Entry, entries: &'a BTreeMap<String, Entry>) -> Vec<&'a Entry> {
+    let (mut seen, mut look, mut end) = (HashSet::new(), vec![e], Vec::new());
+    while let Some(e) = look.pop() {
+        let first = e.again.as_ref().unwrap_or(&e.id);
+        if !seen.insert(first) {
+            continue;
+        }
+        let same = entries.values().filter(|x| x.again.as_ref() == Some(first) || x.id == *first);
+        let same: Vec<&Entry> = same.collect();
+        if let Some(live) = same.iter().find(|x| x.live()) {
+            end.push(*live);
+            continue;
+        }
+        let next = same.iter().filter(|x| !x.deleted).filter_map(|x| x.superseded_by.as_ref());
+        let next: Vec<&Entry> = next.filter_map(|s| entries.get(s)).collect();
+        if next.is_empty() {
+            end.extend(same);
+        }
+        look.extend(next);
+    }
+    end
+}
+
 /// The live memory that line `e` of the file was replaced by, if it is here.
 fn successor(
     engine: &Engine,
@@ -1230,19 +1855,56 @@ fn successor(
     entries: &BTreeMap<String, Entry>,
     known: &HashMap<String, i64>,
 ) -> Result<Option<i64>> {
-    let mut end = e.superseded_by.clone().filter(|_| !e.deleted);
-    for _ in 0..64 {
-        match end.as_ref().and_then(|s| entries.get(s)) {
-            Some(n) if n.superseded_by.is_some() && !n.deleted => end = n.superseded_by.clone(),
-            _ => break,
+    if e.deleted {
+        return Ok(None);
+    }
+    for n in leads_to(e, entries).into_iter().filter(|n| n.live()) {
+        if let Some(mid) = known.get(&n.id) {
+            return Ok(live_end(engine, *mid)?.filter(|(n, _)| n == ns).map(|(_, m)| m.id));
         }
     }
-    let Some(mid) =
-        end.filter(|s| entries.get(s).is_some_and(Entry::live)).and_then(|s| known.get(&s).copied())
-    else {
-        return Ok(None);
+    Ok(None)
+}
+
+/// Whether line `e` of memory `mid` was replaced by one that the user undid, or, of
+/// two of their own, deleted: then nobody else took `e` back.
+fn taken_back_here(
+    engine: &Engine,
+    mid: i64,
+    e: &Entry,
+    entries: &BTreeMap<String, Entry>,
+    all: &[Mapped],
+) -> Result<bool> {
+    let Some(by) = e.superseded_by.as_ref().and_then(|s| entries.get(s)) else { return Ok(false) };
+    let (ends, mine) = (leads_to(by, entries), own(engine.conn(), mid)?);
+    for n in &ends {
+        let Some(t) = all.iter().find(|t| t.sid == n.id) else { return Ok(false) };
+        let gone = row(engine, t.mid)?.is_none();
+        if !gone || !(mine && own(engine.conn(), t.mid)? || was_undone(engine.conn(), t.mid)?) {
+            return Ok(false);
+        }
+    }
+    Ok(!ends.is_empty())
+}
+
+/// Memory `id` was deleted by the team. If the team has something again that it had
+/// replaced, that holds here too, and `id`, which only its writer deletes, goes behind it.
+fn older_again(
+    engine: &mut Engine,
+    id: i64,
+    all: &[Mapped],
+    entries: &BTreeMap<String, Entry>,
+) -> Result<bool> {
+    let behind = crate::behind::of(engine, &[id])?;
+    let holds = |m: &Memory| {
+        let line = |t: &&Mapped| t.mid == m.id && t.state == SYNCED;
+        all.iter().filter(line).any(|t| entries.get(&t.sid).is_some_and(Entry::live))
     };
-    Ok(live_end(engine, mid)?.filter(|(n, _)| n == ns).map(|(_, m)| m.id))
+    let Some(older) = behind.iter().find(|m| holds(m)).map(|m| m.id) else { return Ok(false) };
+    engine.swap(older, id)?;
+    let q = "INSERT OR REPLACE INTO team_under (memory_id, by) VALUES (?1, ?2)";
+    engine.conn().execute(q, [id, older])?;
+    Ok(true)
 }
 
 /// Lines the file has as replaced or deleted. A teammate's goes, or goes
@@ -1268,7 +1930,18 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
                     && o.state <= SYNCED
                     && entries.get(&o.sid).is_none_or(Entry::live)
             });
-            if other || theirs(engine.conn(), t.mid)? {
+            let theirs = theirs(engine.conn(), t.mid)?;
+            if theirs
+                && !other
+                && sup.is_none()
+                && !e.deleted
+                && taken_back_here(engine, t.mid, e, entries, &all)?
+            {
+                hold_again(engine.conn(), t.mid, &t.sid)?;
+                again = true;
+                continue;
+            }
+            if other || theirs {
                 set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
                 again = true;
                 continue;
@@ -1286,8 +1959,21 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
                     continue;
                 }
             }
+            if sup.is_none() && older_again(engine, t.mid, &all, entries)? {
+                // The team has what it had replaced again: it goes behind that.
+                report.removed += 1;
+                again = true;
+                set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                continue;
+            }
+            if sup.is_none() && !e.deleted && taken_back_here(engine, t.mid, e, entries, &all)? {
+                hold_again(engine.conn(), t.mid, &t.sid)?;
+                again = true;
+                continue;
+            }
             if sup.is_none() || e.deleted {
                 set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                engine.conn().execute("INSERT OR IGNORE INTO team_kept (memory_id) VALUES (?1)", [t.mid])?;
                 again = true;
                 if sup.is_none() && !report.kept.contains(&t.mid) {
                     report.kept.push(t.mid);
@@ -1401,13 +2087,13 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
     for m in &out {
         let id = m.id;
         wrote(engine, id, true)?;
-        for t in ["team_met", "team_taken", "team_alone"] {
+        for t in ["team_met", "team_taken", "team_kept", "team_alone", "team_freed", "team_due"] {
             engine.conn().execute(&format!("DELETE FROM {t} WHERE memory_id = ?1"), [id])?;
         }
         let existing: Option<(String, i64)> = engine
             .conn()
             .query_row(
-                "SELECT sid, state FROM team_memories WHERE namespace = ?1 AND memory_id = ?2",
+                "SELECT sid, state FROM team_memories WHERE namespace = ?1 AND memory_id = ?2 ORDER BY state",
                 params![ns, id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
@@ -1416,6 +2102,7 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
             Some((_, SYNCED | PENDING)) => {}
             Some((s, _)) => {
                 // Shared again after being unshared: a fresh line.
+                engine.conn().execute("DELETE FROM team_again WHERE memory_id = ?1", [id])?;
                 unmap(engine, ns, &s)?;
                 set_mapping(engine, ns, &sid(m, 0), id, PENDING)?;
             }
@@ -1432,21 +2119,24 @@ pub fn unshare(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<i64>> {
     ensure_schema(engine)?;
     let mut done = Vec::new();
     for &id in ids {
-        let Some((_, m, _)) = row(engine, id)?.filter(|r| r.0 == ns) else { continue };
+        if row(engine, id)?.is_none_or(|r| r.0 != ns) {
+            continue;
+        }
         done.push(id);
         let n = engine.conn().execute(
             "UPDATE team_memories SET state = ?1 WHERE namespace = ?2 AND memory_id = ?3",
             params![PRIVATE, ns, id],
         )?;
         if n == 0 {
-            let there: HashSet<String> = mapped(engine, ns)?.into_iter().map(|t| t.sid).collect();
-            let free = (0..).map(|n| sid(&m, n)).find(|s| !there.contains(s)).expect("one is free");
-            set_mapping(engine, ns, &free, id, PRIVATE)?;
+            // No line's id: a teammate may write one of the same words and time.
+            set_mapping(engine, ns, &format!("private-{id}"), id, PRIVATE)?;
         }
         // A teammate's too is the user's own from now on.
         let q = "INSERT OR REPLACE INTO team_wrote (memory_id, own) VALUES (?1, 1)";
         engine.conn().execute(q, [id])?;
-        engine.conn().execute("DELETE FROM team_taken WHERE memory_id = ?1", [id])?;
+        for t in ["team_taken", "team_kept", "team_freed", "team_due"] {
+            engine.conn().execute(&format!("DELETE FROM {t} WHERE memory_id = ?1"), [id])?;
+        }
     }
     Ok(done)
 }

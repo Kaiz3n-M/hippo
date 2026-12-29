@@ -1552,6 +1552,12 @@ impl Hippo {
                 ));
             }
         };
+        // In the same words as `recall "#12"`, whatever is in other projects.
+        if let Some(id) = a.id
+            && !e.within(&e.scope(&ns), id).map_err(err)?
+        {
+            return ok(format!("no memory #{id} here"));
+        }
         let named: Vec<i64> = match (a.id, &a.key) {
             (Some(id), _) => vec![id],
             (None, Some(k)) => {
@@ -1573,10 +1579,11 @@ impl Hippo {
             // A key is a fact with its history.
             behind.retain(|m| m.key != a.key);
         }
+        let mut back = None;
         let reply = match (a.id, a.key) {
             (id, key) if older == Some(Older::Restore) && (id.is_some() || key.is_some()) => {
-                let n = crate::behind::restore(&mut e, &named).map_err(err)?;
-                ok(format!("forgot {n}{}; what it had replaced holds again", left(&e)))
+                back = Some((crate::behind::restore(&mut e, &named).map_err(err)?, left(&e), key));
+                ok(String::new())
             }
             _ if older.is_none() && !behind.is_empty() => {
                 return ok(format!(
@@ -1596,12 +1603,23 @@ impl Hippo {
                 if n == 0 {
                     e.forget_each(&named, |_, gone| n += usize::from(gone)).map_err(err)?;
                 }
-                ok(format!("forgot {n} under {k}{}", left(&e)))
+                ok(match n {
+                    0 => format!("no memory under {k}"),
+                    n => format!("forgot {n} under {k}{}", left(&e)),
+                })
             }
             (None, None) => Err(McpError::invalid_params("give id or key", None)),
         };
         // A forgotten shared memory is forgotten for the team too.
         self.team_sync(&mut e, &self.namespace);
+        if let Some((mut back, left, key)) = back {
+            back.look(&e).map_err(err)?;
+            return ok(match (back.gone, key) {
+                (0, Some(k)) => format!("no memory under {k}"),
+                (0, None) => format!("no memory #{}", named.first().unwrap_or(&0)),
+                (n, _) => format!("forgot {n}{left}. {}", back.said()),
+            });
+        }
         reply
     }
 

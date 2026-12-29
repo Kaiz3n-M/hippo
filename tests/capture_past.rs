@@ -17,6 +17,7 @@ impl Drop for Scratch {
 }
 
 /// Keeps what it is sent in `sent/N` and answers with the port it reads there.
+/// The memory that `replaces` names is given as what that stands in for.
 /// The call after `die` says so ends hippo, as a crash would.
 const MODEL: &str = r#"#!/bin/sh
 d=$(dirname "$0")
@@ -24,7 +25,8 @@ n=$(ls "$d/sent" | wc -l | tr -d ' ')
 cat > "$d/sent/$n"
 if [ -f "$d/die" ] && [ "$n" = "$(cat "$d/die")" ]; then rm "$d/die"; kill -9 $PPID; exit 1; fi
 p=$(sed -n '/<session/,$p' "$d/sent/$n" | sed -n 's/.*till listens on \([0-9]*\).*/\1/p' | head -1)
-printf '%s\n' "{\"type\":\"result\",\"result\":\"{\\\"facts\\\":[{\\\"n\\\":1,\\\"quote\\\":\\\"till listens on $p\\\",\\\"text\\\":\\\"The till listens on port $p.\\\",\\\"about\\\":\\\"project\\\",\\\"kind\\\":\\\"fact\\\"}]}\",\"usage\":{}}"
+r=$(cat "$d/replaces" 2>/dev/null || echo null)
+printf '%s\n' "{\"type\":\"result\",\"result\":\"{\\\"facts\\\":[{\\\"n\\\":1,\\\"quote\\\":\\\"till listens on $p\\\",\\\"text\\\":\\\"The till listens on port $p.\\\",\\\"about\\\":\\\"project\\\",\\\"kind\\\":\\\"fact\\\",\\\"replaces\\\":$r}]}\",\"usage\":{}}"
 "#;
 
 impl Scratch {
@@ -197,6 +199,36 @@ fn it_reads_goes_on_after_a_crash_and_is_taken_back() {
 }
 
 #[test]
+fn a_teammates_value_that_it_replaced_is_back_for_the_team() {
+    for undo in [["capture", "past", "--undo"], ["capture", "undo", "1"]] {
+        let s = Scratch::new(&format!("team-{}", undo[1]));
+        std::fs::create_dir(s.0.join("shop/.hippo")).unwrap();
+        let file = s.0.join("shop/.hippo/memories.jsonl");
+        let line =
+            json!({"id": "695aff00-303eac807c03", "at": 1767571200, "text": "The till listens on port 7000"});
+        std::fs::write(&file, format!("{line}\n")).unwrap();
+        s.ok("shop", &["team", "init"]);
+        s.ok("shop", &["team", "sync"]);
+        has(&s.ok("shop", &["list"]), &["#1", "7000"]);
+        std::fs::write(s.0.join("replaces"), "1").unwrap();
+        s.till("a", "shop", "2026-03-03", 8003);
+        s.ok("shop", &["capture", "past", "--yes"]);
+        s.ok("shop", &["team", "sync"]);
+        let live = || {
+            let f = std::fs::read_to_string(&file).unwrap();
+            let lines = f.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok());
+            let live = lines.filter(|l| l["superseded_by"].is_null() && l["deleted"].is_null());
+            live.map(|l| l["text"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(live(), ["The till listens on port 8003."]);
+        has(&s.ok("shop", &undo), &["olds again", "#1 The till listens on port 7000"]);
+        assert_eq!(live(), ["The till listens on port 7000"]);
+        let list = s.ok("shop", &["list"]);
+        assert!(list.contains("7000") && !list.contains("8003"), "{list}");
+    }
+}
+
+#[test]
 fn ignored_and_paused_projects_and_the_days_calls_are_kept_to() {
     let s = Scratch::new("kept");
     s.till("a", "shop", "2026-01-10", 8001);
@@ -231,4 +263,31 @@ fn ignored_and_paused_projects_and_the_days_calls_are_kept_to() {
         ],
     );
     assert_eq!(s.sent().len(), 1);
+}
+
+#[test]
+fn it_says_how_much_the_never_save_list_leaves_out() {
+    let s = Scratch::new("never");
+    has(&s.ok("shop", &["never", "customer"]), &["leaves out each message that names it", "capture status"]);
+    s.session("a", "shop", "2026-01-10", "the customer pays by card, and wants a receipt for it");
+    // Of what is left out not even the time is read: the file has it.
+    let day_ago = std::time::SystemTime::now() - Duration::from_secs(86_400);
+    let f = std::fs::File::options().append(true).open(s.0.join("claude/projects/p/a.jsonl")).unwrap();
+    f.set_modified(day_ago).unwrap();
+    has(
+        &s.ok("shop", &["capture", "past"]),
+        &["1 past session of which your never-save list leaves nothing", "no other past sessions"],
+    );
+    s.till("b", "shop", "2026-01-20", 8002);
+    let f = s.0.join("claude/projects/p/b.jsonl");
+    let one = std::fs::read_to_string(&f).unwrap();
+    let two = one.replace("fix the export please", "each customer gets a receipt by mail from now on");
+    std::fs::write(&f, format!("{two}{one}")).unwrap();
+    let out = s.ok("shop", &["capture", "past", "--yes"]);
+    has(&out, &["1 message is left out, as it names a word on your never-save list"]);
+    assert!(!s.sent().concat().contains("customer gets"));
+    has(
+        &s.ok("shop", &["capture", "status"]),
+        &["Of your 2 messages in the session read last, 1 was left out", "1 word on your"],
+    );
 }

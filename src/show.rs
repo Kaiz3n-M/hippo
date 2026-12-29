@@ -91,6 +91,7 @@ pub fn card(e: &Engine, id: i64) -> Result<Value> {
         "session_from": by.as_ref().map(|b| b.1),
         "said_at": from.as_ref().map(|o| o.at),
         "quote": from.as_ref().and_then(|o| o.quote.as_deref()),
+        "said_by": from.as_ref().and_then(|o| o.theirs).map(origin::by),
         "from": from.as_ref().map(|o| origin::line(Some(o), false)),
         "commit": code.first().and_then(|c| c.0.clone()),
         "repository": code.first().map(|c| c.1.clone()),

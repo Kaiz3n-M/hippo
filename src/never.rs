@@ -170,6 +170,10 @@ pub fn command(
             } else {
                 format!("already on the list {place}\n")
             };
+            out.push_str(
+                "`capture` leaves out each message that names it, and the reply to it: with a common word, much is not \
+                 read (hippo-mem capture status says how much)\n",
+            );
             let mut q = conn.prepare("SELECT namespace, text, coalesce(key, ''), tags FROM memories")?;
             let mut held = 0;
             for r in q.query_map([], |r| {

@@ -54,15 +54,97 @@ pub fn lines(older: &[Memory]) -> String {
     v.join("\n")
 }
 
-/// Delete `ids` alone: what each had replaced last holds again, with what came
-/// before that behind it. How many went.
-pub fn restore(e: &mut Engine, ids: &[i64]) -> Result<usize> {
-    let mut n = 0;
-    for &id in ids {
-        capture::make_way(e, id)?;
-        n += e.forget_alone(&[id], |_| false)?;
+/// What came of an undo, as the store has it afterwards.
+#[derive(Default, Debug)]
+pub struct Restored {
+    /// Deleted, of what was to go.
+    pub gone: usize,
+    /// Older ones that hold again.
+    pub again: Vec<Memory>,
+    /// Older ones that are gone, as the team took them back or replaced them since.
+    pub lost: Vec<Memory>,
+    older: Vec<Memory>,
+}
+
+impl Restored {
+    /// Read it back from the store, once more after a sync with the team.
+    pub fn look(&mut self, e: &Engine) -> Result<()> {
+        (self.again, self.lost) = (Vec::new(), Vec::new());
+        for m in &self.older {
+            if e.stored(m.id)?.is_none() {
+                self.lost.push(m.clone());
+            } else if e.holds_now(m.id)? {
+                self.again.push(m.clone());
+            }
+        }
+        Ok(())
     }
-    Ok(n)
+
+    /// Of what was deleted, whether anything stood behind it.
+    pub fn any(&self) -> bool {
+        !self.older.is_empty()
+    }
+
+    /// `lines`, or that there was nothing.
+    pub fn said(&self) -> String {
+        if self.any() { self.lines() } else { "It had replaced nothing, so nothing holds again.".into() }
+    }
+
+    /// What holds again and what does not, a line each.
+    pub fn lines(&self) -> String {
+        let mut v: Vec<String> = Vec::new();
+        let some = |ms: &[Memory]| {
+            let mut s: Vec<String> = ms.iter().take(10).map(|m| format!("  {}", mcp::line(m))).collect();
+            if ms.len() > 10 {
+                s.push(format!("  and {} more", ms.len() - 10));
+            }
+            s.join("\n")
+        };
+        if !self.again.is_empty() {
+            v.push(format!("Holds again:\n{}", some(&self.again)));
+        }
+        if self.any() && self.again.is_empty() && self.lost.is_empty() {
+            v.push("What it had replaced stays in the history: something newer holds in its place.".into());
+        }
+        if !self.lost.is_empty() {
+            v.push(format!(
+                "Not brought back, as a teammate replaced it or took it back since:\n{}",
+                some(&self.lost)
+            ));
+        }
+        v.join("\n")
+    }
+}
+
+/// Do `undo`, which deletes `ids`, and read back from the store what of all
+/// that stood behind them is live now, and what is gone.
+pub fn watch(e: &mut Engine, ids: &[i64], undo: impl FnOnce(&mut Engine) -> Result<()>) -> Result<Restored> {
+    let older = of(e, ids)?;
+    undo(e)?;
+    let mut r = Restored { older, ..Restored::default() };
+    for id in ids {
+        r.gone += usize::from(e.stored(*id)?.is_none());
+    }
+    r.look(e)?;
+    Ok(r)
+}
+
+/// Delete `ids` alone: what each had replaced last holds again, with what came
+/// before that behind it.
+pub fn restore(e: &mut Engine, ids: &[i64]) -> Result<Restored> {
+    let mut there = Vec::new();
+    for id in ids {
+        if e.stored(*id)?.is_some() && !there.contains(id) {
+            there.push(*id);
+        }
+    }
+    watch(e, &there, |e| {
+        for &id in &there {
+            capture::make_way(e, id)?;
+            e.undo_alone(&[id], |_| false)?;
+        }
+        Ok(())
+    })
 }
 
 /// Ask on a terminal; None: nothing is to go.
@@ -104,7 +186,8 @@ mod tests {
             assert_eq!(ask(&older, &mut says.as_bytes(), &mut out).unwrap(), want);
         }
         assert!(String::from_utf8(out).unwrap().contains("#2 [till.port] The till listens on port 7001"));
-        assert_eq!(restore(&mut e, &[c]).unwrap(), 1);
+        let r = restore(&mut e, &[c, c, 99]).unwrap();
+        assert_eq!((r.gone, ids(r.again), r.lost.len()), (1, vec![lamp, b], 0));
         let mut live = ids(e.list("shop", 9, None).unwrap());
         live.sort_unstable();
         assert_eq!(live, [b, lamp], "and the merged one is a memory again");

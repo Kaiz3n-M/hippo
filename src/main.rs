@@ -2010,7 +2010,18 @@ async fn run() -> Result<()> {
             eprintln!("hippo-mem team: {said}");
         }
     };
-    if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
+    // An undo goes by what the team has now, too.
+    let undoes = matches!(
+        cli.cmd,
+        Cmd::Tidy { undo: true, .. }
+            | Cmd::Capture { cmd: CaptureCmd::Undo { .. } | CaptureCmd::Past { undo: true, .. } }
+    );
+    if undoes
+        || matches!(
+            cli.cmd,
+            Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }
+        )
+    {
         team_sync(&mut engine);
     }
     // The agent may have run it: nothing says whose shell this is.
@@ -2327,19 +2338,32 @@ async fn run() -> Result<()> {
                     return Ok(());
                 }
                 Some(behind::Older::Restore) => {
-                    let n = behind::restore(&mut engine, &ids)?;
-                    println!("forgot {n}; what was replaced holds again");
-                    if let Some(left) = engine.left() {
+                    let mut back = behind::restore(&mut engine, &ids)?;
+                    let left = engine.left();
+                    team_sync(&mut engine);
+                    back.look(&engine)?;
+                    if back.gone == 0 {
+                        println!("not found: nothing was deleted");
+                        return Ok(());
+                    }
+                    println!("forgot {}. {}", back.gone, back.said());
+                    if let Some(left) = left {
                         println!("But {left}.");
                     }
-                    team_sync(&mut engine);
                     return Ok(());
                 }
                 Some(behind::Older::Delete) => {}
             }
+            let mut there = std::collections::HashSet::new();
+            for id in &ids {
+                if engine.stored(*id)?.is_some() {
+                    there.insert(*id);
+                }
+            }
             let mut said = Vec::new();
             let done = engine.forget_each(&ids, |id, gone| {
-                said.push((id, if gone { "forgot" } else { "not found" }));
+                // Gone with one of the others already, as its older value.
+                said.push((id, if gone || there.contains(&id) { "forgot" } else { "not found" }));
             });
             let left = engine.left();
             for (id, s) in said {
@@ -2719,8 +2743,18 @@ async fn run() -> Result<()> {
         Cmd::Tidy { apply, all, undo } => {
             if undo {
                 let ids = engine.untidy()?;
-                println!("restored {} memories", ids.len());
                 team_sync(&mut engine);
+                let mut n = 0;
+                for id in &ids {
+                    n += usize::from(engine.holds_now(*id)?);
+                }
+                println!("restored {n} memor{}", if n == 1 { "y" } else { "ies" });
+                if n < ids.len() {
+                    println!(
+                        "Not brought back, as a teammate replaced or deleted them since: {}",
+                        ids.len() - n
+                    );
+                }
                 return Ok(());
             }
             let names: Vec<String> = if all {
@@ -2867,13 +2901,13 @@ async fn run() -> Result<()> {
                 json: false,
             };
             if undo {
-                capture_past_undo(&mut engine)?;
+                capture_past_undo(&mut engine, &team_sync)?;
             } else {
                 let limit = limit.map(|n| n as usize);
                 capture_past(&mut engine, &cli.llm, &run, &ns, since.as_deref(), limit, yes)?;
             }
         }
-        Cmd::Capture { cmd } => run_capture(&mut engine, &cli.llm, cmd)?,
+        Cmd::Capture { cmd } => run_capture(&mut engine, &cli.llm, cmd, &team_sync)?,
         Cmd::Consolidate { limit, min_chars, all, quiet, ids, jobs } => {
             let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Consolidate)) else {
                 if !quiet {
@@ -2925,7 +2959,12 @@ async fn run() -> Result<()> {
     Ok(())
 }
 
-fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Result<()> {
+fn run_capture(
+    engine: &mut Engine,
+    llm: &model::Args,
+    cmd: CaptureCmd,
+    team_sync: &dyn Fn(&mut Engine),
+) -> Result<()> {
     use model::{capture, switch};
     let now = engine.clock();
     match cmd {
@@ -2987,6 +3026,19 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                     mcp::date(at)
                 );
             }
+            let l = capture::left_out(engine)?;
+            if l.messages > 0 {
+                println!(
+                    "Of your {} messages in the session read last, {} {} left out with the reply to {}: {} {} on your \
+                     never-save list (hippo-mem never).",
+                    l.of,
+                    l.messages,
+                    if l.messages == 1 { "was" } else { "were" },
+                    if l.messages == 1 { "it" } else { "each" },
+                    if l.messages == 1 { "it names" } else { "they name" },
+                    if l.words == 1 { "1 word".to_string() } else { format!("{} words", l.words) }
+                );
+            }
             for r in capture::runs(engine, 10)? {
                 let what = match r.memories.len() {
                     _ if r.undone => "taken back".to_string(),
@@ -3012,15 +3064,21 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
             }
         }
         CaptureCmd::Undo { reading } => match capture::undo(engine, reading, now)? {
-            Some((id, n)) => {
+            Some((id, n, mut back)) => {
+                let left = engine.left();
+                team_sync(engine);
+                back.look(engine)?;
                 println!(
-                    "Took back reading {id}: {n} {} gone, and what had been replaced is there again.",
+                    "Took back reading {id}: {n} {} gone.",
                     if n == 1 { "memory is" } else { "memories are" }
                 );
+                if back.any() {
+                    println!("{}", back.lines());
+                }
                 for m in capture::not_its_own(engine.conn(), id)? {
                     println!("#{m} stays: capture did not save it (to delete it: hippo-mem forget {m})");
                 }
-                if let Some(l) = engine.left() {
+                if let Some(l) = left {
                     println!("({l})");
                 }
             }
@@ -3168,11 +3226,19 @@ fn capture_past(
     if plan.nowhere > 0 {
         println!("Not counted: {} that ran in a folder that is gone.", plan.nowhere);
     }
+    if plan.silent > 0 {
+        println!(
+            "Not counted: {} past session{} of which your never-save list leaves nothing to read (hippo-mem never).",
+            plan.silent,
+            if plan.silent == 1 { "" } else { "s" }
+        );
+    }
     let n = plan.sessions.len();
     let (Some(first), Some(last)) = (plan.sessions.first(), plan.sessions.iter().map(|s| s.last).max())
     else {
         println!(
-            "There are no past sessions here that hippo has not read{}.",
+            "There are no {}past sessions here that hippo has not read{}.",
+            if plan.silent > 0 { "other " } else { "" },
             if run.all { "" } else { " (--all-projects: everywhere)" }
         );
         return Ok(());
@@ -3196,6 +3262,14 @@ fn capture_past(
         );
     }
     println!("{}", switch::statement_past(&args));
+    if plan.left_out > 0 {
+        println!(
+            "{} message{} left out, as {} a word on your never-save list, and the reply to each.",
+            plan.left_out,
+            if plan.left_out == 1 { " is" } else { "s are" },
+            if plan.left_out == 1 { "it names" } else { "they name" }
+        );
+    }
     if let Some(left) = backfill::calls_left(&cfg).filter(|&c| c < (plan.calls() + plan.more()) as u64) {
         println!(
             "{left} of today's calls are left: it stops when they are used up, and goes on when you run it again."
@@ -3289,7 +3363,7 @@ fn capture_past(
     Ok(())
 }
 
-fn capture_past_undo(engine: &mut Engine) -> Result<()> {
+fn capture_past_undo(engine: &mut Engine, team_sync: &dyn Fn(&mut Engine)) -> Result<()> {
     let Some(_lock) = model::switch::lock(&home())? else {
         anyhow::bail!(
             "a run is reading sessions just now; try again in a few minutes. Nothing was taken back"
@@ -3297,13 +3371,19 @@ fn capture_past_undo(engine: &mut Engine) -> Result<()> {
     };
     let now = engine.clock();
     match model::capture::backfill::undo(engine, now)? {
-        Some((k, n)) => {
+        Some((k, n, mut back)) => {
+            let left = engine.left();
+            team_sync(engine);
+            back.look(engine)?;
             println!(
-                "Took back what the last `capture past` saved from {k} session{}. Memories gone: {n}; what they had \
-                 replaced is there again. Those sessions are not read a second time.",
+                "Took back what the last `capture past` saved from {k} session{}. Memories gone: {n}. Those sessions \
+                 are not read a second time.",
                 if k == 1 { "" } else { "s" }
             );
-            if let Some(l) = engine.left() {
+            if back.any() {
+                println!("{}", back.lines());
+            }
+            if let Some(l) = left {
                 println!("({l})");
             }
         }

@@ -603,7 +603,7 @@ fn forget_names_what_would_go_too_and_can_keep_it() {
         );
     }
     assert!(h.ok(&["export"]).contains("7002"));
-    assert!(h.ok(&["forget", "3", "--restore"]).contains("holds again"));
+    assert!(h.ok(&["forget", "3", "--restore"]).contains("Holds again"));
     let there = h.ok(&["list"]);
     assert!(there.contains("7001") && !there.contains("7000") && !there.contains("7002"), "{there}");
     h.ok(&["forget", "2", "--with-older"]);

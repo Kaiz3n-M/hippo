@@ -129,7 +129,7 @@ fn a_memory_says_where_it_came_from_when_asked_for_and_nowhere_else() {
     s.hook("session-start", json!({"source": "startup"}));
     s.hook("prompt", json!({"prompt": "We always use pnpm in this repo, never npm. Please fix the export."}));
     assert!(s.tool("remember", json!({"text": "The till listens on port 8080"})).starts_with("saved #2"));
-    let words = "said on ";
+    let words = "you said on ";
     has(&s.ok(&["show", "1"]), &[words, "in session ab12: \"We always use pnpm", "sessions show ab12"]);
     has(&s.ok(&["show", "2"]), &["in session ab12; the words are not recorded"]);
     let v: Value = serde_json::from_str(&s.ok(&["show", "1", "--json"])).unwrap();

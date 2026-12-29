@@ -45,8 +45,8 @@ Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-h
   agent gets the line or two that apply, not a pasted history.
 - **Warnings for old notes.** A note says to run `./scripts/deploy.sh`, but the
   file is gone: the agent sees it marked *may be outdated*.
-- **Memory you can check.** `hippo-mem show <id>` says in which session you said it, and in
-  which words. With `hippo-mem review on`, what the agent saves waits for your yes.
+- **Memory you can check.** `hippo-mem show <id>` says which session it is from, who
+  said it there, you or the assistant, and in which words. With `hippo-mem review on`, what the agent saves waits for your yes.
 - **Memory you can read and fix.** `hippo-mem ui --open` shows every memory on a
   local page, where you can edit or delete it. `hippo-mem history deploy.target`
   shows the values a fact had.

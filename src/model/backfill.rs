@@ -81,6 +81,8 @@ pub struct Session {
     /// There may be newer memories to compare its facts with: a short call
     /// more for each of `calls`.
     more: bool,
+    /// Messages of it that name a word on the never-save list.
+    never: usize,
     lines: Vec<Line>,
 }
 
@@ -142,6 +144,10 @@ pub struct Plan {
     /// and that hippo does not know.
     pub paused: usize,
     pub nowhere: usize,
+    /// Those of which the never-save list leaves nothing to read, and the messages it
+    /// leaves out of the others.
+    pub silent: usize,
+    pub left_out: usize,
     ignored: Vec<String>,
     /// Left out of this, to be forgotten as unfinished.
     dropped: Vec<String>,
@@ -236,6 +242,8 @@ pub fn plan(e: &Engine, ask: Ask, now: i64) -> Result<Plan> {
         s.skip(&heard);
         s.count();
     });
+    let since = |s: &Session| ask.since.is_none_or(|d| day::of(s.last) >= d);
+    p.silent = all.iter().filter(|s| s.calls == 0 && s.never > 0 && since(s)).count();
     all.retain(|s| s.calls > 0 && ask.since.is_none_or(|d| day::of(s.last) >= d));
     all.sort_by(|a, b| (b.last, &b.id).cmp(&(a.last, &a.id)));
     let open = |s: &Session| rows.past.get(&s.id).is_some_and(|r| r.1);
@@ -261,6 +269,7 @@ pub fn plan(e: &Engine, ask: Ask, now: i64) -> Result<Plan> {
     rest.iter_mut().for_each(|s| s.skip(&heard));
     p.dropped = rest.iter().filter(|s| open(s)).map(|s| s.id.clone()).collect();
     p.others = rest.iter().filter(|s| s.calls > 0).count();
+    p.left_out = chosen.iter().map(|s| s.never).sum();
     p.sessions = chosen;
     Ok(p)
 }
@@ -348,6 +357,7 @@ fn scan(s: Past, aside: &super::Aside) -> Option<Session> {
         last,
         calls: 0,
         more: false,
+        never: aside.left_out().messages,
         lines: all.iter().map(line).collect(),
     })
 }
@@ -777,7 +787,7 @@ pub fn left(conn: &Connection) -> Result<usize> {
 
 /// Take back all that the last batch saved: how many sessions gave something,
 /// and how many memories went. What it had not read yet is left alone.
-pub fn undo(e: &mut Engine, now: i64) -> Result<Option<(usize, usize)>> {
+pub fn undo(e: &mut Engine, now: i64) -> Result<Option<(usize, usize, crate::behind::Restored)>> {
     if !used(e.conn())? {
         return Ok(None);
     }
@@ -811,14 +821,18 @@ pub fn undo(e: &mut Engine, now: i64) -> Result<Option<(usize, usize)>> {
     if n > 0 {
         e.wipe()?;
     }
-    for (id, _) in ids {
-        n += usize::from(take_back(e, id)?);
-    }
+    let ids: Vec<i64> = ids.into_iter().map(|i| i.0).collect();
+    let back = crate::behind::watch(e, &ids, |e| {
+        for id in &ids {
+            n += usize::from(take_back(e, *id)?);
+        }
+        Ok(())
+    })?;
     let c = e.conn();
     let q = "UPDATE capture_runs SET undone = ?2 WHERE id IN (SELECT run FROM capture_past_runs WHERE batch = ?1)";
     c.execute(q, [batch, now])?;
     c.execute("UPDATE capture_past SET open = 0 WHERE batch = ?1", [batch])?;
-    Ok(Some((sessions.len(), n)))
+    Ok(Some((sessions.len(), n, back)))
 }
 
 #[cfg(test)]
