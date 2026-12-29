@@ -93,6 +93,17 @@ impl Home {
         text
     }
 
+    /// A `claude` that does what it is told: setup is not done without one.
+    fn claude(&self) {
+        let p = self.root.join("bin").join(if cfg!(windows) { "claude.cmd" } else { "claude" });
+        std::fs::write(&p, if cfg!(windows) { "@exit /b 0\r\n" } else { "#!/bin/sh\nexit 0\n" }).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+
     /// Another `hippo`, as npm links one: a script.
     fn other_hippo(&self) {
         let p = self.root.join("bin").join(if cfg!(windows) { "hippo.cmd" } else { "hippo" });
@@ -181,6 +192,7 @@ fn another_tools_hook_commands_never_exit_2() {
 #[test]
 fn remove_leaves_the_other_tools_entries() {
     let h = Home::new("remove");
+    h.claude();
     let app = h.app();
     let zed = if cfg!(windows) { app.join("Zed") } else { h.at(".config/zed") };
     let servers = |key: &str| json!({ key: {"hippo": their_server()} });

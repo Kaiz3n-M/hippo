@@ -107,3 +107,15 @@ fn rules_names_a_number_it_lists() {
     let id = out.split("--remove ").nth(1).and_then(|r| r.split_whitespace().next()).unwrap_or_default();
     assert!(out.contains(&format!("#{id} ")), "{out}");
 }
+
+#[test]
+fn setup_without_claude_on_path_is_not_done() {
+    let h = Home::new("noclaude");
+    let out = h.run(&["setup", "claude-code"]);
+    let said = both(&out);
+    assert!(!out.status.success(), "{said}");
+    assert!(!said.contains("Done."), "{said}");
+    assert!(said.contains("claude mcp add") && said.contains("One step is left"), "{said}");
+    // Taking it out again has nothing to do there.
+    h.ok(&["setup", "claude-code", "--remove"]);
+}

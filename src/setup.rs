@@ -650,6 +650,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     }
     let step = if o.remove { "1/2" } else { "2/3" };
     let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb))) };
+    // What is left for the user to run, when `claude` could not be.
+    let mut left = None;
     match ran {
         None => println!("{step} MCP server: was not registered"),
         Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {verb}ed at user scope"),
@@ -664,10 +666,20 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 bail!("claude {} failed: {}", mcp_args(verb).join(" "), msg.trim());
             }
         }
-        Some(Err(_)) => println!(
-            "{step} MCP server: `claude` is not on PATH; run this yourself:\n    claude {}",
-            mcp_args(verb).join(" ")
-        ),
+        // Without `claude`, its own record still says whether anything is to be done.
+        Some(Err(_)) if o.remove && claude_server(&name, false) != Some(true) => {
+            println!("{step} MCP server: was not registered")
+        }
+        Some(Err(_)) if !o.remove && claude_registered(&name, &exe) => {
+            println!("{step} MCP server: already registered")
+        }
+        Some(Err(_)) => {
+            let words: Vec<String> = mcp_args(verb).into_iter().map(|w| word(&w)).collect();
+            let cmd = format!("claude {}", words.join(" "));
+            let not = if o.remove { "removed" } else { "registered" };
+            println!("{step} MCP server: NOT {not}, `claude` is not on PATH");
+            left = Some(cmd);
+        }
     }
     // Read again: the download can take minutes, and Claude Code writes to
     // this file too (a permission granted meanwhile).
@@ -680,12 +692,37 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         let what = if o.remove { "removed from" } else { "added to" };
         println!("{step} hooks: {what} {}", path.display());
     }
+    if let Some(cmd) = left {
+        println!(
+            "\nOne step is left. Run this where `claude` is found, then start a new session:\n    {cmd}"
+        );
+        bail!(
+            "Claude Code is not finished: its MCP server is still to be {verb}{}",
+            if o.remove { "d" } else { "ed" }
+        );
+    }
     if !o.remove {
         println!(
             "\nDone. Start a new Claude Code session; hippo now recalls on every prompt and keeps what you tell it."
         );
     }
     Ok(())
+}
+
+/// `s` as one word of a shell command.
+fn word(s: &str) -> String {
+    if s.contains([' ', '\'', '"']) || (cfg!(windows) && s.contains('\\')) {
+        shell_path(Path::new(s))
+    } else {
+        s.to_string()
+    }
+}
+
+/// Whether Claude Code's own record already runs this binary as `name`.
+fn claude_registered(name: &str, exe: &Path) -> bool {
+    let file = env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json");
+    let entry = &read_config(&file)["mcpServers"][name];
+    namesake::is_our_server_json(entry) && entry["command"].as_str() == Some(&exe.display().to_string())
 }
 
 /// Agents set up by editing their config files directly.
