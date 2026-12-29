@@ -2578,7 +2578,7 @@ async fn run() -> Result<()> {
                         println!("What they had replaced holds again:");
                         let only = paths::of_all(engine.conn(), back.iter().map(|x| &x.1));
                         for (ns, m) in &back {
-                            println!("  [{ns}] {} ({})", mcp::line_only(m, &only), mcp::date(m.created_at));
+                            println!("  [{ns}] {}", mcp::line_only(m, &only));
                         }
                     }
                     if let Some(left) = engine.left() {
