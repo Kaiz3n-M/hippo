@@ -1739,6 +1739,36 @@ CPU mode.
 
 The [blind test](../eval/capture2/README.md) says how well this works and where it fails.
 
+#### The sessions you had before
+
+Capture reads what is said from the day you turn it on. `hippo-mem capture past` reads the
+sessions of this project that came before, so that a new memory does not start empty. It
+works with capture on or off.
+
+- **Only you start it.** The command counts the sessions on your computer, says from when to
+  when they are, how many calls and tokens they take, the list price and what is sent, and
+  asks. Without a terminal it needs `--yes`. In an agent's shell it sends nothing, `--yes` or
+  not, and no hook and no background run goes on with it.
+- **Which sessions.** The newest 30 that are over, the oldest of them first, so that what
+  you said later replaces what you said earlier. `--limit` and `--since` change that,
+  `--all-projects` takes every project's, each saved to its own. Not a part that capture
+  has read already, nor the copy of an earlier session at the start of a resumed one. Projects you told
+  `hippo-mem sessions` to ignore stay out, and so do pauses, `<private>` parts and what is
+  on your never-save list.
+- **What is older stays older.** Each memory has the day it was said. A fact that a newer
+  memory has overtaken is kept as its former value (`hippo-mem history` shows it); one that
+  hippo-mem knows, or knew and has replaced since, is not saved again. Which stored memory a
+  fact is about, the model says, so an old value can still come in beside the new one.
+  `--as-of` shows such a memory from the day it was read on, not the day it was said.
+- **Stopping.** At a usage limit, at the day's cap on calls or after Ctrl-C, what was read is
+  saved; the same command goes on with the rest.
+- **Taking it back.** Each session is one reading: `hippo-mem capture undo <reading>` takes
+  back its memories, `hippo-mem capture past --undo` those of the last `capture past`. The
+  sessions are not read a second time.
+
+The [blind test](../eval/capture2/README.md) was of sessions read when they ended. How well a
+model does with months of old ones has not been measured yet.
+
 What each stage does to accuracy, latency and cost was measured before it
 shipped; see [benchmarks](benchmarks.md#model-mode) and
 [Tried, measured, not shipped](#tried-measured-not-shipped).

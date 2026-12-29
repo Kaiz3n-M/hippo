@@ -60,6 +60,7 @@ pub fn setup_all(
     o: SetupAll,
     download: impl FnOnce() -> Result<()>,
     notes: impl FnOnce() -> Option<usize>,
+    past: impl FnOnce() -> usize,
 ) -> Result<()> {
     let found: Vec<Target> = Target::all().filter(|t| t.installed()).collect();
     if found.is_empty() {
@@ -126,12 +127,12 @@ pub fn setup_all(
             }
         }
     }
-    ending(notes());
+    ending(notes(), past());
     unfinished(&broken)
 }
 
 /// A yes at a terminal. Without one, nothing is read and the answer is no.
-fn asked(question: &str) -> Result<bool> {
+pub fn asked(question: &str) -> Result<bool> {
     if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
         return Ok(false);
     }
@@ -153,7 +154,8 @@ pub fn command_name() -> String {
 }
 
 /// What to do now that hippo is set up: `notes` is what `import` would take.
-pub fn ending(notes: Option<usize>) {
+/// `past`: how many sessions Claude Code has kept.
+pub fn ending(notes: Option<usize>, past: usize) {
     let hippo = command_name();
     println!(
         "\nNow try it. In a new session, say:\n    \
@@ -175,6 +177,13 @@ pub fn ending(notes: Option<usize>) {
             "\nHave notes in a project (CLAUDE.md, AGENTS.md, another memory server)? \
              `{hippo} import` there shows what it would keep."
         ),
+    }
+    if past > 0 {
+        println!(
+            "\nClaude Code has kept {past} past session{} on this computer. In a project, `{hippo} capture past` says \
+             what it takes to have a model save the lasting facts of its own, and asks.",
+            if past == 1 { "" } else { "s" }
+        );
     }
 }
 

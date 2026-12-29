@@ -190,7 +190,7 @@ fn again(conn: &Connection, f: &Fact) -> bool {
 
 /// Whether `text` says what `note` says: as good as the same words, and no
 /// number, name or "not" that the note lacks.
-fn same(e: &Engine, text: &str, note: &str) -> bool {
+pub(super) fn same(e: &Engine, text: &str, note: &str) -> bool {
     if !same_values(text, note, "") {
         return false;
     }
@@ -225,7 +225,7 @@ fn denies(s: &str) -> bool {
         || s.contains("no longer")
 }
 
-fn words(s: &str) -> Vec<String> {
+pub(super) fn words(s: &str) -> Vec<String> {
     let mut w: Vec<String> = s
         .split(|c: char| !c.is_alphanumeric())
         .map(str::to_lowercase)

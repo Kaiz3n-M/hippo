@@ -166,6 +166,11 @@ fn ignored_roots(home: &Path) -> Vec<String> {
     serde_json::from_str(&s).unwrap_or_default()
 }
 
+fn is_ignored(ignored: &[String], cwd: &str, h: &Home) -> bool {
+    let at = norm(cwd);
+    ignored.iter().any(|r| under(&at, r) || h.git.as_deref().map(path_norm).as_ref() == Some(r))
+}
+
 /// Add this project to those never read, or take it off. What the index has of
 /// it goes at once.
 fn ignore(run: &Run, on: bool) -> Result<String> {
@@ -564,10 +569,7 @@ fn sync(run: &Run, index: &Connection) -> Result<Vec<i64>> {
         index.execute("DELETE FROM files WHERE id = ?1", [id])?;
         Ok(())
     };
-    let is_ignored = |cwd: &str, h: &Home| {
-        let at = norm(cwd);
-        ignored.iter().any(|r| under(&at, r) || h.git.as_deref().map(path_norm).as_ref() == Some(r))
-    };
+    let is_ignored = |cwd: &str, h: &Home| is_ignored(&ignored, cwd, h);
     let found = transcripts(&run.claude);
     let mut homed =
         |cwd: &str| homes.entry(cwd.to_string()).or_insert_with(|| home_of(cwd, db.as_ref(), run.ns)).clone();
@@ -614,6 +616,47 @@ fn sync(run: &Run, index: &Connection) -> Result<Vec<i64>> {
         }
     }
     Ok(out)
+}
+
+/// A session of the past, for `capture past`.
+pub struct Past {
+    pub id: String,
+    pub path: PathBuf,
+    pub cwd: String,
+    /// Whether it is one of this project.
+    pub own: bool,
+    /// The names its project's memories may be kept under.
+    pub names: Vec<String>,
+}
+
+/// The sessions of this project, or all, but for the one this runs in and
+/// those the user told hippo to ignore. Read is only in which folder they ran.
+pub fn past(run: &Run) -> Result<Vec<Past>> {
+    let db = open_memory(run.db)?;
+    let ignored = ignored_roots(run.home);
+    let here = home_of(&run.dir.to_string_lossy(), db.as_ref(), run.ns);
+    let mut homes: HashMap<String, Home> = HashMap::new();
+    let mut out = Vec::new();
+    for path in transcripts(&run.claude) {
+        let id = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        if run.current.as_ref() == Some(&id) {
+            continue;
+        }
+        let Some(cwd) = cwd_of(&path) else { continue };
+        let h = homes.entry(cwd.clone()).or_insert_with(|| home_of(&cwd, db.as_ref(), run.ns)).clone();
+        let own = belongs(&h, &here);
+        if is_ignored(&ignored, &cwd, &h) || !(run.all || own) {
+            continue;
+        }
+        out.push(Past { id, path, cwd, own, names: if own { here.names.clone() } else { h.names } });
+    }
+    Ok(out)
+}
+
+/// How many sessions Claude Code keeps, by the names of their files alone.
+pub fn count(claude: &Path) -> usize {
+    let agents = |p: &PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("agent-"));
+    transcripts(claude).iter().filter(|p| !agents(p)).count()
 }
 
 fn damaged(x: &anyhow::Error) -> bool {

@@ -306,7 +306,7 @@ fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
     let to = std::fs::metadata(h.file()).unwrap().len();
     h.add(&[user(DAY, "Osei owns the kiosk <private>zorblax</private>"), user(DAY, "and test it")]);
     let said = |from| -> Vec<_> {
-        entries(Path::new(&h.file()), from)
+        entries(Path::new(&h.file()), from, u64::MAX)
             .unwrap()
             .0
             .into_iter()
@@ -369,7 +369,7 @@ fn a_long_session_is_read_in_pieces_that_miss_nothing() {
     }
     let (mut from, mut all, mut n) = (0, Vec::new(), 0);
     loop {
-        let p = next(Path::new(&h.file()), from).unwrap();
+        let p = next(Path::new(&h.file()), from, u64::MAX).unwrap();
         let sent: usize = p.entries.iter().map(|e| shown(e).chars().count()).sum();
         assert!(sent <= PIECE_CHARS + USER_CHARS && !p.entries.is_empty());
         assert!(p.earlier.len() == if n == 0 { 0 } else { EARLIER });
@@ -388,7 +388,7 @@ fn a_long_session_is_read_in_pieces_that_miss_nothing() {
     for i in 0..40 {
         h.add(&[says(DAY, &word(i))]);
     }
-    let p = next(Path::new(&h.file()), 0).unwrap();
+    let p = next(Path::new(&h.file()), 0, u64::MAX).unwrap();
     assert!(!p.last && p.entries.len() > 3 && p.entries.len() < 20);
 }
 
@@ -430,7 +430,7 @@ fn a_text_cannot_pass_for_another_entry() {
         to: 1,
         last: true,
     };
-    let s = prompt(&p, &[], &HashSet::new());
+    let s = prompt(&p, &[], &HashSet::new(), "");
     assert_eq!(s.matches("<entry ").count(), 1);
     assert_eq!(s.matches("</entry>").count(), 1);
 }
@@ -791,7 +791,7 @@ fn a_reply_to_what_is_private_is_held_back_wherever_the_message_stands() {
     run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
     let p = fake.prompts.lock().unwrap().join("\n");
     assert!(!p.contains("zorblax") && p.contains("Starting with") && p.contains("Osei"), "{p}");
-    let said = |from| format!("{:?}", entries(Path::new(&h.file()), from).unwrap().0);
+    let said = |from| format!("{:?}", entries(Path::new(&h.file()), from, u64::MAX).unwrap().0);
     assert!(!said(to + 1).contains("zorblax") && said(to + 1).contains("Osei"), "{}", said(to + 1));
 }
 
@@ -819,7 +819,7 @@ fn told(h: &Home, said: &[(String, String)], out: &[String]) -> Piece {
             }
         }
     }
-    next(Path::new(&h.file()), 0).unwrap()
+    next(Path::new(&h.file()), 0, u64::MAX).unwrap()
 }
 
 #[test]

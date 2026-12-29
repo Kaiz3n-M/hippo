@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- **`hippo-mem capture past`** reads the Claude Code sessions you had before, so that a new
+  memory does not start empty: this project's newest 30, the oldest first, each fact dated
+  as it was said. It says first what it would send and cost, and asks; no hook starts
+  it, and in an agent's shell it refuses. A fact that a newer memory has overtaken goes in as its former value. It goes
+  on after a usage limit or Ctrl-C, and `--undo` takes it all back. `setup` says how many
+  past sessions there are. How good the memories from old sessions are has not been measured
+  yet ([the sessions you had before](docs/how-it-works.md#the-sessions-you-had-before)).
+
+### Changed
+
+- `hippo-mem capture undo` of a reading whose memory was replaced since no longer makes the
+  value before it current again: that becomes a former value of the newer one.
+
 ### Fixed
 
 - What you type while Claude Code works was seen by the prompt hook only. `hippo-mem sessions`,

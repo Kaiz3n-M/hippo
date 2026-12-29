@@ -22,7 +22,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem sessions [search "words"\|show <id>\|forget\|ignore\|unignore]` | search past Claude Code sessions word for word; nothing is read until you run it (see [past sessions](how-it-works.md#search-of-past-sessions)) |
 | `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
-| `hippo-mem capture on\|off\|status\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now |
+| `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
 | `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's |
 | `hippo-mem doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
 | `hippo-mem last [rule or "#12"]` | what the latest session here was shown, when and by which path; for `"#12"`, whether it was shown or why not; for a rule in your words, the five closest memories, each with that answer. "Shown" means handed to the agent, not that it heeded it. Keeps ids, times and reasons only, for 7 days or 2,000 events |
@@ -62,6 +62,7 @@ It is about **when hippo-mem learnt something, not when it became true**: a move
 made in February and saved in April is not there in March. Also:
 
 - Forgotten memories are gone from the past too.
+- What `capture past` read in an old session is there from the day of that reading on.
 - An import keeps the dates of a hippo-mem export, but not replaced values.
 - Where nothing says when a value was replaced (a `tidy` merge, or an older
   note kept in place of a newer one), the later of the two saving days is

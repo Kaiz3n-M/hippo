@@ -131,6 +131,8 @@ turn it on.
   command output, unless quoted in the talk. Recognised secrets are masked.
 - In our test it took one call and about 16,000 tokens a session ($0.006 at list
   price), counted against your plan.
+- `hippo-mem capture past` does the same for the sessions you had before: it says what
+  that sends and costs, and asks. How good those memories are has not been measured yet.
 - In a blind test on 30 written sessions, 87% of questions were answered right,
   against 72% with an agent that saves by itself. 3.8% of its memories were wrong
   and 4.3% outdated ([details](docs/how-it-works.md#what-is-sent-what-it-costs-what-it-got-wrong)).
