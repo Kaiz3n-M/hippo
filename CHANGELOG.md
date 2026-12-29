@@ -8,7 +8,7 @@ story. In a store without long memories nothing changes for shorter ones.
 ### Fixed
 
 - **The prompt hook no longer stays silent when the best memory is long.** Over
-  1,000 characters it showed nothing. Now long messages have room for 2,000, and where a
+  1,000 characters it showed nothing. Now there is room for 2,000, and where a
   memory still does not fit it shows the sentences that bear on your message and goes on to
   the next memory. Such a part brings everything in the memory that ends, replaces or limits
   something ("Don't", "since May", "only for"); if that does not fit, or the memory is not
@@ -57,6 +57,7 @@ story. In a store without long memories nothing changes for shorter ones.
   of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
   instead of 146). Short ones take as long as before.
 - The hook adds more text at long messages, about 1,230 characters on average instead of 668.
+  At short ones it adds more only in stores with long memories.
 - The blind test was run before the last change to how long memories are shown in part. On
   12,175 of the same messages the hook then shows the needed memory at 58.7% instead of 57.3%
   and speaks up as often as before. But memories of 1,200 characters or more are now often

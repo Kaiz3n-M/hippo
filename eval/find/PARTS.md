@@ -20,7 +20,7 @@ A note that would fit is shown whole and tests nothing, so talk about nothing in
 
 On the half for building and the cases written by hand (96 replies) a model listed the words that take the passage back. The program before the fix shows the passage without them in 34 replies, the rule in none. The judge flagged none of 33 parts of an earlier, more open version.
 
-**What it costs** was looked at on development notes before the rule was chosen. With the hook's old limit of 1,000 characters the strict rule showed the needed sentence of a long note in 39% of the replies instead of 58%, far outside bar 2. A note shown whole cannot mislead, and most long notes have 420 to 1,400 characters. So for a long message the limit is now 2,000, as it already was for a question about several memories; the needed sentence is then shown in 63 to 65%.
+**What it costs** was looked at on development notes before the rule was chosen. With the hook's old limit of 1,000 characters the strict rule showed the needed sentence of a long note in 39% of the replies instead of 58%, far outside bar 2. A note shown whole cannot mislead, and most long notes have 420 to 1,400 characters. So the limit is now 2,000, as it already was for a question about several memories; the needed sentence is then shown in 63 to 65%.
 
 ## Result of the counted run
 
@@ -38,5 +38,11 @@ Bar 1 is met. Read by hand, all 35 show what takes the passage back. Two are not
 
 - 6-0, short question (the judge's one "slightly off"): the lead-in "What works is dull" is cut, so the right advice follows directly on the list of what not to do.
 - 7-4, short question (found by hand, the judge said "fine"): "leave -n off for that folder" is shown, without the sentence that names the folder. The reader sees that there is a limit, not what it is.
+
+Bars 2 and 3 are met too: the needed note is shown 1.4 points more often, the hook speaks at exactly the same messages, and it takes 0 to 1% longer at long prompts (figures and one loss, at notes of 1,200 characters or more, in [SIZES.md](SIZES.md)).
+
+The counted run used the build before the last one, which lacked the limit of 20,000 characters. The build with it gave the same bytes in all 128 replies.
+
+After the run one thing was changed, not the rule: short questions got the same room of 2,000 characters, which the counted program gave to long messages only (a note the reranker is not sure of still gets 1,000; the reason is in SIZES.md). Long ones get the same bytes. Of the short ones six replies differ, all of them with more of the note; judged again, none is flagged and 7-4 is now called slightly off by the judge too.
 
 What this does not show: notes by one model, questions by the same one, in English; the judge is that model too. The lists of words were written after reading the building half. A note that takes something back without any such word can still be shown wrongly.

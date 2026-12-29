@@ -135,7 +135,7 @@ None of this was in the rule, and nothing was changed by it.
 
 ### The fix after a review, and what it costs
 
-All figures above were measured before it. A review found that a part of a long note could leave out what takes it back. The rule for parts is now stricter and a long message has room for 2,000 characters instead of 1,000 (reasons and test in [PARTS.md](PARTS.md)); of a message over 4,000 characters the first and the last 2,000 are read, which no message of this material has.
+All figures above were measured before it. A review found that a part of a long note could leave out what takes it back. The rule for parts is now stricter and there is room for 2,000 characters instead of 1,000 (reasons and test in [PARTS.md](PARTS.md)); of a message over 4,000 characters the first and the last 2,000 are read, which no message of this material has.
 
 The program before and after the fix, at the same 12,175 long prompts of the run (the first 34% of all cells, chosen before; 6,087 with an answer, 4,870 of other projects, 1,218 about something not stored). The material was known by then, so these are development figures, not a blind test. "Shown" counts only if the rule stands in what is shown, not if the note is named.
 
@@ -150,3 +150,6 @@ The program before and after the fix, at the same 12,175 long prompts of the run
 
 The gain comes from the room and hides a loss. By length of the needed note: 400 to 699 characters 28 / 40%, 700 to 1,199 62 / 68%, **from 1,200 on 71 / 62%**: there the note is now often only named. In 17% of all replies a note is only named.
 
+**Short questions** (the first 2,148 ordinary ones of the run, development figures too). With the strict rule in the old room the needed sentence of a long note was shown in 81 of 279 replies instead of 145. With 2,000 characters for all it is 161, but the hook spoke 42 times more, 31 of them for another project: a long note that the reranker is not sure of had been kept out for want of room. Such a note keeps the old limit of 1,000. Final: 146 of 279, and the hook speaks at the same 1,260 questions as before, with 1,100 characters on average instead of 992. In stores of short notes not a byte differs.
+
+Time of the final program, two rounds of 60 prompts of each length by turns, at loads of 4 to 6. The hook at long prompts: 161 to 163 and 159 to 160 ms at 10,000 mostly short notes, 116 to 116 and 115 to 116 ms at 4,560 notes of which 2,160 have 400 characters or more. At short prompts -3 to +2%. `recall` at short prompts -3 to 0%, at long ones between -14 and +11%: too uneven to say anything about it.
