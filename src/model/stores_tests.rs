@@ -864,9 +864,23 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     let i = d.below(both.len());
                     let (x, y) = (both[i], both[(i + 1) % both.len()]);
                     did(format!("says {x:?} for {y:?}, and the other the opposite"));
+                    // With a private note of the same words, for the one or the other, it is not.
+                    let mut opposite = true;
                     for (p, new, old) in [(&mut *p, x, y), (&mut *q, y, x)] {
-                        let id = p.live(true).into_iter().find(|i| p.e.stored_text(*i).as_ref() == Some(old));
+                        let before = p.rows();
+                        let mut team = team::shared_ids(&p.e, NS).unwrap();
+                        team.retain(|i| {
+                            let q = "SELECT count(*) FROM team_met WHERE memory_id = ?1";
+                            p.e.conn().query_row(q, [i], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0
+                        });
+                        let its = |i: &i64| p.e.stored_text(*i).as_ref() == Some(old);
+                        let id = p.live(true).into_iter().find(its);
                         p.says(new, None, id, &Expiry::never());
+                        opposite &= p.over(&before).into_iter().any(|(o, by)| {
+                            Some(o) == id
+                                && team.contains(&o)
+                                && (team.contains(&by) || before.iter().all(|r| r.0 != by))
+                        });
                     }
                     for i in [0, 1, 0, 1, 0, 1] {
                         if i == 0 { sync(p, q, &mut remote) } else { sync(q, p, &mut remote) }
@@ -877,7 +891,7 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     let file = team::parse(&remote).0.into_values().filter(live);
                     let file = of(file.filter_map(|e| e.text).collect());
                     let is = [of(shared(p)), of(shared(q)), file];
-                    if file == [false; 2] || is != [file; 3] {
+                    if opposite && (file == [false; 2] || is != [file; 3]) {
                         stop = stop.or(Some(format!("7 NOT ONE FOR ALL #{x} {y}: {is:?}")));
                     }
                 }

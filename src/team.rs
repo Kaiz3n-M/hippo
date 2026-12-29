@@ -1587,10 +1587,13 @@ fn lift(engine: &Engine, ns: &str, entries: &mut BTreeMap<String, Entry>) -> Res
             let since: Vec<String> =
                 since.query_map([ns, &e.id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
             let deleted = since.iter().any(|s| entries.get(s).is_some_and(|e| e.deleted));
-            if t.state != OVER || mine || deleted {
+            // Only a note of the user's in the same words, which they went on from: the
+            // line is a teammate's.
+            let met = row.is_some() && met(engine.conn(), t.mid)?;
+            if deleted || !met && (t.state != OVER || mine) {
                 continue;
             }
-            if row.is_some() {
+            if row.is_some() && !met {
                 // Behind a note of the user's that is not shared.
                 if !known.values().any(|o| o.mid == t.mid && o.state < PRIVATE) {
                     hold_again(engine.conn(), t.mid, &e.id)?;
@@ -1655,8 +1658,9 @@ fn export(
                 let q = "DELETE FROM team_taken WHERE memory_id = ?1 AND EXISTS
                              (SELECT 1 FROM memories WHERE id = ?1 AND superseded_by IS NULL)";
                 engine.conn().prepare_cached(q)?.execute([t.mid])?;
-                // One that the team replaced is over as it is, and may be brought back.
-                let kept = "SELECT 1 FROM team_kept WHERE memory_id = ?1";
+                // One that the team replaced is over as it is, and may be brought back, unless
+                // its writer has forgotten it since.
+                let kept = "SELECT 1 FROM team_kept JOIN memories ON id = memory_id WHERE memory_id = ?1";
                 let kept = entry_stage == Some(1) && engine.conn().prepare_cached(kept)?.exists([t.mid])?;
                 if entry_stage.is_some_and(|s| s < 2) && !kept {
                     Entry::delete(entries, &t.sid);

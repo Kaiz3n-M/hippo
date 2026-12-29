@@ -1228,3 +1228,28 @@ fn a_line_that_was_never_written_goes_with_its_memory() {
     let file = std::fs::read_to_string(file_in(&root)).unwrap();
     assert!(!file.contains("blue card") && texts(&mut t.bob).is_empty(), "{file}");
 }
+
+/// Ann replaced Bob's note, which he then forgot: her undo does not bring it back.
+#[test]
+fn an_undo_does_not_bring_back_what_its_writer_forgot_behind_it() {
+    let mut t = Two::new("forgotbehind");
+    let old = t.bob.remember(NS, "The till listens on port 7000", None, &[], None).unwrap().id;
+    share(&mut t.bob, NS, &[old]).unwrap();
+    t.sync(false);
+    let there = t.ann.list(NS, 9, None).unwrap()[0].id;
+    let first = t.ann.remember(NS, "The till is gone", None, &[], Some(there)).unwrap().id;
+    t.sync(true);
+    // Her line goes and comes back, so that his is his alone for a while.
+    let on = t.ann.remember(NS, "The till is back", None, &[], Some(first)).unwrap().id;
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[on]).unwrap();
+    t.sync(true);
+    let front = t.bob.list(NS, 9, None).unwrap()[0].id;
+    t.bob.forget(front).unwrap();
+    crate::behind::restore(&mut t.ann, &[first]).unwrap();
+    t.sync(false);
+    t.sync(true);
+    for e in [&mut t.ann, &mut t.bob] {
+        assert!(texts(e).is_empty(), "{:?}", texts(e));
+    }
+}

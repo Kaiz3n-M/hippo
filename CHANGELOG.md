@@ -23,6 +23,9 @@
   the same words.
 - A teammate's value that an undo in two steps brought back could stay out of your store, if your own older one under the key
   had the later date.
+- If you forgot a note that a teammate had replaced, their later undo brought it back. Now the file says that you forgot it.
+- An undo did not bring a teammate's older value back for the team if you had a private note in the same words and had
+  edited that.
 - An undo could take a teammate's restored line out of the file, if both of you had brought back the same words.
 
 ## 0.29.0
