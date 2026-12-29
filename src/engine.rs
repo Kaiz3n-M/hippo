@@ -436,16 +436,16 @@ const SHARED_BASE: f32 = 2.9;
 /// report or a log is always near a "never".
 const CLAUSE_LONG: f32 = -1.0;
 /// The same where no memory is about the prompt as a whole (`heard`).
-const CLAUSE_ALONE: f32 = 1.0;
+const CLAUSE_ALONE: f32 = 3.0;
 /// The same for an agent that asked: 97 in 100 have it.
 const ENOUGH_ASKED: (f32, f32) = (0.3, 0.38);
 
 /// `read_whole` reads this many memories, those that share the most words.
 const HEARD: usize = 8;
 /// Beside each so many pieces of the prompt, those closest to it.
-const HEARD_PIECES: usize = 3;
-/// Of a longer memory the part that bears on the prompt, of so many bytes.
-const HEARD_PART: usize = 450;
+const HEARD_PIECES: usize = 2;
+/// Of a longer memory the sentences closest to the prompt, of so many bytes.
+const HEARD_PART: usize = 250;
 /// The places by shared words whose mean is what the store gives a prompt anyway.
 const HEARD_BEHIND: std::ops::Range<usize> = 3..10;
 /// The reranker's score of a memory that it did not read.
@@ -461,8 +461,8 @@ const HEARD_SENTENCES: usize = 100;
 /// shares more by chance, and in a large store the best of many does.
 fn heard(same: f32, over: f32, read: f32, long: bool, memories: usize) -> f32 {
     let size = (memories.max(1) as f32).ln();
-    0.95 * same + 1.05 * over + 0.34 * read - 0.2 * read * over - if long { 1.7 } else { 0.0 } - 0.35 * size
-        + 1.15
+    let long = if long { 1.55 } else { 0.0 };
+    1.13 * same + 0.85 * over + 0.29 * read - 0.19 * read * over - long - 0.335 * size + 0.92
 }
 
 /// The candidates that share a word with the question, by BM25.
@@ -3052,7 +3052,8 @@ impl Engine {
         k: usize,
     ) -> Result<Vec<Hit>> {
         if let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone()) {
-            return self.read_whole(nss, whole, rules, k, &*e, &r);
+            // It speaks up less often, and then has room for one more.
+            return self.read_whole(nss, whole, rules, k + 1, &*e, &r);
         }
         let words = self.bm25(nss, whole)?;
         let (shared, enough) = (Self::shared(whole), self.enough(nss, ENOUGH));

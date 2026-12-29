@@ -54,7 +54,19 @@ WORLDS = {
         "gannet": "a Ruby gem and server for sending mail: templates, bounces, unsubscribing, attachments, several delivery services",
         "ploughshare": "an Elixir platform for farm machinery hire: bookings, deposits, damage reports, live positions, invoices",
         "candlewick": "a C library for audio codecs and its Python bindings: framing, resampling, metadata tags, a fuzzer, benchmarks",
-        "oriel": "a PHP content management system of a museum: exhibitions, opening hours, tickets, translations, an image pipeline"}}
+        "oriel": "a PHP content management system of a museum: exhibitions, opening hours, tickets, translations, an image pipeline"},
+    # For QUIET.md, written after its rule.
+    "quiet": {
+        "sluicegate": "a Python service for tide tables and boat moorings: harmonic predictions, bookings, alerts, imports from gauges, printed almanacs",
+        "knotwell": "a Rust library and command line for knitting and weaving patterns: a pattern language, charts, size grading, yarn estimates, exports",
+        "fennelby": "a Java platform for community kitchens: recipes, allergens, stock with best-before dates, volunteer shifts, purchase orders",
+        "kestrelgate": "a Go gateway for door locks and badges: access rules, visitor passes, offline controllers, event logs, firmware updates",
+        "quillfern": "a C++ library for image filters with a Node.js binding: colour spaces, tiling, a worker pool, a cache on disk, file formats",
+        "fenwhistle": "a TypeScript application for choirs: scores, rehearsals, attendance, voice parts, audio practice tracks, a calendar feed",
+        "mossgarth": "a Kotlin backend for a second-hand book market: listings, offers, postage, disputes, seller payouts, a recommendation job",
+        "gritstone": "a Python toolkit for climbing gyms: route setting, grades, wall inspections, memberships, a ticket gate, monthly statistics",
+        "harkenfield": "a C# service for lost luggage at small airports: claims, tracing messages, matching, compensation rules, courier labels",
+        "withy": "a Ruby application for a basket makers' school: courses, materials, deposits, waiting lists, certificates, a newsletter"}}
 AREAS = ["parsing and validation of input", "rounding, units, sums and money", "dates, time zones and schedules", "caching and invalidation", "retries, timeouts and errors", "ordering, sorting and duplicates",
          "configuration and defaults", "output formats and exports", "concurrency and locking", "permissions, limits and quotas", "storage, migrations and clean-up", "names, paths and encodings"]
 FORMS = ("commit", "talk", "note")

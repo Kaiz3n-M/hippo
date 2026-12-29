@@ -34,3 +34,29 @@ The reference is the released 0.28.0 (a note whole or only named; a named one is
 **What added nothing**, each fitted across code bases: the reranker on all pieces instead of three, with the names of the code masked, or sentence by sentence; how far the best note is ahead of the others; how many pieces a note covers; the closeness of the encoders. At the same number of needed notes "nothing stored" stayed within 3 points of the simple sum.
 
 **The held-out five were a warning.** On the eleven code bases that the rule was fitted on: needed +2.2 (-0.2 to +5.0), nothing stored 59 to 37%. On the five others, looked at once: needed **-2.1 (-5.5 to +1.0)**, nothing stored 53 to 40%. Beyond bar 2, so that version was not frozen. With a store of mostly long notes it also took 37% more time. From then on all sixteen are development material, and only the blind run can tell.
+
+**The second version**, on all sixteen (each figure at 8% of the cells; its line was then moved a little further towards silence, 0.97 to 0.92, which should cost 0.9 points of needed notes and take 1.5 off "nothing stored"):
+
+| | 0.28.0 | second version |
+|---|---:|---:|
+| needed note shown whole | 58.4% | 60.4%, +2.1 (+0.1 to +4.0) |
+| ... short / long | 57.9 / 58.9% | 60.9 / 59.9% |
+| ... on the five looked at before | 58.5% | 59.1% |
+| speaks, nothing stored | 57.1% | 38.7% |
+| speaks, the needed note taken out (`gone`) | 64.4% | 51.7% |
+| speaks, other project | 20.7% | 10.3% |
+| characters, prompts with an answer / all but `gone` | 1,205 / 803 | 1,267 / 770 |
+| hook, long prompts, 10,000 mostly short notes | 163 ms | 138 ms |
+| hook, long prompts, 4,560 notes, half of them long | 119 ms | 138 ms |
+
+What changed from the first: the weights are fitted on all sixteen; the reranker reads two pieces and 250 characters of a long note instead of three and 450, which was as good and takes less time; a rule for one step alone needs a score of 3; and **up to four notes are shown instead of three**. The last is part of the gain: with three, the needed note would be shown about 1 point less often. In a store of mostly long notes the hook is slower, not faster; bar 4 speaks of 10,000 notes.
+
+## The blind run, its rule
+
+Fixed before the material is written. `gen.py WORK quiet --groups 12`, ten code bases named in gen.py and nowhere else, and `pair.py` on it; nobody reads it before the run. The development notes fill the stores of 1,000. Every cell of both programs (`cells.py`, `--share 1`, `--hook-only`), counted by `whole.py`; `gone` is not run. One run, 0.28.0 and the program of the commit with this text.
+
+The five bars at the top hold as they are: nothing stored at most 40%; the needed note whole at least -1 point, lower end above -2.5, short and long by themselves at least -3; another project's prompts upper end at or below +1; hook time at 10,000 notes at most +5% long, +2% short; short prompts and `recall` the same bytes (`--ordinary --share 0.06`, and `recall` at `--share 0.03`).
+
+All sixteen code bases were used to choose the rule, so somewhat less than the table must be expected. If a bar is missed, this rule is not shipped, and no number is moved.
+
+The program, built from the commit with this text: SHA-256 258eec3e11eaa924f5947180bdd3acbd24a085148b31b4cae97e23bb90153b6f. The other one is 0.28.0 as built for the release, 7b67640de9674c18f6be97c2bc0ffa139661cf3d4c4a9c74b17a89d36c40fa3b.
