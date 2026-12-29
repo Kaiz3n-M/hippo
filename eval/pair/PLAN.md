@@ -25,6 +25,17 @@ Development: the two used-up sets of eval/hops (12 projects, 499 questions that 
 
 "All messages" is the mean over the new set's questions of all kinds with ordinary messages of sessions, each half of the weight; it is also given for ordinary messages alone. If `recall`'s part misses its bars, it is dropped alone.
 
+### Fixed before the new set was written
+
+Tried on the used-up sets (12 projects, small and large stores, 499 questions that take two notes; 595 messages of eval/months):
+
+- **`recall`: words of `also` lead too.** Dropped: both notes in 126 instead of 127 of 240 replies (small stores) and 107 instead of 109 (large).
+- **Taking the place of the hook's weakest note** instead of adding: loses needed notes (3 to 80 of 1,114, by threshold). Dropped.
+- **The reranker reads the first note and a candidate as one text**: by far the best judge (+15 to +21 points with 5 to 9 % more text, up to four readings), but one reading takes 5 ms of a hook of 85 to 110, and four in the same pass as the others 5 to 10 % more. Fewer of the usual readings in exchange lose 15 needed notes. Dropped for the time bar.
+- **What is known already**: a sum of six things (how much of their rare words the two share, nearness to the prompt, how rare the rarest shared word is, the weight of the shared words, the note's length, the reranker's score of the first note), fitted as a logistic regression; words in more than 15 notes lead nowhere. Each project judged by a fit on the other eleven: +13 to +19 points by group, 16 on average, for 8 to 9 % more text. **This is the rule** (`Engine::other_half`), one note at most, only for a prompt in English that is not long and does not ask for many, and only behind the reranker.
+
+On these sets the build gives +14.2, +12.9, +18.5 and +17.8 points, loses no note, speaks exactly as often, and finds the second note for three of the four questions lost in eval/months. The gain is close to the bar, so the new set (two projects, some 70 questions that take two notes, each in two sizes of store) may well decide against it.
+
 ## Remedy 2: an old file against a newer note
 
 First the cheapest: one sentence in the instructions that the server gives already. No file is looked at by hippo.
