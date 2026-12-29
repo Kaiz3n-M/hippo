@@ -136,7 +136,7 @@ fn the_newest_are_read_the_oldest_first_and_dated_as_said() {
             .unwrap();
     assert_eq!((ids(&p), p.others, p.calls()), (vec!["a", "b", "c"], 1, 3), "one goes on, one says nothing");
     assert!(
-        p.cost(true).contains("about 3 calls to the model; 24,000 to 78,000 tokens in all, $0.01 to $0.03 at Haiku's list price (about 8,000 to 26,000 tokens, $0.002 to $0.010 a call)")
+        p.cost(true).contains("about 3 calls to the model; 24,000 to 78,000 tokens in all, $0.006 to $0.030 at Haiku's list price (about 8,000 to 26,000 tokens, $0.002 to $0.010 a call)")
     );
     assert!(fake.prompts.lock().unwrap().is_empty() && !used(e.conn()).unwrap(), "planning changes nothing");
     let (done, told) = go(&mut e, &fake, &p);
@@ -416,6 +416,17 @@ fn an_old_value_the_model_named_no_memory_for_goes_behind_the_newer_one() {
         assert_eq!(undo(&mut e, NOW).unwrap(), Some((1, 1)));
         assert!(texts(&mut e)[0].contains("9000"));
     }
+}
+
+/// One word in common is enough to ask, where no encoder can tell more.
+#[test]
+fn without_an_encoder_a_note_in_quite_other_words_is_asked_about() {
+    let h = Home::new("word");
+    h.says("a", &[("2026-01-10", "fix the export, the till listens on 8001 as you know")]);
+    let mut e = engine();
+    e.remember("shop", "Cash desk: use 9000 for the till, behind a proxy.", None, &[], None).unwrap();
+    let (done, _) = h.read(&mut e, &forgetful("yes"));
+    assert_eq!((done.report.calls, done.report.former), (2, 1));
 }
 
 #[test]

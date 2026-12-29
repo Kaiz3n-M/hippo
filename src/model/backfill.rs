@@ -38,7 +38,8 @@ const LOOKED_FOR: usize = 20;
 const ABOUT: usize = 3;
 const PAIRS: usize = 40;
 /// From what closeness on two notes may be about one thing, also if they have
-/// few words in common; and what words in common are worth beside it. Of the
+/// few words in common; and what words in common are worth beside it. Without
+/// an encoder every one that was found may be, as words found it. Of the
 /// 106 true pairs of eval/marks, the rules or these find every one.
 const CLOSE: f32 = 0.45;
 const ALIKE: f32 = 0.2;
@@ -159,7 +160,8 @@ impl Plan {
         };
         let price = if haiku {
             let (a, b) = (n as f64 * USD.0, (n + more) as f64 * USD.1);
-            format!(", ${a:.2} to ${b:.2} at Haiku's list price")
+            let n = if b < 0.1 { 3 } else { 2 };
+            format!(", ${a:.n$} to ${b:.n$} at Haiku's list price")
         } else {
             "; the price is that of the model you chose".into()
         };
@@ -431,7 +433,7 @@ impl Reading {
             let near = |(i, m): (usize, &Memory)| {
                 let named = named.as_ref().is_some_and(|x| x.id == m.id);
                 let (c, alike) = (close.get(i).copied(), past::alike(&f.text, &m.text));
-                let is = named || alike || c.is_some_and(|c| c >= CLOSE);
+                let is = named || alike || c.is_none_or(|c| c >= CLOSE);
                 is.then(|| {
                     (
                         c.unwrap_or(0.0) + if alike { ALIKE } else { 0.0 } + f32::from(u8::from(named)),
