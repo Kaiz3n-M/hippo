@@ -31,9 +31,10 @@ story. In a store without long memories nothing changes for shorter ones.
 
 ### Known weak spots
 
-- **In stores of about 30 memories `recall` finds a needed short memory less often** at
-  long questions: 87% instead of 90%. In larger ones it finds more, 70% instead of 50% at
-  1,000.
+- In stores of about 30 memories `recall` gains nothing for short memories: 87% instead of
+  90% in the blind test, where the first question came before the models were loaded, and
+  90% for both when it was repeated with them loaded, as `recall` now waits for them. In
+  larger ones it finds more, 70% instead of 50% at 1,000.
 - At long messages about something your project has no memory of, the hook still speaks up
   more often than not (58%).
 - Text search shows more of the short memories, but it never stays silent.

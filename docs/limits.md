@@ -39,9 +39,7 @@
 - **At long messages the prompt hook still speaks up too often.** At bug
   reports, logs and tasks about something your project has no memory of it
   added notes for 58% (70% with 0.25), at those about another project for 21%
-  (42%). In stores of about 30 memories `recall` finds a needed short memory a
-  little less often at long questions than 0.25 did, 87% against 90%
-  ([eval/find](../eval/find/SIZES.md)).
+  (42%) ([eval/find](../eval/find/SIZES.md)).
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
   threshold only 51% of such questions in our dataset get their answer in the
