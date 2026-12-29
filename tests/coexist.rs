@@ -384,9 +384,12 @@ fn doctor_reports_the_other_tool() {
     h.write(&h.at(".copilot/hooks/hippo.json"), &their_copilot_hooks());
     h.write(&h.at(".copilot/mcp-config.json"), &json!({"mcpServers": {"hippo": their_server()}}));
     h.other_hippo();
-    // An update leaves a link with our old name.
+    // An update leaves a link with our old name; on Windows the old program is
+    // still there.
     #[cfg(unix)]
     std::os::unix::fs::symlink(&h.exe, h.root.join("ours/hippo")).unwrap();
+    #[cfg(windows)]
+    std::fs::copy(&h.exe, h.root.join("ours/hippo.exe")).unwrap();
     let doctor = |path: &[&str]| {
         let out = h.run_on(path, &["doctor"], "");
         assert!(out.status.success());
