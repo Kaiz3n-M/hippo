@@ -435,6 +435,8 @@ const SHARED_BASE: f32 = 2.9;
 /// short one, when half of the prompt or more is unread: some clause of a
 /// report or a log is always near a "never".
 const CLAUSE_LONG: f32 = -1.0;
+/// The same where no memory is about the prompt as a whole (`heard`).
+const CLAUSE_ALONE: f32 = 1.0;
 /// The same for an agent that asked: 97 in 100 have it.
 const ENOUGH_ASKED: (f32, f32) = (0.3, 0.38);
 
@@ -3198,7 +3200,7 @@ impl Engine {
         } else {
             found.iter().take(k).for_each(|h| self.trace.put(h.memory.id, Why::Check));
         }
-        let t = CLAUSE_LONG.max(self.threshold());
+        let t = if speaks { CLAUSE_LONG } else { CLAUSE_ALONE }.max(self.threshold());
         let more = if hits.len() < k { rules(self)? } else { vec![] };
         for h in more.into_iter().filter(|h| h.score >= t && h.memory.text.len() <= SHORT) {
             if hits.len() < k && hits.iter().all(|x| x.memory.id != h.memory.id) {
@@ -6022,6 +6024,20 @@ mod tests {
                 })
                 .collect()
         }
+    }
+
+    #[test]
+    fn a_memory_must_share_more_with_a_long_prompt_than_the_usual() {
+        // About the prompt: many plain words, more than the rest shares, and read so.
+        assert!(heard(1.2, 1.5, 1.0, false, 100) > 0.0);
+        // The same as any other of the store, and the reranker sees nothing in it.
+        assert!(heard(0.6, 0.0, -8.0, false, 100) < 0.0);
+        // A long memory, or the best of more of them, needs more.
+        let of = |long, n| heard(1.0, 0.8, -3.0, long, n);
+        assert!(of(true, 100) < of(false, 100) && of(false, 1000) < of(false, 100));
+        // Shared words and the reranker's word each count for more.
+        assert!(heard(1.0, 0.9, -3.0, false, 100) > of(false, 100));
+        assert!(heard(1.0, 0.8, -2.0, false, 100) > of(false, 100));
     }
 
     #[test]
