@@ -665,7 +665,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         if after != before {
             println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
         } else {
-            println!("{} needs no change", path.display());
+            println!("{}", unchanged(&path));
         }
         return Ok(());
     }
@@ -712,7 +712,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let (before, after) = settings()?;
     let step = if o.remove { "2/2" } else { "3/3" };
     if after == before {
-        println!("{step} hooks: {} needs no change", path.display());
+        println!("{step} hooks: {}", unchanged(&path));
     } else {
         write_settings(&path, &after)?;
         let what = if o.remove { "removed from" } else { "added to" };
@@ -1335,6 +1335,12 @@ fn by_file(parts: &[Part]) -> Vec<(&Path, Vec<&Part>)> {
     out
 }
 
+/// What to say of a file that stays as it is.
+fn unchanged(path: &Path) -> String {
+    let what = if path.exists() { "needs no change" } else { "is not there; nothing to do" };
+    format!("{} {what}", path.display())
+}
+
 pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = this_exe()?;
     let parts = agent.parts(&exe);
@@ -1365,18 +1371,18 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     for (path, ..) in &plans {
         say_others(path, o.remove);
     }
+    // A file with nothing of ours to take out is not worth a line.
+    plans.retain(|(_, what, _, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
     if o.dry_run {
         for (path, _, _, plan) in &plans {
             match plan {
-                Plan::Unchanged => println!("{} needs no change", path.display()),
+                Plan::Unchanged => println!("{}", unchanged(path)),
                 Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
                 Plan::Delete => println!("would delete {} (nothing else left in it)", path.display()),
             }
         }
         return Ok(());
     }
-    // A file with nothing of ours to take out is not worth a line.
-    plans.retain(|(_, what, _, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
     let total = plans.len() + usize::from(!o.remove);
     let mut step = 0;
     if !o.remove {
@@ -1391,6 +1397,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         let plan = &one(path, ps)?;
         apply(path, plan)?;
         let done = match (plan, o.remove) {
+            (Plan::Unchanged, _) if !path.exists() => "is not there; nothing to do".to_string(),
             (Plan::Unchanged, _) => "needs no change".to_string(),
             (Plan::Delete, _) => "deleted (hippo was all that was in it)".to_string(),
             (Plan::Write(_), false) => "written".to_string(),

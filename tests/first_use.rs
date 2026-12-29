@@ -145,3 +145,15 @@ fn a_taken_port_says_what_to_do() {
     assert!(said.contains("probably open already") && said.contains("--port"), "{said}");
     assert!(said.contains(&format!("http://127.0.0.1:{port}/")), "{said}");
 }
+
+#[test]
+fn a_dry_run_does_not_speak_of_files_that_are_not_there() {
+    let h = Home::new("dry");
+    for args in [&["setup", "copilot", "--dry-run"][..], &["setup", "cursor", "--remove", "--dry-run"]] {
+        let out = h.ok(args);
+        for line in out.lines().filter(|l| l.ends_with("needs no change")) {
+            let path = line.trim_end_matches(" needs no change");
+            assert!(Path::new(path).exists(), "{out}");
+        }
+    }
+}
