@@ -133,6 +133,15 @@ impl Person {
         before.iter().filter(|r| r.1.is_none()).filter_map(|r| Some((r.0, by(r)?))).collect()
     }
 
+    /// They undid what had replaced some: these hold again, and are shared again.
+    fn holds_again(&mut self, before: &[Row]) {
+        let shared = team::shared_ids(&self.e, NS).unwrap();
+        let live = self.live(false);
+        for r in before.iter().filter(|r| r.1.is_some() && live.contains(&r.0) && shared.contains(&r.0)) {
+            self.back.remove(&r.3);
+        }
+    }
+
     /// A lasting note saved for the first time in place of a shared one is shared.
     fn follows(&mut self, before: &[Row]) {
         let team = team::shared_ids(&self.e, NS).unwrap();
@@ -294,7 +303,9 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             }
             9 => {
                 did("undoes the tidies".into());
+                let before = p.rows();
                 p.e.untidy().unwrap();
+                p.holds_again(&before);
             }
             10 | 11 => {
                 p.runs += 1;
@@ -309,7 +320,9 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             12 => {
                 let run = 1 + d.below(p.runs.max(1) as usize) as i64;
                 did(format!("undoes reading {run}"));
+                let before = p.rows();
                 undo(&mut p.e, Some(run), p.now).unwrap();
+                p.holds_again(&before);
             }
             13 | 14 => {
                 if let Some(id) = some {
