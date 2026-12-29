@@ -133,3 +133,15 @@ fn doctor_does_not_fault_an_agent_never_set_up() {
     let out = h.ok(&["doctor"]);
     assert!(out.contains("--  Claude Code: not set up"), "{out}");
 }
+
+#[test]
+fn a_taken_port_says_what_to_do() {
+    let h = Home::new("port");
+    let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = held.local_addr().unwrap().port().to_string();
+    let out = h.run(&["ui", "--port", &port]);
+    let said = both(&out);
+    assert!(!out.status.success());
+    assert!(said.contains("probably open already") && said.contains("--port"), "{said}");
+    assert!(said.contains(&format!("http://127.0.0.1:{port}/")), "{said}");
+}
