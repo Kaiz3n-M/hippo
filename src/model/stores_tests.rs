@@ -10,7 +10,11 @@
 //!    under which somebody saved a note of their own;
 //! 4. no text stands in the team file that nobody shared: neither the very
 //!    note, nor a shared one that it was saved in place of;
-//! 5. under one key there is one lasting value.
+//! 5. under one key there is one lasting value;
+//! 6. what replaced something, once undone (a reading, a tidy, a note deleted so
+//!    that the one before holds again), leaves both stores and the team file as
+//!    they were, whoever wrote what and whatever was synced in between; and
+//!    what is said to hold again does.
 //!
 //! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite.
 
@@ -154,6 +158,21 @@ impl Person {
         self.e.conn().prepare(q).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     }
 
+    /// What memory `id` had replaced, as their team file has it.
+    fn replaced_by(&self, id: i64) -> Vec<String> {
+        let c = self.e.conn();
+        let q = "SELECT sid FROM team_memories WHERE memory_id = ?1";
+        let again = format!("{q} UNION SELECT first FROM team_again WHERE memory_id = ?1");
+        let Ok(mut q) = c.prepare(&again).or_else(|_| c.prepare(q)) else {
+            return Vec::new();
+        };
+        let sids: HashSet<String> = q.query_map([id], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        let file = std::fs::read_to_string(team::file_in(&self.root)).unwrap();
+        let lines = file.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok());
+        let by = |l: &serde_json::Value| l["superseded_by"].as_str().is_some_and(|s| sids.contains(s));
+        lines.filter(by).filter_map(|l| Some(l["text"].as_str()?.to_string())).collect()
+    }
+
     /// Shared here: their own by their word, or a teammate's.
     fn team(&self) -> HashSet<i64> {
         let mut t = team::shared_ids(&self.e, NS).unwrap();
@@ -268,6 +287,165 @@ fn two_stores_and_a_team_file_lose_nothing_and_bring_nothing_back() {
     assert!(kinds.is_empty(), "{}", said.join("\n"));
 }
 
+fn said(r: &crate::behind::Restored) -> Vec<i64> {
+    r.again.iter().map(|m| m.id).collect()
+}
+
+/// What holds: at each of `two`, and in the file.
+fn holds(two: &[&mut Person; 2], remote: &str) -> [Vec<String>; 3] {
+    let at = |p: &Person| {
+        let live = p.rows().into_iter().filter(|r| r.1.is_none());
+        let mut v: Vec<String> = live.map(|r| format!("{:?} {}", r.4, r.3)).collect();
+        v.sort();
+        v
+    };
+    let mut file: Vec<String> = team::parse(remote)
+        .0
+        .into_values()
+        .filter(|e| e.superseded_by.is_none() && !e.deleted)
+        .map(|e| format!("{:?} {}", e.key, e.text.unwrap()))
+        .collect();
+    file.sort();
+    [at(two[0]), at(two[1]), file]
+}
+
+/// The first of `two` replaces something, once or twice, and it is undone, by the
+/// other at times. What is not as before then.
+fn undone(
+    mut two: [&mut Person; 2],
+    d: &mut Dice,
+    remote: &mut String,
+    text: &str,
+    did: &mut impl FnMut(String),
+) -> Option<String> {
+    let mut level = |two: &mut [&mut Person; 2]| {
+        for i in [0, 1, 0, 1] {
+            let [a, b] = two;
+            if i == 0 { sync(a, b, remote) } else { sync(b, a, remote) }
+        }
+        holds(two, remote)
+    };
+    let was = level(&mut two);
+    let books = [0, 1].map(|i| (two[i].back.clone(), two[i].shared.clone()));
+    let mut old = d.of(&two[0].live(true))?;
+    if !two[0].tagged().is_empty() {
+        two[0].e.conn().execute("UPDATE memories SET tags = ''", []).unwrap();
+    }
+    let mut new: Vec<(i64, String, usize, bool)> = Vec::new();
+    did("(they sync)".into());
+    for n in 0..1 + d.below(2) {
+        let text = format!("{text} {n}");
+        let way = d.below(4);
+        let p = &mut *two[0];
+        p.said.insert(text.clone());
+        p.shared.extend(p.team());
+        let teams = team::shared_ids(&p.e, NS).unwrap().contains(&old);
+        let before = p.rows();
+        did(format!(
+            "{} {text:?} for #{old}, to be undone",
+            ["says", "captures", "says", "merges it into"][way]
+        ));
+        match way {
+            1 => {
+                p.runs += 1;
+                gave(&mut p.e, p.runs, text.clone(), Some(old), &[]);
+            }
+            3 => {
+                let id = p.e.remember(NS, &text, None, &[], None).unwrap().id;
+                if d.below(2) == 0 {
+                    p.shares(id);
+                }
+                p.e.merge(id, &[old]).unwrap();
+            }
+            _ => drop(p.e.remember(NS, &text, None, &[], Some(old)).unwrap()),
+        }
+        let id = p.rows().into_iter().find(|r| r.3.contains(&text)).unwrap().0;
+        p.follows(&before);
+        if way == 0 && d.below(2) == 0 && !p.shared.contains(&id) {
+            p.shares(id);
+        }
+        new.push((id, text, way, teams));
+        old = id;
+        for _ in 0..d.below(4) {
+            let [a, b] = &mut two;
+            if d.below(2) == 0 {
+                sync(a, b, remote)
+            } else {
+                sync(b, a, remote)
+            }
+            did("(one syncs)".into());
+        }
+    }
+    let mut lies = None;
+    while let Some((id, text, way, teams)) = new.pop() {
+        let by = usize::from(teams && way != 1 && way != 3 && d.below(3) == 0);
+        let at =
+            |p: &Person| p.rows().into_iter().find(|r| r.3.contains(&text) && r.1.is_none()).map(|r| r.0);
+        // What the other undid has to come first.
+        let away = at(two[0]).is_none();
+        for i in [1, 0].iter().filter(|_| away) {
+            let [a, b] = &mut two;
+            if *i == 0 { sync(a, b, remote) } else { sync(b, a, remote) }
+        }
+        if at(two[0]).is_none() {
+            return Some(format!("6 NOT BACK #{text}"));
+        }
+        // Not there yet, the other cannot delete it.
+        let by = if at(two[by]).is_some() { by } else { 0 };
+        let p = &mut *two[by];
+        did(format!("undoes {text:?}{}", ["", ", the other of them"][by]));
+        match way {
+            1 => {
+                let run = "SELECT run FROM capture_saved WHERE memory_id = ?1";
+                let run = p.e.conn().query_row(run, [id], |r| r.get(0)).unwrap();
+                undo(&mut p.e, Some(run), p.now).unwrap();
+            }
+            3 => {
+                p.e.untidy().unwrap();
+                p.e.forget(id).unwrap();
+            }
+            _ => {
+                let id = at(p).unwrap();
+                let back = crate::behind::restore(&mut p.e, &[id]).unwrap();
+                let live = p.live(false);
+                lies = said(&back).into_iter().find(|i| !live.contains(i)).or(lies);
+            }
+        }
+        for _ in 0..d.below(3) {
+            let [a, b] = &mut two;
+            if d.below(2) == 0 {
+                sync(a, b, remote)
+            } else {
+                sync(b, a, remote)
+            }
+            did("(one syncs)".into());
+        }
+    }
+    let mut level = |two: &mut [&mut Person; 2]| {
+        for i in [0, 1, 0, 1] {
+            let [a, b] = two;
+            if i == 0 { sync(a, b, remote) } else { sync(b, a, remote) }
+        }
+        holds(two, remote)
+    };
+    let is = level(&mut two);
+    for (p, (back, shared)) in two.iter_mut().zip(books) {
+        (p.back, p.shared) = (back, shared);
+        let there: HashSet<i64> = p.rows().iter().map(|r| r.0).collect();
+        p.own.retain(|i, _| there.contains(i));
+        p.written.clone_from(&p.back);
+    }
+    let known = two[0].back.clone();
+    two[0].known.clone_from(&two[1].back);
+    two[1].known = known;
+    if let Some(i) = lies {
+        return Some(format!("6 SAID TO HOLD #{i}"));
+    }
+    let who = ["at the one", "at the other", "in the file"];
+    let i = (0..3).find(|i| was[*i] != is[*i])?;
+    Some(format!("6 NOT AS BEFORE {} #{:?} is {:?}", who[i], was[i], is[i]))
+}
+
 /// What went wrong, and the steps to it.
 fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
     let mut d = Dice(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(seed));
@@ -283,7 +461,7 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
         let (live, lasting) = (p.live(false), p.live(true));
         let some = d.of(&live);
         let mut did = |s: String| log.push_str(&format!("  {} {s}\n", ["ann", "bob"][i]));
-        match d.below(33) {
+        match d.below(38) {
             0..=2 => {
                 let old = some.filter(|_| key.is_none() && d.below(2) == 0);
                 did(format!("says {text:?} {key:?} for {old:?}"));
@@ -332,6 +510,19 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 p.tidied = p.tagged();
                 p.e.untidy().unwrap();
                 p.holds_again(&before, &HashSet::new());
+                // What they had merged themselves holds for the other too, who may have
+                // replaced it by the same: not where the other had done so first.
+                let live = p.live(false);
+                for r in before.iter().filter(|r| r.1.is_some() && live.contains(&r.0)) {
+                    let first = "SELECT 1 FROM team_others WHERE sid =
+                        (SELECT sid FROM team_memories WHERE memory_id = ?1 ORDER BY rowid DESC LIMIT 1)";
+                    let theirs = p.e.conn().prepare(first).is_ok_and(|mut q| q.exists([r.0]).unwrap());
+                    if p.tidied.contains(&r.0) && !theirs {
+                        for back in [&mut q.back, &mut q.written, &mut p.known] {
+                            back.remove(&r.3);
+                        }
+                    }
+                }
             }
             10 | 11 => {
                 p.runs += 1;
@@ -363,7 +554,18 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     if d.below(3) == 0 {
                         did(format!("forgets only #{id}"));
                         p.took_back(&[id], true);
+                        let before = p.rows();
+                        let replaced = p.replaced_by(id);
                         crate::behind::restore(&mut p.e, &[id]).unwrap();
+                        // For the team too, whoever wrote it.
+                        let live = p.live(false);
+                        let held = before.iter().filter(|r| r.1.is_some() && live.contains(&r.0));
+                        // Or once they sync, if their store does not have it.
+                        for t in held.map(|r| r.3.clone()).chain(replaced) {
+                            for back in [&mut q.back, &mut q.written, &mut p.known] {
+                                back.remove(&t);
+                            }
+                        }
                         // Its writer brought it back.
                         for i in p.live(true) {
                             if let Some(t) = p.own.get(&i) {
@@ -465,6 +667,20 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 // A note of their own that nobody is to see.
                 did(format!("says {text:?}"));
                 p.says(&text, None, None, &Expiry::never());
+            }
+            33..=37 => {
+                if let Some(why) = undone([p, q], &mut d, &mut remote, &text, &mut did) {
+                    let rows = |p: &Person| {
+                        let v = p.rows().iter().map(|r| format!("    {r:?}\n")).collect::<String>();
+                        let q = "SELECT memory_id || ' ' || t.sid || ' state ' || state || ' by ' || coalesce(by, '')
+                                 FROM team_memories t LEFT JOIN team_over USING (sid) ORDER BY memory_id, t.rowid";
+                        let mut q = p.e.conn().prepare(q).unwrap();
+                        let q = q.query_map([], |r| r.get::<_, String>(0)).unwrap();
+                        v + &q.map(|r| format!("      {}\n", r.unwrap())).collect::<String>()
+                    };
+                    let two = rows(&two[0]) + "    and bob\n" + &rows(&two[1]);
+                    return Some((why.clone(), format!("  seed {seed}: {why}\n{log}{two}{remote}")));
+                }
             }
             _ => {
                 did("syncs".into());

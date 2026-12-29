@@ -208,9 +208,9 @@ fn an_older_fact_goes_behind_a_memory_with_a_key() {
     assert_eq!((done.report.saved, done.report.former), (1, 1));
     let live = e.list("shop", 9, None).unwrap();
     assert_eq!((live.len(), live[0].id, live[0].key.as_deref()), (1, id, Some("till-port")));
-    assert_eq!(undo(&mut e, NOW).unwrap(), Some((1, 1)));
+    assert_eq!(undo(&mut e, NOW).unwrap().map(|u| (u.0, u.1)), Some((1, 1)));
     assert_eq!(texts(&mut e), ["The till listens on port 9000."]);
-    assert_eq!(undo(&mut e, NOW).unwrap(), None);
+    assert_eq!(undo(&mut e, NOW).unwrap().map(|u| (u.0, u.1)), None);
     assert!(h.plan(&e).sessions.is_empty(), "nor is it read again after that");
 }
 
@@ -247,7 +247,11 @@ fn a_limit_stops_it_and_it_goes_on_there() {
     assert_ne!(stamp(e.conn()).unwrap(), was);
     assert_eq!((done.read, done.left, left(e.conn()).unwrap()), (2, 0, 0));
     assert_eq!(texts(&mut e), ["The till listens on port 8003."]);
-    assert_eq!(undo(&mut e, NOW).unwrap(), Some((3, 3)), "one batch, though it was stopped");
+    assert_eq!(
+        undo(&mut e, NOW).unwrap().map(|u| (u.0, u.1)),
+        Some((3, 3)),
+        "one batch, though it was stopped"
+    );
     assert!(texts(&mut e).is_empty());
     let q = "SELECT count(*) FROM memories";
     assert_eq!(e.conn().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
@@ -297,15 +301,15 @@ fn undoing_one_session_leaves_the_line_of_the_others_whole() {
     }
     let mut e = engine();
     h.read(&mut e, &till());
-    assert_eq!(undo_one(&mut e, Some(2), NOW).unwrap(), Some((2, 1)));
+    assert_eq!(undo_one(&mut e, Some(2), NOW).unwrap().map(|u| (u.0, u.1)), Some((2, 1)));
     assert_eq!(texts(&mut e), ["The till listens on port 8003."], "the first is not current again");
-    assert_eq!(undo_one(&mut e, Some(3), NOW).unwrap(), Some((3, 1)));
+    assert_eq!(undo_one(&mut e, Some(3), NOW).unwrap().map(|u| (u.0, u.1)), Some((3, 1)));
     assert_eq!(texts(&mut e), ["The till listens on port 8001."], "but now it is");
     // An older batch, behind this memory, outlives it.
     h.says("0", &[("2025-12-10", "fix the export, the till listens on 8000 as you know")]);
     let (done, _) = h.read(&mut e, &till());
     assert_eq!(done.report.former, 1);
-    assert_eq!(undo_one(&mut e, Some(1), NOW).unwrap(), Some((1, 1)));
+    assert_eq!(undo_one(&mut e, Some(1), NOW).unwrap().map(|u| (u.0, u.1)), Some((1, 1)));
     assert_eq!(texts(&mut e), ["The till listens on port 8000."]);
 }
 
@@ -423,7 +427,7 @@ fn an_old_value_the_model_named_no_memory_for_goes_behind_the_newer_one() {
         // Dated as it was said, and with the key of what came after it.
         let want = if live == 1 { (Some("till-port".into()), Some(id)) } else { (None, None) };
         assert_eq!(old, (want.0, want.1, "2026-01-10".into()), "{says}");
-        assert_eq!(undo(&mut e, NOW).unwrap(), Some((1, 1)));
+        assert_eq!(undo(&mut e, NOW).unwrap().map(|u| (u.0, u.1)), Some((1, 1)));
         assert!(texts(&mut e)[0].contains("9000"));
     }
 }

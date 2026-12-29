@@ -436,13 +436,28 @@ struct ForgetB {
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
-    let r = if b.restore { behind::restore(&mut e, &[b.id]).map(|n| n > 0) } else { e.forget(b.id) };
+    let mut back = None;
+    let r = if b.restore {
+        behind::restore(&mut e, &[b.id]).map(|r| back.insert(r).gone > 0)
+    } else {
+        e.forget(b.id)
+    };
     let left = e.left();
     if let Some(ns) = &b.ns {
         team_sync(&mut e, ns);
     }
     match r {
-        Ok(true) => Json(with_left(json!({"ok": true}), left.as_deref())).into_response(),
+        Ok(true) => {
+            let mut v = json!({"ok": true});
+            if let Some(back) = &mut back {
+                if let Err(err) = back.look(&e) {
+                    return fail(err);
+                }
+                let texts = |ms: &[Memory]| ms.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
+                (v["again"], v["lost"]) = (json!(texts(&back.again)), json!(texts(&back.lost)));
+            }
+            Json(with_left(v, left.as_deref())).into_response()
+        }
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory").into_response(),
         Err(err) => fail(err),
     }

@@ -4185,9 +4185,20 @@ impl Engine {
     /// too, as the same thing deletes them, and with them what a teammate
     /// wrote and took back since (`team::over`). How many went.
     pub fn forget_alone(&mut self, ids: &[i64], with: impl Fn(&Behind) -> bool) -> Result<usize> {
+        self.take_out(ids, with, false)
+    }
+
+    /// The same where that undoes what `ids` did: what they had replaced has
+    /// its place in the team's file again too, whoever wrote it, unless
+    /// somebody has replaced it or taken it back since.
+    pub fn undo_alone(&mut self, ids: &[i64], with: impl Fn(&Behind) -> bool) -> Result<usize> {
+        self.take_out(ids, with, true)
+    }
+
+    fn take_out(&mut self, ids: &[i64], with: impl Fn(&Behind) -> bool, undo: bool) -> Result<usize> {
         let (mut n, mut nss) = (0, HashSet::new());
         let done = ids.iter().try_for_each(|&id| {
-            let Some(c) = self.cut_out(id, &with)? else { return Ok(()) };
+            let Some(c) = self.cut_out(id, &with, undo)? else { return Ok(()) };
             n += c.went;
             if c.stayed {
                 self.indexes.clear();
@@ -4211,7 +4222,7 @@ impl Engine {
         Ok(n)
     }
 
-    fn cut_out(&mut self, id: i64, with: &impl Fn(&Behind) -> bool) -> Result<Option<Cut>> {
+    fn cut_out(&mut self, id: i64, with: &impl Fn(&Behind) -> bool, undo: bool) -> Result<Option<Cut>> {
         let files = crate::confirmed::any_file(&self.conn)?;
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         let count = || tx.query_row("SELECT count(*) FROM memories", [], |r| r.get::<_, i64>(0));
@@ -4220,7 +4231,10 @@ impl Engine {
         let row: Option<(String, Option<i64>, Option<String>, String)> =
             tx.query_row(row, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?;
         let Some((ns, by, key, tags)) = row else { return Ok(None) };
-        let (mut go, mut stay, mut i) = (vec![id], Vec::new(), 0);
+        let (mut go, mut stay, mut from, mut i) = (vec![id], Vec::new(), Vec::new(), 0);
+        let mut in_front = vec![0];
+        // Whether each goes as undone, or only as the team has it as replaced.
+        let mut undone = vec![true];
         while i < go.len() {
             let mut q = tx.prepare_cached(
                 "SELECT id, namespace, key, tags, CASE source_there WHEN 'manifest' THEN source_there ELSE source END,
@@ -4240,10 +4254,32 @@ impl Engine {
                 if go.contains(&b.id) {
                     continue;
                 }
-                let over = by.is_none() && crate::team::over(&tx, b.id)?;
-                if over || with(&b) { go.push(b.id) } else { stay.push(b) }
+                let over = by.is_none()
+                    && crate::team::over(&tx, b.id)?
+                    && !(undo
+                        && crate::team::undone_by(&tx, b.id, &[if undone[i] { go[i] } else { id }], true)?
+                            .is_some());
+                if over || with(&b) {
+                    go.push(b.id);
+                    in_front.push(i);
+                    undone.push(undone[i] && !over);
+                } else {
+                    // All that it stood behind, one behind the other.
+                    let mut at = i;
+                    loop {
+                        from.push((b.id, go[at], b.tidied()));
+                        if at == 0 {
+                            break;
+                        }
+                        at = in_front[at];
+                    }
+                    stay.push(b);
+                }
             }
             i += 1;
+        }
+        for (id, g, tidied) in from.iter().filter(|_| !undo && by.is_none()) {
+            crate::team::freed(&tx, *id, *g, *tidied)?;
         }
         for g in &go {
             if files {
@@ -4254,6 +4290,7 @@ impl Engine {
             tx.prepare_cached("DELETE FROM memory_code WHERE id = ?1")?.execute([g])?;
         }
         stay.sort_by_key(|b| std::cmp::Reverse(b.id));
+        let mut again = Vec::new();
         let tidied = by.is_some() && split_tags(&tags).iter().any(|t| t == tidy::TAG);
         for b in &stay {
             // Saved again under its key since: that value holds.
@@ -4263,7 +4300,17 @@ impl Engine {
             let ends = b.expires_at.is_some();
             let by = match by {
                 Some(by) if tx.prepare_cached(lasts)?.exists(params![by, ends])? => Some(by),
-                _ => tx.query_row(now, params![b.ns, b.key, b.id, ends], |r| r.get(0)).optional()?,
+                _ => {
+                    let holds: Option<i64> =
+                        tx.query_row(now, params![b.ns, b.key, b.id, ends], |r| r.get(0)).optional()?;
+                    match holds {
+                        Some(now) if undo && !ends && crate::team::yields(&tx, now, b.id)? => {
+                            tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [b.id, now])?;
+                            None
+                        }
+                        h => h,
+                    }
+                }
             };
             // Live, it is as before a tidy. Else `untidy` still knows it, also
             // if it was the deleted one that a tidy put there.
@@ -4275,6 +4322,15 @@ impl Engine {
             let tags = tags.join(",");
             let q = "UPDATE memories SET superseded_by = ?1, tags = ?2 WHERE id = ?3";
             tx.prepare_cached(q)?.execute(params![by, tags, b.id])?;
+            if undo && by.is_none() {
+                again.push(b.id);
+            }
+        }
+        if undo {
+            crate::team::under(&tx, &mut again, id)?;
+            crate::team::hold_behind(&tx, &stay.iter().map(|b| b.id).collect::<Vec<_>>(), &[id])?;
+            crate::team::again(&tx, &again)?;
+            crate::team::mark_undone(&tx, id)?;
         }
         ensure!(
             count()? + go.len() as i64 == before,
@@ -5073,6 +5129,61 @@ impl Engine {
         Ok(n)
     }
 
+    /// Memory `id` holds again, or goes behind what holds under its key.
+    pub fn release(&mut self, id: i64) -> Result<()> {
+        let q = "UPDATE memories SET superseded_by = (SELECT n.id FROM memories n WHERE n.namespace = memories.namespace
+                     AND n.key = memories.key AND n.superseded_by IS NULL AND n.expires_at IS NULL AND n.id != ?1)
+                 WHERE id = ?1";
+        self.conn.execute(q, [id])?;
+        self.indexes.clear();
+        crate::confirmed::sync_quietly(self);
+        Ok(())
+    }
+
+    /// Memory `older`, which stands behind `newer`, holds again, or what holds under
+    /// its key does; `newer` goes behind it.
+    pub fn swap(&mut self, older: i64, newer: i64) -> Result<()> {
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let now = "SELECT n.id FROM memories n JOIN memories o ON o.id = ?1 AND n.namespace = o.namespace AND n.key = o.key
+                   WHERE n.superseded_by IS NULL AND n.expires_at IS NULL AND n.id NOT IN (?1, ?2) LIMIT 1";
+        let by: Option<i64> = tx.query_row(now, [older, newer], |r| r.get(0)).optional()?;
+        tx.execute("UPDATE memories SET superseded_by = ?2 WHERE id = ?1", params![older, by])?;
+        tx.execute("UPDATE memories SET superseded_by = ?2 WHERE id = ?1", [newer, older])?;
+        tx.commit()?;
+        self.indexes.clear();
+        crate::confirmed::sync_quietly(self);
+        Ok(())
+    }
+
+    /// Memory `id`, just put behind `by`, stays live beside it.
+    pub fn beside(&mut self, id: i64, by: i64) -> Result<()> {
+        let q = "UPDATE memories SET superseded_by = NULL WHERE id = ?1 AND superseded_by = ?2";
+        if self.conn.execute(q, [id, by])? > 0 {
+            self.indexes.clear();
+        }
+        Ok(())
+    }
+
+    /// Memory `id` stands where it does as a tidy put it there.
+    pub fn tag_tidied(&self, id: i64) -> Result<()> {
+        let q = "UPDATE memories SET tags = trim(tags || ',' || ?2, ',') WHERE id = ?1";
+        self.conn.execute(q, params![id, tidy::TAG])?;
+        Ok(())
+    }
+
+    /// Whether memory `id`, live or not, is of one of the projects `names`.
+    pub fn within(&self, names: &[String], id: i64) -> Result<bool> {
+        let q = "SELECT namespace FROM memories WHERE id = ?1";
+        let ns: Option<String> = self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?;
+        Ok(ns.is_some_and(|n| names.contains(&n)))
+    }
+
+    /// Whether memory `id` is there and nothing has replaced it, as the store has it.
+    pub fn holds_now(&self, id: i64) -> Result<bool> {
+        let q = "SELECT 1 FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+        Ok(self.conn.prepare_cached(q)?.exists([id])?)
+    }
+
     /// Bring back every memory a tidy merged away. Returns their ids. Not one
     /// that was saved again since, or merged twice: it would be there twice.
     /// Under a key only one lasting memory holds: an older value goes behind it.
@@ -5089,8 +5200,13 @@ impl Engine {
             };
             s.query_map([], row)?.collect::<rusqlite::Result<_>>()?
         };
-        let says = |r: &Row| (r.1.clone(), r.2.clone(), crate::team::normalise(&r.3));
+        // One that ends does not stand for one that lasts.
+        let says = |r: &Row| (r.1.clone(), r.2.clone(), crate::team::normalise(&r.3), r.7);
         let mut there: HashSet<_> = rows.iter().filter(|r| r.5).map(says).collect();
+        for r in rows.iter().filter(|r| r.5 && r.7) {
+            let s = says(r);
+            there.insert((s.0, s.1, s.2, false));
+        }
         let mut ids = Vec::new();
         // The lasting memory that holds under each key.
         let mut holds: HashMap<(&str, &str), i64> = HashMap::new();
@@ -5099,6 +5215,15 @@ impl Engine {
                 holds.insert((&r.1, k), r.0);
             }
         }
+        // What each stands behind, and whether a tidy put it there.
+        let into: HashMap<i64, (i64, bool)> = {
+            let mut s = tx.prepare("SELECT id, superseded_by, tags FROM memories WHERE superseded_by > 0")?;
+            let row = |r: &rusqlite::Row| {
+                let tidied = split_tags(&r.get::<_, String>(2)?).iter().any(|t| t == tidy::TAG);
+                Ok((r.get(0)?, (r.get(1)?, tidied)))
+            };
+            s.query_map([], row)?.collect::<rusqlite::Result<_>>()?
+        };
         let mut merged: Vec<&Row> = rows.iter().filter(|r| !r.5).collect();
         merged.sort_by_key(|r| std::cmp::Reverse((r.6, r.0)));
         for r in merged {
@@ -5108,14 +5233,26 @@ impl Engine {
             }
             let rest: Vec<&str> = tags.iter().map(String::as_str).filter(|t| *t != tidy::TAG).collect();
             // Nor what a teammate wrote and took back since.
-            let back = !crate::team::over(&tx, r.0)? && there.insert(says(r));
+            // All that a tidy put it behind, one after the other.
+            let (mut over, mut at) = (Vec::new(), r.0);
+            while let Some((by, true)) = into.get(&at).filter(|_| over.len() < 64) {
+                over.push(*by);
+                at = *by;
+            }
+            let undone = crate::team::unmerged(&tx, r.0, &over)?;
+            let back = (undone || !crate::team::over(&tx, r.0)?) && there.insert(says(r));
             tx.execute(
                 "UPDATE memories SET superseded_by = iif(?3, NULL, superseded_by), tags = ?1 WHERE id = ?2",
                 params![rest.join(","), r.0, back],
             )?;
             let key = r.2.as_deref().filter(|_| r.7 && back).map(|k| (r.1.as_str(), k));
-            if let Some(by) = key.and_then(|k| holds.get(&k)) {
-                tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [*by, r.0])?;
+            let by = key.and_then(|k| holds.get(&k)).copied();
+            if let Some(by) = by
+                && crate::team::yields(&tx, by, r.0)?
+            {
+                tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [r.0, by])?;
+            } else if let Some(by) = by {
+                tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [by, r.0])?;
                 continue;
             }
             if let Some(k) = key {
@@ -5123,6 +5260,7 @@ impl Engine {
             }
             if back {
                 ids.push(r.0);
+                crate::team::hold_behind(&tx, &[r.0], &over)?;
             }
         }
         ids.sort_unstable();

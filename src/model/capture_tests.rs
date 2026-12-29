@@ -215,14 +215,14 @@ fn a_new_value_replaces_the_old_one_and_undo_brings_it_back() {
         ["Staging Postgres listens on port 5434. Until 2026-03-09: port 5433. Until 2026-02-16: port 5432."]
     );
     assert_eq!(runs(&e, 10).unwrap().len(), 2);
-    assert_eq!(undo(&mut e, None, NOW).unwrap(), Some((2, 1)));
+    assert_eq!(undo(&mut e, None, NOW).unwrap().map(|u| (u.0, u.1)), Some((2, 1)));
     assert_eq!(
         texts(&mut e, "shop"),
         ["Staging Postgres listens on port 5433. Until 2026-02-16: port 5432."]
     );
-    assert_eq!(undo(&mut e, None, NOW).unwrap(), Some((1, 1)));
+    assert_eq!(undo(&mut e, None, NOW).unwrap().map(|u| (u.0, u.1)), Some((1, 1)));
     assert_eq!(e.list("shop", 10, None).unwrap()[0].id, old);
-    assert_eq!(undo(&mut e, None, NOW).unwrap(), None);
+    assert_eq!(undo(&mut e, None, NOW).unwrap().map(|u| (u.0, u.1)), None);
     assert!(runs(&e, 10).unwrap().iter().all(|r| r.undone));
 }
 
@@ -1290,7 +1290,7 @@ fn a_note_that_tidy_put_behind_a_captured_one_outlives_it() {
         if forget_that {
             gave(&mut e, 1, String::new(), None, &[mine + 1]);
         } else {
-            assert_eq!(undo(&mut e, None, NOW).unwrap(), Some((1, 1)));
+            assert_eq!(undo(&mut e, None, NOW).unwrap().map(|u| (u.0, u.1)), Some((1, 1)));
         }
         let m = e.list("shop", 9, None).unwrap();
         assert_eq!(
@@ -1301,7 +1301,7 @@ fn a_note_that_tidy_put_behind_a_captured_one_outlives_it() {
         // The rest of the reading goes.
         gave(&mut e, 2, "The lamp is green".into(), None, &[]);
         e.conn().execute("INSERT INTO capture_saved VALUES (2, ?1, NULL, 'x')", [mine]).unwrap();
-        assert_eq!(undo(&mut e, Some(2), NOW).unwrap(), Some((2, 1)));
+        assert_eq!(undo(&mut e, Some(2), NOW).unwrap().map(|u| (u.0, u.1)), Some((2, 1)));
         assert_eq!(not_its_own(e.conn(), 2).unwrap(), [mine]);
         assert_eq!(e.list("shop", 9, None).unwrap().len(), 1);
     }

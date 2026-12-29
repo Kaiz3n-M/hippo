@@ -56,6 +56,13 @@ pub struct Save {
     pub fact: Option<Value>,
 }
 
+impl Save {
+    /// Whether `quote` is the user's, else the assistant's.
+    fn theirs(&self) -> bool {
+        self.fact.as_ref().is_none_or(|f| f["fact"]["theirs"] != false)
+    }
+}
+
 pub struct Waiting {
     pub id: i64,
     pub at: i64,
@@ -482,7 +489,7 @@ fn beside(e: &mut Engine, w: &Waiting, o: RememberOutcome) -> Result<i64> {
     e.set_cues(&[(o.id, o.cues(s.cues.clone()))])?;
     guard::restore(e, o.id, s.avoid.as_deref())?;
     paths::add(e, o.id, &s.paths)?;
-    origin::note(e, o.id, s.session.as_deref(), s.said_at, s.quote.as_deref());
+    origin::note(e, o.id, s.session.as_deref(), s.said_at, s.quote.as_deref().map(|q| (q, s.theirs())));
     Ok(o.id)
 }
 
@@ -601,6 +608,7 @@ pub fn listed(e: &Engine) -> Result<Vec<Value>> {
             "id": format!("w{}", w.id), "project": s.ns, "text": c.text, "key": c.key, "tags": c.tags,
             "saved_at": w.at, "saved": day::date(w.at), "source": s.source, "said": day::date(s.said_at),
             "said_at": s.said_at, "session": s.session, "quote": s.quote.as_deref().map(|q| secrets::redact(q).0),
+            "said_by": s.quote.is_some().then(|| origin::by(s.theirs())),
             "replaces": over, "former_of": former, "later": last.map(|x| format!("w{}", x.id)),
             "expires_at": s.ends, "avoid": s.avoid, "flagged": inject::flag(&s.text),
             "long": w.at < now - LONG,
@@ -639,7 +647,8 @@ pub fn page(e: &Engine) -> Result<String> {
         let said = if s("said") == s("saved") { String::new() } else { format!("said on {}, ", s("said")) };
         out.push_str(&format!("      in {}, {said}{by} on {}{long}\n", s("project"), s("saved")));
         if let Some(q) = w["quote"].as_str() {
-            out.push_str(&format!("      said: \"{}\"\n", flat(q)));
+            let who = if s("said_by") == "user" { "you" } else { "the assistant" };
+            out.push_str(&format!("      {who} said: \"{}\"\n", flat(q)));
         }
         if let Some(t) = w["replaces"]["text"].as_str() {
             out.push_str(&format!("      in place of #{}: {}\n", w["replaces"]["id"], flat(t)));

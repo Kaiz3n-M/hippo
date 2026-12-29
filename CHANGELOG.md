@@ -34,7 +34,7 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
   That has not been tested on new sessions.
 - **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
   you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
-  secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets
+  secrets masked, private parts left out. `hippo-mem show <id>` prints them, and whether you or the assistant said them. An agent gets
   them only when it asks for that memory by its number. They are deleted with the memory, never go
   into the team's file, and into an export only with `--with-sources`
   ([where a memory came from](docs/cli.md#where-a-memory-came-from)).
@@ -51,7 +51,9 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
 
 - **`capture` no longer sends a message that names a word on your never-save list, nor the reply to it.** Until now
   the model read it, and only what it wrote down was checked. So other facts in such a message are not
-  kept either ([never save](docs/cli.md#never-save)).
+  kept either ([never save](docs/cli.md#never-save)). A common word on the list can so leave out most of a session: `hippo-mem never` says it
+  when you add one, `capture status` says how many of your messages in the session read last were left out and by how many
+  words, and `capture past` how many messages and sessions.
 - **`forget` says first what would go with a memory.** If it replaced older values, `hippo-mem forget 12`, the
   `forget` tool and the page name them and offer to delete only the newest, so that the one before holds
   again. Without a terminal, `hippo-mem forget 12` then deletes nothing and exits with 1: scripts need
@@ -76,6 +78,18 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
 
 ### Fixed
 
+- **An undo now brings the older value back for the whole team** (since 0.5.0 for most of it). If a value that you share, or that
+  replaced a teammate's, had been synced, `forget --restore`, `capture undo` and `capture past --undo` deleted the
+  teammate's older value too, from your store and then from everybody's, or took your own out of the team's file, and said that it
+  was there again. Now the older value gets a new line in the file, whoever wrote it. What
+  somebody has replaced or taken back since stays as they left it.
+- **What a reply says holds again is read back from the store first**, after the sync with the team, and named. What could not be
+  brought back is named too. "Taken back by a teammate" is said only if a teammate did it.
+- An edit that you keep private no longer takes a teammate's line in the same words out of the team's file.
+- The `forget` tool no longer tells an agent whether a number belongs to a memory of another project: it answers as
+  `recall("#12")` does.
+- `forget` said "forgot 0", said of a memory that had replaced nothing that something holds again, and called a number "not found" that had
+  just gone along with another one of the same command.
 - `hippo-mem tidy --undo` could leave two current values under one key, if you had saved a new one since the tidy. The
   older one now becomes a former value of the newer.
 - After you deleted a note of your own under a key that hippo uses for facts from manifests (such as

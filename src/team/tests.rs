@@ -272,7 +272,7 @@ fn a_line_shared_again_and_replaced_at_once_is_replaced_in_the_file() {
 }
 
 #[test]
-fn an_older_value_that_holds_again_stays_with_its_writer() {
+fn an_older_value_that_holds_again_holds_for_the_team() {
     let mut t = Two::new("holds");
     let key = Some("till.port");
     let old = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
@@ -281,13 +281,94 @@ fn an_older_value_that_holds_again_stays_with_its_writer() {
     let new = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
     t.ann.set_created_at(NS, new, now() + 5).unwrap();
     t.sync(true);
-    crate::behind::restore(&mut t.ann, &[new]).unwrap();
-    t.sync(true);
+    let back = crate::behind::restore(&mut t.ann, &[new]).unwrap();
+    assert_eq!(back.again.iter().map(|m| m.id).collect::<Vec<_>>(), [old]);
+    let r = t.sync(true);
+    assert!(r.kept.is_empty(), "{}", r.summary());
     assert_eq!(texts(&mut t.ann), ["The till listens on port 7000"]);
-    assert!(texts(&mut t.bob).is_empty(), "until it is shared again");
-    share(&mut t.ann, NS, &[old]).unwrap();
-    t.sync(true);
     assert_eq!(texts(&mut t.bob), ["The till listens on port 7000"]);
+}
+
+/// One of the two replaces what the other wrote, and undoes it when all have it.
+#[test]
+fn an_undo_gives_a_teammates_line_its_place_again() {
+    for way in ["restore", "undo", "tidy"] {
+        let mut t = Two::new(&format!("again{way}"));
+        let key = Some("till.port");
+        let hers = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+        share(&mut t.ann, NS, &[hers]).unwrap();
+        t.sync(true);
+        let was = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
+        let old = t.bob.list(NS, 9, None).unwrap()[0].id;
+        let new = if way == "tidy" {
+            let new = t.bob.remember(NS, "The till of the shop is on 8003", None, &[], None).unwrap().id;
+            share(&mut t.bob, NS, &[new]).unwrap();
+            t.bob.merge(new, &[old]).unwrap();
+            new
+        } else {
+            t.bob.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id
+        };
+        t.bob.set_created_at(NS, new, now() + 5).unwrap();
+        t.sync(false);
+        t.sync(true);
+        assert_eq!(texts(&mut t.ann).len(), 1, "{way}");
+        assert!(texts(&mut t.ann)[0].contains("8003"), "{way}");
+        match way {
+            "restore" => {
+                let back = crate::behind::restore(&mut t.bob, &[new]).unwrap();
+                assert!(back.lines().contains("port 7000") && back.lost.is_empty(), "{}", back.lines());
+            }
+            "undo" => assert_eq!(t.bob.undo_alone(&[new], |_| false).unwrap(), 1),
+            _ => assert_eq!(t.bob.untidy().unwrap(), [old]),
+        }
+        let r = t.sync(false);
+        assert!(r.kept.is_empty(), "{}", r.summary());
+        t.sync(true);
+        for e in [&mut t.ann, &mut t.bob] {
+            assert!(texts(e).contains(&"The till listens on port 7000".to_string()), "{way}");
+        }
+        let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
+        let first = parse(&was).0.into_keys().next().unwrap();
+        assert!(file.contains(&format!(r#""again":"{first}""#)), "{file}");
+        assert_eq!(t.ann.stored(hers).unwrap().map(|m| m.text), Some("The till listens on port 7000".into()));
+    }
+}
+
+/// What its writer took back in the meantime stays out, and nobody is told that it holds.
+#[test]
+fn an_undo_brings_nothing_back_that_its_writer_took_back() {
+    let mut t = Two::new("tookback");
+    let key = Some("till.port");
+    let hers = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[hers]).unwrap();
+    t.sync(true);
+    let new = t.bob.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.bob.set_created_at(NS, new, now() + 5).unwrap();
+    t.sync(false);
+    unshare(&mut t.ann, NS, &[hers]).unwrap();
+    t.sync(true);
+    let back = crate::behind::restore(&mut t.bob, &[new]).unwrap();
+    assert!(back.again.is_empty() && back.lines().starts_with("Not brought back"), "{}", back.lines());
+    t.sync(false);
+    t.sync(true);
+    assert!(texts(&mut t.bob).is_empty());
+}
+
+#[test]
+fn a_private_edit_leaves_a_teammates_line_in_the_file() {
+    let mut t = Two::new("metedit");
+    let key = Some("till.port");
+    let his = t.bob.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    let hers = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[hers]).unwrap();
+    t.sync(true);
+    let new = t.bob.remember(NS, "The till listens on port 7001", key, &[], None).unwrap().id;
+    t.bob.set_created_at(NS, new, now() + 5).unwrap();
+    assert!(leaves(&t.bob, new, &[his]).unwrap().is_empty());
+    let r = t.sync(false);
+    assert!(r.kept.is_empty() && texts(&mut t.ann) == ["The till listens on port 7000"], "{}", r.summary());
+    let file = std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap();
+    assert!(file.contains("7000") && !file.contains("7001") && !file.contains("deleted"), "{file}");
 }
 
 #[test]

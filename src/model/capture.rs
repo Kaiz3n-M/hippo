@@ -24,6 +24,7 @@ mod mend;
 
 use super::provider::Limited;
 use super::{Config, Stage, json_object};
+use crate::behind::Restored;
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
 use crate::{dialog, inject, off_record, past, pause, secrets, session, waiting};
@@ -213,6 +214,19 @@ pub struct Aside {
     ignored: Vec<String>,
     /// Whether a folder is of those.
     known: std::cell::RefCell<HashMap<String, bool>>,
+    /// The user's messages that were read, by where their lines end: the words of
+    /// `never` that each names.
+    told: std::cell::RefCell<std::collections::BTreeMap<u64, Vec<usize>>>,
+}
+
+/// What the never-save list left out of a session.
+#[derive(Default, Debug, PartialEq)]
+pub struct LeftOut {
+    /// Of so many messages of the user.
+    pub of: usize,
+    pub messages: usize,
+    /// Words on the list that they name.
+    pub words: usize,
 }
 
 impl Aside {
@@ -220,6 +234,25 @@ impl Aside {
         let names: Vec<&str> = scope.iter().map(String::as_str).collect();
         let never = crate::never::terms(conn, &names)?;
         Ok(Aside { never, ignored: ignored.to_vec(), ..Aside::default() })
+    }
+
+    /// Line `v`, which ends at `end`, is read.
+    fn tell(&self, v: &Value, end: u64) {
+        if self.never.is_empty() || v["type"] != "user" {
+            return;
+        }
+        let text = off_record::typed(&v["message"]["content"]);
+        if session::typed_text(&Value::String(text.clone())).is_some() {
+            let names = |i: &usize| crate::never::names(&text, &self.never[*i]);
+            self.told.borrow_mut().insert(end, (0..self.never.len()).filter(names).collect());
+        }
+    }
+
+    pub fn left_out(&self) -> LeftOut {
+        let told = self.told.borrow();
+        let words: HashSet<&usize> = told.values().flatten().collect();
+        let messages = told.values().filter(|w| !w.is_empty()).count();
+        LeftOut { of: told.len(), messages, words: words.len() }
     }
 
     fn named(&self, text: &str) -> bool {
@@ -312,6 +345,7 @@ fn entries(path: &Path, from: u64, until: u64, aside: &Aside) -> Option<(Vec<Ent
         if aside.elsewhere(&v) {
             continue;
         }
+        aside.tell(&v, at_byte);
         let at = v["timestamp"].as_str().and_then(pause::seconds).map_or(0, |t| t as i64);
         let content = &v["message"]["content"];
         let mut put = |who, text: String| {
@@ -883,7 +917,7 @@ fn store_one(
         params![run, o.id, replaced, hash(&f.text)],
     )?;
     let at = if f.at > 0 { f.at } else { e.clock() };
-    crate::origin::note(e, o.id, Some(id), at, Some(&f.quote));
+    crate::origin::note(e, o.id, Some(id), at, Some((&f.quote, f.theirs)));
     n.saved += 1;
     Ok(Some(o.id))
 }
@@ -977,7 +1011,7 @@ fn line_up(e: &mut Engine, id: i64) -> Result<()> {
     if !e.conn().prepare_cached(live)?.exists([id])? {
         return Ok(());
     }
-    let line: Vec<(i64, bool, bool)> = {
+    let mut line: Vec<(i64, bool, bool)> = {
         let mut q = e.conn().prepare_cached(
             "SELECT id, id IN (SELECT memory_id FROM capture_saved), expires_at IS NULL FROM memories
              WHERE superseded_by = ?1 AND (',' || tags || ',') NOT LIKE '%,' || ?2 || ',%'
@@ -986,6 +1020,14 @@ fn line_up(e: &mut Engine, id: i64) -> Result<()> {
         let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
         q.query_map(params![id, crate::tidy::TAG], row)?.collect::<rusqlite::Result<_>>()?
     };
+    // What the team deleted is not what the older ones go behind.
+    let mut under = Vec::new();
+    for l in &line {
+        if crate::team::is_under(e.conn(), l.0, id)? {
+            under.push(l.0);
+        }
+    }
+    line.retain(|l| !under.contains(&l.0));
     // One that ends takes none behind it that lasts: that has a line of its own.
     for (i, (old, c, lasts)) in line.iter().enumerate() {
         let Some((last, captured, _)) = line[..i].iter().find(|x| x.2 || !lasts) else { continue };
@@ -1005,7 +1047,7 @@ fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
         return Ok(false);
     }
     make_way(e, id)?;
-    let gone = e.forget_alone(&[id], |_| false)? > 0;
+    let gone = e.undo_alone(&[id], |_| false)? > 0;
     // What took its place in turn stands on what it had replaced.
     let q =
         "UPDATE capture_saved SET replaced = (SELECT max(id) FROM memories WHERE superseded_by = memory_id)
@@ -1269,6 +1311,29 @@ pub fn runs(e: &Engine, limit: usize) -> Result<Vec<Run>> {
     Ok(out)
 }
 
+/// What the never-save list left out of the session that was read last; if the hooks
+/// have read none, of the newest that `capture past` read last.
+pub fn left_out(e: &Engine) -> Result<LeftOut> {
+    if !used(e.conn())? {
+        return Ok(LeftOut::default());
+    }
+    let hooks = "SELECT namespace, transcript, read_to FROM capture_sessions WHERE read_to > 0 ORDER BY seen DESC LIMIT 1";
+    let past = "SELECT namespace, transcript, read_to FROM capture_past WHERE read_to > 0
+                ORDER BY batch DESC, ended DESC LIMIT 1";
+    let row = |r: &rusqlite::Row| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?));
+    e.conn().execute_batch(TABLES)?;
+    let mut last = None;
+    for q in [hooks, past] {
+        if last.is_none() {
+            last = e.conn().query_row(q, [], row).optional()?;
+        }
+    }
+    let Some((ns, transcript, to)) = last else { return Ok(LeftOut::default()) };
+    let aside = Aside::of(e.conn(), &e.scope(&ns), &[])?;
+    entries(Path::new(&transcript), 0, to as u64, &aside);
+    Ok(aside.left_out())
+}
+
 /// The last failure, if it came after the last run that worked.
 pub fn last_failure(conn: &Connection) -> Result<Option<(i64, String)>> {
     let q = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'capture_failed'";
@@ -1281,7 +1346,7 @@ pub fn last_failure(conn: &Connection) -> Result<Option<(i64, String)>> {
 
 /// Take back run `id`, or the last one: its memories go for good, what they
 /// replaced is there again. The run, and how many went and came back.
-pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, usize)>> {
+pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, usize, Restored)>> {
     if !used(e.conn())? {
         return Ok(None);
     }
@@ -1300,11 +1365,14 @@ pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, us
     if n > 0 {
         e.wipe()?;
     }
-    for i in ids {
-        n += usize::from(take_back(e, i)?);
-    }
+    let back = crate::behind::watch(e, &ids, |e| {
+        for i in &ids {
+            n += usize::from(take_back(e, *i)?);
+        }
+        Ok(())
+    })?;
     e.conn().execute("UPDATE capture_runs SET undone = ?2 WHERE id = ?1", params![run, now])?;
-    Ok(Some((run, n)))
+    Ok(Some((run, n, back)))
 }
 
 /// What an undone reading left there: capture did not save it, whatever its

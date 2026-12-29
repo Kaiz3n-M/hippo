@@ -232,3 +232,30 @@ fn ignored_and_paused_projects_and_the_days_calls_are_kept_to() {
     );
     assert_eq!(s.sent().len(), 1);
 }
+
+#[test]
+fn it_says_how_much_the_never_save_list_leaves_out() {
+    let s = Scratch::new("never");
+    has(&s.ok("shop", &["never", "customer"]), &["leaves out each message that names it", "capture status"]);
+    s.session("a", "shop", "2026-01-10", "the customer pays by card, and wants a receipt for it");
+    // Of what is left out not even the time is read: the file has it.
+    let day_ago = std::time::SystemTime::now() - Duration::from_secs(86_400);
+    let f = std::fs::File::options().append(true).open(s.0.join("claude/projects/p/a.jsonl")).unwrap();
+    f.set_modified(day_ago).unwrap();
+    has(
+        &s.ok("shop", &["capture", "past"]),
+        &["1 past session of which your never-save list leaves nothing", "no other past sessions"],
+    );
+    s.till("b", "shop", "2026-01-20", 8002);
+    let f = s.0.join("claude/projects/p/b.jsonl");
+    let one = std::fs::read_to_string(&f).unwrap();
+    let two = one.replace("fix the export please", "each customer gets a receipt by mail from now on");
+    std::fs::write(&f, format!("{two}{one}")).unwrap();
+    let out = s.ok("shop", &["capture", "past", "--yes"]);
+    has(&out, &["1 message is left out, as it names a word on your never-save list"]);
+    assert!(!s.sent().concat().contains("customer gets"));
+    has(
+        &s.ok("shop", &["capture", "status"]),
+        &["Of your 2 messages in the session read last, 1 was left out", "1 word on your"],
+    );
+}

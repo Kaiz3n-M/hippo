@@ -443,7 +443,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
     // The session it was said in, and the sentence.
     let from = |e: &Engine, id: i64, said: Option<String>| {
-        crate::origin::note(e, id, e.session.as_deref(), e.clock(), said.as_deref());
+        crate::origin::note(e, id, e.session.as_deref(), e.clock(), said.as_deref().map(|s| (s, true)));
     };
     let mut refused = false;
     let facts = if engine.paused { vec![] } else { capture::extract(&clean) };

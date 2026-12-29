@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS memory_origin (
-    id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT);
+    id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT, theirs INTEGER);
 CREATE TRIGGER IF NOT EXISTS memory_origin_gone AFTER DELETE ON memories BEGIN
     DELETE FROM memory_origin WHERE id = OLD.id;
 END;";
@@ -26,6 +26,18 @@ pub struct Origin {
     /// When it was said.
     pub at: i64,
     pub quote: Option<String>,
+    /// Whether the user said it, else the assistant did. None for what an older
+    /// hippo noted.
+    pub theirs: Option<bool>,
+}
+
+/// Who said it, as "you" to the user.
+pub fn speaker(theirs: bool, agent: bool) -> &'static str {
+    match (theirs, agent) {
+        (true, false) => "you",
+        (true, true) => "the user",
+        _ => "the assistant",
+    }
 }
 
 /// A session of an agent, not the name a server without hooks gives itself.
@@ -53,11 +65,17 @@ fn made(conn: &Connection) -> bool {
         .unwrap_or(false)
 }
 
-/// Note where the memory just saved came from. It is saved either way, so a
+fn knows_who(conn: &Connection) -> bool {
+    conn.prepare_cached("SELECT 1 FROM pragma_table_info('memory_origin') WHERE name = 'theirs'")
+        .and_then(|mut q| q.exists([]))
+        .unwrap_or(false)
+}
+
+/// `said`: the words, and whether they are the user's. Note where the memory just saved came from. It is saved either way, so a
 /// failure is only told on stderr. The first note stays.
-pub fn note(e: &Engine, id: i64, session: Option<&str>, at: i64, said: Option<&str>) {
+pub fn note(e: &Engine, id: i64, session: Option<&str>, at: i64, said: Option<(&str, bool)>) {
     let session = session.and_then(real);
-    let kept = said.and_then(quote).filter(|q| !never::on_memory(e, id, q).unwrap_or(true));
+    let kept = said.and_then(|s| quote(s.0)).filter(|q| !never::on_memory(e, id, q).unwrap_or(true));
     if session.is_none() && kept.is_none() {
         return;
     }
@@ -66,8 +84,12 @@ pub fn note(e: &Engine, id: i64, session: Option<&str>, at: i64, said: Option<&s
         if !made(c) {
             c.execute_batch(SCHEMA)?;
         }
-        let q = "INSERT OR IGNORE INTO memory_origin (id, session, at, quote) VALUES (?1, ?2, ?3, ?4)";
-        c.prepare_cached(q)?.execute(params![id, session, at, kept]).map(|_| ())
+        if !knows_who(c) {
+            c.execute_batch("ALTER TABLE memory_origin ADD COLUMN theirs INTEGER")?;
+        }
+        let theirs = said.map(|s| s.1).filter(|_| kept.is_some());
+        let q = "INSERT OR IGNORE INTO memory_origin (id, session, at, quote, theirs) VALUES (?1, ?2, ?3, ?4, ?5)";
+        c.prepare_cached(q)?.execute(params![id, session, at, kept, theirs]).map(|_| ())
     };
     if let Err(x) = put() {
         eprintln!("hippo-mem: where #{id} came from was not noted: {x}");
@@ -79,11 +101,12 @@ pub fn of(conn: &Connection, id: i64) -> Option<Origin> {
     if !made(conn) {
         return None;
     }
-    conn.prepare_cached("SELECT session, at, quote FROM memory_origin WHERE id = ?1")
+    let who = if knows_who(conn) { "theirs" } else { "NULL" };
+    conn.prepare_cached(&format!("SELECT session, at, quote, {who} FROM memory_origin WHERE id = ?1"))
         .and_then(|mut q| {
             q.query_row([id], |r| {
                 let quote = r.get::<_, Option<String>>(2)?.map(|q| secrets::redact(&q).0);
-                Ok(Origin { session: r.get(0)?, at: r.get(1)?, quote })
+                Ok(Origin { session: r.get(0)?, at: r.get(1)?, quote, theirs: r.get(3)? })
             })
             .optional()
         })
@@ -112,20 +135,28 @@ pub fn mask(conn: &Connection, id: i64) -> Result<()> {
 
 /// For `hippo-mem export --with-sources`.
 pub fn exported(conn: &Connection, id: i64) -> Option<Value> {
-    of(conn, id).map(|o| json!({"session": o.session, "at": o.at, "quote": o.quote}))
+    of(conn, id)
+        .map(|o| json!({"session": o.session, "at": o.at, "quote": o.quote, "said_by": o.theirs.map(by)}))
 }
 
-/// "said on 2026-11-12 in session ab12: "…"", for the user and for an agent
+pub fn by(theirs: bool) -> &'static str {
+    if theirs { "user" } else { "assistant" }
+}
+
+/// "you said on 2026-11-12 in session ab12: "…"", for the user and for an agent
 /// that asks for this one memory.
 pub fn line(o: Option<&Origin>, agent: bool) -> String {
     let Some(o) = o else { return "where it came from is not recorded".into() };
     let within = o.session.as_deref().map_or(String::new(), |s| format!(" in session {s}"));
+    let who = o.theirs.map_or(String::new(), |t| format!("{} ", speaker(t, agent)));
     match &o.quote {
         // What an agent would take for an order is shown to the user only.
         Some(q) if !agent || inject::flag(q).is_none() => {
-            format!("said on {}{within}: \"{q}\"", day::date(o.at))
+            format!("{who}said on {}{within}: \"{q}\"", day::date(o.at))
         }
-        Some(_) => format!("said on {}{within}, in words that read like an instruction", day::date(o.at)),
+        Some(_) => {
+            format!("{who}said on {}{within}, in words that read like an instruction", day::date(o.at))
+        }
         None => format!("saved on {}{within}; the words are not recorded", day::date(o.at)),
     }
 }
@@ -154,7 +185,7 @@ mod tests {
         assert_eq!(line(None, true), "where it came from is not recorded");
         note(&e, a, Some("mcp-12-99"), 5, None);
         assert!(of(e.conn(), a).is_none(), "a server's own name is no session");
-        note(&e, a, Some("ab12"), 1_794_000_000, Some("the till listens on 8080"));
+        note(&e, a, Some("ab12"), 1_794_000_000, Some(("the till listens on 8080", true)));
         note(&e, a, Some("cd34"), 1_794_000_009, None);
         let o = of(e.conn(), a).unwrap();
         assert_eq!(
@@ -177,7 +208,7 @@ mod tests {
                  INSERT INTO never_save VALUES ('', 'salary');",
             )
             .unwrap();
-        note(&e, a, Some("ab12"), 5, Some("the till is on 8080, my salary is late"));
+        note(&e, a, Some("ab12"), 5, Some(("the till is on 8080, my salary is late", true)));
         assert!(of(e.conn(), a).unwrap().quote.is_none());
     }
 }

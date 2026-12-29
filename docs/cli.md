@@ -87,10 +87,10 @@ it has them at that moment, the words it rests on:
 | `hippo-mem remember` | only in the shell of a Claude Code session | no |
 | an import, a team file, the page, `consolidate`, a manifest | no | no |
 
-`hippo-mem show <id>` prints it, with the command that shows that session:
+`hippo-mem show <id>` prints it and who said it, you or the assistant, with the command that shows that session:
 
 ```
-from      said on 2026-11-12 in session ab12cd34: "we always use pnpm in this repo"
+from      you said on 2026-11-12 in session ab12cd34: "we always use pnpm in this repo"
 next      hippo-mem sessions show ab12cd34
 ```
 
@@ -156,7 +156,9 @@ Cues, paths and `avoid` commands that name one are left out too. The list stays
 in the local database: no export and no team file carries it, and no model is
 sent it. `capture` leaves out each message of a session that names a listed word, and
 the reply to it, as it does for `<private>` parts: the model is not sent them, so other
-facts in them are not kept either. A stored memory that names one is not sent along. What the model
+facts in them are not kept either. With a common word that is a lot: `hippo-mem capture status` says how many of your messages
+in the session read last were left out and by how many words, and `capture past` how many messages and whole
+sessions. A stored memory that names one is not sent along. What the model
 writes down is checked on your computer besides.
 
 It **matches words, not meanings**. Whole words, any case and simple plurals
@@ -188,9 +190,9 @@ Secrets are masked.
 |---|---|
 | `recall` | `query`, `project` (null with `--all-projects`), `memories` (each with `score`), `playbooks` (text or null) |
 | `list` | `project`, `memories` |
-| `show` | `memory`, with `how`, `status`, `session`, `session_from`, `said_at`, `quote`, `from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
+| `show` | `memory`, with `how`, `status`, `session`, `session_from`, `said_at`, `quote`, `said_by` (`user`, `assistant`), `from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
 | `me` | `count`, `groups` (`group`: `preferences`, `how_you_work`, `people`, `places` or `other`; `name`; `memories`) |
-| `review` | `on`, `waiting` (`id`, `project`, `text`, `key`, `tags`, `saved_at`, `source`, `session`, `quote`, `replaces`, `expires_at`, `avoid`, `flagged`, `long`: for more than 30 days) |
+| `review` | `on`, `waiting` (`id`, `project`, `text`, `key`, `tags`, `saved_at`, `source`, `session`, `quote`, `said_by`, `replaces`, `expires_at`, `avoid`, `flagged`, `long`: for more than 30 days) |
 | `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
 | `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
 | `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning` or `info`; `message`) |
@@ -238,7 +240,8 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   memory. Expiring memories are not shared with the team and not exported if
   session-scoped (dated ones are exported with `expires_at`).
 - `hippo-mem tidy` lists expired memories; `hippo-mem tidy --apply` deletes them (this
-  `--undo` cannot bring back). What such a memory had replaced is there again.
+  `--undo` cannot bring back). What such a memory had replaced holds again, unless a teammate took it back; the
+  command lists it.
 
 The prompt hook keeps temporary steering this way. See [what the hooks
 do](agents.md#temporary-instructions).
@@ -453,7 +456,15 @@ yours, unless yours is newer.
 from the file, and what the file had as its older values does not come back. But nobody else can delete a
 memory that you wrote: yours stays, is no longer shared, and the sync names it with its number. `forget` in
 your store takes only the memory you forget, and older values of your own, out of the file, not the line of a
-teammate that yours had replaced. For **one person with two machines** this means: what you wrote on the laptop and forget on the desktop
+teammate that yours had replaced.
+
+**When you undo or restore**, the team gets the older value back too. `forget --restore` (and `older: "restore"` for an
+agent, "Delete only this one" on the page), `capture undo`, `capture past --undo` and `tidy --undo` take out the line of the
+newer value and give the one it had replaced a new line, whoever wrote either of them. What somebody has replaced or taken
+back since stays as they left it, and the reply lists what holds again and what could not be brought back, read
+from your store after the sync.
+
+For **one person with two machines** this means: what you wrote on the laptop and forget on the desktop
 stays on the laptop, no longer shared, until you forget it there too (`hippo-mem forget <id>`).
 What a hippo-mem before 0.28.1 read from the file counts as yours, as it did not note who wrote it.
 
@@ -479,7 +490,8 @@ memory's time, so new memories are added at the end:
 - A line never changes except to end, or to get [cues](how-it-works.md#cues)
   if it had none: a replaced memory gets
   `superseded_by`, a forgotten one becomes `{"id":…,"deleted":true}` (its text
-  leaves the file, though not git history). If a merge keeps two versions of
+  leaves the file, though not git history). A value that an undo brings back gets a new line, with `again`: the id of its
+  first one. A hippo-mem before 0.29 reads that as a new memory. If a merge keeps two versions of
   a line, the more final one wins.
 - `hippo-mem team init` also writes `.hippo/.gitattributes` with
   `memories.jsonl merge=union`, so git keeps both sides when two people add
