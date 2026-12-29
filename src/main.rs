@@ -53,6 +53,7 @@ mod secrets;
 mod sentence;
 mod session;
 mod setup;
+mod show;
 mod since;
 mod slip;
 mod snapshot;
@@ -297,6 +298,8 @@ enum Cmd {
         #[arg(long, value_name = "DAY")]
         as_of: Option<String>,
     },
+    /// One memory with everything known about it.
+    Show { id: String },
     /// The values a fact had, oldest first: by memory number, key or words.
     History {
         #[arg(required = true)]
@@ -1392,6 +1395,7 @@ async fn run() -> Result<()> {
     let no_search = matches!(
         cli.cmd,
         Cmd::Doctor
+            | Cmd::Show { .. }
             | Cmd::List { as_of: None, .. }
             | Cmd::Stats
             | Cmd::Export { .. }
@@ -1770,6 +1774,13 @@ async fn run() -> Result<()> {
             println!("marked {n} of {}", add.len() + remove.len());
             confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
+        }
+        Cmd::Show { id } => {
+            let id = id
+                .trim_start_matches('#')
+                .parse()
+                .with_context(|| format!("\"{id}\" is not a memory number"))?;
+            print!("{}", show::text(&show::card(&engine, id)?));
         }
         Cmd::History { what } => print!("{}", history::run(&mut engine, &ns, &what.join(" "))?),
         Cmd::List { limit, .. } => {
