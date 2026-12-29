@@ -875,6 +875,7 @@ fn store_one(
     {
         replaced = Some(*i);
         n.replaced += 1;
+        crate::team::born(e.conn(), o.id, &[*i])?;
     }
     e.conn().execute(
         "INSERT INTO capture_saved (run, memory_id, replaced, hash) VALUES (?1, ?2, ?3, ?4)",

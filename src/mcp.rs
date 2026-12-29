@@ -1026,10 +1026,18 @@ impl Hippo {
     /// Catch up with the team file when `ns` is this repository's project.
     /// Errors never fail a tool call: team sync is a side channel.
     fn team_sync(&self, e: &mut Engine, ns: &str) {
-        if let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace)
-            && let Err(x) = crate::team::maybe_sync(e, ns, root)
-        {
-            eprintln!("hippo-mem team: {x:#}");
+        self.team_synced(e, ns);
+    }
+
+    /// The same, and what took the place of a shared memory but is not shared.
+    fn team_synced(&self, e: &mut Engine, ns: &str) -> Vec<i64> {
+        let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace) else { return vec![] };
+        match crate::team::maybe_sync(e, ns, root) {
+            Ok(r) => r.map(|r| r.alone).unwrap_or_default(),
+            Err(x) => {
+                eprintln!("hippo-mem team: {x:#}");
+                vec![]
+            }
         }
     }
 
@@ -1437,7 +1445,12 @@ impl Hippo {
             Some(true) => self.share(&mut e, &ns, o.id),
             _ => String::new(),
         };
-        self.team_sync(&mut e, &ns);
+        for i in self.team_synced(&mut e, &ns) {
+            notes.push_str(&format!(
+                "\nnote: #{i} is not shared with the team, though what it replaced was (the user can: hippo-mem team \
+                 share {i})"
+            ));
+        }
         if o.duplicate_of.is_none() {
             origin::note(&e, o.id, Some(&id), e.clock(), None);
         }

@@ -1575,6 +1575,8 @@ fn add_column(conn: &Connection, name: &str, sql: &str) -> Result<()> {
 /// The `source` column, for databases of hippo 0.4 and earlier.
 fn add_source_column(conn: &Connection) -> Result<()> {
     add_column(conn, "source", "ALTER TABLE memories ADD COLUMN source TEXT")?;
+    // Of an imported one: its source in the store that it is from.
+    add_column(conn, "source_there", "ALTER TABLE memories ADD COLUMN source_there TEXT")?;
     // Few are, and the brief looks for them however old they are.
     conn.execute_batch(
         "CREATE INDEX IF NOT EXISTS memories_corrected ON memories(namespace, id) WHERE source = 'corrected'",
@@ -3412,6 +3414,9 @@ impl Engine {
         let mut o = self.remember_until(ns, text, key, tags, None, expiry)?;
         if self.supersede(of, old, o.id)? {
             o.superseded.push(old);
+            if o.duplicate_of.is_none() && of == ns {
+                crate::team::born(&self.conn, o.id, &[old])?;
+            }
         }
         o.similar.retain(|s| s.0 != old);
         Ok(o)
@@ -3843,6 +3848,9 @@ impl Engine {
             sup.execute(params![id, old])?;
         }
         drop(sup);
+        if expiry.is_never() && ![source::IMPORT, crate::stack::SOURCE].contains(&self.source) {
+            crate::team::born(&self.conn, id, &to_supersede)?;
+        }
 
         let embedder = self.embedder.clone();
         for old in &to_supersede {
@@ -4215,7 +4223,8 @@ impl Engine {
         let (mut go, mut stay, mut i) = (vec![id], Vec::new(), 0);
         while i < go.len() {
             let mut q = tx.prepare_cached(
-                "SELECT id, namespace, key, tags, source, expires_at FROM memories WHERE superseded_by = ?1",
+                "SELECT id, namespace, key, tags, CASE source_there WHEN 'manifest' THEN source_there ELSE source END,
+                        expires_at FROM memories WHERE superseded_by = ?1",
             )?;
             let row = |r: &rusqlite::Row| {
                 Ok(Behind {
@@ -4793,6 +4802,12 @@ impl Engine {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
+    }
+
+    /// Where an imported memory came from in the store that it is from.
+    pub fn source_there(&self, id: i64) -> Result<Option<String>> {
+        let q = "SELECT source_there FROM memories WHERE id = ?1";
+        Ok(self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?.flatten())
     }
 
     /// Where a memory came from (`source`), if recorded.
