@@ -51,3 +51,5 @@ Count 2 leaves 4 questions, and 5 were needed. Even if every such note were save
 - **Limits**: one store, asked once, by Haiku; another reading of the same sessions misses other facts. I picked the 21 by reading the sources, not by a program. The files are 84 to 122 a project, only those that were shown, and so easier to search than a real project.
 
 `files.py` puts the files together and asks. 94 model calls.
+
+**Corrected afterwards**: "it does not always do it" was an effect of this test, which played the agent's steps with a prompt of its own. In real Claude Code sessions (`eval/filehint`) the agent searched the files and answered all six questions of the second row right, the four included. So the gain left for such notes is nearer to none than to 1.7 points; the verdict stands, on firmer ground.
