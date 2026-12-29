@@ -1319,22 +1319,15 @@ This is the same for a store of any size.
 Up to 4,000 characters of a message are read; of a longer one the first and the
 last 2,000, as what is asked mostly stands in one of them.
 
-**A memory that does not fit is shown in part**: the sentences that bear on the
-question most, whole and in their order, `[…]` for what is left out, and
-`(shortened; recall "#12" gives all of it)`. In the prompt hook a long memory
-used to end the list, and as the first one it silenced the hook. The
-hook now has 2,000 characters instead of 1,000. Secrets are masked
-before the cut. Measured in [eval/find](../eval/find/SIZES.md), by length of the
-memory and size of the store.
-
-A part must not say what the whole does not. So a sentence brings its heading or
-the line that leads to its list, its neighbour if one of them points to the
-other, and every sentence of the memory that ends, replaces or limits something
-by its own words, wherever it stands. If these do not fit, the memory is only
-named: `[a note of 2310 characters that begins "…"; recall "#12" gives all of
-it]`. The same for one that is not in English, as those words are known in
-English only, and for one of more than 20,000 characters. Tested on notes that
-mislead when read in part: [PARTS.md](../eval/find/PARTS.md).
+**A memory is shown whole or only named**, in the hook and in `recall`. One
+that does not fit gives its place to smaller ones further down and is named:
+`[a note of 3473 characters, not shown; it begins "…"; read it with recall "#12"
+before you rely on it]`. In the prompt hook a long memory used to end the list,
+and as the first one it silenced the hook; there is room for 2,000 characters
+now instead of 1,000. A part is never shown, because what takes a sentence back
+may stand anywhere in the memory, in any words. Two ways to choose the sentences
+of a part were tried and dropped: [PARTS.md](../eval/find/PARTS.md). Measured in
+[eval/find](../eval/find/SIZES.md), by length of the memory and size of the store.
 
 **`recall` with only a number** gives that memory, or its first 20,000 characters.
 If it was replaced: `#2 was replaced by #3 …`. If there is none, or it belongs to

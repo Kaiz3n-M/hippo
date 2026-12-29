@@ -398,7 +398,7 @@ pub fn is_long(query: &str) -> bool {
 /// A long question in pieces of whole sentences, so that the encoders read all
 /// of it: of more than `PIECES`, some from everywhere.
 fn pieces(query: &str) -> Vec<&str> {
-    let all = crate::part::runs(query, PIECE);
+    let all = text::runs(query, PIECE);
     let n = all.len().min(PIECES);
     (0..n).map(|i| &query[all[i * all.len() / n].0..all[i * all.len() / n].1]).collect()
 }
@@ -3082,6 +3082,37 @@ impl Engine {
         Ok(hits)
     }
 
+    /// The sentences of `text` that bear on `query` most, as many as fit into
+    /// `room`: for the reranker to judge the memory by. Never to be shown.
+    fn gist(&self, nss: &[&str], query: &str, text: &str, room: usize, embedder: &dyn Embedder) -> String {
+        let own: Vec<String> = text::runs(text, 0).into_iter().map(|(a, b)| text[a..b].to_string()).collect();
+        let asked: HashSet<String> = text::terms(query).into_iter().collect();
+        let n = nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(2) as f32;
+        let vectors = embedder.embed(&[&[query.to_string()], &own[..]].concat());
+        let score: Vec<f32> = own
+            .iter()
+            .zip(&vectors[1..])
+            .map(|(s, v)| {
+                let shared: HashSet<String> =
+                    text::terms(s).into_iter().filter(|t| asked.contains(t)).collect();
+                let rare = |t: &String| (n / self.held_by(nss, t).max(1) as f32).max(1.0).ln();
+                let rule = crate::rules::like(s, None).clamp(-3.0, 4.0);
+                embed::dot(&vectors[0], v) + 0.1 * shared.iter().map(rare).sum::<f32>() + 0.1 * rule
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..own.len()).collect();
+        order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+        let (mut keep, mut left) = (vec![false; own.len()], room);
+        for i in order {
+            if own[i].len() < left {
+                keep[i] = true;
+                left -= own[i].len() + 1;
+            }
+        }
+        let kept = own.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| s.as_str());
+        kept.collect::<Vec<_>>().join(" ")
+    }
+
     /// `recall_long` with both models: the memories that share the most words
     /// with the prompt, each read by the reranker beside the pieces of the
     /// prompt closest to it, and judged by all of it together (`HEARD`).
@@ -3118,7 +3149,7 @@ impl Engine {
                 if m.text.len() <= HEARD_PART {
                     return m.text.clone();
                 }
-                let gist = crate::part::gist(self, nss, whole, &m.text, HEARD_PART);
+                let gist = self.gist(nss, whole, &m.text, HEARD_PART, embedder);
                 if gist.is_empty() { m.text.chars().take(HEARD_PART).collect() } else { gist }
             })
             .collect();
@@ -3142,17 +3173,30 @@ impl Engine {
         let size = (nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32).ln();
         let mut dump: Vec<serde_json::Value> = vec![];
         if std::env::var_os("HIPPO_QUIET").is_some() {
-            let id = |w: &str| w.contains('_') || w.contains("::") || w.contains('(') || w.contains('.') && !w.ends_with('.') || w.chars().skip(1).any(|c| c.is_uppercase()) && w.chars().any(|c| c.is_lowercase());
-            let mask = |t: &str| t.split_whitespace().map(|w| if id(w.trim_matches(|c: char| !c.is_alphanumeric())) { "it" } else { w }).collect::<Vec<_>>().join(" ");
+            let id = |w: &str| {
+                w.contains('_')
+                    || w.contains("::")
+                    || w.contains('(')
+                    || w.contains('.') && !w.ends_with('.')
+                    || w.chars().skip(1).any(|c| c.is_uppercase()) && w.chars().any(|c| c.is_lowercase())
+            };
+            let mask = |t: &str| {
+                t.split_whitespace()
+                    .map(|w| if id(w.trim_matches(|c: char| !c.is_alphanumeric())) { "it" } else { w })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
             let mp: Vec<String> = pieces.iter().map(|p| mask(p)).collect();
             let vt = embedder.embed(&texts);
             for (n, (m, b)) in near.iter().enumerate() {
                 let cos: Vec<f32> = asked.iter().map(|a| embed::dot(a, &vt[n])).collect();
                 let mt = mask(&texts[n]);
-                let sents: Vec<&str> = crate::part::runs(&texts[n], 160).into_iter().map(|(a, b)| &texts[n][a..b]).take(5).collect();
+                let sents: Vec<&str> =
+                    text::runs(&texts[n], 160).into_iter().map(|(a, b)| &texts[n][a..b]).take(5).collect();
                 let whole_: Vec<(&str, &str)> = pieces.iter().map(|p| (*p, texts[n].as_str())).collect();
                 let masked: Vec<(&str, &str)> = mp.iter().map(|p| (p.as_str(), mt.as_str())).collect();
-                let bysent: Vec<(&str, &str)> = pieces.iter().flat_map(|p| sents.iter().map(move |s| (*p, *s))).collect();
+                let bysent: Vec<(&str, &str)> =
+                    pieces.iter().flat_map(|p| sents.iter().map(move |s| (*p, *s))).collect();
                 let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
                 let same = plain.iter().filter(|w| own.contains(*w)).count() as f32 / of;
                 dump.push(serde_json::json!({"id": m.id, "len": m.text.len(), "same": same, "over": shared(b - usual), "sh": shared(*b), "cos": cos, "ns": sents.len(),
@@ -3173,7 +3217,10 @@ impl Engine {
         found.sort_by(|a, b| b.score.total_cmp(&a.score));
         if std::env::var_os("HIPPO_QUIET").is_some() {
             let all: Vec<_> = found.iter().map(|h| (h.memory.id, h.score)).collect();
-            eprintln!("QUIET {}", serde_json::json!({"all": all, "pairs": pairs.len(), "docs": dump, "np": pieces.len(), "chars": whole.chars().count()}));
+            eprintln!(
+                "QUIET {}",
+                serde_json::json!({"all": all, "pairs": pairs.len(), "docs": dump, "np": pieces.len(), "chars": whole.chars().count()})
+            );
         }
         let speaks = found.first().is_some_and(|h| h.score >= heard_line());
         let mut hits: Vec<Hit> = Vec::new();
@@ -4590,11 +4637,6 @@ impl Engine {
         let Some(m) = &self.embedder else { return vec![] };
         let q = m.embed_one(query);
         m.embed(texts).iter().map(|v| embed::dot(&q, v)).collect()
-    }
-
-    /// The vectors of `texts`; none without the model.
-    pub fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
-        self.embedder.as_ref().map_or(vec![], |m| m.embed(texts))
     }
 
     /// The reranker's score of `query` with each text; None without one.
