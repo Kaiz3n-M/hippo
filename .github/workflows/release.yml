@@ -22,8 +22,10 @@ jobs:
           # taken, and the job is then cancelled after 15 minutes.
           - { os: macos-15-intel, target: aarch64-apple-darwin }
           - { os: macos-15-intel, target: x86_64-apple-darwin }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          # An old Ubuntu: a binary needs at least the glibc it was built with. Built on
+          # ubuntu-latest, 0.18.0 to 0.28.1 did not start on Ubuntu 24.04 or Debian 13.
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
@@ -34,6 +36,14 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - run: cargo build --release --target ${{ matrix.target }}
+      - name: runs with glibc 2.35
+        if: runner.os == 'Linux'
+        run: |
+          bin=target/${{ matrix.target }}/release/hippo-mem
+          "$bin" --version
+          needs=$(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)
+          echo "needs $needs"
+          [ "$(printf '%s\n' "$needs" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ]
       - name: package
         shell: bash
         run: |

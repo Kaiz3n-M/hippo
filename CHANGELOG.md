@@ -78,6 +78,9 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
 
 ### Fixed
 
+- **The Linux download for x86_64 starts on Ubuntu 22.04 and 24.04 and on Debian 12 and 13 again.** From 0.18.0 to 0.28.1 it needed
+  glibc 2.43, which these do not have, and stopped with "version `GLIBC_2.43' not found". Both Linux files now need glibc 2.35 at
+  most, and a release is not published if one needs more.
 - **An undo now brings the older value back for the whole team** (since 0.5.0 for most of it). If a value that you share, or that
   replaced a teammate's, had been synced, `forget --restore`, `capture undo` and `capture past --undo` deleted the
   teammate's older value too, from your store and then from everybody's, or took your own out of the team's file, and said that it
