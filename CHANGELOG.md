@@ -17,10 +17,10 @@
   - **A team file** (since 0.5.0). A teammate shared a value under the same key as a note of your own,
     which became its older value. When the teammate deleted that line, your next sync deleted your
     note too, with no question and without `tidy`.
-  - **Facts from manifests, after a tidy** (since 0.9.0). Your note was merged into a fact such as "The project's
+  - **Facts from manifests, after a tidy** (since 0.11.2). Your note was merged into a fact such as "The project's
     package manager is pnpm". When the manifest no longer said so, the next session start deleted both.
   - **Memories with an end** (since 0.6.0). `tidy --apply` deletes them once they have expired, and
-    deleted what they had replaced too.
+    deleted what they had replaced too: one with a later end, or a lasting one if the end was set afterwards.
   - **`hippo-mem import --prune`, after a tidy** (since 0.20.1): what was merged into an imported note went with it.
 
   Now each of these deletes only what it is about. What stood behind it is there again as it was, with its key: live, or, if
