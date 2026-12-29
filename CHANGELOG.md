@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.30.0
+
+### Changed
+
+- **The prompt hook speaks up less often at long messages** (more than 300 characters, in
+  English) when your project has nothing about them. The memories that share the most words
+  with the message are weighed by what they share beyond the usual for this message in this
+  store, and the reranker reads each beside the parts of the message closest to it. In a blind
+  test, 35,400 messages about ten invented code bases in stores of 5 to 1,000 memories
+  ([eval/find](eval/find/QUIET.md)):
+
+  | | 0.28.0 | this |
+  |---|---:|---:|
+  | the hook speaks up at something not stored | 54% | **36%** |
+  | … at a message about another project | 20% | **9%** |
+  | it shows the memory that is needed, whole | 54% | 55% |
+
+  It now shows up to four memories at a long message instead of three. With three, the
+  needed one would be shown at 53%.
+
+### Known weak spots
+
+- In stores of long memories only, the needed one is shown less often at long messages
+  than by 0.28.0 (52% instead of 55%), and in stores of 1,000 memories too (40% instead of 42%).
+- When the hook speaks at a long message it adds more: 1,705 characters on average instead
+  of 1,452.
+- The hook takes 15 to 25% longer at long messages in a store of 4,560 memories, half of them
+  long (132 ms instead of 115). In one of 10,000 mostly short ones it takes 19% less.
+
 ## 0.29.0
 
 `capture past` and the new commands do nothing until you run them, and `review` is off. With

@@ -180,6 +180,7 @@ conditions.
 | LongMemEval_S, 500 questions, Claude Haiku 5.5 answers and Sonnet 5.5 grades ([QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy)) | 83% with `recall`, 87% with 10 results (BM25 top 10: 79%); not comparable with published GPT-4o results |
 | 11 scripted coding tasks: did the agent do what an earlier session taught it? ([outcomes](docs/benchmarks.md#coding-agent-outcomes)) | 98% with hippo-mem 0.11.0, 82% with Claude Code's auto-memory, 62% with none |
 | 12,175 long messages (bug reports, logs, tasks) about ten invented code bases ([test](eval/find/SIZES.md)); development figures, not a blind test | the prompt hook shows the needed note whole for 58%, up from 32% with 0.27; it speaks up at 21% of those about another project, down from 42% |
+| 35,400 long messages about ten other invented code bases, a blind test ([test](eval/find/QUIET.md)) | about something not stored the hook speaks up at 36%, down from 54% with 0.28.0; about another project at 9%, down from 20%; it shows the needed note for 55% (54%) |
 | 16 small projects: questions about earlier sessions ([test](eval/save/README.md)) | 86% right, up from 33% with 0.19.1; the work cost 29% more |
 
 Against other local memory servers hippo-mem comes out ahead on some sets and behind
@@ -192,7 +193,7 @@ answered more ([comparison](docs/comparison.md),
 - With hundreds of memories, unconfirmed rules often never reach the agent: one was broken in 27 of 36 test sessions. Confirm them with `hippo-mem rules` (then 4 of 72).
 - English works best.
 - Near misses often still get an answer: silent on only 51% of them in the held-out half of our dataset.
-- At a long message about something not stored, the hook still adds notes 58% of the time.
+- At a long message about something not stored, the hook still adds notes 36% of the time.
 - Questions that share no words with the answer, or name only a category, are often missed.
 - "Don't save this" does not always work; `hippo-mem pause` does.
 - Old notes are flagged only when the code or version they name changes.

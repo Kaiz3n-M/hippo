@@ -435,8 +435,35 @@ const SHARED_BASE: f32 = 2.9;
 /// short one, when half of the prompt or more is unread: some clause of a
 /// report or a log is always near a "never".
 const CLAUSE_LONG: f32 = -1.0;
+/// The same where no memory is about the prompt as a whole (`heard`).
+const CLAUSE_ALONE: f32 = 3.0;
 /// The same for an agent that asked: 97 in 100 have it.
 const ENOUGH_ASKED: (f32, f32) = (0.3, 0.38);
+
+/// `read_whole` reads this many memories, those that share the most words.
+const HEARD: usize = 8;
+/// Beside each so many pieces of the prompt, those closest to it.
+const HEARD_PIECES: usize = 2;
+/// Of a longer memory the sentences closest to the prompt, of so many bytes.
+const HEARD_PART: usize = 250;
+/// The places by shared words whose mean is what the store gives a prompt anyway.
+const HEARD_BEHIND: std::ops::Range<usize> = 3..10;
+/// The reranker's score of a memory that it did not read.
+const NOT_READ: f32 = -11.0;
+/// Of a longer memory at most so many sentences are looked at.
+const HEARD_SENTENCES: usize = 100;
+
+/// Whether one of these memories is about a long prompt (0 or more), fitted on
+/// development prompts in stores of 5 to 1,000 (eval/find/QUIET.md). `same`:
+/// the plain words they share, for the length of the prompt. `over`: what they
+/// share beyond the usual for this prompt in this store. `read`: the reranker's
+/// score; the more it is sure, the less shared words count. A long memory
+/// shares more by chance, and in a large store the best of many does.
+fn heard(same: f32, over: f32, read: f32, long: bool, memories: usize) -> f32 {
+    let size = (memories.max(1) as f32).ln();
+    let long = if long { 1.55 } else { 0.0 };
+    1.13 * same + 0.85 * over + 0.29 * read - 0.19 * read * over - long - 0.335 * size + 0.92
+}
 
 /// The candidates that share a word with the question, by BM25.
 fn by_words(cands: &[Candidate]) -> Vec<i64> {
@@ -3037,6 +3064,10 @@ impl Engine {
         rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
         k: usize,
     ) -> Result<Vec<Hit>> {
+        if let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone()) {
+            // It speaks up less often, and then has room for one more.
+            return self.read_whole(nss, whole, rules, k + 1, &*e, &r);
+        }
         let words = self.bm25(nss, whole)?;
         let (shared, enough) = (Self::shared(whole), self.enough(nss, ENOUGH));
         let bm25: HashMap<i64, f32> = words.iter().copied().collect();
@@ -3072,6 +3103,113 @@ impl Engine {
             rest.for_each(|h| self.trace.put(h.memory.id, Why::Check));
         } else {
             rest.for_each(|h| add(&mut hits, h));
+        }
+        Ok(hits)
+    }
+
+    /// The sentences of `text` that share the most with `query`, as many as fit
+    /// into `room`: for the reranker to judge the memory by. Never to be shown.
+    fn gist(&self, nss: &[&str], query: &str, text: &str, room: usize) -> String {
+        let asked: HashSet<String> = text::terms(query).into_iter().collect();
+        let n = nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(2) as f32;
+        let own: Vec<&str> =
+            text::runs(text, 0).into_iter().take(HEARD_SENTENCES).map(|(a, b)| &text[a..b]).collect();
+        let mut by: Vec<(f32, usize)> = Vec::new();
+        for (i, s) in own.iter().enumerate() {
+            let shared: HashSet<String> = text::terms(s).into_iter().filter(|t| asked.contains(t)).collect();
+            let rare = |t: &String| (n / self.held_by(nss, t).max(1) as f32).max(1.0).ln();
+            let rule = crate::rules::like(s, None).clamp(-3.0, 4.0);
+            by.push((shared.iter().map(rare).sum::<f32>() + rule, i));
+        }
+        by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        let (mut keep, mut left) = (vec![false; own.len()], room);
+        for (_, i) in by {
+            if own[i].len() < left {
+                keep[i] = true;
+                left -= own[i].len() + 1;
+            }
+        }
+        own.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| *s).collect::<Vec<_>>().join(" ")
+    }
+
+    /// `recall_long` with both models: the memories that share the most words
+    /// with the prompt, each read by the reranker beside the pieces of the
+    /// prompt closest to it, and judged by all of it together (`HEARD`).
+    fn read_whole(
+        &mut self,
+        nss: &[&str],
+        whole: &str,
+        rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
+        k: usize,
+        embedder: &dyn Embedder,
+        reranker: &Reranker,
+    ) -> Result<Vec<Hit>> {
+        let words = self.bm25(nss, whole)?;
+        let shared = Self::shared(whole);
+        // What the store gives this prompt anyway: the memories after the best.
+        let behind = if words.len() > HEARD_BEHIND.start { HEARD_BEHIND } else { 1..HEARD_BEHIND.end };
+        let behind: Vec<f32> = words.iter().take(behind.end).skip(behind.start).map(|w| w.1).collect();
+        let usual = behind.iter().sum::<f32>() / behind.len().max(1) as f32;
+        let plain: Vec<String> = text::words(whole)
+            .into_iter()
+            .filter(|(w, _)| !w.contains('_') && !w.chars().any(|c| c.is_ascii_digit()))
+            .map(|(_, stem)| stem)
+            .collect();
+        let of = (text::words(whole).len().max(1) as f32).sqrt();
+        let near: Vec<(Memory, f32)> = words
+            .iter()
+            .filter_map(|(id, b)| Some((self.doc(*id)?.mem.clone(), *b)))
+            .filter(|(m, _)| crate::stack::asks::fits(whole, m))
+            .take(HEARD)
+            .collect();
+        let texts: Vec<String> = near
+            .iter()
+            .map(|(m, _)| {
+                if m.text.len() <= HEARD_PART {
+                    return m.text.clone();
+                }
+                let gist = self.gist(nss, whole, &m.text, HEARD_PART);
+                if gist.is_empty() { m.text.chars().take(HEARD_PART).collect() } else { gist }
+            })
+            .collect();
+        let pieces = pieces(whole);
+        let asked = embedder.embed(&pieces.iter().map(|p| p.to_string()).collect::<Vec<_>>());
+        let (mut pairs, mut from) = (Vec::new(), Vec::new());
+        for (n, v) in embedder.embed(&texts).iter().enumerate() {
+            let mut by: Vec<(f32, usize)> =
+                asked.iter().enumerate().map(|(i, a)| (embed::dot(a, v), i)).collect();
+            by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            for (_, i) in by.into_iter().take(HEARD_PIECES) {
+                pairs.push((pieces[i], texts[n].as_str()));
+                from.push(n);
+            }
+        }
+        let mut read = vec![NOT_READ; near.len()];
+        for (n, rr) in from.into_iter().zip(reranker.score_pairs(&pairs)?) {
+            read[n] = read[n].max(rr);
+        }
+        let memories = nss.iter().map(|ns| self.live(ns)).sum::<usize>();
+        let mut found: Vec<Hit> = Vec::new();
+        for ((m, bm25), read) in near.into_iter().zip(read) {
+            let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
+            let same = plain.iter().filter(|w| own.contains(*w)).count() as f32 / of;
+            let score = heard(same, shared(bm25 - usual), read, m.text.len() > SHORT, memories);
+            found.push(Hit { memory: m, score });
+        }
+        found.sort_by(|a, b| b.score.total_cmp(&a.score));
+        let speaks = found.first().is_some_and(|h| h.score >= 0.0);
+        let mut hits: Vec<Hit> = Vec::new();
+        if speaks {
+            hits.extend(found.into_iter().take(k));
+        } else {
+            found.iter().take(k).for_each(|h| self.trace.put(h.memory.id, Why::Check));
+        }
+        let t = if speaks { CLAUSE_LONG } else { CLAUSE_ALONE }.max(self.threshold());
+        let more = if hits.len() < k { rules(self)? } else { vec![] };
+        for h in more.into_iter().filter(|h| h.score >= t && h.memory.text.len() <= SHORT) {
+            if hits.len() < k && hits.iter().all(|x| x.memory.id != h.memory.id) {
+                hits.push(h);
+            }
         }
         Ok(hits)
     }
@@ -6124,6 +6262,20 @@ mod tests {
                 })
                 .collect()
         }
+    }
+
+    #[test]
+    fn a_memory_must_share_more_with_a_long_prompt_than_the_usual() {
+        // About the prompt: many plain words, more than the rest shares, and read so.
+        assert!(heard(1.2, 1.5, 1.0, false, 100) > 0.0);
+        // The same as any other of the store, and the reranker sees nothing in it.
+        assert!(heard(0.6, 0.0, -8.0, false, 100) < 0.0);
+        // A long memory, or the best of more of them, needs more.
+        let of = |long, n| heard(1.0, 0.8, -3.0, long, n);
+        assert!(of(true, 100) < of(false, 100) && of(false, 1000) < of(false, 100));
+        // Shared words and the reranker's word each count for more.
+        assert!(heard(1.0, 0.9, -3.0, false, 100) > of(false, 100));
+        assert!(heard(1.0, 0.8, -2.0, false, 100) > of(false, 100));
     }
 
     #[test]
