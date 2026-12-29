@@ -18,7 +18,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
-<p align="center"><sub>Called <b>hippo</b> until 0.25: <a href="#updating-from-hippo">updating takes one command per agent</a>.
+<p align="center"><sub>Called <b>hippo</b> until 0.25: <a href="#updating-from-hippo">updating takes two commands</a>.
 Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-hippo-mem">how the two compare</a>.</sub></p>
 
 <p align="center">
@@ -46,7 +46,12 @@ Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-h
 - **Warnings for old notes.** A note says to run `./scripts/deploy.sh`, but the
   file is gone: the agent sees it marked *may be outdated*.
 - **Memory you can read and fix.** `hippo-mem ui --open` shows every memory on a
-  local page, where you can edit or delete it.
+  local page, where you can edit or delete it. `hippo-mem history deploy.target`
+  shows the values a fact had.
+- **Things it must not keep.** `<private>…</private>` in a message, or
+  `hippo-mem never salary` for good.
+- **Past sessions, searched word for word.** `hippo-mem sessions search "flaky test"`
+  looks in Claude Code's transcripts, on your machine, once you run it.
 - **Sharing with your team through git, with no server.**
   `hippo-mem team init`, then `hippo-mem remember --share "Deploys go through make release"`,
   then `git add .hippo/memories.jsonl .hippo/.gitattributes` and commit
@@ -56,17 +61,19 @@ Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-h
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
-hippo-mem setup claude-code      # or codex, gemini, cursor, copilot, vscode, zed, claude-desktop
+hippo-mem setup                  # finds your agents, shows what it would change, asks once
 hippo-mem import                 # shows the notes you already have; add --yes to save them
 ```
 
 Then start a new agent session. In Codex, restart it and run `/hooks` once to
-trust hippo-mem's hooks. `hippo-mem doctor` checks that everything is in place.
+trust hippo-mem's hooks. `hippo-mem doctor` checks that everything is in place,
+and `hippo-mem demo` shows what it does without touching anything of yours.
 
 `hippo-mem import`, run inside a repository, finds `CLAUDE.md`, `AGENTS.md`, Cursor
 and Copilot rules, Claude Code's memory folder and more. It can also read other
 memory servers' data ([what it reads](docs/cli.md#import-the-notes-you-already-have)).
 
+In Claude Code there is also a [plugin](docs/agents.md#the-claude-code-plugin).
 The script covers macOS and Linux. For Windows, building from source and
 checksums, see [installing](docs/agents.md#installing-the-binary). Setup
 downloads small models once (about 290 MB), keeps a backup of every config file
@@ -142,6 +149,15 @@ turn it on.
 | VS Code | `vscode` | via tools | no | no |
 | Zed | `zed` | via tools, asked by its rules file | no | no |
 | Claude Desktop | `claude-desktop` | via tools | no | no |
+| Kiro* | `kiro` | yes (CLI V3) | yes (CLI V3) | yes (CLI V3) |
+| Qwen Code* | `qwen` | yes | yes | yes |
+| OpenCode* | `opencode` | via tools, asked by its rules file | no | no |
+| Windsurf / Devin* | `windsurf` | via tools, asked by its rules file | no | no |
+| Antigravity* | `antigravity` | via tools, asked by its rules file | no | no |
+| Amp* | `amp` | via tools, asked by its rules file | no | no |
+
+\* New: built from the vendor's documentation and tested on the config files,
+not yet inside the agent itself.
 
 "Via tools" means the agent calls `recall` itself. Any other MCP client works
 over stdio or HTTP ([connecting agents](docs/agents.md)). On Windows, automated
@@ -199,7 +215,7 @@ Your memories, settings and `HIPPO_…` variables stay as and where they are.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
-hippo-mem setup claude-code   # again for each agent you use
+hippo-mem setup               # for all your agents; or one by name
 rm ~/.local/bin/hippo         # once every agent is done: by then a link to hippo-mem
 ```
 
@@ -215,13 +231,13 @@ rm ~/.local/bin/hippo         # once every agent is done: by then a link to hipp
 ## Uninstall
 
 ```sh
-hippo-mem setup claude-code --remove   # repeat for each agent you set up; also removes the rule files
-rm ~/.local/bin/hippo-mem
-rm -rf ~/.hippo                    # deletes your memories and the models; hippo-mem export first to keep them
+hippo-mem uninstall          # takes it out of every agent; your memories stay
+hippo-mem uninstall --data   # also deletes your memories and the models, after a typed yes
+rm ~/.local/bin/hippo-mem    # the program itself
 ```
 
-The npm tool hippo-memory keeps its own data in `~/.hippo` too: if you use it,
-delete only `memory.db*`, `models/` and `sessions/` there.
+`hippo-mem export > memories.jsonl` first keeps a copy of the memories. The npm tool
+hippo-memory keeps its own data in `~/.hippo` too; `--data` leaves that alone.
 
 ## License
 

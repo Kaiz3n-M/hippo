@@ -180,6 +180,13 @@ More: [the recall pipeline](how-it-works.md), questions about time
 ("what did we decide last week?", "which did I do first?"), the developer-tool glossary, and
 [backup, import and HTTP serving](cli.md).
 
+## What it must not keep
+
+Put `<private>` and `</private>` around a part of a message, and hippo-mem neither
+saves nor searches with it; your agent still sees it. `hippo-mem never <word>`
+keeps everything that names the word out of the store. Both are in
+[docs/cli.md](cli.md#private-parts).
+
 ## Memories that do not last
 
 Temporary instructions (*"for now, skip the e2e tests"*) are kept for the
@@ -195,7 +202,10 @@ hippo-mem recall "package manager" --scores # what the agent would get, with sco
 hippo-mem last "use pnpm"                   # was the agent shown this, and if not, why
 hippo-mem remember "The atlas API listens on port 8080"
 hippo-mem rules                             # confirm which notes are your rules
-hippo-mem forget 42
+hippo-mem forget 42                         # or its key
+hippo-mem history deploy.target             # the values a fact had, oldest first
+hippo-mem never salary                      # store nothing that names it
+hippo-mem sessions search "flaky test"      # what was said in past Claude Code sessions
 hippo-mem forget --about Thistlewood        # list what may be about it, choose what goes
 hippo-mem pause                             # store nothing in this project until `hippo-mem resume`
 hippo-mem ui --open                         # see, ask, edit in a local page

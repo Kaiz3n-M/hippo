@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the latest hippo-mem release:
 #   curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
-# Options (environment): HIPPO_VERSION=v0.26.0, HIPPO_INSTALL_DIR=~/.local/bin
+# Options (environment): HIPPO_VERSION=v0.27.0, HIPPO_INSTALL_DIR=~/.local/bin
 set -eu
 
 REPO=Kaiz3n-M/hippo-mem
@@ -88,4 +88,4 @@ case ":$PATH:" in
   *) echo "hippo-mem: add $BIN_DIR to your PATH, e.g. echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.zshrc" ;;
 esac
 echo
-echo "Next: hippo-mem setup claude-code     (or codex, gemini, cursor, copilot, vscode, zed, claude-desktop)"
+echo "Next: hippo-mem setup"

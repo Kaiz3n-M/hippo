@@ -1001,6 +1001,9 @@ for BM25 and word alignment. The reranker reads the cues as one text, without
 the memory, and the better of that score and the memory's own counts. The
 three sentence encoders, which order what is only close to a question, read
 text and cues together, as "text (cue; cue)", and keep one vector of both.
+A `recall` in the first moments of a server waits until they are loaded, at most
+five seconds, so that it gets the same order as later ones; it does not wait
+while they are still being downloaded.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name
@@ -1752,7 +1755,17 @@ it on.
   up later. At most 200 calls a day.
 - **What you can do.** `hippo-mem capture status` lists what each reading saved,
   `hippo-mem capture undo` takes the last one back, `hippo-mem capture off` stops it.
-  Nothing said during `hippo-mem pause` is sent.
+  Nothing said during `hippo-mem pause` is sent, nor a part marked
+  [`<private>`](cli.md#private-parts). Nothing that names something on your
+  [never-save list](cli.md#never-save) is saved, and the list is not sent.
+- **What is checked.** Each fact has to quote what was said, and a second check on
+  your computer goes over its form. A fact that fails for its form alone is
+  repaired where that is safe, else dropped. What you take back later in the same
+  session is not kept, also where the prompt hook had saved it.
+  An older memory is marked "superseded by" only for the thing that moved, not for
+  another thing in the same place. These are repairs:
+  in a fresh development run as many facts were held as without them, 431 against
+  432 of 488 ([eval/ahead](../eval/ahead/CHECK.md)).
 
 In a blind test on 30 written sessions, questions about them were answered right 87% of
 the time (126 of 145), 72% with an agent that saves by itself and 1% with

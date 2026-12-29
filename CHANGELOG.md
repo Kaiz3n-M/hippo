@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.27.0
+
+If you use nothing new here and `capture` is off, your agent gets the same recall and hook
+replies as with 0.26.0, except for the first `recall` of a session (under Changed).
+
+### Added
+
+- **`hippo-mem setup` without a name** finds the agents on this computer, shows what it
+  would change and asks once. **`hippo-mem uninstall`** takes hippo-mem out of every
+  agent, entries of earlier versions included, and says what stays; `--data` also deletes
+  the memories and models, after a typed yes. **`hippo-mem demo`** shows what it does on
+  a throwaway store, with no download.
+- **Six more agents:** OpenCode, Windsurf (Devin), Antigravity, Kiro, Amp and Qwen Code.
+  Recall on every prompt in Kiro's CLI (V3) and Qwen Code, through the tools in the others.
+  **None of the six was run**: setup follows each vendor's documentation and was tested on
+  the config files ([agents](docs/agents.md)).
+- **A Claude Code plugin**: `/plugin marketplace add Kaiz3n-M/hippo-mem`, then
+  `/plugin install hippo-mem@hippo-mem`. It needs the program on `PATH`, and gives way
+  to what `setup` installed. Not yet tried in a real session.
+- **`<private>…</private>`**: what stands between the tags in a message, a note or an
+  import is not saved, not searched with and not sent to a model hippo-mem calls. Your agent
+  and its provider still see it ([private parts](docs/cli.md#private-parts)).
+- **`hippo-mem never <word>`**: nothing that names a listed word or phrase is stored,
+  whichever way it comes. It matches words, not meanings. The list stays on your computer
+  and is not sent to the capture model ([never save](docs/cli.md#never-save)).
+- **`hippo-mem history`** shows the values a fact had, with their days and how each was
+  saved. **`hippo-mem show <id>`** shows all that is known about one memory.
+  **`recall --as-of 2026-03-01`** and `list --as-of` answer from what hippo-mem held on
+  that day, which is not the same as what was true on it
+  ([history](docs/cli.md#history-and-the-past)).
+- **`hippo-mem sessions`** lists and searches past Claude Code sessions on your computer.
+  Nothing is read or indexed until you run it. It ranks by words: asked in words that were
+  not said, it found the right exchange among the first five for 7 of 22 questions
+  ([past sessions](docs/how-it-works.md#search-of-past-sessions)). With
+  `HIPPO_SESSIONS_HINT=1` the prompt hook tells the agent about it when you ask about an
+  earlier session.
+- **`remember --path "src/api/**"`** ties a memory to files. In Claude Code it is also offered when
+  the agent edits one of them ([memories for some files](docs/cli.md#memories-for-some-files)).
+- **`recall --all-projects`** searches every project's memories and yours.
+- **`--json`** on `recall`, `list`, `show`, `history`, `stats`, `doctor` and `remember`
+  ([fields](docs/cli.md#json-output)).
+- **`export --format markdown`**, which `import` takes back, and **`--format skills`**,
+  one `SKILL.md` per playbook ([backup and move](docs/cli.md#backup-and-move)).
+
+### Changed
+
+- **The first `recall` after a server starts waits for models that are still loading**,
+  at most five seconds, so that it gets the same order as later ones. It does not wait for
+  a download.
+- `hippo-mem` alone prints a short overview; a mistyped command gets the nearest one.
+  `remember` takes words without quotes where that is safe, and `forget` a key.
+- `hippo-mem doctor` ends with a line that says whether anything needs a look. An agent
+  you never set up is no longer marked as a fault.
+- `hippo-mem setup claude-code` ends with an error while the MCP server is still to be
+  registered. Before, it said Done.
+- The installer's last line is `Next: hippo-mem setup`.
+
+### Fixed
+
+- With `hippo-mem capture` on: some facts were dropped for their form alone, and are now
+  repaired where that is safe. A note you take back later in the same session goes, also
+  when the prompt hook had saved it. "Superseded by" marks only the note about the thing that
+  moved. These are repairs; a development run held as many facts as before
+  ([eval/ahead](eval/ahead/CHECK.md)).
+- Setup said "removeed", and that it downloads 190 MB; it is about 290 MB.
+- `hippo-mem rules` gave a number to remove that was not in its list.
+- A command whose output goes to a program that stops reading (`| head`) ends quietly, also on
+  Windows. `hippo-mem ui` says where the page probably is when its port is taken.
+
+**Not tried by hand:** the six agents and the plugin (above), `<private>`, `--path` and the
+sessions hint in a real agent session, and all of this on Linux and Windows, where only the
+automated tests run.
+
 ## 0.26.0
 
 ### Changed

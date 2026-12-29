@@ -8,12 +8,14 @@ every file it changes (next to the file) and leaves your other servers and
 hooks alone.
 
 ```sh
-hippo-mem setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop,
+hippo-mem setup                 # finds the agents on this computer, shows the changes, asks once
+hippo-mem setup claude-code     # one agent; or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop,
                             # opencode, windsurf (or devin), antigravity, kiro, amp, qwen
 hippo-mem setup codex --dry-run # show what would change
 hippo-mem setup codex --no-hooks  # MCP tools only
 hippo-mem setup codex --remove  # undo; a config file left empty is deleted (backup kept)
 hippo-mem doctor                # what is set up, for every agent on this machine
+hippo-mem uninstall             # takes hippo-mem out of every agent; memories stay (--data deletes them)
 ```
 
 Setup also downloads the three models, so the first session doesn't wait for
@@ -638,6 +640,6 @@ with real agents on macOS only; on Windows, only this test has run them.
 Windows notes: hook commands use forward slashes and are quoted only when the
 path needs it. Claude Code runs hooks in Git Bash, or in PowerShell when Git
 Bash is missing; PowerShell cannot run a quoted path, so without Git Bash keep
-`hippo.exe` in a folder whose path has no spaces. Which shell Cursor, Gemini
+`hippo-mem.exe` in a folder whose path has no spaces. Which shell Cursor, Gemini
 CLI, Codex and Copilot CLI use for hooks on Windows has not been checked.
 Reports are welcome.

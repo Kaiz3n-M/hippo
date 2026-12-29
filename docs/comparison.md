@@ -406,10 +406,10 @@ against a live agent.
 
 | | ai-memory | hippo-mem |
 |---|---|---|
-| What it captures | prompts, tool calls and session boundaries through hooks, with no LLM; a page per session (docs, hooks in code). The assistant's replies only if you opt in twice (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript |
+| What it captures | prompts, tool calls and session boundaries through hooks, with no LLM; a page per session (docs, hooks in code). The assistant's replies only if you opt in twice (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript (opt-in: `capture`, and a search of past sessions) |
 | What it stores | Markdown pages, versioned in git, with a SQLite index (run) that can be rebuilt from them (docs) | short facts in one SQLite file |
 | What reaches the agent unasked | at session start, a handoff from the last session and a digest of your habits; a project brief if you turn it on. On a prompt, only a recap you ask for with `reload context` and, if you turn it on, a notice of waiting messages (code) | on every prompt, the memories that clear the threshold, in Claude Code, Codex, Gemini CLI, Factory Droid and Cline; a brief at session start |
-| Agents | about 40 in its support matrix, about 30 of them with hooks (docs) | 10, 7 of them with hooks |
+| Agents | about 40 in its support matrix, about 30 of them with hooks (docs) | 16, 9 of them with hooks; 6 of the 16 tested on their config files only |
 | Procedural memory | a `procedural` tier and `procedures/` pages that an agent can write; writing them from sessions needs an LLM (code) | none as a type: a procedure is stored as an ordinary fact |
 | Lessons from errors | failed tool calls are captured like other tool events; `gotchas/` pages are written by the agent or an LLM. We found no code that brings back an earlier fix when a command fails (code) | no error capture; the agent is asked to save hard-won fixes |
 | Handing work between agents | typed handoffs, claimed once, and messages between projects (code) | none |
@@ -458,7 +458,7 @@ This compares its 3.31.0
 ([`7302069`](https://github.com/kitfunso/hippo-memory/commit/7302069b16e2d3403872400e562c5eb7ad4aca4d),
 the commit its npm release was built from), read and run on 22 December 2026,
 with a build of our 0.11.3 and the then unreleased changes after it
-(`b6f24f4`); the rows about ours were brought up to 0.25.1 on 27 December.
+(`b6f24f4`); the rows about ours were brought up to 0.27.0 on 28 December.
 The rankings were not run again: since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
 *Run*, *code* and *docs* mean what they do above; none of its hooks was run
@@ -469,7 +469,7 @@ inside a live agent.
 | | hippo-mem | hippo-memory |
 |---|---|---|
 | Command | `hippo-mem` (`hippo` up to 0.25) | `hippo` |
-| `--version` | `hippo-mem 0.26.0`, or `hippo 0.25.1` and the like | `3.31.0`, the number alone |
+| `--version` | `hippo-mem 0.27.0`, or `hippo 0.25.1` and the like | `3.31.0`, the number alone |
 | Installed by | `install.sh` or `cargo`, to `~/.local/bin` or `~/.cargo/bin` | `npm install -g hippo-memory` |
 | Written in | Rust, one binary | TypeScript, needs Node.js 22.16 or later |
 | MCP server | `hippo-mem serve`, named `hippo-mem` (`hippo` or `hippo-mcp` up to 0.25); tools `remember`, `recall`, `forget`, `list` | `hippo mcp`, named `hippo-memory` in its guides and `hippo` where its installer writes it; 13 tools, all `hippo_…` |
@@ -503,7 +503,7 @@ Still true:
 
 | | hippo-memory | hippo-mem |
 |---|---|---|
-| What it captures | at session end, rules, decisions and errors found by word patterns, and every message you type of three words or more (docs, code); failed tool calls as they happen (run); lessons from git commits and other agents' own memory files (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript |
+| What it captures | at session end, rules, decisions and errors found by word patterns, and every message you type of three words or more (docs, code); failed tool calls as they happen (run); lessons from git commits and other agents' own memory files (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript (opt-in: `capture`, and a search of past sessions) |
 | What it stores | SQLite, with Markdown copies you can read and commit; editing a copy does not change the store (docs) | short facts in one SQLite file |
 | How it recalls | BM25 and all-MiniLM-L6-v2 vectors, weighted by strength and recency (code). `hippo init` adds the embedder (about 480 MB) to a global npm install; otherwise keywords only (docs) | BM25-style keywords and static embeddings, then a cross-encoder |
 | Nothing relevant stored | `recall` returns the nearest memories; beyond pinned rules, the prompt hook adds nothing unless at least two words match (code, run) | `recall` says that nothing matched and adds the closest memories, marked as such (`HIPPO_STRICT=1`: `no memory`); the hook stays silent |
@@ -514,7 +514,7 @@ Still true:
 | Feedback | `outcome --good` or `--bad` strengthens or weakens what was last recalled (docs) | none |
 | Lessons from errors | failed tool calls become memories, and come back when a prompt shares their words (run) | no error capture; the agent is asked to save hard-won fixes |
 | Stale memories | commits that replace a tool weaken memories naming it (docs); a check for changed files is off by default (code) | a memory naming a file, script or tool that is gone is marked when recalled |
-| Agents | 14 named, plus any MCP client; hooks or a plugin for Claude Code, Codex, Copilot, OpenCode, OpenClaw, Hermes and Pi (docs) | 10, 7 of them with hooks |
+| Agents | 14 named, plus any MCP client; hooks or a plugin for Claude Code, Codex, Copilot, OpenCode, OpenClaw, Hermes and Pi (docs) | 16, 9 of them with hooks; 6 of the 16 tested on their config files only |
 | Team sharing | the Markdown copies in git, or a server with API keys, roles and an audit log, and Slack and GitHub connectors; single sign-on is in a paid edition (docs) | a JSON Lines file in the repository; no server |
 | Needs a model or key | no. If `ANTHROPIC_API_KEY` is set, `hippo sleep` sends memory text to Anthropic unless you turn extraction off (docs, code) | no. Model mode is opt-in |
 | Secrets | patterns redacted before storing (run) | patterns redacted before storing |

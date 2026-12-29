@@ -31,7 +31,9 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem import` | save the notes you already have: agents' instruction files, Claude Code's memory, other memory servers; see [Import](#import-the-notes-you-already-have) |
 | `hippo-mem export` | JSON Lines backup; `hippo-mem import` restores it. `--format markdown` or `skills` for files to read; see [Backup and move](#backup-and-move) |
 | `hippo-mem team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
-| `hippo-mem setup <agent>` | connect an agent (see [agents.md](agents.md)) |
+| `hippo-mem setup [agent]` | connect an agent, or without a name those found on this computer, after asking once (`--yes` does not ask, `--dry-run` only shows; see [agents.md](agents.md)) |
+| `hippo-mem uninstall` | take hippo-mem out of every agent, and say what stays; `--data` also deletes the memories and models, after a typed yes; `--dry-run` only shows |
+| `hippo-mem demo` | saving, recall, a changed fact and silence, on a throwaway store, by keywords and with no download |
 | `hippo-mem hook <event>` | run as an agent hook (installed by `setup`) |
 | `hippo-mem bench` | evaluate retrieval on a labelled dataset (see [benchmarks.md](benchmarks.md)) |
 

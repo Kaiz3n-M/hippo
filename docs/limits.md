@@ -60,9 +60,10 @@
   - **As a message** of its own, for that session. This works only in agents
     that run hippo-mem's hooks: Claude Code, Codex, Gemini CLI, Factory, Cline (not
     on Windows), Cursor and Copilot CLI.
-  - **In a shell**, for the project, whatever the agent. VS Code, Zed and
-    Claude Desktop have no hooks: a message does nothing there, even if the
-    model answers "paused".
+  - **In a shell**, for the project, whatever the agent. VS Code, Zed,
+    Claude Desktop, OpenCode, Windsurf, Antigravity and Amp have no hooks of
+    hippo-mem's: a message does nothing there, even if the model answers "paused".
+    Kiro CLI and Qwen Code have them, not yet tried in the real agent.
 
   **`hippo-mem doctor` says whether saving is paused.** What you said before stays:
   look with `hippo-mem list` (this project) and `hippo-mem -n global list` (about you),
