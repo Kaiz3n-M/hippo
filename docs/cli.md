@@ -461,8 +461,8 @@ teammate that yours had replaced.
 **When you undo or restore**, the team gets the older value back too. `forget --restore` (and `older: "restore"` for an
 agent, "Delete only this one" on the page), `capture undo`, `capture past --undo` and `tidy --undo` take out the line of the
 newer value and give the one it had replaced a new line, whoever wrote either of them. What somebody has replaced or taken
-back since stays as they left it, and the reply lists what holds again and what could not be brought back, read
-from your store after the sync.
+back since stays as they left it, and the reply lists what holds again, what could not be brought back and what
+came new from the team's file, read from your store after the sync (`tidy --undo` gives only the numbers).
 
 For **one person with two machines** this means: what you wrote on the laptop and forget on the desktop
 stays on the laptop, no longer shared, until you forget it there too (`hippo-mem forget <id>`).

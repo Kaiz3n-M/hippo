@@ -354,6 +354,27 @@ fn an_undo_brings_nothing_back_that_its_writer_took_back() {
     assert!(texts(&mut t.bob).is_empty());
 }
 
+/// Who joined after the replacement never had the older value, and is told that it came.
+#[test]
+fn an_undo_says_what_comes_from_the_file_with_it() {
+    let mut t = Two::new("late");
+    let key = Some("till.port");
+    let old = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[old]).unwrap();
+    sync(&mut t.ann, NS, &t.dir.join("ann")).unwrap();
+    let new = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.ann.set_created_at(NS, new, now() + 5).unwrap();
+    t.sync(true);
+    let his = t.bob.list(NS, 9, None).unwrap();
+    assert_eq!((his.len(), his[0].text.as_str()), (1, "The till listens on port 8003"));
+    let mut back = crate::behind::restore(&mut t.bob, &[his[0].id]).unwrap();
+    assert!(!back.any() && back.said() == "Nothing stood behind it here.", "{}", back.said());
+    t.sync(false);
+    back.look(&t.bob).unwrap();
+    assert!(back.said().starts_with("New here from the team's file:"), "{}", back.said());
+    assert!(back.said().contains("port 7000") && texts(&mut t.bob) == ["The till listens on port 7000"]);
+}
+
 #[test]
 fn a_private_edit_leaves_a_teammates_line_in_the_file() {
     let mut t = Two::new("metedit");

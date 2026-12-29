@@ -437,6 +437,9 @@ struct ForgetB {
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
     let mut back = None;
+    if let Some(ns) = &b.ns {
+        team_sync(&mut e, ns);
+    }
     let r = if b.restore {
         behind::restore(&mut e, &[b.id]).map(|r| back.insert(r).gone > 0)
     } else {
@@ -454,7 +457,8 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
                     return fail(err);
                 }
                 let texts = |ms: &[Memory]| ms.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
-                (v["again"], v["lost"]) = (json!(texts(&back.again)), json!(texts(&back.lost)));
+                (v["again"], v["lost"]) =
+                    (json!(texts(&[&back.again[..], &back.came].concat())), json!(texts(&back.lost)));
             }
             Json(with_left(v, left.as_deref())).into_response()
         }

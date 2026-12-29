@@ -63,7 +63,13 @@ pub struct Restored {
     pub again: Vec<Memory>,
     /// Older ones that are gone, as the team took them back or replaced them since.
     pub lost: Vec<Memory>,
+    /// Live ones the sync brought from the team's file: the value from before,
+    /// where this store never had it.
+    pub came: Vec<Memory>,
     older: Vec<Memory>,
+    /// Where the deleted ones were, and the last id given out before the sync.
+    places: Vec<String>,
+    last: i64,
 }
 
 impl Restored {
@@ -77,17 +83,20 @@ impl Restored {
                 self.again.push(m.clone());
             }
         }
+        self.came = crate::team::came_after(e, &self.places, self.last)?;
+        // There again under another number.
+        self.lost.retain(|m| !self.came.iter().any(|c| c.text == m.text));
         Ok(())
     }
 
-    /// Of what was deleted, whether anything stood behind it.
+    /// Whether there is anything to say of what stood behind it.
     pub fn any(&self) -> bool {
-        !self.older.is_empty()
+        !self.older.is_empty() || !self.came.is_empty()
     }
 
     /// `lines`, or that there was nothing.
     pub fn said(&self) -> String {
-        if self.any() { self.lines() } else { "It had replaced nothing, so nothing holds again.".into() }
+        if self.any() { self.lines() } else { "Nothing stood behind it here.".into() }
     }
 
     /// What holds again and what does not, a line each.
@@ -103,7 +112,10 @@ impl Restored {
         if !self.again.is_empty() {
             v.push(format!("Holds again:\n{}", some(&self.again)));
         }
-        if self.any() && self.again.is_empty() && self.lost.is_empty() {
+        if !self.came.is_empty() {
+            v.push(format!("New here from the team's file:\n{}", some(&self.came)));
+        }
+        if !self.older.is_empty() && self.again.is_empty() && self.lost.is_empty() && self.came.is_empty() {
             v.push("What it had replaced stays in the history: something newer holds in its place.".into());
         }
         if !self.lost.is_empty() {
@@ -120,8 +132,20 @@ impl Restored {
 /// that stood behind them is live now, and what is gone.
 pub fn watch(e: &mut Engine, ids: &[i64], undo: impl FnOnce(&mut Engine) -> Result<()>) -> Result<Restored> {
     let older = of(e, ids)?;
+    let mut places = Vec::new();
+    for id in ids {
+        let mut q = e.conn().prepare_cached("SELECT namespace FROM memories WHERE id = ?1")?;
+        places.extend(q.query_map([id], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?);
+    }
+    places.sort();
+    places.dedup();
     undo(e)?;
-    let mut r = Restored { older, ..Restored::default() };
+    let last = e.conn().query_row(
+        "SELECT IFNULL(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'memories'",
+        [],
+        |r| r.get(0),
+    )?;
+    let mut r = Restored { older, places, last, ..Restored::default() };
     for id in ids {
         r.gone += usize::from(e.stored(*id)?.is_none());
     }
