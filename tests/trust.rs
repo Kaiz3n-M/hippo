@@ -208,6 +208,36 @@ fn what_the_agent_saves_waits_for_a_person_and_what_the_user_states_does_not() {
     assert_eq!((&v["on"], &v["waiting"]), (&json!(false), &json!([])));
 }
 
+/// The prompt hook shows a long memory in part or names it with its first
+/// words, and `recall "#N"` gives a memory by its number: neither for one that
+/// waits, and none of them says where a memory came from but `recall "#N"`.
+#[test]
+fn a_long_memory_that_waits_is_not_named_and_has_no_number() {
+    let s = Scratch::new("long");
+    let story = "The harbour crane was painted twice, and nobody minded the colour. ".repeat(50);
+    let text = format!("The quoll service keeps port 8431 open. {story}");
+    let ask = "which port does the quoll service keep open?";
+    s.ok(&["review", "on"]);
+    has(&s.tool("remember", json!({"text": text})), &["waits"]);
+    let out = s.hook("prompt", json!({"prompt": ask}));
+    assert!(!out.contains("8431") && !out.contains("recall"), "{out}");
+    let start = s.hook("session-start", json!({"source": "startup"}));
+    assert!(!start.contains("8431") && !start.contains("quoll"), "{start}");
+    assert_eq!(
+        s.tool("recall", json!({"query": "#1"})),
+        s.tool("recall", json!({"query": "#77"})).replace("77", "1")
+    );
+    has(&s.tool("recall", json!({"query": "#1"})), &["no memory #1 here"]);
+    assert!(!s.tool("recall", json!({"query": "w1"})).contains("quoll"));
+    assert!(!s.ok(&["recall", "#1"]).contains("quoll"));
+    s.ok(&["review", "accept", "w1"]);
+    let out = s.hook("prompt", json!({"prompt": ask}));
+    has(&out, &["8431", "recall \"#1\""]);
+    assert!(!out.contains("came from") && !out.contains("said on"), "{out}");
+    let whole = s.tool("recall", json!({"query": "#1"}));
+    assert!(whole.contains(story.trim()) && whole.trim_end().ends_with(')'), "{whole}");
+}
+
 /// The agent wanted it shared: accepting it does that, where the project has a
 /// team file, and nothing goes there before.
 #[test]

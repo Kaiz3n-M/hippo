@@ -218,7 +218,7 @@ the right things at the right moments.
 
 - **On every prompt** (Claude Code, Codex, Gemini CLI, Factory Droid, Cline), hippo-mem recalls from this
   project and your global memory, and adds anything relevant to the agent's
-  context, under 1,000 characters. Because hippo-mem abstains when nothing clears
+  context, under 2,000 characters. Because hippo-mem abstains when nothing clears
   its threshold, most prompts add nothing. A memory layer that always returns
   its nearest matches would put noise into every turn. A long task prompt is
   also recalled sentence by sentence and clause by clause (up to three, the

@@ -1316,13 +1316,29 @@ So for a question of more than 300 characters (English only):
 
 This is the same for a store of any size.
 
+Up to 4,000 characters of a message are read; of a longer one the first and the
+last 2,000, as what is asked mostly stands in one of them.
+
 **A memory that does not fit is shown in part**: the sentences that bear on the
 question most, whole and in their order, `[…]` for what is left out, and
-`(shortened; recall "#12" gives all of it)`. `recall` with only a number gives
-that memory whole. In the prompt hook a long memory used to end the list, and
-as the first one it silenced the hook. The hook's limit of 1,000 characters is
-the same. Secrets are masked before the cut. Measured in
-[eval/find](../eval/find/SIZES.md), by length of the memory and size of the store.
+`(shortened; recall "#12" gives all of it)`. In the prompt hook a long memory
+used to end the list, and as the first one it silenced the hook. The
+hook now has 2,000 characters instead of 1,000. Secrets are masked
+before the cut. Measured in [eval/find](../eval/find/SIZES.md), by length of the
+memory and size of the store.
+
+A part must not say what the whole does not. So a sentence brings its heading or
+the line that leads to its list, its neighbour if one of them points to the
+other, and every sentence of the memory that ends, replaces or limits something
+by its own words, wherever it stands. If these do not fit, the memory is only
+named: `[a note of 2310 characters that begins "…"; recall "#12" gives all of
+it]`. The same for one that is not in English, as those words are known in
+English only, and for one of more than 20,000 characters. Tested on notes that
+mislead when read in part: [PARTS.md](../eval/find/PARTS.md).
+
+**`recall` with only a number** gives that memory, or its first 20,000 characters.
+If it was replaced: `#2 was replaced by #3 …`. If there is none, or it belongs to
+another project: `no memory #8 here`.
 
 ## Questions about time
 
@@ -1387,8 +1403,8 @@ question's words.
   have?") stay silent. Until 0.8.0 only counting questions got this; others
   got the best match and up to 4 runners-up that scored close to it, in 300
   tokens (see [why it changed](#a-fuller-reply-by-default)).
-- **The prompt hook** injects up to 3 memories in 1,000 characters, or for a
-  count up to 8 in 2,000, for the prompt as a whole (it does not also recall
+- **The prompt hook** injects up to 3 memories or, for a
+  count, up to 8 in 2,000 characters, for the prompt as a whole (it does not also recall
   the prompt clause by clause). hippo-mem spots a count by its wording
   (`src/many.rs`: "how many", "how much", "how often", "total", "the number
   of", "all the", "which/what <plural> have I"..., not "how many days ago"),
