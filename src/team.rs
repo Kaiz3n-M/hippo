@@ -947,6 +947,12 @@ fn hold_again(conn: &Connection, id: i64, line: &str) -> Result<()> {
     Ok(())
 }
 
+/// In place of a line's id, for memory `id` that has none in the file: a teammate may
+/// write a line of the same words and time, and so of the same id.
+fn no_line(id: i64) -> String {
+    format!("private-{id}")
+}
+
 fn was_undone(conn: &Connection, id: i64) -> Result<bool> {
     let q =
         "SELECT 1 FROM team_over JOIN team_memories USING (namespace, sid) WHERE memory_id = ?1 AND by = ?2";
@@ -1708,7 +1714,8 @@ fn export(
                     }
                     // An id deleted or replaced in the file stays so: sharing the
                     // same memory again needs a fresh one.
-                    let mut sid_now = t.sid.clone();
+                    let unwritten = t.sid == no_line(t.mid);
+                    let mut sid_now = if unwritten { sid(&m, 0) } else { t.sid.clone() };
                     let mut n = 0;
                     let taken: HashSet<String> =
                         mapped(engine, ns)?.into_iter().map(|m| m.sid).filter(|s| *s != t.sid).collect();
@@ -1716,7 +1723,7 @@ fn export(
                         n += 1;
                         sid_now = sid(&m, n);
                     }
-                    if sid_now != t.sid && first.is_some() {
+                    if sid_now != t.sid && first.is_some() && !unwritten {
                         // What that line had replaced still names it.
                         set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
                     } else if sid_now != t.sid {
@@ -1750,7 +1757,12 @@ fn export(
                     // Replaced before it was ever written: share nothing.
                     if first.is_some() && own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)? {
                         // It was, once, and an undo shares it again.
-                        set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                        let mut sid = t.sid.clone();
+                        if entry_stage.is_none() {
+                            unmap(engine, ns, &sid)?;
+                            sid = no_line(t.mid);
+                        }
+                        set_mapping(engine, ns, &sid, t.mid, PRIVATE)?;
                         let q = "INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)";
                         engine.conn().execute(q, [t.mid])?;
                     } else {
@@ -2336,8 +2348,7 @@ pub fn unshare(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<i64>> {
             params![PRIVATE, ns, id],
         )?;
         if n == 0 {
-            // No line's id: a teammate may write one of the same words and time.
-            set_mapping(engine, ns, &format!("private-{id}"), id, PRIVATE)?;
+            set_mapping(engine, ns, &no_line(id), id, PRIVATE)?;
         }
         // A teammate's too is the user's own from now on.
         let q = "INSERT OR REPLACE INTO team_wrote (memory_id, own) VALUES (?1, 1)";

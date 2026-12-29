@@ -987,3 +987,172 @@ fn sharing_everything_from_an_older_version_is_paused_until_said_again() {
     assert_eq!(std::fs::read_to_string(file_in(&globex)).unwrap(), "");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Wherever a sync is killed, or if it cannot write the file, the next one ends as if
+/// nothing had happened, and what it says to have shared is in the file.
+#[test]
+fn a_sync_that_is_stopped_goes_on_with_the_next() {
+    let key = Some("till.port");
+    // Share a first one, share a new value, delete it, undo a replacement.
+    for what in 0..4 {
+        let mut whole: Option<String> = None;
+        for stop in 0.. {
+            let mut t = Two::new(&format!("stop{what}-{stop}"));
+            let root = t.dir.join("ann");
+            let blocked = file_in(&root).with_extension(format!("jsonl.tmp-{}", std::process::id()));
+            let a = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+            t.ann.set_created_at(NS, a, 1_700_000_000).unwrap();
+            if what > 0 {
+                share(&mut t.ann, NS, &[a]).unwrap();
+                sync(&mut t.ann, NS, &root).unwrap();
+            }
+            let new = (what > 1).then(|| {
+                let b = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+                t.ann.set_created_at(NS, b, 1_700_000_100).unwrap();
+                sync(&mut t.ann, NS, &root).unwrap();
+                b
+            });
+            match what {
+                0 => _ = share(&mut t.ann, NS, &[a]).unwrap(),
+                1 => {
+                    let b = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+                    t.ann.set_created_at(NS, b, 1_700_000_100).unwrap();
+                }
+                2 => _ = t.ann.forget(new.unwrap()).unwrap(),
+                _ => _ = crate::behind::restore(&mut t.ann, &[new.unwrap()]).unwrap(),
+            }
+            // First whole; then no file can be written; then killed at each commit.
+            match stop {
+                0 => {}
+                1 => std::fs::create_dir_all(&blocked).unwrap(),
+                n => t.ann.stop_at(Some(n - 1)),
+            }
+            let first = sync(&mut t.ann, NS, &root);
+            t.ann.stop_at(None);
+            let _ = std::fs::remove_dir(&blocked);
+            assert_eq!(first.is_err(), stop == 1 || stop > 1 && first.is_err(), "{what} {stop}");
+            if first.is_err() && what == 0 {
+                let not_yet = not_yet(&t.ann, NS).unwrap();
+                let in_file = std::fs::read_to_string(file_in(&root)).unwrap().contains("7000");
+                assert!(in_file || not_yet.contains(&a), "{stop}: it does not pass for shared");
+            }
+            let done = first.is_ok();
+            if !done {
+                let r = maybe_sync(&mut t.ann, NS, &root).unwrap();
+                assert!(r.is_some(), "{what} {stop}: the next sync has something to do");
+            }
+            assert!(not_yet(&t.ann, NS).unwrap().is_empty());
+            let file = std::fs::read_to_string(file_in(&root)).unwrap();
+            let whole = whole.get_or_insert_with(|| file.clone());
+            assert_eq!(*whole, file, "{what} {stop}");
+            t.sync(true);
+            assert_eq!(texts(&mut t.ann), texts(&mut t.bob), "{what} {stop}");
+            if stop > 1 && done {
+                assert!(stop > 3, "{what}: it commits more than once");
+                break;
+            }
+        }
+    }
+}
+
+/// Two who replace one by the other at once, and git joins the lines: one of the two
+/// holds, the same for everybody, also for who was not there.
+#[test]
+fn of_two_opposite_replacements_one_holds() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let (a, b) = ("The till listens on port 7000", "The till listens on port 8003");
+    for (n, later) in [(0, a), (1, b)] {
+        let root = scratch(&format!("cross{n}"));
+        git(&root, &["init", "-q", "--bare", "remote.git"]);
+        let mut ann = Checkout::new(&root, "ann");
+        init(&mut ann.e, NS, &ann.dir, false).unwrap();
+        ann.share(a, None, -100);
+        ann.share(b, None, if later == b { -90 } else { -110 });
+        ann.commit("both");
+        ann.push();
+        let mut bob = Checkout::new(&root, "bob");
+        let mut cat = Checkout::new(&root, "cat");
+        sync(&mut bob.e, NS, &bob.dir).unwrap();
+        sync(&mut cat.e, NS, &cat.dir).unwrap();
+        for (c, old, new) in [(&mut ann, b, a), (&mut bob, a, b)] {
+            let (old, new) = (c.id_of(old), c.id_of(new));
+            c.e.supersede(NS, old, new).unwrap();
+            sync(&mut c.e, NS, &c.dir).unwrap();
+            c.commit("one for the other");
+        }
+        ann.push();
+        bob.pull();
+        // Each finds it by itself.
+        let joined = bob.file();
+        assert!(parse(&joined).0.values().all(|e| !e.live()), "{joined}");
+        let mut files = Vec::new();
+        for c in [&mut ann, &mut bob, &mut cat] {
+            std::fs::write(file_in(&c.dir), &joined).unwrap();
+            sync(&mut c.e, NS, &c.dir).unwrap();
+            assert_eq!(texts(&mut c.e), [later], "{n} {}", c.dir.display());
+            files.push(c.file());
+            let again = sync(&mut c.e, NS, &c.dir).unwrap();
+            assert!(!again.file_changed, "it is settled");
+        }
+        assert!(files.iter().all(|f| *f == files[0]), "{files:?}");
+        // What one of them does with it then holds for all.
+        let id = cat.id_of(later);
+        cat.e.forget(id).unwrap();
+        sync(&mut cat.e, NS, &cat.dir).unwrap();
+        for c in [&mut ann, &mut bob] {
+            std::fs::write(file_in(&c.dir), cat.file()).unwrap();
+            sync(&mut c.e, NS, &c.dir).unwrap();
+            let live = parse(&c.file()).0.values().filter(|e| e.live()).count();
+            assert_eq!(live, 0, "{n}: it does not come back for the team");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// What a killed sync left in the store goes into the file after a pull too, beside
+/// what the pull brought.
+#[test]
+fn a_stopped_sync_goes_on_after_a_merge() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    for stop in 1..6 {
+        let root = scratch(&format!("stopmerge{stop}"));
+        git(&root, &["init", "-q", "--bare", "remote.git"]);
+        let mut ann = Checkout::new(&root, "ann");
+        init(&mut ann.e, NS, &ann.dir, false).unwrap();
+        ann.share("The till listens on port 7000", Some("till"), -100);
+        ann.commit("till");
+        ann.push();
+        let mut bob = Checkout::new(&root, "bob");
+        sync(&mut bob.e, NS, &bob.dir).unwrap();
+        bob.share("The lamp is green", None, -80);
+        bob.commit("lamp");
+        bob.push();
+        ann.remember("The till listens on port 8003", Some("till"), -90);
+        let door = ann.remember("The door is blue", None, -90);
+        share(&mut ann.e, NS, &[door]).unwrap();
+        ann.e.stop_at(Some(stop));
+        let _ = sync(&mut ann.e, NS, &ann.dir);
+        ann.e.stop_at(None);
+        ann.commit("whatever is there");
+        ann.pull();
+        sync(&mut ann.e, NS, &ann.dir).unwrap();
+        ann.commit("all of it");
+        ann.push();
+        bob.pull();
+        sync(&mut bob.e, NS, &bob.dir).unwrap();
+        for c in [&mut ann, &mut bob] {
+            let mut all = texts(&mut c.e);
+            all.sort();
+            let want = ["The door is blue", "The lamp is green", "The till listens on port 8003"];
+            assert_eq!(all, want, "{stop}");
+            assert_eq!(parse(&c.file()).0.values().filter(|e| e.live()).count(), 3);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

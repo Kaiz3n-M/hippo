@@ -1562,15 +1562,7 @@ impl Hippo {
             (Some(_), _) => None,
             (None, k) => k.clone(),
         };
-        let under = |e: &Engine| -> anyhow::Result<Vec<i64>> {
-            let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
-            let ids: Vec<i64> = (e.conn().prepare_cached(q)?)
-                .query_map([&same], |r| r.get(0))?
-                .collect::<rusqlite::Result<_>>()?;
-            ids.into_iter()
-                .filter_map(|id| e.within(&scope, id).map(|w| w.then_some(id)).transpose())
-                .collect()
-        };
+        let under = |e: &Engine| crate::behind::under(e, &scope, same.as_deref());
         let known = under(&e).map_err(err)?;
         self.team_sync(&mut e, &self.namespace);
         let mut fresh: Vec<Memory> = Vec::new();

@@ -17,7 +17,7 @@
 //!    what is said to hold again does.
 //!
 //! 7. of what replaced one another in the file one holds, or was replaced or taken
-//!    back since;
+//!    back since; right after two did so, the same one at both and in the file;
 //! 8. a sync or an undo that is killed at any point, or cannot write the file, and
 //!    is done again, leaves store and file as if nothing had happened.
 //!
@@ -241,15 +241,7 @@ fn sync(p: &mut Person, other: &Person, remote: &mut String) {
         }
     }
     p.written.clone_from(&p.back);
-    p.known = &other.written - &crossed(remote);
-}
-
-/// Each replaced the one by the other at the same time: either may hold then.
-fn crossed(remote: &str) -> HashSet<String> {
-    let lines = team::parse(remote).0;
-    let by = |e: &team::Entry| e.superseded_by.as_ref().and_then(|s| lines.get(s)).cloned();
-    let both = lines.values().filter(|e| by(e).is_some_and(|b| b.superseded_by.as_ref() == Some(&e.id)));
-    both.filter_map(|e| e.text.clone()).collect()
+    p.known.clone_from(&other.written);
 }
 
 /// Do `op` on a copy of what `p` has, and here, where it is stopped at some point
@@ -546,9 +538,8 @@ fn undone(
         p.own.retain(|i, _| there.contains(i));
         p.written.clone_from(&p.back);
     }
-    let crossed = crossed(remote);
-    two[0].known = &two[1].back - &crossed;
-    two[1].known = &two[0].back - &crossed;
+    two[0].known = two[1].back.clone();
+    two[1].known = two[0].back.clone();
     if let Some(i) = lies {
         return Some(format!("6 SAID TO HOLD #{i}"));
     }
@@ -863,7 +854,15 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     for i in [0, 1, 0, 1, 0, 1] {
                         if i == 0 { sync(p, q, &mut remote) } else { sync(q, p, &mut remote) }
                     }
-                    stop = stop.or(nowhere(&remote));
+                    // One holds, the same one for both and in the file.
+                    let of = |v: Vec<String>| [x, y].map(|t| v.contains(t));
+                    let live = |e: &team::Entry| e.superseded_by.is_none() && !e.deleted;
+                    let file = team::parse(&remote).0.into_values().filter(live);
+                    let file = of(file.filter_map(|e| e.text).collect());
+                    let is = [of(shared(p)), of(shared(q)), file];
+                    if file == [false; 2] || is != [file; 3] {
+                        stop = stop.or(Some(format!("7 NOT ONE FOR ALL #{x} {y}: {is:?}")));
+                    }
                 }
             }
             _ => {

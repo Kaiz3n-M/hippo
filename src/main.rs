@@ -893,13 +893,18 @@ fn one_text(words: &[String]) -> Result<String> {
     Ok(words.join(" "))
 }
 
+/// "12" or "#12".
+fn number(g: &str) -> Option<i64> {
+    g.strip_prefix('#').unwrap_or(g).parse().ok()
+}
+
 /// What `forget` was given, as ids: a number is one, anything else a key of
 /// this project, or else of the user's own memories. Says which memory a key
 /// stood for.
 fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
     let mut ids = Vec::new();
     for g in given {
-        if let Ok(id) = g.strip_prefix('#').unwrap_or(g).parse() {
+        if let Some(id) = number(g) {
             ids.push(id);
             continue;
         }
@@ -2016,6 +2021,17 @@ async fn run() -> Result<()> {
         Cmd::Tidy { undo: true, .. }
             | Cmd::Capture { cmd: CaptureCmd::Undo { .. } | CaptureCmd::Past { undo: true, .. } }
     );
+    // What a key names that is to be deleted, before the sync brings something new.
+    let keys: Vec<String> = match &cli.cmd {
+        Cmd::Forget { ids, .. } => ids.iter().filter(|g| number(g).is_none()).cloned().collect(),
+        _ => vec![],
+    };
+    let names_of = |e: &Engine| -> Result<Vec<i64>> {
+        let places = e.scope(&ns);
+        let ids = keys.iter().map(|k| behind::under(e, &places, Some(k)));
+        Ok(ids.collect::<Result<Vec<_>>>()?.concat())
+    };
+    let had = names_of(&engine)?;
     if undoes
         || matches!(
             cli.cmd,
@@ -2023,6 +2039,10 @@ async fn run() -> Result<()> {
         )
     {
         team_sync(&mut engine);
+    }
+    let mut fresh = Vec::new();
+    for id in names_of(&engine)?.into_iter().filter(|id| !had.contains(id)) {
+        fresh.extend(engine.stored(id)?);
     }
     // The agent may have run it: nothing says whose shell this is.
     let wanted = wants_encoder(&cli);
@@ -2314,6 +2334,19 @@ async fn run() -> Result<()> {
                         ids.join(" ")
                     );
                 }
+            }
+            if !fresh.is_empty() && !person {
+                anyhow::bail!(
+                    "nothing is deleted yet: what this key names has just changed. New from the team's file under \
+                     the same key:\n{}\nSay the number of the one that is to go (hippo-mem forget <number>), or the \
+                     same again for all of it.",
+                    behind::lines(&fresh)
+                );
+            } else if !fresh.is_empty()
+                && !behind::meant(&fresh, &mut std::io::stdin().lock(), &mut std::io::stdout())?
+            {
+                println!("nothing was deleted");
+                return Ok(());
             }
             let given = ids;
             let ids = named(&mut engine, &ns, &given)?;

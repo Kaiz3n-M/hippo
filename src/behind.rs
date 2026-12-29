@@ -44,6 +44,14 @@ pub fn of(e: &Engine, ids: &[i64]) -> Result<Vec<Memory>> {
     Ok(found)
 }
 
+/// Every memory of the projects `scope` under `key`, live or not.
+pub fn under(e: &Engine, scope: &[String], key: Option<&str>) -> Result<Vec<i64>> {
+    let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
+    let ids: Vec<i64> =
+        e.conn().prepare_cached(q)?.query_map([key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    ids.into_iter().filter_map(|id| e.within(scope, id).map(|w| w.then_some(id)).transpose()).collect()
+}
+
 /// "#3 [till.port] The till listens on port 7000 (2026-12-01)", a line each.
 pub fn lines(older: &[Memory]) -> String {
     const SHOWN: usize = 10;
@@ -186,6 +194,20 @@ pub fn ask(older: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Re
         "r" => Some(Older::Restore),
         _ => None,
     })
+}
+
+/// `fresh` came from the team's file just now, under a key that `forget` was given: nobody
+/// here has read it. Whether it is meant too, asked on a terminal.
+pub fn meant(fresh: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
+    write!(
+        out,
+        "New from the team's file under the same key:\n{}\nDelete what the key names now, that included? [y/N] ",
+        lines(fresh)
+    )?;
+    out.flush()?;
+    let mut l = String::new();
+    input.read_line(&mut l)?;
+    Ok(matches!(l.trim().to_lowercase().as_str(), "y" | "yes"))
 }
 
 #[cfg(test)]
