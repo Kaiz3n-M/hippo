@@ -370,6 +370,37 @@ const LINK_WEIGHT: f32 = 0.65;
 /// How much more than another word one written as a name counts there.
 const LINK_NAME: f32 = 2.0;
 
+/// What speaks for a memory being the other half of the first one the prompt
+/// hook shows (`Engine::other_half`), and from which sum on it is shown. Fitted
+/// on the questions of twelve invented projects (see eval/pair).
+struct Half {
+    base: f32,
+    /// The share of their rare words that the two have in common.
+    alike: f32,
+    /// How near it is to the prompt, by the static vectors.
+    near: f32,
+    /// In how many memories the rarest shared word is (its logarithm).
+    held: f32,
+    /// How much the shared words weigh together (its logarithm).
+    shared: f32,
+    /// Its length, in 200 bytes.
+    long: f32,
+    /// The reranker's score of the first one, in fives.
+    first: f32,
+    least: f32,
+}
+
+const HALF: Half = Half {
+    base: -2.37,
+    alike: 4.34,
+    near: 2.86,
+    held: -1.4,
+    shared: 0.88,
+    long: -5.7,
+    first: 0.56,
+    least: -2.8,
+};
+
 /// How many memories the best match leads to in a reply: when the reranker
 /// and the encoders agree on which it is, and when they do not.
 const LINKS: usize = 2;
@@ -2734,6 +2765,73 @@ impl Engine {
         }
         found.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.2.cmp(&a.2)));
         found.into_iter().map(|(_, score, id)| (score, id)).collect()
+    }
+
+    /// For the prompt hook: the memory that holds the other half of what
+    /// `first`, the best it shows, says. `leads_to` without the encoders, which
+    /// the hook does not wait for, and without a second pass of the reranker,
+    /// which would take it longer: what is known already has to do (see
+    /// eval/pair). Never one of `shown`; none for a prompt that is not English.
+    /// `first` has the reranker's score, on which the sum was fitted.
+    pub fn other_half(
+        &mut self,
+        nss: &[&str],
+        prompt: &str,
+        first: &Hit,
+        shown: &[i64],
+    ) -> Result<Option<Hit>> {
+        if crate::lang::of(prompt).is_some() {
+            return Ok(None);
+        }
+        let emb = self.embedder.as_ref().map(|e| e.embed_one(prompt)).unwrap_or_default();
+        let hidden = self.hidden()?;
+        let asked: HashSet<String> = text::terms(prompt).into_iter().collect();
+        let mut words = text::terms(&first.memory.text);
+        words.sort_unstable();
+        words.dedup();
+        let names: HashSet<String> = name_words(&first.memory.text, true).flat_map(text::terms).collect();
+        let mut best: Option<(f32, &Memory)> = None;
+        for idx in nss.iter().filter(|ns| **ns != GLOBAL).filter_map(|ns| self.indexes.get(*ns)) {
+            let weight = |t: Option<u32>| idx.idf(t).powi(2);
+            let own: f32 = words.iter().map(|w| weight(idx.vocab.get(w))).sum();
+            // What it shares, and in how many memories the rarest of it is.
+            let mut shared: HashMap<u32, (f32, u32)> = HashMap::new();
+            let unasked = words.iter().filter(|w| !asked.contains(*w)).filter_map(|w| idx.vocab.get(w));
+            for t in unasked.filter(|&t| idx.df[t as usize] <= NAME_RARE) {
+                let name = names.contains(&idx.vocab.strs[t as usize]);
+                let w = weight(Some(t)) * if name { LINK_NAME } else { 1.0 };
+                for p in &idx.postings[t as usize] {
+                    let e = shared.entry(p.0).or_insert((0.0, u32::MAX));
+                    *e = (e.0 + w, e.1.min(idx.df[t as usize]));
+                }
+            }
+            for (i, (w, held)) in shared {
+                let d = &idx.docs[i as usize];
+                if !d.alive || shown.contains(&d.mem.id) || hidden.contains(&d.mem.id) {
+                    continue;
+                }
+                let its: f32 = idx.own_words_of(i as usize).iter().map(|x| weight(Some(x.1))).sum();
+                let v = idx.emb(i as usize);
+                let near = if v.len() == emb.len() { crate::embed::dot(&emb, v) } else { 0.0 };
+                let sum = HALF.base
+                    + HALF.alike * w / (own * its).sqrt().max(f32::MIN_POSITIVE)
+                    + HALF.near * near
+                    + HALF.held * (held.max(1) as f32).ln()
+                    + HALF.shared * w.ln_1p()
+                    + HALF.long * d.mem.text.len() as f32 / 200.0
+                    + HALF.first * first.score / 5.0;
+                let better = best.is_none_or(|b| b.0.total_cmp(&sum).then(b.1.id.cmp(&d.mem.id)).is_lt());
+                if sum >= HALF.least
+                    && better
+                    && crate::stack::asks::fits(prompt, &d.mem)
+                    && crate::inject::flag(&d.mem.text).is_none()
+                {
+                    best = Some((sum, &d.mem));
+                }
+            }
+        }
+        // Not among the sure ones, whatever this sum says.
+        Ok(best.map(|(_, m)| Hit { memory: m.clone(), score: f32::NEG_INFINITY }))
     }
 
     /// Whether memory `id` is the user's own (`global`), if its index is loaded.

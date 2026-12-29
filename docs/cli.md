@@ -599,8 +599,7 @@ Type a question on the map the way you would ask your agent. The page shows
 the memories `recall` finds for it, five at most and a playbook if one fits,
 and lights them up. Below them are the closest ones hippo-mem left out. When your
 agent would get nothing, the page says why. **Show scores** adds the numbers and the score hippo-mem needs.
-The prompt hook reads a whole prompt and adds three memories (four at a
-long one) and a playbook at most, so it can add fewer than you see here.
+The prompt hook reads a whole prompt and adds four memories and a playbook at most, so it can add fewer than you see here.
 
 <p align="center">
   <picture>

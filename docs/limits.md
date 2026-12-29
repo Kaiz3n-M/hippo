@@ -40,7 +40,14 @@
   reports, logs and tasks about something your project has no memory of it
   added notes for 36% (54% with 0.28.0), at those about another project for 9%
   (20%). In stores of long memories only, it shows the needed one less often
-  than 0.28.0 did, 52% instead of 55% ([eval/find](../eval/find/QUIET.md)).
+  than 0.28.0 did (51.9% instead of 55.4%), and in stores of 1,000 memories
+  too (39.9% instead of 41.9%). Where many memories are long, it takes 15 to 25%
+  longer ([eval/find](../eval/find/QUIET.md)).
+- **Of two memories that a question needs, the prompt hook often shows one.** In
+  English and at short messages it looks for the other half, and still lacked it at
+  47 of 70 such questions in a blind test, at 52 of 70 among 1,000 other memories.
+  Whether answers get better by it was not measured
+  ([eval/pair](../eval/pair/PLAN.md)).
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
   threshold only 51% of such questions in our dataset get their answer in the

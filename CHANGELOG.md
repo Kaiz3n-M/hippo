@@ -2,13 +2,16 @@
 
 ## 0.30.0
 
+Both changes are in the prompt hook of Claude Code, and for English only. `recall` ranks as
+before.
+
 ### Changed
 
-- **The prompt hook speaks up less often at long messages** (more than 300 characters, in
-  English) when your project has nothing about them. The memories that share the most words
-  with the message are weighed by what they share beyond the usual for this message in this
-  store, and the reranker reads each beside the parts of the message closest to it. In a blind
-  test, 35,400 messages about ten invented code bases in stores of 5 to 1,000 memories
+- **The prompt hook speaks up less often at long messages** (more than 300 characters) when
+  your project has nothing about them. The memories that share the most words with the
+  message are weighed by what they share beyond the usual for this message in this store,
+  and the reranker reads each beside the parts of the message closest to it. In a blind test,
+  35,400 messages about ten invented code bases in stores of 5 to 1,000 memories
   ([eval/find](eval/find/QUIET.md)):
 
   | | 0.28.0 | this |
@@ -20,14 +23,28 @@
   It now shows up to four memories at a long message instead of three. With three, the
   needed one would be shown at 53%.
 
+  **One bar of that test was missed**: at short messages the hook may take 2% longer at most, and
+  took 2.1% longer. A second measurement on a quiet machine gave -0.5% (95% range -1.4 to +0.2);
+  it was made afterwards, when the miss was known, and does not replace the first.
+- **At a short message the prompt hook also shows the other half of its best memory**: one that shares
+  rare words with it, such as a name. "Can we get into the office server in February?" finds
+  "only Morwen can open it", and now also "Morwen is away in February". In a blind test of 70 questions
+  that take two memories both were shown for 23 instead of 8, and for 18 instead of 5 among 1,000
+  others. The hook spoke exactly as often, lost no memory it had shown, and added 6% more text
+  ([eval/pair](eval/pair/PLAN.md)).
+
 ### Known weak spots
 
+- Whether answers get better by the second memory was not measured, only what is shown. About
+  two in three still do not come, and where nothing stored answers, a second one is shown beside a first
+  that was no help either (18 of 45 questions).
 - In stores of long memories only, the needed one is shown less often at long messages
-  than by 0.28.0 (52% instead of 55%), and in stores of 1,000 memories too (40% instead of 42%).
+  than by 0.28.0 (51.9% instead of 55.4%), and in stores of 1,000 memories too (39.9% instead of
+  41.9%).
 - When the hook speaks at a long message it adds more: 1,705 characters on average instead
   of 1,452.
-- The hook takes 15 to 25% longer at long messages in a store of 4,560 memories, half of them
-  long (132 ms instead of 115). In one of 10,000 mostly short ones it takes 19% less.
+- The hook takes 15 to 25% longer at long messages in a store of 4,560 memories, about half of
+  them long. In one of 10,000 mostly short ones it takes 19% less.
 
 ## 0.29.0
 

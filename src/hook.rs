@@ -518,12 +518,21 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             hits
         };
         let found: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
-        let hits = engine.telling(&refs(&engine.scope(ns)), &query, hits)?;
+        let mut hits = engine.telling(&refs(&engine.scope(ns)), &query, hits)?;
         for id in found.into_iter().filter(|id| hits.iter().all(|h| h.memory.id != *id)) {
             engine.trace.put(id, Why::Vague);
         }
         let cap = if many { MANY_CHARS } else { RECALL_CHARS };
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
+        if !long
+            && !many
+            && engine.scorer() == crate::engine::Scorer::Rerank
+            && let Some(first) = hits.iter().find(|h| !fresh(h.memory.id))
+        {
+            let ids: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
+            let half = engine.other_half(&refs(&engine.scope(ns)), &query, first, &ids)?;
+            hits.extend(half);
+        }
         let shown: Vec<&Memory> = hits.iter().map(|h| &h.memory).filter(|m| !fresh(m.id)).collect();
         let mut notes = crate::mcp::reply_notes(engine, &shown);
         if crate::change::asks_past(&clean) {

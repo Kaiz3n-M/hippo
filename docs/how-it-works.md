@@ -1468,10 +1468,17 @@ the question: "who looks at the failing alarm?" finds "the alarm pages only
 Tobias", but not "Tobias is away in May". In a `recall` reply the best match
 therefore brings along up to two memories that share its rare words (without the
 question's own; names count double), behind the first three. If the reranker and
-the encoders disagree about the best match, it is one. The reply gets no longer,
-and the prompt hook does not do this. On 259 new questions of this kind right
+the encoders disagree about the best match, it is one. The reply gets no longer. On 259 new questions of this kind right
 answers rose from 48.3% to 60.0%; single facts were found as before. On long
 chats it gains nothing ([eval/hops](../eval/hops/README.md)).
+
+The prompt hook does it too, at short messages in English that do not ask for many
+things: one memory at most, behind the others, and only if a sum passes a line. It adds up
+how much of their rare words the two share, how near the memory is to the prompt, how rare the
+shared words are and how much they weigh, its length, and how sure the reranker was of the first. No
+model runs once more. On 70 new questions that take two memories both were shown for 23 instead of
+8, and for 18 instead of 5 among 1,000 others; about two in three second ones still do not come.
+Whether answers get better was not measured ([eval/pair](../eval/pair/PLAN.md)).
 
 ### Following a name
 
