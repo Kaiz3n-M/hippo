@@ -1,0 +1,15 @@
+{
+  "name": "hippo-mem",
+  "version": "0.28.1",
+  "description": "Local long-term memory for AI agents over MCP. CPU only, no LLM calls. Runs the released hippo-mem binary.",
+  "license": "MIT",
+  "homepage": "https://github.com/Kaiz3n-M/hippo-mem#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/Kaiz3n-M/hippo-mem.git", "directory": "npm" },
+  "bugs": "https://github.com/Kaiz3n-M/hippo-mem/issues",
+  "keywords": ["mcp", "memory", "agents", "embeddings", "llm"],
+  "bin": { "hippo-mem": "bin/hippo-mem.js" },
+  "files": ["bin/", "lib/", "checksums.json", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "publishConfig": { "registry": "https://registry.npmjs.org/" },
+  "scripts": { "test": "node --test test/wrapper.test.js" }
+}

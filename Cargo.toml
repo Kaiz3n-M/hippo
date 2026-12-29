@@ -8,6 +8,9 @@ readme = "README.md"
 repository = "https://github.com/Kaiz3n-M/hippo-mem"
 keywords = ["mcp", "memory", "agents", "embeddings", "llm"]
 categories = ["command-line-utilities", "text-processing"]
+# What goes to crates.io: the program and what it is compiled from. The unit
+# tests also read files of eval/ and tests/, so they run from the repository.
+include = ["/src/**", "/assets/ui.html", "/README.md", "/LICENSE"]
 
 [profile.release]
 lto = "thin"
