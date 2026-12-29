@@ -47,3 +47,20 @@ both.** Reported by kind of call, with the totals and number of calls against wh
 
 30 marks drawn with seed 1 (12 held, 10 note labels, 8 part-2 cases) are read by the agent that runs this, a model and not a person, and so is every failed case of part 2.
 Calls cut off by a limit or the network are made again and counted. Invented material only; the writer of the sessions is a model, and no real person's session is read.
+
+## Amendment 1, before any run and before the binary
+
+Where this differs from the above, this holds. No call has been made to the program to be tested.
+
+**Near misses (bar now at most 3 of 30, was 5).** A case counts against the bar if the earlier statement is filed as former, or if it is not saved with the later notes
+present although part 1's `past` arm, with an empty memory, holds it. Not saved in both is capture's ordinary loss: reported, not counted. *Reason:* about one fact in
+eight is not saved in any case (held 87% in the first run), which says nothing about wrong filing. As the measure is now easier, the bar is lower.
+Read as: filed as former when both readings find it only as a former value; lost when both find no current note for it and part 1 holds it (`yes`, not `part`).
+
+**Cost (per session, not per call).** A session is inside when the sum of its calls' tokens is inside the token range that the dry run (`capture past` without `--yes`,
+on a memory holding only that session's transcript) prints for it, and the sum of their cost inside the printed dollar range, both as printed (dollars are printed to
+the cent). **Bar: at least 90% of the sessions read by `capture past` in parts 1 and 2 (40 readings of 20 sessions).** Calls for second questions are not in a
+session's sum: they are reported by themselves, and so is the share with them in. *Reason:* the estimate is of what a session costs; how a session is cut into calls
+is the program's own matter.
+
+**Calls.** At most 300 for the whole run, hippo's and the judge's.
