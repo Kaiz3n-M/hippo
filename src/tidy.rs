@@ -1,4 +1,4 @@
-//! `hippo tidy`: find live memories that say the same thing twice, or an old
+//! `hippo-mem tidy`: find live memories that say the same thing twice, or an old
 //! and a new value of one attribute, and propose keeping one of each group.
 //!
 //! A wrong merge hides a true fact, while a missed one only leaves a line of
@@ -19,7 +19,7 @@
 //!   only duplicates, and the global copy is the one kept.
 //!
 //! Merging supersedes, as a keyed update does: nothing is deleted, and
-//! `hippo tidy --undo` brings the superseded memories back.
+//! `hippo-mem tidy --undo` brings the superseded memories back.
 
 use crate::embed::{self, Embedder};
 use crate::engine::Engine;
@@ -485,7 +485,7 @@ pub fn find(items: &[Item], global: &str, within: &HashSet<&str>) -> Vec<Group> 
     groups
 }
 
-/// `hippo tidy-eval`: on a dataset of distinct memories (eval/*_dataset.json),
+/// `hippo-mem tidy-eval`: on a dataset of distinct memories (eval/*_dataset.json),
 /// everything proposed is a false positive; on labelled pairs
 /// (eval/tidy_pairs.json), how many duplicates and updates are found.
 pub fn eval(files: &[PathBuf], embedder: Option<Arc<dyn Embedder>>) -> Result<()> {

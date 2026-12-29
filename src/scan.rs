@@ -1,4 +1,4 @@
-//! `hippo scan`: stored memories that hold a secret (saved before redaction
+//! `hippo-mem scan`: stored memories that hold a secret (saved before redaction
 //! existed, or by an older hippo) or read as instructions to the agent; and
 //! the project's manifests, read into stack facts (see `stack`).
 
@@ -78,7 +78,9 @@ pub fn run(engine: &mut Engine, apply: bool) -> Result<()> {
                  credential that was stored."
             );
         } else {
-            println!("mask them in place with: hippo scan --apply (or delete with hippo forget <id>)");
+            println!(
+                "mask them in place with: hippo-mem scan --apply (or delete with hippo-mem forget <id>)"
+            );
         }
     }
     if !s.flagged.is_empty() {
@@ -90,12 +92,12 @@ pub fn run(engine: &mut Engine, apply: bool) -> Result<()> {
         for r in &s.flagged {
             println!("  {} -- {}", describe(r, &r.clean.text), r.why);
         }
-        println!("delete any you did not write with: hippo forget <id>");
+        println!("delete any you did not write with: hippo-mem forget <id>");
     }
     if apply && !engine.compact()? {
         println!(
             "the database is in use, so deleted or masked text may still be readable in its files: close your \
-             agents and run hippo scan --apply again"
+             agents and run hippo-mem scan --apply again"
         );
     }
     Ok(())

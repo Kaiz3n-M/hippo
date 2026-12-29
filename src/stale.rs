@@ -16,7 +16,7 @@
 //! (pnpm-lock.yaml and no package-lock.json for a memory about npm). Those
 //! checks are a few `stat`s and small file reads, cheap enough for every
 //! prompt. Symbols (`parseConfig`, `UserService`) need a search of the code,
-//! so only `hippo tidy`, `doctor` and `ui` check them (with `git grep`) and
+//! so only `hippo-mem tidy`, `doctor` and `ui` check them (with `git grep`) and
 //! cache the result for the hooks. Nothing is ever changed or deleted here.
 
 use crate::glossary;
@@ -872,7 +872,7 @@ pub fn retain_named(conn: &Connection, id: i64, text: &str) -> Result<()> {
 }
 
 /// Record `new` as saved in the same repository as `old` (an edit made from
-/// `hippo ui`), checked against the code as it is now. Nothing if `old` has
+/// `hippo-mem ui`), checked against the code as it is now. Nothing if `old` has
 /// no provenance.
 pub fn carry(conn: &Connection, old: i64, new: i64, text: &str) -> Result<()> {
     let root: Option<String> =

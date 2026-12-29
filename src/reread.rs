@@ -7,7 +7,7 @@
 //! not taken for that of another. A note ends only if all of this holds:
 //!
 //! - an import made it, and nothing it replaced was anybody's own;
-//! - nobody has said it in hippo since, edited it, confirmed it as a rule or
+//! - nobody has said it in hippo-mem since, edited it, confirmed it as a rule or
 //!   moved it to another project;
 //! - no other file it was read in still says it;
 //! - its file was read whole and has notes in it, or is gone from a folder
@@ -54,7 +54,7 @@ pub enum Target {
     /// None: not saved, as the user has decided about this memory in hippo (0:
     /// it is not known which).
     Held(i64),
-    /// None: forgotten or replaced in hippo since, and not saved again.
+    /// None: forgotten or replaced in hippo-mem since, and not saved again.
     No,
 }
 
@@ -754,7 +754,7 @@ fn whole_note(texts: &[String], f: &Read, fresh: &[usize]) -> Vec<Option<usize>>
 
 /// Write down what was read, and put what changed in the place of what it was
 /// before. `ids`: of the plan's new notes, in order. Looks again at each: the
-/// user may have been in hippo since. Returns the ids replaced.
+/// user may have been in hippo-mem since. Returns the ids replaced.
 pub fn apply(engine: &mut Engine, again: &Again, ids: &[i64], project: &str) -> Result<Vec<i64>> {
     prepare(engine.conn())?;
     let of = |t: Target| match t {

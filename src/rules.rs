@@ -3,7 +3,7 @@
 //!
 //! In a store of some size an agent rarely sees them, as a brief has room for
 //! a dozen memories (eval/rules). So the user goes through what reads like a
-//! rule once, with `hippo rules`, and those they confirm reach every session
+//! rule once, with `hippo-mem rules`, and those they confirm reach every session
 //! as theirs (`confirmed`). This module finds what may be one.
 //!
 //! How much a memory reads like a rule is judged by a small table of weights
@@ -272,7 +272,7 @@ pub fn line(m: &Memory) -> String {
 
 /// The line of the brief that says how many memories the user has not looked
 /// at yet and that read surely like rules. None when there are none, when the
-/// user does not want it (`hippo rules --hint off`) or paused saving.
+/// user does not want it (`hippo-mem rules --hint off`) or paused saving.
 pub fn waiting(engine: &Engine, ns: &str) -> Result<Option<String>> {
     if engine.paused || meta(engine, HINT)? == Some(0) {
         return Ok(None);
@@ -285,7 +285,7 @@ pub fn waiting(engine: &Engine, ns: &str) -> Result<Option<String>> {
         .count();
     Ok((n > 0).then(|| {
         format!(
-            "({n} of the notes may be rules of the user's. When they ask to go through their rules: `hippo rules --review`, to its last step. They confirm with `hippo rules` in a terminal, and turn this line off with `hippo rules --hint off`.)"
+            "({n} of the notes may be rules of the user's. When they ask to go through their rules: `hippo-mem rules --review`, to its last step. They confirm with `hippo-mem rules` in a terminal, and turn this line off with `hippo-mem rules --hint off`.)"
         )
     }))
 }
@@ -578,7 +578,7 @@ pub fn notes(engine: &mut Engine, ns: &str) -> Result<Vec<Memory>> {
     Ok(v)
 }
 
-/// `hippo rules` where nobody can answer: what is confirmed and what may be a
+/// `hippo-mem rules` where nobody can answer: what is confirmed and what may be a
 /// rule.
 pub fn listed(engine: &mut Engine, ns: &str, all: bool) -> Result<String> {
     let done = confirmed::of(engine, ns)?;
@@ -593,10 +593,10 @@ pub fn listed(engine: &mut Engine, ns: &str, all: bool) -> Result<String> {
         return Ok("no rules stored for this project\n".into());
     }
     out.push_str(
-        "Confirmed ones reach every session as your own instructions. Only the user confirms, with `hippo rules` in a terminal of their own. No rule: \
-         hippo rules --remove 31 (it stays stored).",
+        "Confirmed ones reach every session as your own instructions. Only the user confirms, with `hippo-mem rules` in a terminal of their own. No rule: \
+         hippo-mem rules --remove 31 (it stays stored).",
     );
-    out.push_str(if all { "\n" } else { " hippo rules --all shows the other memories too.\n" });
+    out.push_str(if all { "\n" } else { " hippo-mem rules --all shows the other memories too.\n" });
     Ok(out)
 }
 

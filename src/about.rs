@@ -1,5 +1,5 @@
 //! What there is about a subject, for a person who wants all of it forgotten:
-//! `hippo forget --about` and the Forget page of `hippo ui`.
+//! `hippo-mem forget --about` and the Forget page of `hippo-mem ui`.
 //!
 //! It lists and never chooses. A subject is rarely named in every memory about
 //! it ("Marnie's workshop ships in crates stamped HX-7"), and which of the
@@ -32,7 +32,7 @@ const RARE: usize = 8;
 const RARE_WORD: usize = 3;
 
 /// What deleting here does not reach, said after every deletion.
-pub const BEYOND: &str = "This does not reach copies elsewhere: backups, files made by hippo export, the git history \
+pub const BEYOND: &str = "This does not reach copies elsewhere: backups, files made by hippo-mem export, the git history \
                           of a memories file shared with a team, and your agent's own transcripts and notes.";
 
 /// Why a memory is listed.
@@ -147,7 +147,7 @@ pub fn candidates(e: &mut Engine, ns: &str, names: &[String]) -> Result<Vec<Foun
         .collect())
 }
 
-/// `hippo forget --about`: the list, and with `input`, a person's terminal,
+/// `hippo-mem forget --about`: the list, and with `input`, a person's terminal,
 /// the question which of them go. Without it nothing can be deleted.
 /// True when something was.
 pub fn ask(
@@ -199,7 +199,7 @@ pub fn ask(
          \"a person, product or code from above\")."
     )?;
     let Some(input) = input else {
-        writeln!(out, "To delete some of these: hippo forget <number>...")?;
+        writeln!(out, "To delete some of these: hippo-mem forget <number>...")?;
         return Ok(false);
     };
     let ids = loop {

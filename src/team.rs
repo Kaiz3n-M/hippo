@@ -1,4 +1,4 @@
-//! Team memory through git (`hippo team`).
+//! Team memory through git (`hippo-mem team`).
 //!
 //! Project memories a person chooses to share are written to
 //! `.hippo/memories.jsonl` in the repository, which the team commits like any
@@ -29,8 +29,8 @@
 //! are marked as superseded by it.
 //!
 //! Personal (`global`) memories are never written. Nothing is shared unless
-//! asked: by id (`hippo team share`), at save time (`remember --share`,
-//! `shared: true`), or for every project memory with `hippo team init --all`.
+//! asked: by id (`hippo-mem team share`), at save time (`remember --share`,
+//! `shared: true`), or for every project memory with `hippo-mem team init --all`.
 //! Replacing or forgetting a shared memory is written back, as is a memory
 //! saved later that replaces a shared one. Text that looks like a credential
 //! is never written (`secret_reason`).
@@ -47,7 +47,7 @@ use std::path::{Path, PathBuf};
 pub const DIR: &str = ".hippo";
 pub const FILE: &str = "memories.jsonl";
 const ATTRIBUTES: &str =
-    "# Keep both sides' lines when branches add memories; `hippo team sync` puts them back in order.
+    "# Keep both sides' lines when branches add memories; `hippo-mem team sync` puts them back in order.
 memories.jsonl merge=union
 ";
 
@@ -663,7 +663,7 @@ pub fn paused(engine: &Engine, names: &[String], root: &Path) -> Result<Option<S
             return Ok(Some(format!(
                 "sharing every project memory with the team is paused for {n:?}: hippo up to 0.15.0 could go on \
                  with it in another repository of the same folder name. Look through {DIR}/{FILE} for memories of \
-                 another project before pushing it. To share everything from this repository again: hippo team \
+                 another project before pushing it. To share everything from this repository again: hippo-mem team \
                  init --all"
             )));
         }
@@ -750,7 +750,7 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     }
     let path = file_in(root);
     let before = std::fs::read_to_string(&path)
-        .with_context(|| format!("no team file at {} (run `hippo team init`)", path.display()))?;
+        .with_context(|| format!("no team file at {} (run `hippo-mem team init`)", path.display()))?;
     let share_all = enter(engine, ns, root)?;
     let (mut entries, skipped) = parse(&before);
     let mut report = Report { skipped_lines: skipped, ..Default::default() };

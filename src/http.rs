@@ -46,7 +46,7 @@ pub async fn serve(hippo: Hippo, addr: SocketAddr, token: Option<String>) -> Res
         }));
     }
     let listener = tokio::net::TcpListener::bind(addr).await?;
-    eprintln!("hippo: MCP over HTTP at http://{}/mcp", listener.local_addr()?);
+    eprintln!("hippo-mem: MCP over HTTP at http://{}/mcp", listener.local_addr()?);
     axum::serve(listener, router)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;

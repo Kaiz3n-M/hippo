@@ -40,7 +40,7 @@ fn calmly<T: Default>(f: impl FnOnce() -> T) -> T {
 
 /// `memory_version`: what a memory states and where it was pinned; `n` counts
 /// the versions in one memory. A memory that is replaced loses its rows, but
-/// not one that `hippo tidy` merged away (`tidy::TAG`): it can come back.
+/// not one that `hippo-mem tidy` merged away (`tidy::TAG`): it can come back.
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS memory_version (
     id    INTEGER NOT NULL,
@@ -638,7 +638,7 @@ fn keep(conn: &Connection, id: i64, places: &[Place]) -> anyhow::Result<bool> {
     Ok(!places.is_empty())
 }
 
-/// What is stored beside memory `id`, also for `hippo scan`.
+/// What is stored beside memory `id`, also for `hippo-mem scan`.
 pub fn stored(conn: &Connection, id: i64) -> Vec<String> {
     let all = || -> rusqlite::Result<Vec<String>> {
         let mut s = conn.prepare_cached("SELECT place FROM memory_version WHERE id = ?1 ORDER BY n")?;
@@ -675,7 +675,7 @@ struct Limits {
 /// For memories about to be shown to an agent.
 const QUICK: Limits =
     Limits { files: 100, call: Duration::from_millis(250), git: Duration::from_millis(300) };
-/// For `hippo tidy`, `doctor` and `ui`.
+/// For `hippo-mem tidy`, `doctor` and `ui`.
 const FULL: Limits = Limits { files: 5000, call: Duration::from_secs(2), git: Duration::from_secs(3) };
 
 /// A memory to check: its id, its commit and its project's folder.

@@ -505,7 +505,7 @@ fn a_note_that_was_put_right_stays_right() {
     h.add(&[says(DAY, "The staging Postgres listens on port 5432.")]);
     let id = e.remember("shop", wrong, None, &[], None).unwrap().id;
     h.add(&remembers(wrong, id));
-    // In `hippo ui`, after it was said.
+    // In `hippo-mem ui`, after it was said.
     e.source = source::UI;
     let right = "The staging Postgres listens on port 5433.";
     let new = e.remember("shop", right, None, &[], Some(id)).unwrap().id;

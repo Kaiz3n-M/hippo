@@ -1,10 +1,10 @@
 //! The user's agent goes through every note and says which are rules and which
 //! two cannot both hold: it reads them better than a table of weights does
-//! (eval/rules, round 6). hippo calls no model for it. `hippo rules --review`
+//! (eval/rules, round 6). hippo calls no model for it. `hippo-mem rules --review`
 //! shows the notes page by page, `--suggest` takes the answer, and `--outdated`
 //! the pairs among them that cannot both hold.
 //!
-//! The agent only suggests. What it names is offered first in `hippo rules`,
+//! The agent only suggests. What it names is offered first in `hippo-mem rules`,
 //! and the user confirms there. An answer that cannot come from having read
 //! the pages changes nothing. Only notes that are new since are shown the next
 //! time, with the rules known by then to compare them with.
@@ -61,9 +61,9 @@ All pages have been shown, but nothing is saved yet, and the user asked for this
 every line of all pages once more, yourself and not with a script. Then run this, with the numbers of the rules in place of NUMBERS (without #; \
 ranges such as A-B are fine). Of two that contradict each other name both: the next step sorts that out.
 
-    hippo rules --suggest NUMBERS
+    hippo-mem rules --suggest NUMBERS
 
-It saves a suggestion that the user sees in `hippo rules`; no note is changed and nothing is confirmed. Its reply has the second and last step.
+It saves a suggestion that the user sees in `hippo-mem rules`; no note is changed and nothing is confirmed. Its reply has the second and last step.
 ";
 
 /// What an agent said of a note: whether it is a rule, and the newer one that
@@ -111,11 +111,11 @@ pub fn status(engine: &mut Engine, ns: &str) -> Result<String> {
         (0, _) | (_, 0) => String::new(),
         (n, m) if n == m => "No agent has gone through these notes yet, so rules may be missing in the lists below, and notes \
                              that contradict each other may stand there unmarked. Better first: ask your agent \"go through my \
-                             rules with hippo\" (it runs `hippo rules --review`).\n"
+                             rules with hippo\" (it runs `hippo-mem rules --review`).\n"
             .into(),
         (_, m) => format!(
             "New since your agent's review and not reviewed yet: {m} of the notes. Ask it again to \"go through my rules with \
-             hippo\" (it runs `hippo rules --review`).\n"
+             hippo\" (it runs `hippo-mem rules --review`).\n"
         ),
     })
 }
@@ -160,14 +160,16 @@ fn lay_out(engine: &mut Engine, ns: &str, again: bool) -> Result<usize> {
     Ok(page)
 }
 
-/// One page of `hippo rules --review`; the first starts a review.
+/// One page of `hippo-mem rules --review`; the first starts a review.
 pub fn page(engine: &mut Engine, ns: &str, page: usize, again: bool) -> Result<String> {
     if engine.paused {
-        bail!("the user paused saving, and a review is saved; only they turn it on again, with hippo resume");
+        bail!(
+            "the user paused saving, and a review is saved; only they turn it on again, with hippo-mem resume"
+        );
     }
     if page <= 1 && lay_out(engine, ns, again)? == 0 {
-        return Ok("Every note has been reviewed. The user confirms rules with `hippo rules` in a terminal of their own. To go \
-                   through all of them again: hippo rules --review --all\n"
+        return Ok("Every note has been reviewed. The user confirms rules with `hippo-mem rules` in a terminal of their own. To go \
+                   through all of them again: hippo-mem rules --review --all\n"
             .into());
     }
     let page = page.max(1);
@@ -175,7 +177,7 @@ pub fn page(engine: &mut Engine, ns: &str, page: usize, again: bool) -> Result<S
     let n = laid.iter().map(|l| l.page).max().unwrap_or(0);
     if page > n {
         return Ok(if n == 0 {
-            "No review has been started: hippo rules --review\n".into()
+            "No review has been started: hippo-mem rules --review\n".into()
         } else {
             format!("There are only {n} pages.\n{}", go_on(&laid))
         });
@@ -214,7 +216,7 @@ pub fn page(engine: &mut Engine, ns: &str, page: usize, again: bool) -> Result<S
 /// What to do after the pages read so far.
 fn go_on(laid: &[Laid]) -> String {
     match laid.iter().filter(|l| !l.shown).map(|l| l.page).min() {
-        Some(p) => format!("Next page: hippo rules --review {p}\n"),
+        Some(p) => format!("Next page: hippo-mem rules --review {p}\n"),
         None => ANSWER.into(),
     }
 }
@@ -287,7 +289,7 @@ mind, and only the newer holds. That is also so where the newer one speaks only 
 Most pairs are only on like subjects and hold both, each in its own case: leave those out. In doubt name the pair: the user is asked which of the \
 two holds, and can say both.
 ";
-const TELL: &str = "Nothing is confirmed. Now tell the user to run `hippo rules` in a terminal of their own and confirm there what is right.\n";
+const TELL: &str = "Nothing is confirmed. Now tell the user to run `hippo-mem rules` in a terminal of their own and confirm there what is right.\n";
 
 /// The answer to the last step: with it the review is saved.
 fn finish(engine: &mut Engine, ns: &str, laid: &[Laid], pairs: &[String]) -> Result<String> {
@@ -359,21 +361,23 @@ fn save(
 /// Take the agent's answer. All of it or, with the reason, nothing.
 pub fn suggest(engine: &mut Engine, ns: &str, ids: &[String], pairs: &[String]) -> Result<String> {
     if engine.paused {
-        bail!("the user paused saving; only they turn it on again, with hippo resume");
+        bail!("the user paused saving; only they turn it on again, with hippo-mem resume");
     }
     let laid = laid(engine.conn(), ns)?;
     if laid.is_empty() {
-        bail!("nothing was changed: no review is under way. Start with: hippo rules --review");
+        bail!("nothing was changed: no review is under way. Start with: hippo-mem rules --review");
     }
     if let Some(p) = laid.iter().filter(|l| !l.shown).map(|l| l.page).min() {
         let n = laid.iter().map(|l| l.page).max().unwrap_or(0);
         bail!(
-            "nothing was changed: not all of the {n} pages have been read. Next page: hippo rules --review {p}"
+            "nothing was changed: not all of the {n} pages have been read. Next page: hippo-mem rules --review {p}"
         );
     }
     if ids.is_empty() && !pairs.is_empty() {
         if laid.iter().any(|l| l.named.is_none()) {
-            bail!("nothing was changed: which notes are rules comes first. hippo rules --suggest NUMBERS");
+            bail!(
+                "nothing was changed: which notes are rules comes first. hippo-mem rules --suggest NUMBERS"
+            );
         }
         return finish(engine, ns, &laid, pairs);
     }
@@ -409,7 +413,7 @@ pub fn suggest(engine: &mut Engine, ns: &str, ids: &[String], pairs: &[String]) 
     if sure.len() >= FEW && 2 * hit < sure.len() {
         bail!(
             "nothing was changed: of the {} notes that most read like rules only {hit} are named, so this cannot come from \
-             going through every line. Read them again (hippo rules --review) and name all that are rules.",
+             going through every line. Read them again (hippo-mem rules --review) and name all that are rules.",
             sure.len()
         );
     }
@@ -439,7 +443,7 @@ pub fn suggest(engine: &mut Engine, ns: &str, ids: &[String], pairs: &[String]) 
     }
     Ok(format!(
         "{LAST}\n{pairs}\nNow save it, with the pairs that cannot both hold (as they stand above, and any other you know of), or with none:\n\n    \
-         hippo rules --outdated OLDER:NEWER OLDER:NEWER\n    hippo rules --outdated none\n"
+         hippo-mem rules --outdated OLDER:NEWER OLDER:NEWER\n    hippo-mem rules --outdated none\n"
     ))
 }
 

@@ -1,11 +1,11 @@
 [package]
-name = "hippo"
-version = "0.25.1"
+name = "hippo-mem"
+version = "0.26.0"
 edition = "2024"
 description = "Local long-term memory for AI agents over MCP. CPU only, no LLM calls, one binary."
 license = "MIT"
 readme = "README.md"
-repository = "https://github.com/Kaiz3n-M/hippo"
+repository = "https://github.com/Kaiz3n-M/hippo-mem"
 keywords = ["mcp", "memory", "agents", "embeddings", "llm"]
 categories = ["command-line-utilities", "text-processing"]
 

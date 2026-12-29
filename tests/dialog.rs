@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn hippo(home: &Path, args: &[&str], stdin: &str) -> String {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"))
+    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
         .args(args)
         .env("HIPPO_HOME", home)
         .env("HIPPO_NO_MODEL", "1")
@@ -51,10 +51,10 @@ fn a_dialogs_answer_is_offered_for_keeping_unless_saving_is_paused() {
     assert!(v.get("decision").is_none());
     assert_eq!(answered(&home, "a", "Biome, for now"), "");
     // The user's switch holds for the session it was typed in.
-    prompt(&home, "a", "hippo pause");
+    prompt(&home, "a", "hippo-mem pause");
     assert_eq!(answered(&home, "a", "Biome"), "");
     assert_ne!(answered(&home, "b", "Biome"), "");
-    prompt(&home, "a", "hippo resume");
+    prompt(&home, "a", "hippo-mem resume");
     assert_ne!(answered(&home, "a", "Biome"), "");
     // And in a shell for the project.
     hippo(&home, &["pause"], "");
@@ -90,7 +90,7 @@ fn the_look_back_and_the_dialog_do_not_ask_for_the_same() {
     assert_eq!(stop(&home, "a"), "");
     prompt(&home, "a", work);
     let once = stop(&home, "a");
-    assert!(once.contains("not saved yet") && once.matches("hippo:").count() == 1, "{once}");
+    assert!(once.contains("not saved yet") && once.matches("hippo-mem:").count() == 1, "{once}");
     assert!(!once.contains("just decided"), "{once}");
     assert_eq!(stop(&home, "a"), "", "asked once");
     // "Don't save this" typed into a dialog holds as in a prompt.

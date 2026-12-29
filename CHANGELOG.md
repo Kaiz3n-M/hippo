@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.26.0
+
+### Changed
+
+- **hippo is now called hippo-mem**, and so is its command: another tool,
+  hippo-memory, also installs a `hippo`. **Update, then run `hippo-mem setup`
+  once for each agent you use** ([how](README.md#updating-from-hippo)). Setup
+  replaces the old hooks and MCP server entry with the new ones. Until then the
+  installer leaves a link called `hippo`, so hooks set up before go on working.
+- The MCP server is registered as `hippo-mem`, no longer `hippo` or `hippo-mcp`.
+  Permission rules for `mcp__hippo__…` need the new name.
+- Release files are called `hippo-mem-…`.
+
+**What stays:** memories in `~/.hippo`, the team file `.hippo/memories.jsonl`,
+all `HIPPO_…` variables, and `hippo pause` and `hippo resume` typed in a chat.
+
 ## 0.25.1
 
 ### Fixed
@@ -610,7 +626,7 @@ the first point.
   lose some marks ([results](eval/marks/README.md)).
 - **Safe beside another tool called `hippo`** (the npm package hippo-memory
   installs the same command; see
-  [docs/agents.md](docs/agents.md#beside-another-tool-called-hippo)).
+  [docs/agents.md](docs/agents.md#beside-hippo-memory)).
   - Its hooks, when they reach this binary, no longer block your prompt: they
     got exit code 2, which agents read as "block". A command line hippo does not know
     now exits with 1 and one line on stderr saying whose `hippo` this is. At a

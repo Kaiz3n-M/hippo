@@ -168,7 +168,8 @@ fn ours(call: &serde_json::Value) -> Option<bool> {
         return Some(name.ends_with("forget"));
     }
     let cmd = call["input"]["command"].as_str()?;
-    let verb = re(&R, r"\bhippo(?:\.exe)?\s(?:[^|;&\n]*\s)?(recall|list|remember|forget)\b").captures(cmd)?;
+    let verb = re(&R, r"\bhippo(?:-mem)?(?:\.exe)?\s(?:[^|;&\n]*\s)?(recall|list|remember|forget)\b")
+        .captures(cmd)?;
     Some(&verb[1] == "forget")
 }
 

@@ -3,39 +3,39 @@
 [Back to the README](../README.md)
 
 The same binary is the MCP server, the hook runner and a CLI. Run
-`hippo <command> --help` for every option.
+`hippo-mem <command> --help` for every option.
 
 | command | what it does |
 |---|---|
-| `hippo serve` | run the MCP server on stdio (what agents start), or over HTTP with `--http` |
-| `hippo remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
-| `hippo recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
-| `hippo list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
-| `hippo forget <id>...` | delete memories |
-| `hippo forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
-| `hippo rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
-| `hippo pause`, `hippo resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
-| `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
-| `hippo stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
-| `hippo consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
-| `hippo capture on\|off\|status\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now |
-| `hippo project` | which project this folder is, what else has its name, and memories saved before hippo told them apart. `hippo project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's |
-| `hippo doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
-| `hippo last [rule or "#12"]` | what the latest session here was shown, when and by which path; for `"#12"`, whether it was shown or why not; for a rule in your words, the five closest memories, each with that answer. "Shown" means handed to the agent, not that it heeded it. Keeps ids, times and reasons only, for 7 days or 2,000 events |
-| `hippo scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
-| `hippo ui` | see, ask, edit and delete memories in a local web page |
-| `hippo import` | save the notes you already have: agents' instruction files, Claude Code's memory, other memory servers; see [Import](#import-the-notes-you-already-have) |
-| `hippo export` | JSON Lines backup; `hippo import` restores it |
-| `hippo team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
-| `hippo setup <agent>` | connect an agent (see [agents.md](agents.md)) |
-| `hippo hook <event>` | run as an agent hook (installed by `setup`) |
-| `hippo bench` | evaluate retrieval on a labelled dataset (see [benchmarks.md](benchmarks.md)) |
+| `hippo-mem serve` | run the MCP server on stdio (what agents start), or over HTTP with `--http` |
+| `hippo-mem remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
+| `hippo-mem recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
+| `hippo-mem list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
+| `hippo-mem forget <id>...` | delete memories |
+| `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
+| `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
+| `hippo-mem pause`, `hippo-mem resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
+| `hippo-mem tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
+| `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
+| `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
+| `hippo-mem capture on\|off\|status\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now |
+| `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's |
+| `hippo-mem doctor` | check the database, models, project detection and each agent's setup, and count stored secrets |
+| `hippo-mem last [rule or "#12"]` | what the latest session here was shown, when and by which path; for `"#12"`, whether it was shown or why not; for a rule in your words, the five closest memories, each with that answer. "Shown" means handed to the agent, not that it heeded it. Keeps ids, times and reasons only, for 7 days or 2,000 events |
+| `hippo-mem scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
+| `hippo-mem ui` | see, ask, edit and delete memories in a local web page |
+| `hippo-mem import` | save the notes you already have: agents' instruction files, Claude Code's memory, other memory servers; see [Import](#import-the-notes-you-already-have) |
+| `hippo-mem export` | JSON Lines backup; `hippo-mem import` restores it |
+| `hippo-mem team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
+| `hippo-mem setup <agent>` | connect an agent (see [agents.md](agents.md)) |
+| `hippo-mem hook <event>` | run as an agent hook (installed by `setup`) |
+| `hippo-mem bench` | evaluate retrieval on a labelled dataset (see [benchmarks.md](benchmarks.md)) |
 
 ```sh
-hippo remember "The atlas API listens on port 8080"
-hippo recall "which port does atlas use" --scores
-hippo recall "which port does atlas use" --explain
-hippo -n global list
+hippo-mem remember "The atlas API listens on port 8080"
+hippo-mem recall "which port does atlas use" --scores
+hippo-mem recall "which port does atlas use" --explain
+hippo-mem -n global list
 ```
 
 ## MCP tools
@@ -54,22 +54,22 @@ tests"* steers this session; saved for good, it would steer every later one.
 A memory can expire:
 
 ```sh
-hippo remember --expires 7d "Staging is frozen for the 3.2 release"
-hippo remember --expires 2026-12-31 "The billing API is in read-only mode"
+hippo-mem remember --expires 7d "Staging is frozen for the 3.2 release"
+hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
 ```
 
 - **A duration or a date** (`30m`, `12h`, `7d`, `2w`, `2026-12-31`, which means
   to the end of that day where you are): after that the memory is never listed, put in a
   brief or added to a prompt. An agent's `recall` may still show it, apart from
   the rest under "(ended, not so any more:)" with the day it ended, until
-  `hippo tidy --apply` deletes it.
+  `hippo-mem tidy --apply` deletes it.
 - **`session`** (MCP `expires: "session"`, and what the prompt hook uses):
   recalled only in the agent session it was saved in, and for a week at most.
   Hooks know the session id. An MCP server does not, so it uses the session
   that hooks saw in the same project in the last half hour, if there is exactly
   one; otherwise, a session of its own (only that server recalls those). The
-  shell has no session: `hippo remember --expires session` is refused.
-- `hippo list`, `hippo recall`, the UI and replies to the agent show
+  shell has no session: `hippo-mem remember --expires session` is refused.
+- `hippo-mem list`, `hippo-mem recall`, the UI and replies to the agent show
   `(this session only)` or `(until 2026-12-26)`. From the CLI and the UI you see
   every session's memories; agents see only their own session's.
 - Saying again what is stored keeps one copy with the longer expiry: a session
@@ -77,24 +77,24 @@ hippo remember --expires 2026-12-31 "The billing API is in read-only mode"
   permanent one, by key or `replaces`, and tidy never merges one with another
   memory. Expiring memories are not shared with the team and not exported if
   session-scoped (dated ones are exported with `expires_at`).
-- `hippo tidy` lists expired memories; `hippo tidy --apply` deletes them (this
+- `hippo-mem tidy` lists expired memories; `hippo-mem tidy --apply` deletes them (this
   `--undo` cannot bring back).
 
 The prompt hook keeps temporary steering this way. See [what the hooks
 do](agents.md#temporary-instructions).
 
 Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
-first time 0.6 opens them. Older hippo binaries keep working on them but recall
+first time 0.6 opens them. Older hippo-mem binaries keep working on them but recall
 expiring memories as if they were permanent.
 
 ## Import the notes you already have
 
 ```sh
-hippo import                         # finds your agents' notes and shows what it would save
-hippo import --yes                   # saves it
-hippo import --yes --prune           # also removes what your files no longer say
-hippo import ~/notes --dry-run       # a folder of Markdown files, or one file
-hippo import "$HOME/.claude-mem/claude-mem.db" --dry-run
+hippo-mem import                         # finds your agents' notes and shows what it would save
+hippo-mem import --yes                   # saves it
+hippo-mem import --yes --prune           # also removes what your files no longer say
+hippo-mem import ~/notes --dry-run       # a folder of Markdown files, or one file
+hippo-mem import "$HOME/.claude-mem/claude-mem.db" --dry-run
 ```
 
 Without a path, in a repository, it reads `CLAUDE.md`, `.claude/CLAUDE.md`,
@@ -126,16 +126,16 @@ imported at once, unless you add `--dry-run`.
 - **Again.** Importing twice adds nothing. A note that changed in its Markdown
   file takes the place of what it said before, which stays in the history. One
   that is gone from its file is listed; `--prune` removes it for good, and at a
-  terminal hippo asks. Notes you saved, edited, repeated or confirmed as a rule
-  in hippo stay as they are, and so does everything from a folder that is missing
+  terminal hippo-mem asks. Notes you saved, edited, repeated or confirmed as a rule
+  in hippo-mem stay as they are, and so does everything from a folder that is missing
   or empty. `--dry-run` shows all of this first. What you forgot or replaced
   yourself is not brought back, also when the file now says it in other words:
   the new wording is listed and not saved (`--again` saves everything held back).
-  Of a forgotten note hippo keeps no text, only a hash of it and the path of its
+  Of a forgotten note hippo-mem keeps no text, only a hash of it and the path of its
   file, so in a file with many notes it goes by the place between the
   neighbouring lines. A new line in that place is held back too, and a forgotten
   note whose file was also put in another order can come back. Import again when
-  those files have changed: until you do, hippo goes on giving the old version,
+  those files have changed: until you do, hippo-mem goes on giving the old version,
   and your agent may believe it over its own notes.
 - **Safety.** The sources are opened read-only. Secrets are masked before
   anything is shown or saved, invisible characters are removed, and a line that
@@ -148,8 +148,8 @@ imported at once, unless you add `--dry-run`.
 ## Backup and move
 
 ```sh
-hippo export > memories.jsonl            # every namespace, oldest first
-hippo import memories.jsonl              # on another machine; restatements are skipped
+hippo-mem export > memories.jsonl            # every namespace, oldest first
+hippo-mem import memories.jsonl              # on another machine; restatements are skipped
 ```
 
 ## Sharing with a team
@@ -159,31 +159,31 @@ through a file the team commits: `.hippo/memories.jsonl`. There is no server
 and no account; git carries the file.
 
 ```sh
-hippo team init               # opt in for this repository
-hippo team init --all         # share every memory of this project (lists them; confirm with --yes)
-hippo remember --share "Staging DB listens on port 5433"
-hippo team share 42 43        # share memories you already have
-hippo team unshare 42         # remove it from the file; your copy stays, as yours only
-hippo team sync               # write and read now (hooks and the MCP server do it on their own)
-hippo team status             # what this repository shares
+hippo-mem team init               # opt in for this repository
+hippo-mem team init --all         # share every memory of this project (lists them; confirm with --yes)
+hippo-mem remember --share "Staging DB listens on port 5433"
+hippo-mem team share 42 43        # share memories you already have
+hippo-mem team unshare 42         # remove it from the file; your copy stays, as yours only
+hippo-mem team sync               # write and read now (hooks and the MCP server do it on their own)
+hippo-mem team status             # what this repository shares
 git add .hippo/memories.jsonl .hippo/.gitattributes && git commit -m "Share project memory"
 ```
 
-**What is shared.** Only memories you mark: `--share`, `hippo team share`, a
-Share button in `hippo ui`, or `remember(…, shared: true)` from an agent. With
+**What is shared.** Only memories you mark: `--share`, `hippo-mem team share`, a
+Share button in `hippo-mem ui`, or `remember(…, shared: true)` from an agent. With
 `init --all`, every memory of the project is, including later ones; `init
 --all` lists what it would write and writes nothing until you add `--yes`.
 It holds for the repository you run it in, its worktrees, and its folder after
 a move, not for another repository of the same name.
 Replacing a shared memory (a new value under its key, `replaces`, an edit in
-`hippo ui`) shares the new version, and forgetting one removes it for
+`hippo-mem ui`) shares the new version, and forgetting one removes it for
 everyone. Never written: personal (`global`) memories, memories of other
 projects, and text that looks like a credential (cloud and API keys, tokens,
 private keys, `password=…`, URLs with a password, long random strings). These
 are refused even when asked for.
 
 **How teammates get them.** When a hook runs, or the MCP server answers, in a
-repository with a team file, hippo checks whether the file changed since it
+repository with a team file, hippo-mem checks whether the file changed since it
 last looked (a hash of a small file) and if so reads it into the project's
 namespace. Nobody needs to run anything after `git pull`. Each memory keeps
 its original date. A teammate's memory under a key you also have replaces
@@ -203,9 +203,9 @@ memory's time, so new memories are added at the end:
   namespace names, and whitespace is normalised, so every clone writes the
   same bytes for the same memories.
 - A playbook's line has its text twice: `text` on one line, as every memory,
-  and `form` with its line breaks. A teammate's hippo 0.11 reads the first and
+  and `form` with its line breaks. A teammate's hippo-mem 0.11 reads the first and
   leaves the second in place. Should the two differ (an edit by hand), `text`
-  counts. If someone replaces a shared playbook with hippo 0.11, the new line
+  counts. If someone replaces a shared playbook with hippo-mem 0.11, the new line
   has no `form`: its steps are found again by their numbers, but the line
   breaks within a step are gone.
 - A line never changes except to end, or to get [cues](how-it-works.md#cues)
@@ -213,27 +213,27 @@ memory's time, so new memories are added at the end:
   `superseded_by`, a forgotten one becomes `{"id":…,"deleted":true}` (its text
   leaves the file, though not git history). If a merge keeps two versions of
   a line, the more final one wins.
-- `hippo team init` also writes `.hippo/.gitattributes` with
+- `hippo-mem team init` also writes `.hippo/.gitattributes` with
   `memories.jsonl merge=union`, so git keeps both sides when two people add
   memories at once. If a host that ignores merge drivers leaves conflict
-  markers in the file anyway, hippo reads both sides and the next sync
+  markers in the file anyway, hippo-mem reads both sides and the next sync
   writes it back in order: commit that.
 - Two people setting the same key at once: the later memory wins on every
   clone (on a tie, the larger id). The same sentence shared twice keeps the
   first.
-- Edit memories with hippo, not in the file: a line's id is tied to its text.
+- Edit memories with hippo-mem, not in the file: a line's id is tied to its text.
 
 ## Sharing one server over HTTP
 
-By default each agent starts its own `hippo serve` over stdio. To let several
+By default each agent starts its own `hippo-mem serve` over stdio. To let several
 agents, or another machine, share one process:
 
 ```sh
-hippo serve --http 127.0.0.1:7878                         # local only
-HIPPO_TOKEN=$(openssl rand -hex 24) hippo serve --http 0.0.0.0:7878
+hippo-mem serve --http 127.0.0.1:7878                         # local only
+HIPPO_TOKEN=$(openssl rand -hex 24) hippo-mem serve --http 0.0.0.0:7878
 ```
 
-Point clients at `http://host:7878/mcp`. Without `HIPPO_TOKEN`, hippo only
+Point clients at `http://host:7878/mcp`. Without `HIPPO_TOKEN`, hippo-mem only
 accepts loopback connections. On any other address it refuses to start without
 a token, and clients must then send `Authorization: Bearer <token>`. The
 server speaks plain HTTP; put it behind TLS if it leaves your machine.
@@ -241,8 +241,8 @@ server speaks plain HTTP; put it behind TLS if it leaves your machine.
 ## Forgetting a subject
 
 ```sh
-hippo forget --about Thistlewood
-hippo forget --about Thistlewood "Marnie Okafor"   # more names of it
+hippo-mem forget --about Thistlewood
+hippo-mem forget --about Thistlewood "Marnie Okafor"   # more names of it
 ```
 
 This lists the memories of this project, and those about you, that may be about
@@ -253,15 +253,15 @@ and its older versions. You type the numbers that are to go, see them once more
 and confirm with `yes`. Until then nothing is deleted. Without a terminal, in a
 script or when an agent runs it, it only lists.
 
-hippo does not know which of them are about your subject, and there can be more
+hippo-mem does not know which of them are about your subject, and there can be more
 than it finds. Look again with another name you see in the list. Choose
 everything in one go: a memory that only shares a name with a deleted one is
 not found again. When a memory also says something you want to keep, save that
 part as a new memory before you delete it; an edit would keep the old text as
 its history.
 
-Deleting reaches hippo's own files. It does not reach backups, files you made
-with `hippo export`, the git history of a memories file you share with a team,
+Deleting reaches hippo-mem's own files. It does not reach backups, files you made
+with `hippo-mem export`, the git history of a memories file you share with a team,
 or your agent's own transcripts and notes.
 
 ## Your rules
@@ -269,26 +269,26 @@ or your agent's own transcripts and notes.
 An agent treats a stored note as a note: it may be old, or wrong. A rule you
 confirm is handed over as your own instruction. That takes two steps:
 
-1. Tell your agent "go through my rules with hippo". It runs
-   `hippo rules --review`, reads all notes and suggests which are rules and
+1. Tell your agent "go through my rules with hippo-mem". It runs
+   `hippo-mem rules --review`, reads all notes and suggests which are rules and
    which two contradict each other. Nothing is confirmed by this.
-2. Run `hippo rules` in a terminal of your own. Type the numbers of your rules,
+2. Run `hippo-mem rules` in a terminal of your own. Type the numbers of your rules,
    or `all` for the first list. Where two contradict each other it asks which
    one holds.
 
-If Claude Code is set up with hippo, it then offers to keep your rules in files
+If Claude Code is set up with hippo-mem, it then offers to keep your rules in files
 Claude Code reads by itself: `.claude/rules/hippo.local.md` in the project
 (named in the repository's own `.git/info/exclude`, so it is not committed) and
 `rules/hippo.md` in your Claude Code folder for the rules about all your work.
 Nothing is written unless you type `yes`. Otherwise, and in other agents that
-run hippo's session hook, each session starts with them.
+run hippo-mem's session hook, each session starts with them.
 
 - A rule that is replaced, changed or deleted is taken out of the files, and
   what replaced it waits for you to confirm it.
 - Lines you add to the files yourself stay.
-- `hippo rules --remove 12` takes a rule back; the note stays stored.
-- `hippo setup claude-code --remove` removes the files.
-- `hippo rules --hint off` stops the line at session start that says how many
+- `hippo-mem rules --remove 12` takes a rule back; the note stays stored.
+- `hippo-mem setup claude-code --remove` removes the files.
+- `hippo-mem rules --hint off` stops the line at session start that says how many
   notes may be rules.
 
 Rules cost tokens in every session, as they do in `CLAUDE.md`. In our test with
@@ -296,14 +296,14 @@ about 300 notes a project, sessions cost 29% more where a rule applied and 78%
 more in other small tasks than with 0.18.1
 ([eval/rules](../eval/rules/README.md)).
 
-`hippo rules` confirms nothing in an agent's shell. That stops accidents, not an
+`hippo-mem rules` confirms nothing in an agent's shell. That stops accidents, not an
 agent that means to get round it, since it runs as you. Read the list before
 you type `all`: a note that somebody planted can be in it.
 
 ## The memory viewer
 
 ```sh
-hippo ui --open
+hippo-mem ui --open
 ```
 
 This opens a local page. Pick a project on the left, or **About you** for the
@@ -311,7 +311,7 @@ memories every project shares. The page has five views:
 
 - **Map.** A grey dot is a memory. A purple dot is something two or more
   memories share: a tool, a file, a command, a name in the code, or a topic
-  (the first part of their keys). hippo draws no line for memories that only
+  (the first part of their keys). hippo-mem draws no line for memories that only
   sound alike. A dashed line leads to the longer memory a fact was taken
   from. Point at a dot to follow its lines, and click it to open it.
   Drag to move; pinch or turn the mouse wheel to zoom. With the keyboard, use the arrow
@@ -319,23 +319,23 @@ memories every project shares. The page has five views:
   gathered around the biggest thing it shares.
 - **Memories.** The same memories as a list, by date or by topic.
 - **Changes.** What each memory said before, with dates.
-- **Clean up.** What [`hippo tidy`](#tidy) proposes, with a button to merge
+- **Clean up.** What [`hippo-mem tidy`](#tidy) proposes, with a button to merge
   each group. The server accepts a merge only while tidy proposes it.
-- **Forget.** The same as [`hippo forget --about`](#forgetting-a-subject):
+- **Forget.** The same as [`hippo-mem forget --about`](#forgetting-a-subject):
   name something, tick what goes, confirm. Several names go with commas
   between them.
 
 Type a question on the map the way you would ask your agent. The page shows
 the memories `recall` finds for it, five at most and a playbook if one fits,
-and lights them up. Below them are the closest ones hippo left out. When your
-agent would get nothing, the page says why. **Show scores** adds the numbers and the score hippo needs.
+and lights them up. Below them are the closest ones hippo-mem left out. When your
+agent would get nothing, the page says why. **Show scores** adds the numbers and the score hippo-mem needs.
 The prompt hook reads a whole prompt and adds three memories and a playbook at
 most, so it can add fewer than you see here.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/ui-dark.png">
-    <img src="../assets/ui.png" width="820" alt="The hippo page: a question, the memory the agent gets, lit on the map, and the memories that came close">
+    <img src="../assets/ui.png" width="820" alt="The hippo-mem page: a question, the memory the agent gets, lit on the map, and the memories that came close">
   </picture>
 </p>
 
@@ -353,14 +353,14 @@ browser can't read or change your memories.
 
 As memory grows, it repeats itself: a hook saves "We deploy to Fly.io" when
 "The shop deploys to Fly.io from main" is already there, or "User's editor is
-Neovim" arrives while "User's editor is Helix" is still live. `hippo tidy`
+Neovim" arrives while "User's editor is Helix" is still live. `hippo-mem tidy`
 finds these and proposes keeping one of each group:
 
 ```sh
-hippo tidy            # this project and global memory; a dry run
-hippo tidy --apply    # merge them
-hippo tidy --all      # every namespace
-hippo tidy --undo     # bring back everything a tidy merged away
+hippo-mem tidy            # this project and global memory; a dry run
+hippo-mem tidy --apply    # merge them
+hippo-mem tidy --all      # every namespace
+hippo-mem tidy --undo     # bring back everything a tidy merged away
 ```
 
 ```
@@ -377,11 +377,11 @@ changes those; it prints what to run:
 ```
 #12 [shop] Deploy to production by running ./scripts/deploy.sh from main.
     scripts/deploy.sh was renamed to scripts/release.sh
-    update: hippo remember --replaces 12 'Deploy to production by running ./scripts/release.sh from main.'
-    or:     hippo forget 12
+    update: hippo-mem remember --replaces 12 'Deploy to production by running ./scripts/release.sh from main.'
+    or:     hippo-mem forget 12
 ```
 
-`hippo ui` shows the same list under Clean up, with the buttons **Use the
+`hippo-mem ui` shows the same list under Clean up, with the buttons **Use the
 suggestion**, **Still true** (check it against the code as it is now from here
 on) and **Open**, to edit or delete it.
 

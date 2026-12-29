@@ -19,7 +19,7 @@ fn folder(name: &str) -> PathBuf {
 }
 
 fn command(d: &Path, db: &str, args: &[&str]) -> Command {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
     c.args(args)
         .current_dir(d.join("repo"))
         .env("HIPPO_DB", d.join(db))

@@ -1,59 +1,59 @@
-# hippo against other local memory servers
+# hippo-mem against other local memory servers
 
 [Back to the README](../README.md) · [Benchmarks](benchmarks.md)
 
 Published memory benchmarks are mostly self-reported, each with its own
 reader, judge, metric and subset, so they cannot be lined up. This page runs
-seven open-source memory servers and hippo on **the same inputs, through the
+seven open-source memory servers and hippo-mem on **the same inputs, through the
 same harness**: the same memories in, one call per memory through each
 system's own API; the same questions; the same metrics; and on LongMemEval
 the same reader and judge, reading each system's top results. Everything is
 in [`eval/compare/`](../eval/compare/README.md) and can be re-run.
 
-**In short.** On the same inputs, hippo ranks first on long chat history
+**In short.** On the same inputs, hippo-mem ranks first on long chat history
 (LoCoMo: the answer in the top 5 for 74% of questions, against 40–59% for the
 others; 0.8.0 and 0.11.0 rank the same) and, with claude-mem, on end-to-end LongMemEval QA (50 questions, the same
-reader and judge: with 10 results hippo 92%, claude-mem 88%, agentmemory 86%,
-mcp-memory-service 70%; with 20, hippo and claude-mem both 94%). Of the systems that return anything, it is the only one silent
+reader and judge: with 10 results hippo-mem 92%, claude-mem 88%, agentmemory 86%,
+mcp-memory-service 70%; with 20, hippo-mem and claude-mem both 94%). Of the systems that return anything, it is the only one silent
 on nearly all off-topic questions as shipped. **It loses on short developer
 facts to mcp-memory-service**, whose plain hybrid search ranks about as well
-as hippo on both of our sets (better at 5 and 10 on the held-out one, worse
-at 1), and which answers more of those questions, because hippo's threshold
+as hippo-mem on both of our sets (better at 5 and 10 on the held-out one, worse
+at 1), and which answers more of those questions, because hippo-mem's threshold
 also silences some answerable ones. On two blind sets a model answered 61% and
-63% of the questions right after hippo's reply and 98% after
+63% of the questions right after hippo-mem's reply and 98% after
 mcp-memory-service's. `recall` now adds the closest memories, ordered by three sentence
 encoders, and takes other wordings of the question from the agent: 93% against 90% on the newest blind set, and 88%
 against 81% in a larger store
 ([below](#what-a-model-answers-after-the-reply)). By default `recall` is therefore no longer
-silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo's QA accuracy
+silent; the silence measured here is that of the threshold, which the prompt hook uses. Its default reply was the shortest, and with it hippo-mem's QA accuracy
 (62%) only tied mcp-memory-service's default five results; the fuller
 default reply since then scores 86 to 88% on the same questions.
 
-**ai-memory**, the closest to hippo in design (one binary, no LLM by default),
-was added on 21 December 2026. As shipped it ranks below hippo on all four
+**ai-memory**, the closest to hippo-mem in design (one binary, no LLM by default),
+was added on 21 December 2026. As shipped it ranks below hippo-mem on all four
 sets in the top 5, answers as many short facts or more because it never stays silent, and
 captures far more of the work, from many more agents. With its optional local
 reranker it answers the most of our short facts here (90%, a question or two
-ahead of mcp-memory-service) and is level with hippo on LongMemEval turns, but not on LoCoMo (0.589 against
-0.742 at 5). See [feature by feature](#ai-memory-and-hippo-feature-by-feature).
+ahead of mcp-memory-service) and is level with hippo-mem on LongMemEval turns, but not on LoCoMo (0.589 against
+0.742 at 5). See [feature by feature](#ai-memory-and-hippo-mem-feature-by-feature).
 
-**hippo-memory** is another project whose command is also `hippo`; it was
-added on 22 December 2026, against hippo 0.11.3. As shipped it ranks below hippo on short facts
-and LoCoMo, is one or two questions behind on LongMemEval turns, and its
-`recall` never stays silent; but it captures far more, supports more agents
-and has a team server. If you have both installed, read
-[how they get along](#if-both-are-installed) first: with our `hippo` first on
-`PATH`, all of its hooks fail, and up to 0.12.0 that could block your prompts.
+**hippo-memory** is another project, whose command is `hippo`, as ours was up to
+0.25; it was added on 22 December 2026, against version 0.11.3 of ours. As
+shipped it ranks below hippo-mem on short facts and LoCoMo, is one or two
+questions behind on LongMemEval turns, and its `recall` never stays silent; but
+it captures far more, supports more agents and has a team server. The two are
+not affiliated. If you have both installed, read
+[how they get along](#if-both-are-installed).
 
 - [Who was compared](#who-was-compared)
 - [How](#how)
 - [Short developer facts: ranking and staying silent](#short-developer-facts-ranking-and-staying-silent)
 - [Long chat history: LoCoMo and LongMemEval](#long-chat-history-locomo-and-longmemeval)
-- [ai-memory and hippo, feature by feature](#ai-memory-and-hippo-feature-by-feature)
-- [hippo-memory: the other `hippo`](#hippo-memory-the-other-hippo)
+- [ai-memory and hippo-mem, feature by feature](#ai-memory-and-hippo-mem-feature-by-feature)
+- [hippo-memory: the other `hippo-mem`](#hippo-memory-and-hippo-mem)
 - [End-to-end QA on LongMemEval](#end-to-end-qa-on-longmemeval)
 - [Cost of running it](#cost-of-running-it)
-- [Where hippo loses](#where-hippo-loses)
+- [Where hippo-mem loses](#where-hippo-mem-loses)
 - [Caveats](#caveats)
 
 ## Who was compared
@@ -70,7 +70,7 @@ with no API key, as of December 2026 (GitHub stars in brackets):
 | [mcp-memory-service](https://github.com/doobidoo/mcp-memory-service) (2.2k) | PyPI 13.6.0 ([`0d9a941`](https://github.com/doobidoo/mcp-memory-service/commit/0d9a941a9fa05440d4ff25b8fa69b98442f96fff)) | SQLite-vec; BM25 and all-MiniLM-L6-v2 (ONNX), hybrid by default | in process, through the `MemoryService` its MCP tools call (`store_memory`, `retrieve_memory`); one conversation id per store, so turns are not dropped as near-duplicates; ONNX on the CPU provider |
 | [basic-memory](https://github.com/basicmachines-co/basic-memory) (5k) | PyPI 1.1.0 ([`51036fb`](https://github.com/basicmachines-co/basic-memory/commit/51036fbadc850dc1686dcb9c22df76885d153201)) | Markdown notes indexed in SQLite; full text and bge-small-en-v1.5 vectors (FastEmbed), hybrid, similarity floor 0.55 | its MCP server over stdio: `bm_write` one note per memory, `bm_search` in the store's folder |
 | [MCP reference memory server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) | npm 2026.8.31 ([`a40bc27`](https://github.com/modelcontextprotocol/servers/commit/a40bc270fb5ece62673f8a1196f57116d885c5eb)) | a knowledge graph in a JSON-lines file; `search_nodes` is a case-insensitive substring match | its MCP server over stdio: one entity per memory, `search_nodes` with the question |
-| **hippo** | 0.11.0; 0.8.0 for the QA and cost tables; 0.11.3 beside hippo-memory, with the same rankings on all four sets | SQLite; BM25-style keywords and potion-base-8M static embeddings, then a 22M cross-encoder reranks; a threshold says `no memory` | `hippo bench` on the same dataset files, shipped defaults |
+| **hippo-mem** | 0.11.0; 0.8.0 for the QA and cost tables; 0.11.3 beside hippo-memory, with the same rankings on all four sets | SQLite; BM25-style keywords and potion-base-8M static embeddings, then a 22M cross-encoder reranks; a threshold says `no memory` | `hippo-mem bench` on the same dataset files, shipped defaults |
 
 **Not included.** [Mem0](https://github.com/mem0ai/mem0) (71k) calls an LLM
 to extract facts on every write; without one (`infer=False`) it is an
@@ -80,26 +80,26 @@ Supermemory, Mem0 Platform) are out of scope: they are not local.
 
 ## How
 
-**Same memories, one store per namespace.** Each dataset is a hippo bench
+**Same memories, one store per namespace.** Each dataset is a hippo-mem bench
 file. Every namespace becomes one isolated store in each system (a project,
 a folder, a database file or a graph file), holding that namespace's
-memories and those of `global`, which is what hippo searches for a question
+memories and those of `global`, which is what hippo-mem searches for a question
 in that namespace. Memories are added in dataset order, one call each. Exact
 duplicate texts are skipped where a system refuses them; none is evidence.
 
 **Same questions, the system's own top k.** Each question is searched once
-with k = 20 (`run.py`), and the returned ids are scored with hippo bench's
+with k = 20 (`run.py`), and the returned ids are scored with hippo-mem bench's
 own definitions (`score.py`): any@k (some evidence in the top k), all@10
 (all of it), NDCG@10; *answered* (the answer in the top 3, and something
 returned) and *silent* (nothing returned) on off-topic and near-miss
 questions. A system with no threshold is never silent. Where a system
-returns a score, it also gets a threshold chosen exactly as hippo's sweep
+returns a score, it also gets a threshold chosen exactly as hippo-mem's sweep
 chooses its own: on the even-numbered questions, the one that answers the
 most while staying silent on at least 90% of off-topic questions; reported
 on the odd-numbered ones.
 
 **Same reader and judge.** For the end-to-end QA, each system's top results
-are given to the reader in hippo's reply format (`#n text (date)`, one line
+are given to the reader in hippo-mem's reply format (`#n text (date)`, one line
 per memory, with the session's date), so the reader sees the same layout and
 the same dates whatever the system. That is generous to the systems that do
 not return dates; only retrieval differs. Reader Claude Haiku 5.5 and judge
@@ -124,7 +124,7 @@ only, no threshold:
 
 | system | ours any@1 | ours any@5 | ours NDCG@10 | held-out any@1 | held-out any@5 | held-out NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo** | **0.834** | 0.932 | **0.898** | **0.719** | 0.837 | **0.798** |
+| **hippo-mem** | **0.834** | 0.932 | **0.898** | **0.719** | 0.837 | **0.798** |
 | mcp-memory-service | 0.796 | 0.936 | 0.888 | 0.674 | **0.874** | **0.798** |
 | ai-memory | 0.634 | 0.894 | 0.798 | 0.585 | 0.822 | 0.735 |
 | ai-memory, local reranker on | 0.792 | **0.943** | 0.884 | 0.652 | 0.778 | 0.749 |
@@ -145,8 +145,8 @@ the half no threshold was tuned on:
 
 | system | setting | ours: answered | off-topic silent | near-miss silent | held-out: answered | off-topic silent | near-miss silent |
 |---|---|---:|---:|---:|---:|---:|---:|
-| **hippo** | shipped | 83% | 93% | 51% | 65% | 100% | 47% |
-| **hippo** | threshold tuned on the even half | 83% | 93% | 51% | 77% | 100% | 32% |
+| **hippo-mem** | shipped | 83% | 93% | 51% | 65% | 100% | 47% |
+| **hippo-mem** | threshold tuned on the even half | 83% | 93% | 51% | 77% | 100% | 32% |
 | mcp-memory-service | shipped (no threshold) | 89% | 0% | 0% | **86%** | 0% | 0% |
 | mcp-memory-service | threshold on its similarity score, tuned the same way | 80% | **100%** | 19% | 85% | 100% | 16% |
 | ai-memory | shipped (no threshold) | 83% | 0% | 0% | 77% | 0% | 0% |
@@ -164,32 +164,32 @@ the half no threshold was tuned on:
 | claude-mem | shipped (returns no score) | 76% | 0% | 0% | 63% | 0% | 0% |
 | MCP reference server | shipped | 0% | 100% | 100% | 0% | 100% | 100% |
 
-- As shipped, hippo is the only system that is silent on nearly all
+- As shipped, hippo-mem is the only system that is silent on nearly all
   off-topic questions when asked and still answers: five always return
   something, basic-memory's similarity floor silences a third to three quarters of
   them, and the reference server returns nothing at all. Given a threshold
-  tuned exactly as hippo's own, mcp-memory-service is silent on all off-topic questions too, but on
-  under a fifth of near misses (hippo: about half).
+  tuned exactly as hippo-mem's own, mcp-memory-service is silent on all off-topic questions too, but on
+  under a fifth of near misses (hippo-mem: about half).
 - **hippo-memory's prompt hook** is stricter than its `recall`: it adds only
   memories that share words with the prompt, so it is silent on every
-  off-topic question and on more near misses than hippo, and brings the answer
-  for a little over half as many questions. The hippo row is its `recall`;
+  off-topic question and on more near misses than hippo-mem, and brings the answer
+  for a little over half as many questions. The hippo-mem row is its `recall`;
   its hook uses the same threshold on fewer candidates and was not scored
   separately.
-- **ai-memory answers more too.** As shipped it ties hippo on ours (83%)
-  and beats hippo's shipped threshold on the held-out set (77% against
+- **ai-memory answers more too.** As shipped it ties hippo-mem on ours (83%)
+  and beats hippo-mem's shipped threshold on the held-out set (77% against
   65%); with its local reranker it answers the most of all on ours (90%).
   It never stays silent as shipped. Its `min_relevance` setting can make it,
-  once the reranker is on; tuned as hippo's is, it is silent on 87% and 100%
+  once the reranker is on; tuned as hippo-mem's is, it is silent on 87% and 100%
   of off-topic questions but on only about a tenth of near misses.
 - **mcp-memory-service answers more.** As shipped it has no threshold, so it
   never loses an answerable question to silence; with a threshold it still
-  answers 85% of the held-out set against hippo's 65–77%. Most of the gap
+  answers 85% of the held-out set against hippo-mem's 65–77%. Most of the gap
   is in the questions that share no words with the memory: on ours,
-  mcp-memory-service puts the answer in its top 3 for 85% of them, hippo
+  mcp-memory-service puts the answer in its top 3 for 85% of them, hippo-mem
   ranks it in the top 5 for 82% but its threshold then silences 45% of
   them, and the other systems manage 31–38%. On the held-out set's
-  "category" questions (what is in a given kind of thing), hippo answers 38%
+  "category" questions (what is in a given kind of thing), hippo-mem answers 38%
   and mcp-memory-service 65%.
 
 ### What a model answers after the reply
@@ -201,7 +201,7 @@ words), each reply read three times by Claude Haiku 5.5, answers labelled
 blind. mcp-memory-service 13.6.0 ran through its own MCP server with its
 defaults, ten results.
 
-| set, store | | hippo 0.12.0 | mcp-memory-service |
+| set, store | | hippo-mem 0.12.0 | mcp-memory-service |
 |---|---|---:|---:|
 | A, 160 memories | right, of 160 | 97.3 (61%) | **157.3 (98%)** |
 | | wrong, of 160 | 10.7 | **1.7** |
@@ -213,12 +213,12 @@ defaults, ten results.
 | | wrong, of 160 | 15.0 | **3.3** |
 | | tokens per reply | **155** | 616 |
 
-**hippo 0.12.0 is far behind here**: by 37.5 points on set A (95% 30.1 to
+**hippo-mem 0.12.0 is far behind here**: by 37.5 points on set A (95% 30.1 to
 44.9), 34.8 on set B (27.3 to 42.9) and 15.2 in the larger store (7.9 to 22.7).
 On questions asked in the memory's own words the two are about even (98%
-against 97% on B); on reworded ones hippo gets 42% and mcp-memory-service 98%.
+against 97% on B); on reworded ones hippo-mem gets 42% and mcp-memory-service 98%.
 Neither tool made the reader claim more than one or two false things on the
-100 questions nothing stored answers: silence does not make hippo safer here.
+100 questions nothing stored answers: silence does not make hippo-mem safer here.
 
 Repairs were built and tested against rules written beforehand, and none
 ships: one to three close memories on some silent questions
@@ -230,17 +230,17 @@ it was not shown level and gave more wrong answers than the rule allowed.
 
 A second attempt ([`eval/ask2`](../eval/ask2/README.md)) ran on a third blind set
 (320 answerable questions, 200 not; stores of 40 memories, then with 1,000
-unrelated ones more), and it does not ship either. Answered right: hippo 0.12.0
+unrelated ones more), and it does not ship either. Answered right: hippo-mem 0.12.0
 49% and 48%, that attempt 84% and 61%, mcp-memory-service 95% and 75%, with the
 key given to it as a tag. A reader used what it was given equally well from
-each; hippo's search puts the right memory among the first few less often.
+each; hippo-mem's search puts the right memory among the first few less often.
 
 **The third attempt** ([`eval/recall3`](../eval/recall3/README.md)):
 a small sentence encoder orders the closest memories, and `recall` adds them after
 what matches. A fourth blind set (23 December 2026; 320 answerable questions, 200
 not), same method:
 
-| store | | hippo 0.12.0 | hippo with the encoder | mcp-memory-service |
+| store | | hippo-mem 0.12.0 | hippo-mem with the encoder | mcp-memory-service |
 |---|---|---:|---:|---:|
 | 80 memories | right | 50.5% | 89.9% | **92.1%** |
 | | wrong | 10.5% | 1.6% | **1.5%** |
@@ -260,7 +260,7 @@ hook still adds nothing there.
 **A fifth blind set** of the same shape and size (23 December 2026), the same build and method,
 without 0.12.0:
 
-| store | | hippo with the encoder | mcp-memory-service |
+| store | | hippo-mem with the encoder | mcp-memory-service |
 |---|---|---:|---:|
 | 80 memories | right | 94.0% | **94.8%** |
 | | wrong | 1.7% | **1.2%** |
@@ -280,7 +280,7 @@ rule allowed, so that did not ship ([`eval/encoders3`](../eval/encoders3/BLIND.m
 agent to check what a memory is about. A sixth blind set (23 December 2026; 320 answerable questions and 450
 not, the rule written before it existed, [`eval/whose`](../eval/whose/BLIND.md)):
 
-| store | | hippo with one encoder | hippo 0.14.0 | mcp-memory-service |
+| store | | hippo-mem with one encoder | hippo-mem 0.14.0 | mcp-memory-service |
 |---|---|---:|---:|---:|
 | 80 memories | right | 96.5% | **98.4%** | 94.2% |
 | | wrong | 0.2% | **0.0%** | 1.5% |
@@ -293,13 +293,13 @@ not, the rule written before it existed, [`eval/whose`](../eval/whose/BLIND.md))
 
 Ahead of mcp-memory-service in both stores, by 4.3 points (95% range 2.0 to 6.8) and 8.9 (4.8 to
 12.9). On the set before, the same encoders were level with it, so how large the lead is depends on the questions.
-The questions and memories are our own, written by a model that saw neither hippo's code nor its
+The questions and memories are our own, written by a model that saw neither hippo-mem's code nor its
 results; the reader is Claude Haiku 5.5.
 
-**ai-memory on the same questions** (3.7.8, added after hippo's result was known; rules fixed before it saw one,
-[`eval/rivals`](../eval/rivals/README.md); one reading a reply, so hippo's figures differ a little from those above):
+**ai-memory on the same questions** (3.7.8, added after hippo-mem's result was known; rules fixed before it saw one,
+[`eval/rivals`](../eval/rivals/README.md); one reading a reply, so hippo-mem's figures differ a little from those above):
 
-| store | | hippo 0.14.0 | ai-memory, local reranker on | ai-memory as shipped |
+| store | | hippo-mem 0.14.0 | ai-memory, local reranker on | ai-memory as shipped |
 |---|---|---:|---:|---:|
 | 80 memories | right | **98.1%** | 93.8% | 95.6% |
 | | wrong | **0.3%** | 0.6% | 0.6% |
@@ -308,17 +308,17 @@ results; the reader is Claude Haiku 5.5.
 | | wrong | **0.9%** | 2.8% | 2.2% |
 | | tokens per search reply | **304** | 1,822 | 1,807 |
 
-hippo is ahead of ai-memory with its reranker in both stores, by 4.4 points (95% range 1.9 to 6.9) and 12.5 (8.1 to 16.9). As
-shipped, ai-memory is level with hippo in the small store (2.5 behind, p = 0.058) and 13.1 behind in the large one. ai-memory got
-every long page shown whole, which its search does not do. It searches faster (11 to 14 ms as shipped, hippo about 80), and
-short facts saved one by one are hippo's ground: ai-memory is made to capture whole sessions.
+hippo-mem is ahead of ai-memory with its reranker in both stores, by 4.4 points (95% range 1.9 to 6.9) and 12.5 (8.1 to 16.9). As
+shipped, ai-memory is level with hippo-mem in the small store (2.5 behind, p = 0.058) and 13.1 behind in the large one. ai-memory got
+every long page shown whole, which its search does not do. It searches faster (11 to 14 ms as shipped, hippo-mem about 80), and
+short facts saved one by one are hippo-mem's ground: ai-memory is made to capture whole sessions.
 
-**hippo 0.15.0** also takes `also`, two to four other wordings of the question that the asking agent writes.
+**hippo-mem 0.15.0** also takes `also`, two to four other wordings of the question that the asking agent writes.
 A seventh blind set (23 December 2026; again 320 answerable questions and 450 not, the rule first,
 [`eval/also`](../eval/also/BLIND.md)). Unlike above, an agent (Claude Haiku 5.5) wrote each tool's whole call from
 the tool's own definition, as agents do:
 
-| store | | hippo 0.14.0 | hippo 0.15.0 | mcp-memory-service |
+| store | | hippo-mem 0.14.0 | hippo-mem 0.15.0 | mcp-memory-service |
 |---|---|---:|---:|---:|
 | 80 memories | right | 93.4% | **95.5%** | 89.7% |
 | | wrong | **0.7%** | 0.9% | 1.8% |
@@ -334,11 +334,11 @@ Ahead of mcp-memory-service in both stores, by 5.8 points (95% range 2.6 to 9.2)
 mcp-memory-service is much faster (21 ms against about 130 to 140), and on the 40 questions about the user it had more right
 (34 against 32, and 28 against 26).
 
-**What is in hippo now** also follows rare names from the first memories to others, and the tool's description says when to
+**What is in hippo-mem now** also follows rare names from the first memories to others, and the tool's description says when to
 ask again. An eighth blind set (24 December 2026; 440 answerable questions, 120 of them needing two to four memories,
 and 450 not; the rule first, [`eval/next16`](../eval/next16/BLIND.md)). Haiku could call each tool again, up to three times:
 
-| store | | hippo 0.15.1 | hippo now | mcp-memory-service |
+| store | | hippo-mem 0.15.1 | hippo-mem now | mcp-memory-service |
 |---|---|---:|---:|---:|
 | 80 memories | right | 91.9% | **92.9%** | 90.1% |
 | | right where several memories are needed | 78.3% | **81.1%** | 74.2% |
@@ -351,7 +351,7 @@ and 450 not; the rule first, [`eval/next16`](../eval/next16/BLIND.md)). Haiku co
 
 Ahead of mcp-memory-service in both stores, by 2.8 points (95% range 0.3 to 5.3) and 6.9 (3.8 to 10.0). Ahead of 0.15.1 where
 several memories are needed in the larger store, by 8.1 (1.6 to 14.7); elsewhere no gain over it is shown. On the 80
-questions about the user hippo and mcp-memory-service are level, and mcp-memory-service is still faster.
+questions about the user hippo-mem and mcp-memory-service are level, and mcp-memory-service is still faster.
 
 ## Long chat history: LoCoMo and LongMemEval
 
@@ -360,7 +360,7 @@ questions):
 
 | system | any@1 | any@5 | any@10 | all@10 | NDCG@10 | silent on the 446 adversarial questions |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo** | **0.518** | **0.742** | **0.784** | **0.652** | **0.613** | 1% |
+| **hippo-mem** | **0.518** | **0.742** | **0.784** | **0.652** | **0.613** | 1% |
 | agentmemory | 0.322 | 0.587 | 0.678 | 0.548 | 0.459 | 0% |
 | claude-mem | 0.293 | 0.556 | 0.642 | 0.516 | 0.428 | 0% |
 | hippo-memory | 0.310 | 0.562 | 0.660 | 0.539 | 0.442 | 0% |
@@ -371,11 +371,11 @@ questions):
 | MCP reference server | 0 | 0 | 0 | 0 | 0 | 100% |
 
 basic-memory writes about 2–4 s per note here, so it ran on the first two
-chats only (231 answerable questions). On those: hippo 0.740 any@5, basic-memory
+chats only (231 answerable questions). On those: hippo-mem 0.740 any@5, basic-memory
 0.606, agentmemory 0.580, claude-mem 0.537, mcp-memory-service 0.381.
 
 LoCoMo's adversarial questions ask about things that happened to the other
-speaker, in the same chat; no system here, hippo included, stays silent on
+speaker, in the same chat; no system here, hippo-mem included, stays silent on
 them.
 
 **LongMemEval_S**, every turn indexed, on the 50 questions of the QA run
@@ -383,7 +383,7 @@ below (47 with evidence; about 500 turns per question):
 
 | system | any@1 | any@5 | any@10 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|
-| **hippo** | **0.596** | 0.851 | **0.936** | 0.809 | 0.726 |
+| **hippo-mem** | **0.596** | 0.851 | **0.936** | 0.809 | 0.726 |
 | ai-memory, local reranker on | **0.596** | **0.894** | 0.915 | **0.830** | **0.733** |
 | agentmemory | 0.468 | 0.809 | 0.872 | 0.745 | 0.599 |
 | claude-mem | 0.468 | 0.830 | 0.872 | 0.745 | 0.632 |
@@ -393,18 +393,18 @@ below (47 with evidence; about 500 turns per question):
 
 The comparison runs on these 50 questions because the other systems write a
 memory in 0.1–2 s, and LongMemEval_S has 25,000 turns for 50 questions. On
-47 questions one question is 0.02, so hippo and ai-memory with its reranker
+47 questions one question is 0.02, so hippo-mem and ai-memory with its reranker
 are level here. For
-hippo on all 500 questions, see [benchmarks](benchmarks.md#longmemeval).
+hippo-mem on all 500 questions, see [benchmarks](benchmarks.md#longmemeval).
 
-## ai-memory and hippo, feature by feature
+## ai-memory and hippo-mem, feature by feature
 
-ai-memory 3.7.8 (`05b14e8`) against hippo 0.11.0. *Code* means read in the
+ai-memory 3.7.8 (`05b14e8`) against hippo-mem 0.11.0. *Code* means read in the
 source at that commit, *docs* means stated in its documentation and not
 checked, *run* means seen while running it here. None of its hooks was run
 against a live agent.
 
-| | ai-memory | hippo |
+| | ai-memory | hippo-mem |
 |---|---|---|
 | What it captures | prompts, tool calls and session boundaries through hooks, with no LLM; a page per session (docs, hooks in code). The assistant's replies only if you opt in twice (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript |
 | What it stores | Markdown pages, versioned in git, with a SQLite index (run) that can be rebuilt from them (docs) | short facts in one SQLite file |
@@ -422,41 +422,43 @@ against a live agent.
 | Runs as | a background server, or over stdio | a process per agent session; no daemon |
 | Licence | MIT | MIT |
 
-### Where ai-memory is better than hippo
+### Where ai-memory is better than hippo-mem
 
 - **It answers more short facts.** 77% of the held-out set as shipped against
-  hippo's 65%, and with its reranker 90% of ours against 83%. The cost is
+  hippo-mem's 65%, and with its reranker 90% of ours against 83%. The cost is
   that it answers every off-topic question too.
 - **At 10 results it finds slightly more short facts**: any@10 is 0.962
   against 0.951 on ours and 0.896 against 0.881 on the held-out set, as shipped.
 - **With its reranker it is slightly ahead at 5 on ours and on LongMemEval
   turns** (0.943 against 0.932, and 0.894 against 0.851, which is two
-  questions). At 1 hippo is ahead on ours (0.834 against 0.792) and they tie
+  questions). At 1 hippo-mem is ahead on ours (0.834 against 0.792) and they tie
   on LongMemEval.
 - **Breadth.** It captures the session itself, supports about four times as many
-  agents, and hands unfinished work from one agent to the next. hippo does
+  agents, and hands unfinished work from one agent to the next. hippo-mem does
   none of that.
 - **Files you can read.** Memory is Markdown under git, with history, that you
   can edit in any editor.
 - **Teams.** Accounts, access per project and an audit log, for teams that
   want a server.
 
-hippo is better at staying silent, at ranking long two-person chats, and at
+hippo-mem is better at staying silent, at ranking long two-person chats, and at
 putting a relevant memory in front of the agent on each prompt without a tool
 call. It writes several hundred times faster and uses less disk; as shipped,
 ai-memory queries faster and uses less RAM ([cost](#cost-of-running-it)).
 
-## hippo-memory: the other `hippo`
+## hippo-memory and hippo-mem
 
 [hippo-memory](https://github.com/kitfunso/hippo-memory) is a different project
-by a different author, and it also installs a command called `hippo`. It is the
-older one (March 2026; this hippo, December 2026) and the more used (809 GitHub
-stars and about 15,000 npm downloads in the 30 days to 21 December 2026).
+by a different author, and the two are not affiliated. Up to 0.25 ours was
+called hippo and installed the same command, `hippo`; that clash is why it is
+now hippo-mem. hippo-memory is the older one (March 2026; ours, December 2026)
+and the more used (809 GitHub stars and about 15,000 npm downloads in the 30
+days to 21 December 2026).
 This compares its 3.31.0
 ([`7302069`](https://github.com/kitfunso/hippo-memory/commit/7302069b16e2d3403872400e562c5eb7ad4aca4d),
 the commit its npm release was built from), read and run on 22 December 2026,
-with a build of hippo 0.11.3 and the then unreleased changes after it
-(`b6f24f4`); the rows about hippo were brought up to 0.25.1 on 27 December.
+with a build of our 0.11.3 and the then unreleased changes after it
+(`b6f24f4`); the rows about ours were brought up to 0.25.1 on 27 December.
 The rankings were not run again: since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
 *Run*, *code* and *docs* mean what they do above; none of its hooks was run
@@ -464,48 +466,31 @@ inside a live agent.
 
 ### Which one do I have?
 
-| | this hippo | hippo-memory |
+| | hippo-mem | hippo-memory |
 |---|---|---|
-| `hippo --version` | `hippo 0.25.1` | `3.31.0`, the number alone |
+| Command | `hippo-mem` (`hippo` up to 0.25) | `hippo` |
+| `--version` | `hippo-mem 0.26.0`, or `hippo 0.25.1` and the like | `3.31.0`, the number alone |
 | Installed by | `install.sh` or `cargo`, to `~/.local/bin` or `~/.cargo/bin` | `npm install -g hippo-memory` |
 | Written in | Rust, one binary | TypeScript, needs Node.js 22.16 or later |
-| MCP server | `hippo serve`, named `hippo` (`hippo-mcp` where that name is taken); tools `remember`, `recall`, `forget`, `list` | `hippo mcp`, named `hippo-memory` in its guides and `hippo` where its installer writes it; 13 tools, all `hippo_…` |
-| Hook commands | `/full/path/hippo hook …` | `hippo context …`, `hippo session-end …` and others, with no path |
+| MCP server | `hippo-mem serve`, named `hippo-mem` (`hippo` or `hippo-mcp` up to 0.25); tools `remember`, `recall`, `forget`, `list` | `hippo mcp`, named `hippo-memory` in its guides and `hippo` where its installer writes it; 13 tools, all `hippo_…` |
+| Hook commands | `/full/path/hippo-mem hook …` | `hippo context …`, `hippo session-end …` and others, with no path |
 | Memories | `~/.hippo/memory.db` | `.hippo/hippo.db` in each project, and `~/.hippo/hippo.db` |
 
 ### If both are installed
 
-Both can stay installed. The memories are safe either way: the two never share
-a database file. **Put hippo-memory's folder before ours on `PATH`**: its hooks
-need that, ours do not. Our own commands then need the full path
-(`~/.local/bin/hippo setup …`), because `hippo setup claude-code` would run its
-setup. `hippo doctor` (ours) shows which `hippo` comes first and whose hooks are
-there.
+Both can stay installed, and since 0.26 in any order on `PATH`: the commands
+and the MCP servers have different names, and the two never share a database
+file. If you had ours as `hippo`, run `hippo-mem setup` again for each agent and
+then delete the old `hippo` (`~/.local/bin/hippo`, a link after an update):
+while it comes first on `PATH`, hippo-memory's hooks reach it and do nothing.
+They do not block your prompts. `hippo-mem doctor` says whether that is so.
 
-We ran each installer on top of the other, in both orders, in scratch home
-folders, with hippo-memory 3.31.0 and hippo 0.11.3. What we found led to
-changes in ours in 0.13.0; those were tested with configs
-written like hippo-memory's, not with hippo-memory itself.
-
-| | hippo up to 0.12.0 | since 0.13.0 |
-|---|---|---|
-| hippo-memory's hooks reach our binary, because ours comes first on `PATH` | exit code 2, which Claude Code [documents](https://code.claude.com/docs/en/hooks#exit-code-2-behavior-per-event) as *block the prompt* for `UserPromptSubmit` and *block compaction* for `PreCompact` | exit code 1 and one line that says whose `hippo` this is: the hooks still do nothing, but the prompt goes on |
-| An MCP server called `hippo` that hippo-memory wrote (Copilot CLI, VS Code) | `hippo setup` replaces it, with a backup; `--remove` deletes it | stays; ours goes in beside it as `hippo-mcp`, and setup says so |
-| `~/.copilot/hooks/hippo.json` | both write it, so the last installer wins; our `--remove` deletes it whoever wrote it | ours is `hippo-mcp.json`, so both stay; run `hippo setup copilot` once to move it |
-| Sharing with a team | our README said `git add .hippo`, which also commits hippo-memory's database | it names our two files |
-
-The exit codes are from running the commands; we did not run either version's
-in a live agent session.
+Tested with configs written like hippo-memory's, not with hippo-memory itself.
 
 Still true:
 
-- **hippo-memory's hooks, MCP server and daily job call plain `hippo`**, so they
-  do nothing while ours comes first on `PATH`.
 - **Both sets of hooks run** in Claude Code and Codex, so a prompt can get two
   blocks of memories. Neither installer removes the other's there.
-- **If ours is installed first in Copilot CLI or VS Code**, hippo-memory leaves
-  our MCP server called `hippo` alone and says so, but still adds instructions
-  telling the agent to call `hippo_recall`, which our server does not have.
 - **Folders.** Both use `~/.hippo` and read `HIPPO_HOME`, with different file
   names inside: deleting `~/.hippo` to remove one removes both. In a repository
   both use `.hippo/`: ours for the committed `memories.jsonl`, hippo-memory for
@@ -513,14 +498,10 @@ Still true:
   covers only `server.key`.
 - **Environment variables.** Besides `HIPPO_HOME`, both read
   `HIPPO_LLM_MODEL` and `HIPPO_LLM_TIMEOUT_MS`.
-- **Typing the wrong one.** `hippo remember "…"` works in both and saves to
-  whichever comes first. `hippo serve` is our MCP server and its HTTP server, so
-  a hand-written `"command": "hippo", "args": ["serve"]` entry for ours needs
-  the full path.
 
 ### Feature by feature
 
-| | hippo-memory | hippo |
+| | hippo-memory | hippo-mem |
 |---|---|---|
 | What it captures | at session end, rules, decisions and errors found by word patterns, and every message you type of three words or more (docs, code); failed tool calls as they happen (run); lessons from git commits and other agents' own memory files (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript |
 | What it stores | SQLite, with Markdown copies you can read and commit; editing a copy does not change the store (docs) | short facts in one SQLite file |
@@ -528,7 +509,7 @@ Still true:
 | Nothing relevant stored | `recall` returns the nearest memories; beyond pinned rules, the prompt hook adds nothing unless at least two words match (code, run) | `recall` says that nothing matched and adds the closest memories, marked as such (`HIPPO_STRICT=1`: `no memory`); the hook stays silent |
 | What reaches the agent unasked | pinned rules at session start, and on each prompt pinned rules plus up to 5 memories sharing words with it (code, run) | on every prompt, the memories that clear the threshold; a brief at session start |
 | Forgetting | strength halves every 365 days without use and grows with each recall; faded memories go dormant and can be restored for 180 days (docs) | nothing fades; `expires` when you set it |
-| Consolidation | `hippo sleep`, at session end and daily: merges related memories by word overlap, removes duplicates (docs) | `hippo tidy` proposes merges; nothing changes unless you apply it |
+| Consolidation | `hippo sleep`, at session end and daily: merges related memories by word overlap, removes duplicates (docs) | `hippo-mem tidy` proposes merges; nothing changes unless you apply it |
 | Procedures | no type of its own that we found (code) | playbooks: a name, when to use it, and numbered steps |
 | Feedback | `outcome --good` or `--bad` strengthens or weakens what was last recalled (docs) | none |
 | Lessons from errors | failed tool calls become memories, and come back when a prompt shares their words (run) | no error capture; the agent is asked to save hard-won fixes |
@@ -541,26 +522,26 @@ Still true:
 | Runs as | a Node process per command or session, and a daily cron job unless you pass `--no-schedule` | a process per agent session; no daemon |
 | Licence | MIT, with a separate commercial team edition | MIT |
 
-### Where hippo-memory is better than hippo
+### Where hippo-memory is better than hippo-mem
 
 - **It keeps what nobody saved.** Failed tool calls, rules and decisions said
   in passing, lessons in git history and other agents' memory files all become
-  memories. hippo keeps plain statements you type and what the agent saves.
+  memories. hippo-mem keeps plain statements you type and what the agent saves.
 - **It learns from use.** Recall and `outcome` strengthen a memory, disuse
   fades it, and a faded one can be brought back. We did not measure whether
   that helps.
 - **More agents, and a team server** with roles and an audit log.
-- **It answers some questions hippo's threshold silences**, because its
-  `recall` has none. Counting only what passes the threshold, hippo still
+- **It answers some questions hippo-mem's threshold silences**, because its
+  `recall` has none. Counting only what passes the threshold, hippo-mem still
   answers more in total on both sets
   ([table](#short-developer-facts-ranking-and-staying-silent)).
 - **Its prompt hook adds less that is off the subject**: silent on 59% and 100%
-  of near misses on the two sets, against 51% and 47% for hippo's threshold. It
+  of near misses on the two sets, against 51% and 47% for hippo-mem's threshold. It
   also brings the answer for only 46% and 39% of the questions, against 83% and 65%.
 - **It tests the outcome in public.** Its evaluation plans are written before
   the runs, and it publishes the ones that failed.
 
-hippo is better at ranking short facts and long two-person chats (on LongMemEval
+hippo-mem is better at ranking short facts and long two-person chats (on LongMemEval
 turns the two are within two questions of each other), at telling a
 match from a near miss in `recall`, and at finding a memory for a prompt that uses other words. It is one
 binary with no Node.js, and writes faster ([cost](#cost-of-running-it)).
@@ -590,25 +571,25 @@ is ten results.
 
 | system | setting | QA accuracy | context tokens |
 |---|---|---:|---:|
-| **hippo** | `recall(k: 20)` | **94%** | 6,644 |
+| **hippo-mem** | `recall(k: 20)` | **94%** | 6,644 |
 | claude-mem | default (20) | **94%** | 5,913 |
-| **hippo** | `recall(k: 10)` | **92%** | 2,778 |
+| **hippo-mem** | `recall(k: 10)` | **92%** | 2,778 |
 | claude-mem | 10 | 88% | 2,633 |
 | agentmemory | default (10) | 86% | 2,821 |
 | mcp-memory-service | 10 | 70% | 2,430 |
 | mcp-memory-service | default (5) | 62% | 1,151 |
 | ai-memory | – | not run | – |
 | hippo-memory | – | not run | – |
-| **hippo** | default `recall` | 62% | 547 |
+| **hippo-mem** | default `recall` | 62% | 547 |
 
-With 50 questions one question is 2 points: at 10 results hippo is two
+With 50 questions one question is 2 points: at 10 results hippo-mem is two
 questions ahead of claude-mem and three of agentmemory, and at 20 it ties
 claude-mem's default. The order follows the retrieval table above.
 mcp-memory-service, best on short facts, is last here: LongMemEval turns
 are long, and its ranking puts the evidence first for 28% of questions
-(hippo 60%). hippo's default reply is sized for an agent's prompt, a tenth
+(hippo-mem 60%). hippo-mem's default reply is sized for an agent's prompt, a tenth
 of claude-mem's default in tokens, and loses 30 points against asking for
-ten. (Since this run, hippo's default `recall` returns up to 10 memories
+ten. (Since this run, hippo-mem's default `recall` returns up to 10 memories
 about the question: on the same 50 questions with the same reader and
 judge it scores 86 to 88% in about 1,070 tokens, and 83.2% on all 500; see
 [a fuller reply by default](benchmarks.md#a-fuller-reply-by-default).) The
@@ -619,75 +600,75 @@ $2.51.
 
 On the same Mac (Apple Silicon, 11 cores), which other work kept at a load
 average of 100–300 throughout: the latencies are several times what a quiet
-machine gives (hippo's quiet p50 on ours is ~34 ms), and only their order is
+machine gives (hippo-mem's quiet p50 on ours is ~34 ms), and only their order is
 worth reading.
 
 | system | write per memory (ours / LoCoMo) | query p50 | peak RAM | disk per 1,000 memories (LoCoMo) | installed size | needs at runtime |
 |---|---:|---:|---:|---:|---:|---|
-| **hippo** | **0.4 / 5.7 ms** | 212 ms | 280–450 MB | **1.5 MB** | 16 MB binary + 116 MB models | nothing (models fetched once) |
+| **hippo-mem** | **0.4 / 5.7 ms** | 212 ms | 280–450 MB | **1.5 MB** | 16 MB binary + 116 MB models | nothing (models fetched once) |
 | claude-mem | 262 / 336 ms | 17 ms | 800–990 MB | 3.9 MB | ~280 MB runtime + 117 MB models, Bun | a worker daemon (models fetched once) |
 | agentmemory | 50 / 91 ms | 73 ms | 490–530 MB | 10 MB | 930 MB `node_modules` + iii engine + 90 MB model | iii engine + 2 workers + Node daemon (fetched once) |
 | mcp-memory-service | 205 / 460 ms | 159 ms | 270–280 MB | 5.7 MB | 200 MB venv + 170 MB models | nothing (models fetched once) |
 | basic-memory | 2,650 ms / – | 573 ms | 565 MB | 13 MB (ours) | 370 MB venv + model | nothing (model fetched once) |
 | MCP reference server | 7 / 7 ms | 1 ms | 80–120 MB | 0.2 MB | 27 MB | nothing |
 
-Query times are from ours (219 memories, 368 questions); hippo's
+Query times are from ours (219 memories, 368 questions); hippo-mem's
 p50 includes its cross-encoder rerank.
 
 ai-memory was measured later, so it is not in that table. Back to back with
-hippo 0.11.0 on ours, under load (load average 23–36):
+hippo-mem 0.11.0 on ours, under load (load average 23–36):
 
 | system | write per memory | query p50 | peak RAM | disk, LoCoMo (5,882 memories) | installed size | needs at runtime |
 |---|---:|---:|---:|---:|---:|---|
-| **hippo** 0.11.0 | **0.4 ms** | 73 ms | 358 MB | **8 MB** | 17 MB binary + 116 MB models | nothing (models fetched once) |
+| **hippo-mem** 0.11.0 | **0.4 ms** | 73 ms | 358 MB | **8 MB** | 17 MB binary + 116 MB models | nothing (models fetched once) |
 | ai-memory | 249 ms | **31 ms** | **245 MB** | 29 MB with batched commits, more with one per page | 57 MB binary + 87 MB model | a server process (model fetched once) |
 | ai-memory, local reranker on | same | 511 ms | 1,464 MB | same | + 250 MB model | same |
 
 ai-memory commits every page to git, and the commits slow down as the store
 grows: 0.4 s per memory in the first LoCoMo chat, 1.6 s in the sixth.
 
-hippo-memory, back to back with hippo 0.11.3 on ours, on another day (load
+hippo-memory, back to back with hippo-mem 0.11.3 on ours, on another day (load
 average 5–13):
 
 | system | write per memory | query p50 | peak RAM | disk, LoCoMo (5,882 memories) | installed size | needs at runtime |
 |---|---:|---:|---:|---:|---:|---|
-| **hippo** 0.11.3 | **0.2 ms** | 31 ms | 398 MB | **8 MB** (0.11.0) | 17 MB binary + 116 MB models | nothing (models fetched once) |
+| **hippo-mem** 0.11.3 | **0.2 ms** | 31 ms | 398 MB | **8 MB** (0.11.0) | 17 MB binary + 116 MB models | nothing (models fetched once) |
 | hippo-memory | 12 ms | **26 ms** (MCP), 339 ms (CLI) | 370–389 MB | 40 MB | 15 MB + 482 MB embedder + 87 MB model | Node.js (model fetched once) |
 | hippo-memory, no embedder | 5 ms | 111 ms (CLI) | **90 MB** | 27 MB | 15 MB | Node.js |
 
 Its CLI starts Node and loads the model for each question; its MCP server
-keeps them loaded, as hippo's bench does.
+keeps them loaded, as hippo-mem's bench does.
 
 None of these systems calls an LLM or needs a
 key for anything measured here.
 
-## Where hippo loses
+## Where hippo-mem loses
 
 - **Memory and download, against a single small model.** Three sentence encoders are a
   download of 167 MB and make the server take 50 to 80 MB more memory than one did.
 - **Short facts, against mcp-memory-service.** Same ranking quality on ours,
   better on the held-out set (any@5 0.874 against 0.837), and more questions
-  answered, because hippo's threshold silences answerable questions that
-  share no words with the memory. hippo's silence on near misses is what
+  answered, because hippo-mem's threshold silences answerable questions that
+  share no words with the memory. hippo-mem's silence on near misses is what
   that buys, and it is a trade the threshold sweep lets you move
-  (`HIPPO_THRESHOLD`), but at no setting does hippo answer as many of the
+  (`HIPPO_THRESHOLD`), but at no setting does hippo-mem answer as many of the
   held-out questions.
-- **Default reply on LongMemEval.** hippo's default `recall` is the shortest
+- **Default reply on LongMemEval.** hippo-mem's default `recall` is the shortest
   reply here and ties mcp-memory-service's five results (62%); claude-mem's
-  default 20 results get 94%. Agents that ask hippo for 10 get 92%, for 20
+  default 20 results get 94%. Agents that ask hippo-mem for 10 get 92%, for 20
   94%.
 - **claude-mem's default on long chats.** At 20 results claude-mem matches
-  hippo's QA accuracy, and its ranking is close to hippo's at 5 on
+  hippo-mem's QA accuracy, and its ranking is close to hippo-mem's at 5 on
   LongMemEval (0.830 against 0.851), though not on LoCoMo (0.556 against
   0.742).
 - **Short facts and breadth, against ai-memory.** See
-  [where ai-memory is better](#where-ai-memory-is-better-than-hippo).
+  [where ai-memory is better](#where-ai-memory-is-better-than-hippo-mem).
 - **What gets captured, and by how many agents, against hippo-memory.** See
-  [where hippo-memory is better](#where-hippo-memory-is-better-than-hippo).
-- **Query latency.** The cross-encoder makes hippo's queries slower than
+  [where hippo-memory is better](#where-hippo-memory-is-better-than-hippo-mem).
+- **Query latency.** The cross-encoder makes hippo-mem's queries slower than
   claude-mem's and agentmemory's under the same load. Writes are 15× or more
   faster than any other system that embeds.
-- **LoCoMo adversarial questions.** hippo is silent on 1%, like everyone else.
+- **LoCoMo adversarial questions.** hippo-mem is silent on 1%, like everyone else.
 
 ## Caveats
 
@@ -703,7 +684,7 @@ key for anything measured here.
   On the same 50 LongMemEval questions with one page per session (user turns
   joined; 2,433 pages) the systems are level: any@1 / any@5 / NDCG@10 is
   0.872 / 0.936 / 0.897 for ai-memory, 0.915 / 0.936 / 0.930 with its
-  reranker, and 0.894 / 0.957 / 0.929 for hippo.
+  reranker, and 0.894 / 0.957 / 0.929 for hippo-mem.
   Its pages carried no title, which its tool asks for; with the memory's
   first words as the title the results moved by 0.03 or less, up and down
   (NDCG@10 0.805 against 0.798 on ours, 0.726 against 0.735 on the held-out set).
@@ -731,7 +712,7 @@ key for anything measured here.
   LongMemEval turns ("hi", "OK") were left out; none is evidence. Its cosine is reported by `recall --json --why`; we
   found no setting that applies a threshold to it.
 - **One store per question.** Each system scoped its stores its own way:
-  a database file (mcp-memory-service, hippo's bench), a project
+  a database file (mcp-memory-service, hippo-mem's bench), a project
   (claude-mem; stores in one worker share its keyword statistics),
   a folder (basic-memory), a fresh daemon per store (agentmemory, as its own
   evaluation sandbox does). agentmemory with one daemon for all stores
@@ -746,7 +727,7 @@ key for anything measured here.
   compresses tool use into observations with an LLM, agentmemory can
   consolidate and build a graph with one, basic-memory links notes. Here
   each stores the same text and is searched; with an LLM in the write path
-  results could differ, at a cost hippo does not have.
-- **Our datasets are ours.** The short-fact sets were written for hippo
+  results could differ, at a cost hippo-mem does not have.
+- **Our datasets are ours.** The short-fact sets were written for hippo-mem
   (the held-out one by an agent that had not seen its code); LoCoMo and
-  LongMemEval are public and hippo was not tuned on LoCoMo.
+  LongMemEval are public and hippo-mem was not tuned on LoCoMo.

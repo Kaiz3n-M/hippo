@@ -1,4 +1,4 @@
-//! `hippo forget` as a user or a script meets it. The questions in a terminal
+//! `hippo-mem forget` as a user or a script meets it. The questions in a terminal
 //! are tested in src/about.rs, and with a real one in eval/pick/wipe.py.
 
 use serde_json::{Value, json};
@@ -18,7 +18,7 @@ impl Place {
     }
 
     fn hippo(&self, args: &[&str]) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.args(["--namespace", "shop"])
             .args(args)
             .current_dir(self.0.join("shop"))

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>hippo</title>
+<title>hippo-mem</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='%237c4ddb'%3E%3Ccircle cx='116' cy='78' r='51'/%3E%3Ccircle cx='400' cy='78' r='51'/%3E%3Cpath d='M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z'/%3E%3Cpath d='M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z'/%3E%3C/g%3E%3Cg fill='%23fbaa12' stroke='%23fbaa12' stroke-width='12'%3E%3Cpath fill='none' d='M172 142l51-35 53 41 51-31 33 21'/%3E%3Ccircle cx='223' cy='107' r='20'/%3E%3Ccircle cx='276' cy='148' r='14'/%3E%3C/g%3E%3C/svg%3E">
 <style>
 :root { --bg: #fff; --side: #f8f8f9; --pane: #fff; --raise: #fff; --hover: rgba(15,15,25,.045); --sel: rgba(15,15,25,.075); --line: rgba(15,15,25,.1); --line2: rgba(15,15,25,.18); --ctl: #85858f;
@@ -263,13 +263,13 @@ summary:hover { color: var(--t1); }
 <body>
 <div id="app">
   <header id="side">
-    <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#a98bfa"><circle cx="116" cy="78" r="51"/><circle cx="400" cy="78" r="51"/><path d="M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z"/><path d="M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z"/></g><g fill="#fff"><ellipse cx="120" cy="104" rx="13" ry="22" transform="rotate(-38 120 104)"/><ellipse cx="396" cy="104" rx="13" ry="22" transform="rotate(38 396 104)"/><ellipse cx="164" cy="327" rx="21" ry="26" transform="rotate(-18 164 327)"/><ellipse cx="354" cy="327" rx="21" ry="26" transform="rotate(18 354 327)"/><path d="M136 395c62 43 178 43 240 0-10 32-55 55-119 55-62 0-110-22-121-55zM141 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14zM320 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14z"/></g><g fill="#fbaa12"><path fill="none" stroke="#fbaa12" stroke-width="9" d="M172 142l51-35 53 41 51-31 33 21"/><circle cx="172" cy="142" r="13"/><circle cx="223" cy="107" r="19"/><circle cx="276" cy="148" r="14"/><circle cx="327" cy="117" r="13"/><circle cx="361" cy="138" r="10"/></g></svg>hippo</div>
+    <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#a98bfa"><circle cx="116" cy="78" r="51"/><circle cx="400" cy="78" r="51"/><path d="M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z"/><path d="M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z"/></g><g fill="#fff"><ellipse cx="120" cy="104" rx="13" ry="22" transform="rotate(-38 120 104)"/><ellipse cx="396" cy="104" rx="13" ry="22" transform="rotate(38 396 104)"/><ellipse cx="164" cy="327" rx="21" ry="26" transform="rotate(-18 164 327)"/><ellipse cx="354" cy="327" rx="21" ry="26" transform="rotate(18 354 327)"/><path d="M136 395c62 43 178 43 240 0-10 32-55 55-119 55-62 0-110-22-121-55zM141 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14zM320 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14z"/></g><g fill="#fbaa12"><path fill="none" stroke="#fbaa12" stroke-width="9" d="M172 142l51-35 53 41 51-31 33 21"/><circle cx="172" cy="142" r="13"/><circle cx="223" cy="107" r="19"/><circle cx="276" cy="148" r="14"/><circle cx="327" cy="117" r="13"/><circle cx="361" cy="138" r="10"/></g></svg>hippo-mem</div>
     <nav id="views" aria-label="Pages"></nav>
     <nav id="spaces" aria-label="Whose memories"></nav>
     <div class="foot"><i id="lock"></i>Stored on this computer<button type="button" class="ib theme" title="Light or dark" aria-label="Switch between light and dark"></button></div>
   </header>
   <header id="bar">
-    <div><div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#a98bfa"><circle cx="116" cy="78" r="51"/><circle cx="400" cy="78" r="51"/><path d="M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z"/><path d="M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z"/></g><g fill="#fff"><ellipse cx="120" cy="104" rx="13" ry="22" transform="rotate(-38 120 104)"/><ellipse cx="396" cy="104" rx="13" ry="22" transform="rotate(38 396 104)"/><ellipse cx="164" cy="327" rx="21" ry="26" transform="rotate(-18 164 327)"/><ellipse cx="354" cy="327" rx="21" ry="26" transform="rotate(18 354 327)"/><path d="M136 395c62 43 178 43 240 0-10 32-55 55-119 55-62 0-110-22-121-55zM141 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14zM320 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14z"/></g><g fill="#fbaa12"><path fill="none" stroke="#fbaa12" stroke-width="9" d="M172 142l51-35 53 41 51-31 33 21"/><circle cx="172" cy="142" r="13"/><circle cx="223" cy="107" r="19"/><circle cx="276" cy="148" r="14"/><circle cx="327" cy="117" r="13"/><circle cx="361" cy="138" r="10"/></g></svg>hippo</div><select id="pick" aria-label="Whose memories"></select><button type="button" class="ib theme" aria-label="Switch between light and dark"></button></div>
+    <div><div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><g fill="#a98bfa"><circle cx="116" cy="78" r="51"/><circle cx="400" cy="78" r="51"/><path d="M62 286C84 262 87 246 90 215 98 120 160 58 258 58s158 62 167 157c4 31 11 47 30 71-45-41-105-54-155-41-30 8-55 8-85 0-50-13-108 0-153 41z"/><path d="M45 370c0-70 55-115 120-115 40 0 60 14 95 14s55-14 92-14c63 0 116 45 116 110 0 75-98 119-210 119-118 0-213-44-213-114z"/></g><g fill="#fff"><ellipse cx="120" cy="104" rx="13" ry="22" transform="rotate(-38 120 104)"/><ellipse cx="396" cy="104" rx="13" ry="22" transform="rotate(38 396 104)"/><ellipse cx="164" cy="327" rx="21" ry="26" transform="rotate(-18 164 327)"/><ellipse cx="354" cy="327" rx="21" ry="26" transform="rotate(18 354 327)"/><path d="M136 395c62 43 178 43 240 0-10 32-55 55-119 55-62 0-110-22-121-55zM141 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14zM320 220c2-52 56-54 59 0-12 8-16-14-30-14s-17 22-29 14z"/></g><g fill="#fbaa12"><path fill="none" stroke="#fbaa12" stroke-width="9" d="M172 142l51-35 53 41 51-31 33 21"/><circle cx="172" cy="142" r="13"/><circle cx="223" cy="107" r="19"/><circle cx="276" cy="148" r="14"/><circle cx="327" cy="117" r="13"/><circle cx="361" cy="138" r="10"/></g></svg>hippo-mem</div><select id="pick" aria-label="Whose memories"></select><button type="button" class="ib theme" aria-label="Switch between light and dark"></button></div>
     <nav id="tabs" aria-label="Pages"></nav>
   </header>
   <main id="main" tabindex="-1"></main>
@@ -288,8 +288,8 @@ async function api(path, body) {
   try {
     r = await fetch(path, body === undefined ? { headers: { "x-hippo-token": token } }
       : { method: "POST", headers: { "x-hippo-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
-  } catch { throw new Error("hippo has stopped. To start it again, run hippo ui --open in a terminal."); }
-  if (r.status === 401) throw new Error("This link has expired. For a new one, run hippo ui --open in a terminal.");
+  } catch { throw new Error("hippo-mem has stopped. To start it again, run hippo-mem ui --open in a terminal."); }
+  if (r.status === 401) throw new Error("This link has expired. For a new one, run hippo-mem ui --open in a terminal.");
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
@@ -472,7 +472,7 @@ function frame() {
   const rest = S.spaces.some((x) => x.name === S.ns) || S.ns === S.global ? S.spaces : [...S.spaces, { name: S.ns, live: 0 }];
   $("spaces").replaceChildren(rest.length ? el("p", { class: "cap" }, "Projects") : "", ...rest.map((x) => space(x.name, x.live, "folder")), el("p", { class: "cap" }, "In every project"), space(S.global, S.you, "you"));
   $("pick").replaceChildren(...rest.map((x) => el("option", { value: x.name, selected: x.name === S.ns }, x.name)), el("option", { value: S.global, selected: S.ns === S.global }, "About you"));
-  document.title = `${VIEWS[S.view][0]}: ${Who(S.ns)} · hippo`;
+  document.title = `${VIEWS[S.view][0]}: ${Who(S.ns)} · hippo-mem`;
 }
 const draw = () => ({ map: home, memories, changes, tidy, forget })[S.view]();
 /** A page with a title, what it is, and its controls. */
@@ -503,8 +503,8 @@ function nothing() {
     sv("text", { x: few ? 326 : 568, y: 18, "text-anchor": "end", class: "ex" }, "Example"), sv("text", { x: 20, y: 18 }, "Production runs on Fly.io"), sv("text", { x: 20, y: 160 }, "Fly.io deploys take 4 minutes"));
   return el("div", { class: "first" }, eg,
     el("h2", {}, all ? "Your agent has no memories yet" : you ? "Nothing about you yet" : `Nothing about ${S.ns} yet`),
-    el("p", { class: "lead" }, "hippo keeps what your coding agent learns while you work, so it still knows next time. Each memory becomes a dot here. The ones that mention the same tool, file or topic connect, as in the example above."),
-    el("ol", {}, all ? el("li", {}, el("div", {}, el("p", {}, "First, check that hippo reaches your agent. In a terminal, run"), el("code", { "data-copy": true }, "hippo doctor")), copy("hippo doctor")) : null,
+    el("p", { class: "lead" }, "hippo-mem keeps what your coding agent learns while you work, so it still knows next time. Each memory becomes a dot here. The ones that mention the same tool, file or topic connect, as in the example above."),
+    el("ol", {}, all ? el("li", {}, el("div", {}, el("p", {}, "First, check that hippo-mem reaches your agent. In a terminal, run"), el("code", { "data-copy": true }, "hippo-mem doctor")), copy("hippo-mem doctor")) : null,
       el("li", {}, el("div", {}, el("p", {}, all ? "Then paste this into your coding agent" : "Paste this into your coding agent"), el("span", { "data-copy": true }, say)), copy(say))),
     el("p", { class: "wait" }, el("i"), "Waiting for the first memory. This page updates by itself."));
 }
@@ -552,15 +552,15 @@ function answer(r, toggle) {
   const note = (c) => got.length && !(c.score >= r.threshold) ? "Not close enough to your question" : null;
   const out = [];
   if (got.length) out.push(el("p", { class: "rh" }, got.length === 1 ? "Your agent gets this memory" : `Your agent gets these ${got.length} memories`), ...got.map((m) => hit(m, true, m.namespace !== S.ns ? "About you" : null, S.scores ? score(m) : brief(m.date))),
-    got.length > r.prompt_max ? el("p", { class: "rh" }, `hippo adds at most ${r.prompt_max} to a prompt by itself. Your agent gets the others when it looks them up.`) : null);
+    got.length > r.prompt_max ? el("p", { class: "rh" }, `hippo-mem adds at most ${r.prompt_max} to a prompt by itself. Your agent gets the others when it looks them up.`) : null);
   else {
     const s = r.silent || {};
     const why = { empty: "There is nothing stored to answer with.", time: "No memory was saved in the time you asked about.", asked: `The closest memory is on this subject, but it doesn't answer the “${s.word}” part of your question.`, other: "The closest memory answers this for something else, and that could mislead your agent.", rule: "The closest memory is about something else." }[s.why]
       || "No memory comes close to this question.";
-    out.push(el("div", { class: "say" }, el("b", {}, "No answer here, so your agent gets nothing"), el("span", { class: "soft" }, `${why} hippo stays silent, so your agent isn't misled.`)));
+    out.push(el("div", { class: "say" }, el("b", {}, "No answer here, so your agent gets nothing"), el("span", { class: "soft" }, `${why} hippo-mem stays silent, so your agent isn't misled.`)));
   }
   if (near.length && near.some((c) => c.score != null)) out.push(el("p", { class: "rh" }, got.length ? "Close, but left out" : "The nearest memories", el("small", {}, got.length ? `The ${got.length > 1 ? "memories above answer" : "memory above answers"} this much better. A question about one of these can still bring it up.` : "On a similar subject, but no answer to this question.")), ...near.map((c) => hit(c, false, note(c), S.scores ? score(c) : "")));
-  if (r.candidates.some((c) => c.score != null)) out.push(el("p", { class: "end" }, btn("btn", toggle, S.scores ? "Hide scores" : "Show scores"), S.scores ? el("span", {}, `hippo needs ${r.threshold.toFixed(1)} or more. Higher is closer.`) : null));
+  if (r.candidates.some((c) => c.score != null)) out.push(el("p", { class: "end" }, btn("btn", toggle, S.scores ? "Hide scores" : "Show scores"), S.scores ? el("span", {}, `hippo-mem needs ${r.threshold.toFixed(1)} or more. Higher is closer.`) : null));
   return out.filter(Boolean);
 }
 /** The number beside Clean up, found once the page is ready. */
@@ -937,7 +937,7 @@ function chart(sky, card, lit) {
 // ------------------------------------------------------------ the panel
 
 let from = null, back = null; // what gets the focus back, and the list a memory was opened from
-const SOURCE = { agent: "your agent", capture: "hippo, from your message", cli: "you, in a terminal", import: "an import", ui: "you, on this page", manifest: "hippo, from the project's files", model: "a model, from a longer memory" };
+const SOURCE = { agent: "your agent", capture: "hippo-mem, from your message", cli: "you, in a terminal", import: "an import", ui: "you, on this page", manifest: "hippo-mem, from the project's files", model: "a model, from a longer memory" };
 function shut(focus = true) {
   if ($("open").hidden) return;
   $("open").hidden = true; S.open = S.hub = null; back = null; marks();
@@ -991,11 +991,11 @@ function show(id, opener) {
       if (ta.value === m.text) return show(m.id);
       const r = await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value }).catch((x) => {
         if (!m.text.startsWith("Playbook: ")) throw x;
-        throw new Error(`Not saved. A how-to needs its name, a “When:” line and numbered steps, one or more with the exact command. hippo says: ${x.message}`);
+        throw new Error(`Not saved. A how-to needs its name, a “When:” line and numbered steps, one or more with the exact command. hippo-mem says: ${x.message}`);
       });
       await again(r.id);
       $("say").textContent = "Saved";
-      if (r.redacted?.length) $("open").querySelector(".note").textContent = `Saved. It held a secret (${r.redacted.join(", ")}), so hippo replaced that part with [redacted].`;
+      if (r.redacted?.length) $("open").querySelector(".note").textContent = `Saved. It held a secret (${r.redacted.join(", ")}), so hippo-mem replaced that part with [redacted].`;
     }), "Save");
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save.click(); if (e.key === "Escape") { e.stopPropagation(); show(m.id); } });
     body.replaceChildren(ta, el("p", { class: "small", style: "margin-top:8px" }, "Your agent gets the new text from now on. The old text stays under “How it changed”."), el("div", { class: "acts" }, save, btn("btn", () => show(m.id), "Cancel")), say);
@@ -1132,7 +1132,7 @@ async function tidy() {
   const { same, stale } = d.tidy, n = same.length + stale.length;
   $("main").querySelector(".top .s").textContent = n ? `${many(n, "suggestion")}` : "";
   col.replaceChildren();
-  if (!n) return col.append(el("h2", { style: "font-size:17px" }, "Nothing to clean up"), el("p", { class: "lead", style: "margin-top:6px" }, "hippo found no repeats, and no memory that names code you have since changed."));
+  if (!n) return col.append(el("h2", { style: "font-size:17px" }, "Nothing to clean up"), el("p", { class: "lead", style: "margin-top:6px" }, "hippo-mem found no repeats, and no memory that names code you have since changed."));
   col.append(el("p", { class: "lead" }, "Your agent works better without repeats and outdated facts. Nothing changes until you choose."));
   const item = (kids, acts) => {
     const say = el("p", { class: "err", role: "alert" });
@@ -1141,7 +1141,7 @@ async function tidy() {
   };
   const pair = (rows) => el("dl", { class: "pair" }, rows.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
   if (same.length) col.append(el("h2", { class: "sec" }, "Memories that repeat"), ...same.map((g) => item(
-    [pair([["Keep", [words(g.keep.text), el("p", { class: "small" }, `Saved ${day(g.keep.date)}`)]], ...g.drop.map((x) => [x.kind === "duplicate" ? "Says the same" : "Older", [words(x.text), el("p", { class: "small" }, `Saved ${day(x.date)}`)]])]), el("p", { class: "why" }, `Merge keeps the first. The ${g.drop.length > 1 ? "others move" : "other moves"} to its history, and your agent stops getting ${g.drop.length > 1 ? "them" : "it"}. `, el("code", {}, "hippo tidy --undo"), " brings merged memories back.")],
+    [pair([["Keep", [words(g.keep.text), el("p", { class: "small" }, `Saved ${day(g.keep.date)}`)]], ...g.drop.map((x) => [x.kind === "duplicate" ? "Says the same" : "Older", [words(x.text), el("p", { class: "small" }, `Saved ${day(x.date)}`)]])]), el("p", { class: "why" }, `Merge keeps the first. The ${g.drop.length > 1 ? "others move" : "other moves"} to its history, and your agent stops getting ${g.drop.length > 1 ? "them" : "it"}. `, el("code", {}, "hippo-mem tidy --undo"), " brings merged memories back.")],
     (run) => btn("btn go", run(() => api("/api/tidy/apply", { ns: S.ns, keep: g.keep.id, drop: g.drop.map((x) => x.id) })), "Merge"))));
   if (stale.length) col.append(el("h2", { class: "sec" }, "Memories about code that changed"), ...stale.map((m) => item(
     [pair([["It says", words(m.text)], ["But", el("div", {}, m.reasons.map((r) => el("p", {}, r)))], m.fix ? ["Suggestion", words(m.fix)] : null].filter(Boolean))],
@@ -1157,7 +1157,7 @@ async function forget(done, left) {
   const ids = S.picked.ids, out = el("div", {});
   const input = el("input", { type: "search", value: q, autocomplete: "off", enterkeyhint: "search", "aria-label": "What to forget", placeholder: "A customer, a person, a tool, a plan…" });
   const ask = (e) => { e.preventDefault(); if (input.value.trim()) go({ q: input.value.trim() }); };
-  page("", null, el("div", { class: "col" }, el("p", { class: "lead" }, "Name something your agent should forget. hippo lists what may be about it, and you choose what goes."),
+  page("", null, el("div", { class: "col" }, el("p", { class: "lead" }, "Name something your agent should forget. hippo-mem lists what may be about it, and you choose what goes."),
     el("form", { class: "look", role: "search", onsubmit: ask }, el("label", { class: "find" }, icon("find"), input), el("button", { class: "btn", type: "submit" }, "Look")), out));
   if (!q) return input.focus();
   out.append(el("p", { class: "small", style: "margin-top:18px" }, "Looking…"));
@@ -1166,7 +1166,7 @@ async function forget(done, left) {
   if (S.view !== "forget" || S.q !== q || D !== d) return;
   for (const id of [...ids]) if (!r.found.some((m) => m.id === id)) ids.delete(id);
   const note = done ? el("div", { class: "ask-first" }, el("p", {}, done), el("p", { class: "small", style: "margin-top:4px" }, r.beyond)) : null;
-  if (!r.found.length) return out.replaceChildren(note || "", el("p", { class: "lead", style: "margin-top:18px" }, `hippo found ${done ? "nothing else" : "no memory"} that may be about “${q}”. Try another name for it.`));
+  if (!r.found.length) return out.replaceChildren(note || "", el("p", { class: "lead", style: "margin-top:18px" }, `hippo-mem found ${done ? "nothing else" : "no memory"} that may be about “${q}”. Try another name for it.`));
   r.texts ||= new Map(r.found.map((m) => [m.id, plain(m)]));
   const name = (id) => { const t = r.texts.get(id) || ""; return t.length > 60 ? t.slice(0, 60).trimEnd() + "…" : t; };
   const line = (m) => el("label", { class: "row pk" }, el("input", { type: "checkbox", checked: ids.has(m.id), onchange: (e) => { if (e.target.checked) ids.add(m.id); else ids.delete(m.id); count(); } }),
@@ -1184,7 +1184,7 @@ async function forget(done, left) {
       yes.disabled = true; say.textContent = "";
       try {
         const { kept, left } = await api("/api/about/forget", { ns: S.ns, ids: ms.map((m) => m.id) });
-        const n = ms.length - kept.length, text = `Deleted ${mems(n)}.${kept.length ? ` ${mems(kept.length)} had changed in the meantime, so hippo left ${kept.length > 1 ? "them" : "it"}.` : ""}${left ? ` But ${left}.` : ""}`;
+        const n = ms.length - kept.length, text = `Deleted ${mems(n)}.${kept.length ? ` ${mems(kept.length)} had changed in the meantime, so hippo-mem left ${kept.length > 1 ? "them" : "it"}.` : ""}${left ? ` But ${left}.` : ""}`;
         ids.clear(); await refresh(); frame(); await forget(text, { ...r, found: r.found.filter((m) => !ms.includes(m)) }); $("say").textContent = text; $("main").focus();
       } catch (x) { say.textContent = x.message; yes.disabled = false; }
     }, "Delete for good");
@@ -1194,7 +1194,7 @@ async function forget(done, left) {
     out.replaceChildren(box, el("ul", { style: "margin-top:14px" }, ms.map((m) => el("li", { class: "item", style: "padding:12px 0;margin:0" }, words(m.text)))));
     $("main").querySelector(".scroll").scrollTop = 0; yes.focus();
   }
-  const shown = [note, list, el("p", { class: "small", style: "margin-top:18px" }, "hippo goes by names and likeness, so there may be more. Look again with another name from this list, such as a person or a product."), dock].filter(Boolean);
+  const shown = [note, list, el("p", { class: "small", style: "margin-top:18px" }, "hippo-mem goes by names and likeness, so there may be more. Look again with another name from this list, such as a person or a product."), dock].filter(Boolean);
   out.replaceChildren(...shown); count();
   $("say").textContent = `${mems(first.length)} listed that may be about ${q}${rest ? `, and ${rest.toLocaleString("en")} more on request` : ""}`;
 }
@@ -1229,7 +1229,7 @@ async function look() {
 }
 addEventListener("focus", look);
 setInterval(() => D && !D.live.length && look(), 3000);
-if (!token) oops(new Error("The link is missing its key. Open the full link that hippo ui printed, with everything after the #."));
+if (!token) oops(new Error("The link is missing its key. Open the full link that hippo-mem ui printed, with everything after the #."));
 else arrive(false);
 </script>
 </body>

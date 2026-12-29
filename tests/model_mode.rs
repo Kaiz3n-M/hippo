@@ -34,7 +34,7 @@ struct Server {
 
 impl Server {
     fn start(dir: &Path, extra: &[(&str, &str)]) -> Server {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.arg("serve")
             .env("HIPPO_DB", dir.join("t.db"))
             .env("HIPPO_HOME", dir)
@@ -85,7 +85,7 @@ impl Server {
 }
 
 fn hippo(dir: &Path, args: &[&str], env: &[(&str, &str)], stdin: &str) -> std::process::Output {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
     c.args(args)
         .env("HIPPO_DB", dir.join("t.db"))
         .env("HIPPO_HOME", dir)

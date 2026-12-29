@@ -1,5 +1,5 @@
 //! What model mode spent: calls, tokens, errors and time, per day and per
-//! stage, in `<home>/llm-usage.json`. `hippo stats` prints it; the daily cap
+//! stage, in `<home>/llm-usage.json`. `hippo-mem stats` prints it; the daily cap
 //! is checked against it. Processes that call at the same moment may each
 //! read the file before the other writes it, so the cap can be passed by a
 //! call or two; it bounds cost, it is not an exact meter.
@@ -114,7 +114,7 @@ pub fn record(
     save(home, &u);
 }
 
-/// Lines for `hippo stats`; None when model mode never ran.
+/// Lines for `hippo-mem stats`; None when model mode never ran.
 pub fn summary(home: &Path) -> Option<String> {
     if !home.join(FILE).exists() {
         return None;

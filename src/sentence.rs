@@ -208,7 +208,7 @@ impl Sentences {
             match embed::fetch_set(&cache.join(SET_DIR), &SET, SET_HOST) {
                 Ok(Some(_)) => return Ok(()),
                 Ok(None) => {}
-                Err(e) => eprintln!("hippo: {e:#}\nhippo: going on with one sentence encoder"),
+                Err(e) => eprintln!("hippo-mem: {e:#}\nhippo-mem: going on with one sentence encoder"),
             }
         }
         embed::resolve_pinned(id, cache, &PIN).map(|_| ())
@@ -831,7 +831,7 @@ pub(crate) mod tests {
         fill(&db, Place::Further, fake.as_ref()).unwrap();
         let before = vector(&e, id).unwrap();
         assert!(fake.seen.lock().unwrap().iter().all(|t| !t.contains("aB3d")), "{:?}", fake.seen);
-        // Masking it (`hippo scan --apply`) deletes the vector all the same.
+        // Masking it (`hippo-mem scan --apply`) deletes the vector all the same.
         let clean = secrets::redact_memory(&format!("The bot logs in with {tok}"), None, &[]);
         e.rewrite(&[(id, clean)]).unwrap();
         assert_eq!(vector(&e, id), None);

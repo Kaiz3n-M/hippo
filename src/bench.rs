@@ -1,4 +1,4 @@
-//! `hippo bench`: replay a labelled dataset through the engine and report
+//! `hippo-mem bench`: replay a labelled dataset through the engine and report
 //! retrieval quality, abstention, latency and reply size.
 //!
 //! Queries are split in two by position: even = dev, odd = test. `--sweep`
@@ -627,7 +627,7 @@ pub fn run(
     let dev: Vec<&Prepared> = prepared.iter().step_by(2).collect();
     let test: Vec<&Prepared> = prepared.iter().skip(1).step_by(2).collect();
 
-    println!("# hippo bench: {}", data.name);
+    println!("# hippo-mem bench: {}", data.name);
     println!(
         "{} memories, {} queries · embeddings: {} · reranker: {}",
         data.memories.len(),

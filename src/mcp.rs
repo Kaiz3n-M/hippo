@@ -495,7 +495,7 @@ fn reply_and_ended(
     let room = budget.unwrap_or(if k.is_some() { 400 * n } else { MANY_BUDGET });
     let mems: Vec<&Memory> = hits.iter().chain(&close.hits).chain(&close.next).map(|h| &h.memory).collect();
     let before = crate::past::before(e, &mems).unwrap_or_else(|x| {
-        eprintln!("hippo: what a memory replaced: {x:#}");
+        eprintln!("hippo-mem: what a memory replaced: {x:#}");
         Default::default()
     });
     let notes_of = |e: &Engine, a: &[Hit], b: &[Hit]| {
@@ -922,7 +922,7 @@ impl Hippo {
         if let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace)
             && let Err(x) = crate::team::maybe_sync(e, ns, root)
         {
-            eprintln!("hippo team: {x:#}");
+            eprintln!("hippo-mem team: {x:#}");
         }
     }
 
@@ -933,7 +933,7 @@ impl Hippo {
             return " (not shared: only this project's memories can be shared)".into();
         };
         if !crate::team::file_in(root).exists() {
-            return " (not shared: this repository has no team file; the user can run `hippo team init`)"
+            return " (not shared: this repository has no team file; the user can run `hippo-mem team init`)"
                 .into();
         }
         match crate::team::share(e, ns, &[id]).and_then(|_| crate::team::sync(e, ns, root)) {
@@ -1115,7 +1115,7 @@ const WORDS_ONLY: &str = "(hippo's search models are not downloaded yet, so this
 
 /// What the tools do.
 impl Hippo {
-    /// `call`, and a note of the memories in its reply for `hippo last`.
+    /// `call`, and a note of the memories in its reply for `hippo-mem last`.
     fn noted(
         &self,
         via: Via,
@@ -1313,7 +1313,7 @@ impl Hippo {
             // The memory is saved either way.
             match e.nearest_before(&nss, &a.text, cues, o.id, |old| crate::past::alike(old, &a.text)) {
                 Ok(near) => o.similar.extend(near),
-                Err(x) => eprintln!("hippo: what #{} may replace: {x:#}", o.id),
+                Err(x) => eprintln!("hippo-mem: what #{} may replace: {x:#}", o.id),
             }
         }
         let ids: Vec<i64> = o.similar.iter().map(|(id, _, _)| *id).collect();
@@ -1473,7 +1473,7 @@ impl ServerHandler for Hippo {
         self.tool_router.call(tcc).await
     }
 
-    /// An agent without hippo's hooks passes a typed "hippo pause" to its model
+    /// An agent without hippo's hooks passes a typed "hippo-mem pause" to its model
     /// alone, which may say that it is done. Claude Code and Codex, whose hooks
     /// answer it, are not told: it would be in every session's context.
     async fn initialize(
@@ -1494,7 +1494,7 @@ impl ServerHandler for Hippo {
 
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("hippo", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new(crate::namesake::NAME, env!("CARGO_PKG_VERSION")))
             .with_instructions(
                 "Long-term memory across sessions. Call recall before answering anything that may \
                  depend on the user, this project or earlier sessions, and before asking the user \

@@ -1,4 +1,4 @@
-//! `hippo playbook-eval eval/playbooks/dev.json`: does a request bring back
+//! `hippo-mem playbook-eval eval/playbooks/dev.json`: does a request bring back
 //! the right playbook, and only then?
 //!
 //! Each project has notes, playbooks and questions: `direct` and
@@ -52,7 +52,7 @@ pub fn run(file: &Path, make: &dyn Fn() -> Result<Engine>, failures: bool, score
     let spec: File = serde_json::from_str(
         &std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?,
     )?;
-    // HIPPO_BENCH_CUES=<file>: cues by playbook text, as for `hippo bench`.
+    // HIPPO_BENCH_CUES=<file>: cues by playbook text, as for `hippo-mem bench`.
     let cues: HashMap<String, Vec<String>> = match std::env::var_os("HIPPO_BENCH_CUES") {
         Some(f) => serde_json::from_str(&std::fs::read_to_string(f)?)?,
         None => HashMap::new(),
@@ -300,7 +300,7 @@ fn replay(s: &Told, home: &Path, make: &dyn Fn() -> Result<Engine>, agent: Agent
     Ok(o)
 }
 
-/// `hippo playbook-eval --sessions eval/playbooks/taught-dev.json`: which
+/// `hippo-mem playbook-eval --sessions eval/playbooks/taught-dev.json`: which
 /// sessions are asked for a playbook, whether the one an obliging agent
 /// saves has every step and the last one, and whether that of an agent that
 /// answers only the first time says that it is incomplete.

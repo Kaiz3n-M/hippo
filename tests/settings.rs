@@ -145,7 +145,7 @@ impl Home {
     }
 
     fn command(&self, args: &[&str], env: Env) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         for (k, _) in std::env::vars_os() {
             if k.to_string_lossy().starts_with("HIPPO_") {
                 c.env_remove(k);

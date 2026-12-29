@@ -1,4 +1,4 @@
-//! `hippo import` from places other than hippo: agents' instruction files,
+//! `hippo-mem import` from places other than hippo: agents' instruction files,
 //! Claude Code's memory folder, and other memory servers' stores.
 //!
 //! A memory keeps the reach it had. A file in a repository goes to that
@@ -406,7 +406,7 @@ pub fn remarks(plan: &Plan, saved: bool) -> String {
     let n = flagged(plan);
     if n > 0 && saved {
         out.push_str(&format!(
-            "{n} read like instructions to an agent: hooks will not add them to prompts (hippo scan lists them)\n"
+            "{n} read like instructions to an agent: hooks will not add them to prompts (hippo-mem scan lists them)\n"
         ));
     }
     let mut counts: Vec<(String, usize)> = Vec::new();
@@ -442,7 +442,7 @@ pub fn remarks(plan: &Plan, saved: bool) -> String {
     if !plan.again.unsure.is_empty() {
         out.push_str(
             "an earlier hippo imported these from a file of this name, which does not say them; several repositories \
-             share this memory, so it may have been another's (hippo forget <id> removes one):\n",
+             share this memory, so it may have been another's (hippo-mem forget <id> removes one):\n",
         );
         plan.again.unsure.iter().for_each(|m| out.push_str(&format!("{}\n", old(m))));
     }
@@ -641,7 +641,7 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
     for (name, p) in stores {
         if ask.home.join(p).is_file() {
             say.push(format!(
-                "found {name}'s store too; to see what it holds: hippo import --dry-run \"$HOME/{p}\""
+                "found {name}'s store too; to see what it holds: hippo-mem import --dry-run \"$HOME/{p}\""
             ));
         }
     }
@@ -1133,7 +1133,7 @@ fn sqlite(ask: &Ask, path: &Path) -> Result<Found> {
         return Ok(out);
     }
     if mem.contains("namespace") && mem.contains("text") {
-        bail!("{} is a hippo database: use `hippo --db <file> export`, then import that", path.display());
+        bail!("{} is a hippo database: use `hippo-mem --db <file> export`, then import that", path.display());
     }
     let obs = columns(&c, "observations")?;
     if obs.contains("project") && obs.contains("type") {

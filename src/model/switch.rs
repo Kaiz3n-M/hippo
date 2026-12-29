@@ -1,4 +1,4 @@
-//! `hippo capture on` and `off`: whether sessions are read by a model, and by
+//! `hippo-mem capture on` and `off`: whether sessions are read by a model, and by
 //! which. A file in hippo's home, so that every hook sees it whatever
 //! environment the agent starts it in. (`HIPPO_MODE=model` with the stage
 //! `capture` in `HIPPO_LLM_STAGES` does the same.) Off unless it is there.
@@ -45,7 +45,7 @@ pub fn args(home: &Path, a: &Args) -> Result<Args> {
     if named(a) {
         return Ok(a.clone());
     }
-    let s = std::fs::read_to_string(file(home)).context("capture is off (hippo capture on)")?;
+    let s = std::fs::read_to_string(file(home)).context("capture is off (hippo-mem capture on)")?;
     let c: Choice =
         serde_json::from_str(&s).with_context(|| format!("{} is damaged", file(home).display()))?;
     let provider = ProviderKind::from_str(&c.provider, true).map_err(anyhow::Error::msg)?;
@@ -123,11 +123,11 @@ pub fn statement(a: &Args) -> String {
          when that limit is reset.\n\
          While it is on, hippo asks the agent to look back only for what it met in files, logs and output, since that \
          is not sent.\n\
-         Only what is said from now on is read. Not what is said during `hippo pause`; and the model is told to \
+         Only what is said from now on is read. Not what is said during `hippo-mem pause`; and the model is told to \
          leave out what you ask not to be kept, which it may miss.\n\
-         hippo capture status   what was saved, from which session\n\
-         hippo capture undo     take the last reading back\n\
-         hippo capture off      stop",
+         hippo-mem capture status   what was saved, from which session\n\
+         hippo-mem capture undo     take the last reading back\n\
+         hippo-mem capture off      stop",
         a.max_calls
     )
 }
@@ -136,7 +136,7 @@ pub fn statement(a: &Args) -> String {
 const COST: &str = "one call for a session of ordinary length, about 16,000 tokens ($0.006 at Haiku's list price), \
     more for a long one";
 
-/// Start `hippo capture run` detached, for session `id` too if it is given.
+/// Start `hippo-mem capture run` detached, for session `id` too if it is given.
 pub fn spawn(flags: &[String], id: Option<&str>) -> Result<()> {
     let mut args = vec!["capture".to_string(), "run".into(), "--quiet".into()];
     if let Some(i) = id {

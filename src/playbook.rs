@@ -90,7 +90,7 @@ pub fn without_secrets(steps: &[String]) -> Vec<String> {
     steps.iter().map(|s| secrets::redact(s).0).collect()
 }
 
-/// Mask the steps noted for `id` (`hippo scan --apply`).
+/// Mask the steps noted for `id` (`hippo-mem scan --apply`).
 pub fn mask_went_on(conn: &Connection, id: i64) -> Result<()> {
     let (was, now) = (went_on(conn, id), without_secrets(&went_on(conn, id)));
     if was != now {

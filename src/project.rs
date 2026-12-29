@@ -761,8 +761,8 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
             "an older hippo kept this folder apart"
         };
         out.push(format!(
-            "still shown here: {} saved earlier under \"{b}\" ({whose}); `hippo project move <id>` or \
-             `hippo project move --from {b}` makes them this project's",
+            "still shown here: {} saved earlier under \"{b}\" ({whose}); `hippo-mem project move <id>` or \
+             `hippo-mem project move --from {b}` makes them this project's",
             memories(n)
         ));
     }
@@ -770,7 +770,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
     if !from.is_empty() {
         out.push(format!(
             "shown only there from now on: {} under \"{ns}\" saved from another repository of that name; \
-             `hippo project` lists what",
+             `hippo-mem project` lists what",
             memories(from.len())
         ));
     }
@@ -786,7 +786,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
     if moved {
         out.push(format!(
             "this repository was taken for the one that was at {}, which is gone; if it is another, \
-             `hippo project use <name>` keeps its memories apart",
+             `hippo-mem project use <name>` keeps its memories apart",
             others[0].root.display()
         ));
     }
@@ -818,7 +818,7 @@ fn live(conn: &Connection, ns: &str) -> Result<Vec<i64>> {
     Ok(v)
 }
 
-/// What `hippo project` prints.
+/// What `hippo-mem project` prints.
 pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
     let Some(place) = &p.place else {
         return Ok(format!("not in a git repository: memories here are kept under \"{}\"\n", p.ns));
@@ -842,7 +842,7 @@ pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
     for r in twins {
         if seen.insert(&r.ns) || r.base == place.base {
             out.push_str(&format!(
-                "same remote, kept apart: {} at {} (to share one memory: hippo project use {})\n",
+                "same remote, kept apart: {} at {} (to share one memory: hippo-mem project use {})\n",
                 r.ns,
                 r.root.display(),
                 r.ns

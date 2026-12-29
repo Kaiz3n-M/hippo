@@ -1,4 +1,4 @@
-//! `hippo last` says of a memory whether it was shown, or why not, from what
+//! `hippo-mem last` says of a memory whether it was shown, or why not, from what
 //! hooks and server wrote down, and for a rule names the closest memories
 //! without a verdict; and what they wrote down holds no text and nothing of a
 //! memory that was forgotten. Keyword-only and offline.
@@ -27,7 +27,7 @@ impl Place {
     }
 
     fn cmd(&self, project: &str) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.current_dir(self.0.join("shop"))
             .env("HIPPO_HOME", self.0.join("home"))
             .env_remove("HIPPO_DB")

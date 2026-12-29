@@ -31,7 +31,7 @@ impl Place {
     }
 
     fn cmd(&self, project: &str) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.current_dir(self.0.join(project))
             .env("HIPPO_HOME", self.0.join("home"))
             .env_remove("HIPPO_DB")
@@ -192,7 +192,7 @@ fn the_sessions_own_changes_are_not_told() {
     p.call("forget", &json!({"key": "release.owner"}));
     assert_eq!(p.prompt(ASIDE), "");
     let args = ["remember", "--replaces", &e.to_string(), "The nightly job starts at 04:45"];
-    p.said("Bash", &json!({"command": "hippo remember --replaces 5 x"}), &p.cli("shop", &args));
+    p.said("Bash", &json!({"command": "hippo-mem remember --replaces 5 x"}), &p.cli("shop", &args));
     assert_eq!(p.prompt(ASIDE), "");
 }
 
@@ -313,7 +313,7 @@ fn what_the_viewer_changed_is_told() {
     let mut ui = p.cmd("shop").args(["ui", "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap();
     let mut line = String::new();
     BufReader::new(ui.stdout.take().unwrap()).read_line(&mut line).unwrap();
-    let url = line.trim().trim_start_matches("hippo ui at ").to_string();
+    let url = line.trim().trim_start_matches("hippo-mem ui at ").to_string();
     let edit = json!({"ns": "shop", "id": port, "text": "The staging database listens on port 6543"});
     let said = [post(&url, "/api/edit", &edit), post(&url, "/api/forget", &json!({"ns": "shop", "id": cdn}))];
     ui.kill().unwrap();

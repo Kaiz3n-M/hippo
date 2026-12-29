@@ -129,10 +129,10 @@ pub struct State {
     /// that was told, or "".
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub looked: Vec<(String, i64)>,
-    /// When a note for `hippo last` could not be written, the latest times.
+    /// When a note for `hippo-mem last` could not be written, the latest times.
     #[serde(default)]
     pub lost: Vec<i64>,
-    /// The latest prompts for which no memory matched, for `hippo last`.
+    /// The latest prompts for which no memory matched, for `hippo-mem last`.
     #[serde(default)]
     pub quiet: Vec<Quiet>,
     /// The start of the pause (`pause`) the session was told of last.
@@ -281,7 +281,7 @@ pub fn forget_shown(home: &Path, id: &str, now: i64) {
     }
 }
 
-/// A note for `hippo last` could not be written.
+/// A note for `hippo-mem last` could not be written.
 pub fn lost_note(home: &Path, id: &str, at: i64) {
     let mut st = load(home, id, at);
     st.lost.push(at);
@@ -720,7 +720,7 @@ pub fn nudge(st: &State, saved_since: impl Fn(i64) -> bool) -> Option<String> {
         return None;
     };
     Some(format!(
-        "hippo: {why} Before you finish, save with hippo's remember tool anything from this session a \
+        "hippo-mem: {why} Before you finish, save with hippo's remember tool anything from this session a \
          future session would need: a user preference or correction, a project convention, a decision \
          and its reason, a fix found after effort. One self-contained sentence each. Skip what is \
          temporary, secret, already saved or already in the repo's docs. If nothing qualifies, stop \
@@ -738,7 +738,7 @@ fn tells(prompt: &str) -> bool {
 
 /// One look back over what was said since the last, whatever was saved: an
 /// agent at work saves one of the facts in a message and lets the others go.
-/// With `reads` (`hippo capture` is on for this session) what was said is
+/// With `reads` (`hippo-mem capture` is on for this session) what was said is
 /// saved without the agent, but not what it only met in a file, a log or an
 /// output, which no model is sent: it is asked for that alone, and not when it
 /// opened nothing.
@@ -752,7 +752,7 @@ pub fn pass(st: &mut State, reads: bool) -> Option<String> {
     st.passed = st.told;
     if reads {
         return Some(format!(
-            "hippo: what the user and you say in this session is saved without you when it is over, but not what \
+            "hippo-mem: what the user and you say in this session is saved without you when it is over, but not what \
              you only read. Go once more through the files, logs and output you have looked at here, {since}, \
              comments and lines beside the task included. Save with hippo's remember tool what a later session may \
              need, would have to search for again and neither of you said: a host, port, address, limit, quota, \
@@ -764,7 +764,7 @@ pub fn pass(st: &mut State, reads: bool) -> Option<String> {
         ));
     }
     Some(format!(
-        "hippo: go through this session once more, {since}, fact by fact: what the user said, asides included, \
+        "hippo-mem: go through this session once more, {since}, fact by fact: what the user said, asides included, \
          and what you read in files, logs and output. Save with hippo's remember tool each lasting fact that a later \
          session may need and that is not saved yet, seldom more than six: {WHAT}. All calls in one message, one \
          self-contained sentence each, with every name, value and reason, and the file it stands in; if it changes \

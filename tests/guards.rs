@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 fn hippo(home: &Path, args: &[&str]) -> Command {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
     c.args(args)
         .env("HIPPO_HOME", home)
         .env("HIPPO_NO_MODEL", "1")

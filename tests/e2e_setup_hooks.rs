@@ -1,6 +1,6 @@
-//! End to end, as a user would: `hippo setup <agent>` for every agent in a
+//! End to end, as a user would: `hippo-mem setup <agent>` for every agent in a
 //! throwaway home, then the hook commands exactly as setup wrote them, run
-//! through the shell the agent uses, then `hippo doctor`, then `--remove`.
+//! through the shell the agent uses, then `hippo-mem doctor`, then `--remove`.
 //! Keyword-only (`HIPPO_NO_MODEL=1`) and offline.
 //!
 //! The binary is copied to a folder with a space in its name, so the hook
@@ -282,7 +282,7 @@ fn mcp_handshake(s: &Sandbox, command: &str, args: &[String]) {
     drop(stdin);
     let _ = child.wait();
     let v: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
-    assert_eq!(v["result"]["serverInfo"]["name"], "hippo", "{line}");
+    assert_eq!(v["result"]["serverInfo"]["name"], "hippo-mem", "{line}");
 }
 
 #[test]
@@ -290,8 +290,8 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
     let s = Sandbox::new();
     let dir = s.root.join("hippo bin");
     std::fs::create_dir_all(&dir).unwrap();
-    let exe = dir.join(Path::new(env!("CARGO_BIN_EXE_hippo")).file_name().unwrap());
-    std::fs::copy(env!("CARGO_BIN_EXE_hippo"), &exe).unwrap();
+    let exe = dir.join(Path::new(env!("CARGO_BIN_EXE_hippo-mem")).file_name().unwrap());
+    std::fs::copy(env!("CARGO_BIN_EXE_hippo-mem"), &exe).unwrap();
     let exe_str = exe.display().to_string();
 
     // A project whose `.git` is a file, as in a git worktree.
@@ -329,11 +329,11 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
     want.sort();
     assert_eq!(written, want, "config files written");
     let calls = s.claude_calls();
-    assert!(calls.contains("mcp add --transport stdio --scope user hippo --"), "{calls}");
+    assert!(calls.contains("mcp add --transport stdio --scope user hippo-mem --"), "{calls}");
     assert!(calls.contains("serve"), "{calls}");
 
     // MCP server entries name this binary and parse.
-    let server = |p: &PathBuf, key: &str| s.read_json(p)[key]["hippo"].clone();
+    let server = |p: &PathBuf, key: &str| s.read_json(p)[key]["hippo-mem"].clone();
     for (key, p) in [
         ("mcpServers", &expected[1].1),
         ("mcpServers", &expected[2].1),
@@ -349,7 +349,7 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         assert_eq!(e["args"], json!(["serve"]), "{}", p.display());
     }
     let toml: toml_edit::DocumentMut = std::fs::read_to_string(&codex_toml).unwrap().parse().unwrap();
-    assert_eq!(toml["mcp_servers"]["hippo"]["command"].as_str(), Some(exe_str.as_str()));
+    assert_eq!(toml["mcp_servers"]["hippo-mem"]["command"].as_str(), Some(exe_str.as_str()));
     assert_eq!(toml["model"].as_str(), Some("gpt-5"));
     mcp_handshake(&s, &exe_str, &["serve".into()]);
     let desktop = server(&expected[1].1, "mcpServers");
@@ -597,7 +597,7 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
     for a in AGENTS {
         s.hippo(&exe, &["setup", a, "--remove"]);
     }
-    assert!(s.claude_calls().contains("mcp remove --scope user hippo"));
+    assert!(s.claude_calls().contains("mcp remove --scope user hippo-mem"));
     let settings = s.read_json(&claude_settings);
     assert_eq!(
         settings,
@@ -637,7 +637,7 @@ fn a_setting_changed_while_setup_runs_is_kept() {
     let change = format!(r#"echo '{{"model": "opus", "granted": true}}' > '{}'"#, settings.display());
     std::fs::write(&fake, format!("#!/bin/sh\n{change}\n")).unwrap();
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_hippo"))
+    let out = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
         .args(["setup", "claude-code"])
         .env("HOME", &root)
         .env("CLAUDE_CONFIG_DIR", &claude)

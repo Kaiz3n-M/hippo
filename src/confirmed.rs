@@ -1,4 +1,4 @@
-//! Rules the user confirmed (`hippo rules`), and the files that carry them to
+//! Rules the user confirmed (`hippo-mem rules`), and the files that carry them to
 //! an agent as what they are: the user's own instructions.
 //!
 //! A stored note may be wrong or planted, so the hooks call it a note. What
@@ -47,7 +47,10 @@ const MOST: usize = 6500;
 
 /// The first line of a file of ours. Claude Code leaves such comments out of
 /// what the model gets.
-const MARK: &str = "<!-- Written by hippo: rules you confirmed. `hippo rules` changes them; lines you add yourself stay. -->";
+const MARK: &str = "<!-- Written by hippo-mem: rules you confirmed. `hippo-mem rules` changes them; lines you add yourself stay. -->";
+/// The same up to 0.25: files with it are still ours, and get the new one when
+/// they are next written.
+const OLD_MARK: &str = "<!-- Written by hippo: rules you confirmed. `hippo rules` changes them; lines you add yourself stay. -->";
 const IN_PROJECT: &str = ".claude/rules/hippo.local.md";
 /// Said of rules wherever they are shown. Agents took "work goes on a
 /// branch, I merge" for leave to commit (eval/rules).
@@ -72,7 +75,7 @@ pub fn ids(conn: &Connection) -> Result<HashSet<i64>> {
 fn refused(m: &Memory) -> Option<&'static str> {
     if inject::flag(&m.text).is_some() {
         Some("it reads like an instruction somebody planted")
-    } else if m.text.to_lowercase().contains("hippo rules") {
+    } else if ["hippo rules", "hippo-mem rules"].iter().any(|c| m.text.to_lowercase().contains(c)) {
         Some("it speaks of how rules are confirmed")
     } else if !secrets::find(&m.text).is_empty() {
         Some("it holds a secret")
@@ -216,7 +219,7 @@ fn there(path: &Path) -> Result<Option<Vec<u8>>> {
 /// second look.
 fn ours(path: &Path) -> Result<Option<String>> {
     let Some(b) = there(path)? else { return Ok(Some(String::new())) };
-    if !b.starts_with(MARK.as_bytes()) {
+    if ![MARK, OLD_MARK].iter().any(|m| b.starts_with(m.as_bytes())) {
         return Ok(None);
     }
     let t = String::from_utf8(b);
@@ -267,7 +270,7 @@ fn write_exclude(change: Option<(PathBuf, Vec<u8>)>) -> Result<()> {
 
 /// What a file is to hold, with what is in it that is not ours.
 fn text(title: &str, want: &[String], old: &str, wrote: &HashSet<String>) -> String {
-    let head = [MARK, title, HOW];
+    let head = [MARK, OLD_MARK, title, HOW];
     let theirs: Vec<&str> = old
         .lines()
         .filter(|l| {
@@ -367,7 +370,7 @@ fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> R
 /// `sync` where nothing may fail over it.
 pub fn sync_quietly(engine: &Engine) {
     if let Err(e) = sync(engine, None) {
-        eprintln!("hippo rules: {e:#}");
+        eprintln!("hippo-mem rules: {e:#}");
     }
 }
 
@@ -450,7 +453,7 @@ fn take_in(engine: &Engine, ns: &str, root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Every file of ours goes, and every list of them (`hippo setup --remove`).
+/// Every file of ours goes, and every list of them (`hippo-mem setup --remove`).
 /// One that cannot be changed stays as it is, listed, and is the error.
 pub fn remove_files(conn: &Connection) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
@@ -541,7 +544,7 @@ fn elsewhere(f: &File, claude: &Path) -> Known {
     for p in paths.iter().filter(|p| **p != f.path) {
         let Ok(t) = std::fs::read_to_string(p) else { continue };
         // Rules for some files only are not always there.
-        if t.starts_with(MARK) || t.starts_with("---") && t.contains("\npaths:") {
+        if t.starts_with(MARK) || t.starts_with(OLD_MARK) || t.starts_with("---") && t.contains("\npaths:") {
             continue;
         }
         let mut part = String::new();
@@ -574,7 +577,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     if let Some(r) = root.filter(|_| !have.is_empty() && !engine.paused) {
         // Without a file the rules go into the brief.
         if let Err(e) = take_in(engine, ns, r) {
-            eprintln!("hippo rules: {e:#}");
+            eprintln!("hippo-mem rules: {e:#}");
         }
     }
     let changed = if engine.paused { Sync::default() } else { sync(engine, root).unwrap_or_default() };
@@ -628,7 +631,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
 
 // ------------------------------------------------------------- for the user
 
-/// What `hippo last` says of memory `id` beside whether it was shown.
+/// What `hippo-mem last` says of memory `id` beside whether it was shown.
 pub fn note(conn: &Connection, id: i64, text: &str) -> Result<Option<String>> {
     if !ids(conn)?.contains(&id) {
         return Ok(None);
@@ -643,7 +646,7 @@ pub fn note(conn: &Connection, id: i64, text: &str) -> Result<Option<String>> {
     }))
 }
 
-/// What `hippo doctor` says: whether each line is well.
+/// What `hippo-mem doctor` says: whether each line is well.
 pub fn status(engine: &Engine) -> Result<Vec<(bool, String)>> {
     let n = ids(engine.conn())?.len();
     let mut out = Vec::new();
@@ -854,7 +857,7 @@ pub fn ask(
         new.iter().try_for_each(|p| writeln!(out, "  {}", p.display()))?;
         writeln!(
             out,
-            "They are files of hippo's own, git does not see the project's one, and `hippo setup claude-code --remove` takes them away."
+            "They are files of hippo's own, git does not see the project's one, and `hippo-mem setup claude-code --remove` takes them away."
         )?;
         if read(out, "Write them? Type yes: ")?
             .is_some_and(|l| matches!(l.to_lowercase().as_str(), "yes" | "y"))
@@ -921,7 +924,7 @@ pub fn loads_files() -> bool {
     set("CLAUDE_PROJECT_DIR") && !set("FACTORY_PROJECT_DIR") && !set("CODEX_HOME")
 }
 
-/// The files' record, for `hippo setup --remove`, which opens no engine.
+/// The files' record, for `hippo-mem setup --remove`, which opens no engine.
 pub fn remove_with(db: &Path) -> Result<Vec<PathBuf>> {
     if !db.exists() {
         return Ok(vec![]);
@@ -1333,7 +1336,7 @@ mod tests {
 
     #[test]
     fn a_middle_one_whose_newer_one_cannot_be_confirmed_is_not_taken_by_all() {
-        let third = "What the library throws is decided when somebody runs hippo rules";
+        let third = "What the library throws is decided when somebody runs hippo-mem rules";
         let (_d, root, mut e, v) = chain("refused", &[PLAIN, RANGE, third]);
         let said = typed(&mut e, &root, "all\n\n\nno\n");
         assert!(said.contains("Left out 2 that") && !said.contains("Which one holds?"), "{said}");

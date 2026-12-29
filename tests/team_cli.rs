@@ -1,4 +1,4 @@
-//! Team sharing as a user meets it: `hippo team init` and `remember --share`
+//! Team sharing as a user meets it: `hippo-mem team init` and `remember --share`
 //! in one clone, `git clone`, then the session-start hook in the other clone
 //! picks the shared memories up. Keyword-only (`HIPPO_NO_MODEL=1`), offline,
 //! and skipped when git is not installed.
@@ -22,7 +22,7 @@ fn git(dir: &Path, args: &[&str]) {
 
 /// Run hippo in `dir` with its own database; (success, stdout + stderr).
 fn hippo(root: &Path, who: &str, dir: &Path, args: &[&str], stdin: Option<&str>) -> (bool, String) {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
     c.args(args)
         .current_dir(dir)
         .env("HIPPO_HOME", root.join(format!("home-{who}")))
@@ -54,7 +54,7 @@ fn shared_memories_reach_a_teammate_through_git() {
 
     let run = |dir: &Path, who: &str, args: &[&str]| hippo(&root, who, dir, args, None);
     let (ok, out) = run(&alice, "alice", &["remember", "--share", "We deploy to Fly.io from main"]);
-    assert!(!ok && out.contains("hippo team init"), "{out}");
+    assert!(!ok && out.contains("hippo-mem team init"), "{out}");
     run(&alice, "alice", &["remember", "The release checklist is in docs/release.md"]);
     // --all shows what it would share and writes nothing without --yes.
     let (ok, out) = run(&alice, "alice", &["team", "init", "--all"]);

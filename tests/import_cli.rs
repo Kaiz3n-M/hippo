@@ -1,4 +1,4 @@
-//! `hippo import` from agents' notes and other memory servers' stores, as a
+//! `hippo-mem import` from agents' notes and other memory servers' stores, as a
 //! user runs it. Keyword-only, offline, with a home folder of its own.
 
 use rusqlite::Connection;
@@ -40,7 +40,7 @@ impl Place {
 
     fn try_run(&self, args: &[&str], stdin: &str) -> (bool, String) {
         let home = self.root.join("home");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .args(args)
             .current_dir(self.root.join("shop"))
             .env("HOME", &home)

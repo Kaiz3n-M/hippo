@@ -9,7 +9,7 @@
 //!   this way: the dialog itself is never sent, but the agent that saved the
 //!   answer goes on to talk about it.
 //!
-//! And a note that a person wrote or edited by hand (`hippo ui`, the command
+//! And a note that a person wrote or edited by hand (`hippo-mem ui`, the command
 //! line) is changed by the user's words only, not by the assistant's.
 
 use super::{Fact, bare, hash, numbers, without_dates};

@@ -5,7 +5,7 @@
 //! change, so that a newer value supersedes the older one the usual way
 //! (see "Keyed facts and superseding"). The source memory is kept as is.
 //!
-//! `hippo consolidate` runs it; the Stop hook starts that command detached
+//! `hippo-mem consolidate` runs it; the Stop hook starts that command detached
 //! (`spawn_detached`), so no hook or save ever waits on a model.
 
 use super::{Config, Stage, fenced, json_object};
@@ -292,12 +292,12 @@ pub fn run(e: &mut Engine, cfg: &Config, o: &Options) -> Result<Report> {
                             Ok(facts) => {
                                 let mut e = engine.lock().unwrap_or_else(|p| p.into_inner());
                                 if let Err(x) = save(&mut e, &b, &facts, &mut rep) {
-                                    eprintln!("hippo consolidate: {x:#}");
+                                    eprintln!("hippo-mem consolidate: {x:#}");
                                     rep.failed += 1;
                                 }
                             }
                             Err(x) => {
-                                eprintln!("hippo consolidate: {x:#}");
+                                eprintln!("hippo-mem consolidate: {x:#}");
                                 rep.failed += 1;
                             }
                         }
@@ -309,7 +309,7 @@ pub fn run(e: &mut Engine, cfg: &Config, o: &Options) -> Result<Report> {
     Ok(report)
 }
 
-/// Start `hippo consolidate` in the background, detached, unless one is
+/// Start `hippo-mem consolidate` in the background, detached, unless one is
 /// running (its lock file is less than 15 minutes old). `flags` are the
 /// command-line flags it needs (database, model settings).
 pub fn spawn_detached(home: &Path, flags: &[String]) -> Result<()> {

@@ -22,7 +22,7 @@ impl Shop {
     }
 
     fn run(&self, tz: &str, args: &[&str], stdin: &str) -> String {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .args(args)
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)

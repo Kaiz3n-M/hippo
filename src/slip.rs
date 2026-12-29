@@ -425,7 +425,7 @@ pub fn ask(slips: &[Slip]) -> String {
         })
         .collect();
     format!(
-        "hippo: {} If a new session would make the same mistake, because of how this project is set up or done, \
+        "hippo-mem: {} If a new session would make the same mistake, because of how this project is set up or done, \
          save it with hippo's remember tool: one self-contained sentence with what to do instead and why, as a rule \
          for every such case and not just this one, and `avoid` with only what all such calls have in common, not \
          a name or path of this one. If it was a typo, a bug you fixed, a passing fault or only about this task, stop without comment.",

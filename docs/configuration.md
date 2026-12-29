@@ -26,19 +26,19 @@ flag. Flags win over variables.
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
-| `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
+| `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo-mem scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
 | `HIPPO_NO_QUALIFIER_CHECK=1` / `--no-qualifier-check` | off | answer even when the best match holds what the question asks for, but for another qualifier ("Release owner for the payments service" for "who is the release owner for the search service?", "Staging listens on 8443" for "what port does production use?"; see [the qualifier check](how-it-works.md#the-qualifier-check)) |
 
-Agent config locations that `hippo setup` honours: `CODEX_HOME` (Codex),
+Agent config locations that `hippo-mem setup` honours: `CODEX_HOME` (Codex),
 `COPILOT_HOME` (Copilot CLI) and `XDG_CONFIG_HOME` (Zed); on Windows also
 `USERPROFILE` (home) and `APPDATA` (VS Code, Zed, Claude Desktop). See
 [agents.md](agents.md).
 
 ## Models and offline use
 
-On first use hippo downloads five models into `~/.hippo/models` (about 290 MB
+On first use hippo-mem downloads five models into `~/.hippo/models` (about 290 MB
 together): from Hugging Face the embedding model (about 30 MB) and the reranker
-(about 95 MB), and from the release `models-1` of hippo's own repository three
+(about 95 MB), and from the release `models-1` of hippo-mem's own repository three
 sentence encoders (about 167 MB), converted from the published ones
 ([how, and their licences](../eval/encoders3/README.md#to-be-hosted)) and checked
 against their checksums. If those cannot be had, it takes `gte-small` alone from
@@ -46,20 +46,20 @@ Hugging Face. Only the MCP server loads the
 encoders, in the background; hooks and the session brief never do. Until they are
 there, or without them, the closest memories come in the order of the search,
 and what counts as a match is the same either way. A database from an older
-hippo gets its vectors (about 1.8 KB a memory) behind the scenes while the
+hippo-mem gets its vectors (about 1.8 KB a memory) behind the scenes while the
 server runs. Nothing else is downloaded, and nothing is
 sent anywhere after that. Downloads use the operating system's certificate
 store, so they also work behind corporate TLS proxies.
 
-To run without any download, set `HIPPO_NO_MODEL=1`: hippo then uses keyword
-search alone. If a model is missing or fails to load, hippo falls back to
+To run without any download, set `HIPPO_NO_MODEL=1`: hippo-mem then uses keyword
+search alone. If a model is missing or fails to load, hippo-mem falls back to
 keyword-only recall instead of failing. To use models you fetched yourself,
 point `HIPPO_MODEL`, `HIPPO_RERANKER` and `HIPPO_ENCODER` at local folders.
 
 ## Model mode
 
-hippo runs on the CPU and calls no language model unless you turn model
-mode on. CPU mode is the default, and in it hippo answers exactly as it
+hippo-mem runs on the CPU and calls no language model unless you turn model
+mode on. CPU mode is the default, and in it hippo-mem answers exactly as it
 does without these settings. See [how model mode works](how-it-works.md#model-mode-opt-in)
 and [what it measured](benchmarks.md#model-mode). It now
 answers fewer questions right than CPU mode; we advise leaving it off.
@@ -73,9 +73,9 @@ answers fewer questions right than CPU mode; we advise leaving it off.
 | `HIPPO_LLM_ROUNDS` / `--llm-rounds` | 2 | stage `deep`: most model calls for one `recall` (1 to 5) |
 | `HIPPO_LLM_TIMEOUT_MS` / `--llm-timeout-ms` | 20000 | timeout of one `recall`, `deep` or `consolidate` call; a whole `deep` recall, searches included, gets this times `HIPPO_LLM_ROUNDS` |
 | `HIPPO_LLM_HOOK_TIMEOUT_MS` / `--llm-hook-timeout-ms` | 1500 | timeout of the prompt hook's call |
-| `HIPPO_LLM_MAX_CALLS` / `--llm-max-calls` | 200 | most model calls per day (your local day; UTC until 0.25.0); past it hippo answers as in CPU mode |
+| `HIPPO_LLM_MAX_CALLS` / `--llm-max-calls` | 200 | most model calls per day (your local day; UTC until 0.25.0); past it hippo-mem answers as in CPU mode |
 | `HIPPO_LLM_URL` / `--llm-url` | `http://127.0.0.1:11434` for ollama | base URL for `ollama` or `openai-compatible` (e.g. `https://api.openai.com/v1`) |
-| `HIPPO_LLM_KEY_ENV` / `--llm-key-env` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | the name of the variable that holds the API key (hippo never takes the key itself as a flag) |
+| `HIPPO_LLM_KEY_ENV` / `--llm-key-env` | `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` | the name of the variable that holds the API key (hippo-mem never takes the key itself as a flag) |
 | `HIPPO_LLM_COMMAND` / `--llm-command` | `claude` | the Claude Code executable, for `claude-cli` |
 
 Stages:
@@ -83,16 +83,16 @@ Stages:
 | stage | what the model does | when | latency | privacy |
 |---|---|---|---|---|
 | `recall` | reads the top 30 candidates of the MCP `recall` tool and picks those that answer, or none; `no memory` also when CPU recall would say so and the model says its pick is not enough or only tailors a general question | each `recall` call the agent makes | one model call: about 4 s with `claude-cli` (most of it is the CLI starting), about 1–2 s over an API | the question and those 30 memories go to the provider |
-| `deep` | as `recall`, and the model also names what may be missing, as up to 3 search queries; hippo runs them on the CPU and the model picks again among its first pick and what they found (up to 10 new memories a query), once with the default `HIPPO_LLM_ROUNDS`. Finds more of the evidence when the answer is spread over several memories. Replaces `recall` when both are named | each `recall` call the agent makes | two model calls: about 9 s with `claude-cli` | the question, those 30 memories and up to 30 more per search round go to the provider |
-| `consolidate` | `hippo consolidate` saves the atomic facts in long memories as separate keyed memories, tagged `derived` | in the background, started by the Stop hook | none in the agent's path | the long memories, and up to 60 facts it derived earlier, go to the provider |
-| `capture` | reads a Claude Code session and saves the lasting facts in it, tagged `captured`. Turned on with `hippo capture on`, which needs none of these variables (see below) | in the background, when a session ends, before it is compacted, and for missed ones when the next starts | none in the agent's path | what you and the assistant said since the last time, the names of files and commands used, and up to 40 stored memories go to the provider |
+| `deep` | as `recall`, and the model also names what may be missing, as up to 3 search queries; hippo-mem runs them on the CPU and the model picks again among its first pick and what they found (up to 10 new memories a query), once with the default `HIPPO_LLM_ROUNDS`. Finds more of the evidence when the answer is spread over several memories. Replaces `recall` when both are named | each `recall` call the agent makes | two model calls: about 9 s with `claude-cli` | the question, those 30 memories and up to 30 more per search round go to the provider |
+| `consolidate` | `hippo-mem consolidate` saves the atomic facts in long memories as separate keyed memories, tagged `derived` | in the background, started by the Stop hook | none in the agent's path | the long memories, and up to 60 facts it derived earlier, go to the provider |
+| `capture` | reads a Claude Code session and saves the lasting facts in it, tagged `captured`. Turned on with `hippo-mem capture on`, which needs none of these variables (see below) | in the background, when a session ends, before it is compacted, and for missed ones when the next starts | none in the agent's path | what you and the assistant said since the last time, the names of files and commands used, and up to 40 stored memories go to the provider |
 | `prompt` | drops the prompt hook's memories that do not apply | every prompt with memories to inject | at most the hook timeout; past it the CPU output stays | the prompt and the injected memories go to the provider |
 
-**`hippo capture on`** writes the choice to `capture.json` in hippo's folder, adds a
+**`hippo-mem capture on`** writes the choice to `capture.json` in hippo-mem's folder, adds a
 SessionEnd hook to Claude Code, and prints what is sent, where to and what it
 costs. It leaves `recall` on the CPU and narrows the [look back](agents.md#the-look-back) to
 what the agent only met in files, logs and output. Another model or provider:
-`hippo --llm-model sonnet capture on`, or `--llm-provider ollama --llm-model <name>`
+`hippo-mem --llm-model sonnet capture on`, or `--llm-provider ollama --llm-model <name>`
 for a local one (only Haiku was put to the blind test). `--llm-max-calls` given with it is
 the daily cap. With a Claude plan it reads nothing while 80% or more of the five-hour or
 weekly limit is used, or while use beyond the plan would be billed.
@@ -107,7 +107,7 @@ of Ollama's cloud models does send the text on. A model at `localhost` is
 never called through a proxy (`HTTP_PROXY`); others are, if one is set.
 
 **Cost.** With `claude-cli`, calls count against your Claude plan's usage;
-with an API, they are billed to your key. `hippo stats` shows the calls made
+with an API, they are billed to your key. `hippo-mem stats` shows the calls made
 today and in all, by stage, with tokens and mean latency. The daily cap
 (`HIPPO_LLM_MAX_CALLS`) bounds them.
 
@@ -121,7 +121,7 @@ variables from the environment the agent starts them in. For Claude Code,
 for example:
 
 ```sh
-claude mcp add hippo -s user -e HIPPO_MODE=model -e HIPPO_LLM_STAGES=recall -- hippo serve
+claude mcp add hippo-mem -s user -e HIPPO_MODE=model -e HIPPO_LLM_STAGES=recall -- hippo-mem serve
 ```
 
 For the most complete recall, at about twice the calls and the wait:
@@ -129,5 +129,5 @@ For the most complete recall, at about twice the calls and the wait:
 
 The `claude -p` calls run isolated: from an empty directory, with no
 settings, hooks, MCP servers, slash commands, tools or saved session, and with
-`HIPPO_CHILD=1`, under which hippo's hooks print nothing and `hippo serve`
-refuses to start. A model call cannot call back into hippo.
+`HIPPO_CHILD=1`, under which hippo-mem's hooks print nothing and `hippo-mem serve`
+refuses to start. A model call cannot call back into hippo-mem.

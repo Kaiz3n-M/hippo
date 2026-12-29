@@ -59,12 +59,12 @@ pub enum Stage {
     /// The MCP `recall` tool too: the model may also name what is missing;
     /// hippo searches for it and the model picks once more.
     Deep,
-    /// `hippo consolidate`: atomic facts from long memories, off the hot path.
+    /// `hippo-mem consolidate`: atomic facts from long memories, off the hot path.
     Consolidate,
     /// The prompt hook: the model drops injected memories that do not
     /// apply, under a strict timeout.
     Prompt,
-    /// `hippo capture`: after a session, the model reads what was said and
+    /// `hippo-mem capture`: after a session, the model reads what was said and
     /// hippo saves the lasting facts, off the hot path.
     Capture,
 }

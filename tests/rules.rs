@@ -1,4 +1,4 @@
-//! `hippo rules` from outside: what a session's start says, what an agent can
+//! `hippo-mem rules` from outside: what a session's start says, what an agent can
 //! and cannot do. Offline, without models. The dialogue is tested in
 //! src/confirmed.rs.
 
@@ -27,7 +27,7 @@ impl Place {
     }
 
     fn cmd(&self, args: &[&str]) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.current_dir(self.0.join("shop"))
             .args(args)
             .env("HIPPO_HOME", self.0.join("home"))
@@ -109,19 +109,19 @@ fn the_brief_is_as_before_but_for_one_line_that_can_be_turned_off() {
     let p = Place::new("line");
     p.fill(320, fact);
     let before = p.start();
-    assert!(!before.contains("hippo rules"), "{before}");
+    assert!(!before.contains("hippo-mem rules"), "{before}");
     let p = Place::new("line2");
     p.remember("Never push to main without asking, and always run make check before you commit");
     p.fill(320, fact);
     let out = p.start();
-    let (with, without): (Vec<&str>, Vec<&str>) = out.lines().partition(|l| l.contains("`hippo rules`"));
+    let (with, without): (Vec<&str>, Vec<&str>) = out.lines().partition(|l| l.contains("`hippo-mem rules`"));
     assert!(with.len() == 1 && with[0].starts_with("(1 of the notes"), "{out}");
     assert!(p.cli(&["rules", "--hint", "off"]).contains("no longer say"));
     assert_eq!(p.start().lines().collect::<Vec<_>>(), without);
     p.cli(&["rules", "--hint", "on"]);
     assert_eq!(p.start(), out);
     p.cli(&["pause"]);
-    assert!(!p.start().contains("`hippo rules`"));
+    assert!(!p.start().contains("`hippo-mem rules`"));
 }
 
 #[test]
@@ -311,7 +311,7 @@ fn a_review_that_was_not_read_through_changes_nothing() {
     let first = p.cli(&["rules", "--review"]);
     assert!(
         first.len() < 30_000
-            && first.contains("Next page: hippo rules --review 2")
+            && first.contains("Next page: hippo-mem rules --review 2")
             && !first.contains("--suggest"),
         "{first}"
     );
@@ -366,7 +366,7 @@ fn a_made_up_terminal_confirms_nothing() {
     let p = Place::new("tty");
     p.remember("Always run make check before you commit");
     let mut c = Command::new("script");
-    c.args(["-q", "/dev/null", env!("CARGO_BIN_EXE_hippo"), "rules"]).current_dir(p.0.join("shop"));
+    c.args(["-q", "/dev/null", env!("CARGO_BIN_EXE_hippo-mem"), "rules"]).current_dir(p.0.join("shop"));
     c.env("HIPPO_HOME", p.0.join("home"))
         .env("HIPPO_NAMESPACE", "shop")
         .env("HIPPO_NO_MODEL", "1")

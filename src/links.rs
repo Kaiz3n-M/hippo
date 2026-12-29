@@ -1,4 +1,4 @@
-//! How memories connect, for the map and the history in `hippo ui`.
+//! How memories connect, for the map and the history in `hippo-mem ui`.
 //!
 //! Only facts the store or the text can show make a link: a memory another
 //! one replaced (`superseded_by`), a fact a model drew out of a longer memory
@@ -81,7 +81,7 @@ pub struct Old {
     pub ns: String,
     pub memory: Memory,
     pub by: i64,
-    /// Merged away by `hippo tidy`, rather than replaced by a new value.
+    /// Merged away by `hippo-mem tidy`, rather than replaced by a new value.
     pub merged: bool,
 }
 
@@ -130,7 +130,7 @@ pub fn replaced(conn: &Connection, nss: &[&str], live: &HashSet<i64>) -> Result<
     Ok(all)
 }
 
-/// The memory each fact drawn out by a model came from (`hippo consolidate`).
+/// The memory each fact drawn out by a model came from (`hippo-mem consolidate`).
 pub fn derived(conn: &Connection) -> Result<HashMap<i64, i64>> {
     let has = conn
         .prepare_cached("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'model_derived'")?

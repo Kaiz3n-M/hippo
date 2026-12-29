@@ -2,7 +2,7 @@
 //!
 //! "Which test runner do we use?" is often asked before anyone saved the
 //! answer, though package.json has had vitest all along. At session start
-//! (and with `hippo scan`), hippo reads the manifests of the repository
+//! (and with `hippo-mem scan`), hippo reads the manifests of the repository
 //! (package.json, lockfiles, pyproject.toml, Cargo.toml, go.mod, Gemfile,
 //! composer.json, pom.xml, build.gradle, Dockerfile, compose files,
 //! workflows, version files, framework configs, terraform) in its root and
@@ -426,7 +426,7 @@ CREATE TABLE IF NOT EXISTS manifest_facts (
 );
 ";
 
-/// What a refresh did, for `hippo scan`.
+/// What a refresh did, for `hippo-mem scan`.
 #[derive(Debug, Default)]
 pub struct Report {
     /// Every fact the manifests make, with the memory a user memory kept it out by.
@@ -669,7 +669,7 @@ pub fn line(engine: &Engine, ns: &str) -> Option<String> {
     any.then_some(line)
 }
 
-/// `hippo scan`: refresh the facts of the project and say what they are.
+/// `hippo-mem scan`: refresh the facts of the project and say what they are.
 pub fn print_report(r: &Report, ns: &str) {
     if r.facts.is_empty() {
         println!("no stack facts from manifests for \"{ns}\"");

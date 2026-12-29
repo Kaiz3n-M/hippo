@@ -1,6 +1,6 @@
 //! After a session, or before it is compacted, the model reads what was said
 //! since the last time and hippo saves the lasting facts (stage `capture`,
-//! opt-in: `hippo capture on`).
+//! opt-in: `hippo-mem capture on`).
 //!
 //! The model gets the words of the user and of the assistant, and of a tool
 //! call only its name and its target: what a page or a file says itself never
@@ -12,8 +12,8 @@
 //!
 //! How far a session was read, and what a run saved and replaced, is kept in
 //! the database, in one transaction with the memories: a run cut off at any
-//! point is done again from there, and `hippo capture undo` takes back a run.
-//! The hooks only start `hippo capture run`, detached; nothing waits for it.
+//! point is done again from there, and `hippo-mem capture undo` takes back a run.
+//! The hooks only start `hippo-mem capture run`, detached; nothing waits for it.
 
 #[path = "kept.rs"]
 mod kept;
@@ -873,7 +873,7 @@ pub fn run(e: &mut Engine, cfg: &Config, id: Option<&str>, now: i64) -> Result<R
         }
         row = if done.is_ok() { 0 } else { row + 1 };
         if let Err(x) = done {
-            eprintln!("hippo capture: {x:#}");
+            eprintln!("hippo-mem capture: {x:#}");
             r.failed += 1;
             note_failure(e.conn(), &format!("{x:#}"), now)?;
         }
@@ -889,7 +889,7 @@ fn note_failure(conn: &Connection, why: &str, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// A run, as `hippo capture status` lists it.
+/// A run, as `hippo-mem capture status` lists it.
 #[derive(Debug)]
 pub struct Run {
     pub id: i64,

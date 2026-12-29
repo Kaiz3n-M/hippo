@@ -1,4 +1,4 @@
-//! `hippo pause` and `hippo resume`, typed in a session and in a shell, over
+//! `hippo-mem pause` and `hippo-mem resume`, typed in a session and in a shell, over
 //! the real hooks, server and command line. Keyword-only and offline.
 
 use serde_json::{Value, json};
@@ -24,7 +24,7 @@ impl Place {
     }
 
     fn run(&self, args: &[&str], stdin: &str) -> String {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .args(args)
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)
@@ -65,7 +65,7 @@ impl Place {
     /// `remember`, once for each of these sessions, over one server: the call
     /// is in the transcript of the session that makes it.
     fn remember(&self, calls: &[(&str, &str)]) -> Vec<String> {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .arg("serve")
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)
@@ -122,17 +122,17 @@ fn typed_in_a_session_it_holds_there_and_is_told() {
     assert_eq!(p.hook("pre-compact", "a", json!({})), "");
     assert!(!p.hook("pre-compact", "b", json!({})).is_empty());
     let r = p.remember(&[("a", "The lamp is red"), ("b", "The lamp is blue")]);
-    assert!(r[0].contains("paused saving for this session") && r[0].contains("hippo resume"), "{}", r[0]);
+    assert!(r[0].contains("paused saving for this session") && r[0].contains("hippo-mem resume"), "{}", r[0]);
     assert!(r[1].starts_with("saved"), "{}", r[1]);
     // A shell does not say whose it is.
     let r = p.run(&["remember", "The lamp is green"], "");
-    assert!(r.contains("typed in session a") && r.contains("run `hippo resume` here"), "{r}");
+    assert!(r.contains("typed in session a") && r.contains("run `hippo-mem resume` here"), "{r}");
     assert!(p.hook("session-start", "a", json!({"source": "resume"})).contains("systemMessage"));
     assert!(p.run(&["doctor"], "").contains("PAUSED in session a"));
     let l = p.list();
     assert!(l.contains("We use Go") && l.contains("blue"), "{l}");
     assert!(!l.contains("Redis") && !l.contains("red ") && !l.contains("green"), "{l}");
-    assert!(p.say("a", "hippo resume").contains("on again for this session"));
+    assert!(p.say("a", "hippo-mem resume").contains("on again for this session"));
     p.say("a", "We use Kafka for the queue.");
     assert!(p.list().contains("Kafka"));
 }
@@ -140,11 +140,11 @@ fn typed_in_a_session_it_holds_there_and_is_told() {
 #[test]
 fn a_cleared_context_stays_paused_once() {
     let p = Place::new("clear");
-    p.say("a", "hippo pause");
+    p.say("a", "hippo-mem pause");
     let start = |id: &str, source: &str| p.hook("session-start", id, json!({"source": source}));
     assert!(!start("new", "startup").contains("paused"));
     assert!(start("b", "clear").contains("systemMessage"));
-    p.say("b", "hippo resume");
+    p.say("b", "hippo-mem resume");
     assert!(!start("c", "clear").contains("paused"));
     // a itself is not resumed by that; heard of again, it passes it on again.
     p.say("a", "and now the next file please");
@@ -156,14 +156,14 @@ fn a_shell_pauses_the_project_and_resumes_all_of_it() {
     let p = Place::new("shell");
     p.say("a", "hello there");
     assert!(p.run(&["pause"], "").contains("paused for project \"shop\""));
-    assert!(p.run(&["remember", "The lamp is red"], "").contains("`hippo resume` turns it on again"));
+    assert!(p.run(&["remember", "The lamp is red"], "").contains("`hippo-mem resume` turns it on again"));
     assert!(p.run(&["-n", "other", "remember", "The lamp is blue"], "").contains("saved"));
     // A running session hears of it at its next prompt, and only once.
     assert!(p.say("a", "We use Redis for the queue.").contains("paused for this project"));
     assert!(!p.say("a", "I prefer tabs over spaces.").contains("systemMessage"));
     let l = p.list() + &p.run(&["-n", "global", "list"], "");
     assert!(!l.contains("Redis") && !l.contains("tabs"), "{l}");
-    p.say("b", "hippo pause");
+    p.say("b", "hippo-mem pause");
     assert!(p.run(&["resume"], "").contains("One session had it paused"));
     assert!(p.say("a", "go on with it").contains("saving is on again"));
     assert!(p.remember(&[("b", "The lamp is red")])[0].starts_with("saved"));
@@ -174,7 +174,7 @@ fn a_shell_pauses_the_project_and_resumes_all_of_it() {
 #[test]
 fn each_agent_is_told_in_its_own_way() {
     let p = Place::new("formats");
-    let ask = |f: &str| p.hook_as(f, "prompt", f, json!({"prompt": "hippo pause"}));
+    let ask = |f: &str| p.hook_as(f, "prompt", f, json!({"prompt": "hippo-mem pause"}));
     let v: Value = serde_json::from_str(&ask("cursor")).unwrap();
     assert!(v["continue"] == false && v["user_message"].as_str().unwrap().contains("paused"), "{v}");
     let v: Value = serde_json::from_str(&ask("gemini")).unwrap();
@@ -242,9 +242,9 @@ fn what_was_said_meanwhile_is_not_read_later() {
     let steps =
         ["./relctl channel hold beta", "./relctl bump 2.4.0", "./relctl publish 2.4.0", "./relctl tag 2.4.0"];
     let said = "Hold the beta channel first, then bump, publish and tag";
-    p.say("a", "hippo pause");
+    p.say("a", "hippo-mem pause");
     assert_eq!(turn(said, &steps).trim(), "{}");
-    p.say("a", "hippo resume");
+    p.say("a", "hippo-mem resume");
     assert_eq!(turn("thanks, what is next?", &["ls"]).trim(), "{}");
     // Said again with saving on, it is asked for.
     assert!(turn(said, &steps).contains("walked you through"));

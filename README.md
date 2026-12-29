@@ -1,22 +1,25 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-    <img src="assets/logo.png" width="180" alt="hippo logo: a friendly hippo with a small constellation of memories on its forehead">
+    <img src="assets/logo.png" width="180" alt="hippo-mem logo: a friendly hippo-mem with a small constellation of memories on its forehead">
   </picture>
 </p>
 
-<h1 align="center">hippo</h1>
+<h1 align="center">hippo-mem</h1>
 
 <p align="center">
-  <b>hippo gives your AI coding agent a memory that lasts between sessions, stored on your own machine.</b><br>
+  <b>hippo-mem gives your AI coding agent a memory that lasts between sessions, stored on your own machine.</b><br>
   It remembers your preferences, how your project is deployed and why you decided things. Works over MCP.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kaiz3n-M/hippo/actions/workflows/ci.yml"><img src="https://github.com/Kaiz3n-M/hippo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Kaiz3n-M/hippo/releases"><img src="https://img.shields.io/github/v/release/Kaiz3n-M/hippo" alt="release"></a>
+  <a href="https://github.com/Kaiz3n-M/hippo-mem/actions/workflows/ci.yml"><img src="https://github.com/Kaiz3n-M/hippo-mem/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Kaiz3n-M/hippo-mem/releases"><img src="https://img.shields.io/github/v/release/Kaiz3n-M/hippo-mem" alt="release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
+
+<p align="center"><sub>Called <b>hippo</b> until 0.25: <a href="#updating-from-hippo">updating takes one command per agent</a>.
+Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-hippo-mem">how the two compare</a>.</sub></p>
 
 <p align="center">
   <a href="#install">Install</a> ·
@@ -30,7 +33,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/ui-dark.png">
-    <img src="assets/ui.png" width="820" alt="The hippo page for an example project. The question 'where does production run?' is answered with one memory, 'Production runs on Fly.io, in the Amsterdam region', which is lit on a map between Deploy and Fly.io. Below the answer are memories that came close but were left out.">
+    <img src="assets/ui.png" width="820" alt="The hippo-mem page for an example project. The question 'where does production run?' is answered with one memory, 'Production runs on Fly.io, in the Amsterdam region', which is lit on a map between Deploy and Fly.io. Below the answer are memories that came close but were left out.">
   </picture>
 </p>
 
@@ -42,25 +45,25 @@
   agent gets the line or two that apply, not a pasted history.
 - **Warnings for old notes.** A note says to run `./scripts/deploy.sh`, but the
   file is gone: the agent sees it marked *may be outdated*.
-- **Memory you can read and fix.** `hippo ui --open` shows every memory on a
+- **Memory you can read and fix.** `hippo-mem ui --open` shows every memory on a
   local page, where you can edit or delete it.
 - **Sharing with your team through git, with no server.**
-  `hippo team init`, then `hippo remember --share "Deploys go through make release"`,
+  `hippo-mem team init`, then `hippo-mem remember --share "Deploys go through make release"`,
   then `git add .hippo/memories.jsonl .hippo/.gitattributes` and commit
   ([how](docs/cli.md#sharing-with-a-team)).
 
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
-hippo setup claude-code      # or codex, gemini, cursor, copilot, vscode, zed, claude-desktop
-hippo import                 # shows the notes you already have; add --yes to save them
+curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
+hippo-mem setup claude-code      # or codex, gemini, cursor, copilot, vscode, zed, claude-desktop
+hippo-mem import                 # shows the notes you already have; add --yes to save them
 ```
 
 Then start a new agent session. In Codex, restart it and run `/hooks` once to
-trust hippo's hooks. `hippo doctor` checks that everything is in place.
+trust hippo-mem's hooks. `hippo-mem doctor` checks that everything is in place.
 
-`hippo import`, run inside a repository, finds `CLAUDE.md`, `AGENTS.md`, Cursor
+`hippo-mem import`, run inside a repository, finds `CLAUDE.md`, `AGENTS.md`, Cursor
 and Copilot rules, Claude Code's memory folder and more. It can also read other
 memory servers' data ([what it reads](docs/cli.md#import-the-notes-you-already-have)).
 
@@ -76,26 +79,26 @@ The picture at the end of this section is from a real run. In short:
 Today, in Claude Code:
 
 ```
-you    › I prefer pnpm over npm. Can you add a lint script?
-hippo  ✓ saved: User prefers pnpm over npm.
+you        › I prefer pnpm over npm. Can you add a lint script?
+hippo-mem  ✓ saved: User prefers pnpm over npm.
 ```
 
 A week later, in a new session:
 
 ```
-you    › Which package manager should I use to install lodash?
-hippo  ↳ recalled: User prefers pnpm over npm.
-agent  › Use pnpm (pnpm add lodash), since that is your saved preference.
+you        › Which package manager should I use to install lodash?
+hippo-mem  ↳ recalled: User prefers pnpm over npm.
+agent      › Use pnpm (pnpm add lodash), since that is your saved preference.
 
-you    › What's the capital of Australia?
-hippo  · nothing relevant stored, so nothing added
+you        › What's the capital of Australia?
+hippo-mem  · nothing relevant stored, so nothing added
 ```
 
 In Claude Code, Codex and Gemini CLI, hooks do this on every prompt without the
-agent calling a tool. More in [using hippo day to day](docs/daily-use.md).
+agent calling a tool. More in [using hippo-mem day to day](docs/daily-use.md).
 
 <p align="center">
-  <img src="assets/demo.svg" width="860" alt="Session 1: the user says they prefer pnpm over npm and hippo saves it without an LLM call. Session 2, the next day: asked which package manager to use for lodash, hippo recalls the preference and Claude answers pnpm. An unrelated question about Australia gets nothing added.">
+  <img src="assets/demo.svg" width="860" alt="Session 1: the user says they prefer pnpm over npm and hippo-mem saves it without an LLM call. Session 2, the next day: asked which package manager to use for lodash, hippo-mem recalls the preference and Claude answers pnpm. An unrelated question about Australia gets nothing added.">
 </p>
 
 ## What is different
@@ -109,9 +112,9 @@ agent calling a tool. More in [using hippo day to day](docs/daily-use.md).
   When the agent calls `recall` itself, it also gets the closest memories, marked
   as possibly not answering (`HIPPO_STRICT=1` turns that off).
 - **Tests you can check.** The methods and data are in [`eval/`](eval/),
-  including the tests hippo failed or lost ([what was tried](docs/how-it-works.md#tried-measured-not-shipped)).
+  including the tests hippo-mem failed or lost ([what was tried](docs/how-it-works.md#tried-measured-not-shipped)).
 
-**Optional: `hippo capture on`.** Agents do not save everything worth keeping.
+**Optional: `hippo-mem capture on`.** Agents do not save everything worth keeping.
 With capture on, a model (by default Haiku on your own Claude plan) reads each
 Claude Code session afterwards and saves the lasting facts. It is off unless you
 turn it on.
@@ -127,7 +130,7 @@ turn it on.
 
 ## Supported agents
 
-| agent | `hippo setup …` | recall on every prompt | keeps what you state | session brief |
+| agent | `hippo-mem setup …` | recall on every prompt | keeps what you state | session brief |
 |---|---|:---:|:---:|:---:|
 | Claude Code | `claude-code` | yes | yes | yes |
 | Codex CLI | `codex` | yes | yes | yes |
@@ -153,21 +156,21 @@ conditions.
 |---|---|
 | Our 219 short developer facts, held-out half ([benchmarks](docs/benchmarks.md#our-dataset)) | answers 82% of answerable questions (BM25 keyword search: 68%); silent on 93% of off-topic ones |
 | LongMemEval_S, 500 questions, Claude Haiku 5.5 answers and Sonnet 5.5 grades ([QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy)) | 83% with `recall`, 87% with 10 results (BM25 top 10: 79%); not comparable with published GPT-4o results |
-| 11 scripted coding tasks: did the agent do what an earlier session taught it? ([outcomes](docs/benchmarks.md#coding-agent-outcomes)) | 98% with hippo 0.11.0, 82% with Claude Code's auto-memory, 62% with none |
+| 11 scripted coding tasks: did the agent do what an earlier session taught it? ([outcomes](docs/benchmarks.md#coding-agent-outcomes)) | 98% with hippo-mem 0.11.0, 82% with Claude Code's auto-memory, 62% with none |
 | 16 small projects: questions about earlier sessions ([test](eval/save/README.md)) | 86% right, up from 33% with 0.19.1; the work cost 29% more |
 
-Against other local memory servers hippo comes out ahead on some sets and behind
+Against other local memory servers hippo-mem comes out ahead on some sets and behind
 on others. On one of our short-fact sets, two tools that never stay silent
 answered more ([comparison](docs/comparison.md),
-[where hippo loses](docs/comparison.md#where-hippo-loses)).
+[where hippo-mem loses](docs/comparison.md#where-hippo-mem-loses)).
 
 ## Known limits
 
-- With hundreds of memories, unconfirmed rules often never reach the agent: one was broken in 27 of 36 test sessions. Confirm them with `hippo rules` (then 4 of 72).
+- With hundreds of memories, unconfirmed rules often never reach the agent: one was broken in 27 of 36 test sessions. Confirm them with `hippo-mem rules` (then 4 of 72).
 - English works best.
 - Near misses often still get an answer: silent on only 51% of them in the held-out half of our dataset.
 - Questions that share no words with the answer, or name only a category, are often missed.
-- "Don't save this" does not always work; `hippo pause` does.
+- "Don't save this" does not always work; `hippo-mem pause` does.
 - Old notes are flagged only when the code or version they name changes.
 
 The numbers and conditions are in [all known limits](docs/limits.md).
@@ -176,25 +179,45 @@ The numbers and conditions are in [all known limits](docs/limits.md).
 
 - Your memories are in `~/.hippo/memory.db` on your machine. The file is not encrypted.
 - By default nothing leaves your machine; the only network access is the model download.
-- Only if you opt in, `hippo capture` or [model mode](docs/configuration.md#model-mode) sends text to the model you chose.
-- Secrets hippo recognises are masked before saving. Its patterns miss some, so do not paste them.
+- Only if you opt in, `hippo-mem capture` or [model mode](docs/configuration.md#model-mode) sends text to the model you chose.
+- Secrets hippo-mem recognises are masked before saving. Its patterns miss some, so do not paste them.
 - Recalled memories are labelled as notes, not instructions ([security and privacy](docs/how-it-works.md#security-and-privacy)).
 
 ## Documentation
 
-- [Using hippo day to day](docs/daily-use.md): what happens on its own, everyday commands
+- [Using hippo-mem day to day](docs/daily-use.md): what happens on its own, everyday commands
 - [Command line and MCP tools](docs/cli.md): import, team sharing, rules, forgetting, the memory page
 - [Connecting agents](docs/agents.md) and [configuration](docs/configuration.md)
 - [How it works](docs/how-it-works.md) and [known limits](docs/limits.md)
 - [Benchmarks](docs/benchmarks.md) and [comparison](docs/comparison.md)
 - [Development and contributing](docs/development.md); [changes per release](CHANGELOG.md)
 
+## Updating from `hippo`
+
+Up to 0.25 this tool and its command were called `hippo`, like another tool's.
+Your memories, settings and `HIPPO_…` variables stay as and where they are.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
+hippo-mem setup claude-code   # again for each agent you use
+rm ~/.local/bin/hippo         # once every agent is done: by then a link to hippo-mem
+```
+
+- **Until you run setup again, everything goes on working** through that link.
+- **The MCP server is now called `hippo-mem`**, so your agent may ask once more
+  for leave to use its tools. Rules you wrote for `mcp__hippo__…` need the new
+  name, `mcp__hippo-mem__…`.
+- **Installed with cargo or by hand?** There is no link: run setup with the new
+  binary first, then `cargo uninstall hippo` or delete the old one.
+- In a chat, `hippo pause` and `hippo resume` still work, beside
+  `hippo-mem pause` and `hippo-mem resume`.
+
 ## Uninstall
 
 ```sh
-hippo setup claude-code --remove   # repeat for each agent you set up; also removes the rule files
-rm ~/.local/bin/hippo
-rm -rf ~/.hippo                    # deletes your memories and the models; hippo export first to keep them
+hippo-mem setup claude-code --remove   # repeat for each agent you set up; also removes the rule files
+rm ~/.local/bin/hippo-mem
+rm -rf ~/.hippo                    # deletes your memories and the models; hippo-mem export first to keep them
 ```
 
 The npm tool hippo-memory keeps its own data in `~/.hippo` too: if you use it,

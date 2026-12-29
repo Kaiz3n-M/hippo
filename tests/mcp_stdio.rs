@@ -10,7 +10,7 @@ fn a_damaged_database_is_told_at_session_start() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("memory.db"), "not a database ".repeat(200)).unwrap();
     let hook = |event: &str| {
-        let out = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        let out = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .args(["hook", event])
             .env("HIPPO_HOME", &dir)
             .env_remove("HIPPO_DB")
@@ -30,7 +30,7 @@ fn a_damaged_database_is_told_at_session_start() {
 #[test]
 fn serves_tools_over_stdio() {
     let dir = std::env::temp_dir().join(format!("hippo-test-{}", std::process::id()));
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hippo"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
         .arg("serve")
         .env("HIPPO_DB", dir.join("t.db"))
         .env("HIPPO_HOME", &dir)
@@ -56,7 +56,7 @@ fn serves_tools_over_stdio() {
             "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}),
         true,
     );
-    assert_eq!(init["result"]["serverInfo"]["name"], "hippo");
+    assert_eq!(init["result"]["serverInfo"]["name"], "hippo-mem");
     rpc(json!({"jsonrpc":"2.0","method":"notifications/initialized"}), false);
 
     let tools = rpc(json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), true);

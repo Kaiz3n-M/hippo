@@ -16,7 +16,7 @@ use std::sync::LazyLock;
 pub const TOOL: &str = "AskUserQuestion";
 
 /// After an answered dialog.
-pub const OFFER: &str = "hippo: the user has just decided something, and no later session will know of it. For each \
+pub const OFFER: &str = "hippo-mem: the user has just decided something, and no later session will know of it. For each \
     answer that later work has to follow (a tool, a convention, a limit, how something is to behave), call remember \
     now: one sentence with what the user decided and for what, no wider than they said it: one case is no general \
     preference. If it changes a stored note, give replaces. Leave out what is used up when this task is done (how \

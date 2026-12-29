@@ -16,7 +16,7 @@ impl Home {
     }
 
     fn run(&self, args: &[&str], stdin: &str) -> String {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_hippo"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .args(args)
             .current_dir(&self.0)
             .env("HOME", &self.0)

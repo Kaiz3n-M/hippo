@@ -1,4 +1,4 @@
-//! `hippo last`: what the latest session in a project got from hippo, when
+//! `hippo-mem last`: what the latest session in a project got from hippo, when
 //! and by which path; for one memory (`#12`), whether it was shown, or why
 //! not; and for a rule in the user's words, the same of the memories closest
 //! to it. Which of them is the rule, or whether any is, the user says:
@@ -219,7 +219,7 @@ pub enum Via {
     Recall,
     List,
     Remember,
-    /// `hippo recall` or `hippo list` in a shell: the agent's or the user's.
+    /// `hippo-mem recall` or `hippo-mem list` in a shell: the agent's or the user's.
     Shell,
 }
 
@@ -410,7 +410,7 @@ impl Note {
         }
         let (id, at) = (self.session.clone(), self.at);
         if let Err(x) = self.write(conn, Some(WAIT)) {
-            eprintln!("hippo hook: no note for `hippo last`: {x:#}");
+            eprintln!("hippo-mem hook: no note for `hippo-mem last`: {x:#}");
             session::lost_note(home, &id, at as i64);
         }
     }
@@ -491,7 +491,7 @@ pub fn from_server(engine: &Mutex<Engine>, mut n: Note, running: Vec<String>, se
     let asked = e.lock_wait();
     let _ = e.wait_for_lock(crate::busy::WAIT.min(asked));
     if let Err(x) = n.write(e.conn(), None) {
-        eprintln!("hippo: no note for `hippo last`: {x:#}");
+        eprintln!("hippo-mem: no note for `hippo-mem last`: {x:#}");
     }
     let _ = e.wait_for_lock(asked);
     e.noted.set(e.noted.get() + e.conn().total_changes() - before);
@@ -830,7 +830,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     })
 }
 
-/// `hippo last`, without a rule.
+/// `hippo-mem last`, without a rule.
 fn overview(conn: &Connection, l: &Last, ns: &str, mems: &[Mem]) -> String {
     let of: HashMap<i64, &Mem> = mems.iter().map(|m| (m.id, m)).collect();
     let mut out = heading(conn, l, ns);
@@ -882,7 +882,7 @@ fn overview(conn: &Connection, l: &Last, ns: &str, mems: &[Mem]) -> String {
             out.push_str(&row(span(conn, &today, n.at, n.at), n, whose(n)));
         }
     }
-    out.push_str("\nWas a rule ignored? hippo last \"<the rule>\"\n");
+    out.push_str("\nWas a rule ignored? hippo-mem last \"<the rule>\"\n");
     out
 }
 
@@ -1141,7 +1141,7 @@ pub fn run(
             Some(l) => overview(e.conn(), l, ns, &mems),
             None => format!(
                 "No session of \"{ns}\" is on record yet. hippo notes what it shows from this version on: hooks \
-                 and tools do it on their own (hippo doctor checks them).\n"
+                 and tools do it on their own (hippo-mem doctor checks them).\n"
             ),
         });
     };
@@ -1222,8 +1222,11 @@ pub fn run(
             out.push_str(&format!("    replaced by #{by}\n"));
         }
     }
-    out.push_str(&format!("\nIn full, by its number: hippo last \"#{}\"\n", mems[*first].id));
-    out.push_str(&format!("If none is it: hippo remember \"{}\"\n", rule.replace(['"', '`', '$', '\\'], "")));
+    out.push_str(&format!("\nIn full, by its number: hippo-mem last \"#{}\"\n", mems[*first].id));
+    out.push_str(&format!(
+        "If none is it: hippo-mem remember \"{}\"\n",
+        rule.replace(['"', '`', '$', '\\'], "")
+    ));
     Ok(out)
 }
 

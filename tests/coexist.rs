@@ -28,8 +28,8 @@ impl Home {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
         let root = dunce::canonicalize(&root).unwrap();
-        let exe = root.join("ours").join(Path::new(env!("CARGO_BIN_EXE_hippo")).file_name().unwrap());
-        std::fs::copy(env!("CARGO_BIN_EXE_hippo"), &exe).unwrap();
+        let exe = root.join("ours").join(Path::new(env!("CARGO_BIN_EXE_hippo-mem")).file_name().unwrap());
+        std::fs::copy(env!("CARGO_BIN_EXE_hippo-mem"), &exe).unwrap();
         Home { root, exe, _one: one }
     }
 
@@ -263,24 +263,25 @@ fn setup_keeps_both_and_says_so() {
     h.write(&theirs, &their_copilot_hooks());
     let before = std::fs::read_to_string(&theirs).unwrap();
     let out = h.ok(&["setup", "copilot"]);
-    assert!(out.contains("another tool") && out.contains("hippo-mcp"), "{out}");
+    assert!(out.contains("another tool") && out.contains("hippo-mem"), "{out}");
     let v = h.json(&mcp);
     assert_eq!(v["mcpServers"]["hippo"], their_server(), "theirs stays");
-    assert_eq!(v["mcpServers"]["hippo-mcp"]["args"], json!(["serve"]));
-    assert_eq!(v["mcpServers"]["hippo-mcp"]["command"], h.exe.display().to_string());
+    assert_eq!(v["mcpServers"]["hippo-mem"]["args"], json!(["serve"]));
+    assert_eq!(v["mcpServers"]["hippo-mem"]["command"], h.exe.display().to_string());
     assert_eq!(std::fs::read_to_string(&theirs).unwrap(), before);
     let ours = h.json(&h.at(".copilot/hooks/hippo-mcp.json"));
     assert!(ours["hooks"]["sessionStart"][0]["command"].as_str().unwrap().contains(" hook session-start"));
     let rules = std::fs::read_to_string(h.at(".copilot/instructions/hippo.instructions.md")).unwrap();
-    assert!(rules.contains("\"hippo-mcp\""), "the rules name our server: {rules}");
-    // The other tool gone, setup goes back to the plain name.
-    h.write(&mcp, &json!({"mcpServers": {"hippo-mcp": v["mcpServers"]["hippo-mcp"]}}));
+    assert!(rules.contains("\"hippo-mem\""), "the rules name our server: {rules}");
+    // What earlier versions wrote goes, under both names they used; a server
+    // of the tool whose name starts like ours stays.
+    let old = json!({"command": "/old/bin/hippo", "args": ["serve"]});
+    let memory = json!({"command": "hippo", "args": ["mcp"]});
+    h.write(&mcp, &json!({"mcpServers": {"hippo": old, "hippo-mcp": old, "hippo-memory": memory}}));
     h.ok(&["setup", "copilot"]);
     let v = h.json(&mcp);
-    assert!(
-        v["mcpServers"]["hippo-mcp"].is_null() && v["mcpServers"]["hippo"]["args"] == json!(["serve"]),
-        "{v}"
-    );
+    let names: Vec<&String> = v["mcpServers"].as_object().unwrap().keys().collect();
+    assert_eq!(names, ["hippo-memory", "hippo-mem"], "{v}");
 
     let toml = h.at(".codex/config.toml");
     std::fs::create_dir_all(toml.parent().unwrap()).unwrap();
@@ -288,7 +289,7 @@ fn setup_keeps_both_and_says_so() {
     h.ok(&["setup", "codex"]);
     let t: toml_edit::DocumentMut = std::fs::read_to_string(&toml).unwrap().parse().unwrap();
     assert_eq!(t["mcp_servers"]["hippo"]["args"][0].as_str(), Some("mcp"));
-    assert_eq!(t["mcp_servers"]["hippo-mcp"]["args"][0].as_str(), Some("serve"));
+    assert_eq!(t["mcp_servers"]["hippo-mem"]["args"][0].as_str(), Some("serve"));
 }
 
 /// `claude` is asked to add ours under another name, and never to remove theirs.
@@ -311,7 +312,7 @@ fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
     let calls = std::fs::read_to_string(&log).unwrap();
     assert_eq!(
         calls.trim(),
-        format!("mcp add --transport stdio --scope user hippo-mcp -- {} serve", h.exe.display())
+        format!("mcp add --transport stdio --scope user hippo-mem -- {} serve", h.exe.display())
     );
     let settings: Value =
         serde_json::from_str(&std::fs::read_to_string(h.at("claude/settings.json")).unwrap()).unwrap();
@@ -319,14 +320,43 @@ fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
     let asked: Vec<&Value> =
         after.iter().map(|g| &g["hooks"][0]).filter(|h| h["type"] == "mcp_tool").collect();
     assert_eq!(asked.len(), 1, "{after:?}");
-    assert_eq!(asked[0]["server"], "hippo-mcp", "the hook asks our server, not theirs");
+    assert_eq!(asked[0]["server"], "hippo-mem", "the hook asks our server, not theirs");
     let ours = json!({"command": h.exe.display().to_string(), "args": ["serve"]});
-    h.write(&registry, &json!({"mcpServers": {"hippo": their_server(), "hippo-mcp": ours}}));
-    assert!(h.ok(&["doctor"]).contains("registered in Claude Code as `hippo-mcp`"));
+    h.write(&registry, &json!({"mcpServers": {"hippo": their_server(), "hippo-mem": ours}}));
+    assert!(h.ok(&["doctor"]).contains("MCP server: registered in Claude Code"));
     h.ok(&["setup", "claude-code", "--remove"]);
     let calls = std::fs::read_to_string(&log).unwrap();
-    assert!(calls.trim_end().ends_with("mcp remove --scope user hippo-mcp"), "{calls}");
+    assert!(calls.trim_end().ends_with("mcp remove --scope user hippo-mem"), "{calls}");
     assert!(!calls.contains("user hippo\n"), "{calls}");
+}
+
+/// From `hippo` to `hippo-mem`: the new name is added before the old goes, the
+/// old hooks are replaced, and theirs is never touched.
+#[cfg(unix)]
+#[test]
+fn claude_code_moves_from_the_old_name() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = Home::new("upgrade");
+    let log = h.root.join("calls.txt");
+    let claude = h.root.join("bin/claude");
+    std::fs::write(&claude, format!("#!/bin/sh\necho \"$@\" >> '{}'\n[ \"$2\" != get ]\n", log.display()))
+        .unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let old = json!({"command": "/old/bin/hippo", "args": ["serve"]});
+    h.write(&h.at("claude/.claude.json"), &json!({"mcpServers": {"hippo": old}}));
+    let hook =
+        json!([{"hooks": [{"type": "command", "command": "/old/bin/hippo hook prompt", "timeout": 15}]}]);
+    h.write(&h.at("claude/settings.json"), &json!({"hooks": {"UserPromptSubmit": hook}}));
+    assert!(h.ok(&["doctor"]).contains("under its old name"));
+    let _ = std::fs::remove_file(&log);
+    h.ok(&["setup", "claude-code"]);
+    let calls = std::fs::read_to_string(&log).unwrap();
+    let calls: Vec<&str> = calls.lines().filter(|l| l.starts_with("mcp")).collect();
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(calls[0].starts_with("mcp add --transport stdio --scope user hippo-mem -- "), "{calls:?}");
+    assert_eq!(calls[1], "mcp remove --scope user hippo");
+    let s = std::fs::read_to_string(h.at("claude/settings.json")).unwrap();
+    assert!(!s.contains("/old/bin/hippo") && s.contains("hippo-mem hook prompt"), "{s}");
 }
 
 #[test]
@@ -354,6 +384,9 @@ fn doctor_reports_the_other_tool() {
     h.write(&h.at(".copilot/hooks/hippo.json"), &their_copilot_hooks());
     h.write(&h.at(".copilot/mcp-config.json"), &json!({"mcpServers": {"hippo": their_server()}}));
     h.other_hippo();
+    // An update leaves a link with our old name.
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&h.exe, h.root.join("ours/hippo")).unwrap();
     let doctor = |path: &[&str]| {
         let out = h.run_on(path, &["doctor"], "");
         assert!(out.status.success());
@@ -366,7 +399,7 @@ fn doctor_reports_the_other_tool() {
             .unwrap_or_else(|| panic!("no {what:?} in:\n{text}"))
             .to_string()
     };
-    let path = line(&ours_first, "also on PATH");
+    let path = line(&ours_first, "another tool called `hippo` is there");
     assert!(path.contains(&h.root.join("bin").display().to_string()), "{path}");
     let hooks = line(&ours_first, "settings.json has another tool's hooks");
     assert!(hooks.starts_with("!!") && hooks.contains("hippo context") && hooks.contains("PATH"), "{hooks}");
@@ -374,10 +407,6 @@ fn doctor_reports_the_other_tool() {
     assert!(ours_first.contains("Copilot CLI MCP server: not set up"), "theirs is not ours:\n{ours_first}");
 
     let theirs_first = doctor(&["bin", "ours"]);
-    let path = line(&theirs_first, "first on PATH");
-    // Written for a shell: forward slashes on Windows too.
-    let ours = h.exe.display().to_string().replace('\\', "/");
-    assert!(path.contains(&ours), "says how to run ours: {path}");
     assert!(
         line(&theirs_first, "settings.json has another tool's hooks").starts_with("ok"),
         "{theirs_first}"

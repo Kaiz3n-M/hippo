@@ -107,7 +107,7 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
     if whole(&dir.join(FILES[2])) != Some(true) {
         let _ = std::fs::remove_file(dir.join(FILES[2]));
     }
-    eprintln!("hippo: downloading model {repo_or_path} (once) to {}", dir.display());
+    eprintln!("hippo-mem: downloading model {repo_or_path} (once) to {}", dir.display());
     let revision = pin.map_or("main", |p| p.revision);
     let from = format!("https://huggingface.co/{repo_or_path}/resolve/{revision}");
     let files: Vec<_> = FILES.iter().enumerate().map(|(i, f)| (*f, pin.map(|p| p.sha256[i]))).collect();
@@ -126,7 +126,7 @@ pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Resu
     }
     if !missing.is_empty() {
         let Some(host) = host else { return Ok(None) };
-        eprintln!("hippo: downloading the encoders (once) to {}", dir.display());
+        eprintln!("hippo-mem: downloading the encoders (once) to {}", dir.display());
         download(host, dir, &missing.iter().map(|f| (f.0, Some(f.1))).collect::<Vec<_>>())?;
     }
     Ok(Some(dir.to_path_buf()))
@@ -168,7 +168,7 @@ fn one_file(agent: &ureq::Agent, url: &str, dir: &Path, name: &str, sha: Option<
         std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&part)?;
     // Held until this returns or the process ends, however it ends.
     if out.try_lock().is_err() {
-        eprintln!("hippo: another hippo is downloading {name}; waiting for it");
+        eprintln!("hippo-mem: another hippo is downloading {name}; waiting for it");
         out.lock()?;
     }
     if there()? {

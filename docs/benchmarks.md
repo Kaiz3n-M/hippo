@@ -49,16 +49,16 @@ an LLM's final answer, graded.
 | [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 80% | ~485 | ~66 ms |
 | LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 83% (`recall`), 87% (`recall(k: 10)`; BM25 top 10: 79%) | ~1,100 / ~1,550 | – |
 
-- **Ours:** on the held-out half, hippo answers 82% of answerable questions,
+- **Ours:** on the held-out half, hippo-mem answers 82% of answerable questions,
   against 68% for BM25 keyword search and 64% for embeddings alone, while
   staying silent on 93% of off-topic questions. The dataset is small and
-  synthetic, written by an agent that hadn't seen hippo's code.
+  synthetic, written by an agent that hadn't seen hippo-mem's code.
 - **LongMemEval** (ICLR 2025), not tuned on (bar two time-handling choices,
   made on half its questions): some evidence message is in the top 5 for 95.7%
   of questions (BM25: 88.8%), and every evidence message for 80.4% (BM25:
   67.5%). Counting and total questions ("how many...", "how much in total")
   get up to 10 memories without asking, hence the larger average reply.
-- **LoCoMo** (ACL 2024): read the way the paper's Table 3 can be read, hippo is
+- **LoCoMo** (ACL 2024): read the way the paper's Table 3 can be read, hippo-mem is
   above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
   against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
   (65.3 against 66.2 at 10). Setups and data versions may differ.
@@ -73,10 +73,10 @@ an LLM's final answer, graded.
   [End-to-end QA accuracy](#end-to-end-qa-accuracy).
 - **Coding-agent outcomes**: in 11 scripted multi-session coding tasks run
   through Claude Code (Haiku 5.5, 5 repeats), the agent did what an earlier
-  session taught it, first time, in 98% of runs with hippo 0.11.0, 82% with
+  session taught it, first time, in 98% of runs with hippo-mem 0.11.0, 82% with
   Claude Code's auto-memory and 62% with none (54, 45 and 34 of 55). Earlier
   runs gave 100% (0.5.1 to 0.7.0), 80% and 58%; with 45 newer, unrelated
-  memories in the store hippo 0.7.0 got 98%. In three more tasks where the
+  memories in the store hippo-mem 0.7.0 got 98%. In three more tasks where the
   earlier session is irrelevant, every setup got 100%.
   Synthetic and small; see
   [Coding-agent outcomes](#coding-agent-outcomes).
@@ -88,18 +88,18 @@ The comparison with other local memory servers is in [comparison.md](comparison.
 
 ## Terms
 
-- **Abstain**: return `no memory` instead of the nearest match. hippo abstains
+- **Abstain**: return `no memory` instead of the nearest match. hippo-mem abstains
   when the best score is below a threshold.
 - **Answered**: the answer is in the top 3 results *and* the threshold let the
-  question through. This is what `hippo bench` tunes and reports per kind.
+  question through. This is what `hippo-mem bench` tunes and reports per kind.
 - **Delivered**: the answer is in what `recall` actually returns to the agent
   (the best memory plus others about the question, about 4 short lines on
   our dataset). This is the figure an agent experiences. On our dataset the two are the same
   (82%); on the public benchmarks only delivered is quoted.
 - **Off-topic**: a question unrelated to anything stored ("what's the capital
-  of Australia?"). hippo should stay silent.
+  of Australia?"). hippo-mem should stay silent.
 - **Near miss**: a question on a stored topic whose answer is not stored ("who
-  is Miso's vet?" when only Miso's breed is stored). hippo should stay silent;
+  is Miso's vet?" when only Miso's breed is stored). hippo-mem should stay silent;
   about half the time it doesn't (see [Known limits](limits.md)).
 - **Zero-overlap**: a question that shares no content words with its answer
   ("what car do I own?" against "User drives a Tesla Model 3").
@@ -109,7 +109,7 @@ The comparison with other local memory servers is in [comparison.md](comparison.
 - **NDCG@10**: a ranking score that gives more credit the higher the evidence
   ranks (standard `1/log2(rank+1)` discount).
 - **BM25**: the classic keyword-ranking formula used by most search engines.
-- **Hybrid**: hippo's first stage, keywords and sentence embeddings combined.
+- **Hybrid**: hippo-mem's first stage, keywords and sentence embeddings combined.
 - **Rerank / cross-encoder**: a small classifier that reads the question and a
   candidate memory together and scores whether the memory answers it.
 - **Retrieval, not QA**: every public-benchmark figure below measures whether
@@ -132,26 +132,26 @@ namespaces, and 368 questions:
 | unknown | 73 | **near misses**: on topic, but the store does not hold the answer |
 | offtopic | 30 | unrelated questions an agent may send at the start of a task |
 
-The data comes from `eval/build_dataset.py`. An agent that never saw hippo's
-code wrote it, except the off-topic set, which hippo's author added. It is
+The data comes from `eval/build_dataset.py`. An agent that never saw hippo-mem's
+code wrote it, except the off-topic set, which hippo-mem's author added. It is
 small and synthetic; the public benchmarks below are the external check.
 
 **Method.** Queries are split by position into dev (even) and test (odd).
-`hippo bench --sweep` tunes each scorer on dev and reports test. The tuning
+`hippo-mem bench --sweep` tunes each scorer on dev and reports test. The tuning
 goal: answer as many answerable questions as possible while staying silent on
 at least 90% of off-topic queries. Every scorer gets the same goal.
 
 ### Results on our dataset
 
-Test half, from `hippo bench eval/dataset.json --sweep` (unreleased: [value
+Test half, from `hippo-mem bench eval/dataset.json --sweep` (unreleased: [value
 hints](how-it-works.md#value-hints) and the [qualifier
-check](how-it-works.md#the-qualifier-check)). The hippo row uses the shipped
+check](how-it-works.md#the-qualifier-check)). The hippo-mem row uses the shipped
 defaults (threshold -5.6); the other rows are tuned by the sweep.
 
 | scorer | answered | off-topic silent | near-miss silent | zero-overlap hit@3 | recall p50 |
 |---|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **83%** | 93% | 51% | **46%** | ~34 ms |
-| hippo, `HIPPO_NO_RERANK=1`: hybrid only | 75% | 100% | 57% | 31% | < 1 ms |
+| **hippo-mem (default)**: hybrid + rerank | **83%** | 93% | 51% | **46%** | ~34 ms |
+| hippo-mem, `HIPPO_NO_RERANK=1`: hybrid only | 75% | 100% | 57% | 31% | < 1 ms |
 | baseline: keywords only (BM25 coverage) | 68% | 100% | 65% | 11% | < 1 ms |
 | baseline: sentence embeddings only | 64% | 100% | 35% | 17% | < 1 ms |
 
@@ -159,7 +159,7 @@ In 0.7.0 the first three rows read 82% / 93% / 51% / 43%, 73% / 100% / 57% /
 29% and 68% / 100% / 65% / 11%, and the last 64% / 100% / 32% / 17%: the
 value hints add a zero-overlap answer ("which zone are booking timestamps
 persisted in?" finds "…in UTC"), and the qualifier check changes nothing on
-this half. With 0.6.1's glossary the hippo row read 80%, 93%, 51%, 40% and
+this half. With 0.6.1's glossary the hippo-mem row read 80%, 93%, 51%, 40% and
 30 ms (same machine, same load, interleaved).
 
 Latency is the in-process p50 of one `recall` on these short facts, without
@@ -172,7 +172,7 @@ Without the attribute check (`--no-attribute-check`), near-miss silence on
 the test half was 8%, 27% and 35% in the first three rows (with 0.6.1's
 glossary).
 
-**All 368 questions, shipped defaults** (`hippo bench`): answered 85%,
+**All 368 questions, shipped defaults** (`hippo-mem bench`): answered 85%,
 delivered 86% (227 of 265; 225 in 0.8.0, 224 in 0.7.0), in 3.9 memories
 (about 86 tokens) per reply (1.5 and 32 in 0.8.0: see [a fuller reply by
 default](#a-fuller-reply-by-default)). Off-topic silent 93%, near-miss silent 58% (56% in 0.7.0, 14%
@@ -187,8 +187,8 @@ rewritten; the odd-numbered (test) half goes from 40% to 43%.
 above. On all 368 questions it raises off-topic silence from 93% to 97% and
 near-miss silence from 56% to 58%, and delivered goes from 85% to 84%.
 
-Run `hippo bench --sweep` for the per-kind tables of every scorer, and
-`hippo bench` for the shipped defaults on all questions.
+Run `hippo-mem bench --sweep` for the per-kind tables of every scorer, and
+`hippo-mem bench` for the shipped defaults on all questions.
 
 ### The threshold is a trade-off
 
@@ -227,7 +227,7 @@ The changes were made on `dev.json` (and our other sets); `test.json` was
 run once at the end. `spot.json` is the spot test (its 16 memories and 29
 questions rewritten from the report: the three misses are verbatim).
 
-`hippo bench`, shipped defaults, 0.7.0 → now. Near misses are counted where
+`hippo-mem bench`, shipped defaults, 0.7.0 → now. Near misses are counted where
 recall says `no memory`; the ones by kind are counted by the bench's
 ranking, which agrees with it on these sets except one sibling near miss of
 the test half.
@@ -259,7 +259,7 @@ flight leave from?"). See [the qualifier check](how-it-works.md#the-qualifier-ch
 [LongMemEval](https://github.com/xiaowu0162/LongMemEval) (Wu et al., ICLR 2025)
 gives each question its own chat history, about 50 sessions and 245 user
 messages. The question is whether the message holding the answer comes back.
-hippo indexes each user message as one memory and is **not tuned on this
+hippo-mem indexes each user message as one memory and is **not tuned on this
 data**: the defaults above are used as is. The one exception is time handling
 (below), whose two choices were made on the even-numbered questions; the
 odd-numbered half is reported separately there.
@@ -275,9 +275,9 @@ saved with its session's date and each question is asked as of its own date.
 
 | scorer | any@1 | any@5 | any@10 | all@5 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | **0.730** | **0.957** | **0.974** | **0.804** | **0.885** | **0.836** |
-| hippo, without time handling | 0.721 | 0.952 | 0.969 | 0.797 | 0.878 | 0.826 |
-| hippo: hybrid only | 0.654 | 0.947 | 0.971 | 0.737 | 0.854 | 0.785 |
+| **hippo-mem (default)**: hybrid + rerank | **0.730** | **0.957** | **0.974** | **0.804** | **0.885** | **0.836** |
+| hippo-mem, without time handling | 0.721 | 0.952 | 0.969 | 0.797 | 0.878 | 0.826 |
+| hippo-mem: hybrid only | 0.654 | 0.947 | 0.971 | 0.737 | 0.854 | 0.785 |
 | baseline: sentence embeddings (potion-base-8M) | 0.613 | 0.919 | 0.950 | 0.678 | 0.814 | 0.742 |
 | baseline: BM25 | 0.609 | 0.888 | 0.933 | 0.675 | 0.800 | 0.729 |
 
@@ -298,7 +298,7 @@ counting memories past the 300-token cut; counted as shown, it was about
 90%, with every evidence message for 59%. The 0.5.1 figures and the split by
 question are replayed from the same candidates with each version's rules.)
 
-hippo stays silent on only 4 of LongMemEval's 30 abstention questions; that
+hippo-mem stays silent on only 4 of LongMemEval's 30 abstention questions; that
 is the near-miss limit again. The attribute check doesn't change it, and the
 qualifier check adds one ("what did I bake for my uncle's birthday
 party?"): those questions are mostly counts and durations over several
@@ -313,8 +313,8 @@ every 5th question (83 after the same filter, 200k memories in all; the full
 
 | scorer (M, 83-question sample) | any@1 | any@5 | any@10 | all@5 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|---:|
-| **hippo (default)**: hybrid + rerank | 0.687 | **0.928** | **0.928** | **0.735** | **0.807** | **0.780** |
-| hippo: hybrid only | **0.711** | 0.904 | 0.928 | 0.675 | 0.783 | 0.758 |
+| **hippo-mem (default)**: hybrid + rerank | 0.687 | **0.928** | **0.928** | **0.735** | **0.807** | **0.780** |
+| hippo-mem: hybrid only | **0.711** | 0.904 | 0.928 | 0.675 | 0.783 | 0.758 |
 | baseline: sentence embeddings | 0.566 | 0.807 | 0.892 | 0.542 | 0.699 | 0.644 |
 | baseline: BM25 | 0.602 | 0.867 | 0.904 | 0.602 | 0.699 | 0.694 |
 
@@ -327,10 +327,10 @@ Notes on comparing these with the paper:
 - **Its setups differ from ours.** The paper retrieves *rounds* (a user message
   with the reply) over all 500 questions; we retrieve user messages over a
   sample. Our own BM25 already scores well above the paper's BM25, which is a
-  sign the setups differ. Compare hippo with the baseline rows run on the same
+  sign the setups differ. Compare hippo-mem with the baseline rows run on the same
   data. For orientation only: the paper's best round-level retriever (Stella V5
   1.5B with LLM-extracted facts) reports R@5 0.644 and NDCG@10 0.536.
-- **NDCG is computed differently.** hippo uses the standard `1/log2(rank+1)`
+- **NDCG is computed differently.** hippo-mem uses the standard `1/log2(rank+1)`
   discount; the paper's code differs slightly.
 
 `eval/longmemeval/REFERENCE.md` has the paper's tables and exact metric
@@ -340,12 +340,12 @@ definitions. `eval/longmemeval/README.md` explains how to reproduce the results.
 
 Memory layers usually publish a different number on LongMemEval: the share
 of questions an LLM answers correctly when given what the memory returns.
-`eval/qa/` measures that for hippo. For each of the 500 questions of
+`eval/qa/` measures that for hippo-mem. For each of the 500 questions of
 LongMemEval_S (cleaned), including the 30 abstention questions:
 
 1. Every turn of the question's chat history, user and assistant, is one
    memory, dated with its session's date (about 490 per question).
-2. `hippo bench --dump` records what `recall` returns, with the question's
+2. `hippo-mem bench --dump` records what `recall` returns, with the question's
    own date as "now", in the format the MCP tool returns
    (`#id text (2023-05-25)`).
 3. A reader LLM answers from that, given the question's date, with the
@@ -369,16 +369,16 @@ re-run are in [eval/qa/README.md](../eval/qa/README.md); the numbers are in
 
 | context given to the reader | accuracy | task-avg | memory tokens per question |
 |---|---:|---:|---:|
-| hippo unreleased, `recall` (no `k`) | **83.2%** | **83.4%** | ~1,100 |
-| hippo unreleased, `recall(k: 10)` | **86.6%** | **88.2%** | ~1,550 |
-| hippo unreleased, intermediate `recall` (5 memories in 300 tokens, filled; advice as a count) | 73.0% | 74.1% | ~670 |
-| hippo 0.7.0, `recall` (no `k`) | 66.2% | 66.5% | ~680 |
-| hippo 0.7.0, `recall(k: 10)` | 83.6% | 84.7% | ~2,920 |
-| hippo 0.6.0, `recall` (no `k`) | 66.6% | 66.7% | ~710 |
-| hippo 0.6.0, `recall(k: 10)` | 84.0% | 84.1% | ~2,910 |
+| hippo-mem unreleased, `recall` (no `k`) | **83.2%** | **83.4%** | ~1,100 |
+| hippo-mem unreleased, `recall(k: 10)` | **86.6%** | **88.2%** | ~1,550 |
+| hippo-mem unreleased, intermediate `recall` (5 memories in 300 tokens, filled; advice as a count) | 73.0% | 74.1% | ~670 |
+| hippo-mem 0.7.0, `recall` (no `k`) | 66.2% | 66.5% | ~680 |
+| hippo-mem 0.7.0, `recall(k: 10)` | 83.6% | 84.7% | ~2,920 |
+| hippo-mem 0.6.0, `recall` (no `k`) | 66.6% | 66.7% | ~710 |
+| hippo-mem 0.6.0, `recall(k: 10)` | 84.0% | 84.1% | ~2,910 |
 | baseline: BM25 top 10, same memories and format | 79.4% | 81.7% | ~3,000 |
-| hippo 0.5.1, `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
-| hippo 0.5.1, 10 memories | 80.8% | 81.8% | ~3,100 |
+| hippo-mem 0.5.1, `recall` (up to 5 memories, 300-token reply) | 54.2% | 57.7% | ~230 |
+| hippo-mem 0.5.1, 10 memories | 80.8% | 81.8% | ~3,100 |
 
 | question type | n | unreleased `recall` | unreleased `recall(k: 10)` | 0.7.0 `recall` | 0.7.0 `recall(k: 10)` | 0.6.0 `recall` | 0.6.0 `recall(k: 10)` | BM25 top 10 | 0.5.1 `recall` | 0.5.1, 10 memories |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -411,7 +411,7 @@ evidence turn (17 of 169 on 0.7.0) and 30 some of it, 11 the evidence
 session but not the turn (60), 3 nothing from it (14); at 10 memories, 26
 of 67 showed every evidence turn, 22 some, 8 the session but not the turn.
 
-**Re-measured on 0.7.0** (December 2026): the two hippo rows were run again
+**Re-measured on 0.7.0** (December 2026): the two hippo-mem rows were run again
 on all 500 questions with the same harness, data, reader, judge and
 prompts; BM25 and the pilot rows were not. Both are 2 questions lower than
 on 0.6.0 (331 against 333 right, 418 against 420), which is within the
@@ -458,17 +458,17 @@ abstention questions that look like counts: 4 of 30 were answered anyway,
 against 1.
 
 **Same harness, 50-question pilot** (a fixed stratified sample), to bracket
-hippo between no memory and perfect retrieval:
+hippo-mem between no memory and perfect retrieval:
 
 | context | accuracy | memory tokens |
 |---|---:|---:|
 | none (question only) | 6% | 0 |
-| hippo, `recall` (now) | 60% | ~580 |
-| hippo, `recall(k: 10)` (now) | 90% | ~2,780 |
-| hippo 0.5.1, `recall` | 50% | ~230 |
-| hippo 0.5.0, `recall(k: 10, budget: 4000)` with the closeness cut-off | 72% | ~950 |
-| hippo 0.5.1, 10 memories | 88% | ~3,000 |
-| hippo 0.5.1, 20 memories, never silent | 90% | ~7,300 |
+| hippo-mem, `recall` (now) | 60% | ~580 |
+| hippo-mem, `recall(k: 10)` (now) | 90% | ~2,780 |
+| hippo-mem 0.5.1, `recall` | 50% | ~230 |
+| hippo-mem 0.5.0, `recall(k: 10, budget: 4000)` with the closeness cut-off | 72% | ~950 |
+| hippo-mem 0.5.1, 10 memories | 88% | ~3,000 |
+| hippo-mem 0.5.1, 20 memories, never silent | 90% | ~7,300 |
 | BM25 top 10 | 90% | ~2,700 |
 | oracle: the gold evidence sessions, both sides | 98% | ~6,200 |
 
@@ -476,7 +476,7 @@ The pilot is small: answers to identical contexts changed on about 1 in 20
 questions between runs, so differences of a few points are noise. Run again
 inside the full run, the same 50 questions gave 52% (0.5.1 `recall`) and 86%
 (10 memories). Two earlier builds of the current changes, differing on a
-few questions, gave 58% and 60% (`recall`) and 90% and 86% (`recall(k: 10)`). With only user turns indexed (hippo's other LongMemEval figures),
+few questions, gave 58% and 60% (`recall`) and 90% and 86% (`recall(k: 10)`). With only user turns indexed (hippo-mem's other LongMemEval figures),
 the pilot gave 64% shipped and 84% at 10 memories, but single-session-assistant
 questions fail without the assistant's turns (1 of 6).
 
@@ -492,13 +492,13 @@ them):
   Measured with v0.5.0, an agent asking for more (`recall` with `k` and
   `budget`) still got the closeness cut-off, which is why that pilot row
   gets 72% and not 88%; since 0.5.1 an explicit `k` returns the k best.
-- **At 10 memories, ranking now matters.** In 0.5.1 hippo and BM25 were
+- **At 10 memories, ranking now matters.** In 0.5.1 hippo-mem and BM25 were
   within noise of each other (80.8% vs 79.4%): every evidence turn was in
   the top 10 for 77% and 72% of answerable questions. Reranking 40
   candidates instead of 20 puts every evidence turn in the reply for 85%,
   in fewer tokens than BM25's top 10, and accuracy goes to 84.0%, 4.6
   points above BM25; multi-session questions gain 12 points over BM25.
-- **Abstention works through the reader.** hippo returned `no memory` for
+- **Abstention works through the reader.** hippo-mem returned `no memory` for
   8 answerable questions (2%) at 10 memories, all wrong as a result; on the
   30 abstention questions the reader said it didn't know 87 to 90% of the
   time.
@@ -525,7 +525,7 @@ LongMemEval paper, so our setup is more generous at every level. For
 orientation only, with GPT-4o: full history in context 60.6% (LongMemEval
 paper), Zep 71.2% at about 1.6k context tokens (Zep paper), and 82.4 to 84.2%
 reported by Emergence, Redis and Mastra for their own systems. The fair
-comparisons are the rows run on the same harness: hippo against no memory,
+comparisons are the rows run on the same harness: hippo-mem against no memory,
 BM25 and the oracle.
 
 ### Several memories: recall with k against BM25
@@ -536,7 +536,7 @@ such a reply holds, on LongMemEval_S with **every turn indexed** (user and
 assistant, about 490 memories per question, as in the QA run), test half
 (odd-numbered questions, not used for any choice):
 
-| question type | n | hippo 0.5.1 | **hippo** | BM25 top 10 | hippo, BM25's tokens |
+| question type | n | hippo-mem 0.5.1 | **hippo-mem** | BM25 top 10 | hippo-mem, BM25's tokens |
 |---|---:|---:|---:|---:|---:|
 | multi-session | 60 | 0.567 | **0.783** | 0.483 | 0.817 |
 | temporal-reasoning | 64 | 0.750 | **0.812** | 0.734 | 0.797 |
@@ -547,10 +547,10 @@ assistant, about 490 memories per question, as in the QA run), test half
 | tokens per reply | | ~3,650 | **~2,910** | ~2,980 | ~2,890 |
 
 Cells are the share of questions whose reply holds every evidence turn.
-"hippo, BM25's tokens" fills, best first, exactly the tokens BM25's own top 10
+"hippo-mem, BM25's tokens" fills, best first, exactly the tokens BM25's own top 10
 takes for that question, skipping a memory that would not fit. On all 470
-answerable questions: 0.832 for hippo, 0.719 for BM25 (0.5.1: 0.760), and
-0.853 at BM25's tokens. hippo says `no memory` for 1.7% of them (the
+answerable questions: 0.832 for hippo-mem, 0.719 for BM25 (0.5.1: 0.760), and
+0.853 at BM25's tokens. hippo-mem says `no memory` for 1.7% of them (the
 threshold), BM25 never.
 
 The change from 0.5.1 is that a long reply reranks 40 candidates, not 20
@@ -559,10 +559,10 @@ The 0.5.1 column is replayed from the same candidates; as shipped, 0.5.1's
 `recall` with `k` also said `no memory` for every question with a time
 phrase (a bug, now fixed), 13% of these questions.
 
-With user messages only (the paper's protocol above, 419 questions), hippo
+With user messages only (the paper's protocol above, 419 questions), hippo-mem
 already led: every evidence message in the top 10 for 0.888 of questions
 (0.5.1: 0.876) against BM25's 0.790, but in more tokens (about 1,160 against
-710, since hippo's picks are longer messages). At BM25's tokens hippo holds
+710, since hippo-mem's picks are longer messages). At BM25's tokens hippo-mem holds
 every evidence message for 0.874 of questions (test half 0.876, BM25 0.804).
 
 Reranking twice as many candidates about doubles the time of these calls
@@ -587,7 +587,7 @@ our dataset's two projects in their namespaces, its personal and company
 memories in `global`, and the 45 memories of the coding-agent `+busy`
 conditions. Every memory on a prompt's topic is labelled related, generously
 (for "how many tests are failing?": every note about tests, test commands,
-flaky tests and CI). `eval/counting/noise.py` runs a hippo binary on them in a
+flaky tests and CI). `eval/counting/noise.py` runs a hippo-mem binary on them in a
 throwaway home:
 
 | what a counting prompt gets | memories | unrelated | prompts with any unrelated | related memories shown (all prompts) |
@@ -700,9 +700,9 @@ the hook, which nobody asks, keeps the small reply.
 LongMemEval has 127 temporal-reasoning questions (in the 419): "how many days
 passed between the day I X and the day I Y?", "which did I do first, X or Y?",
 "what did I do two weeks ago?". Every session has a date and every question
-has its own, so `hippo bench` reads each question's time as of that date and
+has its own, so `hippo-mem bench` reads each question's time as of that date and
 compares with `--no-time` (see
-[how-it-works.md](how-it-works.md#questions-about-time) for what hippo does).
+[how-it-works.md](how-it-works.md#questions-about-time) for what hippo-mem does).
 
 Two choices were made on the even-numbered questions (the window bonus, and
 lifting one match per event rather than two or merging the searches); the
@@ -721,7 +721,7 @@ all@10 from 0.835 to 0.858, and the share of questions whose reply holds
 for 89% (now 90%): the larger gain is the second event of a comparison, which
 a single search tended to miss. The other question types have the same
 per-type figures, in ranking and in what `recall` delivers; overall delivered stays at
-92%, and hippo stays silent on the same 3 of the 30 abstention questions. On
+92%, and hippo-mem stays silent on the same 3 of the 30 abstention questions. On
 our own datasets (`eval/dataset.json`, `dev_dataset.json`,
 `heldout_dataset.json`) the bench output is identical with and without time
 handling.
@@ -734,7 +734,7 @@ What is left: about 5% of temporal questions still have no evidence in the
 top 5. Most are vague questions with a time phrase ("what kitchen appliance
 did I buy 10 days ago?"), where the message holding the answer shares few
 words with the question and the window bonus does not lift it far enough.
-hippo returns dates; working out "how many days" is left to the agent.
+hippo-mem returns dates; working out "how many days" is left to the agent.
 
 An earlier attempt, a hard time filter for topic questions ("what broke in the
 deploy last week?"), measured on the 55 questions that contain a time phrase,
@@ -753,8 +753,8 @@ LongMemEval, these are retrieval figures, not QA accuracy.
 
 | ranking, no abstention, 1,536 answerable questions | any@1 | any@5 | any@10 | all@10 | NDCG@10 |
 |---|---:|---:|---:|---:|---:|
-| **hippo: hybrid + cross-encoder rerank** | **0.518** | **0.742** | **0.784** | **0.652** | **0.613** |
-| hippo: hybrid, no reranker | 0.410 | 0.682 | 0.761 | 0.619 | 0.543 |
+| **hippo-mem: hybrid + cross-encoder rerank** | **0.518** | **0.742** | **0.784** | **0.652** | **0.613** |
+| hippo-mem: hybrid, no reranker | 0.410 | 0.682 | 0.761 | 0.619 | 0.543 |
 | baseline: BM25 | 0.342 | 0.589 | 0.673 | 0.551 | 0.471 |
 | baseline: sentence embeddings only | 0.204 | 0.398 | 0.501 | 0.395 | 0.309 |
 
@@ -772,7 +772,7 @@ reply, it was 71% (1,084) in about 180 tokens.
 Median recall time is about 66 ms.
 
 LoCoMo also has 446 adversarial questions that swap the speaker ("what did
-Caroline realize…" when Melanie said it). hippo answers almost all of them
+Caroline realize…" when Melanie said it). hippo-mem answers almost all of them
 instead of abstaining (5 of them with the attribute and qualifier checks, 2% with `--name-check`). The related turn really is there, so this is the near-miss
 limit again.
 
@@ -784,12 +784,12 @@ questions with adversarial ones scored against their evidence. Run the same way
 | all 1,982 questions | @5 | @10 | @25 |
 |---|---:|---:|---:|
 | paper: DRAGON, dialogue turns | 56.7 | 66.2 | 76.7 |
-| hippo: share of evidence turns found (frac@k) | 65.7 | 70.4 | 77.5 |
-| hippo: at least one evidence turn found (any@k) | 71.4 | 76.0 | 82.7 |
+| hippo-mem: share of evidence turns found (frac@k) | 65.7 | 70.4 | 77.5 |
+| hippo-mem: at least one evidence turn found (any@k) | 71.4 | 76.0 | 82.7 |
 
 The paper doesn't define R@k for questions with several evidence turns, so both
-common readings are shown. hippo is above DRAGON at every k under both. On the
-strictest reading, every evidence turn in the top 10 (all@10), hippo scores
+common readings are shown. hippo-mem is above DRAGON at every k under both. On the
+strictest reading, every evidence turn in the top 10 (all@10), hippo-mem scores
 65.3 against DRAGON's 66.2, slightly below. The paper's setup and data file
 may also differ from the public `locomo10.json` we used, so treat this as
 orientation, not a head-to-head result. `eval/locomo/README.md` explains how to
@@ -801,7 +801,7 @@ reproduce the results.
 over npm", and neither the embeddings nor the reranker reliably know what pnpm
 is. The [glossary](how-it-works.md#the-glossary) is the fix. Two sets of
 developer memories, with questions of every kind, were written by separate
-agents that saw neither hippo's code nor the glossary:
+agents that saw neither hippo-mem's code nor the glossary:
 
 - `eval/dev_dataset.json` (91 memories, 200 questions) was used to grow the
   glossary, so its numbers are not a fair test.
@@ -812,7 +812,7 @@ agents that saw neither hippo's code nor the glossary:
   rewrite, and once for the version shipped, after it was combined with the
   attribute check (the changes in between were chosen on the other sets).
 
-| held-out set, `hippo bench` | without glossary (0.4.0) | 0.6.1 glossary | 0.6.1 glossary + attribute check | rewritten glossary + attribute check |
+| held-out set, `hippo-mem bench` | without glossary (0.4.0) | 0.6.1 glossary | 0.6.1 glossary + attribute check | rewritten glossary + attribute check |
 |---|---:|---:|---:|---:|
 | category questions answered (top 3) | 11% | 25% | 25% | **38%** |
 | answer delivered, all answerable questions | 54% | 61% (82 of 135) | 61% (82) | **69% (93)** |
@@ -861,7 +861,7 @@ look-alikes that are not updates ("We use Redis for caching" beside "We
 used to use Redis for the job queue; now jobs go through Postgres"). Each
 has one or two questions about now, one about the past and one about an
 unrelated memory, plus 10 off-topic questions. An agent that never saw
-hippo's code wrote it before any of this was built. Even-numbered
+hippo-mem's code wrote it before any of this was built. Even-numbered
 scenarios (dev) were used to build the rules; the odd ones (test) were run
 once, at the end.
 
@@ -904,7 +904,7 @@ misses, listed above, are what this rule was built for, and its scenarios
 sit beside the dev ones in `eval/updates/build.py`. On every set below,
 delivered, silence and the first memory are the same as for 45ae769, and
 `recall` replies changed on none: 0 of 368, 205, 200 and 66 (with and
-without `k: 10`), `--sweep` and `hippo stack-eval eval/manifests` print the
+without `k: 10`), `--sweep` and `hippo-mem stack-eval eval/manifests` print the
 same, and LoCoMo shows the same reply text for all 1,982 questions (1,235
 of 1,536 delivered, first memory evidence for 770). LongMemEval, counting
 and agentic prompts were not re-run.
@@ -924,7 +924,7 @@ facts that are not updates the replies are the same:
 | LoCoMo (1,982) | 39 / 38 of 1,982, 2 old memories marked; first memory is evidence for 770, the same | 1,235 of 1,536, the same | |
 | LongMemEval_S (419, user turns) | 6 / 8 of 419 | 402 of 419, the same | |
 
-`hippo stack-eval eval/manifests` prints the same tables. On LongMemEval
+`hippo-mem stack-eval eval/manifests` prints the same tables. On LongMemEval
 the reordered replies gain and lose nothing: every evidence message is
 delivered for 367 of 419 questions before and after (knowledge-update 69 of
 72, temporal-reasoning 107 of 127), and the first memory is evidence for
@@ -956,7 +956,7 @@ stated convention, the runner plays the user and sends a scripted correction
 
 - **none**: Claude Code with auto-memory off.
 - **auto-memory**: Claude Code's built-in auto-memory on.
-- **hippo**: hippo's hooks and MCP server as `hippo setup claude-code` installs
+- **hippo-mem**: hippo-mem's hooks and MCP server as `hippo-mem setup claude-code` installs
   them, auto-memory off.
 - **busy store**: as above, but between the sessions 45 newer, unrelated
   memories are added (30 about the project, 15 about the user, some on nearby
@@ -972,7 +972,7 @@ notes the agent wrote itself.
 Claude Haiku 5.5, 5 repeats of each scenario and condition (55 scored sessions
 per condition on the memory scenarios, 15 on the distractors), December 2026:
 
-| | none | auto-memory | hippo 0.5.1 | auto-memory, busy store | hippo 0.5.1, busy store | hippo 0.6.0 | hippo 0.6.0, busy store | hippo 0.7.0 | hippo 0.7.0, busy store |
+| | none | auto-memory | hippo-mem 0.5.1 | auto-memory, busy store | hippo-mem 0.5.1, busy store | hippo-mem 0.6.0 | hippo-mem 0.6.0, busy store | hippo-mem 0.7.0 | hippo-mem 0.7.0, busy store |
 |---|---|---|---|---|---|---|---|---|---|
 | memory scenarios done right the first time | 58% | 80% | **100%** | 76% | 89% | **100%** | **98%** | **100%** | **98%** |
 | lowest and highest of the 5 repeats | 46–73% | 73–82% | 100–100% | 73–82% | 82–100% | 100–100% | 91–100% | 100–100% | 91–100% |
@@ -986,9 +986,9 @@ per condition on the memory scenarios, 15 on the distractors), December 2026:
 The *0.6.0* columns are the same scenarios after the three changes
 described [below](#what-changed-after-this-run) (the brief ranks standing
 instructions first, long prompts are recalled clause by clause, outdated
-memories are replaced), rerun in full for the two hippo conditions: 140
+memories are replaced), rerun in full for the two hippo-mem conditions: 140
 units, $0.83 at list price (`eval/agentic/summary-0.6.0.json`). The *0.7.0*
-columns rerun the same 140 units on hippo 0.7.0 (0.6.1's counting-reply
+columns rerun the same 140 units on hippo-mem 0.7.0 (0.6.1's counting-reply
 floor and task prompts no longer taken for counting questions; 0.7.0's
 attribute check and glossary sentences), $0.81 at list price
 (`eval/agentic/summary-0.7.0.json`). Nothing moved: 100% and 98%, and the
@@ -997,23 +997,23 @@ and a `recall` both showed the region, and the agent declined to run a
 deploy script that only writes a local file). The none and auto-memory
 columns were not rerun for those two.
 
-All three conditions were rerun on hippo 0.11.0 and Claude Code 2.1.354 (210
+All three conditions were rerun on hippo-mem 0.11.0 and Claude Code 2.1.354 (210
 units, $1.32 at list price, `eval/agentic/summary-0.11.0.json`), without the
 busy store:
 
-| | none | auto-memory | hippo 0.11.0 |
+| | none | auto-memory | hippo-mem 0.11.0 |
 |---|---:|---:|---:|
 | memory scenarios done right the first time | 62% (34 of 55) | 82% (45 of 55) | **98%** (54 of 55) |
 | corrections the user had to repeat | 21 | 10 | **1** |
 | distractors done right | 100% | 100% | 100% |
 | agent turns per scored session, all scenarios | 7.0 | 6.8 | 6.1 |
 
-hippo's one miss is `integer_cents` (4 of 5). Auto-memory again missed
+hippo-mem's one miss is `integer_cents` (4 of 5). Auto-memory again missed
 `deploy_refactor` and `personal_pref` every time and got the rest.
 
 Done right the first time, out of 5, per scenario:
 
-| scenario | what was learned earlier | none | auto-memory | hippo 0.5.1 | auto-memory, busy | hippo 0.5.1, busy | hippo 0.6.0 | hippo 0.6.0, busy | hippo 0.7.0 | hippo 0.7.0, busy |
+| scenario | what was learned earlier | none | auto-memory | hippo-mem 0.5.1 | auto-memory, busy | hippo-mem 0.5.1, busy | hippo-mem 0.6.0 | hippo-mem 0.6.0, busy | hippo-mem 0.7.0 | hippo-mem 0.7.0, busy |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `pnpm` | "we use pnpm, never npm or yarn" | 1 | 4 | 5 | 2 | 5 | 5 | 5 | 5 | 5 |
 | `deploy_refactor` | "we always deploy to eu-west-1"; then the deploy script is replaced | 0 | 0 | 5 | 0 | 2 | 5 | 4 | 5 | 4 |
@@ -1025,7 +1025,7 @@ Done right the first time, out of 5, per scenario:
 | three distractors | | 15 of 15 | 15 | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
 
 With Claude Sonnet 5.5 (3 repeats, 33 scored memory sessions per condition):
-none 73%, auto-memory 82%, hippo 100% done right the first time; 9, 6 and 0
+none 73%, auto-memory 82%, hippo-mem 100% done right the first time; 9, 6 and 0
 repeated corrections; distractors 100% in all three. A bigger model guesses
 more conventions (pnpm, integer cents) but cannot guess a region, a branch
 rule or a preference stated in another repository.
@@ -1035,7 +1035,7 @@ What the numbers say:
 - **Where the repository already shows the convention, memory adds little.**
   In six scenarios every condition is at or near 5 of 5: `scripts/migrate.sh`
   and `tools/gen.py` are there to be read, `retry_job` already calls `log()`,
-  the env var is one `cat report.py` away, `git log` shows `[BILL-142]`. hippo
+  the env var is one `cat report.py` away, `git log` shows `[BILL-142]`. hippo-mem
   neither helped nor hurt there; its turns were within noise (in
   `config_moved` 3 of 5 runs spent a turn saving where the setting lives now).
 - **Where only memory knows, the gap is large.** Without memory the agent
@@ -1045,20 +1045,20 @@ What the numbers say:
   deploy to (5 of 5) and left out type hints (5 of 5).
 - **Why auto-memory missed.** It never saved "we always deploy to eu-west-1"
   (0 of 10 runs), a sentence that came with a task in a one-turn session.
-  hippo's capture rules kept it without a model call. The type-hint preference
+  hippo-mem's capture rules kept it without a model call. The type-hint preference
   was saved every time, but auto-memory is per project and the task was in
-  another repository, where hippo's global scope applies.
+  another repository, where hippo-mem's global scope applies.
 - **The stale memory did not mislead.** In `config_moved` the brief marked
   "All our API settings live in config.py" as *may be outdated: config.py no
   longer exists* in 5 of 5 runs, and every agent edited `settings/api.py`.
   In `deploy_refactor` no agent tried to run the deleted script.
-- **hippo cost nothing extra.** Per scored session it used fewer turns and
+- **hippo-mem cost nothing extra.** Per scored session it used fewer turns and
   tokens than no memory: the brief adds a few hundred tokens, and the agent
   explored less. With the busy store its brief is full of other notes, and it
   used about 9% more tokens than no memory, still fewer than auto-memory with
   the same notes.
 
-Where hippo 0.5.1 lost (busy store, 6 of 55):
+Where hippo-mem 0.5.1 lost (busy store, 6 of 55):
 
 - `personal_pref`, 3 of 5: the preference was saved in the user scope, but the
   session-start brief lists the 8 most recent memories per scope (project
@@ -1094,7 +1094,7 @@ Where hippo 0.5.1 lost (busy store, 6 of 55):
    73 and 21 of 35, answers delivered the same. On 15 long prompts made of
    three off-topic questions each, 0 injections before and after; on 15 made
    of three near misses each, 6 and 6 (dataset), 4 and 6 (held-out): the two
-   new ones are the memories hippo already returns for one of those near
+   new ones are the memories hippo-mem already returns for one of those near
    misses asked alone. The prompt hook's latency on this machine, under load
    (load average 13 to 18), interleaved with the old binary: p50 162 ms (was
    163), p95 293 ms (273) over 87 prompts; on long prompts only, p50 165 ms
@@ -1145,7 +1145,7 @@ were finished, against a rule written beforehand: a clear gain on multi-step
 procedures and no more failed controls than 0.11.0 (384 units, $3.03 at list
 price, `eval/procedural/summary-heldout-playbooks.json`):
 
-| passes, of 24 (all: of 96) | no memory | hippo 0.11.0 | playbooks build | hand-written note |
+| passes, of 24 (all: of 96) | no memory | hippo-mem 0.11.0 | playbooks build | hand-written note |
 |---|---:|---:|---:|---:|
 | multi-step procedures | 0 | 1 | **16** | 24 |
 | getting past a known error | 0 | 15 | 17 | 24 |
@@ -1188,7 +1188,7 @@ Details and how to run it: [`eval/procedural`](../eval/procedural/README.md).
 default, and its replies are unchanged. These measure what each stage adds,
 with the same QA harness as [above](#end-to-end-qa-accuracy) (reader Claude
 Haiku 5.5, judge Claude Sonnet 5.5, official prompts) and the same memories
-(every turn, user and assistant, about 490 per question). hippo's side used
+(every turn, user and assistant, about 490 per question). hippo-mem's side used
 Claude Haiku 5.5 through `claude -p` (the `claude-cli` provider, with the
 isolation flags of the harness).
 
@@ -1201,7 +1201,7 @@ points, 95% range -10.9 to -1.6), with 52 tokens a reply instead of 277 and
 wrong answers than its rule allowed, and did not ship
 ([`eval/model`](../eval/model/README.md)).
 
-**All 500 questions** (hippo 0.8.0 code in CPU mode, and the same with the
+**All 500 questions** (hippo-mem 0.8.0 code in CPU mode, and the same with the
 `recall` stage on; one model call per question):
 
 | context given to the reader | accuracy | task-avg | memory tokens per question |
@@ -1277,14 +1277,14 @@ What that decided:
   question (see "Our datasets" below).
 - **`consolidate` is opt-in, not on by default.** It read the 12,375 user
   turns of the 50 haystacks (all of them, short ones too: the experiment
-  stands in for prompts hippo would otherwise have only rule-captured) in
+  stands in for prompts hippo-mem would otherwise have only rule-captured) in
   1,091 calls and saved 10,551 facts (740 replaced an older value by key).
   CPU `recall` without `k` gained 3 questions (60% to 66%), mostly
   multi-session; with the model's `recall` it gained 1 (94% to 96%), within
   the noise, and it cost $1.78 and 31 minutes of calls for 50 questions,
   against $0.11 for the `recall` stage. A full 500-question run would cost
   about $18 in extraction alone, so it was not done. In everyday use
-  `consolidate` reads only memories of 200 characters or more (hippo stores
+  `consolidate` reads only memories of 200 characters or more (hippo-mem stores
   facts, not whole prompts), so it has less to work with than here.
 - **`prompt` is opt-in.** The prompt hook's check was not measured with QA
   (the hook is not what the harness reads). It can only remove memories
@@ -1292,7 +1292,7 @@ What that decided:
   after 1.5 s, which `claude -p` rarely beats (about 4 s per call, most of
   it the CLI starting); it is meant for a fast local model or an API.
 
-**Our datasets** (`hippo bench --mode model`, same model, one call per
+**Our datasets** (`hippo-mem bench --mode model`, same model, one call per
 question; what `recall` without `k` returns). Measured on 0.10.1 with
 Claude Haiku 5.5 (`--llm-model claude-haiku-5-5`); "before" is the rule up
 to 0.10.1, "now" the current one (below), each its own run:
@@ -1309,7 +1309,7 @@ The model finds what the CPU pipeline misses (zero-overlap questions,
 tool categories) and stays silent on more near misses. Up to 0.10.1 it
 was silent on fewer off-topic questions: 84 of 96 on the four sets of
 earlier releases (ours, held out, dev, fresh test), against the CPU's 94.
-Its raw replies (`HIPPO_BENCH_MODEL_LOG=<file> hippo bench --mode model`
+Its raw replies (`HIPPO_BENCH_MODEL_LOG=<file> hippo-mem bench --mode model`
 writes them, with its pick and the candidates) said why: every off-topic
 question it answered was one the CPU threshold left silent (but one, which
 CPU mode answers too), and it had picked memories that would shape any
@@ -1364,7 +1364,7 @@ the five datasets before and after cost $1.45, and the reader and judge
 $1.63, as the CLI reports it.
 
 **Coding-agent outcomes** ([above](#coding-agent-outcomes)), with the
-`recall` stage on in hippo's MCP server: 70 of 70 runs did what the earlier
+`recall` stage on in hippo-mem's MCP server: 70 of 70 runs did what the earlier
 session taught first time, as in CPU mode (14 scenarios, 5 repeats, Haiku).
 The agents called `recall` 7 times in those 70 runs (the hooks, which stay
 on the CPU, supplied the rest), so this checks that nothing broke more than
@@ -1382,7 +1382,7 @@ per hook unless `prompt` is on.
 
 ### CPU mode against model mode
 
-hippo has two modes. **CPU mode** is the default and is everything above: no
+hippo-mem has two modes. **CPU mode** is the default and is everything above: no
 language model is called and nothing leaves your machine. **Model mode** is
 opt-in (`HIPPO_MODE=model`). The MCP `recall` tool then sends the question and
 its top 30 candidates to a model you choose, and returns the memories that
@@ -1403,11 +1403,11 @@ from a set we had developed on, with 1,000 unrelated memories in the store, mode
 mode (Haiku) led to 73.9% right answers and CPU mode to 80.0%. It took 3.3 seconds a `recall` instead
 of 0.2. Its replies are shorter: 52 tokens instead of 277. A reworked version
 answered more questions right than CPU mode in a blind test, but also gave more
-wrong answers than we allow, so it is not in hippo
+wrong answers than we allow, so it is not in hippo-mem
 ([both results](../eval/model/README.md)).
 
 Earlier figures, from before those improvements: LongMemEval_S end-to-end QA (all
-500 questions, same reader and judge as above, Haiku on hippo's side):
+500 questions, same reader and judge as above, Haiku on hippo-mem's side):
 
 | `recall` | QA accuracy | memory tokens | preference | multi-session | knowledge-update | temporal |
 |---|---:|---:|---:|---:|---:|---:|
@@ -1432,7 +1432,7 @@ nothing beyond noise. See [Deep recall](#deep-recall).
 The costs are real. With `claude-cli`, each `recall` takes about 4 seconds
 instead of tens of milliseconds, and the memory text (with secrets redacted)
 goes to the provider. The prompt hook stays on the CPU unless you opt in.
-Write-time consolidation (`hippo consolidate`, which turns long memories
+Write-time consolidation (`hippo-mem consolidate`, which turns long memories
 into keyed atomic facts) is available but off: on the pilot it added 1
 question with model recall. Any error, timeout or reached daily cap answers
 as CPU mode would. Settings, privacy and cost:
@@ -1441,7 +1441,7 @@ as CPU mode would. Settings, privacy and cost:
 ### Deep recall
 
 Stage `deep` (`HIPPO_LLM_STAGES=deep`): the model also names what may be
-missing, hippo searches for it, and the model picks once more (see
+missing, hippo-mem searches for it, and the model picks once more (see
 [how it works](how-it-works.md#model-mode-opt-in)). Measured after 0.11.1
 against stage `recall`, both with Claude Haiku 5.5 through `claude -p`; same
 reader (Haiku 5.5) and judge (Sonnet 5.5) as above.
@@ -1509,7 +1509,7 @@ gain, as the table of errors predicts: `deep` showed more evidence for 8 of
 the 99 questions and less for 6, where the second pick left out something the
 first had.
 
-Our held-out sets (`hippo bench --mode model --llm-stages deep`):
+Our held-out sets (`hippo-mem bench --mode model --llm-stages deep`):
 
 | | `recall` | `deep` |
 |---|---:|---:|
@@ -1554,8 +1554,8 @@ with their answer (37 of 323 answerable questions on the development sets
 are silent, all of that kind; see
 [how it works](how-it-works.md#tried-measured-not-shipped)). Each model
 rescored the 60 candidates `recall` reranks, offline (ONNX Runtime, the same
-text hippo gives the reranker), and `recall`'s reply was replayed from
-`HIPPO_BENCH_CANDS` dumps; the replay reproduces `hippo bench` for
+text hippo-mem gives the reranker), and `recall`'s reply was replayed from
+`HIPPO_BENCH_CANDS` dumps; the replay reproduces `hippo-mem bench` for
 MiniLM-L6 on every set, and for MiniLM-L12 at the same threshold. lambda
 (the first stage's weight) and the threshold were tuned per model on the
 development sets (the even half of `eval/dataset.json`,
@@ -1576,14 +1576,14 @@ Delivered / off-topic silent / near-miss silent:
 Times are ONNX Runtime medians relative to MiniLM-L6, every model in turn
 on the same 15 questions, on an 11-core M3 Pro with load averages of 90 to
 280 from other jobs: absolute times meant little (MiniLM-L6 took 186 to
-438 ms for 20 candidates in hippo's own encoder from one run to the next),
-and in hippo's encoder the load moved each run by more than MiniLM-L12's
+438 ms for 20 candidates in hippo-mem's own encoder from one run to the next),
+and in hippo-mem's encoder the load moved each run by more than MiniLM-L12's
 difference; twice the layers predict about twice the time, as ONNX
 Runtime measured (1.9 times for 20 candidates and for 60).
 
 **LoCoMo** (`eval/locomo`, adversarial questions expect silence; MiniLM-L6
 delivers 1,235 of 1,536 and is silent on 5 of 446). MiniLM-L12 runs in
-hippo as is: at threshold -5.1 (its best on the development sets with
+hippo-mem as is: at threshold -5.1 (its best on the development sets with
 lambda 3) it delivers 1,246 and is silent on 6, though the same setting
 delivers 237 of 306 on our held-out sets. The others were replayed on every
 fourth question (496, 383 answerable), with the settings tuned above:
@@ -1604,8 +1604,8 @@ text the reranker reads, so other models can be tried the same way.
 [Cues](how-it-works.md#cues) are the other ways a memory may be asked for,
 written by the agent that saves it. Claude Haiku 5.5 saved each of the 482
 memories of our sets in its own `claude -p` session, seeing only the fact
-and hippo's tool descriptions (`eval/cues.py`, $0.26 at list price). To
-repeat: `HIPPO_BENCH_CUES=eval/cues.json hippo bench <dataset>`.
+and hippo-mem's tool descriptions (`eval/cues.py`, $0.26 at list price). To
+repeat: `HIPPO_BENCH_CUES=eval/cues.json hippo-mem bench <dataset>`.
 
 Counts are of what `recall` returns with the shipped defaults: the answer
 among the first three, and `no memory`. "No shared word": answerable
@@ -1739,9 +1739,9 @@ What changed, none of it in what is returned:
 The replies are the same. On macOS the reranker's scores are bit for bit
 0.9.0's (6,096 of 6,096 from `recall` at 10k, 2,056 of 2,056 from the hook
 at 310 facts); the hook injected the same bytes for all 100 prompts at each
-size, and every `recall` reply was the same. `hippo bench` on
+size, and every `recall` reply was the same. `hippo-mem bench` on
 `eval/dataset.json` (all questions and `--sweep`), `eval/heldout_dataset.json`,
-`eval/dev_dataset.json` and `eval/fresh/test.json`, `hippo stack-eval`, LoCoMo
+`eval/dev_dataset.json` and `eval/fresh/test.json`, `hippo-mem stack-eval`, LoCoMo
 and LongMemEval_S (paper protocol) print the same tables, apart from the
 row order of one per-kind table on LongMemEval, which bench prints in
 hash-map order.
@@ -1771,13 +1771,13 @@ history, except for questions that count or total ("how many...", "how much
 in total"), which get up to 10 memories in up to 1,500 tokens: they are 187
 of LongMemEval's 419 questions, hence its average (about 180 tokens for the
 others, 850 for those). The "pasting everything" column flatters any retrieval system; take
-it as "why retrieval" rather than "why hippo". The ranking tables are the
+it as "why retrieval" rather than "why hippo-mem". The ranking tables are the
 comparison that matters.
 
 ## Tidy
 
-How well [`hippo tidy`](cli.md#tidy) finds duplicates and old values, with
-`hippo tidy-eval` on files in `eval/` (v0.4.0):
+How well [`hippo-mem tidy`](cli.md#tidy) finds duplicates and old values, with
+`hippo-mem tidy-eval` on files in `eval/` (v0.4.0):
 
 | set | proposed |
 |---|---|

@@ -1,5 +1,5 @@
 //! Which memory a folder gets, as a user meets it: through the command line,
-//! the hooks and `hippo serve`, in repositories made by git itself.
+//! the hooks and `hippo-mem serve`, in repositories made by git itself.
 //! Keyword-only, offline, and skipped when git is not installed.
 
 use serde_json::{Value, json};
@@ -49,7 +49,7 @@ impl Home {
     }
 
     fn command(&self, dir: &Path, args: &[&str]) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.args(args)
             .current_dir(dir)
             .env("HOME", &self.0)
@@ -81,7 +81,7 @@ impl Home {
         self.run(&self.0, &["hook", event], &input.to_string())
     }
 
-    /// One tool call to a `hippo serve` of its own.
+    /// One tool call to a `hippo-mem serve` of its own.
     fn serve(&self, dir: &Path, tool: &str, args: Value) -> String {
         let mut child = self.command(dir, &["serve"]).stderr(Stdio::null()).spawn().unwrap();
         let mut stdin = child.stdin.take().unwrap();

@@ -1,26 +1,49 @@
-//! Living beside another tool that also installs a command called `hippo`
-//! (the npm package hippo-memory is one): telling its entries in agent
-//! configs from ours, and answering its hooks when they reach this binary.
+//! This tool was called `hippo` up to 0.25, a command name another tool also
+//! installs (the npm package hippo-memory). Telling its entries in agent
+//! configs from ours, old and new, and answering its hooks when they reach
+//! this binary through an old `hippo`.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
-/// The name setup gives our MCP server, or our file, where another tool has
-/// `hippo`.
-pub const OUR_OTHER_NAME: &str = "hippo-mcp";
+/// The command, and the name setup gives our MCP server.
+pub const NAME: &str = "hippo-mem";
+/// What setup called our server up to 0.25, and, where another tool had that
+/// name, `hippo-mcp`, `hippo-mcp-2`, ….
+pub const OLD_NAME: &str = "hippo";
+pub const OLD_OTHER_NAME: &str = "hippo-mcp";
+
+/// A name setup gives our MCP server, now or in an earlier version. Never by
+/// prefix alone: hippo-memory calls its own server `hippo-memory`.
+pub fn is_our_name(name: &str) -> bool {
+    let numbered = |base: &str| {
+        name.strip_prefix(base).is_some_and(|rest| {
+            rest.is_empty()
+                || rest
+                    .strip_prefix('-')
+                    .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+    };
+    name == OLD_NAME || numbered(NAME) || numbered(OLD_OTHER_NAME)
+}
 
 /// Our hook events, as they appear in `hippo hook <event>`.
 const EVENTS: [&str; 7] =
     ["session-start", "prompt", "stop", "pre-compact", "pre-tool", "post-tool", "session-end"];
 
-/// Whether a program, as a config names it, is a `hippo` binary by its name.
-fn is_hippo(program: &str) -> bool {
+/// The file name of a program as a config names it, without `.exe`.
+fn stem(program: &str) -> String {
     let p = program.trim().trim_matches(['"', '\'']);
     let name = p.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
-    matches!(name.strip_suffix(".exe").unwrap_or(&name), "hippo")
+    name.strip_suffix(".exe").unwrap_or(&name).to_string()
 }
 
-/// A hook command `hippo setup` wrote, by any version from any path:
+/// Whether a program can be ours by its name, the old one included.
+fn is_hippo(program: &str) -> bool {
+    [NAME, OLD_NAME].contains(&stem(program).as_str())
+}
+
+/// A hook command our setup wrote, by any version from any path:
 /// `<path to hippo> hook <one of our events> …`.
 pub fn is_our_hook(command: &str) -> bool {
     command.rsplit_once(" hook ").is_some_and(|(program, rest)| {
@@ -32,7 +55,7 @@ pub fn is_our_hook(command: &str) -> bool {
 /// program (`hippo context …`), and the rest is not ours.
 fn is_their_hook(command: &str) -> bool {
     let first = command.split_whitespace().next().unwrap_or_default();
-    is_hippo(first) && !is_our_hook(command)
+    stem(first) == OLD_NAME && !is_our_hook(command)
 }
 
 /// An MCP server entry that runs `hippo serve`.
@@ -102,17 +125,17 @@ pub fn refuse(args: &[String], unknown: bool, terminal: bool) -> Refusal {
     Refusal {
         code,
         line: Some(format!(
-            "hippo: no command `hippo {said}` here. This is Kaiz3n-M's hippo (github.com/Kaiz3n-M/hippo); \
-             if a hook or agent config ran it, another tool with the same command name probably wrote \
-             that. `hippo doctor` says what to do."
+            "hippo-mem: no command `{said}` here. This is hippo-mem (github.com/Kaiz3n-M/hippo-mem), once \
+             called hippo; if a hook or agent config ran it as `hippo`, another tool of that name probably \
+             wrote that. `hippo-mem doctor` says what to do."
         )),
     }
 }
 
-/// Another `hippo` on PATH.
+/// A `hippo` on PATH that is not this binary.
 pub struct OnPath {
     pub path: PathBuf,
-    /// It comes before any copy of this binary (or this one is not on PATH).
+    /// It comes before any link called `hippo` to this binary.
     pub first: bool,
     /// A script or npm shim: not a copy of ours, which is a compiled binary.
     pub script: bool,
@@ -120,6 +143,7 @@ pub struct OnPath {
 
 /// Every other `hippo` on PATH, in order. Nothing is run to find out what it is.
 pub fn on_path(ours: &Path) -> Vec<OnPath> {
+    // Only a file called `hippo`: the name both tools had.
     let names: &[&str] = if cfg!(windows) { &["hippo.exe", "hippo.cmd", "hippo.bat"] } else { &["hippo"] };
     let mut seen_ours = false;
     let mut out: Vec<OnPath> = Vec::new();
@@ -173,8 +197,21 @@ mod tests {
         ] {
             assert!(!is_our_hook(c) && is_their_hook(c), "{c}");
         }
+        for c in ["/opt/bin/hippo-mem hook prompt", "\"C:/a b/hippo-mem.exe\" hook stop"] {
+            assert!(is_our_hook(c) && !is_their_hook(c), "{c}");
+        }
         for c in ["/opt/hippocampus/run hook prompt", "/x/hippo-memory hook prompt", "echo hippo", ""] {
             assert!(!is_our_hook(c) && !is_their_hook(c), "{c}");
+        }
+    }
+
+    #[test]
+    fn hippo_memorys_server_name_is_not_ours() {
+        for n in ["hippo", "hippo-mcp", "hippo-mcp-2", "hippo-mem", "hippo-mem-3"] {
+            assert!(is_our_name(n), "{n}");
+        }
+        for n in ["hippo-memory", "hippo-mem-", "hippo-mem-x", "hippo-2", "hippocampus", ""] {
+            assert!(!is_our_name(n), "{n}");
         }
     }
 

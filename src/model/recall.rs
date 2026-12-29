@@ -352,7 +352,7 @@ pub fn serve(
             Some(p.reply(&e, &c, false))
         }
         Err(x) => {
-            eprintln!("hippo: model recall failed, answering as in CPU mode: {x:#}");
+            eprintln!("hippo-mem: model recall failed, answering as in CPU mode: {x:#}");
             None
         }
     }

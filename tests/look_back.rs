@@ -1,4 +1,4 @@
-//! What the Stop hook asks for after the fourth message, with `hippo capture`
+//! What the Stop hook asks for after the fourth message, with `hippo-mem capture`
 //! on and off. The real binary, keyword-only, in a home of its own.
 
 use serde_json::{Value, json};
@@ -39,7 +39,7 @@ impl Session {
     }
 
     fn run(&self, args: &[&str], input: &Value) -> String {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.args(args).current_dir(&self.dir).env("HIPPO_HOME", &self.dir).env("HOME", &self.dir);
         c.env("CLAUDE_CONFIG_DIR", self.dir.join("claude")).env("HIPPO_NO_MODEL", "1");
         c.env_remove("HIPPO_DB").env_remove("HIPPO_CHILD").env_remove("HIPPO_NO_LOOK_BACK");

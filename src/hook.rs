@@ -349,7 +349,7 @@ pub fn patiently<T>(
         }
     }
     engine.wait_for_lock(WAITS[2])?;
-    eprintln!("hippo: another process kept the database locked; what this message states was not saved");
+    eprintln!("hippo-mem: another process kept the database locked; what this message states was not saved");
     Ok(None)
 }
 
@@ -369,7 +369,7 @@ pub fn not_working(x: &anyhow::Error) -> String {
     let why: String = x.to_string().chars().take(600).collect();
     format!(
         "hippo, the user's long-term memory, is not working in this session: nothing is recalled or saved. Tell \
-         the user, once. `hippo doctor` shows the reason: {why}\n"
+         the user, once. `hippo-mem doctor` shows the reason: {why}\n"
     )
 }
 
@@ -384,7 +384,7 @@ fn try_save<T>(
         Ok(Some(o)) => return Some(o),
         Ok(None) => *failed = Some("another process kept its database locked".into()),
         Err(x) => {
-            eprintln!("hippo hook: {x:#}");
+            eprintln!("hippo-mem hook: {x:#}");
             *failed = Some(x.to_string());
         }
     }
@@ -719,7 +719,7 @@ pub fn stop(
     // A procedure the user directed: with the same nudge, or on its own.
     let reason = match (reason, taught.and_then(|p| session::ask_playbook(home, id, &mut st, &p, &books))) {
         (Some(r), Some(a)) => Some(format!("{r}\nAlso, {a}")),
-        (None, Some(a)) => Some(format!("hippo: {a}")),
+        (None, Some(a)) => Some(format!("hippo-mem: {a}")),
         (r, None) => r,
     };
     if nudged {
@@ -741,7 +741,7 @@ pub const CHANGED_VALUE: &str = "When you change a value in this repository, rec
 /// What the brief says when memories moved apart or together (see
 /// `project::news`): the agent has the user's ear, hippo has not.
 pub fn news(text: &str) -> String {
-    format!("<hippo-memory>\nTell the user once, in a sentence: hippo: {text}.\n</hippo-memory>\n")
+    format!("<hippo-memory>\nTell the user once, in a sentence: hippo-mem: {text}.\n</hippo-memory>\n")
 }
 
 /// The database as it is, without the checks of `Engine::open`; None when

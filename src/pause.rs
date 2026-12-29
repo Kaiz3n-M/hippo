@@ -1,4 +1,4 @@
-//! `hippo pause` and `hippo resume`: a switch the user sets in exact words.
+//! `hippo-mem pause` and `hippo-mem resume`: a switch the user sets in exact words.
 //! Typed in a session it holds for that session, in a shell for the project.
 //! Meanwhile nothing is stored; recall goes on.
 //!
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS paused (
 const GUARD: &str = "
 CREATE TRIGGER IF NOT EXISTS paused_project BEFORE INSERT ON memories
 WHEN EXISTS (SELECT 1 FROM paused WHERE namespace = NEW.namespace AND session = '' AND until IS NULL)
-BEGIN SELECT RAISE(ABORT, 'the user paused saving for this project; only they turn it on again, with hippo resume'); END;";
+BEGIN SELECT RAISE(ABORT, 'the user paused saving for this project; only they turn it on again, with hippo-mem resume'); END;";
 const UNGUARD: &str = "DROP TRIGGER IF EXISTS paused_project;";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -52,7 +52,7 @@ pub fn command(prompt: &str) -> Option<Command> {
     let p = prompt.trim().trim_end_matches(['.', '!', '?', ',', ';', ':', '\u{2026}', '\u{3002}']).trim_end();
     let mut words = p.split([' ', '\t']).filter(|w| !w.is_empty());
     let (a, b) = (words.next()?, words.next()?);
-    if words.next().is_some() || !a.eq_ignore_ascii_case("hippo") {
+    if words.next().is_some() || !["hippo-mem", "hippo"].iter().any(|n| a.eq_ignore_ascii_case(n)) {
         return None;
     }
     match b.to_ascii_lowercase().as_str() {
@@ -78,22 +78,25 @@ impl Pause {
 
     /// For the user, who may not see what the agent is told.
     pub fn sign(&self) -> String {
-        format!("hippo: saving is paused for {}. Type \"hippo resume\" to turn it on again.", self.what())
+        format!(
+            "hippo-mem: saving is paused for {}. Type \"hippo-mem resume\" to turn it on again.",
+            self.what()
+        )
     }
 
     /// For the agent.
     pub fn told(&self) -> String {
         format!(
-            "hippo: the user paused saving for {}. Nothing from now on is stored; recall works as usual. Don't \
+            "hippo-mem: the user paused saving for {}. Nothing from now on is stored; recall works as usual. Don't \
              call remember, and don't keep notes elsewhere in its place. Only the user turns it on again, by \
-             typing \"hippo resume\".\n",
+             typing \"hippo-mem resume\".\n",
             self.what()
         )
     }
 
     pub fn refusal(&self) -> String {
         format!(
-            "Not saved: the user paused saving for {} ({}). Only they can turn it on again, by typing \"hippo \
+            "Not saved: the user paused saving for {} ({}). Only they can turn it on again, by typing \"hippo-mem \
              resume\". Don't keep it elsewhere; if they asked you to save it, tell them.",
             self.what(),
             when(self.since)
@@ -103,10 +106,10 @@ impl Pause {
     /// The same in a shell, where a person may read it, or an agent.
     fn in_shell(&self) -> String {
         let how = match &self.session {
-            None => "`hippo resume` turns it on again".to_string(),
+            None => "`hippo-mem resume` turns it on again".to_string(),
             Some(s) => format!(
-                "it was typed in session {}, and a shell cannot tell whether an agent there runs this. Type \"hippo \
-                 resume\" in that session, or run `hippo resume` here to turn saving on in all sessions of this \
+                "it was typed in session {}, and a shell cannot tell whether an agent there runs this. Type \"hippo-mem \
+                 resume\" in that session, or run `hippo-mem resume` here to turn saving on in all sessions of this \
                  project",
                 s.chars().take(8).collect::<String>()
             ),
@@ -364,7 +367,7 @@ pub fn refuses(
     } else if unknown {
         format!(
             "Not saved: the user paused saving in a session of this project ({}), and hippo cannot tell whether \
-             it is this one. Don't keep it elsewhere; if they asked you to save it, tell them: `hippo resume` in \
+             it is this one. Don't keep it elsewhere; if they asked you to save it, tell them: `hippo-mem resume` in \
              a shell turns saving on for all sessions of this project.",
             when(first.since)
         )
@@ -472,9 +475,9 @@ pub fn switch(conn: &Connection, names: &[String], c: Command, id: Option<&str>)
         Command::Resume => {
             let lifted = resume(conn, names, id)?;
             let what = match lifted.iter().any(|p| p.session.is_none()) {
-                _ if lifted.is_empty() => "hippo: saving is on; it was not paused here.",
-                true => "hippo: saving is on again for this project.",
-                false => "hippo: saving is on again for this session.",
+                _ if lifted.is_empty() => "hippo-mem: saving is on; it was not paused here.",
+                true => "hippo-mem: saving is on again for this project.",
+                false => "hippo-mem: saving is on again for this session.",
             };
             (format!("{what} {AGAIN}\n{done}"), what.to_string())
         }
@@ -485,8 +488,8 @@ pub fn switch(conn: &Connection, names: &[String], c: Command, id: Option<&str>)
 pub const AGAIN: &str = "Don't save what was said while it was paused, unless the user asks for that.";
 
 /// For the model of an agent whose hooks may not have heard the switch.
-pub const UNHEARD: &str = " If the user types \"hippo pause\" or \"hippo resume\" and no message from hippo confirms it, \
-     do not say it is done: `hippo pause` in a shell does it, and `hippo doctor` shows whether saving is paused.";
+pub const UNHEARD: &str = " If the user types \"hippo-mem pause\" or \"hippo-mem resume\" and no message from hippo confirms it, \
+     do not say it is done: `hippo-mem pause` in a shell does it, and `hippo-mem doctor` shows whether saving is paused.";
 
 /// It could not be switched: never silently.
 pub fn failed(c: Command, x: &anyhow::Error) -> String {
@@ -496,7 +499,7 @@ pub fn failed(c: Command, x: &anyhow::Error) -> String {
     };
     let why: String = x.to_string().chars().take(300).collect();
     format!(
-        "hippo: \"hippo {word}\" failed, so saving is {still}. Try again, or `hippo {word}` in a shell. ({why})"
+        "hippo-mem: \"hippo {word}\" failed, so saving is {still}. Try again, or `hippo {word}` in a shell. ({why})"
     )
 }
 
@@ -509,7 +512,7 @@ pub fn in_shell(conn: &Connection, names: &[String], c: Command) -> Result<Strin
             let (p, new) = pause(conn, ns, None)?;
             let was = if new { String::new() } else { format!(" It was already, {}.", when(p.since)) };
             format!(
-                "Saving is paused for project \"{ns}\", in all its sessions, until `hippo resume`.{was}\nWhat is \
+                "Saving is paused for project \"{ns}\", in all its sessions, until `hippo-mem resume`.{was}\nWhat is \
                  stored stays, and recall goes on."
             )
         }
@@ -529,18 +532,18 @@ pub fn in_shell(conn: &Connection, names: &[String], c: Command) -> Result<Strin
     })
 }
 
-/// For `hippo doctor`.
+/// For `hippo-mem doctor`.
 pub fn status(conn: &Connection, names: &[String]) -> Result<Vec<String>> {
     let all = all(conn)?;
     Ok(all
         .iter()
         .map(|p| {
             let here = names.contains(&p.ns);
-            let turn_on = if here { "hippo resume" } else { "hippo resume, in that project" };
+            let turn_on = if here { "hippo-mem resume" } else { "hippo-mem resume, in that project" };
             match &p.session {
                 None => format!("saving is PAUSED for project \"{}\" {} (on again: {turn_on})", p.ns, when(p.since)),
                 Some(s) => format!(
-                    "saving is PAUSED in session {} of \"{}\" {} (on again: \"hippo resume\" typed there; for all \
+                    "saving is PAUSED in session {} of \"{}\" {} (on again: \"hippo-mem resume\" typed there; for all \
                      sessions: {turn_on})",
                     s.chars().take(8).collect::<String>(),
                     p.ns,
@@ -562,24 +565,30 @@ mod tests {
 
     #[test]
     fn only_the_exact_words_are_the_switch() {
-        for p in ["hippo pause", "Hippo Pause.", " HIPPO  PAUSE!\n", "hippo pause\u{2026}", "hippo pause ."] {
+        for p in [
+            "hippo-mem pause",
+            "Hippo Pause.",
+            " HIPPO  PAUSE!\n",
+            "hippo-mem pause\u{2026}",
+            "hippo-mem pause .",
+        ] {
             assert_eq!(command(p), Some(Command::Pause), "{p}");
         }
-        assert_eq!(command("hippo resume"), Some(Command::Resume));
+        assert_eq!(command("hippo-mem resume"), Some(Command::Resume));
         for p in [
             "",
             "hippo",
             "pause",
             "/hippo pause",
-            "`hippo pause`",
-            "hippo pause please",
+            "`hippo-mem pause`",
+            "hippo-mem pause please",
             "hippo\npause",
             "hippo-pause",
             "hippopause",
             "how do I pause hippo?",
-            "hippo pause the build",
-            "!hippo pause",
-            "hippo: pause",
+            "hippo-mem pause the build",
+            "!hippo-mem pause",
+            "hippo-mem: pause",
             "hippo paused",
         ] {
             assert_eq!(command(p), None, "{p}");
@@ -593,7 +602,7 @@ mod tests {
         pause(e.conn(), "shop", None).unwrap();
         // What an older hippo would do, too: nothing in the engine asks.
         let x = e.remember("shop", "Tills close at seven", None, &[], None).unwrap_err();
-        assert!(format!("{x:#}").contains("hippo resume"), "{x:#}");
+        assert!(format!("{x:#}").contains("hippo-mem resume"), "{x:#}");
         e.remember("other", "Trains run hourly", None, &[], None).unwrap();
         assert_eq!(resume(e.conn(), &names(), None).unwrap().len(), 1);
         e.remember("shop", "Tills close at seven", None, &[], None).unwrap();

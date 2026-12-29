@@ -1,6 +1,6 @@
-//! `hippo setup claude-code`: register the MCP server and the hooks.
+//! `hippo-mem setup claude-code`: register the MCP server and the hooks.
 
-use crate::namesake::{self, OUR_OTHER_NAME};
+use crate::namesake::{self, NAME, OLD_NAME, OLD_OTHER_NAME};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -109,7 +109,7 @@ fn is_ours(handler: &Value) -> bool {
 fn is_look(handler: &Value) -> bool {
     handler["type"] == "mcp_tool"
         && handler["tool"] == crate::look::TOOL
-        && handler["server"].as_str().is_some_and(|s| s == "hippo" || s.starts_with(OUR_OTHER_NAME))
+        && handler["server"].as_str().is_some_and(namesake::is_our_name)
 }
 
 fn is_command_of_ours(handler: &Value) -> bool {
@@ -163,10 +163,10 @@ fn claude_specs(exe: &Path) -> Vec<HookSpec> {
     s
 }
 
-/// Only with `hippo capture` on.
+/// Only with `hippo-mem capture` on.
 const SESSION_END: (&str, &str) = ("SessionEnd", "session-end");
 
-/// Whether `hippo capture` is on: only then does the end of a session matter.
+/// Whether `hippo-mem capture` is on: only then does the end of a session matter.
 fn reads_sessions() -> bool {
     #[cfg(test)]
     return TEST_CAPTURE.get();
@@ -174,7 +174,7 @@ fn reads_sessions() -> bool {
     crate::model::switch::by_file(&crate::home())
 }
 
-/// After `hippo capture` was turned on or off: Claude Code's hooks, if hippo's
+/// After `hippo-mem capture` was turned on or off: Claude Code's hooks, if hippo's
 /// are there. Whether they are.
 pub fn follow_capture() -> Result<bool> {
     let path = settings_path();
@@ -192,7 +192,7 @@ pub fn follow_capture() -> Result<bool> {
 }
 
 /// Settings with our hook for the end of a session, or without it. All other
-/// hooks stay as `hippo setup` wrote them: which of them there are depends on
+/// hooks stay as `hippo-mem setup` wrote them: which of them there are depends on
 /// the Claude Code it found and on the server's name.
 fn with_session_end(mut settings: Value, exe: &Path, on: bool) -> Value {
     let (event, arg) = SESSION_END;
@@ -281,7 +281,7 @@ fn gemini_specs(exe: &Path) -> Vec<HookSpec> {
             event,
             matcher,
             handler: json!({
-                "name": "hippo",
+                "name": NAME,
                 "type": "command",
                 "command": hook_command(exe, arg, Some("gemini")),
                 "timeout": 15000
@@ -411,7 +411,7 @@ fn factory_specs(exe: &Path) -> Vec<HookSpec> {
 /// stdin (not supported on Windows).
 pub fn cline_hook_script(exe: &Path, arg: &str) -> String {
     format!(
-        "#!/bin/sh\n# Written by `hippo setup cline`; removed by `hippo setup cline --remove`.\nexec {}\n",
+        "#!/bin/sh\n# Written by `hippo-mem setup cline`; removed by `hippo-mem setup cline --remove`.\nexec {}\n",
         hook_command(exe, arg, Some("cline"))
     )
 }
@@ -419,7 +419,7 @@ pub fn cline_hook_script(exe: &Path, arg: &str) -> String {
 /// What hippo asks of agents that load an instructions file but cannot
 /// recall on each prompt by themselves (Copilot, Zed): about 100 tokens,
 /// read once per session.
-const RULES: &str = "hippo is the user's memory across sessions (MCP server \"hippo\"). Before \
+const RULES: &str = "hippo-mem is the user's memory across sessions (MCP server \"hippo-mem\"). Before \
 answering anything that may depend on the user, this project or earlier sessions, or asking something \
 they may have said before, call `recall`. Save what a later session would need (a preference, a \
 convention, a decision and why, a hard-won fix) with `remember`, one self-contained sentence; for a \
@@ -427,9 +427,10 @@ temporary instruction (\"for now…\") pass `expires: \"session\"`.";
 
 /// `RULES` for our server under the name it has in this agent.
 fn rules(server: &str) -> String {
-    RULES.replacen("\"hippo\"", &format!("\"{server}\""), 1)
+    RULES.replacen("\"hippo-mem\"", &format!("\"{server}\""), 1)
 }
 
+/// As written since the first version: a changed marker would leave the old block.
 const BLOCK_START: &str = "<!-- hippo:start (written by `hippo setup`; edit outside this block) -->";
 const BLOCK_END: &str = "<!-- hippo:end -->";
 
@@ -493,25 +494,23 @@ fn claude_server(name: &str, ask: bool) -> Option<bool> {
     Some(namesake::is_our_server(Some(command), &args))
 }
 
-/// What `hippo doctor` says about another tool called `hippo`: on PATH, and
+/// What `hippo-mem doctor` says about another tool called `hippo`: on PATH, and
 /// its hooks in the agents' configs. Empty when there is none.
 pub fn namesake_status() -> Vec<(bool, String)> {
     let Ok(exe) = this_exe() else { return Vec::new() };
     let mut out = Vec::new();
     let found = namesake::on_path(&exe);
     for o in &found {
-        let what = if o.script { "another tool called `hippo`" } else { "another `hippo` binary" };
         let p = o.path.display();
         out.push((
             true,
-            if o.first {
-                format!(
-                    "PATH: {what} comes first on PATH: {p}. Typing `hippo` runs that one; this one is {} \
-                     (hooks and MCP entries from `hippo setup` name it in full)",
-                    shell_path(&exe)
-                )
+            if o.script {
+                format!("PATH: another tool called `hippo` is there: {p}. It does not get in the way: this one is `hippo-mem`")
             } else {
-                format!("PATH: {what} is also on PATH, after this one: {p}")
+                format!(
+                    "PATH: another `hippo` binary is there: {p}. If it is this tool from before it was called \
+                     hippo-mem, delete it once `hippo-mem setup` has run for each of your agents"
+                )
             },
         ));
     }
@@ -530,9 +529,9 @@ pub fn namesake_status() -> Vec<(bool, String)> {
         let advice = if theirs_first {
             "they run that tool, and both add to the agent's context".to_string()
         } else {
-            "`hippo` on PATH is not that tool, so they fail (without blocking you). To use both, put that \
-             tool's folder before this one's on PATH; otherwise remove those hooks with its own uninstall \
-             command, or by hand"
+            "`hippo` on PATH is not that tool, so they fail (without blocking you). To use both, delete the \
+             old `hippo` of this tool, or put that tool's folder before it on PATH; otherwise remove those \
+             hooks with that tool's own uninstall command, or by hand"
                 .to_string()
         };
         out.push((theirs_first, format!("{} has another tool's hooks (`{short}`…): {advice}", f.display())));
@@ -540,7 +539,7 @@ pub fn namesake_status() -> Vec<(bool, String)> {
     out
 }
 
-/// What `hippo doctor` reports about the Claude Code integration.
+/// What `hippo-mem doctor` reports about the Claude Code integration.
 pub fn claude_code_status() -> Vec<(bool, String)> {
     let mut out = Vec::new();
     let path = settings_path();
@@ -559,10 +558,13 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
             .filter_map(|h| h["command"].as_str().map(str::to_string))
             .collect();
         match cmds.first() {
-            None => out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)"))),
+            None => {
+                out.push((false, format!("{event} hook: not installed (run `hippo-mem setup claude-code`)")))
+            }
             Some(c) => {
                 let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
-                let note = if current { "" } else { " (points at a different hippo binary)" };
+                let note =
+                    if current { "" } else { " (names another binary; run `hippo-mem setup claude-code`)" };
                 out.push((current && c.ends_with(arg), format!("{event} hook: {c}{note}")));
             }
         }
@@ -572,20 +574,27 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         if groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten()).any(is_look) {
             out.push((true, format!("{event} hook: asks the running server")));
         } else if mcp_hooks() {
-            out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)")));
+            out.push((false, format!("{event} hook: not installed (run `hippo-mem setup claude-code`)")));
         }
     }
-    match run_claude(&["mcp".into(), "get".into(), "hippo".into()]) {
-        Ok(o) if o.status.success() && claude_server("hippo", true) != Some(false) => {
+    match run_claude(&["mcp".into(), "get".into(), NAME.into()]) {
+        Ok(o) if o.status.success() && claude_server(NAME, true) != Some(false) => {
             out.push((true, "MCP server: registered in Claude Code".into()))
         }
-        Ok(_) if claude_server(OUR_OTHER_NAME, false) == Some(true) => {
-            out.push((true, format!("MCP server: registered in Claude Code as `{OUR_OTHER_NAME}`")))
-        }
-        Ok(_) => out.push((false, "MCP server: not registered (run `hippo setup claude-code`)".into())),
+        Ok(_) if old_servers(&|n| claude_server(n, false)).next().is_some() => out.push((
+            false,
+            "MCP server: registered in Claude Code under its old name (run `hippo-mem setup claude-code`)"
+                .into(),
+        )),
+        Ok(_) => out.push((false, "MCP server: not registered (run `hippo-mem setup claude-code`)".into())),
         Err(_) => out.push((false, "MCP server: `claude` is not on PATH, could not check".into())),
     }
     out
+}
+
+/// The names up to 0.25 under which ours is still registered.
+fn old_servers(owner: &dyn Fn(&str) -> Option<bool>) -> impl Iterator<Item = &'static str> {
+    [OLD_NAME, OLD_OTHER_NAME].into_iter().filter(|n| owner(n) == Some(true))
 }
 
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -593,8 +602,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let path = settings_path();
     // Which name ours has or gets, and whether there is one to remove.
     let owner = |n: &str| claude_server(n, !o.dry_run);
-    let theirs = owner("hippo") == Some(false);
-    let name = if theirs { server_name(owner) } else { "hippo".to_string() };
+    let theirs = owner(OLD_NAME) == Some(false);
+    let name = server_name(owner);
+    let old: Vec<&str> = old_servers(&owner).collect();
     let add = !o.remove && !o.no_hooks;
     let mut specs = claude_specs(&exe);
     if add && mcp_hooks() {
@@ -612,7 +622,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         Ok((before, after))
     };
     let (before, after) = settings()?;
-    let nothing_of_ours = o.remove && theirs && owner(&name).is_none();
+    let nothing_of_ours = o.remove && (theirs || !old.is_empty()) && owner(&name).is_none();
     let mcp_args = |verb: &str| -> Vec<String> {
         match verb {
             "add" => ["mcp", "add", "--transport", "stdio", "--scope", "user", &name, "--"]
@@ -623,6 +633,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             _ => ["mcp", "remove", "--scope", "user", &name].into_iter().map(String::from).collect(),
         }
     };
+    let remove_old = |n: &str| ["mcp", "remove", "--scope", "user", n].map(String::from);
     let verb = if o.remove { "remove" } else { "add" };
     if theirs {
         let ours = if o.remove { String::new() } else { format!("; ours goes in as `{name}`") };
@@ -635,6 +646,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if o.dry_run {
         if !nothing_of_ours {
             println!("would run: claude {}", mcp_args(verb).join(" "));
+        }
+        for n in &old {
+            println!("would run: claude {}", remove_old(n).join(" "));
         }
         if after != before {
             println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
@@ -668,6 +682,17 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             "{step} MCP server: `claude` is not on PATH; run this yourself:\n    claude {}",
             mcp_args(verb).join(" ")
         ),
+    }
+    // After ours is there under the new name: a failure above leaves the old
+    // one working.
+    for n in &old {
+        match run_claude(&remove_old(n)) {
+            Ok(out) if out.status.success() => println!("    removed the server's old name, `{n}`"),
+            _ => println!(
+                "    could not remove the server's old name; run this yourself:\n    claude {}",
+                remove_old(n).join(" ")
+            ),
+        }
     }
     // Read again: the download can take minutes, and Claude Code writes to
     // this file too (a permission granted meanwhile).
@@ -770,13 +795,13 @@ fn server_entry(exe: &Path, extra: Value) -> Value {
     e
 }
 
-/// The name for our server among the ones a config has: `hippo`, unless that
+/// The name for our server among the ones a config has: `hippo-mem`, unless that
 /// is another tool's. `owner(name)`: None when there is no such entry,
 /// otherwise whether it is ours.
 fn server_name(owner: impl Fn(&str) -> Option<bool>) -> String {
     let free = |n: &String| owner(n) != Some(false);
-    let numbered = (2..).map(|i| format!("{OUR_OTHER_NAME}-{i}"));
-    ["hippo".to_string(), OUR_OTHER_NAME.to_string()].into_iter().chain(numbered).find(free).unwrap()
+    let numbered = (2..).map(|i| format!("{NAME}-{i}"));
+    std::iter::once(NAME.to_string()).chain(numbered).find(free).unwrap()
 }
 
 /// `server_name` in a JSON config whose servers are under `key`.
@@ -785,8 +810,8 @@ fn json_server_name(config: &Value, key: &str) -> String {
 }
 
 /// Config with our server under `key` set to `entry`, or removed when `entry`
-/// is None. A server called `hippo` that is not ours stays, and ours goes in
-/// under another name.
+/// is None. Ours under an earlier name goes; a server called `hippo` that is
+/// not ours stays.
 pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value {
     let name = json_server_name(&config, key);
     let mine: Vec<String> = config[key]
@@ -823,7 +848,7 @@ pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value 
 /// The names setup gives our server; one the user added under another name
 /// is theirs to keep.
 fn ours_by_name(name: &str) -> bool {
-    name == "hippo" || name.starts_with(OUR_OTHER_NAME)
+    namesake::is_our_name(name)
 }
 
 #[cfg(test)]
@@ -904,7 +929,7 @@ impl Agent {
         }
     }
 
-    /// The name `hippo setup` takes.
+    /// The name `hippo-mem setup` takes.
     pub fn arg(self) -> &'static str {
         match self {
             Self::ClaudeDesktop => "claude-desktop",
@@ -1024,7 +1049,7 @@ impl Agent {
                 ),
                 Part {
                     label: "hooks",
-                    path: copilot().join("hooks").join(format!("{OUR_OTHER_NAME}.json")),
+                    path: copilot().join("hooks").join(format!("{OLD_OTHER_NAME}.json")),
                     edit: Edit::Json(Box::new({
                         let exe = exe.clone();
                         move |v, add| with_copilot_hooks(v, &exe, add)
@@ -1041,7 +1066,7 @@ impl Agent {
                     label: "rules",
                     path: copilot().join("instructions").join("hippo.instructions.md"),
                     edit: Edit::Text(format!(
-                        "---\napplyTo: \"**\"\n---\n\n<!-- Written by `hippo setup copilot`. -->\n\n{}\n",
+                        "---\napplyTo: \"**\"\n---\n\n<!-- Written by `hippo-mem setup copilot`. -->\n\n{}\n",
                         rules(&name_in(&copilot().join("mcp-config.json"), "mcpServers"))
                     )),
                 },
@@ -1069,12 +1094,12 @@ impl Agent {
                     "Restart Cline. The CLI reads the MCP server from this file; in the VS Code extension, add it under MCP Servers > Configure (the hooks work in both)."
                 }
             }
-            Self::Gemini => "Restart Gemini CLI to load hippo.",
-            Self::VsCode => "Restart VS Code (or run MCP: List Servers) and start hippo when asked.",
+            Self::Gemini => "Restart Gemini CLI to load hippo-mem.",
+            Self::VsCode => "Restart VS Code (or run MCP: List Servers) and start hippo-mem when asked.",
             Self::Zed => {
                 "Zed picks up settings changes on its own. Zed has no hooks: its rules file (AGENTS.md) asks the agent to call recall."
             }
-            Self::ClaudeDesktop => "Restart Claude Desktop to load hippo.",
+            Self::ClaudeDesktop => "Restart Claude Desktop to load hippo-mem.",
         }
     }
 }
@@ -1123,14 +1148,14 @@ fn say_others(path: &Path, removing: bool) {
     let (server, hooks) = others_in(path);
     let p = path.display();
     if server {
-        let ours = if removing { "" } else { "; ours goes in beside it under another name" };
+        let ours = if removing { "" } else { "; ours goes in as `hippo-mem`" };
         println!(
             "    {p}: the MCP server called `hippo` is another tool's (or one you added); left as it is{ours}"
         );
     }
     if let Some(c) = hooks.first() {
         println!(
-            "    {p}: hooks of another tool called `hippo` (`{c}`) left as they are; see `hippo doctor`"
+            "    {p}: hooks of another tool called `hippo` (`{c}`) left as they are; see `hippo-mem doctor`"
         );
     }
 }
@@ -1162,11 +1187,12 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
         |v: &Value| serde_json::to_string_pretty(v).map(|s| line_endings_of(text.as_deref(), s + "\n"));
     match &parts[0].edit {
         Edit::Text(content) => {
-            let ours = |t: &str| t.contains("Written by `hippo setup");
+            let ours =
+                |t: &str| t.contains("Written by `hippo-mem setup") || t.contains("Written by `hippo setup");
             Ok(match (add(parts[0]), &text) {
                 (true, Some(t)) if !ours(t) => {
                     bail!(
-                        "{} was not written by hippo setup; not touching it (rename it and run setup again)",
+                        "{} was not written by hippo-mem setup; not touching it (rename it and run setup again)",
                         path.display()
                     )
                 }
@@ -1349,7 +1375,7 @@ pub enum Status {
     Off,
 }
 
-/// What `hippo doctor` reports about every agent installed here (one whose
+/// What `hippo-mem doctor` reports about every agent installed here (one whose
 /// config directory exists).
 pub fn agents_status() -> Vec<(Status, String)> {
     let Ok(exe) = this_exe() else {
@@ -1368,7 +1394,7 @@ pub fn agents_status() -> Vec<(Status, String)> {
                     out.push((
                         Status::Stale,
                         format!(
-                            "{} hooks: {} holds the ones of an earlier version; run `hippo setup {}`",
+                            "{} hooks: {} holds the ones of an earlier version; run `hippo-mem setup {}`",
                             a.name(),
                             p.path.display(),
                             a.arg()
@@ -1384,12 +1410,12 @@ pub fn agents_status() -> Vec<(Status, String)> {
                 Ok(_) if present => out.push((
                     Status::Stale,
                     format!(
-                        "{what}: {} differs from what setup writes (another hippo binary?); run `hippo setup {}`",
+                        "{what}: {} differs from what setup writes (an earlier version, or another binary?); run `hippo-mem setup {}`",
                         p.path.display(),
                         a.arg()
                     ),
                 )),
-                Ok(_) => out.push((Status::Off, format!("{what}: not set up (`hippo setup {}`)", a.arg()))),
+                Ok(_) => out.push((Status::Off, format!("{what}: not set up (`hippo-mem setup {}`)", a.arg()))),
                 Err(e) => out.push((Status::Stale, format!("{what}: {e:#}"))),
             }
         }
@@ -1428,11 +1454,11 @@ mod tests {
         let theirs = json!({"type": "mcp_tool", "server": "scanner", "tool": "look"});
         let mine = json!({"hooks": {"PostToolUse": [{"matcher": "Write", "hooks": [theirs]}]}});
         let mut specs = claude_specs(exe);
-        specs.extend(look_specs(OUR_OTHER_NAME));
+        specs.extend(look_specs(NAME));
         let once = with_nested_hooks(mine.clone(), &specs, true);
         assert_eq!(with_nested_hooks(once.clone(), &specs, true), once, "setup must be idempotent");
         let h = &once["hooks"]["PostToolUseFailure"][0]["hooks"][0];
-        assert_eq!((h["server"].as_str(), h["tool"].as_str()), (Some(OUR_OTHER_NAME), Some("look")));
+        assert_eq!((h["server"].as_str(), h["tool"].as_str()), (Some(NAME), Some("look")));
         assert_eq!(h["input"]["event"], "PostToolUseFailure");
         assert_eq!(with_hooks(once, exe, false), mine, "remove restores the original");
         assert_eq!(version_of("2.1.358 (Claude Code)\n"), Some((2, 1, 358)));
@@ -1444,7 +1470,7 @@ mod tests {
         let exe = Path::new("/opt/bin/hippo");
         let mine = json!({"theme": "dark", "mcpServers": {"github": {"command": "gh-mcp"}}});
         let added = with_mcp_server(mine.clone(), exe, true);
-        assert_eq!(added["mcpServers"]["hippo"]["args"][0], "serve");
+        assert_eq!(added["mcpServers"]["hippo-mem"]["args"][0], "serve");
         assert_eq!(added["mcpServers"]["github"]["command"], "gh-mcp");
         assert_eq!(with_mcp_server(added.clone(), exe, true), added);
         assert_eq!(with_mcp_server(added, exe, false), mine);
@@ -1471,7 +1497,7 @@ mod tests {
         let theirs = json!({"hooks": [{"type": "command", "command": "~/bin/bye.sh"}]});
         for mine in [json!({}), json!({"hooks": {"SessionEnd": [theirs]}})] {
             let mut all = claude_specs(exe);
-            all.extend(look_specs(OUR_OTHER_NAME));
+            all.extend(look_specs(NAME));
             let set_up = with_nested_hooks(mine.clone(), &all, true);
             let on = with_session_end(set_up.clone(), exe, true);
             let ends = on["hooks"]["SessionEnd"].as_array().unwrap();
@@ -1482,7 +1508,7 @@ mod tests {
             assert_eq!(with_session_end(on.clone(), exe, true), on, "not twice");
             assert_eq!(with_session_end(on.clone(), exe, false), set_up);
             assert_eq!(with_session_end(set_up.clone(), exe, false), set_up);
-            // `hippo setup --remove` knows it, whether capture is on or not.
+            // `hippo-mem setup --remove` knows it, whether capture is on or not.
             assert_eq!(with_nested_hooks(on, &[], false), mine);
         }
     }
@@ -1501,7 +1527,7 @@ mod tests {
         let added = with_codex_server(mine, exe, true).unwrap();
         assert!(added.starts_with(mine), "the rest of the file is untouched:\n{added}");
         assert!(
-            added.contains("[mcp_servers.hippo]\ncommand = \"/opt/bin/hippo\"\nargs = [\"serve\"]"),
+            added.contains("[mcp_servers.hippo-mem]\ncommand = \"/opt/bin/hippo\"\nargs = [\"serve\"]"),
             "{added}"
         );
         let doc: toml_edit::DocumentMut = added.parse().unwrap();
@@ -1515,14 +1541,14 @@ mod tests {
     fn codex_toml_from_scratch_and_with_user_edits() {
         let exe = Path::new("/opt/bin/hippo");
         let added = with_codex_server("", exe, true).unwrap();
-        assert_eq!(added.trim(), "[mcp_servers.hippo]\ncommand = \"/opt/bin/hippo\"\nargs = [\"serve\"]");
+        assert_eq!(added.trim(), "[mcp_servers.hippo-mem]\ncommand = \"/opt/bin/hippo\"\nargs = [\"serve\"]");
         assert_eq!(with_codex_server(&added, exe, false).unwrap(), "");
         // An env table the user added survives a re-run with a new binary.
-        let edited = format!("{added}\n[mcp_servers.hippo.env]\nHIPPO_HOME = \"/data\"\n");
+        let edited = format!("{added}\n[mcp_servers.hippo-mem.env]\nHIPPO_HOME = \"/data\"\n");
         let moved = with_codex_server(&edited, Path::new("/new/hippo"), true).unwrap();
         let doc: toml_edit::DocumentMut = moved.parse().unwrap();
-        assert_eq!(doc["mcp_servers"]["hippo"]["command"].as_str(), Some("/new/hippo"));
-        assert_eq!(doc["mcp_servers"]["hippo"]["env"]["HIPPO_HOME"].as_str(), Some("/data"));
+        assert_eq!(doc["mcp_servers"]["hippo-mem"]["command"].as_str(), Some("/new/hippo"));
+        assert_eq!(doc["mcp_servers"]["hippo-mem"]["env"]["HIPPO_HOME"].as_str(), Some("/data"));
         assert!(with_codex_server("mcp_servers = 3", exe, true).is_err());
         assert!(with_codex_server("not = [toml", exe, true).is_err());
     }
@@ -1547,7 +1573,7 @@ mod tests {
             g["hooks"]["SessionStart"][0]["hooks"][0]["command"],
             "/opt/bin/hippo hook session-start --format gemini"
         );
-        assert_eq!(g["mcpServers"]["hippo"]["command"], "/opt/bin/hippo");
+        assert_eq!(g["mcpServers"]["hippo-mem"]["command"], "/opt/bin/hippo");
         let again = with_nested_hooks(with_mcp_server(g.clone(), exe, true), &gemini_specs(exe), true);
         assert_eq!(again, g, "idempotent");
         let removed = with_nested_hooks(with_mcp_server(g, exe, false), &gemini_specs(exe), false);
@@ -1612,10 +1638,10 @@ mod tests {
         ] {
             let entry = server_entry(exe, extra.clone());
             let added = with_server(mine.clone(), key, Some(entry.clone()));
-            assert_eq!(added[key]["hippo"]["command"], "/opt/bin/hippo");
-            assert_eq!(added[key]["hippo"]["args"], json!(["serve"]));
+            assert_eq!(added[key]["hippo-mem"]["command"], "/opt/bin/hippo");
+            assert_eq!(added[key]["hippo-mem"]["args"], json!(["serve"]));
             for (k, v) in extra.as_object().unwrap() {
-                assert_eq!(&added[key]["hippo"][k], v);
+                assert_eq!(&added[key]["hippo-mem"][k], v);
             }
             assert_eq!(with_server(added.clone(), key, Some(entry)), added);
             assert_eq!(with_server(added, key, None), mine);

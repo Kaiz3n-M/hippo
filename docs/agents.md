@@ -2,38 +2,38 @@
 
 [Back to the README](../README.md)
 
-`hippo setup <agent>` registers hippo's MCP server with an agent and, where the
+`hippo-mem setup <agent>` registers hippo-mem's MCP server with an agent and, where the
 agent has hooks that can add context, installs those too. It keeps a backup of
 every file it changes (next to the file) and leaves your other servers and
 hooks alone.
 
 ```sh
-hippo setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop
-hippo setup codex --dry-run # show what would change
-hippo setup codex --no-hooks  # MCP tools only
-hippo setup codex --remove  # undo; a config file left empty is deleted (backup kept)
-hippo doctor                # what is set up, for every agent on this machine
+hippo-mem setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop
+hippo-mem setup codex --dry-run # show what would change
+hippo-mem setup codex --no-hooks  # MCP tools only
+hippo-mem setup codex --remove  # undo; a config file left empty is deleted (backup kept)
+hippo-mem doctor                # what is set up, for every agent on this machine
 ```
 
 Setup also downloads the three models, so the first session doesn't wait for
 them. After setup, restart the agent (or start a new session) so it loads
-hippo. If you have another tool whose command is also `hippo`, see
-[below](#beside-another-tool-called-hippo).
+hippo-mem. If you have hippo-memory too, whose command is `hippo`, see
+[below](#beside-hippo-memory).
 
-| `hippo setup …` | MCP server | automatic memory (hooks) | after setup |
+| `hippo-mem setup …` | MCP server | automatic memory (hooks) | after setup |
 |---|---|---|---|
 | `claude-code` | `claude mcp add` (user scope) | recall on every prompt, capture, session brief, save nudge at stop and before compaction (`~/.claude/settings.json`) | start a new session |
-| `codex` | `[mcp_servers.hippo]` in `~/.codex/config.toml`, edited in place (comments and the rest kept) | recall on every prompt, capture, session brief, save nudge at stop (`~/.codex/hooks.json`) | restart Codex, then run `/hooks` once to review and trust hippo's hooks; Codex skips new hooks until you do |
+| `codex` | `[mcp_servers.hippo-mem]` in `~/.codex/config.toml`, edited in place (comments and the rest kept) | recall on every prompt, capture, session brief, save nudge at stop (`~/.codex/hooks.json`) | restart Codex, then run `/hooks` once to review and trust hippo-mem's hooks; Codex skips new hooks until you do |
 | `gemini` | `~/.gemini/settings.json` | recall on every prompt (`BeforeAgent`), capture, session brief (same file) | restart Gemini CLI |
 | `factory` | `~/.factory/mcp.json` | recall on every prompt, capture, session brief (`hooks` in `~/.factory/settings.json`) | start a new Droid session |
 | `cline` | `~/.cline/data/settings/cline_mcp_settings.json` (Cline CLI) | recall on every prompt, capture, session brief at task start (`~/Documents/Cline/Hooks/UserPromptSubmit` and `TaskStart`; macOS and Linux) | restart Cline; in the VS Code extension add the server under *MCP Servers > Configure* |
 | `cursor` | `~/.cursor/mcp.json` | session brief and capture (`~/.cursor/hooks.json`) | restart Cursor |
 | `copilot` | `~/.copilot/mcp-config.json` | session brief and capture (`~/.copilot/hooks/hippo-mcp.json`), and an instructions file asking the agent to recall (`~/.copilot/instructions/hippo.instructions.md`) | start a new Copilot CLI session |
-| `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo when asked |
+| `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo-mem when asked |
 | `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (no hooks); a block in Zed's personal rules file `AGENTS.md`, next to `settings.json`, asking the agent to recall | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
 
-Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo
+Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo-mem
 keeps what you state on each prompt and briefs at session start, and recall
 during a session goes through the MCP tools.
 
@@ -43,9 +43,9 @@ writes a short one asking the agent to call `recall` before answering
 anything that may depend on the user, the project or earlier sessions, and
 to save with `remember` (`expires: "session"` for temporary instructions).
 It is 431 characters (about 100 tokens; the Copilot file's front matter and
-comment add about 25), read once per session; hippo owns the
-whole file for Copilot and a marked block (`<!-- hippo:start -->` …
-`<!-- hippo:end -->`) in Zed's `AGENTS.md`, so your own rules there stay as
+comment add about 25), read once per session; hippo-mem owns the
+whole file for Copilot and a marked block (`<!-- hippo-mem:start -->` …
+`<!-- hippo-mem:end -->`) in Zed's `AGENTS.md`, so your own rules there stay as
 they are and `--remove` takes out only the block. Cursor keeps user rules in
 its settings, not in a file, so there is nothing to write; its session brief
 already says to use the recall tool.
@@ -69,7 +69,7 @@ context on each prompt, at session start, or neither. As documented by each
 vendor (checked 2026-12-19; "not documented" means the docs say nothing about
 it):
 
-| agent | context on each prompt | context at session start | always-loaded personal instructions | hippo uses |
+| agent | context on each prompt | context at session start | always-loaded personal instructions | hippo-mem uses |
 |---|---|---|---|---|
 | Claude Code | yes (`UserPromptSubmit` stdout) | yes | `~/.claude/CLAUDE.md` | prompt and session hooks |
 | Codex CLI | yes | yes | `~/.codex/AGENTS.md` | prompt and session hooks |
@@ -78,20 +78,20 @@ it):
 | Cline | yes (`contextModification`, since #14160) [3] | yes (`TaskStart`) [3] | `~/Documents/Cline/Rules/` [4] | prompt and task-start hooks (not on Windows: Cline runs no hooks there) |
 | Cursor | no: `beforeSubmitPrompt` returns only `continue` / `user_message` [5] | yes (`sessionStart` `additional_context`) [5] | none on disk: user rules live in settings [6] | session hook, capture |
 | Copilot CLI | no: a `userPromptSubmitted` hook's output is dropped [7] | yes (`sessionStart` `additionalContext`) [7] | `~/.copilot/copilot-instructions.md`, `~/.copilot/instructions/*.instructions.md` [8] | session hook, capture, instructions file |
-| VS Code (Copilot agent) | no [9] | yes, preview [9] | the Copilot files above for its Copilot harness (not verified) | MCP; `hippo setup copilot` also covers its Copilot harness, which reads `~/.copilot` (preview, not verified end to end) |
+| VS Code (Copilot agent) | no [9] | yes, preview [9] | the Copilot files above for its Copilot harness (not verified) | MCP; `hippo-mem setup copilot` also covers its Copilot harness, which reads `~/.copilot` (preview, not verified end to end) |
 | Zed | no hooks [10] | no hooks | `~/.config/zed/AGENTS.md` [10] | MCP, rules block |
 | Claude Desktop | no hooks | no hooks | none | MCP |
 
-Not supported by `hippo setup` yet (any of them can use `hippo serve` as an
+Not supported by `hippo-mem setup` yet (any of them can use `hippo-mem serve` as an
 MCP server by hand):
 
 - **Windsurf** is now Devin Desktop. Its new Devin Local agent takes Claude
   Code-format hooks with `hookSpecificOutput.additionalContext` on
   `UserPromptSubmit` and `SessionStart` [11], and reads `~/.claude/settings.json`
-  hooks by default, so `hippo setup claude-code` may already reach it (not
+  hooks by default, so `hippo-mem setup claude-code` may already reach it (not
   tested). The older Cascade hooks can only block a prompt, not add context.
 - **OpenCode** and **Amp** have no command hooks; they would need a JS/TS
-  plugin that calls hippo. Both load a personal `AGENTS.md`
+  plugin that calls hippo-mem. Both load a personal `AGENTS.md`
   (`~/.config/opencode/AGENTS.md`, `~/.config/amp/AGENTS.md`).
 - **Kiro**: `SessionStart` stdout is added to the context; whether a
   Prompt Submit hook's is, is not documented.
@@ -110,56 +110,53 @@ docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-refere
 zed.dev/docs/ai/instructions; [11]
 docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.
 
-## Adding hippo by hand
+## Adding hippo-mem by hand
 
-hippo will not edit a JSON file that has comments (VS Code and Zed allow them);
+hippo-mem will not edit a JSON file that has comments (VS Code and Zed allow them);
 it says so, and you can add the entry yourself. For most apps it is:
 
 ```json
 {
   "mcpServers": {
-    "hippo": { "command": "hippo", "args": ["serve"] }
+    "hippo-mem": { "command": "hippo-mem", "args": ["serve"] }
   }
 }
 ```
 
 VS Code uses `"servers"` (with `"type": "stdio"`) and Zed `"context_servers"`
 instead of `"mcpServers"`. Any other MCP client works the same way, over stdio,
-or over HTTP with [`hippo serve --http`](cli.md#sharing-one-server-over-http).
-If another tool on this machine is also called `hippo`, give the full path to
-ours as the `command`.
+or over HTTP with [`hippo-mem serve --http`](cli.md#sharing-one-server-over-http).
+If the client does not find `hippo-mem`, give its full path as the `command`.
 
-## Beside another tool called `hippo`
+## Beside hippo-memory
 
-The npm package hippo-memory also installs a command called `hippo`
-([what it is, and how to tell the two apart](comparison.md#hippo-memory-the-other-hippo)).
+The npm package hippo-memory installs a command called `hippo`, as ours was up
+to 0.25 ([how to tell the two apart](comparison.md#hippo-memory-and-hippo-mem)).
 Both can be installed:
 
 - **Setup leaves its entries alone.** An MCP server or hook is ours only if it
-  runs `hippo serve` or `hippo hook` with one of our events. Where a server
-  called `hippo` is not ours, ours goes in as `hippo-mcp`, and setup says so.
-  `--remove` takes out only ours. Our Copilot CLI hooks are in
-  `hippo-mcp.json`, because the other tool writes `hippo.json`; hooks an
-  earlier version of ours left there move out when you run
-  `hippo setup copilot` again.
-- **Its hooks run plain `hippo`**, so they need its folder before ours on
-  `PATH`. Ours name this binary in full and work either way. If its hooks reach
-  this binary, they fail with exit code 1 and a line on stderr that says why.
-  Agents report that and go on; exit code 2 would block your prompt.
-- **`hippo doctor`** shows another `hippo` on `PATH` and another tool's hooks,
-  and what to do about them.
+  runs `hippo-mem` (or, from before, `hippo`) with `serve`, or with `hook` and one
+  of our events. Setup replaces ours from before the new name; `--remove` takes
+  out only ours. Our Copilot CLI hooks are in `hippo-mcp.json`, because the other
+  tool writes `hippo.json`.
+- **Its hooks run plain `hippo`**, so an old `hippo` of ours must not come before
+  it on `PATH`: delete ours once setup has run for each agent. If its hooks do
+  reach this binary, they fail with exit code 1 and a line on stderr that says
+  why. Agents report that and go on; exit code 2 would block your prompt.
+- **`hippo-mem doctor`** shows a `hippo` on `PATH` and another tool's hooks, and
+  what to do about them.
 - **`~/.hippo` holds both tools' data**, in different files.
 
 ## What the hooks do
 
 MCP tools only help when the agent remembers to call them, and agents
-under-save. The hooks make memory work without being asked, and hippo itself
+under-save. The hooks make memory work without being asked, and hippo-mem itself
 never calls an LLM: the agent is already one, so the hooks get *it* to save
 the right things at the right moments.
 
-- **On every prompt** (Claude Code, Codex, Gemini CLI, Factory Droid, Cline), hippo recalls from this
+- **On every prompt** (Claude Code, Codex, Gemini CLI, Factory Droid, Cline), hippo-mem recalls from this
   project and your global memory, and adds anything relevant to the agent's
-  context, under 1,000 characters. Because hippo abstains when nothing clears
+  context, under 1,000 characters. Because hippo-mem abstains when nothing clears
   its threshold, most prompts add nothing. A memory layer that always returns
   its nearest matches would put noise into every turn. A long task prompt is
   also recalled sentence by sentence and clause by clause (up to three, the
@@ -191,7 +188,7 @@ the right things at the right moments.
   `HIPPO_NO_MANIFEST=1` turns it off.
 - **Outdated memories get corrected, not duplicated.** When the brief or a
   recall shows a memory marked *may be outdated* (it names code that
-  changed), hippo asks the agent to save the current fact with
+  changed), hippo-mem asks the agent to save the current fact with
   `replaces: <id>`, and `remember`'s reply points out a similar memory that is
   marked so.
 - **Playbooks.** A prompt that clearly asks for a stored procedure (*"publish
@@ -199,28 +196,28 @@ the right things at the right moments.
   brief at session start names the stored ones. See
   [Playbooks](how-it-works.md#playbooks).
 - **Before a command or an edit** (Claude Code, with `HIPPO_STOP_MISTAKES=1`),
-  hippo stops one that looks
+  hippo-mem stops one that looks
   like a mistake a memory is about, once per agent, with the memory as the
   reason. See [Known mistakes](how-it-works.md#known-mistakes).
 - **After a command, an edit or a failure** (Claude Code 2.1.118 or newer),
-  hippo tells the agent a stored note that clearly bears on it, once each, at
+  hippo-mem tells the agent a stored note that clearly bears on it, once each, at
   most five in a session and five for each subagent, and none it was shown
   already. The hook asks the running server, so no process is started; commands
   that only read are passed over. What was run or printed is only searched with,
-  never stored. `hippo last` lists these notes as "while it worked". A pause
+  never stored. `hippo-mem last` lists these notes as "while it worked". A pause
   stops saving, not this. If the server is not connected, Claude Code may note
   that at each call; the work goes on. `HIPPO_SECOND_LOOK=0` turns it off
-  ([measured](../eval/second/README.md)). If you set hippo up before 0.21, run
-  `hippo setup claude-code` once more.
-- **When the agent stops** (Claude Code, Codex), hippo asks it every few
+  ([measured](../eval/second/README.md)). If you set hippo-mem up before 0.21, run
+  `hippo-mem setup claude-code` once more.
+- **When the agent stops** (Claude Code, Codex), hippo-mem asks it every few
   messages to go through the session for facts it did not save: see
   [The look back](#the-look-back). In between it checks whether the session
   taught something that nobody saved: see [Save nudges](#save-nudges).
 - **After a question dialog** (Claude Code), it asks the agent to save the
   answers that later work depends on. It is silent when saving is paused, after
   permission questions, and when the answer holds for now only
-  ([measured](../eval/askonce/README.md)). If you set hippo up before 0.20, run
-  `hippo setup claude-code` once more.
+  ([measured](../eval/askonce/README.md)). If you set hippo-mem up before 0.20, run
+  `hippo-mem setup claude-code` once more.
 - **Before compaction** (Claude Code), it asks the summary to list facts not
   yet saved, and after compaction the brief asks the agent to save them, so
   what was said in the dropped turns is not lost.
@@ -229,7 +226,7 @@ the right things at the right moments.
   *"this week we deploy from the release branch"*) are kept as memories that
   expire, not for good: see [below](#temporary-instructions).
 
-The hook command is `hippo hook <session-start|prompt|stop|pre-compact|pre-tool|post-tool>`, with
+The hook command is `hippo-mem hook <session-start|prompt|stop|pre-compact|pre-tool|post-tool>`, with
 `--format gemini|cursor|copilot|cline` for agents that expect JSON back. Claude
 Code, Codex and Factory Droid read plain text.
 
@@ -282,7 +279,7 @@ in development the look back did most of it. **What it costs:**
   standing, up from none.
 
 `HIPPO_NO_LOOK_BACK=1` turns it off, the narrower one below too; the fuller
-instructions stay. While [`hippo capture`](how-it-works.md#reading-a-session-when-it-is-over)
+instructions stay. While [`hippo-mem capture`](how-it-works.md#reading-a-session-when-it-is-over)
 is on it asks for less, see below. It was measured in Claude Code with one model, in short sessions in English; Codex has
 the same hook but was not tested.
 
@@ -334,10 +331,10 @@ below. A playbook the agent leaves unfinished [says
 so](how-it-works.md#playbooks) when it is shown.
 
 For this the hook reads the last 16 MB of Claude Code's own transcript at each
-stop, and so does `remember` for a playbook. hippo stores neither the
+stop, and so does `remember` for a playbook. hippo-mem stores neither the
 transcript nor the full commands. The session's file has counts, the
 transcript's path, a fingerprint of each command asked about and of its kind
-(the first is how `remember` knows a step hippo asked for), and up
+(the first is how `remember` knows a step hippo-mem asked for), and up
 to three sentences the user typed that sounded like teaching something (cut
 at 100 characters), which the nudge above quotes; they are removed once it was
 sent, or with the file. Other agents' transcripts are not read.
@@ -361,7 +358,7 @@ after a week.
 The signal rules are broad on purpose, since the agent, which read the whole
 exchange, makes the call. On the same 2,625 real prompts they fire on 18
 (0.7%). Replaying all the rules over 1,787 real Claude Code transcripts (3,268
-prompts, written without hippo's Stop hook) would have nudged 70 sessions (4%)
+prompts, written without hippo-mem's Stop hook) would have nudged 70 sessions (4%)
 116 times, at 3.5% of the points where the agent stopped: 13 for something the
 user said, 45 after debugging, 58 in long sessions. Each nudge costs the agent
 one more short turn. Agents that save on their own are nudged less, since a
@@ -370,7 +367,7 @@ memory the agent saved suppresses the nudge.
 ### Measured with Claude Code
 
 Ten short scripted sessions ran through `claude -p` with Claude Haiku 5.5, each
-in a throwaway `HIPPO_HOME` with only hippo's hooks and MCP server loaded: a
+in a throwaway `HIPPO_HOME` with only hippo-mem's hooks and MCP server loaded: a
 preference stated mid-task, a debugging session, a decision with its reason, a
 correction, an environment fact, a commit-message convention, a session with
 only temporary instructions, one with a secret token, a stated answer-length
@@ -440,8 +437,8 @@ real prompts rarely state facts in these forms. So in practice most memories
 come from the agent calling `remember`, which the instructions and save nudges
 above are for; capture is a safety net.
 
-Auto-saved memories are tagged `#auto`, so `hippo list` shows them and
-`hippo forget <id>` removes one.
+Auto-saved memories are tagged `#auto`, so `hippo-mem list` shows them and
+`hippo-mem forget <id>` removes one.
 
 ### Temporary instructions
 
@@ -483,61 +480,61 @@ These sets are small and synthetic; on real prompts expect lower recall.
 
 ### Pausing
 
-`hippo pause` turns saving off, and `hippo resume` turns it on again. hippo
+`hippo-mem pause` turns saving off, and `hippo-mem resume` turns it on again. hippo-mem
 does not guess here: the message must be exactly that, and nothing else.
 Capitals and punctuation at the end don't matter.
 
-A typed message reaches hippo only through its hooks: in Claude Code, Codex,
+A typed message reaches hippo-mem only through its hooks: in Claude Code, Codex,
 Gemini CLI, Factory, Cline (not on Windows), Cursor and Copilot CLI, once
-`hippo setup` installed them. Anywhere else run it in a shell. A model may
-answer "paused" to a message that hippo never got, so to be sure run **`hippo
+`hippo-mem setup` installed them. Anywhere else run it in a shell. A model may
+answer "paused" to a message that hippo-mem never got, so to be sure run **`hippo-mem
 doctor`**: it says whether saving is paused, and where.
 
-| where | `hippo pause` | `hippo resume` |
+| where | `hippo-mem pause` | `hippo-mem resume` |
 |---|---|---|
 | typed in a session, as a message of its own | this session | this session, and the project if it is paused |
 | in a shell | this project, in every session and work tree | this project and all its sessions |
 
-Meanwhile hippo stores nothing: no capture, no notes on the session but ids,
+Meanwhile hippo-mem stores nothing: no capture, no notes on the session but ids,
 times and counts, no question when the agent stops or before a compaction, no
-facts from manifests, no import from the team's file. `remember`, `hippo
-remember` and `hippo import` refuse and say who can turn it on. What was said
+facts from manifests, no import from the team's file. `remember`, `hippo-mem
+remember` and `hippo-mem import` refuse and say who can turn it on. What was said
 meanwhile is not picked up from the transcript later either. Recall and
 `forget` work as ever, and what was stored before stays.
 
-You are told when it is switched, at each session start, in `hippo doctor`,
+You are told when it is switched, at each session start, in `hippo-mem doctor`,
 and by `remember`. Some cases:
 
 - **Resuming a session and compaction** change nothing. After **`/clear`** or a
-  fork the new session stays paused too, and says so. hippo is not told which
+  fork the new session stays paused too, and says so. hippo-mem is not told which
   session was cleared: with several open in one folder, one that was not
   paused may start paused.
-- **Two sessions:** a pause typed in one leaves the other alone. Where hippo
+- **Two sessions:** a pause typed in one leaves the other alone. Where hippo-mem
   cannot tell which one calls `remember` (Claude Code says so, others may
   not), it refuses and says why, up to 12 hours after the paused session was
-  last used. The same goes for your own `hippo remember` in a terminal, which
-  hippo cannot tell from an agent's. `hippo resume` in a shell ends that, for
+  last used. The same goes for your own `hippo-mem remember` in a terminal, which
+  hippo-mem cannot tell from an agent's. `hippo-mem resume` in a shell ends that, for
   all sessions of the project.
 - **Cursor** shows the confirmation in place of an answer. **Copilot CLI** shows
-  nothing when you type it; `hippo doctor` does.
+  nothing when you type it; `hippo-mem doctor` does.
 - **Without hooks** (VS Code, Zed, Claude Desktop) a typed message does not
-  reach hippo, and the model may still answer that it did it. Use the shell.
-  Claude Desktop runs in no project: there it is `hippo -n default pause`.
-- **An older hippo that is still running**, such as a server started before an
-  update, knows no pause, and `hippo doctor` does not see it. It cannot add
+  reach hippo-mem, and the model may still answer that it did it. Use the shell.
+  Claude Desktop runs in no project: there it is `hippo-mem -n default pause`.
+- **An older hippo-mem that is still running**, such as a server started before an
+  update, knows no pause, and `hippo-mem doctor` does not see it. It cannot add
   memories to a paused *project*, but it still saves facts about you, notes
   what sounded like teaching in its session file, and ignores a pause typed in
   a session. Restart your agents after an update.
-- **The agent** still has the conversation in front of it. After `hippo resume`
+- **The agent** still has the conversation in front of it. After `hippo-mem resume`
   it is told not to save what was said meanwhile, but nothing prevents it. Its
-  own transcript, and memory features other than hippo, are not hippo's to pause.
-- What you add or edit yourself in `hippo ui` follows the project's pause for
+  own transcript, and memory features other than hippo-mem, are not hippo-mem's to pause.
+- What you add or edit yourself in `hippo-mem ui` follows the project's pause for
   new memories; edits to existing ones go through.
 
 ### Latency
 
 Measured with v0.4.0 on an Apple M3 Pro, on a project with about 100
-memories. Each hook runs a fresh `hippo` process, so these include start-up and
+memories. Each hook runs a fresh `hippo-mem` process, so these include start-up and
 model loading:
 
 - session-start hook: about 30 ms (reading the manifests adds about 1–5 ms
@@ -553,32 +550,32 @@ straight away.
 ## Installing the binary
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
 ```
 
 - The script installs a prebuilt binary for macOS (Apple Silicon, Intel) or
   Linux (x86_64, ARM64) to `~/.local/bin`, after checking its checksum. If
-  `hippo` is not found afterwards, add that folder to your `PATH`; the script
+  `hippo-mem` is not found afterwards, add that folder to your `PATH`; the script
   prints the line to add.
 - Windows: download the zip from
-  [Releases](https://github.com/Kaiz3n-M/hippo/releases). See
+  [Releases](https://github.com/Kaiz3n-M/hippo-mem/releases). See
   [Platforms](#platforms) for what has been tested there.
-- From source, with Rust: `cargo install --git https://github.com/Kaiz3n-M/hippo`.
+- From source, with Rust: `cargo install --git https://github.com/Kaiz3n-M/hippo-mem`.
 - No GPU needed. The models are downloaded once, about 290 MB together
   ([which ones](configuration.md#models-and-offline-use)). With
-  `HIPPO_NO_MODEL=1` hippo skips them and uses keyword search only.
+  `HIPPO_NO_MODEL=1` hippo-mem skips them and uses keyword search only.
 
 ## Platforms
 
 Prebuilt binaries: macOS (Apple Silicon and Intel), Linux (x86_64 and ARM64)
 and Windows (x86_64). CI builds and runs the test suite on Linux, macOS and
 Windows, including an end-to-end test (`tests/e2e_setup_hooks.rs`) that, in a
-throwaway home, runs `hippo setup` for every agent, checks each config file is
+throwaway home, runs `hippo-mem setup` for every agent, checks each config file is
 where the agent looks and starts the MCP server from it, runs the hook
 commands exactly as written through the shell the agent uses (`sh` on macOS
 and Linux; on Windows Git Bash, and PowerShell for a path without spaces),
-checks that a stated preference is saved and recalled, then runs `hippo
-doctor` and `--remove`. `hippo setup` and the hooks have been used by hand
+checks that a stated preference is saved and recalled, then runs `hippo-mem
+doctor` and `--remove`. `hippo-mem setup` and the hooks have been used by hand
 with real agents on macOS only; on Windows, only this test has run them.
 
 Windows notes: hook commands use forward slashes and are quoted only when the

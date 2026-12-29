@@ -30,7 +30,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Ranking and abstention knobs. Defaults come from `hippo bench --sweep`
+/// Ranking and abstention knobs. Defaults come from `hippo-mem bench --sweep`
 /// on the dev half of eval/dataset.json; see README for the test-half numbers.
 #[derive(Clone, Copy, Debug)]
 pub struct Params {
@@ -119,7 +119,7 @@ pub struct Params {
 
 impl Default for Params {
     fn default() -> Self {
-        // Tuned with `hippo bench --sweep` on the dev half of eval/dataset.json:
+        // Tuned with `hippo-mem bench --sweep` on the dev half of eval/dataset.json:
         // most answers found while staying silent on ≥90% of off-topic queries.
         Self {
             beta: 1.2,
@@ -750,7 +750,7 @@ impl Readers {
 
 /// Where the further encoders fail, the order is left to the first.
 fn further_failed(e: anyhow::Error) {
-    eprintln!("hippo: further sentence encoders: {e:#}");
+    eprintln!("hippo-mem: further sentence encoders: {e:#}");
 }
 
 /// One namespace's search index. Per-document data lives in flat arrays
@@ -1118,7 +1118,7 @@ impl NsIndex {
     }
 
     /// Write the live documents as a snapshot (see `snapshot`), headed by
-    /// what it is only valid for: the models, glossary and hippo version, and
+    /// what it is only valid for: the models, glossary and hippo-mem version, and
     /// the database's epoch. Each document carries its row's `rev`, so a
     /// later load re-reads every row that changed since.
     fn encode<W: std::io::Write>(
@@ -1345,7 +1345,7 @@ pub struct Engine {
     pub view: Option<project::View>,
     /// `View::apart` of a view, as of (data_version, total_changes).
     apart: std::cell::RefCell<Option<Apart>>,
-    /// What became of the memories that matched, for `hippo last`.
+    /// What became of the memories that matched, for `hippo-mem last`.
     pub trace: crate::last::Tracer,
 }
 
@@ -1363,7 +1363,7 @@ pub mod source {
     pub const CORRECTED: &str = "corrected";
     pub const CLI: &str = "cli";
     pub const IMPORT: &str = "import";
-    /// Edited in `hippo ui`.
+    /// Edited in `hippo-mem ui`.
     pub const UI: &str = "ui";
 }
 
@@ -1542,7 +1542,7 @@ fn cannot_open(path: &Path, e: anyhow::Error) -> anyhow::Error {
         "{p} is damaged: hippo can neither read nor save memories. Quit your agents and move it, with the \
          -wal and -shm files beside it, to another folder. To get back what can be read, run there: sqlite3 \
          memory.db .recover | sqlite3 repaired.db, and put repaired.db in its place as memory.db; or restore \
-         a `hippo export`; or start empty"
+         a `hippo-mem export`; or start empty"
     ))
 }
 
@@ -1827,7 +1827,7 @@ impl Engine {
         let version: i64 = self.conn.query_row("PRAGMA data_version", [], |r| r.get(0))?;
         if version != self.data_version {
             self.data_version = version;
-            // Only notes for `hippo last` were written: the memories are as
+            // Only notes for `hippo-mem last` were written: the memories are as
             // they were. Not when this connection wrote more than notes since
             // it read the mark: a copy from before then, restored over it,
             // brings the old mark back.
@@ -2329,7 +2329,7 @@ impl Engine {
             Ok(Some(o)) => (lang_order(o, &words), true),
             Ok(None) => (self.by_rank_of_all(nss, query, cands, &hints)?, false),
             Err(e) => {
-                eprintln!("hippo: sentence encoder: {e:#}");
+                eprintln!("hippo-mem: sentence encoder: {e:#}");
                 (self.by_rank_of_all(nss, query, cands, &hints)?, false)
             }
         };
@@ -3384,7 +3384,7 @@ impl Engine {
     /// catches up here, and no other process writes before the row is in.
     fn save(&mut self, item: &NewMemory, p: Prepared, known: &WordVecs) -> Result<RememberOutcome> {
         if self.paused {
-            bail!("the user paused saving; only they turn it on again, with hippo resume");
+            bail!("the user paused saving; only they turn it on again, with hippo-mem resume");
         }
         let ns = item.ns;
         let text_in = p.text.as_str();
@@ -3552,7 +3552,7 @@ impl Engine {
     /// those marked otherwise. How many there were.
     pub fn mark_rules(&mut self, ids: &[i64], yes: bool, over: bool) -> Result<usize> {
         if self.paused {
-            bail!("the user paused saving; only they turn it on again, with hippo resume");
+            bail!("the user paused saving; only they turn it on again, with hippo-mem resume");
         }
         let mut n = 0;
         for id in ids {
@@ -3885,7 +3885,7 @@ impl Engine {
 
     /// Most recent live memories, optionally under a key prefix.
     /// Read from SQLite, not the search index: listing a large namespace
-    /// (the session-start brief, `hippo list`) must not tokenise all of it.
+    /// (the session-start brief, `hippo-mem list`) must not tokenise all of it.
     pub fn list(&mut self, ns: &str, limit: usize, key_prefix: Option<&str>) -> Result<Vec<Memory>> {
         self.select_memories(
             &format!(
@@ -4287,7 +4287,7 @@ impl Engine {
         Ok(v.into_iter().filter(|(n, _)| nss.is_none_or(|nss| nss.contains(&n.as_str()))).collect())
     }
 
-    /// Delete expired memories for good (`hippo tidy --apply`); returns how many.
+    /// Delete expired memories for good (`hippo-mem tidy --apply`); returns how many.
     pub fn purge_expired(&mut self, nss: Option<&[&str]>) -> Result<usize> {
         let expired = self.expired(nss)?;
         for (ns, m) in &expired {
@@ -4345,7 +4345,7 @@ impl Engine {
         Ok(out)
     }
 
-    /// Every stored row, superseded ones included: what `hippo scan` reads.
+    /// Every stored row, superseded ones included: what `hippo-mem scan` reads.
     pub fn all_rows(&self) -> Result<Vec<StoredRow>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, namespace, text, superseded_by IS NULL, source, key, tags FROM memories ORDER BY id",
@@ -4359,7 +4359,7 @@ impl Engine {
         Ok(v)
     }
 
-    /// Replace the text, key and tags of stored rows in place (`hippo scan
+    /// Replace the text, key and tags of stored rows in place (`hippo-mem scan
     /// --apply`). Vectors are dropped and recomputed on next load.
     pub fn rewrite(&mut self, rows: &[(i64, secrets::Clean)]) -> Result<usize> {
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
@@ -5345,7 +5345,7 @@ mod tests {
             .collect()
     }
 
-    /// (namespace, text, key, created_at) of the memories of a `hippo bench` dataset.
+    /// (namespace, text, key, created_at) of the memories of a `hippo-mem bench` dataset.
     /// (namespace, text, key, created_at, expiry) of a memory to save.
     type Mem = (String, String, Option<String>, Option<i64>, Expiry);
 

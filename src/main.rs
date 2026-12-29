@@ -163,7 +163,7 @@ struct Cli {
     #[arg(long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
-    /// (see `hippo project`), or "default" outside one. Recall also searches
+    /// (see `hippo-mem project`), or "default" outside one. Recall also searches
     /// "global".
     #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
     namespace: String,
@@ -203,7 +203,7 @@ enum Cmd {
         #[arg(long)]
         replaces: Option<i64>,
         /// Also share it with the team through the repository's
-        /// .hippo/memories.jsonl (see `hippo team`).
+        /// .hippo/memories.jsonl (see `hippo-mem team`).
         #[arg(long, conflicts_with = "global")]
         share: bool,
         /// Stop recalling it after a while: a duration (30m, 12h, 7d, 2w) or
@@ -237,11 +237,11 @@ enum Cmd {
         #[arg(long)]
         explain: bool,
     },
-    /// Store nothing in this project until `hippo resume`. Recall goes on.
+    /// Store nothing in this project until `hippo-mem resume`. Recall goes on.
     ///
-    /// For one session only, type `hippo pause` as a message of its own in
+    /// For one session only, type `hippo-mem pause` as a message of its own in
     /// it (agents with hippo's hooks). What was said before stays stored:
-    /// `hippo list`, `hippo forget <id>`.
+    /// `hippo-mem list`, `hippo-mem forget <id>`.
     Pause,
     /// Store again in this project, and in its sessions that were paused.
     Resume,
@@ -410,7 +410,7 @@ enum Cmd {
     /// Reads Markdown (CLAUDE.md, AGENTS.md, Cursor and Copilot rules, Claude
     /// Code's memory folder, any .md file), the databases of
     /// mcp-memory-service and claude-mem, JSON exports of those and of mem0,
-    /// the reference MCP memory server's memory.jsonl, and `hippo export`.
+    /// the reference MCP memory server's memory.jsonl, and `hippo-mem export`.
     /// The files are only read. Importing again adds what is new, and what
     /// changed in a Markdown file takes the place of what it said before.
     ///
@@ -559,7 +559,7 @@ enum HookEvent {
     PostTool,
     /// PreCompact: have the summary keep facts not yet saved.
     PreCompact,
-    /// SessionEnd, with `hippo capture` on: have the session read.
+    /// SessionEnd, with `hippo-mem capture` on: have the session read.
     SessionEnd,
 }
 
@@ -575,7 +575,7 @@ enum CaptureCmd {
     Status,
     /// Take back what a reading saved, and bring back what that replaced.
     Undo {
-        /// Its number in `hippo capture status` (default: the latest).
+        /// Its number in `hippo-mem capture status` (default: the latest).
         reading: Option<i64>,
     },
     /// Read the sessions that are over now, without waiting for the next.
@@ -613,7 +613,7 @@ fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
         Err(e) => {
             let msg = format!("{e:#}");
             let msg: String = msg.chars().take(300).collect();
-            eprintln!("hippo: {msg}\nhippo: falling back to keyword-only recall");
+            eprintln!("hippo-mem: {msg}\nhippo-mem: falling back to keyword-only recall");
             None
         }
     }
@@ -641,7 +641,7 @@ fn reranker_from(id: &str, cache: &Path) -> Option<Arc<Reranker>> {
         Ok(r) => Some(Arc::new(r)),
         Err(e) => {
             let msg: String = format!("{e:#}").chars().take(300).collect();
-            eprintln!("hippo: {msg}\nhippo: continuing without the reranker");
+            eprintln!("hippo-mem: {msg}\nhippo-mem: continuing without the reranker");
             None
         }
     }
@@ -688,7 +688,7 @@ fn load_encoders(id: &str, cache: &Path) -> anyhow::Result<Encoders> {
             Ok(None) => {}
             Err(e) => {
                 let msg: String = format!("{e:#}").chars().take(300).collect();
-                eprintln!("hippo: {msg}\nhippo: continuing with one sentence encoder");
+                eprintln!("hippo-mem: {msg}\nhippo-mem: continuing with one sentence encoder");
             }
         }
     }
@@ -725,7 +725,7 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
             Ok((own, further)) => (Arc::new(own), further.map(Arc::new)),
             Err(e) => {
                 let msg: String = format!("{e:#}").chars().take(300).collect();
-                eprintln!("hippo: {msg}\nhippo: continuing without the sentence encoder");
+                eprintln!("hippo-mem: {msg}\nhippo-mem: continuing without the sentence encoder");
                 return;
             }
         };
@@ -744,7 +744,7 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
                 done = sentence::fill(&db, Place::Further, further.as_ref());
             }
             if let Err(e) = done {
-                eprintln!("hippo: sentence encoder: {e:#}");
+                eprintln!("hippo-mem: sentence encoder: {e:#}");
             }
             if wake.recv().is_err() {
                 return;
@@ -776,7 +776,7 @@ fn models_in_background(cli: Cli, engine: Arc<std::sync::Mutex<Engine>>, encoder
         {
             engine::lock(&engine).set_reranker(Some(r));
         }
-        eprintln!("hippo: models ready");
+        eprintln!("hippo-mem: models ready");
         if encoders && wants_encoder(&cli) {
             encode_in_background(&cli, engine);
         }
@@ -851,7 +851,7 @@ fn llm(cli: &Cli) -> Option<model::Config> {
     match cli.llm.config(&home()) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("hippo: {e:#}\nhippo: model mode is off; answering as in CPU mode");
+            eprintln!("hippo-mem: {e:#}\nhippo-mem: model mode is off; answering as in CPU mode");
             None
         }
     }
@@ -877,7 +877,7 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
-/// What a hook does once its output is printed: note it for `hippo last`.
+/// What a hook does once its output is printed: note it for `hippo-mem last`.
 struct Noted {
     note: last::Note,
     conn: NotedIn,
@@ -1039,7 +1039,7 @@ fn run_hook(
         if let Some((id, t)) = id.zip(input.transcript_path.as_deref())
             && let Err(x) = model::capture::seen(engine.conn(), id, t, &ns, now)
         {
-            eprintln!("hippo capture: {x:#}");
+            eprintln!("hippo-mem capture: {x:#}");
         }
         if matches!(event, HookEvent::SessionStart)
             && !model::capture::waiting(engine.conn(), now)?.is_empty()
@@ -1149,7 +1149,7 @@ fn run_hook(
                     out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), ask, now));
                     match since::note(&engine, &ns, &mut st, file, ask, &out) {
                         Ok(n) => out.push_str(&n),
-                        Err(x) => eprintln!("hippo hook: {x:#}"),
+                        Err(x) => eprintln!("hippo-mem hook: {x:#}"),
                     }
                 }
                 if engine.paused || switch.is_some() {
@@ -1165,7 +1165,7 @@ fn run_hook(
                     let (agent, user) = match &paused {
                         Some(p) => (p.told(), p.sign()),
                         None => {
-                            let on = "hippo: saving is on again.";
+                            let on = "hippo-mem: saving is on again.";
                             (format!("{on} {}\n", pause::AGAIN), on.to_string())
                         }
                     };
@@ -1177,7 +1177,7 @@ fn run_hook(
                 st.transcript.clone_from(&input.transcript_path);
                 (st.ns, st.seen, st.root) = (ns.clone(), now, in_tree.to_string());
                 st.branch = goon::branch(&st.root);
-                // Nothing matched: no write of its own for `hippo last`.
+                // Nothing matched: no write of its own for `hippo-mem last`.
                 if let Some(q) = note.as_mut().filter(|_| engine.trace.nothing() || !recall).and_then(|n| {
                     close_prompt(n, &engine, &input, recall);
                     n.quiet()
@@ -1218,7 +1218,7 @@ fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall
     }
 }
 
-/// `hippo list | head` should stop quietly, as Unix tools do, instead of
+/// `hippo-mem list | head` should stop quietly, as Unix tools do, instead of
 /// panicking on a closed pipe. Not for servers: a client hanging up must not
 /// kill them.
 fn exit_quietly_on_closed_pipe() {
@@ -1296,7 +1296,7 @@ async fn run() -> Result<()> {
                 anyhow::bail!(
                     "could not load the models (see above), so nothing was set up. They come from \
                      huggingface.co: run this again when it can be reached, or run it with HIPPO_NO_MODEL=1 \
-                     to set up now, with keyword search until `hippo serve` can fetch them"
+                     to set up now, with keyword search until `hippo-mem serve` can fetch them"
                 );
             }
             // hippo works without this one: no reason to stop.
@@ -1304,7 +1304,7 @@ async fn run() -> Result<()> {
                 && let Err(e) = sentence::Sentences::fetch(&cli.encoder, &home().join("models"))
             {
                 eprintln!(
-                    "hippo: {e:#}\nhippo: going on without the sentence encoder; `hippo serve` tries again"
+                    "hippo-mem: {e:#}\nhippo-mem: going on without the sentence encoder; `hippo-mem serve` tries again"
                 );
             }
             Ok(())
@@ -1330,7 +1330,7 @@ async fn run() -> Result<()> {
         }
         if done.is_ok() && !dry_run && !remove {
             println!(
-                "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo import` shows what it would keep of them."
+                "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo-mem import` shows what it would keep of them."
             );
         }
         return done;
@@ -1353,7 +1353,7 @@ async fn run() -> Result<()> {
         let mut who = None;
         let mut sign = None;
         let (out, noted) = run_hook(&cli, event, format, &mut who, &mut sign).unwrap_or_else(|x| {
-            eprintln!("hippo hook: {x:#}");
+            eprintln!("hippo-mem hook: {x:#}");
             if let Some(id) = who.filter(|_| start || matches!(event, HookEvent::Prompt)) {
                 session::lost_note(&home(), &id, last::clock() as i64);
             }
@@ -1517,10 +1517,10 @@ async fn run() -> Result<()> {
         let Some(root) = &repo else { return };
         match team::maybe_sync(engine, &ns, root) {
             Ok(Some(r)) if r.file_changed || r.imported + r.removed > 0 || !r.refused.is_empty() => {
-                eprintln!("hippo team: {}", r.summary())
+                eprintln!("hippo-mem team: {}", r.summary())
             }
             Ok(_) => {}
-            Err(e) => eprintln!("hippo team: {e:#}"),
+            Err(e) => eprintln!("hippo-mem team: {e:#}"),
         }
     };
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
@@ -1564,7 +1564,9 @@ async fn run() -> Result<()> {
                 (_, false) => None,
                 (Some(root), true) if team::shareable(target) && team::file_in(root).exists() => Some(root),
                 (Some(_), true) if team::shareable(target) => {
-                    anyhow::bail!("this repository does not share memories yet: run `hippo team init` first")
+                    anyhow::bail!(
+                        "this repository does not share memories yet: run `hippo-mem team init` first"
+                    )
                 }
                 _ => anyhow::bail!("--share needs a project memory, inside a git repository"),
             };
@@ -1599,7 +1601,7 @@ async fn run() -> Result<()> {
                 let r = team::sync(&mut engine, target, root)?;
                 println!("shared with the team in {}", team::file_in(root).display());
                 if r.imported + r.removed > 0 {
-                    eprintln!("hippo team: {}", r.summary());
+                    eprintln!("hippo-mem team: {}", r.summary());
                 }
             } else if !global {
                 // Replacing a shared memory is written back.
@@ -1830,7 +1832,9 @@ async fn run() -> Result<()> {
                 if n > 0 && prune {
                     println!("would remove {n} for good");
                 } else if n > 0 {
-                    println!("to remove them for good as well: add --prune (hippo forget <id> removes one)");
+                    println!(
+                        "to remove them for good as well: add --prune (hippo-mem forget <id> removes one)"
+                    );
                 }
                 let how = if paths.is_empty() { "add --yes" } else { "run it without --dry-run" };
                 if !plan.new.is_empty() {
@@ -1864,7 +1868,9 @@ async fn run() -> Result<()> {
                         println!("But {left}.");
                     }
                 } else {
-                    println!("they stay; to remove them: hippo import with --prune, or hippo forget <id>");
+                    println!(
+                        "they stay; to remove them: hippo-mem import with --prune, or hippo-mem forget <id>"
+                    );
                 }
             }
         }
@@ -1879,7 +1885,7 @@ async fn run() -> Result<()> {
         }
         Cmd::Doctor => {
             let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
-            println!("hippo {} at {}", env!("CARGO_PKG_VERSION"), std::env::current_exe()?.display());
+            println!("hippo-mem {} at {}", env!("CARGO_PKG_VERSION"), std::env::current_exe()?.display());
             let db = db_path(&cli);
             let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
             let live: i64 = engine.stats()?.iter().map(|(_, l, _)| l).sum();
@@ -1906,11 +1912,11 @@ async fn run() -> Result<()> {
             }
             println!("{}project here: \"{ns}\" (recall also searches \"{}\")", mark(true), mcp::GLOBAL);
             if let Some(n) = project::news(engine.conn(), &project)? {
-                println!("--  {n} (see hippo project)");
+                println!("--  {n} (see hippo-mem project)");
             }
             let held = pause::status(engine.conn(), &names)?;
             if held.is_empty() {
-                println!("{}saving is on (`hippo pause` turns it off)", mark(true));
+                println!("{}saving is on (`hippo-mem pause` turns it off)", mark(true));
             }
             for p in held {
                 println!("!!  {p}");
@@ -1918,7 +1924,7 @@ async fn run() -> Result<()> {
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
             if !outdated.is_empty() {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
-                println!("!!  {} {noun} code that changed since (see hippo tidy)", outdated.len());
+                println!("!!  {} {noun} code that changed since (see hippo-mem tidy)", outdated.len());
             }
             for (ok, msg) in setup::namesake_status() {
                 println!("{}{msg}", mark(ok));
@@ -1935,7 +1941,7 @@ async fn run() -> Result<()> {
                         "!!  a model reads the sessions, but the last try failed ({}): {why}",
                         mcp::date(at)
                     ),
-                    None => println!("{}a model reads the sessions (hippo capture status)", mark(true)),
+                    None => println!("{}a model reads the sessions (hippo-mem capture status)", mark(true)),
                 }
             }
             for (status, msg) in setup::agents_status() {
@@ -1951,7 +1957,7 @@ async fn run() -> Result<()> {
                 (0, 0) => "no stored secrets or instruction-like memories".to_string(),
                 (a, b) => format!(
                     "{a} memories hold what looks like a secret, {b} read like instructions to the agent \
-                     (details: hippo scan; mask secrets: hippo scan --apply)"
+                     (details: hippo-mem scan; mask secrets: hippo-mem scan --apply)"
                 ),
             };
             println!("{}{msg}", mark(s.secrets.is_empty() && s.flagged.is_empty()));
@@ -1998,7 +2004,7 @@ async fn run() -> Result<()> {
                         println!("But {left}.");
                     }
                 } else {
-                    println!("Delete them with hippo tidy --apply.");
+                    println!("Delete them with hippo-mem tidy --apply.");
                 }
                 if !groups.is_empty() || !outdated.is_empty() {
                     println!();
@@ -2019,12 +2025,12 @@ async fn run() -> Result<()> {
                     merged += engine.merge(g.keep.1.id, &drop)?;
                 }
                 let noun = if merged == 1 { "memory" } else { "memories" };
-                println!("\nmerged {merged} {noun} into others (undo: hippo tidy --undo)");
+                println!("\nmerged {merged} {noun} into others (undo: hippo-mem tidy --undo)");
             } else if !groups.is_empty() {
                 let noun = if n == 1 { "memory" } else { "memories" };
                 println!(
                     "\n{n} duplicate or outdated {noun} in {where_}. \
-                     Merge with hippo tidy --apply (nothing is deleted; hippo tidy --undo restores)."
+                     Merge with hippo-mem tidy --apply (nothing is deleted; hippo-mem tidy --undo restores)."
                 );
             }
             if !outdated.is_empty() {
@@ -2040,12 +2046,12 @@ async fn run() -> Result<()> {
                     }
                     if let Some(fix) = &f.fix {
                         println!(
-                            "    update: hippo remember --replaces {} {}",
+                            "    update: hippo-mem remember --replaces {} {}",
                             f.id,
                             shell_quote(&secrets::redact(fix).0)
                         );
                     }
-                    println!("    or:     hippo forget {}", f.id);
+                    println!("    or:     hippo-mem forget {}", f.id);
                 }
                 println!("(tidy never changes these itself; nothing was changed)");
             }
@@ -2086,7 +2092,7 @@ async fn run() -> Result<()> {
             };
             let Some(_lock) = model::consolidate::Lock::take(&home()) else {
                 if !quiet {
-                    println!("another hippo consolidate is running");
+                    println!("another hippo-mem consolidate is running");
                 }
                 return Ok(());
             };
@@ -2132,7 +2138,7 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
             println!("{}", switch::statement(&a));
             if !setup::follow_capture()? {
                 println!(
-                    "\nhippo's hooks are not in Claude Code yet, and nothing is read without them: hippo setup claude-code"
+                    "\nhippo's hooks are not in Claude Code yet, and nothing is read without them: hippo-mem setup claude-code"
                 );
             }
         }
@@ -2153,12 +2159,14 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                     let c = a.config(&home())?.context("not inside a model call")?;
                     println!("On, with {}.", c.model());
                 }
-                _ => println!("Off. `hippo capture on` turns it on, and says first what it sends and costs."),
+                _ => println!(
+                    "Off. `hippo-mem capture on` turns it on, and says first what it sends and costs."
+                ),
             }
             let n = capture::waiting(engine.conn(), now)?.len();
             if n > 0 {
                 println!(
-                    "{n} session{} still to be read (hippo capture run).",
+                    "{n} session{} still to be read (hippo-mem capture run).",
                     if n == 1 { "" } else { "s" }
                 );
             }
@@ -2167,7 +2175,7 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                 let time =
                     if min < 120 { format!("{min} minutes") } else { format!("{} hours", (min + 30) / 60) };
                 println!(
-                    "Not reading for another {time}: {why}. It catches up then (hippo capture run: now)."
+                    "Not reading for another {time}: {why}. It catches up then (hippo-mem capture run: now)."
                 );
             }
             if let Some((at, why)) = capture::last_failure(engine.conn())? {
@@ -2212,7 +2220,7 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
         },
         CaptureCmd::Run { session, quiet } => {
             if !switch::is_on(&home(), llm) {
-                anyhow::bail!("capture is off (hippo capture on)");
+                anyhow::bail!("capture is off (hippo-mem capture on)");
             }
             let Some(cfg) = switch::args(&home(), llm)?.config(&home())? else { return Ok(()) };
             // The run that holds the lock reads what is over in the meantime too.
@@ -2228,7 +2236,7 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
             let r = capture::run(engine, &cfg, session.as_deref(), now)?;
             if !quiet {
                 if let Some((_, why)) = capture::held(engine.conn(), now)? {
-                    println!("stopped: {why}; the rest is read later (hippo capture status)");
+                    println!("stopped: {why}; the rest is read later (hippo-mem capture status)");
                 }
                 println!(
                     "read {} sessions in {} model calls ({} failed): {} memories saved, {} older ones replaced, {} taken back, {} facts refused",
@@ -2277,7 +2285,7 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
             let left = engine.stats()?.into_iter().find(|(n, live, _)| n == ns && n != &name && *live > 0);
             if let Some((_, n, _)) = left {
                 println!(
-                    "{n} memories stay under \"{ns}\"; to bring them along: hippo project move --from {ns}"
+                    "{n} memories stay under \"{ns}\"; to bring them along: hippo-mem project move --from {ns}"
                 );
             }
             println!("restart agents that are running here, so that their hippo sees it");
@@ -2319,7 +2327,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
         TeamCmd::Init { all, yes } => {
             if all && !yes {
                 let preview = team::preview_all(engine, ns)?;
-                println!("`hippo team init --all` would share these memories of \"{ns}\" in {shown}:");
+                println!("`hippo-mem team init --all` would share these memories of \"{ns}\" in {shown}:");
                 for (m, why) in &preview {
                     match why {
                         None => println!("  {}", mcp::line(m)),
@@ -2331,7 +2339,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 }
                 println!(
                     "and every project memory saved later. Personal (global) memories are never shared.\n\
-                     Nothing was written. To go ahead: hippo team init --all --yes"
+                     Nothing was written. To go ahead: hippo-mem team init --all --yes"
                 );
                 return Ok(());
             }
@@ -2345,12 +2353,12 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 FILE = team::FILE
             );
             if !all {
-                println!("Share one: hippo team share <id>, or hippo remember --share \"...\"");
+                println!("Share one: hippo-mem team share <id>, or hippo-mem remember --share \"...\"");
             }
         }
         TeamCmd::Share { ids } => {
             if !file.exists() {
-                anyhow::bail!("this repository does not share memories yet: run `hippo team init` first");
+                anyhow::bail!("this repository does not share memories yet: run `hippo-mem team init` first");
             }
             team::share(engine, ns, &ids)?;
             print_report(&team::sync(engine, ns, root)?);
@@ -2366,7 +2374,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
         TeamCmd::Sync => print_report(&team::sync(engine, ns, root)?),
         TeamCmd::Status => {
             if !file.exists() {
-                println!("{ns}: not shared (no {shown}). Start with: hippo team init");
+                println!("{ns}: not shared (no {shown}). Start with: hippo-mem team init");
                 return Ok(());
             }
             let r = team::sync(engine, ns, root)?;

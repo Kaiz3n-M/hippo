@@ -3,7 +3,7 @@
 //! Memories are put in front of the model on every prompt and exported as
 //! plain text, so a credential must not become one. Every write path stores
 //! the text with the secret value replaced by `[redacted]` (the capture hook
-//! skips such statements altogether), and `hippo scan` finds the ones stored
+//! skips such statements altogether), and `hippo-mem scan` finds the ones stored
 //! before this existed.
 //!
 //! The rules favour precision, in the spirit of gitleaks and trufflehog:

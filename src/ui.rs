@@ -1,4 +1,4 @@
-//! `hippo ui`: a local page to browse, search, edit and delete memories.
+//! `hippo-mem ui`: a local page to browse, search, edit and delete memories.
 //!
 //! Loopback only. Every API call needs a per-launch token (in the URL hippo
 //! prints), so other sites open in the same browser cannot read or change
@@ -79,7 +79,7 @@ pub async fn serve(engine: Arc<Mutex<Engine>>, port: u16, open: bool, home: &Pat
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(addr).await?;
     let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
-    println!("hippo ui at {url}\n(local only; the part after # is this session's key. Ctrl-C to stop)");
+    println!("hippo-mem ui at {url}\n(local only; the part after # is this session's key. Ctrl-C to stop)");
     if open {
         let cmd = if cfg!(target_os = "macos") {
             "open"
@@ -184,7 +184,7 @@ fn team_sync(e: &mut Engine, ns: &str) {
     if let Ok(Some(r)) = team::repo(e, ns)
         && let Err(err) = team::maybe_sync(e, ns, &r.root)
     {
-        eprintln!("hippo team: {err:#}");
+        eprintln!("hippo-mem team: {err:#}");
     }
 }
 
@@ -203,7 +203,7 @@ async fn share(State(app): State<App>, Json(b): Json<ShareB>) -> Response {
         Ok(None) => {
             return (
                 StatusCode::BAD_REQUEST,
-                "this project does not share memories: run `hippo team init` in it",
+                "this project does not share memories: run `hippo-mem team init` in it",
             )
                 .into_response();
         }
@@ -494,7 +494,7 @@ fn scope(ns: &str) -> Vec<&str> {
     if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
 }
 
-/// Proposed merges for a project and global memory, as `hippo tidy` shows them.
+/// Proposed merges for a project and global memory, as `hippo-mem tidy` shows them.
 async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
     let mut e = engine::lock(&app.engine);
     let groups = match e.tidy(&scope(&q.ns), GLOBAL) {

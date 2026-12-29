@@ -1,16 +1,16 @@
-# Using hippo day to day
+# Using hippo-mem day to day
 
 [Back to the README](../README.md)
 
 Your coding agent learns things while it works: your preferences, how a
-project is deployed, why a decision was made. hippo lets it keep them. Facts
+project is deployed, why a decision was made. hippo-mem lets it keep them. Facts
 are saved as short lines, and in a later session the agent gets back the one or
 two that apply instead of a pasted history:
 
 ```
 you    › where do I live these days?
 agent  → recall("where do I live these days?")
-hippo  ← #200 [user.city] User moved from London to Berlin in September; lives in Kreuzberg now. (2026-12-18)
+hippo-mem  ← #200 [user.city] User moved from London to Berlin in September; lives in Kreuzberg now. (2026-12-18)
 ```
 
 In Claude Code, Codex and Gemini CLI, hooks do this on every prompt without
@@ -18,13 +18,13 @@ anyone calling a tool, and add nothing when no memory clears the threshold. When
 the agent itself calls `recall`, it also gets the closest memories, and is told
 that they may not answer.
 
-## Why hippo works this way
+## Why hippo-mem works this way
 
-- **Private.** Memories live in one SQLite file on your machine. By default hippo
+- **Private.** Memories live in one SQLite file on your machine. By default hippo-mem
   makes no LLM calls and sends nothing anywhere; the only network access is the
   one-time model download from Hugging Face. No telemetry. (Opt-in
   [model mode](benchmarks.md#cpu-mode-against-model-mode) sends recall questions, and opt-in
-  [`hippo capture`](how-it-works.md#reading-a-session-when-it-is-over) your sessions, to a model you choose.)
+  [`hippo-mem capture`](how-it-works.md#reading-a-session-when-it-is-over) your sessions, to a model you choose.)
 - **Quiet unless asked.** The prompt hook adds only what clears a threshold:
   on the held-out half of our dataset that is nothing for 93% of off-topic
   questions, and for 51% of questions *on* a stored topic whose answer isn't
@@ -40,16 +40,16 @@ that they may not answer.
   about 130 to 140 ms on an M3 Pro.
 
 Most memory layers call an LLM on every turn to pull out facts, or a hosted
-embedding API on every read and write. hippo instead uses five small
+embedding API on every read and write. hippo-mem instead uses five small
 local models that score text and never generate any: a static embedding model,
 a 22M-parameter classifier that reranks candidates, and three sentence encoders
 that order the closest memories.
 
 ## What happens on its own
 
-**Automatic memory.** `hippo setup` adds hooks where the agent supports them:
+**Automatic memory.** `hippo-mem setup` adds hooks where the agent supports them:
 
-- *On every prompt*, hippo searches this project's memories and yours, and adds
+- *On every prompt*, hippo-mem searches this project's memories and yours, and adds
   what clears its threshold to the agent's context (under 1,000 characters).
   Most prompts add nothing.
 - *From what you type*, it keeps plain statements: *"I prefer pnpm"* goes to
@@ -63,9 +63,9 @@ that order the closest memories.
   wrong one. Say *"remember that…"* when it matters. Auto-saved memories are
   tagged `#auto`.
 - *The agent saves the rest.* On real prompts from 23 other developers, an
-  agent with hippo (Haiku 5.5, replayed) stored 16 to 18 of 24 lasting
+  agent with hippo-mem (Haiku 5.5, replayed) stored 16 to 18 of 24 lasting
   instructions, mostly unasked; about a third of what it saved was needless
-  ([details](../eval/tell/README.md)). hippo's instructions tell it what is worth
+  ([details](../eval/tell/README.md)). hippo-mem's instructions tell it what is worth
   keeping (preferences, corrections, conventions, decisions and why, hard-won
   fixes, who does what and when, limits and hosts found in files) and how to
   phrase it. Every few messages it also asks the agent to **look back** and save
@@ -73,13 +73,13 @@ that order the closest memories.
   answered 86% of questions about earlier sessions right, up from 33%. The price:
   the work itself cost 29% more, 16% more with the later questions counted in.
   `HIPPO_NO_LOOK_BACK=1` turns the look back off ([test](../eval/save/README.md),
-  [details](agents.md#the-look-back)). hippo makes no model calls of its own, unless you
+  [details](agents.md#the-look-back)). hippo-mem makes no model calls of its own, unless you
   [have sessions read afterwards](how-it-works.md#reading-a-session-when-it-is-over); then the look back asks only for
   what the agent met in files, logs and output.
-- *"Let's carry on."* Ask a new Claude Code session where you were, and hippo
+- *"Let's carry on."* Ask a new Claude Code session where you were, and hippo-mem
   quotes what you asked for last time on that branch and how far the agent got
   ([test](../eval/goon/README.md)).
-- *While the agent works* (Claude Code), hippo looks at each command that
+- *While the agent works* (Claude Code), hippo-mem looks at each command that
   changes something, each edit and each failure, and hands over a stored note
   that clearly bears on it, so that the agent can put things right. In a blind
   test on 45 projects with a trap, the damage was left in 11, down from 20.
@@ -89,7 +89,7 @@ that order the closest memories.
   session, the viewer or a teammate's pull replaced it, the next message says so
   once, old and new ([test](../eval/changed/README.md)).
 - *Procedures are kept whole.* When you walk the agent through a release or a
-  migration, over one turn or several, hippo asks it (Claude Code) to save a
+  migration, over one turn or several, hippo-mem asks it (Claude Code) to save a
   playbook: when to use it, the exact commands in order, how to check it
   worked. If steps you gave later never got in, the playbook usually says it
   is incomplete, and sometimes nothing gets saved at all
@@ -126,40 +126,40 @@ Fly.io") goes before the memory it makes old ("staging used to run on
 Heroku") for a question about now, and the old one is marked `(superseded by
 #N)` when both are shown.
 
-**See and fix what it remembers.** `hippo ui --open` opens a page on your own
+**See and fix what it remembers.** `hippo-mem ui --open` opens a page on your own
 machine, with a map of each project's memories. Two memories connect when they
 name the same tool or file, or when your agent filed them under one topic. Ask
 a question and the memories your agent would get light up. The page also lists
-the ones that came close, or tells you why hippo stays silent.
+the ones that came close, or tells you why hippo-mem stays silent.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/ui-dark.png">
-    <img src="../assets/ui.png" width="820" alt="The hippo page for an example project. The question 'where does production run?' is answered with one memory, 'Production runs on Fly.io, in the Amsterdam region', which is lit on a map between Deploy and Fly.io. Below the answer are memories that came close but were left out.">
+    <img src="../assets/ui.png" width="820" alt="The hippo-mem page for an example project. The question 'where does production run?' is answered with one memory, 'Production runs on Fly.io, in the Amsterdam region', which is lit on a map between Deploy and Fly.io. Below the answer are memories that came close but were left out.">
   </picture>
 </p>
 
 Open a memory to edit or delete it, see what it said before, and see what it
 connects to. [More about the page](cli.md#the-memory-viewer).
 
-**Did it ignore me, or never know?** `hippo last "use pnpm"` lists the memories
+**Did it ignore me, or never know?** `hippo-mem last "use pnpm"` lists the memories
 closest to that rule and says of each whether your agent was shown it in its
 latest session, or why not: replaced, expired, or others matched better.
 
-**Make your rules stick.** Tell your agent "go through my rules with hippo". It
-suggests which notes are rules, and you confirm them with `hippo rules` in your
-own terminal. If you agree, hippo keeps them in rule files Claude Code reads by
+**Make your rules stick.** Tell your agent "go through my rules with hippo-mem". It
+suggests which notes are rules, and you confirm them with `hippo-mem rules` in your
+own terminal. If you agree, hippo-mem keeps them in rule files Claude Code reads by
 itself. In a blind test a stored rule was then broken in 4 of 72 sessions, down
 from 27 of 36. Sessions cost more, about as much as with the same rules in
 `CLAUDE.md` ([docs/cli.md](cli.md#your-rules)).
 
-**Finished with a customer or a tool?** `hippo forget --about Thistlewood`, or
-Forget in `hippo ui`, lists what may be about it, including memories that never
+**Finished with a customer or a tool?** `hippo-mem forget --about Thistlewood`, or
+Forget in `hippo-mem ui`, lists what may be about it, including memories that never
 name it. You pick and confirm. There can be more than it finds, and it does not
 reach backups, exports, git history or your agent's transcripts
 ([docs/cli.md](cli.md#forgetting-a-subject)).
 
-**Tidy up.** `hippo tidy` proposes merging near-duplicates ("We deploy to
+**Tidy up.** `hippo-mem tidy` proposes merging near-duplicates ("We deploy to
 Fly.io" / "The shop deploys to Fly.io from main") and older values ("editor is
 Helix" / "editor is Neovim"). It is a dry run unless you pass `--apply`,
 nothing is deleted, and `--undo` restores. See [docs/cli.md](cli.md#tidy).
@@ -172,7 +172,7 @@ Vitest), the agent sees the memory marked:
 `#12 Deploy with ./scripts/deploy.sh (2026-11-02) (may be outdated: scripts/deploy.sh no longer exists)`.
 So is one that states a version the project has since changed:
 `#15 The site runs on React 18 (2026-11-02) (may be outdated: react in web/package.json is now 19.1.0, was 18.2.0; check the file)`.
-`hippo tidy` and `hippo ui` list these, with renames resolved through git and
+`hippo-mem tidy` and `hippo-mem ui` list these, with renames resolved through git and
 a one-click update, "still true" or delete. Nothing is changed or deleted
 automatically. See [docs/how-it-works.md](how-it-works.md#memories-that-name-code).
 
@@ -189,19 +189,19 @@ session they were said in, not for good, and memories can expire
 ## Everyday commands
 
 ```sh
-hippo list                              # this project's memories
-hippo -n global list                    # your personal memories
-hippo recall "package manager" --scores # what the agent would get, with scores
-hippo last "use pnpm"                   # was the agent shown this, and if not, why
-hippo remember "The atlas API listens on port 8080"
-hippo rules                             # confirm which notes are your rules
-hippo forget 42
-hippo forget --about Thistlewood        # list what may be about it, choose what goes
-hippo pause                             # store nothing in this project until `hippo resume`
-hippo ui --open                         # see, ask, edit in a local page
-hippo tidy                              # propose merges (dry run)
-hippo export > memories.jsonl           # backup; hippo import to restore
-hippo doctor                            # check the install
+hippo-mem list                              # this project's memories
+hippo-mem -n global list                    # your personal memories
+hippo-mem recall "package manager" --scores # what the agent would get, with scores
+hippo-mem last "use pnpm"                   # was the agent shown this, and if not, why
+hippo-mem remember "The atlas API listens on port 8080"
+hippo-mem rules                             # confirm which notes are your rules
+hippo-mem forget 42
+hippo-mem forget --about Thistlewood        # list what may be about it, choose what goes
+hippo-mem pause                             # store nothing in this project until `hippo-mem resume`
+hippo-mem ui --open                         # see, ask, edit in a local page
+hippo-mem tidy                              # propose merges (dry run)
+hippo-mem export > memories.jsonl           # backup; hippo-mem import to restore
+hippo-mem doctor                            # check the install
 ```
 
 All commands and options: [docs/cli.md](cli.md).

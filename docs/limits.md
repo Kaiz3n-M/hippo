@@ -5,10 +5,10 @@
 - **With hundreds of memories, rules you have not confirmed often never reach
   the agent.** A session start has room for 8 to 12 lines. In our test with
   about 300 memories and tasks chosen to tempt, a stored rule was broken in 27
-  of 36 sessions. Confirm your rules with `hippo rules` (then 4 of 72), or keep
+  of 36 sessions. Confirm your rules with `hippo-mem rules` (then 4 of 72), or keep
   them in `CLAUDE.md` or `AGENTS.md` (3 of 72). Either makes sessions cost more
   ([eval/rules](../eval/rules/README.md)).
-- **English works best.** hippo's models are English. In Chinese, Japanese,
+- **English works best.** hippo-mem's models are English. In Chinese, Japanese,
   Korean, Russian, German, Spanish, Italian, Portuguese and French `recall`
   finds more than before 0.18 in most of them, though less than in English
   (Korean least), and about half of lasting statements are captured. The prompt
@@ -19,7 +19,7 @@
   tests were written by a model; no native speaker checked them
   ([eval/lang](../eval/lang/README.md)).
 - **Near misses still often get an answer.** "Who is Miso's vet?" gets `no
-  memory` when the vet was never stored: hippo checks that a question asking
+  memory` when the vet was never stored: hippo-mem checks that a question asking
   for an attribute (a vet, a version, a hostname, a birthday, a font) gets a
   memory that has it ([the attribute check](how-it-works.md#the-attribute-check)),
   and not for something else: "who is the release owner for the search
@@ -32,7 +32,7 @@
   shaped like an attribute question ("how long are logs retained?", "has my
   talk been accepted?"), name an attribute that isn't listed, or put the
   qualifier where the rules don't look ("the p99 latency target" against
-  "p95 latency"); hippo stays silent on only 4 of LongMemEval's 30
+  "p95 latency"); hippo-mem stays silent on only 4 of LongMemEval's 30
   abstention questions, which are mostly counts and durations over several
   sessions. Catching these reliably needs reading comprehension a
   22M-parameter classifier doesn't have.
@@ -44,7 +44,7 @@
   `HIPPO_THRESHOLD` if recall matters more to you than silence. Memories
   saved with [cues](how-it-works.md#cues), which agents are asked to
   give, are found more often: on held-out questions that share no content
-  word with the answer, 65% instead of 45%. Memories hippo captures itself,
+  word with the answer, 65% instead of 45%. Memories hippo-mem captures itself,
   and those saved by earlier versions, have none.
 - **Category questions often miss.** A built-in glossary of about 3,300
   developer tools lets "which package manager should I use?" find "User
@@ -54,19 +54,19 @@
   same threshold, so "how do we ship this?" against "we deploy to Fly.io"
   usually gets nothing. The agent can still call `recall` itself.
 - **"Don't save this" does not always work.** If you tell the agent not to save
-  something, hippo may still keep what you said in the same message or
+  something, hippo-mem may still keep what you said in the same message or
   session. To be certain about what comes next, use
-  [`hippo pause`](agents.md#pausing), and `hippo resume` when you are done:
+  [`hippo-mem pause`](agents.md#pausing), and `hippo-mem resume` when you are done:
   - **As a message** of its own, for that session. This works only in agents
-    that run hippo's hooks: Claude Code, Codex, Gemini CLI, Factory, Cline (not
+    that run hippo-mem's hooks: Claude Code, Codex, Gemini CLI, Factory, Cline (not
     on Windows), Cursor and Copilot CLI.
   - **In a shell**, for the project, whatever the agent. VS Code, Zed and
     Claude Desktop have no hooks: a message does nothing there, even if the
     model answers "paused".
 
-  **`hippo doctor` says whether saving is paused.** What you said before stays:
-  look with `hippo list` (this project) and `hippo -n global list` (about you),
-  and delete with `hippo forget <id>`.
+  **`hippo-mem doctor` says whether saving is paused.** What you said before stays:
+  look with `hippo-mem list` (this project) and `hippo-mem -n global list` (about you),
+  and delete with `hippo-mem forget <id>`.
 - **Outdated memories are caught only through the code or the version they name.** A memory
   that names a file, script, tool or identifier is marked when that changes
   (100% precision, 78–94% recall on our [staleness benchmark](how-it-works.md#memories-that-name-code)).
@@ -74,7 +74,7 @@
   About 95% of the warnings were right; the wrong ones name another file
   ([measurements and limits](how-it-works.md#versions-that-change)).
   "The API listens on port 8000" after the port moved is not marked. If your
-  agent moves it, hippo asks it to replace such notes: in a blind test 13 of 55
+  agent moves it, hippo-mem asks it to replace such notes: in a blind test 13 of 55
   were still left outdated (47 before, [eval/line2](../eval/line2/README.md)). If a
   person or a pull does, nothing notices. Not marked either are
   memories saved by earlier versions or outside a git repository. Checking out a branch that
