@@ -87,6 +87,31 @@ Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
 first time 0.6 opens them. Older hippo binaries keep working on them but recall
 expiring memories as if they were permanent.
 
+## Memories for some files
+
+```
+$ hippo remember --path "src/api/**" "Handlers return Problem JSON"
+saved #1
+for files [paths: src/api/**]
+```
+
+`--path` may be repeated (up to eight). Globs are relative to the project's
+folder, written with `/` on every system: `?` is one character, `*` any part of
+a name, `**` any folders, and a folder's name covers all in it. `*.md` means the
+files at the top; `**/*.md` all of them. Nothing outside the project is
+accepted, and `--path` needs a project (a git repository).
+
+When the agent has edited a matching file, the hook that already speaks while it
+works ([a second look](how-it-works.md), Claude Code only) offers the note, once
+a session, within that hook's limits: one note at a time, five in a context.
+Without that hook the note is recalled like any other. It is also in the
+session's opening brief as before, if it fits there.
+
+`list` shows the paths; export, import and the team file carry them; what
+replaces such a memory is for the same files. An older hippo reads the same
+store and team file and ignores the paths. `remember` has no path parameter for
+agents yet, and rules files imported with `paths:` keep them as words only.
+
 ## Searching every project
 
 `recall` looks in the project you are in and in your own memories. To ask all

@@ -33,6 +33,10 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
             if !cues.is_empty() {
                 v["cues"] = json!(cues);
             }
+            let globs = crate::paths::of(engine.conn(), m.id)?;
+            if !globs.is_empty() {
+                v["paths"] = json!(globs);
+            }
             if let Some(g) = crate::guard::of(engine.conn(), m.id)? {
                 v["avoid"] = json!(g);
             }
@@ -58,9 +62,18 @@ pub struct Imported {
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues,
-/// avoid (see `guard`)).
-pub type Item =
-    (String, String, Option<String>, Vec<String>, Option<i64>, Option<i64>, Vec<String>, Option<String>);
+/// avoid (see `guard`), paths).
+pub type Item = (
+    String,
+    String,
+    Option<String>,
+    Vec<String>,
+    Option<i64>,
+    Option<i64>,
+    Vec<String>,
+    Option<String>,
+    Vec<String>,
+);
 
 /// Reads hippo's export format, or the reference memory server's
 /// `memory.jsonl` (entities with observations, and relations), which go to
@@ -156,6 +169,7 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
     engine.set_cues(&cues)?;
     for (o, it) in out.iter().zip(&*batch) {
         crate::guard::restore(engine.conn(), o.id, it.7.as_deref())?;
+        crate::paths::add(engine.conn(), o.id, &it.8)?;
     }
     for o in out {
         if o.duplicate_of.is_some() {
@@ -208,6 +222,7 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
                         None,
                         vec![],
                         None,
+                        vec![],
                     )
                 })
                 .collect()
@@ -223,6 +238,7 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
                     None,
                     vec![],
                     None,
+                    vec![],
                 )]
             }
             _ => vec![],
@@ -248,6 +264,7 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 expires,
                 list("cues"),
                 s("avoid").map(str::to_string),
+                crate::paths::read(v.get("paths")),
             )]
         }
     }

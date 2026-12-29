@@ -95,6 +95,8 @@ pub struct Note {
     pub cues: Vec<String>,
     /// What the mistake it is about looks like (see `guard`).
     pub avoid: Option<String>,
+    /// The files it is for (see `paths`).
+    pub paths: Vec<String>,
     pub created_at: Option<i64>,
     pub expires_at: Option<i64>,
     /// Where it is from, as shown and remembered.
@@ -325,6 +327,7 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
         engine.set_cues(&cues)?;
         for (o, n) in out.iter().zip(part) {
             crate::guard::restore(engine.conn(), o.id, n.avoid.as_deref())?;
+            crate::paths::add(engine.conn(), o.id, &n.paths)?;
         }
         engine.write(&[], |e| {
             // One that somebody has just saved is theirs.
@@ -803,6 +806,7 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
             tags: vec![],
             cues: vec![],
             avoid: None,
+            paths: vec![],
             created_at: created,
             expires_at: None,
             origin: origin.clone(),
@@ -870,7 +874,7 @@ fn json(ask: &Ask, text: &str, origin: &str) -> Result<Found> {
         if items.is_empty() {
             out.left.push((origin.to_string(), "a line with no memory in it".into()));
         }
-        for (ns, text, key, tags, created_at, expires_at, cues, avoid) in items {
+        for (ns, text, key, tags, created_at, expires_at, cues, avoid, paths) in items {
             let origin = origin.to_string();
             out.notes.push(Note {
                 ns,
@@ -879,6 +883,7 @@ fn json(ask: &Ask, text: &str, origin: &str) -> Result<Found> {
                 tags,
                 cues,
                 avoid,
+                paths,
                 created_at,
                 expires_at,
                 origin,
@@ -1055,6 +1060,7 @@ fn collect(ask: &Ask, rows: Vec<Option<Row>>, origin: &str, out: &mut Found, log
                 tags: tags.clone(),
                 cues: vec![],
                 avoid: None,
+                paths: vec![],
                 created_at: r.created_at,
                 expires_at: None,
                 origin: origin.to_string(),
