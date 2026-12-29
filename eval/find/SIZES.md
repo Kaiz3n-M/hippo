@@ -120,7 +120,7 @@ What is not good:
 
 ### Beside the blind test: the 20 prompts of recorded runs
 
-The table under "development" above holds for this program: at the 20 long prompts for which 0.24.0 found something, its first note is shown at 17 / 15 / 15 / 17 / 17 / 14 in stores of 5 / 20 / 50 / 100 / 190 / 1,000, and by 0.25.0 at 18 / 17 / 17 / 17 / 18 / 15: at one or two fewer in five of the six sizes. These are the only prompts here that no model wrote to fit a note, and they point the other way than the blind test. But nobody judged whether that note was needed: it is only what 0.24.0 happened to show, some are one prompt in several runs, and 20 are few.
+The table under "development" above holds for this program: at the 20 long prompts for which 0.24.0 found something, its first note is shown at 17 / 15 / 15 / 17 / 17 / 14 in stores of 5 / 20 / 50 / 100 / 190 / 1,000, and by 0.25.0 at 18 / 17 / 17 / 17 / 18 / 15: at one or two fewer in five of the six sizes. That points the other way than the blind test. But nobody judged whether that note was needed: it is only what 0.24.0 happened to show, some are one prompt in several runs, and 20 are few.
 
 ### Afterwards, on the same material
 
