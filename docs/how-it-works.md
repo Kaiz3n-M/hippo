@@ -1292,6 +1292,34 @@ the prompt hook. On Linux, where candle's own matrix product runs instead of
 Accelerate, attention may round differently in the last bits. Timings are
 in [benchmarks](benchmarks.md#latency).
 
+## Long questions and long memories
+
+The reranker reads the question and a memory together up to 128 tokens, the
+sentence encoders each up to 128. Of a bug report, a log or a task with its
+story, and of a commit message with a page of reasons, that is the beginning.
+So for a question of more than 300 characters (English only):
+
+- **`recall`** orders by the words of the whole (BM25) and by what the encoders
+  make of all its pieces, together (reciprocal rank fusion), and leaves the
+  reranker out. Its reply has up to 1,350 tokens.
+- **The prompt hook** judges a memory by its length. One of up to 300 bytes the
+  reranker can read whole, and its judgement of it and the first 400 characters
+  of the prompt counts. The more of the prompt lies beyond these, the more the
+  words count that the memory shares with the whole prompt, for the number of
+  different words asked and the size of the store. A longer memory is judged by
+  these words alone. If any memory passes, the places left over go to those that
+  share the most words.
+
+This is the same for a store of any size.
+
+**A memory that does not fit is shown in part**: the sentences that bear on the
+question most, whole and in their order, `[…]` for what is left out, and
+`(shortened; recall "#12" gives all of it)`. `recall` with only a number gives
+that memory whole. In the prompt hook a long memory used to end the list, and
+as the first one it silenced the hook. The hook's limit of 1,000 characters is
+the same. Secrets are masked before the cut. Measured in
+[eval/find](../eval/find/SIZES.md), by length of the memory and size of the store.
+
 ## Questions about time
 
 hippo-mem reads relative time in a question as a window on when memories were

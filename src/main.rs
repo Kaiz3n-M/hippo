@@ -46,6 +46,7 @@ mod off_record;
 mod onboard;
 mod owner;
 mod pairs;
+mod part;
 mod past;
 mod paths;
 mod pause;
@@ -2105,10 +2106,17 @@ async fn run() -> Result<()> {
             let rules = rules::asked(&engine, &ns, &query)?;
             let found = |memories, playbooks: Option<&str>| json!({"query": query, "project": ns, "memories": memories, "playbooks": playbooks});
             if let Some(p) =
-                rules.map_or_else(|| mcp::playbook_by_id(&engine, &scope, &query), |r| Ok(Some(r)))?
+                rules.clone().map_or_else(|| mcp::by_id(&engine, &scope, &query), |r| Ok(Some(r)))?
             {
                 if json {
-                    json::print("recall", found(Vec::new(), Some(&p)));
+                    // A number names a memory or a playbook.
+                    let named = if rules.is_none() { mcp::numbered(&engine, &scope, &query)? } else { None };
+                    if let Some(m) = named {
+                        let v = json::memory(&engine, &m, &mcp::notes(&engine, &[&m]))?;
+                        json::print("recall", found(vec![v], None));
+                    } else {
+                        json::print("recall", found(Vec::new(), Some(&p)));
+                    }
                 } else {
                     println!("{p}");
                 }

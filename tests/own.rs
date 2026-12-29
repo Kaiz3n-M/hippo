@@ -74,6 +74,9 @@ fn each_command_gives_one_object() {
     assert_eq!(saved["replaced"], json!([1]));
     let r = p.json(&["recall", "where does the shop deploy", "--json"]);
     assert_eq!((r["command"].as_str(), r["memories"][0]["id"].as_i64()), (Some("recall"), Some(2)));
+    // By its number: a memory, not a playbook.
+    let r = p.json(&["recall", "#2", "--json"]);
+    assert_eq!((r["memories"][0]["id"].as_i64(), &r["playbooks"]), (Some(2), &json!(null)));
     assert_eq!(p.json(&["list", "--json"])["memories"][0]["key"], "deploy.target");
     assert_eq!(p.json(&["show", "2", "--json"])["memory"]["replaced"][0]["id"], 1);
     let h = p.json(&["history", "deploy.target", "--json"]);

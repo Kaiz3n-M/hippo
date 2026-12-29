@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.28.0
+
+For messages of more than 300 characters in English: bug reports, logs, tasks with their
+story. In a store without long memories nothing changes for shorter ones.
+
+### Fixed
+
+- **The prompt hook no longer stays silent when the best memory is long.** Over
+  1,000 characters it showed nothing. Now it shows the sentences that bear on your
+  message, says how to get the rest, and goes on to the next memory. `recall` with a
+  number, such as "#12", gives any memory whole.
+- **Long messages are read to their end.** The models that order memories read only
+  the beginning of a question and of a memory. Now the words of the whole message count
+  too, and for `recall` the meaning of all its parts. A short memory is still
+  judged by the model that can read it whole.
+
+  A blind test, its rule and program fixed before the material was written: 8,931 long
+  messages about ten invented code bases, in stores of 5 to 1,000 memories
+  ([eval/find](eval/find/SIZES.md)). All seven bars were met:
+
+  | | 0.25.0 | this | text search (BM25), same room |
+  |---|---:|---:|---:|
+  | the prompt hook shows the memory that is needed | 32% | **57%** | 46% |
+  | … if it is a short one | 47% | **59%** | 66% |
+  | … if it is a long one | 16% | **55%** | 26% |
+  | the hook speaks up at a message about another project | 42% | **21%** | always |
+  | … at one about something not stored | 70% | **58%** | always |
+  | what is needed is in the reply of `recall` | 76% | **86%** | 82% |
+
+### Known weak spots
+
+- **In stores of about 30 memories `recall` finds a needed short memory less often** at
+  long questions: 87% instead of 90%. In larger ones it finds more, 70% instead of 50% at
+  1,000.
+- At long messages about something your project has no memory of, the hook still speaks up
+  more often than not (58%).
+- Text search shows more of the short memories, but it never stays silent.
+- **`recall` takes a third to a half longer for long questions**: about 105 to 117 ms instead
+  of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
+  instead of 146). Short ones take as long as before.
+- The hook adds more text at long messages, 890 characters on average instead of 668.
+- All of this was measured with invented projects, on notes and questions written by a model.
+
 ## 0.27.0
 
 If you use nothing new here and `capture` is off, your agent gets the same recall and hook
