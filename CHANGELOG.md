@@ -32,7 +32,7 @@
   your note. Now `forget` marks only the line that is forgotten (and your own older values of it), and a sync never deletes what you wrote, also
   when a teammate still has an older hippo-mem. It stays with you, is no longer shared, and the sync names it.
 - A note without an end never goes behind one that has an end, where it would be deleted together with that.
-- What a teammate took back or replaced does not become current again when `tidy --undo` or `capture undo` runs (since 0.5.0).
+- What a teammate took back or replaced since does not become current again when `tidy --undo` runs (since 0.5.0).
 - A memory that you unshared before the first sync was shared again if it had replaced a shared one (since 0.5.0).
 - Facts from manifests that came in with `import` count as such: they follow the manifests of the repository, and
   an old one is not taken as current again. What you saved under such a key yourself stays.

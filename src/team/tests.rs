@@ -92,7 +92,7 @@ struct Two {
 impl Two {
     fn new(name: &str) -> Two {
         let dir = scratch(name);
-        let mut open = |who: &str| {
+        let open = |who: &str| {
             let root = dir.join(who);
             std::fs::create_dir_all(root.join(".git")).unwrap();
             let mut e = Engine::open(&root.join("db"), None).unwrap();
