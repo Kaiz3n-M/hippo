@@ -1552,6 +1552,8 @@ impl Hippo {
                 ));
             }
         };
+        // First what the team did since, as an undo goes by what the file says.
+        self.team_sync(&mut e, &self.namespace);
         // In the same words as `recall "#12"`, whatever is in other projects.
         if let Some(id) = a.id
             && !e.within(&e.scope(&ns), id).map_err(err)?

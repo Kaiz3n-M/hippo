@@ -639,6 +639,27 @@ fn theirs(conn: &Connection, mid: i64) -> Result<bool> {
     Ok(conn.prepare_cached("SELECT 1 FROM team_wrote WHERE memory_id = ?1 AND own = 0")?.exists([mid])?)
 }
 
+/// Live memories of `places` that came from the team's file, with a number above `last`.
+pub fn came_after(e: &Engine, places: &[String], last: i64) -> Result<Vec<Memory>> {
+    let mut came = Vec::new();
+    if !knows(e.conn())? {
+        return Ok(came);
+    }
+    for p in places {
+        let q = "SELECT id FROM memories WHERE namespace = ?1 AND id > ?2 AND superseded_by IS NULL
+                     AND EXISTS (SELECT 1 FROM team_memories WHERE memory_id = id AND state = ?3) ORDER BY id";
+        let ids: Vec<i64> = (e.conn().prepare_cached(q)?)
+            .query_map(rusqlite::params![p, last, SYNCED], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for id in ids {
+            if theirs(e.conn(), id)? {
+                came.extend(e.stored(id)?);
+            }
+        }
+    }
+    Ok(came)
+}
+
 fn own(conn: &Connection, mid: i64) -> Result<bool> {
     Ok(conn.prepare_cached("SELECT 1 FROM team_wrote WHERE memory_id = ?1 AND own = 1")?.exists([mid])?)
 }
