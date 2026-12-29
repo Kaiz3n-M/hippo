@@ -832,7 +832,8 @@ pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<
 /// the user's answers (`dialog`), or nothing.
 pub fn post_tool(input: &Input) -> String {
     let hint = if input.marked { off_record::HINT } else { "" };
-    match format!("{}{hint}", dialog::offer(&input.answered)).as_str() {
+    let said = [dialog::offer(&input.answered).trim_end(), hint];
+    match said.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n").as_str() {
         "" => String::new(),
         text => json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
             .to_string(),
@@ -852,6 +853,22 @@ mod tests {
 
     fn prompt(e: &mut Engine, ns: &str, p: &str, recall: bool) -> Result<String> {
         super::prompt(e, ns, p, recall, Instant::now() + PATIENCE)
+    }
+
+    #[test]
+    fn two_words_after_a_dialog_are_two_lines() {
+        let q = "Which package manager should this project use?";
+        let input = parse(
+            &json!({
+                "hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion",
+                "tool_input": {"questions": [{"question": q}]},
+                "tool_response": {"answers": {q: "pnpm <private>for Acme</private>"}}
+            })
+            .to_string(),
+        );
+        let out: Value = serde_json::from_str(&post_tool(&input)).unwrap();
+        let text = out["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+        assert_eq!(text, format!("{}\n{}", dialog::OFFER, off_record::HINT));
     }
 
     #[test]
