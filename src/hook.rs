@@ -440,6 +440,10 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let clean = secrets::redact(p).0;
     let keep =
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
+    // The session it was said in, and the sentence.
+    let from = |e: &Engine, id: i64, said: Option<String>| {
+        crate::origin::note(e, id, e.session.as_deref(), e.clock(), said.as_deref());
+    };
     let mut refused = false;
     let facts = if engine.paused { vec![] } else { capture::extract(&clean) };
     for f in facts.iter().filter(|f| f.scope != Scope::Nowhere && keep(&f.text)) {
@@ -453,6 +457,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             continue;
         };
         if o.duplicate_of.is_none() {
+            from(engine, o.id, capture::said(&clean, &f.text));
             saved.push((o.id, f.text.clone()));
         }
     }
@@ -479,6 +484,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
                 continue;
             };
             if o.duplicate_of.is_none() {
+                from(engine, o.id, capture::said_for_now(&clean, &t.text));
                 temporary.push((o.id, t.text));
             }
         }
@@ -796,10 +802,13 @@ pub fn stop(
             engine
                 .list(n, 20, None)?
                 .iter()
-                .filter(|m| !m.tags.iter().any(|t| t == "auto"))
+                // Nor what hippo read in the manifests, at the session's start or since.
+                .filter(|m| !m.tags.iter().any(|t| t == "auto") && !crate::stack::is_fact(m.key.as_deref()))
                 .map(|m| m.created_at),
         );
     }
+    // Saved too, as far as the agent goes: the user has yet to look at it.
+    saved.extend(crate::waiting::times(engine.conn(), &engine.scope(ns)));
     let reason = if reads { None } else { session::nudge(&st, |t| saved.iter().any(|&c| c >= t)) };
     st.ns = ns.to_string();
     st.branch = goon::branch(&st.root);
@@ -1327,6 +1336,26 @@ mod tests {
         e.remember("shop", "Staging serves on port 8080 because the proxy expects it", None, &[], None)
             .unwrap();
         assert_eq!(stop(&mut e, "shop", &home, &stop_input("s2", false), 1, false).unwrap(), "{}");
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    /// Read in the manifests in the very second the session starts, they made
+    /// it look as if the agent had saved something.
+    #[test]
+    fn what_hippo_read_in_the_manifests_is_nothing_the_agent_saved() {
+        let home = std::env::temp_dir().join(format!("hippo-stop3-{}", std::process::id()));
+        let mut e = Engine::in_memory(None).unwrap();
+        let now = e.clock();
+        let mut st = session::load(&home, "s3", now);
+        for _ in 0..40 {
+            session::on_prompt(&mut st, "where is the health check?", now);
+        }
+        session::save(&home, "s3", &st);
+        let key = Some("manifest.packages");
+        assert!(crate::stack::is_fact(key));
+        e.remember("shop", "The shop uses pnpm (from package.json)", key, &[], None).unwrap();
+        let out = stop(&mut e, "shop", &home, &stop_input("s3", false), now, false).unwrap();
+        assert!(out.contains("nothing from it was saved"), "{out}");
         std::fs::remove_dir_all(&home).unwrap();
     }
 

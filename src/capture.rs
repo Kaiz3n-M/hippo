@@ -298,6 +298,22 @@ pub fn extract(prompt: &str) -> Vec<Fact> {
     out
 }
 
+/// The user's own sentence that `fact`, one of `extract`, was made of. None if
+/// it cannot be told, as in a long message that is read as a whole.
+pub fn said(prompt: &str, fact: &str) -> Option<String> {
+    sentence_of(prompt, |s| extract(s).iter().any(|f| f.text == fact))
+}
+
+/// The same for one of `extract_temporary`.
+pub fn said_for_now(prompt: &str, fact: &str) -> Option<String> {
+    sentence_of(prompt, |s| extract_temporary(s).iter().any(|f| f.text == fact))
+}
+
+fn sentence_of(prompt: &str, is: impl Fn(&str) -> bool) -> Option<String> {
+    let short = || Some(prompt.trim()).filter(|p| p.chars().count() <= 200).map(str::to_string);
+    sentences(prompt).into_iter().find(|s| is(s)).or_else(short)
+}
+
 /// Sentences outside code blocks, quotes and indented text, without the
 /// ones that end in a question mark.
 fn sentences(prompt: &str) -> Vec<String> {

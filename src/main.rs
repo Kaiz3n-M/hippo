@@ -37,6 +37,7 @@ mod look;
 mod many;
 mod markdown;
 mod mcp;
+mod me;
 mod model;
 mod namesake;
 mod never;
@@ -44,6 +45,7 @@ mod newer;
 mod notes;
 mod off_record;
 mod onboard;
+mod origin;
 mod owner;
 mod pairs;
 mod part;
@@ -80,6 +82,7 @@ mod transfer;
 mod ui;
 mod values;
 mod versions;
+mod waiting;
 mod when;
 
 use anyhow::{Context, Result};
@@ -366,6 +369,22 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// What hippo knows about you, in groups: the memories that every project
+    /// gets.
+    Me {
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
+    /// Look at what your agent saves before it is stored (off by default).
+    /// Without a word: what waits for your yes.
+    Review {
+        #[command(subcommand)]
+        cmd: Option<ReviewCmd>,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// The values a fact had, oldest first: by memory number, key or words.
     History {
         #[arg(required = true)]
@@ -521,6 +540,10 @@ enum Cmd {
         /// <name>/SKILL.md per playbook (skills).
         #[arg(long, value_name = "DIR", required_if_eq("format", "skills"))]
         to: Option<PathBuf>,
+        /// Also where each memory came from: the session, and the words it
+        /// rests on. Your own words are then in the file.
+        #[arg(long)]
+        with_sources: bool,
     },
     /// Save notes you already have as memories.
     ///
@@ -694,6 +717,25 @@ enum HookEvent {
 }
 
 #[derive(Subcommand)]
+enum ReviewCmd {
+    /// What your agent or `capture` saves by itself waits for your yes. What
+    /// you state yourself is saved at once.
+    On,
+    /// Everything is saved at once again. What waits goes on waiting.
+    Off,
+    /// Save what waits: its numbers (w3), or all.
+    Accept {
+        #[arg(required = true)]
+        ids: Vec<String>,
+    },
+    /// Delete what waits, for good: its numbers (w3), or all.
+    Drop {
+        #[arg(required = true)]
+        ids: Vec<String>,
+    },
+}
+
+#[derive(Subcommand)]
 enum SessionsCmd {
     /// The exchanges that fit these words best.
     Search {
@@ -727,6 +769,25 @@ enum CaptureCmd {
     Undo {
         /// Its number in `hippo-mem capture status` (default: the latest).
         reading: Option<i64>,
+    },
+    /// Read the sessions you had before too: this project's last 30, the oldest
+    /// first. Says first how many, what is sent and what it costs, and asks.
+    Past {
+        /// Only sessions from this day on (2026-03-01).
+        #[arg(long, value_name = "DAY")]
+        since: Option<String>,
+        /// How many at most, the newest [default: 30].
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
+        limit: Option<u32>,
+        /// Those of every project, each saved to its own.
+        #[arg(long)]
+        all_projects: bool,
+        /// Do not ask. Not in an agent's shell: only you start this.
+        #[arg(long)]
+        yes: bool,
+        /// Take back all that the last `capture past` saved.
+        #[arg(long, conflicts_with_all = ["since", "limit", "all_projects", "yes"])]
+        undo: bool,
     },
     /// Read the sessions that are over now, without waiting for the next.
     Run {
@@ -774,6 +835,11 @@ fn notes_to_import(cli: &Cli) -> Option<usize> {
         Ok(import::plan(&mut engine, &ask, Vec::new())?.new.len())
     };
     count().ok()
+}
+
+/// How many sessions Claude Code has kept: their files are counted, not read.
+fn past_sessions() -> usize {
+    transcripts::count(&claude_dir())
 }
 
 fn uninstall(cli: &Cli, data: bool, dry_run: bool) -> Result<()> {
@@ -1151,13 +1217,10 @@ fn sessions(cli: &Cli, cmd: Option<&SessionsCmd>, all: bool, json: bool, limit: 
         Some(SessionsCmd::Ignore) => Ask::Ignore(true),
         Some(SessionsCmd::Unignore) => Ask::Ignore(false),
     };
-    let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .filter(|d| !d.is_empty())
-        .map_or_else(|| setup::user_home().join(".claude"), PathBuf::from);
     let run = transcripts::Run {
         home: &home(),
         db: &db_path(cli),
-        claude,
+        claude: claude_dir(),
         dir: std::env::current_dir()?,
         ns: Some(cli.namespace.as_str()).filter(|n| *n != "auto"),
         current: std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
@@ -1166,6 +1229,13 @@ fn sessions(cli: &Cli, cmd: Option<&SessionsCmd>, all: bool, json: bool, limit: 
     };
     println!("{}", transcripts::command(&run, ask)?);
     Ok(())
+}
+
+/// Where Claude Code keeps its sessions.
+fn claude_dir() -> PathBuf {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|d| !d.is_empty())
+        .map_or_else(|| setup::user_home().join(".claude"), PathBuf::from)
 }
 
 fn db_path(cli: &Cli) -> PathBuf {
@@ -1368,7 +1438,8 @@ fn run_hook(
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
             let news = project::take_news(engine.conn(), &project).unwrap_or_default();
-            for n in [left.flatten(), news].into_iter().flatten() {
+            let waits = waiting::take_told(engine.conn(), now).unwrap_or_default();
+            for n in [left.flatten(), news, waits].into_iter().flatten() {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
@@ -1689,7 +1760,7 @@ async fn run() -> Result<()> {
         };
         let Some(agent) = agent else {
             let all = onboard::SetupAll { yes, dry_run, no_hooks };
-            return onboard::setup_all(all, download, || notes_to_import(&cli));
+            return onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions);
         };
         let options = || setup::Options { dry_run, no_hooks, remove, many: false };
         let other = |a| setup::agent(a, options(), download);
@@ -1717,7 +1788,7 @@ async fn run() -> Result<()> {
             }
         }
         if done.is_ok() && !dry_run && !remove {
-            onboard::ending(notes_to_import(&cli));
+            onboard::ending(notes_to_import(&cli), past_sessions());
         }
         return done;
     }
@@ -1773,6 +1844,8 @@ async fn run() -> Result<()> {
         cli.cmd,
         Cmd::Doctor { .. }
             | Cmd::Show { .. }
+            | Cmd::Me { .. }
+            | Cmd::Review { cmd: None | Some(ReviewCmd::On | ReviewCmd::Off | ReviewCmd::Drop { .. }), .. }
             | Cmd::List { .. }
             | Cmd::Stats { .. }
             | Cmd::Never { .. }
@@ -1800,6 +1873,7 @@ async fn run() -> Result<()> {
             | Cmd::Remember { .. }
             | Cmd::Import { .. }
             | Cmd::Consolidate { .. }
+            | Cmd::Review { .. }
             | Cmd::Capture { .. }
     ) {
         // Tidy compares sentence vectors, and saving checks for similar
@@ -1876,6 +1950,8 @@ async fn run() -> Result<()> {
         Cmd::Import { .. }
             | Cmd::Export { .. }
             | Cmd::Ui { .. }
+            | Cmd::Me { .. }
+            | Cmd::Review { .. }
             | Cmd::Scan { .. }
             | Cmd::Tidy { all: true, .. }
     ) {
@@ -1898,6 +1974,7 @@ async fn run() -> Result<()> {
                     !(add.is_empty() && remove.is_empty() && suggest.is_none() && outdated.is_empty())
                 }
                 Cmd::Import { paths, dry_run, yes, .. } => !(*dry_run || (paths.is_empty() && !yes)),
+                Cmd::Capture { cmd: CaptureCmd::Past { undo, .. } } => !undo,
                 _ => false,
             };
             if saves {
@@ -1992,6 +2069,31 @@ async fn run() -> Result<()> {
             }
             let book = playbook::handles(&engine, target, &text, key.as_deref(), replaces)?;
             anyhow::ensure!(!book || globs.is_empty(), "--path ties a note to files, not a playbook");
+            let shell = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
+            // The agent's own save, by another way than its tool.
+            if waiting::on(engine.conn()) && confirmed::agents_shell().is_some() {
+                let s = waiting::Save {
+                    ns: target.to_string(),
+                    text,
+                    key,
+                    replaces,
+                    cues,
+                    paths: globs,
+                    ends: expiry.at,
+                    source: engine::source::AGENT.to_string(),
+                    session: shell,
+                    said_at: engine.clock(),
+                    shared: share,
+                    ..Default::default()
+                };
+                let said = mcp::has_to_wait(&mut engine, s)?;
+                if json {
+                    json::print("remember", json!({"saved": false, "message": said}));
+                } else {
+                    println!("{said}");
+                }
+                return Ok(());
+            }
             let saved = if book {
                 let s =
                     playbook::save(&mut engine, target, &text, key.as_deref(), &[], replaces, &expiry, None)?;
@@ -2012,6 +2114,9 @@ async fn run() -> Result<()> {
                 eprintln_or(json, format!("{}: {x:#}", mcp::NO_CUES));
             }
             let id = o.duplicate_of.unwrap_or(o.id);
+            if o.duplicate_of.is_none() {
+                origin::note(&engine, o.id, shell.as_deref(), engine.clock(), None);
+            }
             paths::add(&engine, id, &globs)?;
             if !o.redacted.is_empty() {
                 eprintln_or(
@@ -2173,6 +2278,15 @@ async fn run() -> Result<()> {
                 let mut stdin = std::io::stdin().lock();
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
                 about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
+                let waits = waiting::naming(engine.conn(), &about)?;
+                if !waits.is_empty() {
+                    let ids: Vec<String> = waits.iter().map(|w| format!("w{}", w.id)).collect();
+                    println!(
+                        "\nWhat waits for your yes names it too: {0} (hippo-mem review). To delete: hippo-mem review \
+                         drop {0}",
+                        ids.join(" ")
+                    );
+                }
             }
             let ids = named(&mut engine, &ns, &ids)?;
             let mut said = Vec::new();
@@ -2246,6 +2360,14 @@ async fn run() -> Result<()> {
                 print!("{}", show::text(&card));
             }
         }
+        Cmd::Me { json } => {
+            if json {
+                json::print("me", me::json(&mut engine)?);
+            } else {
+                print!("{}", me::text(&mut engine)?);
+            }
+        }
+        Cmd::Review { cmd, json } => run_review(&mut engine, cmd, json)?,
         Cmd::History { what, json } => {
             let what = what.join(" ");
             if json {
@@ -2273,9 +2395,13 @@ async fn run() -> Result<()> {
             let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
             in_shell.write_from_shell(engine.conn(), "", ids);
         }
-        Cmd::Export { only, format, to } => match (format, to) {
+        Cmd::Export { format: ExportAs::Markdown | ExportAs::Skills, with_sources: true, .. } => {
+            anyhow::bail!("--with-sources goes with --format jsonl")
+        }
+        Cmd::Export { only, format, to, with_sources } => match (format, to) {
             (ExportAs::Jsonl, None) => {
-                let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
+                let out = &mut std::io::stdout().lock();
+                let n = transfer::export(&mut engine, only.as_deref(), with_sources, out)?;
                 eprintln!("exported {n} memories");
             }
             (ExportAs::Jsonl, Some(_)) => anyhow::bail!("--to goes with --format markdown or skills"),
@@ -2662,6 +2788,24 @@ async fn run() -> Result<()> {
                 println!("{s}");
             }
         }
+        Cmd::Capture { cmd: CaptureCmd::Past { since, limit, all_projects, yes, undo } } => {
+            let run = transcripts::Run {
+                home: &home(),
+                db: &cli.db.clone().unwrap_or_else(|| home().join("memory.db")),
+                claude: claude_dir(),
+                dir: std::env::current_dir()?,
+                ns: Some(cli.namespace.as_str()).filter(|n| *n != "auto"),
+                current: std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+                all: all_projects,
+                json: false,
+            };
+            if undo {
+                capture_past_undo(&mut engine)?;
+            } else {
+                let limit = limit.map(|n| n as usize);
+                capture_past(&mut engine, &cli.llm, &run, &ns, since.as_deref(), limit, yes)?;
+            }
+        }
         Cmd::Capture { cmd } => run_capture(&mut engine, &cli.llm, cmd)?,
         Cmd::Consolidate { limit, min_chars, all, quiet, ids, jobs } => {
             let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Consolidate)) else {
@@ -2755,6 +2899,13 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                     if n == 1 { "" } else { "s" }
                 );
             }
+            let n = capture::backfill::left(engine.conn())?;
+            if n > 0 {
+                println!(
+                    "{n} past session{} not read yet; only `hippo-mem capture past` goes on with them.",
+                    if n == 1 { "" } else { "s" }
+                );
+            }
             if let Some((until, why)) = capture::held(engine.conn(), now)? {
                 let min = (until - now + 59) / 60;
                 let time =
@@ -2804,6 +2955,7 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
             }
             None => println!("There is no such reading with anything to take back."),
         },
+        CaptureCmd::Past { .. } => unreachable!("handled above"),
         CaptureCmd::Run { session, quiet } => {
             if !switch::is_on(&home(), llm) {
                 anyhow::bail!("capture is off (hippo-mem capture on)");
@@ -2828,8 +2980,243 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                     "read {} sessions in {} model calls ({} failed): {} memories saved, {} older ones replaced, {} taken back, {} facts refused",
                     r.sessions, r.calls, r.failed, r.saved, r.replaced, r.dropped, r.refused
                 );
+                if r.waiting > 0 {
+                    println!("{} more wait for your yes: hippo-mem review", r.waiting);
+                }
             }
         }
+    }
+    Ok(())
+}
+
+/// `hippo-mem review`. Only a person says yes: an agent that could would review
+/// its own saves.
+fn run_review(engine: &mut Engine, cmd: Option<ReviewCmd>, json: bool) -> Result<()> {
+    if let Some(ReviewCmd::Off | ReviewCmd::Accept { .. } | ReviewCmd::Drop { .. }) = &cmd
+        && let Some(why) = confirmed::agents_shell()
+    {
+        anyhow::bail!(
+            "this shell is an agent's ({why}); only a person can do this, in a terminal of their own or in \
+             hippo-mem ui"
+        );
+    }
+    let mut failed = 0;
+    match cmd {
+        None if json => {
+            let on = waiting::on(engine.conn());
+            json::print("review", json!({"on": on, "waiting": waiting::listed(engine)?}));
+        }
+        None => print!("{}", waiting::page(engine)?),
+        Some(ReviewCmd::On) => {
+            waiting::turn(engine.conn(), true)?;
+            println!(
+                "On. What your agent or capture saves by itself now waits for your yes, and no session gets it \
+                 before. What you state yourself is saved at once, as is what you import. A session start says, at \
+                 most once a day, how many wait.\nLook at them: hippo-mem review"
+            );
+        }
+        Some(ReviewCmd::Off) => {
+            waiting::turn(engine.conn(), false)?;
+            println!("Off. Everything is saved at once again.");
+            let n = waiting::count(engine.conn());
+            if n > 0 {
+                println!("{n} still waiting: hippo-mem review");
+            }
+        }
+        Some(ReviewCmd::Accept { ids }) => {
+            let ids = waiting::chosen(engine.conn(), &ids)?;
+            if ids.is_empty() {
+                println!("Nothing waits.");
+            }
+            for id in ids {
+                match waiting::accept(engine, id) {
+                    Ok(waiting::Accepted { id: m, shared: None }) => println!("w{id} is saved as #{m}"),
+                    Ok(waiting::Accepted { id: m, shared: Some(Ok(())) }) => {
+                        println!("w{id} is saved as #{m} and shared with the team")
+                    }
+                    Ok(waiting::Accepted { id: m, shared: Some(Err(x)) }) => {
+                        println!("w{id} is saved as #{m}, but not shared: {x:#}")
+                    }
+                    Err(x) => {
+                        failed += 1;
+                        eprintln!("w{id}: {x:#}");
+                    }
+                }
+            }
+        }
+        Some(ReviewCmd::Drop { ids }) => {
+            let ids = waiting::chosen(engine.conn(), &ids)?;
+            println!("deleted {} of what waited", waiting::drop_them(engine, &ids)?);
+            if let Some(l) = engine.left() {
+                println!("({l})");
+            }
+        }
+    }
+    anyhow::ensure!(failed == 0, "{failed} could not be saved and still wait");
+    Ok(())
+}
+
+/// `hippo-mem capture past`: say what it would do, and do it once a person at a
+/// terminal, or `--yes`, says so.
+fn capture_past(
+    engine: &mut Engine,
+    llm: &model::Args,
+    run: &transcripts::Run,
+    ns: &str,
+    since: Option<&str>,
+    limit: Option<usize>,
+    yes: bool,
+) -> Result<()> {
+    use model::{capture::backfill, switch};
+    use std::io::IsTerminal;
+    let agent = confirmed::agents_shell();
+    if let Some(why) = agent.as_ref().filter(|_| yes) {
+        anyhow::bail!(
+            "this shell is an agent's ({why}), and only a person starts this: it sends past sessions to a model. \
+             Ask the user to run `hippo-mem capture past` in a terminal of their own. Nothing was sent"
+        );
+    }
+    let since = since.map(|d| when::parse_day(d).with_context(|| format!("{d}: not a day like 2026-03-01")));
+    let args = switch::args_asked(&home(), llm)?;
+    let cfg = args.config(&home())?.context("not inside a model call")?;
+    let ask = backfill::Ask { sessions: transcripts::past(run)?, since: since.transpose()?, limit };
+    let stamp = backfill::stamp(engine.conn())?;
+    let plan = backfill::plan(engine, ask, engine.clock())?;
+    let s = |n: usize| if n == 1 { "" } else { "s" };
+    if plan.paused > 0 {
+        println!("Not counted: {} of projects where saving is paused.", plan.paused);
+    }
+    if plan.nowhere > 0 {
+        println!("Not counted: {} that ran in a folder that is gone.", plan.nowhere);
+    }
+    let n = plan.sessions.len();
+    let (Some(first), Some(last)) = (plan.sessions.first(), plan.sessions.iter().map(|s| s.last).max())
+    else {
+        println!(
+            "There are no past sessions here that hippo has not read{}.",
+            if run.all { "" } else { " (--all-projects: everywhere)" }
+        );
+        return Ok(());
+    };
+    println!(
+        "{} {n} past session{} of {}, {}: {}.",
+        if plan.again { "Still to be read since the last time:" } else { "To be read:" },
+        s(n),
+        if run.all { "all projects" } else { ns },
+        match (mcp::date(first.first), mcp::date(last)) {
+            (a, b) if a == b => format!("of {a}"),
+            (a, b) => format!("from {a} to {b}"),
+        },
+        plan.cost(switch::haiku(&args))
+    );
+    if plan.others > 0 {
+        println!(
+            "{} more could be read ({}).",
+            plan.others,
+            if plan.again { "afterwards" } else { "--limit, --since, or this command again" }
+        );
+    }
+    println!("{}", switch::statement_past(&args));
+    if let Some(left) = backfill::calls_left(&cfg).filter(|&c| c < plan.calls() as u64) {
+        println!("{left} of today's calls are left: it stops there, and goes on when you run it again.");
+    }
+    if let Some((_, why)) = model::capture::held(engine.conn(), engine.clock())? {
+        println!("hippo is not reading at the moment: {why}. A yes here goes on all the same.");
+    }
+    println!("What is read becomes memories dated as said then. Whatever is newer stays as it is.");
+    if let Some(why) = agent {
+        println!(
+            "\nNothing was sent. This shell is an agent's ({why}); only a person can start this, in a terminal of their own."
+        );
+        return Ok(());
+    }
+    if !yes {
+        if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+            println!("\nNothing was sent. To go ahead: hippo-mem capture past --yes, with the same options.");
+            return Ok(());
+        }
+        if !onboard::asked("Read them now? [y/N] ")? {
+            println!("Nothing was sent.");
+            return Ok(());
+        }
+    }
+    let Some(lock) = switch::lock(&home())? else {
+        anyhow::bail!(
+            "another run is reading sessions just now; try again in a few minutes. Nothing was sent"
+        );
+    };
+    if backfill::stamp(engine.conn())? != stamp {
+        anyhow::bail!("past sessions were read or taken up meanwhile; run this again. Nothing was sent");
+    }
+    // Of the code as it is now, they say nothing.
+    engine.code = None;
+    let mut i = 0;
+    let done = backfill::run(engine, &cfg, ns, &plan, |x, of, reading, r, over| {
+        i += 1;
+        let what = match r.saved {
+            _ if !over => "not read to its end".to_string(),
+            0 => "nothing to keep".into(),
+            1 => "1 memory".into(),
+            n => format!("{n} memories"),
+        };
+        let as_of = reading.map_or(String::new(), |r| format!(" (reading {r})"));
+        println!("{i} of {n}  {}  {of}: {what}{as_of}", mcp::date(x.first));
+    })?;
+    drop(lock);
+    let r = &done.report;
+    println!(
+        "\nRead {} of {n} sessions in {} model calls: {} memor{} saved, {} of them as the former value of a newer \
+         one; {} older ones replaced.",
+        done.read,
+        r.calls,
+        r.saved,
+        if r.saved == 1 { "y" } else { "ies" },
+        r.former,
+        r.replaced
+    );
+    if r.waiting > 0 {
+        println!("{} more wait for your yes: hippo-mem review", r.waiting);
+    }
+    if let Some(why) = &done.stopped {
+        println!("Stopped: {why}.");
+    }
+    if done.left > 0 {
+        println!("{} left. To go on where it stopped: hippo-mem capture past", done.left);
+    }
+    if r.saved > 0 {
+        println!(
+            "Look through them:\n    \
+             hippo-mem list --limit {}    the latest saved first\n    \
+             hippo-mem ui    all of them, to edit or delete\n\
+             hippo-mem capture undo <reading> takes one session back, hippo-mem capture past --undo all of them.",
+            (r.saved - r.former).max(1)
+        );
+    }
+    // What ended while this held the lock waited for it.
+    let now = engine.clock();
+    if switch::is_on(&home(), llm)
+        && model::capture::held(engine.conn(), now)?.is_none()
+        && !model::capture::waiting(engine.conn(), now)?.is_empty()
+    {
+        switch::spawn(&llm.flags(), None)?;
+    }
+    Ok(())
+}
+
+fn capture_past_undo(engine: &mut Engine) -> Result<()> {
+    let now = engine.clock();
+    match model::capture::backfill::undo(engine, now)? {
+        Some((k, n)) => {
+            println!(
+                "Took back what the last `capture past` saved from {k} session{}. Memories gone: {n}; what they had \
+                 replaced is there again. Those sessions are not read a second time.",
+                if k == 1 { "" } else { "s" }
+            );
+            if let Some(l) = engine.left() {
+                println!("({l})");
+            }
+        }
+        None => println!("`capture past` saved nothing that could be taken back."),
     }
     Ok(())
 }

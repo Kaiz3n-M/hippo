@@ -99,6 +99,12 @@ the daily cap. With a Claude plan it reads nothing while 80% or more of the five
 weekly limit is used, or while use beyond the plan would be billed.
 Only Claude Code's sessions are read.
 
+**`hippo-mem capture past`** reads this project's sessions from before, whether capture is on
+or not, with the same settings (`--llm-model` and the others hold here too). It says first
+how many sessions, calls and tokens, and asks; without a terminal it needs `--yes`, and in
+an agent's shell it does not start. `--limit N` (default 30, the newest), `--since DAY`,
+`--all-projects`. More: [the sessions you had before](how-it-works.md#the-sessions-you-had-before).
+
 **Privacy.** With `claude-cli`, `anthropic` and `openai-compatible`, memory
 text leaves your machine and goes to that provider, under that provider's
 terms. Secrets are redacted before anything is sent (the same rules as

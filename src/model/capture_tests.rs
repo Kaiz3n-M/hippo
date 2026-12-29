@@ -306,7 +306,7 @@ fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
     let to = std::fs::metadata(h.file()).unwrap().len();
     h.add(&[user(DAY, "Osei owns the kiosk <private>zorblax</private>"), user(DAY, "and test it")]);
     let said = |from| -> Vec<_> {
-        entries(Path::new(&h.file()), from)
+        entries(Path::new(&h.file()), from, u64::MAX)
             .unwrap()
             .0
             .into_iter()
@@ -369,7 +369,7 @@ fn a_long_session_is_read_in_pieces_that_miss_nothing() {
     }
     let (mut from, mut all, mut n) = (0, Vec::new(), 0);
     loop {
-        let p = next(Path::new(&h.file()), from).unwrap();
+        let p = next(Path::new(&h.file()), from, u64::MAX).unwrap();
         let sent: usize = p.entries.iter().map(|e| shown(e).chars().count()).sum();
         assert!(sent <= PIECE_CHARS + USER_CHARS && !p.entries.is_empty());
         assert!(p.earlier.len() == if n == 0 { 0 } else { EARLIER });
@@ -388,7 +388,7 @@ fn a_long_session_is_read_in_pieces_that_miss_nothing() {
     for i in 0..40 {
         h.add(&[says(DAY, &word(i))]);
     }
-    let p = next(Path::new(&h.file()), 0).unwrap();
+    let p = next(Path::new(&h.file()), 0, u64::MAX).unwrap();
     assert!(!p.last && p.entries.len() > 3 && p.entries.len() < 20);
 }
 
@@ -430,7 +430,7 @@ fn a_text_cannot_pass_for_another_entry() {
         to: 1,
         last: true,
     };
-    let s = prompt(&p, &[], &HashSet::new());
+    let s = prompt(&p, &[], &HashSet::new(), "");
     assert_eq!(s.matches("<entry ").count(), 1);
     assert_eq!(s.matches("</entry>").count(), 1);
 }
@@ -791,7 +791,7 @@ fn a_reply_to_what_is_private_is_held_back_wherever_the_message_stands() {
     run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
     let p = fake.prompts.lock().unwrap().join("\n");
     assert!(!p.contains("zorblax") && p.contains("Starting with") && p.contains("Osei"), "{p}");
-    let said = |from| format!("{:?}", entries(Path::new(&h.file()), from).unwrap().0);
+    let said = |from| format!("{:?}", entries(Path::new(&h.file()), from, u64::MAX).unwrap().0);
     assert!(!said(to + 1).contains("zorblax") && said(to + 1).contains("Osei"), "{}", said(to + 1));
 }
 
@@ -853,7 +853,7 @@ fn told(h: &Home, said: &[(String, String)], out: &[String]) -> Piece {
             }
         }
     }
-    next(Path::new(&h.file()), 0).unwrap()
+    next(Path::new(&h.file()), 0, u64::MAX).unwrap()
 }
 
 #[test]
@@ -990,4 +990,58 @@ fn what_is_on_the_never_save_list_is_not_saved_and_the_list_is_not_sent() {
             assert!(!p.contains(t), "{t}: {p}");
         }
     }
+}
+
+#[test]
+fn a_saved_fact_keeps_the_words_and_the_session_it_rests_on() {
+    let h = Home::new("origin");
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "fix the export please, staging moved to Frankfurt last week by the way")]);
+    let fake = Fake::new(|_| {
+        let f = fact(1, "staging moved to Frankfurt last week", "Staging runs in Frankfurt.");
+        Ok(json!({ "facts": [f] }).to_string())
+    });
+    run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    let m = e.list("shop", 1, None).unwrap().remove(0);
+    let o = crate::origin::of(e.conn(), m.id).unwrap();
+    assert_eq!((o.session.as_deref(), date(o.at).as_str()), (Some("s1"), "2026-02-16"));
+    assert_eq!(o.quote.as_deref(), Some("staging moved to Frankfurt last week"));
+}
+
+#[test]
+fn with_review_on_what_it_reads_waits_and_is_taken_back_too() {
+    let h = Home::new("review");
+    let mut e = Engine::in_memory(None).unwrap();
+    e.source = source::AGENT;
+    let old = e.remember("shop", "Staging runs in Dublin", None, &[], None).unwrap().id;
+    e.set_created_at("shop", old, NOW - 90 * 86_400).unwrap();
+    waiting::turn(e.conn(), true).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "fix the export please, staging moved to Frankfurt last week, Marek runs it")]);
+    let fake = Fake::new(move |_| {
+        let mut f = fact(1, "staging moved to Frankfurt", "Staging runs in Frankfurt.");
+        f["replaces"] = json!(old);
+        f["was"] = json!("Dublin");
+        Ok(json!({"facts": [f, fact(1, "Marek runs it", "Marek runs the staging server.")]}).to_string())
+    });
+    let r = run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    assert_eq!((r.saved, r.waiting, r.replaced), (0, 2, 0));
+    assert_eq!(texts(&mut e, "shop"), ["Staging runs in Dublin"], "nothing changed yet");
+    let there = waiting::all(e.conn()).unwrap();
+    let id = there.iter().find(|w| w.save.text.contains("Frankfurt")).unwrap().id;
+    let new = waiting::accept(&mut e, id).unwrap().id;
+    // As it would have been stored: with its day, its words and the value before it.
+    let m = e.get(new).unwrap();
+    assert!(m.text.contains("Until 2026-02-16: Dublin"), "{}", m.text);
+    assert_eq!(date(m.created_at), "2026-02-16");
+    assert_eq!(e.source_of(new).unwrap().as_deref(), Some(source::SESSION));
+    assert_eq!(
+        crate::origin::of(e.conn(), new).unwrap().quote.as_deref(),
+        Some("staging moved to Frankfurt")
+    );
+    assert_eq!(texts(&mut e, "shop").len(), 1, "the other goes on waiting");
+    // The reading is undone with what still waits of it.
+    assert_eq!(undo(&mut e, None, NOW).unwrap().unwrap().1, 2);
+    assert_eq!((texts(&mut e, "shop"), waiting::count(e.conn())), (vec!["Staging runs in Dublin".into()], 0));
 }

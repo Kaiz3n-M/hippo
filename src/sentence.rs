@@ -1360,7 +1360,7 @@ pub(crate) mod tests {
         e.set_encoder(Fake::new("fake"), None);
         e.remember("p", "The shop deploys to Fly.io", Some("deploy.target"), &[], None).unwrap();
         let mut out = Vec::new();
-        crate::transfer::export(&mut e, None, &mut out).unwrap();
+        crate::transfer::export(&mut e, None, false, &mut out).unwrap();
         assert!(!String::from_utf8(out.clone()).unwrap().contains("enc"));
         let mut to = Engine::in_memory(None).unwrap();
         let fake = Fake::new("fake");

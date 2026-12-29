@@ -45,6 +45,8 @@ Not affiliated with hippo-memory; <a href="docs/comparison.md#hippo-memory-and-h
   agent gets the line or two that apply, not a pasted history.
 - **Warnings for old notes.** A note says to run `./scripts/deploy.sh`, but the
   file is gone: the agent sees it marked *may be outdated*.
+- **Memory you can check.** `hippo-mem show <id>` says in which session you said it, and in
+  which words. With `hippo-mem review on`, what the agent saves waits for your yes.
 - **Memory you can read and fix.** `hippo-mem ui --open` shows every memory on a
   local page, where you can edit or delete it. `hippo-mem history deploy.target`
   shows the values a fact had.
@@ -131,6 +133,8 @@ turn it on.
   command output, unless quoted in the talk. Recognised secrets are masked.
 - In our test it took one call and about 16,000 tokens a session ($0.006 at list
   price), counted against your plan.
+- `hippo-mem capture past` does the same for the sessions you had before: it says what
+  that sends and costs, and asks. How good those memories are has not been measured yet.
 - In a blind test on 30 written sessions, 87% of questions were answered right,
   against 72% with an agent that saves by itself. 3.8% of its memories were wrong
   and 4.3% outdated. The one answering could search the memory but not open the

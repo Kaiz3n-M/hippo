@@ -34,6 +34,7 @@ pub fn scan(engine: &Engine) -> Result<Scan> {
             .into_iter()
             .chain(playbook::went_on(engine.conn(), id))
             .chain(versions::stored(engine.conn(), id))
+            .chain(crate::origin::stored(engine.conn(), id))
         {
             for f in secrets::find(&s) {
                 if !clean.kinds.contains(&f.kind) {

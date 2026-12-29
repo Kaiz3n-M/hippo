@@ -15,6 +15,8 @@
 //! point is done again from there, and `hippo-mem capture undo` takes back a run.
 //! The hooks only start `hippo-mem capture run`, detached; nothing waits for it.
 
+#[path = "backfill.rs"]
+pub mod backfill;
 #[path = "kept.rs"]
 mod kept;
 #[path = "mend.rs"]
@@ -24,7 +26,7 @@ use super::provider::Limited;
 use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
-use crate::{inject, off_record, past, pause, secrets, session};
+use crate::{inject, off_record, past, pause, secrets, session, waiting};
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
@@ -79,6 +81,12 @@ CREATE TABLE IF NOT EXISTS capture_hold (
     one INTEGER PRIMARY KEY CHECK (one = 1), until INTEGER NOT NULL, why TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS capture_saved (
     run INTEGER NOT NULL, memory_id INTEGER NOT NULL, replaced INTEGER, hash TEXT);
+CREATE TABLE IF NOT EXISTS capture_before (session TEXT PRIMARY KEY, until INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS capture_past (
+    session TEXT PRIMARY KEY, namespace TEXT NOT NULL, transcript TEXT NOT NULL, read_to INTEGER NOT NULL,
+    until INTEGER NOT NULL, ended INTEGER NOT NULL, batch INTEGER NOT NULL, open INTEGER NOT NULL DEFAULT 1,
+    failed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS capture_past_runs (run INTEGER PRIMARY KEY, batch INTEGER NOT NULL);
 ";
 
 pub const SYSTEM: &str = "You keep the long-term memory of a developer and their projects. You read a piece of a work \
@@ -219,11 +227,11 @@ pub fn before(path: &Path, from: u64) -> (bool, off_record::Queued) {
     (hushed, queued)
 }
 
-/// The entries of a Claude Code transcript from byte `from` on, and where the
-/// last whole line ends.
-fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {
+/// The entries of a Claude Code transcript from byte `from` on, no further than
+/// `until`, and where the last whole line ends.
+fn entries(path: &Path, from: u64, until: u64) -> Option<(Vec<Entry>, u64)> {
     let mut f = std::fs::File::open(path).ok()?;
-    let len = f.metadata().ok()?.len();
+    let len = f.metadata().ok()?.len().min(until);
     let from = from.min(len);
     f.seek(SeekFrom::Start(from)).ok()?;
     let mut buf = Vec::new();
@@ -295,25 +303,21 @@ fn shown(e: &Entry) -> String {
     }
 }
 
-/// The next piece from byte `from` on: whole exchanges, as many as fit.
-fn next(path: &Path, from: u64) -> Option<Piece> {
-    let (all, end) = entries(path, from.saturating_sub(BEFORE))?;
-    // Read from the middle of a line on, its rest is no JSON and falls out.
-    let (before, all): (Vec<Entry>, Vec<Entry>) = all.into_iter().partition(|e| e.end <= from);
-    let mut earlier: Vec<Entry> = before.into_iter().filter(|e| e.who != Who::Tool).collect();
-    earlier.drain(..earlier.len().saturating_sub(EARLIER));
+/// How many of `len` entries make the next piece: whole exchanges, as many as
+/// fit. `user`: whether an entry is the user's; `size`: the characters it takes.
+fn fit(len: usize, user: impl Fn(usize) -> bool, size: impl Fn(usize) -> usize) -> usize {
     let (mut n, mut used) = (0, 0);
-    while n < all.len() {
+    while n < len {
         // An exchange: a message of the user and all that follows it.
-        let m = all[n + 1..].iter().position(|e| e.who == Who::User).map_or(all.len(), |i| n + 1 + i);
-        let size: usize = all[n..m].iter().map(|e| shown(e).chars().count() + 40).sum();
-        if used > 0 && used + size > PIECE_CHARS {
+        let m = (n + 1..len).find(|&i| user(i)).unwrap_or(len);
+        let whole: usize = (n..m).map(&size).sum();
+        if used > 0 && used + whole > PIECE_CHARS {
             break;
         }
         // One that is too long by itself is cut where it is full.
         let mut i = n;
         while i < m && (used == 0 || used < PIECE_CHARS) {
-            used += shown(&all[i]).chars().count() + 40;
+            used += size(i);
             i += 1;
         }
         n = i;
@@ -321,6 +325,17 @@ fn next(path: &Path, from: u64) -> Option<Piece> {
             break;
         }
     }
+    n
+}
+
+/// The next piece from byte `from` on, no further than `until`.
+fn next(path: &Path, from: u64, until: u64) -> Option<Piece> {
+    let (all, end) = entries(path, from.saturating_sub(BEFORE), until)?;
+    // Read from the middle of a line on, its rest is no JSON and falls out.
+    let (before, all): (Vec<Entry>, Vec<Entry>) = all.into_iter().partition(|e| e.end <= from);
+    let mut earlier: Vec<Entry> = before.into_iter().filter(|e| e.who != Who::Tool).collect();
+    earlier.drain(..earlier.len().saturating_sub(EARLIER));
+    let n = fit(all.len(), |i| all[i].who == Who::User, |i| shown(&all[i]).chars().count() + 40);
     let last = n == all.len();
     let to = if last { end } else { all[n - 1].end };
     Some(Piece { earlier, entries: all.into_iter().take(n).collect(), to, last })
@@ -333,7 +348,7 @@ fn fence(tag: &str, attrs: &str, text: &str) -> String {
     format!("<{tag}{attrs}>{text}</{tag}>\n")
 }
 
-fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>) -> String {
+fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>, note: &str) -> String {
     let who = |w: Who| match w {
         Who::User => "developer",
         Who::Assistant => "assistant",
@@ -365,6 +380,7 @@ fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>) -> String {
         .map(|e| e.at)
         .find(|&t| t > 0)
         .map(|t| format!(" date=\"{}\" weekday=\"{}\"", date(t), weekday(t)));
+    s.push_str(note);
     s.push_str(&format!("<session{}>\n", day.unwrap_or_default()));
     for (i, e) in p.entries.iter().enumerate() {
         s.push_str(&fence("entry", &format!(" n=\"{}\" who=\"{}\"", i + 1, who(e.who)), &shown(e)));
@@ -381,14 +397,18 @@ fn weekday(t: i64) -> &'static str {
 
 // ------------------------------------------------------------------- the reply
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, serde::Serialize, serde::Deserialize)]
 struct Fact {
     text: String,
+    /// The words it rests on, as the model gave them.
+    quote: String,
     /// In the user's own words, not the assistant's.
     theirs: bool,
     global: bool,
     replaces: Option<i64>,
     was: Option<String>,
+    /// A newer memory about the same: this is what was so before it.
+    before: Option<i64>,
     at: i64,
 }
 
@@ -485,10 +505,12 @@ fn check(f: &Value, p: &Piece, near: &[Memory]) -> std::result::Result<Fact, No>
     let was = f["was"].as_str().map(str::trim).filter(|w| !w.is_empty() && w.len() < 160 && old.is_some());
     Ok(Fact {
         text,
+        quote: f["quote"].as_str().unwrap_or_default().to_string(),
         theirs: e.who == Who::User,
         global: f["about"] == "user",
         replaces: old.map(|m| m.id),
         was: was.map(str::to_string),
+        before: None,
         at: e.at,
     })
 }
@@ -550,6 +572,12 @@ fn with_former(f: &Fact, old: &Memory) -> String {
 pub fn seen(conn: &Connection, id: &str, transcript: &str, ns: &str, now: i64) -> Result<()> {
     conn.execute_batch(TABLES)?;
     let len = std::fs::metadata(transcript).map_or(0, |m| m.len());
+    // What was there before, `capture past` may read.
+    conn.execute(
+        "INSERT OR IGNORE INTO capture_before SELECT ?1, ?2
+         WHERE NOT EXISTS (SELECT 1 FROM capture_sessions WHERE session = ?1)",
+        params![id, len as i64],
+    )?;
     conn.execute(
         "INSERT INTO capture_sessions (session, namespace, transcript, read_to, seen) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (session) DO UPDATE SET namespace = ?2, transcript = ?3, seen = ?5, over = 0",
@@ -662,7 +690,11 @@ pub struct Report {
     pub calls: usize,
     pub failed: usize,
     pub saved: usize,
+    /// Not saved: the user looks at them first (`waiting`).
+    pub waiting: usize,
     pub replaced: usize,
+    /// Of those saved, how many as the former value of a newer memory.
+    pub former: usize,
     pub dropped: usize,
     pub refused: usize,
 }
@@ -672,7 +704,7 @@ pub struct Report {
 #[allow(clippy::too_many_arguments)]
 fn store(
     e: &mut Engine,
-    (id, ns): (&str, &str),
+    (id, ns, table): (&str, &str, &str),
     run: i64,
     p: &Piece,
     facts: &[Fact],
@@ -689,53 +721,18 @@ fn store(
     for d in drop {
         n.dropped += usize::from(take_back(e, *d)?);
     }
+    let wait = waiting::on(e.conn());
     let done = e.write(&names, |e| {
         for f in facts {
-            let to = if f.global { GLOBAL } else { ns };
-            let old = match f.replaces {
-                // Still there, and a note: another process may have been faster.
-                Some(o) => e.note_in(&scope, o).map(|of| (of, o)),
-                None => None,
-            };
-            let text = match old.as_ref().and_then(|(_, o)| e.get(*o)) {
-                Some(m) => with_former(f, &m),
-                None => f.text.clone(),
-            };
-            let to = old.as_ref().map_or(to, |(of, _)| if of == GLOBAL { GLOBAL } else { to });
-            let tags = [TAG.to_string()];
-            e.project = Some(ns.to_string());
-            let saved = e.remember_until(to, &text, None, &tags, None, &Expiry::never());
-            let Some(o) = crate::never::or_none(saved)? else { continue };
-            if o.duplicate_of.is_some() {
-                continue;
+            if wait {
+                n.waiting += usize::from(have_wait(e, (id, ns), &scope, run, f)?);
+            } else {
+                store_one(e, (id, ns), &scope, run, f, shown_to, &mut n, &mut twice)?;
             }
-            // Saved meanwhile by the agent itself: one of the two is enough.
-            if o.similar
-                .iter()
-                .any(|(i, _, s)| *i > shown_to && *i < o.id && *s > 0.8 && !mine(e.conn(), run, *i))
-            {
-                twice.push(o.id);
-                continue;
-            }
-            if f.at > 0 {
-                e.set_created_at(to, o.id, f.at)?;
-            }
-            let mut replaced = None;
-            if let Some((of, i)) = &old
-                && e.supersede(of, *i, o.id)?
-            {
-                replaced = Some(*i);
-                n.replaced += 1;
-            }
-            e.conn().execute(
-                "INSERT INTO capture_saved (run, memory_id, replaced, hash) VALUES (?1, ?2, ?3, ?4)",
-                params![run, o.id, replaced, hash(&f.text)],
-            )?;
-            n.saved += 1;
         }
         let c = e.conn();
         c.execute(
-            "UPDATE capture_sessions SET read_to = ?2, failed = 0 WHERE session = ?1",
+            &format!("UPDATE {table} SET read_to = ?2, failed = 0 WHERE session = ?1"),
             params![id, p.to as i64],
         )?;
         c.execute(
@@ -750,9 +747,109 @@ fn store(
         e.forget(i)?;
     }
     r.saved += n.saved;
+    r.waiting += n.waiting;
     r.replaced += n.replaced;
+    r.former += n.former;
     r.dropped += n.dropped;
     Ok(())
+}
+
+/// Save fact `f` of session `id`; the memory it became, or the one that says
+/// the same. None if it is not stored.
+#[allow(clippy::too_many_arguments)]
+fn store_one(
+    e: &mut Engine,
+    (id, ns): (&str, &str),
+    scope: &[String],
+    run: i64,
+    f: &Fact,
+    shown_to: i64,
+    n: &mut Report,
+    twice: &mut Vec<i64>,
+) -> Result<Option<i64>> {
+    let to = if f.global { GLOBAL } else { ns };
+    let old = match f.replaces.or(f.before) {
+        // Still there, and a note: another process may have been faster.
+        Some(o) => e.note_in(scope, o).map(|of| (of, o)),
+        None => None,
+    };
+    if f.before.is_some() && old.is_none() {
+        return Ok(None); // What came after it is gone.
+    }
+    let text = match old.as_ref().filter(|_| f.before.is_none()).and_then(|(_, o)| e.get(*o)) {
+        Some(m) => with_former(f, &m),
+        None => f.text.clone(),
+    };
+    let to = old.as_ref().map_or(to, |(of, _)| if of == GLOBAL { GLOBAL } else { to });
+    let tags = [TAG.to_string()];
+    e.project = Some(ns.to_string());
+    let saved = e.remember_until(to, &text, None, &tags, None, &Expiry::never());
+    let Some(o) = crate::never::or_none(saved)? else { return Ok(None) };
+    if o.duplicate_of.is_some() {
+        return Ok(o.duplicate_of);
+    }
+    // Saved meanwhile by the agent itself: one of the two is enough.
+    if o.similar.iter().any(|(i, _, s)| *i > shown_to && *i < o.id && *s > 0.8 && !mine(e.conn(), run, *i)) {
+        twice.push(o.id);
+        return Ok(None);
+    }
+    if f.at > 0 {
+        e.set_created_at(to, o.id, f.at)?;
+    }
+    let mut replaced = None;
+    if let Some((_, i)) = old.as_ref().filter(|_| f.before.is_some()) {
+        let by = backfill::follows(e.conn(), *i, f.at)?;
+        e.supersede(to, o.id, by)?;
+        n.former += 1;
+    } else if let Some((of, i)) = &old
+        && e.supersede(of, *i, o.id)?
+    {
+        replaced = Some(*i);
+        n.replaced += 1;
+    }
+    e.conn().execute(
+        "INSERT INTO capture_saved (run, memory_id, replaced, hash) VALUES (?1, ?2, ?3, ?4)",
+        params![run, o.id, replaced, hash(&f.text)],
+    )?;
+    let at = if f.at > 0 { f.at } else { e.clock() };
+    crate::origin::note(e, o.id, Some(id), at, Some(&f.quote));
+    n.saved += 1;
+    Ok(Some(o.id))
+}
+
+/// Put fact `f` with what waits for the user; false if nothing new waits.
+fn have_wait(e: &mut Engine, (id, ns): (&str, &str), scope: &[String], run: i64, f: &Fact) -> Result<bool> {
+    let old = f.replaces.or(f.before).filter(|o| e.note_in(scope, *o).is_some());
+    if f.before.is_some() && old.is_none() {
+        return Ok(false);
+    }
+    e.project = Some(ns.to_string());
+    let s = waiting::Save {
+        ns: if f.global { GLOBAL } else { ns }.to_string(),
+        text: f.text.clone(),
+        tags: vec![TAG.to_string()],
+        replaces: old.filter(|_| f.before.is_none()),
+        source: source::SESSION.to_string(),
+        session: Some(id.to_string()),
+        said_at: if f.at > 0 { f.at } else { e.clock() },
+        quote: Some(f.quote.clone()),
+        fact: Some(serde_json::json!({"session": id, "ns": ns, "fact": f})),
+        ..Default::default()
+    };
+    let put = crate::never::or_none(waiting::put(e, s, Some(run)))?;
+    Ok(matches!(put, Some(waiting::Put::Waits(_))))
+}
+
+/// Save a fact that waited, as `store` would have.
+pub fn accept(e: &mut Engine, run: i64, v: &Value) -> Result<i64> {
+    let f: Fact = serde_json::from_value(v["fact"].clone())?;
+    let (id, ns) = (v["session"].as_str().unwrap_or_default(), v["ns"].as_str().unwrap_or_default());
+    let scope = e.scope(ns);
+    let was = e.project.clone();
+    // The user has said yes to this one, however like another it is.
+    let done = store_one(e, (id, ns), &scope, run, &f, i64::MAX, &mut Report::default(), &mut vec![]);
+    e.project = was;
+    done?.ok_or_else(|| anyhow::anyhow!("it cannot be saved any more: drop it"))
 }
 
 /// Of a text, to know it again when the memory itself is gone.
@@ -766,16 +863,36 @@ fn mine(conn: &Connection, run: i64, id: i64) -> bool {
         .unwrap_or(false)
 }
 
-/// Delete memory `id` of a run for good, and bring back what it replaced.
+/// Delete memory `id` of a run for good, and bring back what it replaced: as
+/// the last value, or as a former one if `id` was replaced itself.
 fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
+    // The latest first; the others were so before it.
     let rows: Vec<i64> = {
-        let mut q = e
-            .conn()
-            .prepare("SELECT replaced FROM capture_saved WHERE memory_id = ?1 AND replaced IS NOT NULL")?;
+        let mut q = e.conn().prepare(
+            "SELECT id FROM memories WHERE superseded_by = ?1 AND (
+                 id IN (SELECT replaced FROM capture_saved WHERE memory_id = ?1)
+                 OR id IN (SELECT memory_id FROM capture_saved JOIN capture_past_runs USING (run)))
+             ORDER BY created_at DESC, id DESC",
+        )?;
         q.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
     };
-    for old in rows {
-        e.revive(old, id)?;
+    let q = "SELECT superseded_by FROM memories WHERE id = ?1";
+    let after: Option<i64> = e.conn().query_row(q, [id], |r| r.get(0)).optional()?.flatten();
+    let moved = "UPDATE memories SET superseded_by = ?1 WHERE id = ?2";
+    if let Some(&last) = rows.first() {
+        match after {
+            Some(by) => {
+                e.conn().execute(moved, [by, last])?;
+                let q = "UPDATE capture_saved SET replaced = ?1 WHERE memory_id = ?2 AND replaced = ?3";
+                e.conn().execute(q, [last, by, id])?;
+            }
+            None => {
+                e.revive(last, id)?;
+            }
+        }
+        for old in &rows[1..] {
+            e.conn().execute(moved, [last, *old])?;
+        }
     }
     let gone = e.forget(id)?;
     e.conn().execute("DELETE FROM capture_saved WHERE memory_id = ?1", [id])?;
@@ -790,12 +907,22 @@ fn own(conn: &Connection, session: &str) -> Result<HashSet<i64>> {
     Ok(q.query_map([session], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Read session `id` on from where it was read to.
-fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Result<()> {
-    let q = "SELECT namespace, transcript, read_to, failed FROM capture_sessions WHERE session = ?1";
+/// Read session `id` on from where it was read to: one that hooks saw, or one
+/// of the `past`.
+fn read(
+    e: &mut Engine,
+    cfg: &Config,
+    id: &str,
+    past_of: Option<&backfill::Reading>,
+    now: i64,
+    r: &mut Report,
+) -> Result<()> {
+    let table = if past_of.is_some() { "capture_past" } else { "capture_sessions" };
+    let until = past_of.map_or(u64::MAX, |p| p.until);
+    let q = format!("SELECT namespace, transcript, read_to, failed FROM {table} WHERE session = ?1");
     let row = e
         .conn()
-        .query_row(q, [id], |r| {
+        .query_row(&q, [id], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?))
         })
         .optional()?;
@@ -807,10 +934,13 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
     }
     pause::learn(e.conn(), &scope)?;
     r.sessions += 1;
-    let mut run = None;
+    let mut run = match past_of {
+        Some(p) => p.run(e.conn(), id)?,
+        None => None,
+    };
     let kept = kept::Kept::of(e.conn(), path)?;
     for _ in 0..MAX_PIECES {
-        let Some(p) = next(path, from as u64) else { return Ok(()) };
+        let Some(p) = next(path, from as u64, until) else { return Ok(()) };
         let words: usize =
             p.entries.iter().filter(|x| x.who == Who::User).map(|x| x.text.split_whitespace().count()).sum();
         if words >= MIN_WORDS || run.is_some() && !p.entries.is_empty() {
@@ -824,7 +954,8 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
             let top: i64 =
                 e.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
             r.calls += 1;
-            let asked = prompt(&p, &near, &own);
+            let note = past_of.map_or("", |_| backfill::note(&p, &near));
+            let asked = prompt(&p, &near, &own, note);
             let reply = cfg.call_within(Stage::Capture, SYSTEM, &asked, TIMEOUT)?;
             let run = match run {
                 Some(i) => i,
@@ -832,20 +963,28 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
                     let q =
                         "INSERT INTO capture_runs (session, namespace, at, model) VALUES (?1, ?2, ?3, ?4)";
                     e.conn().execute(q, params![id, ns, now, cfg.model()])?;
-                    *run.insert(e.conn().last_insert_rowid())
+                    let new = e.conn().last_insert_rowid();
+                    if let Some(p) = past_of {
+                        p.began(e.conn(), new)?;
+                    }
+                    *run.insert(new)
                 }
             };
             let v = json_object(&reply.text).filter(|v| v["facts"].is_array());
             let Some(v) = v else {
                 failed += 1;
-                let q = "UPDATE capture_sessions SET failed = ?2, read_to = ?3 WHERE session = ?1";
+                let q = format!("UPDATE {table} SET failed = ?2, read_to = ?3 WHERE session = ?1");
                 let to = if failed >= MAX_FAILED { p.to as i64 } else { from };
-                e.conn().execute(q, params![id, if failed >= MAX_FAILED { 0 } else { failed }, to])?;
+                e.conn().execute(&q, params![id, if failed >= MAX_FAILED { 0 } else { failed }, to])?;
                 anyhow::bail!("the model's reply is not the JSON that was asked for");
             };
             let mut facts: Vec<Fact> = Vec::new();
             for f in v["facts"].as_array().into_iter().flatten().take(MAX_FACTS) {
                 let ok = checked(f, &p, &near, || mend::Around::of(path));
+                let ok = ok.and_then(|x| match past_of {
+                    Some(p) => p.place(e, x, &near, &own),
+                    None => Ok(x),
+                });
                 match ok.and_then(|x| if kept.settles(e, &x) { Err(No::Settled) } else { Ok(x) }) {
                     Ok(x) if facts.iter().any(|y| y.text == x.text) => {}
                     Ok(mut x) => {
@@ -875,7 +1014,7 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
                 .filter_map(whole)
                 .filter(|i| own.contains(i))
                 .collect();
-            store(e, (id, &ns), run, &p, &facts, &drop, (top, &reply), r)?;
+            store(e, (id, &ns, table), run, &p, &facts, &drop, (top, &reply), r)?;
             if let Some(plan) = reply.plan.filter(|p| p.used >= ENOUGH) {
                 let why = if plan.used > 1.0 {
                     "the plan is used up, and more would be billed".to_string()
@@ -886,7 +1025,7 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
             }
         } else {
             e.conn().execute(
-                "UPDATE capture_sessions SET read_to = ?2 WHERE session = ?1",
+                &format!("UPDATE {table} SET read_to = ?2 WHERE session = ?1"),
                 params![id, p.to as i64],
             )?;
         }
@@ -905,6 +1044,9 @@ pub fn run(e: &mut Engine, cfg: &Config, id: Option<&str>, now: i64) -> Result<R
     if !cfg.uses(Stage::Capture) {
         return Ok(r);
     }
+    if used(e.conn())? {
+        e.conn().execute_batch(TABLES)?;
+    }
     let mut tried: HashSet<String> = HashSet::new();
     let mut next = id.map(str::to_string);
     let mut row = 0;
@@ -914,7 +1056,7 @@ pub fn run(e: &mut Engine, cfg: &Config, id: Option<&str>, now: i64) -> Result<R
             next = waiting(e.conn(), now)?.into_iter().find(|i| !tried.contains(i));
         }
         let Some(id) = next.take() else { break };
-        let done = read(e, cfg, &id, now, &mut r);
+        let done = read(e, cfg, &id, None, now, &mut r);
         if let Err(x) = &done
             && let Some(Limited(until)) = x.downcast_ref()
         {
@@ -1002,15 +1144,21 @@ pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, us
     if !used(e.conn())? {
         return Ok(None);
     }
+    e.conn().execute_batch(TABLES)?;
+    e.conn().execute_batch(waiting::SCHEMA)?;
     let q = "SELECT id FROM capture_runs WHERE undone IS NULL AND (?1 IS NULL OR id = ?1)
-             AND EXISTS (SELECT 1 FROM capture_saved WHERE run = capture_runs.id) ORDER BY id DESC LIMIT 1";
+             AND (EXISTS (SELECT 1 FROM capture_saved WHERE run = capture_runs.id)
+                  OR EXISTS (SELECT 1 FROM waiting_saves WHERE run = capture_runs.id)) ORDER BY id DESC LIMIT 1";
     let Some(run) = e.conn().query_row(q, [id], |r| r.get::<_, i64>(0)).optional()? else { return Ok(None) };
     let ids: Vec<i64> = {
         let mut q =
             e.conn().prepare("SELECT memory_id FROM capture_saved WHERE run = ?1 ORDER BY memory_id DESC")?;
         q.query_map([run], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
     };
-    let mut n = 0;
+    let mut n = waiting::undo_run(e.conn(), run)?;
+    if n > 0 {
+        e.wipe()?;
+    }
     for i in ids {
         n += usize::from(take_back(e, i)?);
     }

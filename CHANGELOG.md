@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.29.0
+
+`capture past` and the new commands do nothing until you run them, and `review` is off. With
+them unused, recall gives the same replies as 0.28.0, but for what is under Changed and Fixed.
+
+### Added
+
+- **`hippo-mem capture past`** reads the Claude Code sessions you had before, so that a new
+  memory does not start empty: this project's newest 30, the oldest first, each fact dated
+  as it was said. It says first what it would send and cost, and asks; no hook starts
+  it, and in an agent's shell it refuses. It goes on after a usage limit or Ctrl-C, and
+  `--undo` takes it all back. `setup` says how many past sessions there are
+  ([the sessions you had before](docs/how-it-works.md#the-sessions-you-had-before)).
+- **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
+  you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
+  secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets
+  them only when it asks for that memory by its number. They are deleted with the memory, never go
+  into the team's file, and into an export only with `--with-sources`
+  ([where a memory came from](docs/cli.md#where-a-memory-came-from)).
+- **`hippo-mem review on`** (off by default): what your agent or `capture` saves by itself waits for
+  your yes and is not recalled before. `hippo-mem review` lists it, `accept` and `drop` decide, on the
+  command line or in `hippo-mem ui`. What was to be shared with your team is shared when you
+  accept it. What you state yourself is saved at once
+  ([review before saving](docs/cli.md#review-before-saving)).
+- **`hippo-mem me`** shows what hippo-mem knows about you, grouped into preferences, how you work,
+  people, places and other, without a model. In `hippo-mem ui` it opens "About you".
+
+### Changed
+
+- **`recall("#12")` also says where that memory came from**: who saved it, when, in which
+  session and in what words, as far as hippo-mem knows. This is so for everyone; other
+  replies do not show it.
+- `hippo-mem capture undo` of a reading whose memory was replaced since no longer makes the
+  value before it current again: that becomes a former value of the newer one.
+
+### Fixed
+
+- When Claude Code stops, hippo-mem asks once whether something of a long session should be
+  saved, if nothing was. What it had itself read in the project's manifests counted as saved, so
+  in the first session of a project the question could stay out. It no longer counts.
 ## 0.28.0
 
 For messages of more than 300 characters in English: bug reports, logs, tasks with their

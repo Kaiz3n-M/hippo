@@ -134,6 +134,30 @@ fn doctor_does_not_fault_an_agent_never_set_up() {
     assert!(out.contains("--  Claude Code: not set up"), "{out}");
 }
 
+/// Sessions of before hippo: `setup` says how many there are and what reads
+/// them, and reads none itself.
+#[cfg(unix)]
+#[test]
+fn setup_says_how_many_past_sessions_there_are() {
+    let h = Home::new("past");
+    h.fake_claude();
+    let dir = h.at(".claude/projects/-work-shop");
+    std::fs::create_dir_all(&dir).unwrap();
+    let say = "Claude Code has kept";
+    assert!(!h.ok(&["setup", "--yes"]).contains(say));
+    let line = r#"{"type":"user","timestamp":"2026-01-10T10:00:00.000Z","message":{"role":"user","content":"the till listens on 8001"}}"#;
+    for name in ["a", "b", "agent-c"] {
+        std::fs::write(dir.join(format!("{name}.jsonl")), line).unwrap();
+    }
+    let out = h.ok(&["setup", "--yes"]);
+    // Not those of its subagents.
+    assert!(
+        out.contains("Claude Code has kept 2 past sessions") && out.contains("hippo-mem capture past"),
+        "{out}"
+    );
+    assert!(!h.ok(&["list"]).contains("8001"));
+}
+
 #[test]
 fn a_taken_port_says_what_to_do() {
     let h = Home::new("port");

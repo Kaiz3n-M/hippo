@@ -13,7 +13,8 @@ Memories
   hippo-mem recall "<question>"   search
   hippo-mem list                  the latest ones
   hippo-mem forget <id or key>    delete one
-  hippo-mem show <id>             all that is known about one
+  hippo-mem show <id>             all that is known about one, and where it came from
+  hippo-mem me                    what it knows about you
   hippo-mem history <id or key>   the values a fact had, oldest first
   hippo-mem never <word>          store nothing that names it
   hippo-mem ui --open             browse, edit and delete in a web page
@@ -23,6 +24,7 @@ Your agent
   hippo-mem last                  what the latest session got from hippo
   hippo-mem sessions              list and search past Claude Code sessions
   hippo-mem rules                 the rules every session here starts with
+  hippo-mem review on             what the agent saves waits for your yes
   hippo-mem pause, resume         store nothing in this project, and again
 
 Sharing and leaving
@@ -44,6 +46,8 @@ const COMMANDS: &[&str] = &[
     "rules",
     "list",
     "show",
+    "me",
+    "review",
     "history",
     "never",
     "tidy",

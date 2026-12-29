@@ -62,6 +62,14 @@ pub fn args(home: &Path, a: &Args) -> Result<Args> {
     })
 }
 
+/// The same for `capture past`, which the user starts whether it is on or not.
+pub fn args_asked(home: &Path, a: &Args) -> Result<Args> {
+    if is_on(home, a) {
+        return args(home, a);
+    }
+    Ok(Args { mode: Mode::Model, stages: Stage::Capture.name().into(), ..a.clone() })
+}
+
 pub fn turn_on(home: &Path, a: &Args) -> Result<Args> {
     let on = Args { mode: Mode::Model, stages: Stage::Capture.name().into(), ..a.clone() };
     super::provider::build(&on)?;
@@ -86,11 +94,10 @@ pub fn turn_off(home: &Path) -> Result<bool> {
     }
 }
 
-/// What it does, where the words go and what it costs, said before anything
-/// is read.
-pub fn statement(a: &Args) -> String {
+/// Who reads, where the words go, who pays.
+fn who(a: &Args) -> (String, String, String) {
     let model = a.model.clone().unwrap_or_else(|| "haiku".into());
-    let (who, goes, pays) = match a.provider {
+    match a.provider {
         ProviderKind::ClaudeCli => (
             format!("your own Claude plan (`claude -p`, model {model})"),
             "Anthropic, as your Claude Code sessions themselves do".to_string(),
@@ -110,14 +117,40 @@ pub fn statement(a: &Args) -> String {
             let at = a.url.as_deref().unwrap_or("http://127.0.0.1:11434");
             (format!("Ollama at {at} (model {model})"), at.to_string(), "Nothing is billed".into())
         }
-    };
+    }
+}
+
+/// Whether the prices of Haiku hold.
+pub fn haiku(a: &Args) -> bool {
+    a.provider != ProviderKind::Ollama
+        && a.model.as_deref().is_none_or(|m| m.to_lowercase().contains("haiku"))
+}
+
+const SENT: &str = "your messages and the assistant's, and the start (160 characters) of each \
+    command, file path, web address or search it used, not what came back, unless it was quoted in the talk. \
+    And up to 40 stored memories, your personal ones too. Secrets that hippo recognises are masked first.";
+
+/// The same for the sessions of the past.
+pub fn statement_past(a: &Args) -> String {
+    let (who, goes, pays) = who(a);
+    format!(
+        "Read by {who}.\n\
+         What is sent: {SENT} It goes to {goes}. Not what was said during `hippo-mem pause` or stands in \
+         <private> tags, and nothing of projects you told `hippo-mem sessions` to ignore.\n\
+         {pays}; at most {} calls a day (--llm-max-calls), and it stops when 80 % of a Claude plan's five-hour or \
+         weekly limit is used.",
+        a.max_calls
+    )
+}
+
+/// What it does, where the words go and what it costs, said before anything
+/// is read.
+pub fn statement(a: &Args) -> String {
+    let (who, goes, pays) = who(a);
     format!(
         "After each Claude Code session, and before one is compacted, hippo has {who} read what was said since the \
          last time, and saves the lasting facts itself.\n\
-         What is sent: your messages and the assistant's, and the start (160 characters) of each \
-         command, file path, web address or search it used, not what came back, unless it was quoted in the talk. \
-         And up to 40 stored memories, your personal ones too. Secrets that hippo recognises are masked first. It \
-         goes to {goes}.\n\
+         What is sent: {SENT} It goes to {goes}.\n\
          What it costs: {COST}. {pays}; at most {} calls a day (--llm-max-calls), \
          and none while 80 % or more of a Claude plan's five-hour or weekly limit is used, by whatever: it catches up \
          when that limit is reset.\n\

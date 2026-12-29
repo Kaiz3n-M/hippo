@@ -7,8 +7,9 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
-/// Every live memory, oldest first so an import replays keys in order.
-pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> Result<usize> {
+/// Every live memory, oldest first so an import replays keys in order. With
+/// `sources`, also where each came from (`origin`), which no import takes.
+pub fn export(engine: &mut Engine, only: Option<&str>, sources: bool, out: &mut impl Write) -> Result<usize> {
     let mut n = 0;
     let namespaces: Vec<String> = match only {
         Some(ns) => vec![ns.to_string()],
@@ -42,6 +43,9 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
             }
             if let Some(at) = expiry.at {
                 v["expires_at"] = json!(at);
+            }
+            if let Some(o) = crate::origin::exported(engine.conn(), m.id).filter(|_| sources) {
+                v["said"] = o;
             }
             writeln!(out, "{v}")?;
             n += 1;
@@ -310,7 +314,7 @@ mod tests {
         crate::guard::restore(&a, id, Some("npm install")).unwrap();
         a.set_cues(&[(id, vec!["JavaScript tooling".into()])]).unwrap();
         let mut buf = Vec::new();
-        assert_eq!(export(&mut a, None, &mut buf).unwrap(), 2);
+        assert_eq!(export(&mut a, None, false, &mut buf).unwrap(), 2);
 
         let mut b = Engine::in_memory(None).unwrap();
         let r = import(&mut b, buf.as_slice(), None).unwrap();

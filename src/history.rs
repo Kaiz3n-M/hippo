@@ -38,6 +38,9 @@ pub struct Replaced {
 pub struct Store {
     pub rows: HashMap<i64, Row>,
     noted: HashMap<i64, i64>,
+    /// When hippo read it in an old session (`capture past`): its date is the
+    /// day it was said.
+    learnt: HashMap<i64, i64>,
 }
 
 impl Store {
@@ -77,7 +80,16 @@ impl Store {
                 noted.insert(id, at as i64);
             }
         }
-        Ok(Store { rows, noted })
+        let mut learnt = HashMap::new();
+        if let Ok(mut q) = e.conn().prepare(
+            "SELECT memory_id, at FROM capture_saved JOIN capture_past_runs USING (run) JOIN capture_runs ON id = run",
+        ) {
+            for r in q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                let (id, at): (i64, i64) = r?;
+                learnt.insert(id, at);
+            }
+        }
+        Ok(Store { rows, noted, learnt })
     }
 
     pub fn replaced(&self, row: &Row) -> Option<Replaced> {
@@ -123,18 +135,16 @@ impl Store {
     /// Whether hippo held `row` as true when `end` came (the first second
     /// after the day asked about).
     pub fn held(&self, row: &Row, end: i64) -> bool {
+        let since = self.learnt.get(&row.memory.id).copied().unwrap_or(row.memory.created_at);
         let replaced = self.replaced(row).is_some_and(|r| {
-            let at = r.at.unwrap_or_else(|| {
+            let at = self.learnt.get(&r.by).copied().or(r.at).unwrap_or_else(|| {
                 let next = self.rows.get(&r.by).map_or(0, |n| n.memory.created_at);
                 next.max(row.memory.created_at)
             });
             at < end
         });
         // A session's memories are not held past it.
-        row.session.is_none()
-            && row.memory.created_at < end
-            && !replaced
-            && row.expires_at.is_none_or(|t| t >= end)
+        row.session.is_none() && since < end && !replaced && row.expires_at.is_none_or(|t| t >= end)
     }
 }
 
