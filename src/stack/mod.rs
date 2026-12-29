@@ -459,12 +459,74 @@ fn stored(engine: &Engine, ns: &str) -> Result<Vec<(Fact, Option<i64>)>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// A fact that hippo made, here or in the store it was imported from. What the
-/// user saved under such a key is theirs.
-const MADE: &str = "(source = 'manifest' OR source = 'import' AND substr(key, 1, 9) = 'manifest.')";
+/// A fact that hippo made, here or in the store it was imported from (`settle`
+/// says which of those are). What the user saved under such a key is theirs.
+const MADE: &str = "(source = 'manifest' OR source = 'import' AND source_there = 'manifest')";
 
-fn made(key: Option<&str>, from: Option<&str>) -> bool {
-    from == Some(SOURCE) || from == Some(crate::engine::source::IMPORT) && is_fact(key)
+/// Imported by a hippo that did not keep where a memory came from: a fact only
+/// if both its key and its text are as hippo writes them.
+fn settle(engine: &Engine, ns: &str) -> Result<()> {
+    let rows: Vec<(i64, String, String)> = {
+        let mut q = engine.conn().prepare_cached(
+            "SELECT id, key, text FROM memories WHERE namespace = ?1 AND source = 'import'
+             AND source_there IS NULL AND substr(key, 1, 9) = 'manifest.'",
+        )?;
+        q.query_map([ns], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?
+    };
+    for (id, key, text) in rows {
+        let from = if as_written(&key, &text) { SOURCE } else { "" };
+        engine
+            .conn()
+            .prepare_cached("UPDATE memories SET source_there = ?1 WHERE id = ?2")?
+            .execute(params![from, id])?;
+    }
+    Ok(())
+}
+
+/// Whether hippo writes `text` under `key`, to the letter: the sentence of the
+/// key, tools that it knows, each list of them with the file it is from.
+fn as_written(key: &str, text: &str) -> bool {
+    use regex::Regex;
+    use std::sync::LazyLock;
+    static LISTS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(.+?) \((?:packageManager in )?([^()\s]+)\)(?:, | and |$)").expect("a pattern")
+    });
+    static VERSION: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(?:\d[\w.+-]*|LTS(?: \(\w+\))?) \([^()\s]+\)$").expect("a pattern"));
+    let Some(key) = key.strip_prefix(KEY_PREFIX) else { return false };
+    let names = |s: &str| -> Vec<String> {
+        s.split(", ").flat_map(|p| p.split(" and ")).map(str::to_string).collect()
+    };
+    if key == "language" {
+        let body = text.strip_prefix("The project is written in ").and_then(|t| t.strip_suffix('.'));
+        return body.is_some_and(|b| {
+            let v = names(b);
+            v.iter().all(|l| detect::LANGUAGES.contains(&l.as_str())) && list(&v) == b
+        });
+    }
+    if let Some((_, name, _)) = RUNTIMES.iter().find(|(rt, ..)| key.strip_suffix("-version") == Some(rt)) {
+        let body =
+            text.strip_prefix(&format!("The project's {name} version is ")).and_then(|t| t.strip_suffix('.'));
+        return body.is_some_and(|b| VERSION.is_match(b));
+    }
+    let Some((_, _, say, _)) = SLOTS.iter().find(|(k, ..)| *k == key) else { return false };
+    let (before, after) = say.split_once("{}").expect("a sentence with a place for the tools");
+    let Some(mut rest) = text.strip_prefix(before).and_then(|t| t.strip_suffix(after)) else { return false };
+    let tool = |s: &str| {
+        let is = |n: &str| DISPLAY.iter().any(|(_, d)| *d == n) || glossary::known(n) == Some(n);
+        is(s) || s.rsplit_once(' ').is_some_and(|(n, v)| v.starts_with(|c: char| c.is_ascii_digit()) && is(n))
+    };
+    if rest.is_empty() {
+        return false;
+    }
+    while !rest.is_empty() {
+        let Some(c) = LISTS.captures(rest) else { return false };
+        if !names(&c[1]).iter().all(|n| tool(n)) {
+            return false;
+        }
+        rest = &rest[c[0].len()..];
+    }
+    true
 }
 
 fn live_text(engine: &Engine, ns: &str, key: &str) -> Result<Option<String>> {
@@ -482,18 +544,27 @@ fn live_text(engine: &Engine, ns: &str, key: &str) -> Result<Option<String>> {
 /// (an agent's `remember(..., replaces: id)`).
 fn replaced_by(engine: &Engine, ns: &str, key: &str) -> Result<Option<i64>> {
     let mut q = engine.conn().prepare_cached(
-        "SELECT n.id, n.key, n.source FROM memories o JOIN memories n ON n.id = o.superseded_by
+        "SELECT n.id, n.source = 'manifest' OR n.source = 'import' AND n.source_there = 'manifest'
+         FROM memories o JOIN memories n ON n.id = o.superseded_by
          WHERE o.namespace = ?1 AND o.key = ?2 AND n.superseded_by IS NULL AND (n.key IS NULL OR n.key != ?2)
          ORDER BY n.id DESC",
     )?;
     let mut rows = q.query(params![ns, key])?;
     while let Some(r) = rows.next()? {
-        let (k, from): (Option<String>, Option<String>) = (r.get(1)?, r.get(2)?);
-        if !made(k.as_deref(), from.as_deref()) {
+        if r.get::<_, Option<bool>>(1)? != Some(true) {
             return Ok(Some(r.get(0)?));
         }
     }
     Ok(None)
+}
+
+/// The live, lasting memory under `key` that is no fact: the user's own.
+fn theirs(engine: &Engine, ns: &str, key: &str) -> Result<Option<i64>> {
+    let q = format!(
+        "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+         AND expires_at IS NULL AND NOT coalesce({MADE}, 0) ORDER BY id DESC"
+    );
+    Ok(engine.conn().prepare_cached(&q)?.query_row(params![ns, key], |r| r.get(0)).optional()?)
 }
 
 /// Live, lasting memories of `ns` not from a manifest, newer than `after`.
@@ -549,7 +620,7 @@ fn drop_fact(engine: &mut Engine, ns: &str, key: &str) -> Result<usize> {
     if ids.is_empty() {
         return Ok(0);
     }
-    engine.forget_alone(&ids, |b| b.key.as_deref() == Some(key) && made(Some(key), b.source.as_deref()))
+    engine.forget_alone(&ids, |b| b.key.as_deref() == Some(key) && b.source.as_deref() == Some(SOURCE))
 }
 
 /// Bring the facts of `ns` in line with the manifests of the repository at
@@ -561,6 +632,7 @@ pub fn refresh(engine: &mut Engine, ns: &str, root: &Path, force: bool) -> Resul
         clear(engine, ns)?;
         return Ok(Report::default());
     }
+    settle(engine, ns)?;
     let survey = detect::survey(root);
     let fp = detect::fingerprint(&survey, LOGIC);
     let state: Option<(i64, i64)> = engine
@@ -617,12 +689,12 @@ fn apply(
     let users = user_memories(engine, ns, 0)?;
     let mut out = Vec::new();
     for f in facts {
-        let kept = match replaced_by(engine, ns, &f.key)? {
+        let kept = match replaced_by(engine, ns, &f.key)?.or(theirs(engine, ns, &f.key)?) {
             Some(id) => Some(id),
             None => users.iter().find(|(_, t)| kept_out_by(f, t)).map(|(id, _)| *id),
         };
         if kept.is_some() {
-            if live_text(engine, ns, &f.key)?.is_some() {
+            if live_text(engine, ns, &f.key)?.is_some() && theirs(engine, ns, &f.key)?.is_none() {
                 drop_fact(engine, ns, &f.key)?;
                 report.removed += 1;
             }

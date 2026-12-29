@@ -356,8 +356,11 @@ Share button in `hippo-mem ui`, or `remember(…, shared: true)` from an agent. 
 --all` lists what it would write and writes nothing until you add `--yes`.
 It holds for the repository you run it in, its worktrees, and its folder after
 a move, not for another repository of the same name.
-Replacing a shared memory (a new value under its key, `replaces`, an edit in
-`hippo-mem ui`) shares the new version, and forgetting one takes it out of the file. Never written: personal (`global`) memories, memories of other
+Replacing a shared memory with a new text (a new value under its key, `replaces`, an edit in
+`hippo-mem ui`) shares the new version, and forgetting one takes it out of the file. A note you already
+had is never shared that way: if you say it again in place of a shared one, or `tidy` merges a shared one
+into it, only the shared line goes, and hippo-mem says so with the command that shares the note. `team unshare`
+also works before the first sync, and for a note that was never shared: it then stays out until you share it. Never written: personal (`global`) memories, memories of other
 projects, and text that looks like a credential (cloud and API keys, tokens,
 private keys, `password=…`, URLs with a password, long random strings). These
 are refused even when asked for.

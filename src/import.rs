@@ -101,6 +101,8 @@ pub struct Note {
     pub expires_at: Option<i64>,
     /// Where it is from, as shown and remembered.
     pub origin: String,
+    /// Its source in the store that it is from, as an export of hippo's says.
+    pub source: Option<String>,
     pub line: Option<usize>,
 }
 
@@ -334,6 +336,9 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
         for (o, n) in out.iter().zip(part) {
             crate::guard::restore(engine, o.id, n.avoid.as_deref())?;
             crate::paths::add(engine, o.id, &n.paths)?;
+            if o.duplicate_of.is_none() && !o.refused {
+                transfer::keep_source(engine, o.id, n.source.as_deref())?;
+            }
         }
         engine.write(&[], |e| {
             // One that somebody has just saved is theirs.
@@ -824,6 +829,7 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
             created_at: created,
             expires_at: None,
             origin: origin.clone(),
+            source: None,
             line: Some(p.line),
         });
     }
@@ -888,7 +894,7 @@ fn json(ask: &Ask, text: &str, origin: &str) -> Result<Found> {
         if items.is_empty() {
             out.left.push((origin.to_string(), "a line with no memory in it".into()));
         }
-        for (ns, text, key, tags, created_at, expires_at, cues, avoid, paths) in items {
+        for (ns, text, key, tags, created_at, expires_at, cues, avoid, paths, source) in items {
             let origin = origin.to_string();
             out.notes.push(Note {
                 ns,
@@ -901,6 +907,7 @@ fn json(ask: &Ask, text: &str, origin: &str) -> Result<Found> {
                 created_at,
                 expires_at,
                 origin,
+                source,
                 line: Some(i + 1),
             });
         }
@@ -1078,6 +1085,7 @@ fn collect(ask: &Ask, rows: Vec<Option<Row>>, origin: &str, out: &mut Found, log
                 created_at: r.created_at,
                 expires_at: None,
                 origin: origin.to_string(),
+                source: None,
                 line: None,
             });
         }

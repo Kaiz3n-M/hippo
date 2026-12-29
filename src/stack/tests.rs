@@ -205,6 +205,76 @@ fn an_imported_fact_is_one_of_the_manifests_too() {
 }
 
 #[test]
+fn an_own_note_under_a_key_of_hippos_survives_export_and_import() {
+    let key = "manifest.package-manager";
+    let mut there = Engine::in_memory(None).unwrap();
+    there.source = crate::engine::source::CLI;
+    for (k, t) in
+        [(key, "Yarn is what we take here"), ("manifest.deploy", "Deploys go out by hand on Fridays")]
+    {
+        there.remember("shop", t, Some(k), &[], None).unwrap();
+    }
+    let mut file = Vec::new();
+    crate::transfer::export(&mut there, None, &mut file).unwrap();
+    for (pkg, known) in [(true, true), (true, false), (false, true), (false, false)] {
+        let root = repo("own", &[("package.json", if pkg { PKG } else { "{\"name\": \"shop\"}" })]);
+        let mut e = Engine::in_memory(None).unwrap();
+        crate::transfer::import(&mut e, &file[..], None).unwrap();
+        if !known {
+            e.conn().execute("UPDATE memories SET source_there = NULL", []).unwrap();
+        }
+        for _ in 0..2 {
+            refresh(&mut e, "shop", &root, false).unwrap();
+        }
+        assert_eq!(live_text(&e, "shop", key).unwrap().as_deref(), Some("Yarn is what we take here"));
+        assert!(live_text(&e, "shop", "manifest.deploy").unwrap().is_some());
+        // Its source goes on with it.
+        let mut again = Vec::new();
+        crate::transfer::export(&mut e, None, &mut again).unwrap();
+        let own = String::from_utf8(again).unwrap();
+        let own = own.lines().find(|l| l.contains("Fridays")).unwrap();
+        assert_eq!(own.contains("\"source\":\"cli\""), known, "{own}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Every fact that hippo writes is known as one, and what is only like it is not.
+#[test]
+fn facts_are_known_by_key_and_text() {
+    let root = repo(
+        "written",
+        &[
+            ("package.json", PKG),
+            (".nvmrc", "20"),
+            (
+                "pyproject.toml",
+                "[project]\nname = \"x\"\ndependencies = [\"fastapi>=0.110\", \"sqlalchemy\", \"redis\"]\n",
+            ),
+            ("Dockerfile", "FROM node:20\n"),
+            ("Cargo.toml", "[package]\nname = \"x\"\n[dependencies]\naxum = \"0.7\"\ntokio = \"1\"\n"),
+        ],
+    );
+    let made = facts(&detect::signals(&detect::survey(&root)));
+    assert!(made.len() > 8);
+    for f in &made {
+        assert!(as_written(&f.key, &f.text), "{f:?}");
+    }
+    for (k, t) in [
+        ("manifest.package-manager", "The project's package manager is yarn"),
+        ("manifest.package-manager", "The project's package manager is yarn."),
+        ("manifest.package-manager", "The project's package manager is yarn (we agreed on it)."),
+        ("manifest.package-manager", "The project's package manager is whatever (package.json)."),
+        ("manifest.deploy", "The project is deployed to Vercel (vercel.json)."),
+        ("manifest.language", "The project is written in Rust, mostly."),
+        ("manifest.node-version", "The project's Node version is the newest (see .nvmrc)."),
+        ("package-manager", "The project's package manager is yarn 4.0.0 (packageManager in package.json)."),
+    ] {
+        assert!(!as_written(k, t), "{k}: {t}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_manifest_change_supersedes_and_a_replacement_sticks() {
     let root = repo("change", &[("package.json", PKG)]);
     let mut e = Engine::in_memory(None).unwrap();

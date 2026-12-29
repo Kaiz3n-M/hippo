@@ -6,13 +6,16 @@
 //!    that will end, unless they forgot it themselves;
 //! 2. nothing that its writer took back or replaced is live at the other, once
 //!    the other has synced;
-//! 3. what the manifests say is what the store says of them.
+//! 3. what the manifests say is what the store says of them, but for a key
+//!    under which somebody saved a note of their own;
+//! 4. no text stands in the team file that nobody shared: neither the very
+//!    note, nor a shared one that it was saved in place of.
 //!
 //! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite.
 
 use super::tests::{Dice, gave};
 use super::*;
-use crate::{stack, team};
+use crate::{stack, team, transfer};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -32,6 +35,9 @@ struct Person {
     back: HashSet<String>,
     written: HashSet<String>,
     known: HashSet<String>,
+    /// Notes that are shared by the rule, and the texts that ever were.
+    shared: HashSet<i64>,
+    may: HashSet<String>,
     runs: i64,
     now: i64,
     at: i64,
@@ -61,6 +67,8 @@ impl Person {
             back: HashSet::new(),
             written: HashSet::new(),
             known: HashSet::new(),
+            shared: HashSet::new(),
+            may: HashSet::new(),
             runs: 0,
             now,
             at: now,
@@ -96,8 +104,11 @@ impl Person {
 
     /// They want `ids` gone, or replaced by something of their own.
     fn took_back(&mut self, ids: &[i64], gone: bool) {
+        let live = self.live(false);
         for i in ids {
-            if let Some(t) = self.own.get(i).cloned() {
+            // Unless they have said the same under another key too.
+            let same = |t: &str| self.own.iter().any(|(o, x)| x == t && !ids.contains(o) && live.contains(o));
+            if let Some(t) = self.own.get(i).filter(|t| !same(t)).cloned() {
                 self.back.insert(t);
             }
             if gone {
@@ -111,27 +122,47 @@ impl Person {
         if let Some(t) = self.own.get(&id) {
             self.back.remove(t);
         }
+        self.shared.insert(id);
+        self.may.insert(self.e.stored_text(id).unwrap());
+    }
+
+    /// What was live in `before` and stands behind another now.
+    fn over(&self, before: &[Row]) -> Vec<(i64, i64)> {
+        let rows = self.rows();
+        let by = |r: &Row| rows.iter().find(|n| n.0 == r.0).and_then(|n| n.1);
+        before.iter().filter(|r| r.1.is_none()).filter_map(|r| Some((r.0, by(r)?))).collect()
+    }
+
+    /// A lasting note saved for the first time in place of a shared one is shared.
+    fn follows(&mut self, before: &[Row]) {
+        let team = team::shared_ids(&self.e, NS).unwrap();
+        for (old, by) in self.over(before) {
+            let new = before.iter().all(|r| r.0 != by) && self.live(true).contains(&by);
+            // It is no longer live, so the store does not name it as shared.
+            if new && (self.shared.contains(&old) || team.contains(&old)) {
+                self.shared.insert(by);
+                self.may.insert(self.e.stored_text(by).unwrap());
+            }
+        }
     }
 
     fn says(&mut self, text: &str, key: Option<&str>, old: Option<i64>, x: &Expiry) {
         let live = self.rows();
+        self.shared.extend(team::shared_ids(&self.e, NS).unwrap());
         self.said.insert(text.into());
         let Ok(o) = self.e.remember_until(NS, text, key, &[], old, x) else { return };
+        let over: Vec<i64> = self.over(&live).into_iter().filter(|x| x.1 == o.id).map(|x| x.0).collect();
+        self.took_back(&over, false);
         if o.duplicate_of.is_some() {
             return;
         }
+        self.follows(&live);
         self.at += 10;
         self.e.set_created_at(NS, o.id, self.at).unwrap();
         if x.is_never() {
             self.own.insert(o.id, text.into());
             self.back.remove(text);
         }
-        let over: Vec<i64> = live
-            .iter()
-            .filter(|r| r.1.is_none() && self.rows().iter().any(|n| n.0 == r.0 && n.1 == Some(o.id)))
-            .map(|r| r.0)
-            .collect();
-        self.took_back(&over, false);
     }
 }
 
@@ -158,6 +189,9 @@ fn wrong(p: &Person) -> Option<String> {
             if r.2 && !n.2 && !ended {
                 return Some(format!("1 BEHIND WHAT ENDS #{} behind #{by}", r.0));
             }
+            if stack::is_fact(r.4.as_deref()) && !n.3.starts_with("Note") {
+                return Some(format!("1 HIDDEN #{id} behind the fact #{by}"));
+            }
             ended |= p.ended.contains(&n.0);
             r = n;
         }
@@ -169,7 +203,10 @@ fn wrong(p: &Person) -> Option<String> {
     if let Some(v) = p.manifest {
         let fact = rows.iter().find(|r| r.1.is_none() && r.4.as_deref() == Some("manifest.package-manager"));
         let want = (v > 0).then(|| format!("{v}.0.0"));
-        if fact.map(|f| want.as_ref().is_some_and(|w| f.3.contains(w))) != want.as_ref().map(|_| true) {
+        let theirs = fact.is_some_and(|f| f.3.starts_with("Note"));
+        if !theirs
+            && fact.map(|f| want.as_ref().is_some_and(|w| f.3.contains(w))) != want.as_ref().map(|_| true)
+        {
             return Some(format!("3 FACT {:?} for {want:?}", fact.map(|f| &f.3)));
         }
     }
@@ -212,7 +249,7 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
         let (live, lasting) = (p.live(false), p.live(true));
         let some = d.of(&live);
         let mut did = |s: String| log.push_str(&format!("  {} {s}\n", ["ann", "bob"][i]));
-        match d.below(28) {
+        match d.below(33) {
             0..=2 => {
                 let old = some.filter(|_| key.is_none() && d.below(2) == 0);
                 did(format!("says {text:?} {key:?} for {old:?}"));
@@ -264,7 +301,10 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 let old = d.of(&lasting).filter(|_| d.below(3) > 0);
                 did(format!("captures {text:?} for {old:?}"));
                 p.said.insert(text.clone());
+                p.shared.extend(team::shared_ids(&p.e, NS).unwrap());
+                let before = p.rows();
                 gave(&mut p.e, p.runs, text, old, &[]);
+                p.follows(&before);
             }
             12 => {
                 let run = 1 + d.below(p.runs.max(1) as usize) as i64;
@@ -288,10 +328,24 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             17 | 20 => {
                 let mut shared: Vec<i64> = team::shared_ids(&p.e, NS).unwrap().into_iter().collect();
                 shared.sort_unstable();
+                // One that never was, at times.
+                if d.below(4) == 0 {
+                    shared.clone_from(&lasting);
+                }
                 if let Some(id) = d.of(&shared) {
                     did(format!("unshares #{id}"));
                     team::unshare(&mut p.e, NS, &[id]).unwrap();
+                    p.shared.remove(&id);
+                    let text = p.e.stored_text(id).unwrap();
+                    let file = |p: &Person| std::fs::read_to_string(team::file_in(&p.root)).unwrap();
+                    let file = file(p) + &file(q);
+                    let other = p.shared.iter().any(|i| p.e.stored_text(*i).as_ref() == Some(&text));
+                    if !other && !remote.contains(&text) && !file.contains(&text) {
+                        p.may.remove(&text);
+                    }
                     match p.own.get(&id).cloned() {
+                        // Said and shared under another key too.
+                        Some(_) if other => {}
                         Some(t) => drop(p.back.insert(t)),
                         None if p.said.contains(&p.e.stored_text(id).unwrap()) => {}
                         // It ends all the same.
@@ -305,20 +359,19 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             18 if d.below(2) == 0 => {
                 // The other's notes and facts, through an export.
                 did("imports what the other has".into());
-                let all: Vec<Memory> = q.e.list(NS, 99, None).unwrap();
-                p.e.source = source::IMPORT;
-                for m in all.iter().rev().filter(|m| q.e.expiry_of(m.id).unwrap().is_never()) {
-                    let at = p.at.min(m.created_at);
-                    let o = p.e.remember(NS, &m.text, m.key.as_deref(), &[], None).unwrap();
-                    if o.duplicate_of.is_none() {
-                        p.e.set_created_at(NS, o.id, at).unwrap();
-                        if !stack::is_fact(m.key.as_deref()) {
-                            p.own.insert(o.id, m.text.clone());
-                            p.said.insert(m.text.clone());
-                        }
+                let (mut file, before) = (Vec::new(), p.rows());
+                transfer::export(&mut q.e, Some(NS), &mut file).unwrap();
+                transfer::import(&mut p.e, &file[..], Some(NS)).unwrap();
+                for r in p.rows().iter().filter(|r| r.2 && before.iter().all(|b| b.0 != r.0)) {
+                    if r.3.starts_with("Note") {
+                        p.own.insert(r.0, r.3.clone());
+                        p.said.insert(r.3.clone());
                     }
                 }
-                p.e.source = source::CLI;
+                if d.below(3) == 0 {
+                    // By a hippo that did not keep where they were from.
+                    let _ = p.e.conn().execute("UPDATE memories SET source_there = NULL", []);
+                }
                 if p.manifest.is_some() {
                     stack::refresh(&mut p.e, NS, &p.root, false).unwrap();
                 }
@@ -336,6 +389,24 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 stack::refresh(&mut p.e, NS, &p.root, true).unwrap();
                 p.manifest = Some(v);
             }
+            28 | 29 => {
+                // What they have said before, now in place of another.
+                if let (Some(a), Some(b)) = (d.of(&lasting), d.of(&live)) {
+                    let text = p.e.stored_text(a).unwrap();
+                    did(format!("says {text:?} again, for #{b}"));
+                    p.says(&text, None, Some(b), &Expiry::never());
+                }
+            }
+            30 => {
+                let key = ["manifest.package-manager", "manifest.deploy"][d.below(2)];
+                did(format!("says {text:?} {key:?}"));
+                p.says(&text, Some(key), None, &Expiry::never());
+            }
+            31 | 32 => {
+                // A note of their own that nobody is to see.
+                did(format!("says {text:?}"));
+                p.says(&text, None, None, &Expiry::never());
+            }
             _ => {
                 did("syncs".into());
                 sync(p, q, &mut remote);
@@ -345,8 +416,13 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 }
             }
         }
+        let files = two.iter().map(|p| std::fs::read_to_string(team::file_in(&p.root)).unwrap());
+        let files = files.collect::<String>() + &remote;
+        let of = |l: &str| Some(serde_json::from_str::<Value>(l).ok()?["text"].as_str()?.to_string());
+        let leak = files.lines().filter_map(of).find(|t| two.iter().all(|p| !p.may.contains(t)));
         for i in 0..2 {
-            if let Some(why) = wrong(&two[i]) {
+            let leak = leak.as_ref().map(|t| format!("4 LEAK #{t}"));
+            if let Some(why) = wrong(&two[i]).or(leak) {
                 let rows: Vec<String> = two[i].rows().iter().map(|r| format!("    {r:?}\n")).collect();
                 let log =
                     format!("  seed {seed}: {why}, at {}\n{log}{}{remote}", ["ann", "bob"][i], rows.concat());

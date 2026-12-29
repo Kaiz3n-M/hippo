@@ -360,6 +360,10 @@ fn name_of(rel: &str) -> &str {
     rel.rsplit('/').next().unwrap_or(rel)
 }
 
+/// The languages that `Signals::language` is told of.
+pub const LANGUAGES: &[&str] =
+    &["Python", "JavaScript", "TypeScript", "Rust", "Go", "Ruby", "PHP", "Java", "Kotlin"];
+
 impl Signals {
     fn tool(&mut self, tool: &'static str, version: Option<String>, file: &str, via: Via) {
         self.tools.push(Signal { tool, version, file: file.to_string(), via });
@@ -372,6 +376,7 @@ impl Signals {
     }
 
     fn language(&mut self, l: &'static str) {
+        debug_assert!(LANGUAGES.contains(&l), "{l}");
         if !self.languages.contains(&l) {
             self.languages.push(l);
         }

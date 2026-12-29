@@ -207,6 +207,70 @@ fn what_was_unshared_is_not_shared_again_as_the_new_value_of_another() {
     assert!(!std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap().contains("port"));
 }
 
+/// A private note older than the sharing, and a shared one, both Ann's.
+fn beside_a_private_one(name: &str) -> (Two, i64, i64) {
+    let mut t = Two::new(name);
+    let private = t.ann.remember(NS, "The till of the shop is on port 8003", None, &[], None).unwrap().id;
+    let shared = t.ann.remember(NS, "The till listens on port 7000", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[shared]).unwrap();
+    t.sync(true);
+    (t, private, shared)
+}
+
+#[test]
+fn a_note_that_was_there_is_not_shared_for_taking_a_shared_ones_place() {
+    for way in ["again", "tidy", "unshared"] {
+        let (mut t, private, shared) = beside_a_private_one(way);
+        if way == "unshared" {
+            assert_eq!(unshare(&mut t.ann, NS, &[private, 99]).unwrap(), [private]);
+        }
+        if way == "tidy" {
+            t.ann.merge(private, &[shared]).unwrap();
+        } else {
+            let o =
+                t.ann.remember(NS, "The till of the shop is on port 8003", None, &[], Some(shared)).unwrap();
+            assert_eq!(o.duplicate_of, Some(private));
+        }
+        let r = sync(&mut t.ann, NS, &t.dir.join("ann")).unwrap();
+        assert_eq!(r.alone, [private], "{way}");
+        assert!(r.summary().contains(&format!("team share {private} shares it")), "{}", r.summary());
+        t.sync(true);
+        assert!(texts(&mut t.bob).is_empty());
+        assert!(!std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap().contains("port"), "{way}");
+        // Once the user says so it is.
+        share(&mut t.ann, NS, &[private]).unwrap();
+        t.sync(true);
+        assert_eq!(texts(&mut t.bob), ["The till of the shop is on port 8003"]);
+    }
+}
+
+#[test]
+fn a_new_value_of_a_shared_one_is_shared_unless_it_was_unshared_first() {
+    let (mut t, _, shared) = beside_a_private_one("values");
+    let x = t.ann.remember(NS, "The till moved to port 7001", None, &[], Some(shared)).unwrap().id;
+    let y = t.ann.remember(NS, "The till is behind port 7002", None, &[], Some(x)).unwrap().id;
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till is behind port 7002"], "through one that nobody saw");
+    let z = t.ann.remember(NS, "Since May the till uses 7003", None, &[], Some(y)).unwrap().id;
+    assert_eq!(unshare(&mut t.ann, NS, &[z]).unwrap(), [z]);
+    t.ann.remember(NS, "In June the till got 7004", None, &[], Some(z)).unwrap();
+    t.sync(true);
+    assert!(texts(&mut t.bob).is_empty());
+    let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
+    assert!(!file.contains("7003") && !file.contains("7004"), "{file}");
+}
+
+#[test]
+fn a_line_shared_again_and_replaced_at_once_is_replaced_in_the_file() {
+    let (mut t, _, old) = beside_a_private_one("atonce");
+    unshare(&mut t.ann, NS, &[old]).unwrap();
+    share(&mut t.ann, NS, &[old]).unwrap();
+    let new = t.ann.remember(NS, "The till listens on port 8003", None, &[], Some(old)).unwrap().id;
+    t.ann.set_created_at(NS, new, now() + 5).unwrap();
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till listens on port 8003"]);
+}
+
 /// What hippo 0.11 does to the file on a sync: every text on one line, fields
 /// it does not know kept.
 fn by_an_older_hippo(file: &str) -> String {

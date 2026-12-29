@@ -2972,9 +2972,15 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             print_report(engine, &r);
         }
         TeamCmd::Unshare { ids } => {
-            let n = team::unshare(engine, ns, &ids)?;
-            if n == 0 {
-                println!("none of those memories is shared");
+            let done = team::unshare(engine, ns, &ids)?;
+            for id in &ids {
+                if done.contains(id) {
+                    println!("#{id} is yours alone: it stays out of the team file until you share it");
+                } else {
+                    println!("#{id} is no memory of this project");
+                }
+            }
+            if done.is_empty() || !file.exists() {
                 return Ok(());
             }
             let r = team::sync(engine, ns, root)?;

@@ -33,9 +33,21 @@
   when a teammate still has an older hippo-mem. It stays with you, is no longer shared, and the sync names it.
 - A note without an end never goes behind one that has an end, where it would be deleted together with that.
 - What a teammate took back or replaced since does not become current again when `tidy --undo` runs (since 0.5.0).
-- A memory that you unshared before the first sync was shared again if it had replaced a shared one (since 0.5.0).
-- Facts from manifests that came in with `import` count as such: they follow the manifests of the repository, and
-  an old one is not taken as current again. What you saved under such a key yourself stays.
+- **A private note could get into the team file** (since 0.5.0) when it took the place of a shared one without being
+  its new value: one that you had saved after the sharing and that `tidy` merged the shared one into, or that you
+  said again with `--replaces`. Now a note goes there only if you shared that very note, or if it was
+  saved for the first time in place of a shared one and you did not unshare it. In all other cases the old
+  line is taken back and the new text stays with you; the sync names it, with the command that shares it.
+- **`team unshare` holds before the first sync too**, and for a note that was never shared. Until now such a memory
+  could be shared all the same, as the new value of a shared one.
+- A shared line stayed current for teammates if its memory was unshared, shared again and replaced, all before the
+  next sync.
+- **A note of your own under a key that hippo uses for facts from manifests** (such as `manifest.package-manager`) was
+  put behind the fact when the manifests were read, and so no longer recalled. Now it stays, and the fact is left out.
+- **Facts from manifests that came in with `import`** follow the manifests of the repository, and an old one is not
+  taken as current again. An export says where each memory came from, and `import` now keeps that, so your own notes under
+  such a key stay yours. Of those imported before, only what has both the key and the exact wording of a
+  fact counts as one.
 - Your own deletions work as before: `hippo-mem forget`, the `forget` tool and the page delete a
   memory with its older values.
 
@@ -44,10 +56,16 @@
 - **Two machines**: what you wrote on one and forget on the other stays on the first, no longer shared, until you
   forget it there too. The same holds for shared memories that a hippo-mem before this one read from the team file: it did not note who
   wrote them, so they stay, and the sync names them with their numbers.
+- **Older texts in the team file.** `forget` takes your older values of a memory out of the file with it. Of what was
+  shared before this version hippo-mem does not know who wrote it, so there it marks only the line you forget:
+  the older texts stay readable in `.hippo/memories.jsonl`, as replaced ones that nobody is shown. To take them
+  out, replace each such line (it has `"superseded_by"`) by `{"id":"<its id>","deleted":true}` and commit; every
+  clone then follows. The git history keeps all that was ever committed, as before.
 
 **For the fix to hold, every hippo-mem that opens your store has to be this version or later**: agents that
 are still running keep the old one until they are restarted. A teammate with an older version can still lose
-notes of their own, and still marks your lines as deleted (your store no longer follows that).
+notes of their own, still marks your lines as deleted (your store no longer follows that), and can still
+write a private note of theirs to the file.
 
 **What is already lost** hippo cannot bring back: it overwrites what it deletes, so the text is not in
 the database any more. It is only where there is another copy: a backup of `~/.hippo` (such as Time Machine), a file of

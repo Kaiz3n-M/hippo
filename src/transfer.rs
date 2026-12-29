@@ -27,7 +27,7 @@ pub fn export(engine: &mut Engine, only: Option<&str>, out: &mut impl Write) -> 
             let c = crate::secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
             let mut v = json!({
                 "namespace": ns, "text": c.text, "key": c.key, "tags": c.tags, "created_at": m.created_at,
-                "source": engine.source_of(m.id)?,
+                "source": engine.source_there(m.id)?.or(engine.source_of(m.id)?),
             });
             let cues = engine.cues_of(m.id)?;
             if !cues.is_empty() {
@@ -64,7 +64,7 @@ pub struct Imported {
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues,
-/// avoid (see `guard`), paths).
+/// avoid (see `guard`), paths, source).
 pub type Item = (
     String,
     String,
@@ -75,6 +75,7 @@ pub type Item = (
     Vec<String>,
     Option<String>,
     Vec<String>,
+    Option<String>,
 );
 
 /// Reads hippo's export format, or the reference memory server's
@@ -174,6 +175,9 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
             crate::guard::restore(engine, o.id, it.7.as_deref())?;
             crate::paths::add(engine, o.id, &it.8)?;
         }
+        if !o.refused && o.duplicate_of.is_none() {
+            keep_source(engine, o.id, it.9.as_deref())?;
+        }
     }
     for o in out {
         if o.refused {
@@ -188,6 +192,18 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
         r.redacted += usize::from(!o.redacted.is_empty());
     }
     batch.clear();
+    Ok(())
+}
+
+/// Note where imported memory `id` came from in the store that it is from, as
+/// its export says. What that says of an import it did not know either.
+pub fn keep_source(engine: &Engine, id: i64, from: Option<&str>) -> Result<()> {
+    let Some(from) = from.filter(|f| *f != crate::engine::source::IMPORT) else { return Ok(()) };
+    let from: String = from.chars().filter(char::is_ascii_lowercase).take(20).collect();
+    engine
+        .conn()
+        .prepare_cached("UPDATE memories SET source_there = ?1 WHERE id = ?2")?
+        .execute(rusqlite::params![from, id])?;
     Ok(())
 }
 
@@ -233,6 +249,7 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
                         vec![],
                         None,
                         vec![],
+                        None,
                     )
                 })
                 .collect()
@@ -249,6 +266,7 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
                     vec![],
                     None,
                     vec![],
+                    None,
                 )]
             }
             _ => vec![],
@@ -275,6 +293,7 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
                 list("cues"),
                 s("avoid").map(str::to_string),
                 crate::paths::read(v.get("paths")),
+                s("source").map(str::to_string),
             )]
         }
     }
