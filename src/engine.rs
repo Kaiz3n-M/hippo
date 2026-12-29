@@ -448,8 +448,19 @@ const HEARD_PART: usize = 450;
 const HEARD_BEHIND: std::ops::Range<usize> = 3..10;
 /// The reranker's score of a memory that it did not read.
 const NOT_READ: f32 = -11.0;
-fn heard_line() -> f32 {
-    std::env::var("HIPPO_LINE").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0)
+/// Of a longer memory at most so many sentences are looked at.
+const HEARD_SENTENCES: usize = 100;
+
+/// Whether one of these memories is about a long prompt (0 or more), fitted on
+/// development prompts in stores of 5 to 1,000 (eval/find/QUIET.md). `same`:
+/// the plain words they share, for the length of the prompt. `over`: what they
+/// share beyond the usual for this prompt in this store. `read`: the reranker's
+/// score; the more it is sure, the less shared words count. A long memory
+/// shares more by chance, and in a large store the best of many does.
+fn heard(same: f32, over: f32, read: f32, long: bool, memories: usize) -> f32 {
+    let size = (memories.max(1) as f32).ln();
+    0.95 * same + 1.05 * over + 0.34 * read - 0.2 * read * over - if long { 1.7 } else { 0.0 } - 0.35 * size
+        + 1.15
 }
 
 /// The candidates that share a word with the question, by BM25.
@@ -3038,9 +3049,7 @@ impl Engine {
         rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
         k: usize,
     ) -> Result<Vec<Hit>> {
-        if std::env::var_os("HIPPO_OLD").is_none()
-            && let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone())
-        {
+        if let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone()) {
             return self.read_whole(nss, whole, rules, k, &*e, &r);
         }
         let words = self.bm25(nss, whole)?;
@@ -3085,7 +3094,11 @@ impl Engine {
     /// The sentences of `text` that bear on `query` most, as many as fit into
     /// `room`: for the reranker to judge the memory by. Never to be shown.
     fn gist(&self, nss: &[&str], query: &str, text: &str, room: usize, embedder: &dyn Embedder) -> String {
-        let own: Vec<String> = text::runs(text, 0).into_iter().map(|(a, b)| text[a..b].to_string()).collect();
+        let own: Vec<String> = text::runs(text, 0)
+            .into_iter()
+            .take(HEARD_SENTENCES)
+            .map(|(a, b)| text[a..b].to_string())
+            .collect();
         let asked: HashSet<String> = text::terms(query).into_iter().collect();
         let n = nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(2) as f32;
         let vectors = embedder.embed(&[&[query.to_string()], &own[..]].concat());
@@ -3155,12 +3168,11 @@ impl Engine {
             .collect();
         let pieces = pieces(whole);
         let asked = embedder.embed(&pieces.iter().map(|p| p.to_string()).collect::<Vec<_>>());
-        let (mut pairs, mut from, mut close) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut pairs, mut from) = (Vec::new(), Vec::new());
         for (n, v) in embedder.embed(&texts).iter().enumerate() {
             let mut by: Vec<(f32, usize)> =
                 asked.iter().enumerate().map(|(i, a)| (embed::dot(a, v), i)).collect();
             by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-            close.push(by.first().map_or(0.0, |b| b.0));
             for (_, i) in by.into_iter().take(HEARD_PIECES) {
                 pairs.push((pieces[i], texts[n].as_str()));
                 from.push(n);
@@ -3170,59 +3182,16 @@ impl Engine {
         for (n, rr) in from.into_iter().zip(reranker.score_pairs(&pairs)?) {
             read[n] = read[n].max(rr);
         }
-        let size = (nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32).ln();
-        let mut dump: Vec<serde_json::Value> = vec![];
-        if std::env::var_os("HIPPO_QUIET").is_some() {
-            let id = |w: &str| {
-                w.contains('_')
-                    || w.contains("::")
-                    || w.contains('(')
-                    || w.contains('.') && !w.ends_with('.')
-                    || w.chars().skip(1).any(|c| c.is_uppercase()) && w.chars().any(|c| c.is_lowercase())
-            };
-            let mask = |t: &str| {
-                t.split_whitespace()
-                    .map(|w| if id(w.trim_matches(|c: char| !c.is_alphanumeric())) { "it" } else { w })
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            };
-            let mp: Vec<String> = pieces.iter().map(|p| mask(p)).collect();
-            let vt = embedder.embed(&texts);
-            for (n, (m, b)) in near.iter().enumerate() {
-                let cos: Vec<f32> = asked.iter().map(|a| embed::dot(a, &vt[n])).collect();
-                let mt = mask(&texts[n]);
-                let sents: Vec<&str> =
-                    text::runs(&texts[n], 160).into_iter().map(|(a, b)| &texts[n][a..b]).take(5).collect();
-                let whole_: Vec<(&str, &str)> = pieces.iter().map(|p| (*p, texts[n].as_str())).collect();
-                let masked: Vec<(&str, &str)> = mp.iter().map(|p| (p.as_str(), mt.as_str())).collect();
-                let bysent: Vec<(&str, &str)> =
-                    pieces.iter().flat_map(|p| sents.iter().map(move |s| (*p, *s))).collect();
-                let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
-                let same = plain.iter().filter(|w| own.contains(*w)).count() as f32 / of;
-                dump.push(serde_json::json!({"id": m.id, "len": m.text.len(), "same": same, "over": shared(b - usual), "sh": shared(*b), "cos": cos, "ns": sents.len(),
-                    "rr": reranker.score_pairs(&whole_)?, "rm": reranker.score_pairs(&masked)?, "rs": reranker.score_pairs(&bysent)?, "size": size, "own": own.len()}));
-            }
-        }
+        let memories = nss.iter().map(|ns| self.live(ns)).sum::<usize>();
         let mut found: Vec<Hit> = Vec::new();
-        for (n, (m, bm25)) in near.into_iter().enumerate() {
+        for ((m, bm25), read) in near.into_iter().zip(read) {
             let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
             let same = plain.iter().filter(|w| own.contains(*w)).count() as f32 / of;
-            let (over, rr) = (shared(bm25 - usual), read[n]);
-            let long = f32::from(u8::from(m.text.len() > SHORT));
-            let score =
-                same + 0.9 * over - 0.2 * rr * over + 0.32 * rr + 1.3 * close[n] - 1.4 * long - 0.25 * size
-                    + 0.1;
+            let score = heard(same, shared(bm25 - usual), read, m.text.len() > SHORT, memories);
             found.push(Hit { memory: m, score });
         }
         found.sort_by(|a, b| b.score.total_cmp(&a.score));
-        if std::env::var_os("HIPPO_QUIET").is_some() {
-            let all: Vec<_> = found.iter().map(|h| (h.memory.id, h.score)).collect();
-            eprintln!(
-                "QUIET {}",
-                serde_json::json!({"all": all, "pairs": pairs.len(), "docs": dump, "np": pieces.len(), "chars": whole.chars().count()})
-            );
-        }
-        let speaks = found.first().is_some_and(|h| h.score >= heard_line());
+        let speaks = found.first().is_some_and(|h| h.score >= 0.0);
         let mut hits: Vec<Hit> = Vec::new();
         if speaks {
             hits.extend(found.into_iter().take(k));
