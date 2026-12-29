@@ -3138,6 +3138,25 @@ impl Engine {
             read[n] = read[n].max(rr);
         }
         let size = (nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32).ln();
+        let mut dump: Vec<serde_json::Value> = vec![];
+        if std::env::var_os("HIPPO_QUIET").is_some() {
+            let id = |w: &str| w.contains('_') || w.contains("::") || w.contains('(') || w.contains('.') && !w.ends_with('.') || w.chars().skip(1).any(|c| c.is_uppercase()) && w.chars().any(|c| c.is_lowercase());
+            let mask = |t: &str| t.split_whitespace().map(|w| if id(w.trim_matches(|c: char| !c.is_alphanumeric())) { "it" } else { w }).collect::<Vec<_>>().join(" ");
+            let mp: Vec<String> = pieces.iter().map(|p| mask(p)).collect();
+            let vt = embedder.embed(&texts);
+            for (n, (m, b)) in near.iter().enumerate() {
+                let cos: Vec<f32> = asked.iter().map(|a| embed::dot(a, &vt[n])).collect();
+                let mt = mask(&texts[n]);
+                let sents: Vec<&str> = crate::part::runs(&texts[n], 160).into_iter().map(|(a, b)| &texts[n][a..b]).take(5).collect();
+                let whole_: Vec<(&str, &str)> = pieces.iter().map(|p| (*p, texts[n].as_str())).collect();
+                let masked: Vec<(&str, &str)> = mp.iter().map(|p| (p.as_str(), mt.as_str())).collect();
+                let bysent: Vec<(&str, &str)> = pieces.iter().flat_map(|p| sents.iter().map(move |s| (*p, *s))).collect();
+                let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
+                let same = plain.iter().filter(|w| own.contains(*w)).count() as f32 / of;
+                dump.push(serde_json::json!({"id": m.id, "len": m.text.len(), "same": same, "over": shared(b - usual), "sh": shared(*b), "cos": cos, "ns": sents.len(),
+                    "rr": reranker.score_pairs(&whole_)?, "rm": reranker.score_pairs(&masked)?, "rs": reranker.score_pairs(&bysent)?, "size": size, "own": own.len()}));
+            }
+        }
         let mut found: Vec<Hit> = Vec::new();
         for (n, (m, bm25)) in near.into_iter().enumerate() {
             let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
@@ -3152,7 +3171,7 @@ impl Engine {
         found.sort_by(|a, b| b.score.total_cmp(&a.score));
         if std::env::var_os("HIPPO_QUIET").is_some() {
             let all: Vec<_> = found.iter().map(|h| (h.memory.id, h.score)).collect();
-            eprintln!("QUIET {}", serde_json::json!({"all": all, "pairs": pairs.len()}));
+            eprintln!("QUIET {}", serde_json::json!({"all": all, "pairs": pairs.len(), "docs": dump, "np": pieces.len(), "chars": whole.chars().count()}));
         }
         let speaks = found.first().is_some_and(|h| h.score >= heard_line());
         let mut hits: Vec<Hit> = Vec::new();
