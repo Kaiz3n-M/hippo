@@ -2026,12 +2026,11 @@ async fn run() -> Result<()> {
         Cmd::Forget { ids, .. } => ids.iter().filter(|g| number(g).is_none()).cloned().collect(),
         _ => vec![],
     };
-    let names_of = |e: &Engine| -> Result<Vec<i64>> {
-        let places = e.scope(&ns);
-        let ids = keys.iter().map(|k| behind::under(e, &places, Some(k)));
-        Ok(ids.collect::<Result<Vec<_>>>()?.concat())
-    };
-    let had = names_of(&engine)?;
+    let places = engine.scope(&ns);
+    let mut known = Vec::new();
+    for k in &keys {
+        known.push(behind::under(&engine, &places, Some(k))?);
+    }
     if undoes
         || matches!(
             cli.cmd,
@@ -2040,9 +2039,11 @@ async fn run() -> Result<()> {
     {
         team_sync(&mut engine);
     }
-    let mut fresh = Vec::new();
-    for id in names_of(&engine)?.into_iter().filter(|id| !had.contains(id)) {
-        fresh.extend(engine.stored(id)?);
+    let mut changed: Option<Vec<engine::Memory>> = None;
+    for (k, known) in keys.iter().zip(&known) {
+        if let Some(c) = behind::changed(&engine, &places, Some(k), known)? {
+            changed.get_or_insert_default().extend(c.holds);
+        }
     }
     // The agent may have run it: nothing says whose shell this is.
     let wanted = wants_encoder(&cli);
@@ -2335,18 +2336,21 @@ async fn run() -> Result<()> {
                     );
                 }
             }
-            if !fresh.is_empty() && !person {
-                anyhow::bail!(
-                    "nothing is deleted yet: what this key names has just changed. New from the team's file under \
-                     the same key:\n{}\nSay the number of the one that is to go (hippo-mem forget <number>), or the \
-                     same again for all of it.",
-                    behind::lines(&fresh)
+            if let Some(holds) = &changed {
+                anyhow::ensure!(
+                    !holds.is_empty(),
+                    "nothing is deleted: the team has just changed what is under this key, and nothing holds there now"
                 );
-            } else if !fresh.is_empty()
-                && !behind::meant(&fresh, &mut std::io::stdin().lock(), &mut std::io::stdout())?
-            {
-                println!("nothing was deleted");
-                return Ok(());
+                anyhow::ensure!(
+                    person,
+                    "nothing is deleted yet: the team has just changed what is under this key. Now this holds:\n{}\n\
+                     The same command again deletes it. For another one, give its number.",
+                    behind::lines(holds)
+                );
+                if !behind::meant(holds, &mut std::io::stdin().lock(), &mut std::io::stdout())? {
+                    println!("nothing was deleted");
+                    return Ok(());
+                }
             }
             let given = ids;
             let ids = named(&mut engine, &ns, &given)?;

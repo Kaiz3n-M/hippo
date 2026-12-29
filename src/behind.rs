@@ -44,12 +44,45 @@ pub fn of(e: &Engine, ids: &[i64]) -> Result<Vec<Memory>> {
     Ok(found)
 }
 
-/// Every memory of the projects `scope` under `key`, live or not.
-pub fn under(e: &Engine, scope: &[String], key: Option<&str>) -> Result<Vec<i64>> {
-    let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
-    let ids: Vec<i64> =
-        e.conn().prepare_cached(q)?.query_map([key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-    ids.into_iter().filter_map(|id| e.within(scope, id).map(|w| w.then_some(id)).transpose()).collect()
+/// All that is under `key` in the projects `scope`, and which of them hold.
+pub fn under(e: &Engine, scope: &[String], key: Option<&str>) -> Result<Vec<(i64, bool)>> {
+    let q = "SELECT id, superseded_by IS NULL FROM memories WHERE key = ?1 ORDER BY id";
+    let mut q = e.conn().prepare_cached(q)?;
+    let all = q.query_map([key], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    all.into_iter().filter_map(|m| e.within(scope, m.0).map(|w| w.then_some(m)).transpose()).collect()
+}
+
+/// What a key names after a sync that changed it: nobody here has read that.
+#[derive(Default, Debug)]
+pub struct Changed {
+    /// What holds under it now.
+    pub holds: Vec<Memory>,
+    /// What came with the sync.
+    pub fresh: Vec<Memory>,
+}
+
+/// Whether what is under `key` is other than `known`, which was `under` it before a sync.
+pub fn changed(
+    e: &Engine,
+    scope: &[String],
+    key: Option<&str>,
+    known: &[(i64, bool)],
+) -> Result<Option<Changed>> {
+    let now = under(e, scope, key)?;
+    if now == known {
+        return Ok(None);
+    }
+    let mut c = Changed::default();
+    for (id, holds) in now {
+        let Some(m) = e.stored(id)? else { continue };
+        if known.iter().all(|k| k.0 != id) {
+            c.fresh.push(m.clone());
+        }
+        if holds {
+            c.holds.push(m);
+        }
+    }
+    Ok(Some(c))
 }
 
 /// "#3 [till.port] The till listens on port 7000 (2026-12-01)", a line each.
@@ -196,13 +229,13 @@ pub fn ask(older: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Re
     })
 }
 
-/// `fresh` came from the team's file just now, under a key that `forget` was given: nobody
-/// here has read it. Whether it is meant too, asked on a terminal.
-pub fn meant(fresh: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
+/// A sync has just changed what the key that `forget` was given names, and now `holds` is
+/// under it: whether that is to go, asked on a terminal.
+pub fn meant(holds: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
     write!(
         out,
-        "New from the team's file under the same key:\n{}\nDelete what the key names now, that included? [y/N] ",
-        lines(fresh)
+        "The team has just changed what is under this key. Now this holds:\n{}\nDelete it? [y/N] ",
+        lines(holds)
     )?;
     out.flush()?;
     let mut l = String::new();
