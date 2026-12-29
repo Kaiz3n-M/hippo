@@ -237,6 +237,10 @@ enum Cmd {
         /// Show the top candidates and their score parts, ignoring the threshold.
         #[arg(long)]
         explain: bool,
+        /// Search what hippo held as true at the end of this day (2026-03-01):
+        /// when it learnt things, not when they became true.
+        #[arg(long, value_name = "DAY", conflicts_with = "explain")]
+        as_of: Option<String>,
     },
     /// Store nothing in this project until `hippo resume`. Recall goes on.
     ///
@@ -289,6 +293,9 @@ enum Cmd {
     List {
         #[arg(long, default_value_t = 20)]
         limit: usize,
+        /// List what hippo held as true at the end of this day (2026-03-01).
+        #[arg(long, value_name = "DAY")]
+        as_of: Option<String>,
     },
     /// The values a fact had, oldest first: by memory number, key or words.
     History {
@@ -1385,7 +1392,7 @@ async fn run() -> Result<()> {
     let no_search = matches!(
         cli.cmd,
         Cmd::Doctor
-            | Cmd::List { .. }
+            | Cmd::List { as_of: None, .. }
             | Cmd::Stats
             | Cmd::Export { .. }
             | Cmd::Rules { .. }
@@ -1537,6 +1544,10 @@ async fn run() -> Result<()> {
     let in_shell = last::Note::begin(engine.conn(), "", &ns, last::Via::Shell);
     let llm_cfg =
         if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
+    if let Cmd::Recall { as_of: Some(day), .. } | Cmd::List { as_of: Some(day), .. } = &cli.cmd {
+        // The notes on code are about today.
+        engine = history::as_of(&engine, &db_path(&cli), day)?;
+    }
     match cli.cmd {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
@@ -1635,7 +1646,7 @@ async fn run() -> Result<()> {
                 println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
             }
         }
-        Cmd::Recall { query, k, scores, explain } => {
+        Cmd::Recall { query, k, scores, explain, .. } => {
             if explain {
                 let mut c = engine.candidates(&scope, &query)?;
                 let p = engine.params;
@@ -1761,7 +1772,7 @@ async fn run() -> Result<()> {
             team_sync(&mut engine);
         }
         Cmd::History { what } => print!("{}", history::run(&mut engine, &ns, &what.join(" "))?),
-        Cmd::List { limit } => {
+        Cmd::List { limit, .. } => {
             let mems = engine.list_project(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
             for m in &mems {

@@ -1678,6 +1678,16 @@ impl Engine {
 
     /// Take in the embedding model after start-up. Indexes are rebuilt on next
     /// use, which also embeds any memory saved while it was loading.
+    /// An empty engine in memory that searches as this one does.
+    pub fn twin(&self) -> Result<Engine> {
+        let mut e = Engine::in_memory(self.embedder.clone())?;
+        e.reranker = self.reranker.clone();
+        e.params = self.params;
+        e.view = self.view.clone();
+        e.session = self.session.clone();
+        Ok(e)
+    }
+
     /// Whether `session` is another session's, of which nothing is said here.
     pub fn hides_session(&self, session: &Option<String>) -> bool {
         session.is_some() && self.session.is_some() && *session != self.session

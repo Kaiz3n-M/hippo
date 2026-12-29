@@ -1,6 +1,7 @@
-//! The line of values a fact had (`hippo history`).
+//! The line of values a fact had (`hippo history`), and what was held as true
+//! at the end of a past day (`--as-of`).
 //!
-//! It reads only rows that are in the database: a forgotten memory is
+//! Both read only rows that are in the database: a forgotten memory is
 //! deleted with everything it replaced, so it cannot come back here.
 //!
 //! When a memory was replaced is taken from the note hippo made then
@@ -10,7 +11,9 @@
 use crate::engine::{Engine, Memory, source};
 use crate::{day, mcp, secrets, text, tidy};
 use anyhow::{Context, Result};
+use rusqlite::params;
 use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
 
 /// A stored row, live or not.
 #[derive(Clone)]
@@ -115,6 +118,23 @@ impl Store {
             })
             .filter(|l| !l.is_empty())
             .collect()
+    }
+
+    /// Whether hippo held `row` as true when `end` came (the first second
+    /// after the day asked about).
+    pub fn held(&self, row: &Row, end: i64) -> bool {
+        let replaced = self.replaced(row).is_some_and(|r| {
+            let at = r.at.unwrap_or_else(|| {
+                let next = self.rows.get(&r.by).map_or(0, |n| n.memory.created_at);
+                next.max(row.memory.created_at)
+            });
+            at < end
+        });
+        // A session's memories are not held past it.
+        row.session.is_none()
+            && row.memory.created_at < end
+            && !replaced
+            && row.expires_at.is_none_or(|t| t >= end)
     }
 }
 
@@ -244,6 +264,34 @@ pub fn run(e: &mut Engine, ns: &str, what: &str) -> Result<String> {
     Ok(out)
 }
 
+/// The end of the day `s` ("2026-03-01"), as the first second after it.
+pub fn end_of(s: &str) -> Result<i64> {
+    let n = crate::when::parse_day(s).with_context(|| format!("\"{s}\" is not a day like 2026-03-01"))?;
+    Ok(day::start(n + 1))
+}
+
+/// An engine over what `e` held at the end of the day `day`: a copy in
+/// memory of those rows as they stood, so that `recall` and `list` work on
+/// it as they always do. The database at `db` is only read.
+pub fn as_of(e: &Engine, db: &Path, day: &str) -> Result<Engine> {
+    let end = end_of(day)?;
+    let store = Store::read(e)?;
+    let ids: Vec<String> =
+        store.rows.values().filter(|r| store.held(r, end)).map(|r| r.memory.id.to_string()).collect();
+    let mut past = e.twin()?;
+    past.params.clock = Some(end - 1);
+    let conn = past.conn();
+    conn.execute("ATTACH DATABASE ?1 AS real", params![db.to_string_lossy()])?;
+    conn.execute_batch(&format!(
+        "INSERT INTO main.memories (id, namespace, text, key, tags, created_at, embedding, model, source, cues)
+         SELECT id, namespace, text, key, tags, created_at, embedding, model, source, cues
+         FROM real.memories WHERE id IN ({}) ORDER BY id;",
+        ids.join(",")
+    ))?;
+    conn.execute_batch("DETACH DATABASE real")?;
+    Ok(past)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,5 +318,34 @@ mod tests {
         for what in ["deploy.target", "Heroku", &a.to_string()] {
             assert!(!run(&mut e, "shop", what).unwrap().contains("Heroku"), "{what}");
         }
+    }
+
+    #[test]
+    fn the_past_holds_what_was_held_then() {
+        let dir = std::env::temp_dir().join(format!("hippo-asof-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("memory.db");
+        let _ = std::fs::remove_file(&db);
+        let mut e = Engine::open(&db, None).unwrap();
+        let day = |d: &str| crate::when::parse_day(d).unwrap() * DAY + DAY / 2;
+        save(&mut e, day("2026-01-10"), "The shop deploys to Heroku", Some("deploy.target"));
+        save(&mut e, day("2026-03-02"), "The shop deploys to Fly.io", Some("deploy.target"));
+        save(&mut e, day("2026-03-05"), "The shop has a blue logo", None);
+        // The note of when Heroku was replaced says today: backdated too.
+        let q = "UPDATE receipt_changes SET at = ?1";
+        let _ = e.conn().execute(q, [day("2026-03-02")]);
+        let texts = |e: &Engine, d: &str| {
+            let mut p = as_of(e, &db, d).unwrap();
+            p.list("shop", 10, None).unwrap().into_iter().map(|m| m.text).collect::<Vec<_>>()
+        };
+        assert_eq!(texts(&e, "2026-01-09"), Vec::<String>::new());
+        assert_eq!(texts(&e, "2026-03-01"), ["The shop deploys to Heroku"]);
+        assert_eq!(texts(&e, "2026-03-02"), ["The shop deploys to Fly.io"]);
+        assert_eq!(texts(&e, "2026-03-05").len(), 2);
+        let mut p = as_of(&e, &db, "2026-03-01").unwrap();
+        let hits = p.recall(&["shop"], "where does the shop deploy", 3).unwrap();
+        assert!(hits[0].memory.text.contains("Heroku"), "{hits:?}");
+        drop(e);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
