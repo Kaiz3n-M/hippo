@@ -10,6 +10,15 @@ system's own API; the same questions; the same metrics; and on LongMemEval
 the same reader and judge, reading each system's top results. Everything is
 in [`eval/compare/`](../eval/compare/README.md) and can be re-run.
 
+**Versions.** On 29 December 2026 hippo-mem's retrieval figures on this page
+(short facts, LoCoMo, LongMemEval turns) were run again with 0.28.1 and the
+0.29.0 candidate: every one is the same as before, no better and no worse
+([record](../eval/compare/RERUN.md)). The QA accuracy, reply and cost tables
+are from the older versions they name and were not run again. The QA replies
+have changed in length since they were graded, so those accuracy figures say
+nothing sure about today's. The other tools' rows stay as recorded, for the versions named;
+several have released newer ones since.
+
 **In short.** On the same inputs, hippo-mem ranks first on long chat history
 (LoCoMo: the answer in the top 5 for 74% of questions, against 40–59% for the
 others; 0.8.0 and 0.11.0 rank the same) and, with claude-mem, on end-to-end LongMemEval QA (50 questions, the same
@@ -70,7 +79,7 @@ with no API key, as of December 2026 (GitHub stars in brackets):
 | [mcp-memory-service](https://github.com/doobidoo/mcp-memory-service) (2.2k) | PyPI 13.6.0 ([`0d9a941`](https://github.com/doobidoo/mcp-memory-service/commit/0d9a941a9fa05440d4ff25b8fa69b98442f96fff)) | SQLite-vec; BM25 and all-MiniLM-L6-v2 (ONNX), hybrid by default | in process, through the `MemoryService` its MCP tools call (`store_memory`, `retrieve_memory`); one conversation id per store, so turns are not dropped as near-duplicates; ONNX on the CPU provider |
 | [basic-memory](https://github.com/basicmachines-co/basic-memory) (5k) | PyPI 1.1.0 ([`51036fb`](https://github.com/basicmachines-co/basic-memory/commit/51036fbadc850dc1686dcb9c22df76885d153201)) | Markdown notes indexed in SQLite; full text and bge-small-en-v1.5 vectors (FastEmbed), hybrid, similarity floor 0.55 | its MCP server over stdio: `bm_write` one note per memory, `bm_search` in the store's folder |
 | [MCP reference memory server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) | npm 2026.8.31 ([`a40bc27`](https://github.com/modelcontextprotocol/servers/commit/a40bc270fb5ece62673f8a1196f57116d885c5eb)) | a knowledge graph in a JSON-lines file; `search_nodes` is a case-insensitive substring match | its MCP server over stdio: one entity per memory, `search_nodes` with the question |
-| **hippo-mem** | 0.11.0; 0.8.0 for the QA and cost tables; 0.11.3 beside hippo-memory, with the same rankings on all four sets | SQLite; BM25-style keywords and potion-base-8M static embeddings, then a 22M cross-encoder reranks; a threshold says `no memory` | `hippo-mem bench` on the same dataset files, shipped defaults |
+| **hippo-mem** | 0.11.0; 0.8.0 for the QA and cost tables; 0.11.3 beside hippo-memory, with the same rankings on all four sets; retrieval again with 0.28.1 and the 0.29.0 candidate | SQLite; BM25-style keywords and potion-base-8M static embeddings, then a 22M cross-encoder reranks; a threshold says `no memory` | `hippo-mem bench` on the same dataset files, shipped defaults |
 
 **Not included.** [Mem0](https://github.com/mem0ai/mem0) (71k) calls an LLM
 to extract facts on every write; without one (`infer=False`) it is an
@@ -459,7 +468,8 @@ This compares its 3.31.0
 the commit its npm release was built from), read and run on 22 December 2026,
 with a build of our 0.11.3 and the then unreleased changes after it
 (`b6f24f4`); the rows about ours were brought up to 0.29.0 on 29 December.
-The rankings were not run again: since 0.14.0 `recall` also adds the closest
+Our rankings were run again with 0.28.1 and the 0.29.0 candidate and are
+unchanged; hippo-memory's were not. Since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
 *Run*, *code* and *docs* mean what they do above; none of its hooks was run
 inside a live agent.
@@ -582,6 +592,12 @@ is ten results.
 | hippo-memory | – | not run | – |
 | **hippo-mem** | default `recall` | 62% | 547 |
 
+hippo-mem's rows are 0.8.0's. On the same 50 questions, 0.28.1 and the 0.29.0
+candidate (29 December) return 3,200 tokens at `k: 20` instead of 6,644, 1,477
+at `k: 10` instead of 2,778, and 1,071 by default instead of 547: less to read
+at 10 and 20, nearly twice as much by default. No model was run on these
+replies, so whether they score as well as 94% and 92% is **not known**.
+
 With 50 questions one question is 2 points: at 10 results hippo-mem is two
 questions ahead of claude-mem and three of agentmemory, and at 20 it ties
 claude-mem's default. The order follows the retrieval table above.
@@ -597,6 +613,10 @@ whole QA run (8 contexts × 50 questions, reader and judge) cost
 $2.51.
 
 ## Cost of running it
+
+Measured with 0.8.0 and 0.11.x. Nothing here was measured again for 0.28.1 or
+0.29.0: the machine was busy, and these versions load more models than those
+did.
 
 On the same Mac (Apple Silicon, 11 cores), which other work kept at a load
 average of 100–300 throughout: the latencies are several times what a quiet

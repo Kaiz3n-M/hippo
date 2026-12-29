@@ -15,6 +15,9 @@ metrics, and on LongMemEval it becomes the reader's context in
 | `score.py` | retrieval and abstention metrics, the threshold sweep, and QA contexts (`dump`) |
 | `summarize.py` | all tables from a directory of runs |
 
+hippo-mem's own retrieval rows were run again for 0.28.1 and the 0.29.0
+candidate: [RERUN.md](RERUN.md).
+
 Stdlib only, except that the `mcp_memory_service` and `basic_memory`
 adapters must run under the Python that has those packages installed.
 
