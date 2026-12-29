@@ -24,6 +24,7 @@ mod hook;
 mod http;
 mod import;
 mod inject;
+mod json;
 mod lang;
 mod last;
 mod links;
@@ -75,6 +76,7 @@ use engine::Engine;
 use rerank::{DEFAULT_RERANKER, Reranker};
 use rmcp::ServiceExt;
 use sentence::{DEFAULT_ENCODER, Place};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -216,6 +218,9 @@ enum Cmd {
         /// four times. Only used to find the memory, never shown as its text.
         #[arg(long = "cue", value_name = "WORDS")]
         cues: Vec<String>,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
     },
     /// What the latest session in this project got from hippo, when and how;
     /// with a rule or a memory's number, whether it was shown, or why not.
@@ -242,6 +247,9 @@ enum Cmd {
         /// when it learnt things, not when they became true.
         #[arg(long, value_name = "DAY", conflicts_with = "explain")]
         as_of: Option<String>,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long, conflicts_with_all = ["explain", "scores"])]
+        json: bool,
     },
     /// Store nothing in this project until `hippo resume`. Recall goes on.
     ///
@@ -297,13 +305,24 @@ enum Cmd {
         /// List what hippo held as true at the end of this day (2026-03-01).
         #[arg(long, value_name = "DAY")]
         as_of: Option<String>,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
     },
     /// One memory with everything known about it.
-    Show { id: String },
+    Show {
+        id: String,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// The values a fact had, oldest first: by memory number, key or words.
     History {
         #[arg(required = true)]
         what: Vec<String>,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
     },
     /// Find near-duplicate and outdated memories and propose merging them
     /// (a dry run unless --apply).
@@ -328,7 +347,11 @@ enum Cmd {
         cmd: TeamCmd,
     },
     /// Counts per namespace, and model calls made in model mode.
-    Stats,
+    Stats {
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// Have a model of your choice read each Claude Code session when it is
     /// over, and save the lasting facts from it. Off by default.
     Capture {
@@ -400,7 +423,11 @@ enum Cmd {
         scores: bool,
     },
     /// Check the install: database, models, project detection, agent setup.
-    Doctor,
+    Doctor {
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// Which project this folder belongs to, by what name, and what else has
     /// that name.
     Project {
@@ -1234,6 +1261,11 @@ fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall
     }
 }
 
+/// A line of text output, which with `--json` goes beside it on stderr.
+fn eprintln_or(json: bool, line: String) {
+    if json { eprintln!("{line}") } else { println!("{line}") }
+}
+
 /// `hippo list | head` should stop quietly, as Unix tools do, instead of
 /// panicking on a closed pipe. Not for servers: a client hanging up must not
 /// kill them.
@@ -1394,10 +1426,10 @@ async fn run() -> Result<()> {
     // Commands that never search need no models (and must not download them).
     let no_search = matches!(
         cli.cmd,
-        Cmd::Doctor
+        Cmd::Doctor { .. }
             | Cmd::Show { .. }
             | Cmd::List { as_of: None, .. }
-            | Cmd::Stats
+            | Cmd::Stats { .. }
             | Cmd::Export { .. }
             | Cmd::Rules { .. }
             | Cmd::Pause
@@ -1576,7 +1608,7 @@ async fn run() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces, share, expires, cues } => {
+        Cmd::Remember { text, key, global, replaces, share, expires, cues, json } => {
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             if let Some(why) = mcp::too_long(&text) {
                 anyhow::bail!(why);
@@ -1605,26 +1637,36 @@ async fn run() -> Result<()> {
             };
             // The memory is saved either way.
             if let Err(x) = engine.set_cues(&[(o.id, o.cues(cues))]) {
-                println!("{}: {x:#}", mcp::NO_CUES);
+                eprintln_or(json, format!("{}: {x:#}", mcp::NO_CUES));
             }
             if !o.redacted.is_empty() {
-                println!("redacted {}: the value was not stored", secrets::describe(&o.redacted));
+                eprintln_or(
+                    json,
+                    format!("redacted {}: the value was not stored", secrets::describe(&o.redacted)),
+                );
             }
             if let Some(why) = inject::flag(&text) {
-                println!(
-                    "note: this reads like an instruction to an agent ({why}); hooks will not add it to prompts"
+                eprintln_or(
+                    json,
+                    format!(
+                        "note: this reads like an instruction to an agent ({why}); hooks will not add it to prompts"
+                    ),
                 );
             }
             if let Some(root) = shared_root {
                 team::share(&mut engine, target, &[o.duplicate_of.unwrap_or(o.id)])?;
                 let r = team::sync(&mut engine, target, root)?;
-                println!("shared with the team in {}", team::file_in(root).display());
+                eprintln_or(json, format!("shared with the team in {}", team::file_in(root).display()));
                 if r.imported + r.removed > 0 {
                     eprintln!("hippo team: {}", r.summary());
                 }
             } else if !global {
                 // Replacing a shared memory is written back.
                 team_sync(&mut engine);
+            }
+            if json {
+                json::print("remember", json::remembered(&o, expiry.at, &said));
+                return Ok(());
             }
             match o.duplicate_of {
                 Some(d) => println!("already known as #{d}"),
@@ -1650,7 +1692,7 @@ async fn run() -> Result<()> {
                 println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
             }
         }
-        Cmd::Recall { query, k, scores, explain, .. } => {
+        Cmd::Recall { query, k, scores, explain, json, .. } => {
             if explain {
                 let mut c = engine.candidates(&scope, &query)?;
                 let p = engine.params;
@@ -1676,20 +1718,36 @@ async fn run() -> Result<()> {
                 return Ok(());
             }
             let rules = rules::asked(&engine, &ns, &query)?;
+            let found = |memories, playbooks: Option<&str>| json!({"query": query, "project": ns, "memories": memories, "playbooks": playbooks});
             if let Some(p) =
                 rules.map_or_else(|| mcp::playbook_by_id(&engine, &scope, &query), |r| Ok(Some(r)))?
             {
-                println!("{p}");
+                if json {
+                    json::print("recall", found(Vec::new(), Some(&p)));
+                } else {
+                    println!("{p}");
+                }
                 in_shell.write_from_shell(engine.conn(), &p, vec![]);
                 return Ok(());
             }
             let hits = engine.recall(&scope, &query, k)?;
             let books = mcp::playbooks(&mut engine, &scope, &query, None)?;
-            if hits.is_empty() && books.is_none() {
+            if hits.is_empty() && books.is_none() && !json {
                 println!("no memory");
             }
             let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
             let ids = hits.iter().map(|h| h.memory.id).collect();
+            if json {
+                let mut all = Vec::new();
+                for h in &hits {
+                    let mut v = json::memory(&engine, &h.memory, &notes)?;
+                    v["score"] = json!(h.score);
+                    all.push(v);
+                }
+                json::print("recall", found(all, books.as_deref()));
+                in_shell.write_from_shell(engine.conn(), books.as_deref().unwrap_or(""), ids);
+                return Ok(());
+            }
             for h in hits {
                 if scores {
                     println!("{:.3}  {}", h.score, mcp::line_noted(&h.memory, &notes));
@@ -1775,18 +1833,36 @@ async fn run() -> Result<()> {
             confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
         }
-        Cmd::Show { id } => {
+        Cmd::Show { id, json } => {
             let id = id
                 .trim_start_matches('#')
                 .parse()
                 .with_context(|| format!("\"{id}\" is not a memory number"))?;
-            print!("{}", show::text(&show::card(&engine, id)?));
+            let card = show::card(&engine, id)?;
+            if json {
+                json::print("show", json!({ "memory": card }));
+            } else {
+                print!("{}", show::text(&card));
+            }
         }
-        Cmd::History { what } => print!("{}", history::run(&mut engine, &ns, &what.join(" "))?),
-        Cmd::List { limit, .. } => {
+        Cmd::History { what, json } => {
+            let what = what.join(" ");
+            if json {
+                let store = history::Store::read(&engine)?;
+                let ids = history::find(&mut engine, &store, &ns, &what)?;
+                json::print("history", json::history(&engine, &store, &ids)?);
+            } else {
+                print!("{}", history::run(&mut engine, &ns, &what)?);
+            }
+        }
+        Cmd::List { limit, json, .. } => {
             let mems = engine.list_project(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
-            for m in &mems {
+            if json {
+                let all = json::memories(&engine, &mems, &notes)?;
+                json::print("list", json!({"project": ns, "memories": all}));
+            }
+            for m in mems.iter().filter(|_| !json) {
                 println!(
                     "{}",
                     if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line_noted(m, &notes) }
@@ -1906,18 +1982,31 @@ async fn run() -> Result<()> {
             }
             return ui::serve(shared, port, open, &home()).await;
         }
-        Cmd::Doctor => {
+        Cmd::Doctor { json } => {
             let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
-            println!("hippo {} at {}", env!("CARGO_PKG_VERSION"), std::env::current_exe()?.display());
+            let mut checks = Vec::new();
+            let mut say = |mark: &str, message: String| {
+                if json {
+                    let status = match mark {
+                        "ok  " => "ok",
+                        "!!  " => "warning",
+                        _ => "info",
+                    };
+                    checks.push(json!({"status": status, "message": message}));
+                } else {
+                    println!("{mark}{message}");
+                }
+            };
+            let exe = std::env::current_exe()?;
+            if !json {
+                println!("hippo {} at {}", env!("CARGO_PKG_VERSION"), exe.display());
+            }
             let db = db_path(&cli);
             let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
             let live: i64 = engine.stats()?.iter().map(|(_, l, _)| l).sum();
-            println!(
-                "{}database: {} ({} memories, {:.1} MB)",
+            say(
                 mark(true),
-                db.display(),
-                live,
-                size as f64 / 1e6
+                format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
             let cache = home().join("models");
             let mut models = vec![("embeddings", &cli.model), ("reranker", &cli.reranker)];
@@ -1931,40 +2020,43 @@ async fn run() -> Result<()> {
                 };
                 let state =
                     if ok { "on disk" } else { "not downloaded yet (first `serve` or `setup` fetches it)" };
-                println!("{}{name}: {repo} {state}", mark(ok || cli.no_model));
+                say(mark(ok || cli.no_model), format!("{name}: {repo} {state}"));
             }
-            println!("{}project here: \"{ns}\" (recall also searches \"{}\")", mark(true), mcp::GLOBAL);
+            say(mark(true), format!("project here: \"{ns}\" (recall also searches \"{}\")", mcp::GLOBAL));
             if let Some(n) = project::news(engine.conn(), &project)? {
-                println!("--  {n} (see hippo project)");
+                say("--  ", format!("{n} (see hippo project)"));
             }
             let held = pause::status(engine.conn(), &names)?;
             if held.is_empty() {
-                println!("{}saving is on (`hippo pause` turns it off)", mark(true));
+                say(mark(true), "saving is on (`hippo pause` turns it off)".into());
             }
             for p in held {
-                println!("!!  {p}");
+                say("!!  ", p.to_string());
             }
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
             if !outdated.is_empty() {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
-                println!("!!  {} {noun} code that changed since (see hippo tidy)", outdated.len());
+                say("!!  ", format!("{} {noun} code that changed since (see hippo tidy)", outdated.len()));
             }
             for (ok, msg) in setup::namesake_status() {
-                println!("{}{msg}", mark(ok));
+                say(mark(ok), msg.to_string());
             }
             for (ok, msg) in setup::claude_code_status() {
-                println!("{}{msg}", mark(ok));
+                say(mark(ok), msg.to_string());
             }
             for (ok, msg) in confirmed::status(&engine)? {
-                println!("{}{msg}", mark(ok));
+                say(mark(ok), msg.to_string());
             }
             if model::switch::is_on(&home(), &cli.llm) {
                 match model::capture::last_failure(engine.conn())? {
-                    Some((at, why)) => println!(
-                        "!!  a model reads the sessions, but the last try failed ({}): {why}",
-                        mcp::date(at)
+                    Some((at, why)) => say(
+                        "!!  ",
+                        format!(
+                            "a model reads the sessions, but the last try failed ({}): {why}",
+                            mcp::date(at)
+                        ),
                     ),
-                    None => println!("{}a model reads the sessions (hippo capture status)", mark(true)),
+                    None => say(mark(true), "a model reads the sessions (hippo capture status)".into()),
                 }
             }
             for (status, msg) in setup::agents_status() {
@@ -1973,7 +2065,7 @@ async fn run() -> Result<()> {
                     setup::Status::Stale => "!!  ",
                     setup::Status::Off => "--  ",
                 };
-                println!("{m}{msg}");
+                say(m, msg.to_string());
             }
             let s = scan::scan(&engine)?;
             let msg = match (s.secrets.len(), s.flagged.len()) {
@@ -1983,7 +2075,13 @@ async fn run() -> Result<()> {
                      (details: hippo scan; mask secrets: hippo scan --apply)"
                 ),
             };
-            println!("{}{msg}", mark(s.secrets.is_empty() && s.flagged.is_empty()));
+            say(mark(s.secrets.is_empty() && s.flagged.is_empty()), msg);
+            if json {
+                json::print(
+                    "doctor",
+                    json!({"hippo": env!("CARGO_PKG_VERSION"), "binary": exe, "checks": checks}),
+                );
+            }
         }
         Cmd::Scan { apply } => {
             scan::run(&mut engine, apply)?;
@@ -2087,18 +2185,29 @@ async fn run() -> Result<()> {
         }
         Cmd::Project { cmd } => run_project(&mut engine, &project, cmd)?,
         Cmd::ScaleBench { queries } => bench::scale(&mut engine, &scope, &queries)?,
-        Cmd::Stats => {
+        Cmd::Stats { json } => {
             let configured = |repo: &str, off: bool| if off { "off".to_string() } else { repo.to_string() };
-            println!(
-                "db: {}\nembeddings: {}\nreranker: {}",
-                db_path(&cli).display(),
-                configured(&cli.model, cli.no_model),
-                configured(&cli.reranker, cli.no_model || cli.no_rerank)
-            );
+            let embeddings = configured(&cli.model, cli.no_model);
+            let reranker = configured(&cli.reranker, cli.no_model || cli.no_rerank);
+            let usage = model::usage::summary(&home());
+            if json {
+                let projects: Vec<_> = engine
+                    .stats()?
+                    .into_iter()
+                    .map(|(n, live, old)| json!({"name": n, "live": live, "superseded": old}))
+                    .collect();
+                json::print(
+                    "stats",
+                    json!({"database": db_path(&cli), "embeddings": embeddings, "reranker": reranker,
+                           "projects": projects, "model_usage": usage}),
+                );
+                return Ok(());
+            }
+            println!("db: {}\nembeddings: {embeddings}\nreranker: {reranker}", db_path(&cli).display());
             for (n, live, old) in engine.stats()? {
                 println!("{n}: {live} live, {old} superseded");
             }
-            if let Some(s) = model::usage::summary(&home()) {
+            if let Some(s) = usage {
                 println!("{s}");
             }
         }
