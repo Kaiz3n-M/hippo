@@ -374,7 +374,13 @@ fn what_was_said_while_paused_is_never_read() {
         let y = yoe + era * 400 + i64::from(m <= 2);
         format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.500Z", rest / 3600, rest / 60 % 60, rest % 60)
     };
-    s.write("eeee-pause", &[user(&c, T1, "Talk about mangoes."), said(&c, T2, "Mangoes are fine.")]);
+    // Claude Code writes its requests between the messages, without a time.
+    let blob =
+        json!({"type": "api-request-blob", "message": {"role": "user", "content": "Talk about mangoes."}});
+    s.write(
+        "eeee-pause",
+        &[user(&c, T1, "Talk about mangoes."), blob, said(&c, T2, "Mangoes are ripe in June.")],
+    );
     s.out("shop", &["pause"]);
     std::thread::sleep(std::time::Duration::from_millis(1100));
     let during = now();
@@ -396,7 +402,9 @@ fn what_was_said_while_paused_is_never_read() {
     assert_eq!(s.search("shop", "mangoes").len(), 1);
     s.out("shop", &["sessions", "forget"]);
     assert!(s.search("shop", "durian").is_empty(), "nor when read again");
-    assert!(!s.out("shop", &["sessions", "show", "eeee"]).contains("durian"));
+    let shown = s.out("shop", &["sessions", "show", "eeee"]);
+    assert!(!shown.contains("durian"));
+    assert!(shown.contains("ripe in June"), "a pause elsewhere takes nothing from it: {shown}");
 }
 
 #[test]
