@@ -19,7 +19,6 @@ mod glossary;
 mod goon;
 mod guard;
 mod heard;
-mod history;
 mod hook;
 mod http;
 mod import;
@@ -61,6 +60,7 @@ mod stale;
 mod team;
 mod text;
 mod tidy;
+mod transcripts;
 mod transfer;
 mod ui;
 mod values;
@@ -913,7 +913,7 @@ fn background_flags(cli: &Cli) -> Vec<String> {
 
 /// `hippo sessions`: needs no models, and only reads the memory database.
 fn sessions(cli: &Cli, cmd: Option<&SessionsCmd>, all: bool, json: bool, limit: usize) -> Result<()> {
-    use history::Ask;
+    use transcripts::Ask;
     let query;
     let ask = match cmd {
         None => Ask::List { limit },
@@ -929,7 +929,7 @@ fn sessions(cli: &Cli, cmd: Option<&SessionsCmd>, all: bool, json: bool, limit: 
     let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
         .filter(|d| !d.is_empty())
         .map_or_else(|| setup::user_home().join(".claude"), PathBuf::from);
-    let run = history::Run {
+    let run = transcripts::Run {
         home: &home(),
         db: &db_path(cli),
         claude,
@@ -939,7 +939,7 @@ fn sessions(cli: &Cli, cmd: Option<&SessionsCmd>, all: bool, json: bool, limit: 
         all,
         json,
     };
-    println!("{}", history::command(&run, ask)?);
+    println!("{}", transcripts::command(&run, ask)?);
     Ok(())
 }
 
@@ -1261,9 +1261,9 @@ fn run_hook(
             // Only if the user turned it on (`hippo sessions`).
             if recall
                 && std::env::var_os("HIPPO_SESSIONS_HINT").is_some_and(|v| v == "1")
-                && history::asks_past(ask)
+                && transcripts::asks_past(ask)
             {
-                out.push_str(history::HINT);
+                out.push_str(transcripts::HINT);
             }
             out
         }

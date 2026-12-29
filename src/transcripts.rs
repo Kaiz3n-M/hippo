@@ -994,5 +994,5 @@ pub fn asks_past(prompt: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "history_tests.rs"]
+#[path = "transcripts_tests.rs"]
 mod tests;

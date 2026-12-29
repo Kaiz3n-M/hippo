@@ -1,6 +1,6 @@
 # Search of past sessions: how to rank
 
-`hippo sessions search` (`src/history.rs`). The question, written down before measuring: do hippo's models, over the
+`hippo sessions search` (`src/transcripts.rs`). The question, written down before measuring: do hippo's models, over the
 best word matches, find the answering exchange clearly more often than words alone? If not, words alone.
 
 `python3 dev.py <hippo> <scratch dir> -v`: 20 made-up sessions (with a few lines of everyday chatter each), 48
