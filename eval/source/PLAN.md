@@ -34,3 +34,20 @@ Every note that this could save stands in a file of the repository. So the test 
 - a session costs no more than 5% more.
 
 Missing one of them: it is left out.
+
+## Result: not built
+
+Count 2 leaves 4 questions, and 5 were needed. Even if every such note were saved, found and used, that is 1.7 points of the 236 (bar: 2). No code was written, so the attack cases above stay a list and were not run.
+
+| of the 236 development questions | |
+|---|---:|
+| a fact is missing from the store, the user never said it, and a shown project file holds it | 21 (8.9 points) |
+| of these, answered wrong or not at all with `recall` alone | 6 (2.5) |
+| of these, still so with the files at hand | 4 (1.7) |
+
+- **Why 21 shrink to 6**: in most of them the missing fact is not the one asked for. It is the former value, a proposal that was turned down, or the like thing that the question must not be mixed up with.
+- **The four**: when a certificate runs out (`ops/schedule.txt`), where the ticket number goes (`.gitmessage`), why imports hung (`CHANGELOG.md`), why an allergen was missing (a comment in a test; half of that answer stood only in a command's output).
+- **It is close, and not for the reason I expected.** In all four the agent asked `recall` and never opened a file, though it could have. So "it can read the file again" is true, but it does not always do it. In the two that the files saved, it did look.
+- **Limits**: one store, asked once, by Haiku; another reading of the same sessions misses other facts. I picked the 21 by reading the sources, not by a program. The files are 84 to 122 a project, only those that were shown, and so easier to search than a real project.
+
+`files.py` puts the files together and asks. 94 model calls.
