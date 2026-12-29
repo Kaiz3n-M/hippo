@@ -30,6 +30,7 @@ mod last;
 mod links;
 mod look;
 mod many;
+mod markdown;
 mod mcp;
 mod model;
 mod namesake;
@@ -182,6 +183,13 @@ struct Cli {
 enum OnOff {
     On,
     Off,
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum ExportAs {
+    Jsonl,
+    Markdown,
+    Skills,
 }
 
 #[derive(Subcommand)]
@@ -442,11 +450,18 @@ enum Cmd {
         #[arg(long)]
         open: bool,
     },
-    /// Write memories as JSON Lines to stdout (every namespace by default).
+    /// Write memories as JSON Lines to stdout (every namespace by default),
+    /// as Markdown, or playbooks as skills.
     Export {
         /// Only this namespace.
         #[arg(long)]
         only: Option<String>,
+        #[arg(long, value_enum, default_value = "jsonl")]
+        format: ExportAs,
+        /// Write files in this folder: one per project (markdown), or
+        /// <name>/SKILL.md per playbook (skills).
+        #[arg(long, value_name = "DIR", required_if_eq("format", "skills"))]
+        to: Option<PathBuf>,
     },
     /// Save notes you already have as memories.
     ///
@@ -1871,10 +1886,22 @@ async fn run() -> Result<()> {
             let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
             in_shell.write_from_shell(engine.conn(), "", ids);
         }
-        Cmd::Export { only } => {
-            let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
-            eprintln!("exported {n} memories");
-        }
+        Cmd::Export { only, format, to } => match (format, to) {
+            (ExportAs::Jsonl, None) => {
+                let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
+                eprintln!("exported {n} memories");
+            }
+            (ExportAs::Jsonl, Some(_)) => anyhow::bail!("--to goes with --format markdown or skills"),
+            (ExportAs::Markdown, to) => {
+                let (stream, said) = markdown::write(&mut engine, only.as_deref(), to.as_deref())?;
+                print!("{stream}");
+                eprintln!("{said}");
+            }
+            (ExportAs::Skills, to) => {
+                let to = to.context("--format skills needs --to DIR")?;
+                eprintln!("{}", markdown::skills(&mut engine, only.as_deref(), &to)?);
+            }
+        },
         Cmd::Import { paths, into, dry_run, yes, full, again, prune, all } => {
             use std::io::{BufRead, IsTerminal, Read};
             let show = dry_run || (paths.is_empty() && !yes);
@@ -1897,13 +1924,20 @@ async fn run() -> Result<()> {
                     let mut first = String::new();
                     stdin.read_line(&mut first)?;
                     let mut all_of = std::io::Cursor::new(first.clone()).chain(stdin);
-                    if first.trim().is_empty() || import::is_lines(&first) {
+                    if first.trim_start_matches('\u{feff}').starts_with(markdown::HEAD) {
+                        let mut s = String::new();
+                        all_of.read_to_string(&mut s)?;
+                        let records = markdown::lines(&s)?;
+                        lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
+                    } else if first.trim().is_empty() || import::is_lines(&first) {
                         lines(transfer::import(&mut engine, all_of, into.as_deref())?);
                     } else {
                         let mut s = String::new();
                         all_of.read_to_string(&mut s)?;
                         rest.push(import::Source::Text(s));
                     }
+                } else if let Some(records) = markdown::read(p)? {
+                    lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
                 } else if import::first_line(p).is_some_and(|l| import::is_lines(&l)) {
                     let f = std::fs::File::open(p).with_context(|| format!("opening {}", p.display()))?;
                     lines(transfer::import(&mut engine, std::io::BufReader::new(f), into.as_deref())?);
@@ -1912,7 +1946,12 @@ async fn run() -> Result<()> {
                 }
             }
             if show {
-                rest.extend(paths.iter().cloned().map(import::Source::Path));
+                for p in &paths {
+                    rest.push(match markdown::read(p)? {
+                        Some(records) => import::Source::Text(records),
+                        None => import::Source::Path(p.clone()),
+                    });
+                }
             } else if rest.is_empty() && !paths.is_empty() {
                 return Ok(());
             }

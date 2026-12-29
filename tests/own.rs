@@ -82,3 +82,21 @@ fn each_command_gives_one_object() {
     assert!(p.run(&["recall", "--as-of", &today, "where does the shop deploy"]).contains("Fly.io"));
     assert!(p.run(&["history", "Heroku"]).contains("Fly.io"));
 }
+
+#[test]
+fn markdown_and_back() {
+    let (a, b) = (Place::new("md-a"), Place::new("md-b"));
+    a.run(&["remember", "The shop deploys to Fly.io", "--key", "deploy.target"]);
+    a.run(&["remember", "User prefers pnpm over npm", "--global"]);
+    let md = a.run(&["export", "--format", "markdown"]);
+    assert!(md.starts_with("<!-- hippo export 1 -->"), "{md}");
+    let out = a.0.join("out");
+    a.run(&["export", "--format", "markdown", "--to", out.to_str().unwrap()]);
+    let dir = out.to_str().unwrap();
+    assert!(b.run(&["import", dir, "--dry-run"]).contains("would save 2"));
+    assert!(b.run(&["import", dir]).contains("imported 2"));
+    assert!(b.run(&["import", dir]).contains("imported 0 memories (2 already known"));
+    assert!(b.run(&["list"]).contains("[deploy.target]"));
+    let (ok, s) = b.fed(&["import", "-"], md.split_once("exported").map_or(&md, |x| x.0));
+    assert!(ok && s.contains("imported 0 memories (2 already known"), "{s}");
+}
