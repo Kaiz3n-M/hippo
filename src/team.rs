@@ -456,6 +456,8 @@ pub struct Report {
     pub refused: Vec<(Memory, &'static str)>,
     /// Team memories not taken because a newer memory of yours holds the same key.
     pub shadowed: usize,
+    /// Not taken: they name something on your never-save list.
+    pub never: usize,
     /// Lines that could not be read.
     pub skipped_lines: usize,
     pub file_changed: bool,
@@ -475,6 +477,7 @@ impl Report {
         add(self.ended, "replaced or forgotten in the team file");
         add(self.refused.len(), "not shared (looks like a secret)");
         add(self.shadowed, "shadowed by your newer value");
+        add(self.never, "not taken (never-save list)");
         add(self.skipped_lines, "unreadable lines skipped");
         if parts.is_empty() { "up to date".to_string() } else { parts.join(", ") }
     }
@@ -951,10 +954,14 @@ fn import(
                 continue;
             }
         }
-        let o = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None)?;
+        let saved = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None);
+        let Some(o) = crate::never::or_none(saved)? else {
+            report.never += 1;
+            continue;
+        };
         engine.set_cues(&[(o.id, o.cues(e.cues.clone()))])?;
         let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
-        crate::paths::add(engine.conn(), o.duplicate_of.unwrap_or(o.id), &globs)?;
+        crate::paths::add(engine, o.duplicate_of.unwrap_or(o.id), &globs)?;
         match o.duplicate_of {
             Some(d) => set_mapping(engine, ns, &e.id, d, SYNCED)?,
             None => {
@@ -978,7 +985,7 @@ fn import(
             && crate::paths::of(engine.conn(), t.mid)?.is_empty()
         {
             let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
-            crate::paths::add(engine.conn(), t.mid, &globs)?;
+            crate::paths::add(engine, t.mid, &globs)?;
         }
     }
     // Ends: lines the file has superseded or deleted that are live here.

@@ -8,7 +8,7 @@
 //! hold for that older hippo too: the globs go with their memory, and pass to
 //! the one that replaces it.
 
-use crate::engine::Memory;
+use crate::engine::{Engine, Memory};
 use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -132,14 +132,25 @@ pub fn of(c: &Connection, id: i64) -> Result<Vec<String>> {
     Ok(v.map(|v| v.lines().map(str::to_string).collect()).unwrap_or_default())
 }
 
-/// Tie memory `id` to `globs`, beside those it has.
-pub fn add(c: &Connection, id: i64, globs: &[String]) -> Result<()> {
+/// Tie memory `id` to `globs`, beside those it has. One that names something on
+/// the never-save list is left out, as everything stored beside a memory is.
+pub fn add(e: &Engine, id: i64, globs: &[String]) -> Result<()> {
+    let c = e.conn();
     if globs.is_empty() {
+        return Ok(());
+    }
+    let mut fit = Vec::new();
+    for g in globs {
+        if !crate::never::on_memory(e, id, g)? {
+            fit.push(g);
+        }
+    }
+    if fit.is_empty() {
         return Ok(());
     }
     c.execute_batch(SCHEMA)?;
     let mut all = of(c, id)?;
-    all.extend(globs.iter().filter(|g| !all.contains(g)).cloned().collect::<Vec<_>>());
+    all.extend(fit.into_iter().filter(|g| !all.contains(g)).cloned().collect::<Vec<_>>());
     all.truncate(MAX);
     c.execute("INSERT OR REPLACE INTO memory_paths VALUES (?1, ?2)", params![id, all.join("\n")])?;
     Ok(())

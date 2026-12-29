@@ -606,6 +606,8 @@ pub type StoredRow = (i64, String, String, bool, Option<String>, Option<String>,
 
 #[derive(Debug, Default)]
 pub struct RememberOutcome {
+    /// Of `remember_many`: not saved, for the never-save list; `id` is none.
+    pub refused: bool,
     pub id: i64,
     /// Set when the text was already stored: nothing new was written (but
     /// a memory it `replaces` is still retired, and listed in `superseded`).
@@ -1322,6 +1324,9 @@ pub struct Engine {
     synced: usize,
     /// The database's epoch (see `REV_SCHEMA`) the indexes were built against.
     epoch: i64,
+    /// The project hippo runs in: its never-save list holds for what is saved
+    /// from here to another namespace too (see `never`).
+    pub project: Option<String>,
     /// Where new memories come from (see `source`), stored with each one.
     pub source: &'static str,
     /// The agent session recall runs in, for session-scoped memories (see
@@ -1663,6 +1668,7 @@ impl Engine {
             settled: Default::default(),
             synced: 0,
             epoch,
+            project: None,
             source: source::CLI,
             session: None,
             paused: false,
@@ -1675,6 +1681,21 @@ impl Engine {
             apart: Default::default(),
             trace: Default::default(),
         })
+    }
+
+    /// An empty engine in memory that searches as this one does.
+    pub fn twin(&self) -> Result<Engine> {
+        let mut e = Engine::in_memory(self.embedder.clone())?;
+        e.reranker = self.reranker.clone();
+        e.params = self.params;
+        e.view = self.view.clone();
+        e.session = self.session.clone();
+        Ok(e)
+    }
+
+    /// Whether `session` is another session's, of which nothing is said here.
+    pub fn hides_session(&self, session: &Option<String>) -> bool {
+        session.is_some() && self.session.is_some() && *session != self.session
     }
 
     /// Take in the embedding model after start-up. Indexes are rebuilt on next
@@ -3261,6 +3282,11 @@ impl Engine {
                     }
                     out.push(o);
                 }
+                // Left out, and said so in its outcome: the others are saved.
+                Err(e) if e.is::<crate::never::Refused>() => {
+                    let _ = self.conn.execute_batch("ROLLBACK TO item; RELEASE item");
+                    out.push(RememberOutcome { refused: true, ..Default::default() });
+                }
                 Err(e) => {
                     let _ = self.conn.execute_batch("ROLLBACK TO item; RELEASE item");
                     failed = Some(e);
@@ -3396,6 +3422,12 @@ impl Engine {
             bail!("the user paused saving; only they turn it on again, with hippo-mem resume");
         }
         let ns = item.ns;
+        // The never-save list, for every way of saving.
+        let names: Vec<&str> = std::iter::once(ns).chain(self.project.as_deref()).collect();
+        let said = [p.text.as_str(), p.key.as_deref().unwrap_or(""), &p.tags.join(" ")];
+        if crate::never::hit(&self.conn, &names, &said)? {
+            return Err(crate::never::Refused.into());
+        }
         let text_in = p.text.as_str();
         let redacted = p.redacted;
         let key = p.key.as_deref();
@@ -3452,6 +3484,7 @@ impl Engine {
                 superseded.push(r);
             }
             return Ok(RememberOutcome {
+                refused: false,
                 id: d,
                 duplicate_of: Some(d),
                 superseded,
@@ -3534,7 +3567,14 @@ impl Engine {
         if !to_supersede.is_empty() {
             crate::confirmed::sync_quietly(self);
         }
-        Ok(RememberOutcome { id, duplicate_of: None, superseded: to_supersede, similar, redacted })
+        Ok(RememberOutcome {
+            refused: false,
+            id,
+            duplicate_of: None,
+            superseded: to_supersede,
+            similar,
+            redacted,
+        })
     }
 
     /// `tags` for a memory that replaces `old`: what takes the place of a rule
@@ -3639,8 +3679,14 @@ impl Engine {
     /// cue could repeat the value with nothing around it that gives it away
     /// (`RememberOutcome::cues` for one in its key or tags).
     pub fn set_cues(&mut self, rows: &[(i64, Vec<String>)]) -> Result<()> {
-        let rows: Vec<(i64, String)> =
-            rows.iter().filter_map(|(id, c)| Some((*id, cues::store(&cues::clean(c))?))).collect();
+        let rows: Vec<(i64, String)> = rows
+            .iter()
+            .filter_map(|(id, c)| {
+                let mut c = cues::clean(c);
+                c.retain(|cue| !crate::never::on_memory(self, *id, cue).unwrap_or(true));
+                Some((*id, cues::store(&c)?))
+            })
+            .collect();
         if rows.is_empty() {
             return Ok(());
         }

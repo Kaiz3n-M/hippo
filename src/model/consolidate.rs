@@ -245,7 +245,7 @@ fn save(e: &mut Engine, batch: &[Source], facts: &[Fact], r: &mut Report) -> Res
     let conn = e.conn();
     for (f, o) in facts.iter().zip(outcomes?) {
         r.superseded += o.superseded.len();
-        if o.duplicate_of.is_none() {
+        if o.duplicate_of.is_none() && !o.refused {
             r.facts += 1;
             conn.execute(
                 "INSERT OR REPLACE INTO model_derived (id, source_id) VALUES (?1, ?2)",
@@ -438,5 +438,27 @@ mod tests {
         let r = run(&mut e, &cfg, &Options::default()).unwrap();
         assert_eq!((r.read, r.failed, r.facts), (1, 1, 0));
         assert_eq!(pending(e.conn(), MIN_CHARS), 1);
+    }
+
+    #[test]
+    fn a_fact_on_the_never_save_list_is_left_out_and_the_list_is_not_sent() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let text = "The shop moved to Bergen, and what Ada earns went up to 9000. ".repeat(5);
+        let a = e.remember("p", &text, None, &[], None).unwrap().id;
+        crate::never::add(e.conn(), Some("p"), "salary").unwrap();
+        let fake = Fake::new(move |_| {
+            Ok(format!(
+                r#"{{"facts":[{{"source":{a},"text":"The shop is in Bergen."}},
+                   {{"source":{a},"text":"Ada has a salary of 9000."}}]}}"#
+            ))
+        });
+        let cfg = Config::with_provider(fake.clone(), &[Stage::Consolidate], None);
+        let r = run(&mut e, &cfg, &Options::default()).unwrap();
+        assert_eq!((r.facts, r.failed), (1, 0));
+        let live = e.list("p", 9, None).unwrap();
+        assert!(live.iter().any(|m| m.text == "The shop is in Bergen."));
+        assert!(!live.iter().any(|m| m.text.contains("salary")));
+        assert!(!fake.prompts.lock().unwrap().iter().any(|p| p.contains("salary")));
+        assert_eq!(pending(e.conn(), MIN_CHARS), 0);
     }
 }

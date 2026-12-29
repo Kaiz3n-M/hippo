@@ -13,6 +13,9 @@ Memories
   hippo-mem recall "<question>"   search
   hippo-mem list                  the latest ones
   hippo-mem forget <id or key>    delete one
+  hippo-mem show <id>             all that is known about one
+  hippo-mem history <id or key>   the values a fact had, oldest first
+  hippo-mem never <word>          store nothing that names it
   hippo-mem ui --open             browse, edit and delete in a web page
   hippo-mem import                take in notes you already have
 
@@ -40,6 +43,9 @@ const COMMANDS: &[&str] = &[
     "forget",
     "rules",
     "list",
+    "show",
+    "history",
+    "never",
     "tidy",
     "team",
     "stats",
@@ -62,11 +68,10 @@ const ALSO: &[(&str, &[&str])] = &[
     ("recall", &["search", "find", "query", "ask", "get"]),
     ("remember", &["add", "save", "store", "note"]),
     ("forget", &["delete", "del", "rm", "remove"]),
-    ("list", &["ls", "lst", "show", "log"]),
+    ("list", &["ls", "lst", "log"]),
     ("ui", &["web", "dashboard", "browse", "view"]),
     ("doctor", &["check", "status", "health"]),
     ("setup", &["install", "init", "configure"]),
-    ("last", &["history"]),
 ];
 
 /// The command someone who typed `word` most likely meant.

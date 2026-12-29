@@ -108,10 +108,12 @@ fn prints(cmd: &str) -> bool {
 /// Note that a run of playbook `id` went on with `steps`; nothing that reads
 /// as a dangerous instruction. Not `sure`: they came after it, and may be
 /// other work; that never replaces what is known.
-pub fn set_went_on(conn: &Connection, id: i64, steps: &[String], sure: bool) -> Result<()> {
+pub fn set_went_on(e: &Engine, id: i64, steps: &[String], sure: bool) -> Result<()> {
+    let conn = e.conn();
     let steps: Vec<String> = steps
         .iter()
         .filter(|s| inject::flag(s).is_none() && !prints(s))
+        .filter(|s| !crate::never::on_memory(e, id, s).unwrap_or(true))
         .take(MAX_WENT_ON)
         .map(|s| one_line(s))
         .collect();
@@ -773,7 +775,7 @@ fn save_in(
     // A new version is as unfinished as the old one until it has the steps.
     if let Some(m) = old.as_ref().filter(|m| m.id != id) {
         let left = routine::after_known(&went_on(e.conn(), m.id), &new.render());
-        set_went_on(e.conn(), id, &left, went_on_surely(e.conn(), m.id))?;
+        set_went_on(e, id, &left, went_on_surely(e.conn(), m.id))?;
     }
     // What the user had it run in this session and this doesn't have.
     let missing = heard
@@ -1089,9 +1091,9 @@ mod tests {
         let mut e = crate::engine::Engine::in_memory(None).unwrap();
         let id = e.remember("shop", "The shop ships with relctl", None, &[], None).unwrap().id;
         let own = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        set_went_on(e.conn(), id, &own(&["echo \"rc=$?\"", "else echo failed"]), true).unwrap();
+        set_went_on(&e, id, &own(&["echo \"rc=$?\"", "else echo failed"]), true).unwrap();
         assert!(went_on(e.conn(), id).is_empty());
-        set_went_on(e.conn(), id, &own(&["echo ok", "relctl tag 2", "printf done"]), true).unwrap();
+        set_went_on(&e, id, &own(&["echo ok", "relctl tag 2", "printf done"]), true).unwrap();
         assert_eq!(went_on(e.conn(), id), ["relctl tag 2"]);
     }
 

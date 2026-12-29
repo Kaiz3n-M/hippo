@@ -715,6 +715,7 @@ fn with_playbooks(
 impl Hippo {
     pub fn new(mut engine: Engine, namespace: String) -> Self {
         engine.source = source::AGENT;
+        engine.project = Some(namespace.clone());
         Self {
             engine: Arc::new(Mutex::new(engine)),
             namespace,
@@ -856,8 +857,9 @@ impl Hippo {
             if guard::of(e.conn(), o.id)?.is_some() {
                 return Ok(String::new());
             }
-            if let Some(g) = derived() {
-                guard::set(e.conn(), o.id, &g)?;
+            if let Some(g) = derived()
+                && guard::set(e, o.id, &g)?
+            {
                 return Ok(format!("\n(a session that does `{g}` will be stopped once and shown this)"));
             }
             // The agent has the wrong call before it now, and never again.
@@ -893,8 +895,9 @@ impl Hippo {
         let checked = checked.or_else(|why| derived().map(|g| (true, g)).ok_or(why));
         Ok(match checked {
             Ok((changed, g)) => {
-                guard::set(e.conn(), o.id, &g)?;
-                if changed {
+                if !guard::set(e, o.id, &g)? {
+                    "\n(avoid was not kept: it names something on the user's never-save list)".into()
+                } else if changed {
                     format!("\n(avoid is kept as `{g}`, by what the note says and this session did)")
                 } else if let Some(f) = g.one_file() {
                     format!(

@@ -230,6 +230,12 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
                 said.target = t;
             } else if !f.restore && !ask.again && before(engine.conn(), &n.ns, &said.hash)? {
                 plan.gone += 1;
+            } else if crate::never::hit(
+                engine.conn(),
+                &[&n.ns, &ask.project],
+                &[&n.text, n.key.as_deref().unwrap_or(""), &n.tags.join(" ")],
+            )? {
+                plan.left.push((n.origin.clone(), crate::never::SAID.into()));
             } else {
                 said.target = Target::New(plan.new.len());
                 plan.new.push(n);
@@ -326,8 +332,8 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
         let cues: Vec<_> = out.iter().zip(part).map(|(o, n)| (o.id, o.cues(n.cues.clone()))).collect();
         engine.set_cues(&cues)?;
         for (o, n) in out.iter().zip(part) {
-            crate::guard::restore(engine.conn(), o.id, n.avoid.as_deref())?;
-            crate::paths::add(engine.conn(), o.id, &n.paths)?;
+            crate::guard::restore(engine, o.id, n.avoid.as_deref())?;
+            crate::paths::add(engine, o.id, &n.paths)?;
         }
         engine.write(&[], |e| {
             // One that somebody has just saved is theirs.

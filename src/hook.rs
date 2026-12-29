@@ -418,11 +418,18 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let clean = secrets::redact(p).0;
     let keep =
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
+    let mut refused = false;
     let facts = if engine.paused { vec![] } else { capture::extract(&clean) };
     for f in facts.iter().filter(|f| f.scope != Scope::Nowhere && keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
-        let save = |e: &mut Engine| e.remember(target, &f.text, None, &["auto".to_string()], None);
+        let save = |e: &mut Engine| {
+            crate::never::or_none(e.remember(target, &f.text, None, &["auto".to_string()], None))
+        };
         let Some(o) = try_save(engine, until, &mut failed, save) else { break };
+        let Some(o) = o else {
+            refused = true;
+            continue;
+        };
         if o.duplicate_of.is_none() {
             saved.push((o.id, f.text.clone()));
         }
@@ -440,9 +447,15 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
                 (capture::Span::Session, None) | (capture::Span::Never, _) => continue,
                 (capture::Span::Days(d), _) => Expiry { at: Some(now + d * 86_400), session: None },
             };
-            let save =
-                |e: &mut Engine| e.remember_until(ns, &t.text, None, &["auto".to_string()], None, &expiry);
+            let save = |e: &mut Engine| {
+                let tags = ["auto".to_string()];
+                crate::never::or_none(e.remember_until(ns, &t.text, None, &tags, None, &expiry))
+            };
             let Some(o) = try_save(engine, until, &mut failed, save) else { break };
+            let Some(o) = o else {
+                refused = true;
+                continue;
+            };
             if o.duplicate_of.is_none() {
                 temporary.push((o.id, t.text));
             }
@@ -509,6 +522,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         out.push_str("hippo saved from this message: ");
         out.push_str(&saved.iter().map(|(id, t)| format!("#{id} {t}")).collect::<Vec<_>>().join(" "));
         out.push('\n');
+    }
+    if refused {
+        out.push_str(
+            "hippo did not save all of this message: it names something on the user's never-save list\n",
+        );
     }
     if let Some(why) = failed {
         out.push_str(&format!(
@@ -679,7 +697,7 @@ pub fn stop(
         // Whatever the agent makes of the question, the playbook says that
         // the run went on.
         if let Some(m) = session::covering(p, &books) {
-            playbook::set_went_on(engine.conn(), m.id, &p.went_on(&m.text), true)?;
+            playbook::set_went_on(engine, m.id, &p.went_on(&m.text), true)?;
             found = true;
         }
     }
@@ -690,7 +708,7 @@ pub fn stop(
         for m in books.iter().filter(taught).filter(|m| m.created_at >= st.started) {
             let steps = routine::past(&turns, &m.text);
             if !steps.is_empty() {
-                playbook::set_went_on(engine.conn(), m.id, &steps, false)?;
+                playbook::set_went_on(engine, m.id, &steps, false)?;
             }
         }
     }
@@ -1159,7 +1177,7 @@ mod tests {
         }
         let id = e.remember("shop", "Never run alembic upgrade as the app role", None, &[], None).unwrap().id;
         assert!(session_start(&mut e, "shop", None, false).unwrap().contains("alembic"));
-        guard::set(e.conn(), id, &guard::parse("alembic upgrade unless ROLE=m").unwrap()).unwrap();
+        guard::set(&e, id, &guard::parse("alembic upgrade unless ROLE=m").unwrap()).unwrap();
         let b = session_start(&mut e, "shop", None, false).unwrap();
         assert!(b.contains("strings.ts") && !b.contains("alembic"), "{b}");
         // Nothing stops the command then: the brief has to say it.

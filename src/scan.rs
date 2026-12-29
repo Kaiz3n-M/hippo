@@ -143,7 +143,7 @@ mod tests {
         // As a version that did not know this kind of token kept them.
         let c = e.remember("shop", "Releases go out on Tuesday", None, &[], None).unwrap().id;
         e.set_cues(&[(c, vec!["how do we ship?".into()])]).unwrap();
-        playbook::set_went_on(e.conn(), c, &["`rel login`".to_string()], true).unwrap();
+        playbook::set_went_on(&e, c, &["`rel login`".to_string()], true).unwrap();
         e.conn()
             .execute(
                 "UPDATE memories SET cues = cues || char(10) || ?1 WHERE id = ?2",

@@ -770,7 +770,7 @@ mod tests {
                 .outcome
                 .id;
             let steps = ["relctl publish 2", "relctl tag 2"].map(str::to_string);
-            playbook::set_went_on(e.conn(), id, &steps, true).unwrap();
+            playbook::set_went_on(&e, id, &steps, true).unwrap();
             e.set_cues(&[(id, vec!["out to testers".into()])]).unwrap();
             id
         };

@@ -8,6 +8,7 @@
 //!
 //! Matching is plain text on the call's own words: no model, no search.
 
+use crate::engine::Engine;
 use crate::{inject, secrets, stale};
 use anyhow::{Result, bail};
 use regex::Regex;
@@ -644,20 +645,25 @@ pub fn any(conn: &Connection) -> Result<bool> {
     Ok(conn.query_row(q, [], |_| Ok(())).optional()?.is_some())
 }
 
-/// Keep `g` with memory `id`.
-pub fn set(conn: &Connection, id: i64, g: &Guard) -> Result<()> {
+/// Keep `g` with memory `id`; false if it names something on the never-save
+/// list, and is not kept.
+pub fn set(e: &Engine, id: i64, g: &Guard) -> Result<bool> {
+    let conn = e.conn();
+    if crate::never::on_memory(e, id, &g.to_string())? {
+        return Ok(false);
+    }
     conn.execute_batch(SCHEMA)?;
     conn.execute("INSERT OR REPLACE INTO guards (id, guard) VALUES (?1, ?2)", params![id, g.to_string()])?;
-    Ok(())
+    Ok(true)
 }
 
 /// The guard an export has for memory `id`, unless that has one already. One
 /// that would be refused today is left out.
-pub fn restore(conn: &Connection, id: i64, line: Option<&str>) -> Result<()> {
+pub fn restore(e: &Engine, id: i64, line: Option<&str>) -> Result<()> {
     if let Some(g) = line.and_then(|l| parse(l).ok())
-        && of(conn, id)?.is_none()
+        && of(e.conn(), id)?.is_none()
     {
-        set(conn, id, &g)?;
+        set(e, id, &g)?;
     }
     Ok(())
 }

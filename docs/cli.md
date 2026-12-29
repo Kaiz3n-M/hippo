@@ -11,6 +11,9 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
 | `hippo-mem recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo-mem list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
+| `hippo-mem show <id>` | one memory with everything known about it: day, project, key, tags, how it was saved, session, commit, what it replaced, whether it was shown lately |
+| `hippo-mem history <id, key or words>` | the values a fact had, oldest first; see [History](#history-and-the-past) |
+| `hippo-mem never "<word or phrase>"` | store nothing that names it; see [Never save](#never-save) |
 | `hippo-mem forget <id>...` | delete memories |
 | `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
@@ -26,7 +29,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
 | `hippo-mem ui` | see, ask, edit and delete memories in a local web page |
 | `hippo-mem import` | save the notes you already have: agents' instruction files, Claude Code's memory, other memory servers; see [Import](#import-the-notes-you-already-have) |
-| `hippo-mem export` | JSON Lines backup; `hippo-mem import` restores it |
+| `hippo-mem export` | JSON Lines backup; `hippo-mem import` restores it. `--format markdown` or `skills` for files to read; see [Backup and move](#backup-and-move) |
 | `hippo-mem team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
 | `hippo-mem setup <agent>` | connect an agent (see [agents.md](agents.md)) |
 | `hippo-mem hook <event>` | run as an agent hook (installed by `setup`) |
@@ -38,6 +41,85 @@ hippo-mem recall "which port does atlas use" --scores
 hippo-mem recall "which port does atlas use" --explain
 hippo-mem -n global list
 ```
+
+## History and the past
+
+```sh
+hippo-mem history deploy.target
+hippo-mem recall --as-of 2026-03-01 "where does the shop deploy?"
+hippo-mem list --as-of 2026-03-01
+```
+
+`history` takes a memory's number, its key, or words from any of its values,
+replaced ones too. Each value has the days it was held (your local days), how
+it was saved and what replaced it. A forgotten memory is deleted with every
+value it replaced, and appears nowhere.
+
+`--as-of DAY` answers from what hippo-mem held as true at the end of that day.
+It is about **when hippo-mem learnt something, not when it became true**: a move
+made in February and saved in April is not there in March. Also:
+
+- Forgotten memories are gone from the past too.
+- An import keeps the dates of a hippo-mem export, but not replaced values.
+- Where nothing says when a value was replaced (a `tidy` merge, or an older
+  note kept in place of a newer one), the later of the two saving days is
+  taken.
+- A memory edited in place (`scan --apply` masking a secret) shows as it is now.
+- Memories of one session only are left out.
+
+## Never save
+
+```sh
+hippo-mem never salary                  # in this project
+hippo-mem never "home address" --global # everywhere
+hippo-mem never                         # list
+hippo-mem never --remove salary
+```
+
+Nothing whose text, key or tags name a listed word or phrase is stored: not by
+`remember` (command or tool), the hooks, `capture`, `import`, the team file or
+`consolidate`, and whoever saves is told so without the text being repeated.
+Cues, paths and `avoid` commands that name one are left out too. The list stays
+in the local database: no export and no team file carries it, and no model is
+sent it. With `capture` on, the model still reads the session as it was said;
+what it writes down is then checked on your computer, and refused if it names a
+listed word.
+
+It **matches words, not meanings**. Whole words, any case and simple plurals
+(`salary` matches "Salaries" and `user.salary_band`); not "pay", "what she
+earns", or `userSalary` written as one word. Text in a language written without
+spaces is matched only where the term stands between punctuation or spaces.
+What was stored before you added a term stays: `never` says how many memories
+name it, and `hippo-mem forget --about` removes them. The search of past sessions
+(`hippo-mem sessions`) shows what was said in them as it is: a listed word is not
+taken out there. A project's list holds for
+what is saved to it, and for what a session in it saves as global.
+
+## JSON output
+
+`recall`, `list`, `show`, `history`, `stats`, `doctor` and `remember` take
+`--json`: one object on one line on standard output, with `"version": 1` and
+`"command"`. Within a version fields may be added; none changes its meaning or
+goes away. Warnings stay on standard error, and a failed command exits
+non-zero.
+
+A memory is `{id, project, key, tags, text, saved_at, saved, source,
+expires_at, paths, note}`: `saved_at` and `expires_at` in unix seconds, `saved` the
+local day, `paths` the globs given with `--path`, `source` one of `agent`, `capture`, `session`, `corrected`, `cli`,
+`import`, `ui` or null, `note` what the text output says in parentheses.
+Secrets are masked.
+
+| command | fields |
+|---|---|
+| `recall` | `query`, `project` (null with `--all-projects`), `memories` (each with `score`), `playbooks` (text or null) |
+| `list` | `project`, `memories` |
+| `show` | `memory`, with `how`, `status`, `session`, `session_from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
+| `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
+| `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
+| `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning` or `info`; `message`) |
+| `remember` | `saved`, `id`, `duplicate_of`, `replaced`, `redacted`, `expires_at`, `similar` (`id`, `score`, `text`), `message`. Refused by the never-save list: `saved: false`, `message`, and exit code 1 |
+
+`message` and `checks[].message` are sentences for people: do not parse them.
 
 ## MCP tools
 
@@ -124,7 +206,8 @@ $ hippo-mem recall --all-projects "how do we deploy"
 [global] #3 The user deploys on Tuesdays (2026-12-28)
 ```
 
-Each result has its project's name. Replaced and expired memories stay out, as
+Each result has its project's name (with `--as-of`, the search is of what hippo-mem
+held in all of them on that day). Replaced and expired memories stay out, as
 anywhere; a paused project is searched, since pausing stops only saving. Saved
 playbooks are not part of this search. No hook and no MCP tool does this by
 itself.
@@ -217,7 +300,15 @@ imported at once, unless you add `--dry-run`.
 ```sh
 hippo-mem export > memories.jsonl            # every namespace, oldest first
 hippo-mem import memories.jsonl              # on another machine; restatements are skipped
+hippo-mem export --format markdown > memories.md      # to read; import takes it back
+hippo-mem export --format markdown --to memories/     # one file per project
+hippo-mem export --format skills --to skills/         # each playbook as <name>/SKILL.md
 ```
+
+The Markdown is grouped by project and kind. A comment before each memory holds
+its key, tags and dates; the text under it is what `import` reads, so you can
+edit it (without a key, an edited text comes in as a new memory). `--to` never
+overwrites a file that hippo-mem did not write, or that was changed since it did.
 
 ## Sharing with a team
 

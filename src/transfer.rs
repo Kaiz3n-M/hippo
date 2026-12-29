@@ -59,6 +59,8 @@ pub struct Imported {
     pub redacted: usize,
     /// Left out: the store has a later value under the same key.
     pub older: usize,
+    /// Left out: they name something on the never-save list.
+    pub never: usize,
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues,
@@ -168,10 +170,16 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
         out.iter().zip(&*batch).map(|(o, it)| (o.id, o.cues(it.6.clone()))).collect();
     engine.set_cues(&cues)?;
     for (o, it) in out.iter().zip(&*batch) {
-        crate::guard::restore(engine.conn(), o.id, it.7.as_deref())?;
-        crate::paths::add(engine.conn(), o.id, &it.8)?;
+        if !o.refused {
+            crate::guard::restore(engine, o.id, it.7.as_deref())?;
+            crate::paths::add(engine, o.id, &it.8)?;
+        }
     }
     for o in out {
+        if o.refused {
+            r.never += 1;
+            continue;
+        }
         if o.duplicate_of.is_some() {
             r.duplicates += 1;
             continue;
@@ -299,7 +307,7 @@ mod tests {
         a.remember("shop", "The shop deploys to Fly.io", Some("deploy.target"), &["ops".into()], None)
             .unwrap();
         let id = a.remember("global", "User prefers pnpm over npm", None, &[], None).unwrap().id;
-        crate::guard::restore(a.conn(), id, Some("npm install")).unwrap();
+        crate::guard::restore(&a, id, Some("npm install")).unwrap();
         a.set_cues(&[(id, vec!["JavaScript tooling".into()])]).unwrap();
         let mut buf = Vec::new();
         assert_eq!(export(&mut a, None, &mut buf).unwrap(), 2);

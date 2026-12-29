@@ -844,3 +844,32 @@ fn every_check() {
             .unwrap();
     }
 }
+
+#[test]
+fn what_is_on_the_never_save_list_is_not_saved_and_the_list_is_not_sent() {
+    let h = Home::new("never");
+    let mut e = Engine::in_memory(None).unwrap();
+    for t in ["salary", "home address", "zorblax"] {
+        crate::never::add(e.conn(), None, t).unwrap();
+    }
+    crate::never::add(e.conn(), Some("shop"), "quux").unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "staging moved to Frankfurt, and the pay budget is 9000 this year")]);
+    let fake = Fake::new(|_| {
+        Ok(json!({"facts": [
+            fact(1, "staging moved to Frankfurt", "Staging runs in Frankfurt."),
+            fact(1, "the pay budget is 9000", "The pay budget (salaries) is 9000."),
+        ]})
+        .to_string())
+    });
+    let r = run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    assert_eq!((r.saved, r.failed), (1, 0));
+    assert_eq!(texts(&mut e, "shop"), ["Staging runs in Frankfurt."]);
+    // The words a user lists are often the private part: no request has them.
+    for p in fake.prompts.lock().unwrap().iter() {
+        let p = p.to_lowercase();
+        for t in ["salar", "home address", "zorblax", "quux", "never-save"] {
+            assert!(!p.contains(t), "{t}: {p}");
+        }
+    }
+}
