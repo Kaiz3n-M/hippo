@@ -259,3 +259,59 @@ fn setup_finds_claude_code_and_uninstall_removes_its_server() {
     assert!(read(&log).contains("mcp remove --scope user hippo"));
     assert!(!read(&h.at(".claude/settings.json")).contains("hook prompt"));
 }
+
+#[test]
+fn the_short_help_is_an_overview_and_the_long_one_is_whole() {
+    let h = Home::new("help");
+    let short = h.ok(&["-h"]);
+    assert!(short.contains("hippo setup") && !short.contains("--llm-provider"), "{short}");
+    assert!(short.lines().count() < 40, "{short}");
+    let bare = h.run(&[]);
+    assert!(!bare.status.success() && both(&bare).contains("hippo setup"), "{}", both(&bare));
+    let long = h.ok(&["--help"]);
+    assert!(long.contains("--llm-provider") && long.contains("--threshold"), "{long}");
+    let one = h.ok(&["recall", "-h"]);
+    assert!(one.contains("--explain") && !one.contains("--llm-provider"), "{one}");
+}
+
+#[test]
+fn a_mistyped_command_names_the_nearest() {
+    let h = Home::new("typo");
+    let out = h.run(&["search", "pnpm"]);
+    assert!(!out.status.success() && both(&out).contains("hippo recall"), "{}", both(&out));
+    let nested = both(&h.run(&["team", "statu"]));
+    assert!(!nested.contains("Did you mean"), "{nested}");
+    // What another tool's hook calls gets the line it got before.
+    let out = both(&h.run(&["context", "--auto"]));
+    assert!(out.contains("This is Kaiz3n-M's hippo") && !out.contains("Did you mean"), "{out}");
+}
+
+#[test]
+fn remember_takes_words_without_quotes_when_that_is_safe() {
+    let h = Home::new("words");
+    h.ok(&["remember", "--key", "pm", "We", "use", "pnpm"]);
+    assert!(h.ok(&["list"]).contains("[pm] We use pnpm"));
+    for args in [
+        &["remember", "use", "grep", "-n", "for", "line", "numbers"][..],
+        &["remember", "always", "pass", "--no-model"],
+    ] {
+        let out = h.run(args);
+        assert!(!out.status.success(), "{args:?}: {}", both(&out));
+    }
+    assert_eq!(h.ok(&["list"]).lines().count(), 1);
+}
+
+#[test]
+fn forget_takes_a_key() {
+    let h = Home::new("key");
+    h.ok(&["remember", "--key", "deploy.day", "We deploy on Tuesdays"]);
+    h.ok(&["remember", "--key", "deploy.day", "We deploy on Thursdays"]);
+    h.ok(&["remember", "The logo is green"]);
+    let out = h.run(&["forget", "deploy.day", "nosuch"]);
+    assert!(!out.status.success() && both(&out).contains("nothing was deleted"), "{}", both(&out));
+    let out = h.ok(&["forget", "deploy.day"]);
+    assert!(out.contains("Thursdays") && out.contains("forgot"), "{out}");
+    let export = h.ok(&["export"]);
+    assert!(!export.contains("deploy") && export.contains("logo"), "{export}");
+    assert!(h.ok(&["forget", "999"]).contains("not found"));
+}

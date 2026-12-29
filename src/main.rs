@@ -5,6 +5,7 @@ mod brief;
 mod busy;
 mod capture;
 mod change;
+mod cli;
 mod confirmed;
 #[cfg(test)]
 mod contention;
@@ -85,54 +86,61 @@ struct Cli {
     #[arg(long, env = "HIPPO_DB", global = true)]
     db: Option<PathBuf>,
     /// Model2Vec model: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_MODEL", default_value = DEFAULT_MODEL, global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_MODEL", default_value = DEFAULT_MODEL, global = true)]
     model: String,
     /// Keywords only: skip the embedding model (no download, less recall).
-    #[arg(long, env = "HIPPO_NO_MODEL", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_MODEL", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_model: bool,
     /// Cross-encoder reranker: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_RERANKER", default_value = DEFAULT_RERANKER, global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_RERANKER", default_value = DEFAULT_RERANKER, global = true)]
     reranker: String,
     /// Skip the reranker: faster recall, weaker abstention.
-    #[arg(long, env = "HIPPO_NO_RERANK", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_RERANK", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_rerank: bool,
     /// Sentence encoder that orders the closest memories `recall` adds after
     /// what matches: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_ENCODER", default_value = DEFAULT_ENCODER, global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_ENCODER", default_value = DEFAULT_ENCODER, global = true)]
     encoder: String,
     /// Skip the sentence encoder (no download, no vectors of it stored): the
     /// closest memories come in the reranker's order.
-    #[arg(long, env = "HIPPO_NO_ENCODER", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_ENCODER", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_encoder: bool,
     /// Override the abstention threshold of the active scorer (see README:
     /// lower answers more, higher stays silent more).
-    #[arg(long, env = "HIPPO_THRESHOLD", global = true, allow_negative_numbers = true)]
+    #[arg(
+        hide_short_help = true,
+        long,
+        env = "HIPPO_THRESHOLD",
+        global = true,
+        allow_negative_numbers = true
+    )]
     threshold: Option<f32>,
     /// How many first-stage candidates the reranker scores (default: 20; 10 is faster and slightly less accurate).
-    #[arg(long, env = "HIPPO_RERANK_TOP", global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_RERANK_TOP", global = true)]
     rerank_top: Option<usize>,
     /// Don't add developer-tool hints ("pnpm" -> package manager) to what is indexed.
-    #[arg(long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_glossary: bool,
     /// Stay silent when a name in the question ("Copilot") appears in no
     /// candidate memory. Off by default: a little more silence, a little less recall.
-    #[arg(long, env = "HIPPO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     name_check: bool,
     /// Don't stay silent when a question asks for an attribute ("who is
     /// Miso's vet?") that the best match neither names nor holds a value of.
-    #[arg(long, env = "HIPPO_NO_ATTRIBUTE_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_ATTRIBUTE_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_attribute_check: bool,
     /// Don't stay silent when the best match holds what a question asks for,
     /// but for another qualifier ("payments service" for "search service").
-    #[arg(long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_qualifier_check: bool,
     /// `recall` answers an agent only with what passes the threshold, else
     /// "no memory", instead of adding the closest memories.
-    #[arg(long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     strict: bool,
     /// Stop a command or an edit that a memory's `avoid` describes, once per
     /// session, and ask about mistakes when the agent stops (Claude Code).
     #[arg(
+        hide_short_help = true,
         long,
         env = "HIPPO_STOP_MISTAKES",
         value_name = "BOOL",
@@ -148,6 +156,7 @@ struct Cli {
     /// Tell a stored note that bears on what the agent just ran or edited, or
     /// on an error it got, while it works (Claude Code).
     #[arg(
+        hide_short_help = true,
         long,
         env = "HIPPO_SECOND_LOOK",
         value_name = "BOOL",
@@ -161,7 +170,7 @@ struct Cli {
     )]
     second_look: bool,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
-    #[arg(long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo project`), or "default" outside one. Recall also searches
@@ -195,7 +204,10 @@ enum Cmd {
     },
     /// Store a memory.
     Remember {
-        text: String,
+        /// The fact, best in quotes. Without them the words are joined, and
+        /// options go before the first one.
+        #[arg(required = true)]
+        text: Vec<String>,
         #[arg(long)]
         key: Option<String>,
         /// Store in the global scope (facts about you that hold in every project).
@@ -246,11 +258,11 @@ enum Cmd {
     Pause,
     /// Store again in this project, and in its sessions that were paused.
     Resume,
-    /// Delete memories by id, or list those that may be about a subject and
+    /// Delete memories by id or key, or list those that may be about a subject and
     /// choose which go.
     Forget {
-        #[arg(value_name = "ID", required_unless_present = "about", conflicts_with = "about")]
-        ids: Vec<i64>,
+        #[arg(value_name = "ID|KEY", required_unless_present = "about", conflicts_with = "about")]
+        ids: Vec<String>,
         /// List what may be about this subject; more names of it can be given.
         /// In a terminal you then choose, and nothing goes before you confirm.
         #[arg(long, value_name = "NAME", num_args = 1..)]
@@ -657,6 +669,51 @@ fn uninstall(cli: &Cli, data: bool, dry_run: bool) -> Result<()> {
         (person && confirmed::agents_shell().is_none()).then_some(&mut stdin as &mut dyn std::io::BufRead);
     onboard::delete_data(&home(), &db, memories.unwrap_or(0), answer)?;
     Ok(())
+}
+
+/// The fact `remember` was given. Words without quotes are joined, if nothing
+/// but them follows the first: an option among them (`grep -n x`) would have
+/// been taken for hippo's own and left out of what is saved.
+fn one_text(words: &[String]) -> Result<String> {
+    if let [one] = words {
+        return Ok(one.clone());
+    }
+    let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    if !typed.ends_with(words) {
+        anyhow::bail!(
+            "put the fact in quotes: hippo remember \"{}\". Without them, options go before the first word",
+            words.join(" ")
+        );
+    }
+    Ok(words.join(" "))
+}
+
+/// What `forget` was given, as ids: a number is one, anything else a key of
+/// this project, or else of the user's own memories. Says which memory a key
+/// stood for.
+fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
+    let mut ids = Vec::new();
+    for g in given {
+        if let Ok(id) = g.strip_prefix('#').unwrap_or(g).parse() {
+            ids.push(id);
+            continue;
+        }
+        let under = |list: Vec<engine::Memory>| -> Vec<engine::Memory> {
+            list.into_iter().filter(|m| m.key.as_deref() == Some(g.as_str())).collect()
+        };
+        let mut found = under(engine.list_project(ns, usize::MAX, Some(g))?);
+        if found.is_empty() {
+            found = under(engine.list(mcp::GLOBAL, usize::MAX, Some(g))?);
+        }
+        if found.is_empty() {
+            anyhow::bail!("no memory has the id or key {g:?}; nothing was deleted (hippo list shows both)");
+        }
+        for m in found {
+            println!("{}", mcp::line(&m));
+            ids.push(m.id);
+        }
+    }
+    Ok(ids)
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1311,6 +1368,16 @@ fn exit_quietly_on_closed_pipe() {
 /// from a hook, 2 would block the user's prompt (see `namesake::refuse`).
 fn parse() -> Cli {
     use std::io::IsTerminal;
+    let typed: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if typed == ["-h"] {
+        print!("{}", cli::OVERVIEW);
+        std::process::exit(0);
+    }
+    // Refused as before, with the same code, but saying what there is.
+    if typed.is_empty() {
+        eprint!("{}", cli::OVERVIEW);
+        std::process::exit(namesake::refuse(&[], false, std::io::stdin().is_terminal()).code);
+    }
     Cli::try_parse().unwrap_or_else(|e| {
         if !e.use_stderr() {
             e.exit(); // --help, --version
@@ -1318,9 +1385,20 @@ fn parse() -> Cli {
         let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into()).collect();
         let unknown = e.kind() == clap::error::ErrorKind::InvalidSubcommand;
         let r = namesake::refuse(&args, unknown, std::io::stdin().is_terminal());
-        match r.line {
-            Some(line) => eprintln!("{line}"),
-            None => {
+        let typed = match e.get(clap::error::ContextKind::InvalidSubcommand) {
+            Some(clap::error::ContextValue::String(word)) => Some(word.clone()),
+            _ => None,
+        };
+        // Only a word in the command's place: not one after `team`.
+        let typed = typed.filter(|w| args.first() == Some(w));
+        let meant = typed.as_deref().and_then(cli::suggest);
+        match (r.line, typed, meant) {
+            (Some(line), _, Some(meant)) => eprintln!("{line} Did you mean `hippo {meant}`?"),
+            (Some(line), ..) => eprintln!("{line}"),
+            (None, Some(typed), Some(meant)) => eprintln!(
+                "hippo: no command `{typed}`. Did you mean `hippo {meant}`?\n`hippo -h` lists the commands."
+            ),
+            _ => {
                 let _ = e.print();
             }
         }
@@ -1644,7 +1722,8 @@ async fn run() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces, share, expires, cues } => {
+        Cmd::Remember { text: words, key, global, replaces, share, expires, cues } => {
+            let text = one_text(&words)?;
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             if let Some(why) = mcp::too_long(&text) {
                 anyhow::bail!(why);
@@ -1784,6 +1863,7 @@ async fn run() -> Result<()> {
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
                 about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
             }
+            let ids = named(&mut engine, &ns, &ids)?;
             let mut said = Vec::new();
             let done = engine.forget_each(&ids, |id, gone| {
                 said.push((id, if gone { "forgot" } else { "not found" }));

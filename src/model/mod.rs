@@ -101,10 +101,18 @@ pub const DEFAULT_STAGES: &str = "recall";
 pub struct Args {
     /// cpu (default): no model calls. model: also use a language model for
     /// the stages in --llm-stages (see docs/configuration.md#model-mode).
-    #[arg(long, env = "HIPPO_MODE", value_enum, default_value = "cpu", global = true)]
+    #[arg(
+        hide_short_help = true,
+        long,
+        env = "HIPPO_MODE",
+        value_enum,
+        default_value = "cpu",
+        global = true
+    )]
     pub mode: Mode,
     /// Who runs the model in model mode.
     #[arg(
+        hide_short_help = true,
         long = "llm-provider",
         env = "HIPPO_LLM_PROVIDER",
         value_enum,
@@ -114,21 +122,34 @@ pub struct Args {
     pub provider: ProviderKind,
     /// Model name for the provider (default: haiku for claude-cli,
     /// claude-haiku-5-5 for anthropic; required for ollama and openai-compatible).
-    #[arg(id = "llm_model", long = "llm-model", env = "HIPPO_LLM_MODEL", global = true)]
+    #[arg(
+        hide_short_help = true,
+        id = "llm_model",
+        long = "llm-model",
+        env = "HIPPO_LLM_MODEL",
+        global = true
+    )]
     pub model: Option<String>,
     /// Comma-separated stages that use the model: recall, deep, consolidate, prompt, capture.
-    #[arg(long = "llm-stages", env = "HIPPO_LLM_STAGES", default_value = DEFAULT_STAGES, global = true)]
+    #[arg(hide_short_help = true, long = "llm-stages", env = "HIPPO_LLM_STAGES", default_value = DEFAULT_STAGES, global = true)]
     pub stages: String,
     /// Most model calls for one `recall` in stage deep: between two of them hippo
     /// searches for what the model says is missing.
-    #[arg(long = "llm-rounds", env = "HIPPO_LLM_ROUNDS", default_value_t = 2,
+    #[arg(hide_short_help = true, long = "llm-rounds", env = "HIPPO_LLM_ROUNDS", default_value_t = 2,
         value_parser = clap::value_parser!(u32).range(1..=5), global = true)]
     pub rounds: u32,
     /// Timeout of one model call, in milliseconds (recall, deep and consolidate).
-    #[arg(long = "llm-timeout-ms", env = "HIPPO_LLM_TIMEOUT_MS", default_value_t = 20_000, global = true)]
+    #[arg(
+        hide_short_help = true,
+        long = "llm-timeout-ms",
+        env = "HIPPO_LLM_TIMEOUT_MS",
+        default_value_t = 20_000,
+        global = true
+    )]
     pub timeout_ms: u64,
     /// Timeout of the prompt hook's model call, in milliseconds; past it the hook answers as in CPU mode.
     #[arg(
+        hide_short_help = true,
         long = "llm-hook-timeout-ms",
         env = "HIPPO_LLM_HOOK_TIMEOUT_MS",
         default_value_t = 1_500,
@@ -136,17 +157,23 @@ pub struct Args {
     )]
     pub hook_timeout_ms: u64,
     /// Most model calls per day (UTC); past it hippo answers as in CPU mode.
-    #[arg(long = "llm-max-calls", env = "HIPPO_LLM_MAX_CALLS", default_value_t = 200, global = true)]
+    #[arg(
+        hide_short_help = true,
+        long = "llm-max-calls",
+        env = "HIPPO_LLM_MAX_CALLS",
+        default_value_t = 200,
+        global = true
+    )]
     pub max_calls: u32,
     /// Base URL: Ollama (default http://127.0.0.1:11434) or an
     /// OpenAI-compatible API (e.g. https://api.openai.com/v1).
-    #[arg(long = "llm-url", env = "HIPPO_LLM_URL", global = true)]
+    #[arg(hide_short_help = true, long = "llm-url", env = "HIPPO_LLM_URL", global = true)]
     pub url: Option<String>,
     /// Name of the environment variable that holds the API key.
-    #[arg(long = "llm-key-env", env = "HIPPO_LLM_KEY_ENV", global = true)]
+    #[arg(hide_short_help = true, long = "llm-key-env", env = "HIPPO_LLM_KEY_ENV", global = true)]
     pub key_env: Option<String>,
     /// The Claude Code executable for claude-cli (default: claude, on PATH).
-    #[arg(long = "llm-command", env = "HIPPO_LLM_COMMAND", global = true)]
+    #[arg(hide_short_help = true, long = "llm-command", env = "HIPPO_LLM_COMMAND", global = true)]
     pub command: Option<String>,
 }
 
