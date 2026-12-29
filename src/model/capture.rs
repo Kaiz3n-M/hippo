@@ -350,6 +350,18 @@ fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>) -> String {
     s
 }
 
+/// What the model is told of the never-save list; nothing while it is empty.
+/// What it writes down is checked all the same.
+fn never_told(terms: &[String]) -> String {
+    if terms.is_empty() {
+        return String::new();
+    }
+    let list = terms.join("; ");
+    format!(
+        "\nThe user's list of things never to write down: {list}. Leave out every fact that names one of them.\n"
+    )
+}
+
 fn weekday(t: i64) -> &'static str {
     ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         [crate::when::weekday(crate::day::of(t)) as usize]
@@ -660,7 +672,9 @@ fn store(
             };
             let to = old.as_ref().map_or(to, |(of, _)| if of == GLOBAL { GLOBAL } else { to });
             let tags = [TAG.to_string()];
-            let o = e.remember_until(to, &text, None, &tags, None, &Expiry::never())?;
+            e.project = Some(ns.to_string());
+            let saved = e.remember_until(to, &text, None, &tags, None, &Expiry::never());
+            let Some(o) = crate::never::or_none(saved)? else { continue };
             if o.duplicate_of.is_some() {
                 continue;
             }
@@ -774,7 +788,8 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
             let top: i64 =
                 e.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
             r.calls += 1;
-            let reply = cfg.call_within(Stage::Capture, SYSTEM, &prompt(&p, &near, &own), TIMEOUT)?;
+            let asked = prompt(&p, &near, &own) + &never_told(&crate::never::terms(e.conn(), &[&ns])?);
+            let reply = cfg.call_within(Stage::Capture, SYSTEM, &asked, TIMEOUT)?;
             let run = match run {
                 Some(i) => i,
                 None => {

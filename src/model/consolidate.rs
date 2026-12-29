@@ -245,7 +245,7 @@ fn save(e: &mut Engine, batch: &[Source], facts: &[Fact], r: &mut Report) -> Res
     let conn = e.conn();
     for (f, o) in facts.iter().zip(outcomes?) {
         r.superseded += o.superseded.len();
-        if o.duplicate_of.is_none() {
+        if o.duplicate_of.is_none() && !o.refused {
             r.facts += 1;
             conn.execute(
                 "INSERT OR REPLACE INTO model_derived (id, source_id) VALUES (?1, ?2)",

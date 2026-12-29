@@ -646,6 +646,9 @@ pub fn any(conn: &Connection) -> Result<bool> {
 
 /// Keep `g` with memory `id`.
 pub fn set(conn: &Connection, id: i64, g: &Guard) -> Result<()> {
+    if crate::never::on_memory(conn, id, &g.to_string())? {
+        return Ok(());
+    }
     conn.execute_batch(SCHEMA)?;
     conn.execute("INSERT OR REPLACE INTO guards (id, guard) VALUES (?1, ?2)", params![id, g.to_string()])?;
     Ok(())

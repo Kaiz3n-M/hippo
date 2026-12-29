@@ -511,7 +511,9 @@ fn upsert(engine: &mut Engine, ns: &str, fact: &Fact) -> Result<Option<bool>> {
     let was = std::mem::replace(&mut engine.source, SOURCE);
     let r = engine.remember(ns, &fact.text, Some(&fact.key), &[], None);
     engine.source = was;
-    r?;
+    if crate::never::or_none(r)?.is_none() {
+        return Ok(None);
+    }
     Ok(Some(old.is_some()))
 }
 

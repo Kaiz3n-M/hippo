@@ -713,6 +713,7 @@ fn with_playbooks(
 impl Hippo {
     pub fn new(mut engine: Engine, namespace: String) -> Self {
         engine.source = source::AGENT;
+        engine.project = Some(namespace.clone());
         Self {
             engine: Arc::new(Mutex::new(engine)),
             namespace,

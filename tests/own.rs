@@ -100,3 +100,72 @@ fn markdown_and_back() {
     let (ok, s) = b.fed(&["import", "-"], md.split_once("exported").map_or(&md, |x| x.0));
     assert!(ok && s.contains("imported 0 memories (2 already known"), "{s}");
 }
+
+/// Every way of saving refuses what names a listed term, without saying it.
+#[test]
+fn never_holds_on_every_path() {
+    let p = Place::new("never");
+    p.run(&["never", "salary"]);
+    p.run(&["never", "home address", "--global"]);
+    assert!(p.run(&["never"]).contains("salary  (in shop)"));
+    let nothing = || {
+        let all = p.run(&["export"]);
+        assert!(!all.contains("9000") && !all.contains("Elm"), "{all}");
+    };
+    // The command, by text and by key, to the project and to global.
+    for args in [
+        &["remember", "The salary is 9000"][..],
+        &["remember", "It is 9000", "--key", "user.salary"],
+        &["remember", "Salaries are 9000", "--global"],
+        &["remember", "My home address is 4 Elm Road", "--global"],
+    ] {
+        let (ok, s) = p.fed(args, "");
+        assert!(!ok && s.contains("never-save") && !s.contains("9000") && !s.contains("Elm"), "{s}");
+    }
+    assert_eq!(p.json(&["remember", "The salary is 9000", "--json"])["saved"], false);
+    nothing();
+    // The prompt hook.
+    let prompt = json!({"prompt": "Remember that our salary band is 9000 from now on.", "session_id": "s1",
+                        "cwd": p.0.join("shop")});
+    let (ok, s) = p.fed(&["hook", "prompt"], &prompt.to_string());
+    assert!(ok && s.contains("never-save") && !s.contains("9000"), "{s}");
+    nothing();
+    // The MCP tool.
+    let call = |id, method: &str, params: Value| {
+        json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}).to_string() + "\n"
+    };
+    let asked = call(
+        1,
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {},
+                     "clientInfo": {"name": "t", "version": "1"}}),
+    ) + &(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string() + "\n")
+        + &call(2, "tools/call", json!({"name": "remember", "arguments": {"text": "The salary is 9000"}}));
+    let mut c = p.hippo(&["serve"]);
+    let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(asked.as_bytes()).unwrap();
+    let mut replies = std::io::BufReader::new(child.stdout.take().unwrap());
+    let mut reply = String::new();
+    while !reply.contains("\"id\":2") {
+        reply.clear();
+        assert!(std::io::BufRead::read_line(&mut replies, &mut reply).unwrap() > 0);
+    }
+    drop(stdin);
+    let _ = child.wait();
+    assert!(reply.contains("never-save") && !reply.contains("9000"), "{reply}");
+    nothing();
+    // Import: hippo's lines, and notes.
+    let lines = json!({"namespace": "shop", "text": "The salary is 9000"}).to_string() + "\n";
+    let (ok, s) = p.fed(&["import", "-"], &lines);
+    assert!(ok && s.contains("never-save") && !s.contains("9000"), "{s}");
+    let notes = p.0.join("notes.md");
+    std::fs::write(&notes, "- The salary is 9000\n- The shop is painted blue\n").unwrap();
+    let s = p.run(&["import", notes.to_str().unwrap()]);
+    assert!(s.contains("never-save") && s.contains("imported 1") && !s.contains("9000"), "{s}");
+    nothing();
+    // Taken off the list, it is stored again; the other stays.
+    p.run(&["never", "--remove", "salary"]);
+    p.run(&["remember", "The salary is 9000"]);
+    assert!(p.run(&["list"]).contains("9000"));
+}

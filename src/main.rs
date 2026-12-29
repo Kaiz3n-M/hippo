@@ -34,6 +34,7 @@ mod markdown;
 mod mcp;
 mod model;
 mod namesake;
+mod never;
 mod newer;
 mod notes;
 mod owner;
@@ -258,6 +259,16 @@ enum Cmd {
         /// One JSON object instead of text (docs/cli.md).
         #[arg(long, conflicts_with_all = ["explain", "scores"])]
         json: bool,
+    },
+    /// Words and phrases hippo must not store: add one, list them, or
+    /// --remove one. Matches whole words, not meanings.
+    Never {
+        term: Vec<String>,
+        #[arg(long, requires = "term")]
+        remove: bool,
+        /// For every project, not just this one.
+        #[arg(long)]
+        global: bool,
     },
     /// Store nothing in this project until `hippo resume`. Recall goes on.
     ///
@@ -1041,6 +1052,7 @@ fn run_hook(
     search_as_set(&mut engine, cli);
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
+    engine.project = Some(ns.clone());
     engine.code = here(&project, input.cwd.as_deref());
     engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
     let root = project.place.as_ref().map(|p| p.root.clone());
@@ -1215,6 +1227,9 @@ fn run_hook(
                     session::no_pass(&mut st);
                 } else {
                     session::on_prompt(&mut st, &input.prompt, now);
+                    // Nor is it quoted from the session's state later.
+                    let terms = never::terms(engine.conn(), &[&ns])?;
+                    st.signals.retain(|s| !terms.iter().any(|t| never::names(s, t)));
                 }
                 // Switched elsewhere, or by an agent that clears its context
                 // unheard: told once.
@@ -1445,6 +1460,7 @@ async fn run() -> Result<()> {
             | Cmd::Show { .. }
             | Cmd::List { as_of: None, .. }
             | Cmd::Stats { .. }
+            | Cmd::Never { .. }
             | Cmd::Export { .. }
             | Cmd::Rules { .. }
             | Cmd::Pause
@@ -1534,6 +1550,7 @@ async fn run() -> Result<()> {
     search_as_set(&mut engine, &cli);
     let project = find_project(engine.conn(), &cli.namespace, None);
     let ns = project.ns.clone();
+    engine.project = Some(ns.clone());
     // Imports carry memories saved elsewhere and earlier: no provenance.
     if !matches!(cli.cmd, Cmd::Import { .. }) {
         engine.code = here(&project, None);
@@ -1580,7 +1597,9 @@ async fn run() -> Result<()> {
     let team_sync = |engine: &mut Engine| {
         let Some(root) = &repo else { return };
         match team::maybe_sync(engine, &ns, root) {
-            Ok(Some(r)) if r.file_changed || r.imported + r.removed > 0 || !r.refused.is_empty() => {
+            Ok(Some(r))
+                if r.file_changed || r.imported + r.removed > 0 || !r.refused.is_empty() || r.never > 0 =>
+            {
                 eprintln!("hippo team: {}", r.summary())
             }
             Ok(_) => {}
@@ -1641,15 +1660,21 @@ async fn run() -> Result<()> {
             if let Some(id) = replaces {
                 engine.adopt(target, &[id])?;
             }
-            let (o, said) = if playbook::handles(&engine, target, &text, key.as_deref(), replaces)? {
+            let saved = if playbook::handles(&engine, target, &text, key.as_deref(), replaces)? {
                 let s =
                     playbook::save(&mut engine, target, &text, key.as_deref(), &[], replaces, &expiry, None)?;
-                (s.outcome, s.note)
+                anyhow::Ok((s.outcome, s.note))
             } else {
-                let o = engine.remember_until(target, &text, key.as_deref(), &[], replaces, &expiry)?;
-                let said = newer::on_saved(&engine, target, &text);
-                (o, said)
+                engine.remember_until(target, &text, key.as_deref(), &[], replaces, &expiry).map(|o| {
+                    let said = newer::on_saved(&engine, target, &text);
+                    (o, said)
+                })
             };
+            if json && saved.as_ref().is_err_and(|x| x.is::<never::Refused>()) {
+                json::print("remember", json!({"saved": false, "message": never::SAID}));
+                std::process::exit(1);
+            }
+            let (o, said) = saved?;
             // The memory is saved either way.
             if let Err(x) = engine.set_cues(&[(o.id, o.cues(cues))]) {
                 eprintln_or(json, format!("{}: {x:#}", mcp::NO_CUES));
@@ -1778,6 +1803,10 @@ async fn run() -> Result<()> {
         Cmd::Last { rule, scores } => {
             let encoders = rule.as_ref().and_then(|_| encoders_on_disk(&cli.encoder, wanted));
             print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
+        }
+        Cmd::Never { term, remove, global } => {
+            let term = (!term.is_empty()).then(|| term.join(" "));
+            print!("{}", never::command(engine.conn(), &ns, term.as_deref(), remove, global)?);
         }
         Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
@@ -1912,6 +1941,9 @@ async fn run() -> Result<()> {
                 );
                 if r.older > 0 {
                     println!("left out {}: a later value is stored under the same key", r.older);
+                }
+                if r.never > 0 {
+                    println!("left out {}: they name something on your never-save list", r.never);
                 }
                 if r.redacted > 0 {
                     println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);

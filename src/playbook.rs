@@ -112,6 +112,7 @@ pub fn set_went_on(conn: &Connection, id: i64, steps: &[String], sure: bool) -> 
     let steps: Vec<String> = steps
         .iter()
         .filter(|s| inject::flag(s).is_none() && !prints(s))
+        .filter(|s| !crate::never::on_memory(conn, id, s).unwrap_or(true))
         .take(MAX_WENT_ON)
         .map(|s| one_line(s))
         .collect();

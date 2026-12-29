@@ -654,3 +654,23 @@ fn a_session_has_the_day_it_was_held_on_there() {
     assert_eq!(day(kolkata, "kolkata", "2026-12-27T18:29:00", read).0, sunday);
     assert_eq!(day(kolkata, "kolkata2", "2026-12-27T18:30:00", read).0, monday);
 }
+
+#[test]
+fn what_is_on_the_never_save_list_is_not_saved_and_the_model_is_told() {
+    let h = Home::new("never");
+    let mut e = Engine::in_memory(None).unwrap();
+    crate::never::add(e.conn(), None, "salary").unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "staging moved to Frankfurt, and the salary budget is 9000 this year")]);
+    let fake = Fake::new(|_| {
+        Ok(json!({"facts": [
+            fact(1, "staging moved to Frankfurt", "Staging runs in Frankfurt."),
+            fact(1, "the salary budget is 9000", "Salaries have a budget of 9000."),
+        ]})
+        .to_string())
+    });
+    let r = run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    assert_eq!((r.saved, r.failed), (1, 0));
+    assert_eq!(texts(&mut e, "shop"), ["Staging runs in Frankfurt."]);
+    assert!(fake.prompts.lock().unwrap()[0].contains("never to write down: salary."));
+}

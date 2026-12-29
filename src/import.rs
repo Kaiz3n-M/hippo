@@ -224,6 +224,12 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
                 said.target = t;
             } else if !f.restore && !ask.again && before(engine.conn(), &n.ns, &said.hash)? {
                 plan.gone += 1;
+            } else if crate::never::hit(
+                engine.conn(),
+                &[&n.ns, &ask.project],
+                &[&n.text, n.key.as_deref().unwrap_or(""), &n.tags.join(" ")],
+            )? {
+                plan.left.push((n.origin.clone(), crate::never::SAID.into()));
             } else {
                 said.target = Target::New(plan.new.len());
                 plan.new.push(n);
