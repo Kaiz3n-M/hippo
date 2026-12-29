@@ -1,6 +1,6 @@
-# The repaired check
+# The repaired check, and two small repairs
 
-What came of remedy A of [PLAN.md](PLAN.md), on material that was used before. No blind test yet.
+What came of remedies A and C of [PLAN.md](PLAN.md), on material that was used before. No blind test yet.
 
 ## A. The check
 
@@ -13,3 +13,9 @@ What came of remedy A of [PLAN.md](PLAN.md), on material that was used before. N
 - **Left out of the plan**: letting the assistant report what a named customer wants. It would have loosened the guard, and costs 2 questions.
 
 `HIPPO_CHECK_IN=cases.json HIPPO_CHECK_OUT=out.jsonl cargo test --bin hippo every_check -- --ignored` replays cases.
+
+## C. "Superseded by", and what the prompt hook saved
+
+- A change marks a note only if it is about the thing that moved; "must be converted from" is no change; "used to" behind "because" does not make a note one of the past. Of six marks in the logged answers five were false: all five are gone, the true one stays. On [eval/marks](../marks/README.md) and the development sets every mark is as before (check set 59 of 70 true ones and 1 of 108 false, dev 29 of 36 and none).
+- What the prompt hook saved of the user's words in a session can be taken back when capture reads it, if the user says so later in that session. Tested with a stand-in for the model.
+- The four questions with a missing second note, asked once more on 0.25.1 and the old stores: two are right now, two are not.

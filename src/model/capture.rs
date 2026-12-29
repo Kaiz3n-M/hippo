@@ -124,7 +124,7 @@ subject has another value now, in whatever words), else null. Check each stored 
 not if both can be true. \"was\": then the former value \
 in a few words.
 
-\"drop\": ids of stored memories marked with this session that the developer now does not want kept.
+\"drop\": ids of stored memories marked with this session that the developer now does not want kept or has taken back as wrong.
 
 Reply with JSON: {\"facts\": [{\"n\": 3, \"quote\": \"...\", \"text\": \"...\", \"about\": \"project\", \"kind\": \
 \"fact\", \"file\": null, \"replaces\": null, \"was\": null}], \"drop\": []}. An empty list is a good answer when \
@@ -790,7 +790,12 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
         let words: usize =
             p.entries.iter().filter(|x| x.who == Who::User).map(|x| x.text.split_whitespace().count()).sum();
         if words >= MIN_WORDS || run.is_some() && !p.entries.is_empty() {
-            let own = own(e.conn(), id)?;
+            let mut own = own(e.conn(), id)?;
+            // What the prompt hook saved of this session goes the same way, if
+            // the user takes something back after it.
+            let back = p.entries.iter().filter(|x| x.who == Who::User && kept::takes_back(&x.text));
+            let back = back.map(|x| x.at).max().unwrap_or(0);
+            own.extend(kept.picked.iter().filter(|(_, at)| *at <= back).map(|(i, _)| *i));
             let near = near(e, &scope, &p, &own)?;
             let top: i64 =
                 e.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;

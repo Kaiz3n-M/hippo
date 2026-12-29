@@ -230,6 +230,42 @@ fn what_is_no_longer_wanted_goes_but_only_what_this_session_gave() {
     assert_eq!(texts(&mut e, "shop"), ["Tills close at six."]);
 }
 
+/// The prompt hook saves "our mails go out through …" at once; when the user
+/// takes it back a moment later, the reading of the session can.
+#[test]
+fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
+    let said = "Our reminder emails go out through the practice's own mail server";
+    let auto = crate::capture::extract(said);
+    assert_eq!(auto.len(), 1);
+    let at = pause::seconds("2026-02-16T09:00:00.000Z").unwrap() as i64;
+    let later = "2026-02-16T09:05:00";
+    // What the user says next, when the note was saved, by whom: whether it goes.
+    let back = "Scrap what I said about the mail server, that was my last job";
+    for (i, (next, saved, by, gone)) in [
+        (back, at, source::CAPTURE, true),
+        ("Right, and look at the bounce format while you are there", at, source::CAPTURE, false),
+        (back, at - 86_400, source::CAPTURE, false),
+        (back, at, source::AGENT, false),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let h = Home::new(&format!("hook{i}"));
+        let mut e = Engine::in_memory(None).unwrap();
+        e.source = by;
+        let id = e.remember("shop", &auto[0].text, None, &["auto".into()], None).unwrap().id;
+        e.set_created_at("shop", id, saved).unwrap();
+        seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+        h.add(&[user(DAY, said), says(DAY, "I will check the format."), user(later, next)]);
+        let fake = Fake::new(move |p| {
+            assert_eq!(p.contains("from=\"this session\""), gone, "{i}");
+            Ok(json!({"facts": [], "drop": [id]}).to_string())
+        });
+        assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().dropped, usize::from(gone), "{i}");
+        assert_eq!(texts(&mut e, "shop").is_empty(), gone, "{i}");
+    }
+}
+
 #[test]
 fn a_failure_waits_and_junk_is_not_paid_for_for_ever() {
     let h = Home::new("fail");
