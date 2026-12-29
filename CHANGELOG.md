@@ -22,8 +22,8 @@ story. In a store without long memories nothing changes for shorter ones.
   it whole.
 
   At 12,175 long messages about ten invented code bases, in stores of 5 to 1,000 memories
-  ([eval/find](eval/find/SIZES.md)). These are development figures, as the messages were known by
-  then; the way memories are found passed a blind test on 8,931 before, in a version that
+  ([eval/find](eval/find/SIZES.md)), all written by a model. These are development figures, as the
+  messages were known by then; the way memories are found passed a blind test on 8,931 before, in a version that
   showed long ones in part:
 
   | | 0.27.0 | this |
@@ -50,6 +50,8 @@ story. In a store without long memories nothing changes for shorter ones.
   larger ones it finds more, 70% instead of 50% at 1,000.
 - At long messages about something your project has no memory of, the hook still speaks up
   more often than not (58%).
+- At short questions about something not stored the hook speaks up slightly more often, 85%
+  instead of 84%, in stores with long memories.
 - Text search shows more of the short memories, but it never stays silent.
 - At 20 long messages from recorded agent runs the memory that 0.24 showed first is shown at 14
   to 17 with stores of 5 to 1,000, and by 0.25 at 15 to 18. Nobody judged whether it was needed.
