@@ -1048,3 +1048,184 @@ fn with_review_on_what_it_reads_waits_and_is_taken_back_too() {
     assert_eq!(undo(&mut e, None, NOW).unwrap().unwrap().1, 2);
     assert_eq!((texts(&mut e, "shop"), waiting::count(e.conn())), (vec!["Staging runs in Dublin".into()], 0));
 }
+
+/// Numbers that look random and are the same every time.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % n as u64) as usize
+    }
+
+    fn of(&mut self, v: &[i64]) -> Option<i64> {
+        (!v.is_empty()).then(|| v[self.below(v.len())])
+    }
+}
+
+/// What a session gave: a fact, or one of its own that the user wants gone.
+fn gave(e: &mut Engine, run: i64, text: String, replaces: Option<i64>, drop: &[i64]) {
+    gave_at(e, run, text, (replaces, None), NOW + run, drop);
+}
+
+/// The same of a session at another time; with `before`, as the former value of that memory.
+fn gave_at(
+    e: &mut Engine,
+    run: i64,
+    text: String,
+    (replaces, before): (Option<i64>, Option<i64>),
+    at: i64,
+    drop: &[i64],
+) {
+    let new = "INSERT OR IGNORE INTO capture_runs (id, session, namespace, at, model) VALUES (?1, ?2, 'shop', ?3, 'm')";
+    e.conn().execute(new, params![run, format!("s{run}"), NOW]).unwrap();
+    let f = Fact { text, quote: String::new(), theirs: true, global: false, replaces, was: None, before, at };
+    let p = Piece { earlier: vec![], entries: vec![], to: 1, last: true };
+    let r = super::super::provider::Reply::default();
+    let facts = if drop.is_empty() { vec![f] } else { vec![] };
+    store(
+        e,
+        (&format!("s{run}"), "shop", "capture_sessions"),
+        run,
+        &p,
+        &facts,
+        drop,
+        (i64::MAX, 1, &r),
+        &mut Report::default(),
+    )
+    .unwrap();
+}
+
+/// The user's own notes through any mix of what they and hippo do to the
+/// store: when all that capture saved is taken back, in any order, and the
+/// tidies too, each is there as it was, and live unless the user replaced it.
+#[test]
+fn no_undo_in_any_order_loses_a_note_of_the_users() {
+    type Row = (i64, String, Option<String>, String, Option<i64>);
+    for seed in 1..=1000 {
+        let mut d = Dice(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(seed));
+        let mut e = Engine::in_memory(None).unwrap();
+        e.source = source::CLI;
+        seen(e.conn(), "s", "/none", "shop", NOW).unwrap();
+        let mut own: Vec<(i64, String, Option<String>)> = Vec::new();
+        // Replaced by the user, or behind something that was.
+        let (mut over, mut maybe): (HashSet<i64>, HashSet<i64>) = Default::default();
+        let mut runs = 0;
+        let live =
+            |e: &mut Engine| -> Vec<i64> { e.list("shop", 99, None).unwrap().iter().map(|m| m.id).collect() };
+        let behind = |e: &Engine, id: i64| -> Vec<i64> {
+            let q = "WITH RECURSIVE b(id) AS (SELECT ?1 UNION SELECT m.id FROM memories m JOIN b ON m.superseded_by = b.id)
+                     SELECT id FROM b WHERE id != ?1";
+            let mut q = e.conn().prepare(q).unwrap();
+            q.query_map([id], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        let steps = 4 + d.below(14);
+        for step in 0..steps {
+            let now = live(&mut e);
+            let text = format!("Note {step} says {}", ["ash", "birch", "cedar", "dogwood"][d.below(4)]);
+            match d.below(11) {
+                0 | 1 => {
+                    let key = (d.below(3) == 0).then(|| format!("k{}", d.below(2)));
+                    let old = if key.is_none() && d.below(3) == 0 { d.of(&now) } else { None };
+                    let gone = match &key {
+                        Some(k) => e.list("shop", 99, Some(k)).unwrap().first().map(|m| m.id),
+                        None => old,
+                    };
+                    if let Some(g) = gone {
+                        over.insert(g);
+                        maybe.extend(behind(&e, g));
+                    }
+                    let o = e.remember("shop", &text, key.as_deref(), &[], old).unwrap();
+                    assert!(o.duplicate_of.is_none());
+                    // One that was behind another then has a newer value now.
+                    maybe.extend(own.iter().filter(|o| key.is_some() && o.2 == key).map(|o| o.0));
+                    own.push((o.id, text, key));
+                }
+                2..=4 => {
+                    runs += 1;
+                    let old = if d.below(3) > 0 { d.of(&now) } else { None };
+                    gave(&mut e, runs, text, old, &[]);
+                }
+                9 | 10 => {
+                    // Read by `capture past`: before, or between, what is there.
+                    runs += 1;
+                    let (at, by) = (NOW - 50 + d.below(60) as i64, d.of(&now));
+                    let by = by.filter(|i| e.get(*i).is_some_and(|m| m.created_at > at));
+                    gave_at(&mut e, runs, text, (None, by), at, &[]);
+                }
+                5 | 6 => {
+                    if let (Some(a), Some(b)) = (d.of(&now), d.of(&now)) {
+                        e.merge(a, &[b]).unwrap();
+                    }
+                }
+                7 => {
+                    // "Forget that", later in one of the sessions.
+                    let run = 1 + d.below(runs.max(1) as usize) as i64;
+                    let mut mine: Vec<i64> =
+                        super::own(e.conn(), &format!("s{run}")).unwrap().into_iter().collect();
+                    mine.sort_unstable();
+                    if let Some(i) = d.of(&mine) {
+                        gave(&mut e, run, String::new(), None, &[i]);
+                    }
+                }
+                _ if d.below(2) == 0 => {
+                    undo(&mut e, Some(1 + d.below(runs.max(1) as usize) as i64), NOW).unwrap();
+                }
+                _ => drop(e.untidy().unwrap()),
+            }
+        }
+        let mut left: Vec<i64> = (1..=runs).collect();
+        while !left.is_empty() {
+            let r = left.swap_remove(d.below(left.len()));
+            undo(&mut e, Some(r), NOW).unwrap();
+        }
+        e.untidy().unwrap();
+        let rows: Vec<Row> = {
+            let mut q = e
+                .conn()
+                .prepare("SELECT id, text, key, tags, superseded_by FROM memories ORDER BY id")
+                .unwrap();
+            let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?));
+            q.query_map([], row).unwrap().map(Result::unwrap).collect()
+        };
+        let there: Vec<_> = rows.iter().map(|r| (r.0, r.1.clone(), r.2.clone())).collect();
+        assert_eq!(there, own, "seed {seed}");
+        let shown = live(&mut e);
+        for (id, _, _, tags, by) in rows {
+            assert_eq!(tags, "", "seed {seed}, #{id}");
+            assert_eq!(shown.contains(&id), by.is_none(), "seed {seed}, #{id}");
+            if over.contains(&id) || !maybe.contains(&id) {
+                assert_eq!(by.is_some(), over.contains(&id), "seed {seed}, #{id}: {by:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_note_that_tidy_put_behind_a_captured_one_outlives_it() {
+    for forget_that in [false, true] {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.source = source::CLI;
+        seen(e.conn(), "s", "/none", "shop", NOW).unwrap();
+        let mine =
+            e.remember("shop", "The till listens on port 8001", Some("till.port"), &["ops".into()], None);
+        let mine = mine.unwrap().id;
+        gave(&mut e, 1, "The till listens on port 8001, with TLS".into(), None, &[]);
+        e.merge(mine + 1, &[mine]).unwrap();
+        if forget_that {
+            gave(&mut e, 1, String::new(), None, &[mine + 1]);
+        } else {
+            assert_eq!(undo(&mut e, None, NOW).unwrap(), Some((1, 1)));
+        }
+        let m = e.list("shop", 9, None).unwrap();
+        assert_eq!(
+            (m.len(), m[0].id, m[0].key.as_deref(), &m[0].tags[..]),
+            (1, mine, Some("till.port"), &["ops".to_string()][..])
+        );
+        // What capture did not save it does not take back.
+        assert!(take_back(&mut e, mine).unwrap_err().to_string().contains("was not saved by capture"));
+        assert_eq!(e.list("shop", 9, None).unwrap().len(), 1);
+    }
+}

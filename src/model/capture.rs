@@ -27,7 +27,7 @@ use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
 use crate::{inject, off_record, past, pause, secrets, session, waiting};
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
@@ -743,9 +743,7 @@ fn store(
     });
     e.source = was;
     done?;
-    for i in twice {
-        e.forget(i)?;
-    }
+    e.forget_alone(&twice, |_| false)?;
     r.saved += n.saved;
     r.waiting += n.waiting;
     r.replaced += n.replaced;
@@ -868,38 +866,47 @@ fn mine(conn: &Connection, run: i64, id: i64) -> bool {
         .unwrap_or(false)
 }
 
-/// Delete memory `id` of a run for good, and bring back what it replaced: as
-/// the last value, or as a former one if `id` was replaced itself.
-fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
-    // The latest first; the others were so before it.
-    let rows: Vec<i64> = {
-        let mut q = e.conn().prepare(
-            "SELECT id FROM memories WHERE superseded_by = ?1 AND (
-                 id IN (SELECT replaced FROM capture_saved WHERE memory_id = ?1)
-                 OR id IN (SELECT memory_id FROM capture_saved JOIN capture_past_runs USING (run)))
+/// Before the last value `id` of a line goes: what `capture` filed behind it
+/// (`backfill`) is a line of its own with what `id` replaced, and only the
+/// latest of that may be live again. The user's own notes go behind a captured
+/// one, never behind each other: they were live before. What `tidy` put there
+/// is in no line.
+fn line_up(e: &mut Engine, id: i64) -> Result<()> {
+    let live = "SELECT 1 FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+    if !e.conn().prepare_cached(live)?.exists([id])? {
+        return Ok(());
+    }
+    let line: Vec<(i64, bool)> = {
+        let mut q = e.conn().prepare_cached(
+            "SELECT id, id IN (SELECT memory_id FROM capture_saved) FROM memories
+             WHERE superseded_by = ?1 AND (',' || tags || ',') NOT LIKE '%,' || ?2 || ',%'
              ORDER BY created_at DESC, id DESC",
         )?;
-        q.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?));
+        q.query_map(params![id, crate::tidy::TAG], row)?.collect::<rusqlite::Result<_>>()?
     };
-    let q = "SELECT superseded_by FROM memories WHERE id = ?1";
-    let after: Option<i64> = e.conn().query_row(q, [id], |r| r.get(0)).optional()?.flatten();
-    let moved = "UPDATE memories SET superseded_by = ?1 WHERE id = ?2";
-    if let Some(&last) = rows.first() {
-        match after {
-            Some(by) => {
-                e.conn().execute(moved, [by, last])?;
-                let q = "UPDATE capture_saved SET replaced = ?1 WHERE memory_id = ?2 AND replaced = ?3";
-                e.conn().execute(q, [last, by, id])?;
-            }
-            None => {
-                e.revive(last, id)?;
-            }
-        }
-        for old in &rows[1..] {
-            e.conn().execute(moved, [last, *old])?;
-        }
+    let Some(&(last, captured)) = line.first() else { return Ok(()) };
+    for (old, _) in line[1..].iter().filter(|(_, c)| captured || *c) {
+        e.conn().execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [last, *old])?;
     }
-    let gone = e.forget(id)?;
+    Ok(())
+}
+
+/// Delete memory `id` of a run for good, and nothing else: what it replaced,
+/// and what `tidy` merged into it, is there again.
+fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
+    let from = e.source_of(id)?;
+    ensure!(
+        e.stored_text(id).is_none() || matches!(from.as_deref(), Some(source::SESSION | source::CAPTURE)),
+        "#{id} was not saved by capture, so it is not taken back. To delete it: hippo-mem forget {id}"
+    );
+    line_up(e, id)?;
+    let gone = e.forget_alone(&[id], |_| false)? > 0;
+    // What took its place in turn stands on what it had replaced.
+    let q =
+        "UPDATE capture_saved SET replaced = (SELECT max(id) FROM memories WHERE superseded_by = memory_id)
+             WHERE replaced = ?1";
+    e.conn().execute(q, [id])?;
     e.conn().execute("DELETE FROM capture_saved WHERE memory_id = ?1", [id])?;
     Ok(gone)
 }

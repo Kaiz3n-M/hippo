@@ -23,7 +23,7 @@
 //! (`imported`). That is enough where it can only be one file; elsewhere the
 //! note is named and left alone. They ignore the table here and go on.
 
-use crate::engine::{Engine, source};
+use crate::engine::{Behind, Engine, source};
 use crate::mcp::GLOBAL;
 use crate::{confirmed, rules, text};
 use anyhow::Result;
@@ -814,7 +814,13 @@ pub fn remove(engine: &mut Engine, gone: &[Old], project: &str) -> Result<Vec<i6
         }
     }
     let mut done = Vec::new();
-    engine.forget_each(&ids, |id, there| done.extend(there.then_some(id)))?;
+    // Older wordings of the same note go with it, others do not.
+    let wording = |b: &Behind| b.source.as_deref() == Some(source::IMPORT) && !b.tidied();
+    for id in ids {
+        if engine.forget_alone(&[id], wording)? > 0 {
+            done.push(id);
+        }
+    }
     for id in &done {
         forget(engine.conn(), *id)?;
     }

@@ -24,7 +24,7 @@ use crate::stale;
 use crate::text;
 use crate::tidy;
 use crate::when;
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -4121,9 +4121,7 @@ impl Engine {
         let n = self.delete_with_history(ns, &ids)?;
         self.left.set(false);
         self.unfile();
-        // Hooks drop facts read from manifests on their own, and those say
-        // nothing private: no reason to lose a large namespace's snapshot.
-        if n > 0 && !crate::stack::is_fact(Some(key)) {
+        if n > 0 {
             self.scrub([ns])?;
         }
         Ok(n)
@@ -4159,6 +4157,112 @@ impl Engine {
             self.unindex(ns, *id);
         }
         Ok(n)
+    }
+
+    /// Delete `ids` for good, but nothing that stands behind them: for all
+    /// that deletes without being told to by the user. What one replaced, or
+    /// `tidy` merged into it, takes its place: behind what replaced it in
+    /// turn, else live again, or behind the live value of its key. `with` says
+    /// which of those go too, as the same thing deletes them. How many went.
+    pub fn forget_alone(&mut self, ids: &[i64], with: impl Fn(&Behind) -> bool) -> Result<usize> {
+        let (mut n, mut nss) = (0, HashSet::new());
+        let done = ids.iter().try_for_each(|&id| {
+            let Some(c) = self.cut_out(id, &with)? else { return Ok(()) };
+            n += c.went;
+            if c.stayed {
+                self.indexes.clear();
+                crate::confirmed::sync_quietly(self);
+            } else {
+                self.unindex(&c.ns, id);
+            }
+            // Facts read from manifests say nothing private: no reason to
+            // lose a large namespace's snapshot at a session start.
+            if !c.fact {
+                nss.insert(c.ns);
+            }
+            anyhow::Ok(())
+        });
+        self.left.set(false);
+        self.unfile();
+        if !nss.is_empty() {
+            self.scrub(nss.iter().map(String::as_str))?;
+        }
+        done?;
+        Ok(n)
+    }
+
+    fn cut_out(&mut self, id: i64, with: &impl Fn(&Behind) -> bool) -> Result<Option<Cut>> {
+        let files = crate::confirmed::any_file(&self.conn)?;
+        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let count = || tx.query_row("SELECT count(*) FROM memories", [], |r| r.get::<_, i64>(0));
+        let before = count()?;
+        let row = "SELECT namespace, superseded_by, key, tags FROM memories WHERE id = ?1";
+        let row: Option<(String, Option<i64>, Option<String>, String)> =
+            tx.query_row(row, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?;
+        let Some((ns, by, key, tags)) = row else { return Ok(None) };
+        let (mut go, mut stay, mut i) = (vec![id], Vec::new(), 0);
+        while i < go.len() {
+            let mut q = tx.prepare_cached(
+                "SELECT id, namespace, key, tags, source, expires_at FROM memories WHERE superseded_by = ?1",
+            )?;
+            let row = |r: &rusqlite::Row| {
+                Ok(Behind {
+                    id: r.get(0)?,
+                    ns: r.get(1)?,
+                    key: r.get(2)?,
+                    tags: split_tags(&r.get::<_, String>(3)?),
+                    source: r.get(4)?,
+                    expires_at: r.get(5)?,
+                })
+            };
+            for b in q.query_map([go[i]], row)?.collect::<rusqlite::Result<Vec<_>>>()? {
+                if go.contains(&b.id) {
+                    continue;
+                }
+                if with(&b) { go.push(b.id) } else { stay.push(b) }
+            }
+            i += 1;
+        }
+        for g in &go {
+            if files {
+                let q = "SELECT text FROM memories WHERE id = ?1";
+                self.gone.borrow_mut().push(tx.prepare_cached(q)?.query_row([g], |r| r.get(0))?);
+            }
+            tx.prepare_cached("DELETE FROM memories WHERE id = ?1")?.execute([g])?;
+            tx.prepare_cached("DELETE FROM memory_code WHERE id = ?1")?.execute([g])?;
+        }
+        stay.sort_by_key(|b| std::cmp::Reverse(b.id));
+        let tidied = by.is_some() && split_tags(&tags).iter().any(|t| t == tidy::TAG);
+        for b in &stay {
+            // Saved again under its key since: that value holds.
+            let now = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+                       AND id != ?3 ORDER BY id DESC LIMIT 1";
+            let by = match by {
+                Some(by) => Some(by),
+                None => tx.query_row(now, params![b.ns, b.key, b.id], |r| r.get(0)).optional()?,
+            };
+            // Live, it is as before a tidy. Else `untidy` still knows it, also
+            // if it was the deleted one that a tidy put there.
+            let mut tags = b.tags.clone();
+            tags.retain(|t| by.is_some() || t != tidy::TAG);
+            if by.is_some() && tidied && !b.tidied() {
+                tags.push(tidy::TAG.into());
+            }
+            let tags = tags.join(",");
+            let q = "UPDATE memories SET superseded_by = ?1, tags = ?2 WHERE id = ?3";
+            tx.prepare_cached(q)?.execute(params![by, tags, b.id])?;
+        }
+        ensure!(
+            count()? + go.len() as i64 == before,
+            "#{id} was not deleted: more would have gone than was to go. Nothing was changed"
+        );
+        tx.commit()?;
+        Ok(Some(Cut {
+            went: go.len(),
+            stayed: !stay.is_empty(),
+            fact: crate::stack::is_fact(key.as_deref()),
+            ns,
+        }))
     }
 
     /// After text was deleted or masked, leave no copy of it on disk: empty
@@ -4631,13 +4735,9 @@ impl Engine {
     /// Delete expired memories for good (`hippo-mem tidy --apply`); returns how many.
     pub fn purge_expired(&mut self, nss: Option<&[&str]>) -> Result<usize> {
         let expired = self.expired(nss)?;
-        for (ns, m) in &expired {
-            self.delete_with_history(ns, &[m.id])?;
-        }
-        let touched: HashSet<&str> = expired.iter().map(|(ns, _)| ns.as_str()).collect();
-        self.left.set(false);
-        self.unfile();
-        self.scrub(touched)?;
+        let ids: Vec<i64> = expired.iter().map(|(_, m)| m.id).collect();
+        let now = self.clock();
+        self.forget_alone(&ids, |b| b.expires_at.is_some_and(|t| t <= now))?;
         Ok(expired.len())
     }
 
@@ -4802,15 +4902,6 @@ impl Engine {
         Ok(n > 0)
     }
 
-    /// Bring back memory `id`, which `by` replaced.
-    pub(crate) fn revive(&mut self, id: i64, by: i64) -> Result<bool> {
-        let q = "UPDATE memories SET superseded_by = NULL WHERE id = ?1 AND superseded_by = ?2";
-        let n = self.conn.execute(q, params![id, by])?;
-        self.indexes.clear();
-        crate::confirmed::sync_quietly(self);
-        Ok(n > 0)
-    }
-
     /// Proposed merges among the live memories of `nss`, and between each
     /// project namespace in it and `global` (see `tidy`). Changes nothing.
     pub fn tidy(&mut self, nss: &[&str], global: &str) -> Result<Vec<TidyGroup>> {
@@ -4937,6 +5028,31 @@ impl Engine {
         let v =
             s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
         Ok(v)
+    }
+}
+
+/// What `Engine::cut_out` did: how many went, and whether others stood behind.
+struct Cut {
+    ns: String,
+    went: usize,
+    stayed: bool,
+    fact: bool,
+}
+
+/// A memory that stands behind one that is deleted (`Engine::forget_alone`).
+pub struct Behind {
+    pub id: i64,
+    pub ns: String,
+    pub key: Option<String>,
+    pub tags: Vec<String>,
+    pub source: Option<String>,
+    pub expires_at: Option<i64>,
+}
+
+impl Behind {
+    /// `tidy` put it there.
+    pub fn tidied(&self) -> bool {
+        self.tags.iter().any(|t| t == tidy::TAG)
     }
 }
 
@@ -7023,6 +7139,24 @@ mod tests {
         assert_eq!(e.expired(Some(&["other"])).unwrap().len(), 0);
         assert_eq!(e.purge_expired(None).unwrap(), 1);
         assert!(e.expired(None).unwrap().is_empty() && e.expiry_of(id).unwrap().is_never());
+    }
+
+    #[test]
+    fn what_a_note_with_an_end_replaced_is_there_again() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let t0 = now();
+        e.params.clock = Some(t0);
+        let old = e.remember("d", "The till listens on port 7000", Some("till"), &[], None).unwrap().id;
+        let week = Expiry::parse("7d", None, t0).unwrap();
+        let a = e.remember("d", "The till listens on port 7001", None, &[], Some(old)).unwrap().id;
+        // Given an end only later: a note with one replaces none without.
+        e.set_expiry(a, &week).unwrap();
+        e.remember_until("d", "The till listens on port 7002", None, &[], Some(a), &week).unwrap();
+        e.params.clock = Some(t0 + 8 * 86_400);
+        assert_eq!(e.purge_expired(None).unwrap(), 1);
+        let m = e.list("d", 9, None).unwrap();
+        assert_eq!((m.len(), m[0].id, m[0].key.as_deref()), (1, old, Some("till")));
+        assert_eq!(e.all_rows().unwrap().len(), 1, "the other one had an end too");
     }
 
     #[test]

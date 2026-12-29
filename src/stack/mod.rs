@@ -527,6 +527,20 @@ fn save_fact(engine: &Engine, ns: &str, f: &Fact, kept_out: Option<i64>) -> Resu
     Ok(())
 }
 
+/// Delete the fact under `key` and its older values. A memory that `tidy`
+/// merged into it is no fact of the manifests, and is there again.
+fn drop_fact(engine: &mut Engine, ns: &str, key: &str) -> Result<usize> {
+    let ids: Vec<i64> = {
+        let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND source = ?3 ORDER BY id DESC";
+        let mut q = engine.conn().prepare_cached(q)?;
+        q.query_map(params![ns, key, SOURCE], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+    };
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    engine.forget_alone(&ids, |b| b.key.as_deref() == Some(key) && b.source.as_deref() == Some(SOURCE))
+}
+
 /// Bring the facts of `ns` in line with the manifests of the repository at
 /// `root`. Cheap when nothing changed (a directory listing per folder
 /// scanned and a `stat` per manifest); `force` reads them anyway.
@@ -556,7 +570,7 @@ pub fn refresh(engine: &mut Engine, ns: &str, root: &Path, force: bool) -> Resul
                         continue;
                     }
                     if let Some((id, _)) = new.iter().find(|(_, t)| kept_out_by(&f, t)) {
-                        report.removed += engine.forget_key(ns, &f.key)?.min(1);
+                        report.removed += drop_fact(engine, ns, &f.key)?.min(1);
                         save_fact(engine, ns, &f, Some(*id))?;
                     }
                 }
@@ -590,7 +604,7 @@ fn apply(
         };
         if kept.is_some() {
             if live_text(engine, ns, &f.key)?.is_some() {
-                engine.forget_key(ns, &f.key)?;
+                drop_fact(engine, ns, &f.key)?;
                 report.removed += 1;
             }
         } else {
@@ -608,7 +622,7 @@ fn apply(
             if live_text(engine, ns, &old.key)?.is_some() {
                 report.removed += 1;
             }
-            engine.forget_key(ns, &old.key)?;
+            drop_fact(engine, ns, &old.key)?;
             engine.conn().execute(
                 "DELETE FROM manifest_facts WHERE namespace = ?1 AND key = ?2",
                 params![ns, old.key],
@@ -633,7 +647,7 @@ pub fn clear(engine: &mut Engine, ns: &str) -> Result<usize> {
     let keys: Vec<String> = stored(engine, ns)?.into_iter().map(|(f, _)| f.key).collect();
     let mut n = 0;
     for k in keys {
-        n += engine.forget_key(ns, &k)?.min(1);
+        n += drop_fact(engine, ns, &k)?.min(1);
     }
     engine.conn().execute("DELETE FROM manifest_facts WHERE namespace = ?1", [ns])?;
     engine.conn().execute("DELETE FROM manifest_scan WHERE namespace = ?1", [ns])?;

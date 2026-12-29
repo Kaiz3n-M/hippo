@@ -101,27 +101,25 @@ pub fn is_plan(t: &str) -> bool {
 }
 
 /// Whether `t` says that somebody asked for something, and not that it is so.
-/// "The bank has asked for the summary only once a quarter" is how it is now:
-/// most requests that anybody writes down are such rules.
+/// "Priya requested that the release be on Thursdays" leaves open whether it
+/// is, so nothing goes for it. Only a word that makes a rule of the request
+/// says that it holds: "The bank has asked for the summary only once a quarter".
 fn only_asked(t: &str) -> bool {
     static ASKED: OnceLock<Regex> = OnceLock::new();
     static OPEN: OnceLock<Regex> = OnceLock::new();
-    static THING: OnceLock<Regex> = OnceLock::new();
-    static HOW: OnceLock<Regex> = OnceLock::new();
-    if !re(&ASKED, r"(?i)\b(?:requested|asked for)\b").is_match(t) {
+    static RULE: OnceLock<Regex> = OnceLock::new();
+    let Some(asked) = re(&ASKED, r"(?i)\b(?:requested|asked for)\b").find(t) else {
         return false;
-    }
-    // Said to be open, or refused.
-    let open = r"(?ix)\b(?: undecided | pending | awaiting | waiting\ for | still\ open | to\ be\ (?:decided|agreed|approved)
+    };
+    // Said to be open, or refused, whatever else is said.
+    let open = r"(?ix)\b(?: undecided | pending | awaiting | waiting\ for | still\ open | to\ be\ (?:decided|agreed|approved|confirmed)
         | no\ (?:decision|answer|reply)(?:\ yet)? | planned | told\ no | (?:nothing|never|nor|neither)\ (?:\w+\ )?(?:decided|agreed|approved|promised)
+        | (?:has|have|needs?|must)\ (?:still\ )?(?:to\ )?(?:agree|decide|approve|confirm|sign) | (?:will|to)\ (?:ask|check|discuss)
+        | thinks?\ about | (?:would|will|do|does|did)\ not\ (?:agree|want|do) | rather\ not | not\ sure
         | refused | declined | denied | rejected | turned\ down | said\ no | put\ off | deferred | on\ hold | backlog | wish\ list )\b";
-    // One more thing, or a change; not a thing there is, in a certain way.
-    let thing = r"(?ix)\b(?: (?:asked\ for|requested)\ (?:an?|another|more|extra|additional|new|further|permission|approval)
-        | (?:was|were|been|is|are)\ (?:asked\ for|requested)
-        | (?:asked\ for|requested)\ .{1,80}\ to\ (?:be\ )?(?:move|switch|change|replace|migrate)d? )\b";
-    let how = r"(?ix)(?:^|\s)(?: only | always | every | each | per | once | twice | daily | weekly | monthly | quarterly | yearly
+    let rule = r"(?ix)(?:^|\s)(?: only | always | never | every | each | once | twice | daily | weekly | monthly | quarterly | yearly
         | instead\ of | rather\ than | from\ now\ on | no\ longer | no\ more )\b";
-    re(&OPEN, open).is_match(t) || re(&THING, thing).is_match(t) && !re(&HOW, how).is_match(t)
+    re(&OPEN, open).is_match(t) || !re(&RULE, rule).is_match(&t[asked.end()..])
 }
 
 /// Whether `t` says itself that something changed.
@@ -238,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn what_was_asked_for_is_a_plan_only_while_it_is_open() {
+    fn what_was_asked_for_is_a_plan_unless_it_is_a_rule() {
         for t in [
             "Malik asked for a bigger machine.",
             "Hatton Library asked for a read-only mode.",
@@ -248,15 +246,22 @@ mod tests {
             "Emil has asked for the standup to move to Tuesday.",
             "A second terminal was requested.",
             "The bank asked for weekly reports, and Joris declined.",
+            // Whether it is so now, they do not say.
+            "Hana asked for all invoices as PDF.",
+            "Oriel requested that calls be in the morning.",
+            "Priya requested that the release be on Thursdays.",
+            "The client asked for a price of 15 euros.",
+            "Kestrel asked for the API limit of 500 requests per minute.",
+            "Kestrel asked for the deploys every Monday, which we would rather not do.",
+            "Staff asked for the office to open at 9 from now on, the owner has to agree.",
         ] {
             assert!(is_plan(t), "{t}");
         }
         for t in [
             "The bank has asked for the statement only twice a year.",
-            "Hana asked for all invoices as PDF.",
-            "Oriel requested that calls be in the morning.",
             "Kestrel Road asked for a monthly report instead of a weekly one.",
-            "Priya asked for no releases in the second week.",
+            "Hana asked for the invoices as PDF from now on.",
+            "Oriel requested a call every Monday.",
         ] {
             assert!(!is_plan(t), "{t}");
         }
