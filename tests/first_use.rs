@@ -315,3 +315,24 @@ fn forget_takes_a_key() {
     assert!(!export.contains("deploy") && export.contains("logo"), "{export}");
     assert!(h.ok(&["forget", "999"]).contains("not found"));
 }
+
+#[test]
+fn demo_runs_on_a_store_of_its_own() {
+    let h = Home::new("demo");
+    h.ok(&["remember", "My own secret recipe"]);
+    let before = h.ok(&["export"]);
+    let out = h.ok(&["demo"]);
+    assert!(out.contains("pnpm") && out.contains("replaces #") && out.contains("silent"), "{out}");
+    let after = &out[out.find("Which day do we deploy?").unwrap()..];
+    assert!(after.contains("Thursdays") && !after.contains("Tuesdays"), "{out}");
+    assert!(out.contains("hippo setup") || out.contains(" setup "), "{out}");
+    assert!(!out.contains("secret recipe"), "{out}");
+    assert_eq!(h.ok(&["export"]), before);
+}
+
+#[test]
+fn demo_makes_no_folder_of_its_own() {
+    let h = Home::new("demofresh");
+    h.ok(&["demo"]);
+    assert!(!h.root.join("hippo-home").exists() && !h.at(".hippo").exists());
+}

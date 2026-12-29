@@ -12,6 +12,7 @@ mod contention;
 mod correct;
 mod cues;
 mod day;
+mod demo;
 mod dialog;
 mod embed;
 mod engine;
@@ -192,6 +193,8 @@ enum OnOff {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// See what hippo does, on a throwaway store: nothing of yours is read.
+    Demo,
     /// Run the MCP server: on stdio, or over HTTP with --http.
     Serve {
         /// Serve MCP over streamable HTTP at this address (e.g. 127.0.0.1:7878)
@@ -714,6 +717,18 @@ fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
         }
     }
     Ok(ids)
+}
+
+/// `hippo demo`, with the models that are on disk: it downloads nothing.
+fn demo(cli: &Cli) -> Result<()> {
+    let cache = home().join("models");
+    let there = |id: &str| embed::is_available(id, &cache);
+    let embedder = there(&cli.model).then(|| load_embedder(cli)).flatten();
+    let reranker = (embedder.is_some() && there(&cli.reranker)).then(|| load_reranker(cli)).flatten();
+    let meaning = embedder.is_some();
+    let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker);
+    search_as_set(&mut engine, cli);
+    demo::run(engine, meaning)
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1444,6 +1459,11 @@ async fn run() -> Result<()> {
             }
             _ => {}
         }
+    }
+    // Before anything looks at the real store.
+    if matches!(cli.cmd, Cmd::Demo) {
+        exit_quietly_on_closed_pipe();
+        return demo(&cli);
     }
     private::close(&home());
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
@@ -2293,6 +2313,7 @@ async fn run() -> Result<()> {
         | Cmd::Hook { .. }
         | Cmd::Setup { .. }
         | Cmd::Uninstall { .. }
+        | Cmd::Demo
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
         | Cmd::PlaybookEval { .. }

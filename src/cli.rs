@@ -5,6 +5,7 @@ pub const OVERVIEW: &str = r#"hippo: long-term memory for your coding agent, on 
 
 Start
   hippo setup                 set up the agents found on this computer
+  hippo demo                  see what it does, on a throwaway store
   hippo doctor                check that it works
 
 Memories
