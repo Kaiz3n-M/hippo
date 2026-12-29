@@ -3115,9 +3115,11 @@ impl Engine {
         let texts: Vec<String> = near
             .iter()
             .map(|(m, _)| {
-                let part = || crate::part::shorten(self, nss, whole, m, &Default::default(), HEARD_PART);
-                if m.text.len() <= HEARD_PART { None } else { part() }
-                    .map_or_else(|| m.text.clone(), |p| p.text)
+                if m.text.len() <= HEARD_PART {
+                    return m.text.clone();
+                }
+                let gist = crate::part::gist(self, nss, whole, &m.text, HEARD_PART);
+                if gist.is_empty() { m.text.chars().take(HEARD_PART).collect() } else { gist }
             })
             .collect();
         let pieces = pieces(whole);

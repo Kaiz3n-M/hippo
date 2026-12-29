@@ -186,6 +186,25 @@ fn best(e: &Engine, nss: &[&str], query: &str, text: &str, room: usize) -> Optio
     out
 }
 
+/// The sentences of `text` that bear on `query` most, as many as fit into `room`:
+/// for the reranker to read. Never to be shown: they may say what the whole does not.
+pub fn gist(e: &Engine, nss: &[&str], query: &str, text: &str, room: usize) -> String {
+    let at = sentences(text);
+    let own: Vec<String> = at.iter().map(|&(a, b)| text[a..b].to_string()).collect();
+    let score = scores(e, nss, query, &own, &e.vectors(&own));
+    let mut order: Vec<usize> = (0..at.len()).collect();
+    order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+    let (mut keep, mut left) = (vec![false; at.len()], room);
+    for i in order {
+        if own[i].len() < left {
+            keep[i] = true;
+            left -= own[i].len() + 1;
+        }
+    }
+    let kept = own.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| s.as_str());
+    kept.collect::<Vec<_>>().join(" ")
+}
+
 /// After so many sentences that do not fit no other is tried.
 const MISSES: usize = 8;
 
