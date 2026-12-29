@@ -222,6 +222,20 @@ fn find<'a>(root: &'a Node, path: &[&str]) -> Option<&'a Node> {
     path.iter().try_fold(root, |n, k| member(n, k).map(|m| &m.value))
 }
 
+/// `text` with `item` first in the list at `path`, which is made if need be.
+pub fn prepend(text: &str, path: &[&str], item: &Value) -> Result<String> {
+    if skip(text, 0) < text.len() {
+        let (root, _) = parse_nodes(text)?;
+        if let Some(node) = find(&root, path) {
+            if !node.list {
+                bail!("`{}` is not a list", path.join("."));
+            }
+            return Ok(put_first(text, node, None, item));
+        }
+    }
+    set(text, path, &Value::Array(vec![item.clone()]))
+}
+
 /// `text` with the member at `path` holding `value`. Objects on the way are
 /// made; one that is something else than an object is left alone (an error).
 pub fn set(text: &str, path: &[&str], value: &Value) -> Result<String> {
@@ -347,6 +361,22 @@ mod tests {
             assert_eq!(set(&added, &["mcpServers", "hippo"], &ours()).unwrap(), added, "twice");
             assert_eq!(remove(&added, &["mcpServers", "hippo"]).unwrap(), mine, "{added}");
         }
+    }
+
+    #[test]
+    fn items_of_a_list_go_in_first_and_come_out_again() {
+        let item = json!({"hooks": [{"command": "x"}]});
+        for mine in [
+            "{\n  // mine\n  \"hooks\": {\n    \"Stop\": [\n      {\"a\": 1} // keep\n    ]\n  }\n}\n",
+            "{\"hooks\": {\"Stop\": []}}",
+            "{\n  \"hooks\": {}\n}\n",
+            "{\n  \"a\": 1\n}\n",
+        ] {
+            let added = prepend(mine, &["hooks", "Stop"], &item).unwrap();
+            assert_eq!(parse(&added).unwrap()["hooks"]["Stop"][0], item, "{added}");
+            assert_eq!(remove(&added, &["hooks", "Stop", "0"]).unwrap(), mine, "{added}");
+        }
+        assert!(prepend("{\"s\": {}}", &["s"], &item).is_err());
     }
 
     #[test]

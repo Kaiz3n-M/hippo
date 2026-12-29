@@ -9,7 +9,7 @@ hooks alone.
 
 ```sh
 hippo setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop,
-                            # or opencode
+                            # opencode, windsurf (or devin), antigravity, kiro, amp, qwen
 hippo setup codex --dry-run # show what would change
 hippo setup codex --no-hooks  # MCP tools only
 hippo setup codex --remove  # undo; a config file left empty is deleted (backup kept)
@@ -34,19 +34,35 @@ hippo. If you have another tool whose command is also `hippo`, see
 | `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (no hooks); a block in Zed's personal rules file `AGENTS.md`, next to `settings.json`, asking the agent to recall | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
 | `opencode` | `mcp` (or `mcp.servers`) in `~/.config/opencode/opencode.json` or `.jsonc` | none; a block in `~/.config/opencode/AGENTS.md` asking the agent to recall | restart OpenCode |
+| `windsurf` | `~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin`), and `~/.codeium/windsurf/mcp_config.json` if that folder is there | none; a block in `AGENTS.md` next to the first | restart Windsurf / Devin |
+| `antigravity` | `~/.gemini/config/mcp_config.json` | none; a block in `~/.gemini/config/AGENTS.md` | restart Antigravity |
+| `kiro` | `~/.kiro/settings/mcp.json` | CLI V3 only: recall on every prompt, capture, session brief (`~/.kiro/hooks/hippo-mcp.json`); a steering file asking the agent to recall (`~/.kiro/steering/hippo.md`) | restart Kiro |
+| `amp` | `amp.mcpServers` in `~/.config/amp/settings.json` or `.jsonc` | none; a block in `~/.config/amp/AGENTS.md` | restart Amp |
+| `qwen` | `mcpServers` in `~/.qwen/settings.json` | recall on every prompt, capture, session brief (`hooks` in the same file) | restart Qwen Code |
 
-**OpenCode was set up from its documentation and source and tested on the
-files, not inside OpenCode** (checked 2026-12-28). Only the text of hippo's own
-entry changes in its config, comments and all, and `--remove` gives the file back
-as it was. Its global config is `~/.config/opencode` on every system
-(`XDG_CONFIG_HOME` and `OPENCODE_CONFIG_DIR` are honoured; `OPENCODE_CONFIG`, a
-file of your own choosing, is not). A project's `opencode.json` can override the
-global `hippo` entry: setup and `hippo doctor`, run in that project, say so.
-OpenCode reads `~/.claude/CLAUDE.md` only while it has no `AGENTS.md` of its
-own, so where you have the first and not the second, setup writes no
-`AGENTS.md`. hippo installs no OpenCode plugin: the 1.x and 2.x plugin APIs do
-not run each other's plugins, and one that could not be run here would be likely
-to break.
+**The last six were set up from each vendor's documentation and tested on the
+files, not inside the agent itself** (none of them was run; checked
+2026-12-28). If one does not pick hippo up, please report it.
+
+In the files of these six (JSON, where comments are allowed) only the text of
+hippo's own entry changes, so every other line, comment and the order stay, and
+`--remove` gives the file back as it was.
+
+- **OpenCode.** Its global config is `~/.config/opencode` on every system
+  (`XDG_CONFIG_HOME` and `OPENCODE_CONFIG_DIR` are honoured;
+  `OPENCODE_CONFIG`, a file of your own choosing, is not). A project's
+  `opencode.json` can override the global `hippo` entry: setup and `hippo
+  doctor`, run in that project, say so. OpenCode reads `~/.claude/CLAUDE.md`
+  only while it has no `AGENTS.md` of its own, so where you have the first and
+  not the second, setup writes no `AGENTS.md`. hippo installs no OpenCode
+  plugin: the 1.x and 2.x plugin APIs do not run each other's plugins, and one
+  that could not be run here would be likely to break.
+- **Windsurf / Devin.** Devin Local also reads Claude Code's hooks
+  (`~/.claude/settings.json`); whether it uses what hippo's print there is not
+  tested.
+- **Kiro.** Global hooks are documented for the CLI (V3) only; the IDE has the
+  MCP tools and the steering file.
+- **Roo Code** is not supported: its extension has been shut down.
 
 Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo
 keeps what you state on each prompt and briefs at session start, and recall
@@ -71,8 +87,8 @@ yourself (it says so). Cline added the context hooks return
 (`contextModification`) to the model only from mid-2026 (cline/cline#14160);
 older versions run the hooks, keep what you state, and drop the recall.
 
-`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed, OpenCode),
-`CLINE_DIR` and `CLINE_DATA_DIR` are honoured. On
+`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed, OpenCode, Devin),
+`CLINE_DIR`, `CLINE_DATA_DIR`, `KIRO_HOME` and `QWEN_HOME` are honoured. On
 Windows, `~` is `%USERPROFILE%`, and the VS Code, Zed and Claude Desktop
 files are under `%APPDATA%` (`Code\User\mcp.json`, `Zed\settings.json`,
 `Claude\claude_desktop_config.json`).

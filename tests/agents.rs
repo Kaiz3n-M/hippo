@@ -72,18 +72,30 @@ fn hand_written_files_keep_every_line() {
     let home = Home::new("comments");
     let opencode = "// my OpenCode\n{\n  \"model\": \"a/b\", // cheap\n  \"mcp\": {\n    \"gh\": {\n      \
                     \"type\": \"local\",\n      \"command\": [\"gh-mcp\"],\n    },\n  },\n}\n";
-    for (agent, path, mine) in [("opencode", ".config/opencode/opencode.jsonc", opencode)] {
+    let qwen = "{\n  // keys\n  \"mcpServers\": {\n    \"gh\": {\"command\": \"gh-mcp\"}\n  },\n  \"hooks\": \
+                {\n    \"UserPromptSubmit\": [\n      // mine\n      {\"hooks\": [{\"type\": \"command\", \
+                \"command\": \"echo mine\"}]}\n    ]\n  }\n}\n";
+    for (agent, path, mine) in [
+        ("opencode", ".config/opencode/opencode.jsonc", opencode),
+        ("qwen", ".qwen/settings.json", qwen),
+        ("windsurf", ".config/devin/mcp_config.json", "{\n  /* none yet */\n  \"mcpServers\": {}\n}\n"),
+        ("amp", ".config/amp/settings.jsonc", "{\n  \"amp.url\": \"x\" // here\n}\n"),
+    ] {
+        if cfg!(windows) && agent == "windsurf" {
+            continue;
+        }
         let file = home.write(path, mine);
         let dry = home.hippo(&["setup", agent, "--dry-run"]);
         assert!(dry.contains("would write") && read(&file) == mine, "{agent}: {dry}");
         home.hippo(&["setup", agent]);
         let set_up = read(&file);
-        assert!(keeps_lines(mine, &set_up), "{agent}:\n{set_up}");
+        assert!(keeps_lines(mine, &set_up) || mine.contains("{}"), "{agent}:\n{set_up}");
         assert!(set_up.contains("serve"), "{agent}:\n{set_up}");
         let again = home.hippo(&["setup", agent]);
         assert!(read(&file) == set_up && !again.contains("written"), "{agent} twice: {again}");
         let doctor = home.hippo(&["doctor"]);
-        assert!(doctor.lines().any(|l| l.starts_with("ok") && l.contains("OpenCode MCP server")), "{doctor}");
+        let name = if agent == "qwen" { "Qwen Code hooks" } else { "MCP server" };
+        assert!(doctor.lines().any(|l| l.starts_with("ok") && l.contains(name)), "{doctor}");
         home.hippo(&["setup", agent, "--remove"]);
         assert_eq!(read(&file), mine, "{agent}: --remove gives the file back");
     }

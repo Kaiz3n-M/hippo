@@ -605,6 +605,12 @@ enum Agent {
     Cline,
     #[value(name = "opencode")]
     OpenCode,
+    #[value(alias = "devin")]
+    Windsurf,
+    Antigravity,
+    Kiro,
+    Amp,
+    Qwen,
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1326,6 +1332,11 @@ async fn run() -> Result<()> {
             Agent::Factory => other(setup::Agent::Factory),
             Agent::Cline => other(setup::Agent::Cline),
             Agent::OpenCode => other(setup::Agent::OpenCode),
+            Agent::Windsurf => other(setup::Agent::Windsurf),
+            Agent::Antigravity => other(setup::Agent::Antigravity),
+            Agent::Kiro => other(setup::Agent::Kiro),
+            Agent::Amp => other(setup::Agent::Amp),
+            Agent::Qwen => other(setup::Agent::QwenCode),
         };
         if done.is_ok() && !dry_run && remove && matches!(agent, Agent::ClaudeCode) {
             for p in confirmed::remove_with(&db_path(&cli))? {

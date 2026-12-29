@@ -702,9 +702,14 @@ pub enum Agent {
     Factory,
     Cline,
     OpenCode,
+    Windsurf,
+    Antigravity,
+    Kiro,
+    Amp,
+    QwenCode,
 }
 
-pub const AGENTS: [Agent; 10] = [
+pub const AGENTS: [Agent; 15] = [
     Agent::ClaudeDesktop,
     Agent::Cursor,
     Agent::Gemini,
@@ -715,6 +720,11 @@ pub const AGENTS: [Agent; 10] = [
     Agent::Factory,
     Agent::Cline,
     Agent::OpenCode,
+    Agent::Windsurf,
+    Agent::Antigravity,
+    Agent::Kiro,
+    Agent::Amp,
+    Agent::QwenCode,
 ];
 
 fn env_dir(var: &str, default: impl FnOnce() -> PathBuf) -> PathBuf {
@@ -908,6 +918,11 @@ impl Agent {
             Self::Factory => "Factory Droid",
             Self::Cline => "Cline",
             Self::OpenCode => "OpenCode",
+            Self::Windsurf => "Windsurf (Devin)",
+            Self::Antigravity => "Antigravity",
+            Self::Kiro => "Kiro",
+            Self::Amp => "Amp",
+            Self::QwenCode => "Qwen Code",
         }
     }
 
@@ -924,6 +939,11 @@ impl Agent {
             Self::Factory => "factory",
             Self::Cline => "cline",
             Self::OpenCode => "opencode",
+            Self::Windsurf => "windsurf",
+            Self::Antigravity => "antigravity",
+            Self::Kiro => "kiro",
+            Self::Amp => "amp",
+            Self::QwenCode => "qwen",
         }
     }
 
@@ -951,8 +971,73 @@ impl Agent {
         };
         // The name our server has, or gets, in this config: the rules use it.
         let name_in = |path: &Path, key: &str| json_server_name(&read_config(path), key);
+        // For the files people write by hand: only hippo's entry changes.
+        let kept = |path: PathBuf, keys: Keys| {
+            let entry = server_entry(&exe, json!({}));
+            let edit = move |t: &str, add: bool| keeping_server(t, keys, add.then_some(&entry));
+            Part { label: "MCP server", path, edit: Edit::InPlace(Box::new(edit)) }
+        };
+        let block = |path: PathBuf, config: &Path, key: &str| Part {
+            label: "rules",
+            path,
+            edit: Edit::Block(rules(&name_in(config, key))),
+        };
         match self {
             Self::OpenCode => opencode_parts(&exe),
+            Self::Windsurf => {
+                let dir = devin_dir();
+                let config = dir.join("mcp_config.json");
+                let rules = block(dir.join("AGENTS.md"), &config, "mcpServers");
+                let mut v = vec![kept(config, &["mcpServers"]), rules];
+                // What the editor itself reads, apart from Devin Local.
+                let editor = user_home().join(".codeium").join("windsurf");
+                if editor.is_dir() {
+                    v.push(kept(editor.join("mcp_config.json"), &["mcpServers"]));
+                }
+                v
+            }
+            Self::Antigravity => {
+                let dir = user_home().join(".gemini").join("config");
+                let config = dir.join("mcp_config.json");
+                let rules = block(dir.join("AGENTS.md"), &config, "mcpServers");
+                vec![kept(config, &["mcpServers"]), rules]
+            }
+            Self::Amp => {
+                let dir = user_home().join(".config").join("amp");
+                let jsonc = dir.join("settings.jsonc");
+                let config = if jsonc.exists() { jsonc } else { dir.join("settings.json") };
+                let rules = block(dir.join("AGENTS.md"), &config, "amp.mcpServers");
+                vec![kept(config, &["amp.mcpServers"]), rules]
+            }
+            Self::Kiro => {
+                let dir = env_dir("KIRO_HOME", || user_home().join(".kiro"));
+                let config = dir.join("settings").join("mcp.json");
+                let name = name_in(&config, "mcpServers");
+                let steering = format!("<!-- Written by `hippo setup kiro`. -->\n\n{}\n", rules(&name));
+                vec![
+                    kept(config, &["mcpServers"]),
+                    Part {
+                        label: "hooks",
+                        path: dir.join("hooks").join(format!("{OUR_OTHER_NAME}.json")),
+                        edit: Edit::Text(kiro_hooks(&exe)),
+                    },
+                    Part {
+                        label: "rules",
+                        path: dir.join("steering").join("hippo.md"),
+                        edit: Edit::Text(steering),
+                    },
+                ]
+            }
+            Self::QwenCode => {
+                let dir = env_dir("QWEN_HOME", || user_home().join(".qwen"));
+                let path = dir.join("settings.json");
+                let specs = factory_specs(&exe);
+                let edit = move |t: &str, add: bool| keeping_hooks(t, &specs, add);
+                vec![
+                    kept(path.clone(), &["mcpServers"]),
+                    Part { label: "hooks", path, edit: Edit::InPlace(Box::new(edit)) },
+                ]
+            }
             Self::ClaudeDesktop => {
                 vec![mcp(
                     app_config_dir().join("Claude").join("claude_desktop_config.json"),
@@ -1078,6 +1163,15 @@ impl Agent {
                     "Restart Cline. The CLI reads the MCP server from this file; in the VS Code extension, add it under MCP Servers > Configure (the hooks work in both)."
                 }
             }
+            Self::Windsurf => {
+                "Restart Windsurf / Devin. hippo works there through its MCP tools; this setup adds no hooks."
+            }
+            Self::Antigravity => "Restart Antigravity. hippo works there through its MCP tools.",
+            Self::Amp => "Restart Amp. hippo works there through its MCP tools.",
+            Self::Kiro => {
+                "Restart Kiro. Its CLI (V3) also runs hippo's hooks, so it recalls on every prompt; the IDE uses the MCP tools."
+            }
+            Self::QwenCode => "Restart Qwen Code; hippo now recalls on every prompt.",
             Self::OpenCode => {
                 "Restart OpenCode. It runs no hooks of hippo's: recall and saving go through the MCP tools."
             }
@@ -1125,6 +1219,70 @@ pub fn keeping_server(text: &str, keys: &[&str], entry: Option<&Value>) -> Resul
         _ => out = jsonc::set(&out, &path, entry)?,
     }
     Ok(out)
+}
+
+/// `text` of a Claude-style settings file (`{"hooks": {event: [{"hooks":
+/// [handler]}]}}`) with hippo's hooks taken out, then (if `add`) the given ones
+/// put in. Only our own text changes, comments included.
+fn keeping_hooks(text: &str, specs: &[HookSpec], add: bool) -> Result<String> {
+    let mut out = text.to_string();
+    // One at a time: each removal moves what comes after it.
+    while let Some(path) = our_hook_in(&jsonc::parse(&out).context("not valid JSON; not touching it")?) {
+        out = jsonc::remove(&out, &path.iter().map(String::as_str).collect::<Vec<_>>())?;
+    }
+    if !add {
+        let emptied = out != text && out.trim() == "{}";
+        return Ok(if emptied { String::new() } else { out });
+    }
+    for s in specs {
+        let mut group = serde_json::Map::new();
+        if let Some(m) = s.matcher {
+            group.insert("matcher".into(), json!(m));
+        }
+        group.insert("hooks".into(), json!([s.handler]));
+        out = jsonc::prepend(&out, &["hooks", s.event], &Value::Object(group))?;
+    }
+    Ok(out)
+}
+
+/// The path to the first hook of ours: to its group if nothing else is in that.
+fn our_hook_in(config: &Value) -> Option<Vec<String>> {
+    for (event, groups) in config["hooks"].as_object()? {
+        for (g, group) in groups.as_array().into_iter().flatten().enumerate() {
+            let Some(handlers) = group["hooks"].as_array() else { continue };
+            let Some(h) = handlers.iter().position(is_ours) else { continue };
+            let mut path = vec!["hooks".to_string(), event.clone(), g.to_string()];
+            if handlers.len() > 1 {
+                path.extend(["hooks".to_string(), h.to_string()]);
+            }
+            return Some(path);
+        }
+    }
+    None
+}
+
+/// Kiro's own hook file, `~/.kiro/hooks/*.json`, read by its CLI (V3).
+fn kiro_hooks(exe: &Path) -> String {
+    let hook = |trigger: &str, arg: &str| {
+        json!({
+            "name": format!("hippo-{arg}"),
+            "description": "Written by `hippo setup kiro`; removed by `hippo setup kiro --remove`.",
+            "trigger": trigger,
+            "action": {"type": "command", "command": hook_command(exe, arg, None)},
+            "timeout": 15
+        })
+    };
+    let hooks = [hook("SessionStart", "session-start"), hook("UserPromptSubmit", "prompt")];
+    format!("{:#}\n", json!({"version": "v1", "hooks": hooks}))
+}
+
+/// Where Devin keeps the user's config.
+fn devin_dir() -> PathBuf {
+    if cfg!(windows) {
+        app_config_dir().join("devin")
+    } else {
+        env_dir("XDG_CONFIG_HOME", || user_home().join(".config")).join("devin")
+    }
 }
 
 /// OpenCode's global config folder, on every OS.
@@ -1235,7 +1393,7 @@ fn read_config(path: &Path) -> Value {
 }
 
 /// Every MCP server key an agent here uses.
-const SERVER_KEYS: [&str; 3] = ["mcpServers", "servers", "context_servers"];
+const SERVER_KEYS: [&str; 4] = ["mcpServers", "servers", "context_servers", "amp.mcpServers"];
 
 /// What another tool of the same name has in the file at `path`, for setup
 /// and doctor to say: (a server called `hippo` that is not ours, its hooks).
