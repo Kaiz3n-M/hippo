@@ -22,7 +22,7 @@ use std::time::Duration;
 const INDEX: &str = "sessions-index.db";
 const IGNORED: &str = "sessions-ignore.json";
 /// A new release reads everything again: what is masked may have changed.
-const VERSION: &str = concat!("1 ", env!("CARGO_PKG_VERSION"));
+const VERSION: &str = concat!("2 ", env!("CARGO_PKG_VERSION"));
 /// A longer line of a transcript is passed over (a pasted image, a dump).
 const MAX_LINE: u64 = 16 << 20;
 /// Characters kept of one exchange: the user's, the assistant's, the tools'.
@@ -594,11 +594,18 @@ fn sync(run: &Run, index: &Connection) -> Result<Vec<i64>> {
         }
     }
     let mut out = Vec::new();
-    let mut st = index.prepare("SELECT id, cwd FROM files WHERE title != ''")?;
-    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+    // A session can be in two of Claude Code's folders, copied with the
+    // settings: the copy that goes furthest stands for it.
+    let mut st = index.prepare(
+        "SELECT id, cwd, sid FROM files WHERE title != ''
+         ORDER BY (SELECT count(*) FROM ex WHERE file = files.id) DESC, ended DESC, id",
+    )?;
+    let rows =
+        st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
+    let mut seen = HashSet::new();
     for r in rows {
-        let (id, cwd) = r?;
-        if run.all || belongs(&homed(&cwd), &here) {
+        let (id, cwd, sid) = r?;
+        if (run.all || belongs(&homed(&cwd), &here)) && seen.insert(sid) {
             out.push(id);
         }
     }
@@ -972,7 +979,26 @@ pub fn asks_past(prompt: &str) -> bool {
         || ["what", "which", "why", "how", "when", "did", "find", "remind", "show", "search", "look"]
             .iter()
             .any(|w| p.starts_with(&format!(" {w} ")));
-    has(&["last session", "previous session", "past session", "earlier session", "past sessions"])
+    // In these the question itself is about what was said, so they count only
+    // in a sentence that is one: "do you remember what we said?".
+    let said = |q: &str| {
+        let q = format!(" {} ", words_of(q).map(|w| w.1).collect::<Vec<_>>().join(" "));
+        let has = |all: &[&str]| all.iter().any(|x| q.contains(&format!(" {x} ")));
+        let ours = ["we", "our", "i told", "i said", "i asked", "i mentioned", "you said", "you told"];
+        has(&["do you remember", "do you recall", "can you recall", "you remember"]) && has(&ours)
+            || has(&["didn t we", "did we not", "didn t i tell", "didn t i say", "didn t you say"])
+            || has(&["haven t we already", "haven t we tried", "haven t we discussed", "haven t we decided"])
+            || has(&["we said", "we decided", "we discussed", "we agreed", "we talked about", "we ruled out"])
+            || has(&[
+                "we already ruled out",
+                "we already tried",
+                "we already discussed",
+                "we already decided",
+            ])
+    };
+    let mut sentences = prompt.split_inclusive(['.', '!', '?', '\n']);
+    sentences.any(|s| s.trim_end().ends_with('?') && said(s))
+        || has(&["last session", "previous session", "past session", "earlier session", "past sessions"])
         || has(&["did we", "have we", "did i ask", "did you say", "did we say", "we tried", "we decide"])
             && asked
         || has(&[

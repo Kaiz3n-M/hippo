@@ -85,6 +85,13 @@ fn the_hint_is_for_questions_about_earlier_sessions() {
         "look at the last session and tell me where the config was",
         "did we already try a retry here?",
         "what was the error we saw last week?",
+        "Do you remember what we said about Redis before?",
+        "Didn't we already rule out Redis?",
+        "Didn\u{2019}t we decide on pnpm? Use that then.",
+        "do you recall our discussion about the cache?",
+        "Do you remember that I told you about the port?",
+        "Haven't we tried this already?",
+        "What was it we agreed on for the API?",
     ] {
         assert!(asks_past(yes), "{yes}");
     }
@@ -95,6 +102,13 @@ fn the_hint_is_for_questions_about_earlier_sessions() {
         "rename last_time to seen_at",
         "we decided to use pnpm, update the readme",
         "/compact what did we do yesterday?",
+        "Remember that we use Redis",
+        "we already use Redis",
+        "We already use Redis, right?",
+        "Do you remember how to exit vim?",
+        "Remember that we decided on pnpm. Can you update the readme?",
+        "Haven't we got a linter configured?",
+        "Do as we discussed.",
     ] {
         assert!(!asks_past(no), "{no}");
     }

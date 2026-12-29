@@ -250,6 +250,86 @@ fn what_is_marked_private_is_not_indexed_nor_what_is_answered_to_it() {
     }
 }
 
+/// A message typed while the assistant works is an attachment in the file, and
+/// may stand in a line of the queue: whatever its shape, the reply is held back.
+#[test]
+fn a_private_part_in_a_queued_message_holds_back_the_reply() {
+    let s = Scratch::new("queued");
+    let c = s.cwd("shop");
+    let text = "<private>zorblax is leaving</private> also the docs";
+    let line = |rest: Value| {
+        let mut v = json!({"cwd": c, "timestamp": T1, "sessionId": "x"});
+        v.as_object_mut().unwrap().extend(rest.as_object().unwrap().clone());
+        v
+    };
+    let queued = |a: Value| line(json!({"type": "attachment", "attachment": a}));
+    let shapes = [
+        queued(json!({"type": "queued_command", "prompt": text, "commandMode": "prompt"})),
+        queued(json!({"type": "queued_command", "prompt": [{"type": "text", "text": text}]})),
+        line(json!({"type": "queue-operation", "operation": "enqueue", "content": text})),
+    ];
+    for (i, shape) in shapes.into_iter().enumerate() {
+        let id = format!("abc{i}-queued");
+        s.write(
+            &id,
+            &[
+                user(&c, T1, "Rename the kiosk price field"),
+                said(&c, T1, "Starting with the kiosk serializers."),
+                shape,
+                call(&c, T2, "Bash", json!({"command": "grep zorblax kiosk.md"})),
+                said(&c, T2, "Since zorblax is leaving you, I also rename it in the docs."),
+                user(&c, T2, "And the kiosk tests?"),
+                said(&c, T2, "The kiosk tests pass."),
+            ],
+        );
+        let out = s.out("shop", &["sessions", "show", &id]);
+        assert!(out.contains("Starting with") && out.contains("tests pass"), "{out}");
+        assert!(!out.contains("zorblax"), "{out}");
+    }
+    assert!(s.search("shop", "zorblax").is_empty());
+    // A file that only explains the tag was not typed.
+    s.write(
+        "abc9-file",
+        &[
+            user(&c, T1, "Read the narwhal notes"),
+            queued(json!({"type": "nested_memory", "content": "Put <private> around it."})),
+            said(&c, T2, "The narwhal notes explain a tag."),
+        ],
+    );
+    assert_eq!(s.search("shop", "narwhal notes explain").len(), 1);
+}
+
+/// The same session under two of Claude Code's config folders.
+#[test]
+fn a_session_in_two_folders_is_listed_once() {
+    let s = Scratch::new("twice");
+    let c = s.cwd("shop");
+    let lines = [
+        user(&c, T1, "Why is the kiosk slow?"),
+        said(&c, T1, "It waits for the printer."),
+        user(&c, T2, "And the narwhal?"),
+        said(&c, T2, "The narwhal is fine."),
+    ];
+    s.write("aaaa-twice", &lines[..2]);
+    s.out("shop", &["sessions"]);
+    let other = s.0.join("claude2/projects/p");
+    std::fs::create_dir_all(&other).unwrap();
+    let all: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    std::fs::write(other.join("aaaa-twice.jsonl"), all).unwrap();
+    for config in ["claude2", "claude"] {
+        let run = |args: &[&str]| {
+            let mut c = s.hippo("shop");
+            let o = c.env("CLAUDE_CONFIG_DIR", s.0.join(config)).args(args).output().unwrap();
+            assert!(o.status.success(), "{o:?}");
+            String::from_utf8(o.stdout).unwrap()
+        };
+        assert_eq!(run(&["sessions"]).matches("aaaa").count(), 1);
+        // The copy that went on.
+        assert!(run(&["sessions", "show", "aaaa"]).contains("narwhal is fine"));
+        assert_eq!(run(&["sessions", "search", "kiosk"]).matches("session aaaa").count(), 1);
+    }
+}
+
 #[test]
 fn planted_instructions_are_not_shown() {
     let s = Scratch::new("planted");
