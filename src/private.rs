@@ -78,7 +78,16 @@ pub fn close(home: &Path) {
 /// in a dotfiles repository) stays one: the file it leads to is replaced.
 pub fn replace(path: &Path, tmp: &Path, text: impl AsRef<[u8]>, exec: bool) -> io::Result<()> {
     let link = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
-    if let Some(real) = link.then(|| dunce::canonicalize(path).ok()).flatten() {
+    // One that leads nowhere yet: the file is made where it leads.
+    let missing = || {
+        let to = std::fs::read_link(path)
+            .ok()
+            .filter(|_| matches!(path.metadata(), Err(e) if e.kind() == io::ErrorKind::NotFound))?;
+        let to = path.parent()?.join(to);
+        std::fs::create_dir_all(to.parent()?).ok()?;
+        Some(to)
+    };
+    if let Some(real) = link.then(|| dunce::canonicalize(path).ok().or_else(missing)).flatten() {
         let beside = real.with_file_name(tmp.file_name().unwrap_or_default());
         return replace(&real, &beside, text, exec);
     }

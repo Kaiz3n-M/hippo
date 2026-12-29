@@ -244,6 +244,166 @@ fn another_tools_entries_outlive_uninstall() {
     assert_eq!(read(&path), theirs);
 }
 
+/// One file of an agent that cannot be read does not keep the others.
+#[test]
+fn a_broken_file_does_not_keep_hippo_in_the_others() {
+    let h = Home::new("broken");
+    two_agents(&h);
+    h.ok(&["setup", "--yes"]);
+    let (hooks, mcp) = (h.at(".cursor/hooks.json"), h.at(".cursor/mcp.json"));
+    assert!(read(&hooks).contains("hook prompt"));
+    std::fs::write(&mcp, format!("{{ broken\n{}", read(&mcp))).unwrap();
+    let broken = read(&mcp);
+    let dry = both(&h.run(&["uninstall", "--dry-run"]));
+    assert!(dry.contains("would") && dry.contains("mcp.json is not valid JSON"), "{dry}");
+    let out = h.run(&["uninstall"]);
+    let said = both(&out);
+    assert!(
+        !out.status.success() && !hooks.exists() && !read(&h.at(".codex/config.toml")).contains("hippo"),
+        "{said}"
+    );
+    assert_eq!(read(&mcp), broken);
+    let last = said.split("still in these files").nth(1).unwrap_or_default();
+    assert!(last.contains("mcp.json") && last.contains("line 4: \"hippo-mem\""), "{said}");
+    // The other way round: its hooks go in, the broken file is named.
+    let out = h.run(&["setup", "--yes"]);
+    assert!(!out.status.success() && read(&hooks).contains("hook prompt"), "{}", both(&out));
+    assert!(both(&out).contains("mcp.json is not valid JSON"), "{}", both(&out));
+    assert_eq!(read(&mcp), broken);
+}
+
+/// The user's own text survives both ways: comments, numbers as they were
+/// written, empty lists.
+#[test]
+fn settings_with_comments_and_long_numbers_keep_them() {
+    let h = Home::new("kept");
+    let files = [
+        (
+            ".cursor/hooks.json",
+            "{\n  \"version\": 1,\n  \"hooks\": {\n    \"stop\": []\n  },\n  \"n\": 1.10\n}\n",
+        ),
+        (
+            ".gemini/settings.json",
+            "{\n  // mine\n  \"big\": 12345678901234567890123,\n  \"f\": 1.10,\n  \"hooks\": {\n    \"Empty\": []\n  }\n}\n",
+        ),
+        (
+            ".claude/settings.json",
+            "{\n  \"big\": 12345678901234567890123,\n  \"f\": 1.10,\n  \"hooks\": {\n    \"Stop\": [\n      {\"matcher\": \"x\", \"hooks\": []}\n    ],\n    \"Empty\": []\n  }\n}\n",
+        ),
+        (
+            ".config/zed/settings.json",
+            "// Zed settings\n{\n  \"theme\": \"One\", // c\n  \"buffer_font_size\": 15.50,\n}\n",
+        ),
+    ];
+    for (f, text) in files {
+        // Zed's folder is elsewhere on Windows.
+        std::fs::create_dir_all(h.at(f).parent().unwrap()).unwrap();
+        std::fs::write(h.at(f), text).unwrap();
+    }
+    let claude = h.run(&["setup", "claude-code"]);
+    assert!(both(&claude).contains("hooks: added to"), "{}", both(&claude));
+    for a in ["cursor", "gemini", "zed"] {
+        h.ok(&["setup", a]);
+    }
+    for (f, text) in files.iter().filter(|(f, _)| !cfg!(windows) || !f.contains("zed")) {
+        let on = read(&h.at(f));
+        assert!(on.contains("hippo-mem"), "{f}: {on}");
+        assert!(on.contains(if text.contains("1.10") { "1.10" } else { "15.50" }), "{f}: {on}");
+        let copy = read(&h.at(&format!("{f}.hippo-backup")));
+        assert_eq!(copy, *text, "{f}");
+    }
+    h.run(&["uninstall"]);
+    for (f, text) in files {
+        assert_eq!(read(&h.at(f)), text, "{f}");
+    }
+}
+
+/// The copy from before hippo is never replaced by one with hippo in it.
+#[test]
+fn the_copy_from_before_hippo_stays() {
+    let h = Home::new("copy");
+    let (_, cursor) = two_agents(&h);
+    let (first, copy) = (read(&cursor), h.at(".cursor/mcp.json.hippo-backup"));
+    h.ok(&["setup", "cursor"]);
+    assert_eq!(read(&copy), first);
+    std::fs::write(&cursor, read(&cursor).replace("bin", "old/bin")).unwrap();
+    h.ok(&["setup", "cursor"]);
+    let out = h.ok(&["uninstall"]);
+    assert_eq!(read(&copy), first, "{out}");
+    let (_, stays) = out.split_once("from before hippo changed them").unwrap();
+    assert!(stays.contains("mcp.json.hippo-backup"), "{out}");
+    // One an earlier version wrote over is not called that.
+    std::fs::write(
+        &copy,
+        "{\"mcpServers\": {\"hippo-mem\": {\"command\": \"/x/hippo-mem\", \"args\": [\"serve\"]}}}",
+    )
+    .unwrap();
+    let out = h.ok(&["uninstall"]);
+    let (_, later) = out.split_once("with hippo's entries in them").unwrap();
+    assert!(later.contains("mcp.json.hippo-backup"), "{out}");
+    // Changed since hippo was taken out: that is the copy to have.
+    std::fs::write(&cursor, "{\"theme\": 1}\n").unwrap();
+    h.ok(&["setup", "cursor"]);
+    assert_eq!(read(&copy), "{\"theme\": 1}\n");
+}
+
+#[test]
+fn amp_is_cleared_in_both_of_its_settings() {
+    let h = Home::new("amp");
+    let (json, jsonc) = (h.at(".config/amp/settings.json"), h.at(".config/amp/settings.jsonc"));
+    std::fs::create_dir_all(json.parent().unwrap()).unwrap();
+    std::fs::write(&json, "{\n  \"amp.x\": 1\n}\n").unwrap();
+    h.ok(&["setup", "amp"]);
+    assert!(read(&json).contains("serve"));
+    std::fs::write(&jsonc, "{\n  // new\n}\n").unwrap();
+    h.ok(&["uninstall"]);
+    assert!(!read(&json).contains("serve"), "{}", read(&json));
+    std::fs::remove_file(&jsonc).unwrap();
+    h.ok(&["setup", "amp"]);
+    std::fs::write(&jsonc, "{\n  // new\n}\n").unwrap();
+    h.ok(&["setup", "amp"]);
+    assert!(read(&jsonc).contains("serve") && !read(&json).contains("serve"), "{}", read(&json));
+}
+
+/// Rules in a file with the line ends of Windows are found again.
+#[test]
+fn windows_line_ends_do_not_make_the_rules_grow() {
+    let h = Home::new("crlf");
+    let rules = h.at(".config/amp/AGENTS.md");
+    std::fs::create_dir_all(rules.parent().unwrap()).unwrap();
+    std::fs::write(&rules, "# Mine\r\n\r\nBe nice.\r\n").unwrap();
+    h.ok(&["setup", "amp"]);
+    let once = read(&rules);
+    h.ok(&["setup", "amp"]);
+    assert_eq!(read(&rules), once);
+    let doctor = h.ok(&["doctor"]);
+    assert!(!doctor.contains("differs from what setup writes"), "{doctor}");
+    h.ok(&["setup", "amp", "--remove"]);
+    assert_eq!(read(&rules), "# Mine\r\n\r\nBe nice.\r\n");
+}
+
+/// A link to a file that is not there yet stays a link, and a file that may
+/// not be written is named.
+#[cfg(unix)]
+#[test]
+fn links_to_nowhere_and_closed_folders() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = Home::new("links");
+    let dir = h.at(".config/amp");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::os::unix::fs::symlink("../../dot/amp.json", dir.join("settings.json")).unwrap();
+    h.ok(&["setup", "amp"]);
+    assert!(std::fs::symlink_metadata(dir.join("settings.json")).unwrap().is_symlink());
+    assert!(read(&h.at("dot/amp.json")).contains("serve"));
+
+    let dir = h.at(".cursor");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let out = both(&h.run(&["setup", "cursor"]));
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(out.contains("denied") && out.contains(".cursor/mcp.json"), "{out}");
+}
+
 /// The agents set up from their documentation, found by the folder each keeps.
 #[test]
 fn setup_and_uninstall_know_every_agent() {

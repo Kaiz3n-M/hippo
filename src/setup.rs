@@ -133,6 +133,27 @@ fn is_look(handler: &Value) -> bool {
         && handler["server"].as_str().is_some_and(namesake::is_our_name)
 }
 
+/// Whether Claude Code is set up here to ask for a second look after an edit:
+/// in the user's settings, or in those of the project at `cwd`. The plugin has
+/// no such hook.
+pub fn looks_after_edits(cwd: Option<&str>) -> bool {
+    // Forks of Gemini CLI set Claude Code's variable beside their own.
+    if ["GEMINI_PROJECT_DIR", "QWEN_PROJECT_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
+        return false;
+    }
+    let project = std::env::var_os("CLAUDE_PROJECT_DIR").map(PathBuf::from).or(cwd.map(PathBuf::from));
+    let local = ["settings.json", "settings.local.json"];
+    let project = project.into_iter().flat_map(|p| local.map(|f| p.join(".claude").join(f)));
+    let all: Vec<Value> = std::iter::once(settings_path()).chain(project).map(|f| read_config(&f)).collect();
+    all.iter().all(|v| v["disableAllHooks"] != true)
+        && all.iter().any(|v| {
+            let groups = v["hooks"][LOOK_EVENTS[0]].as_array().into_iter().flatten();
+            groups
+                .filter(|g| g["matcher"].as_str().is_none_or(|m| m == GUARDED_TOOLS || m.contains("Edit")))
+                .any(|g| g["hooks"].as_array().into_iter().flatten().any(is_look))
+        })
+}
+
 fn is_command_of_ours(handler: &Value) -> bool {
     handler.get("command").and_then(Value::as_str).is_some_and(namesake::is_our_hook)
 }
@@ -199,16 +220,15 @@ fn reads_sessions() -> bool {
 /// are there. Whether they are.
 pub fn follow_capture() -> Result<bool> {
     let path = settings_path();
-    let Ok(old) = std::fs::read_to_string(&path) else { return Ok(false) };
-    let before: Value = serde_json::from_str(&old)
-        .with_context(|| format!("{} is not valid JSON; not touching it", path.display()))?;
+    let Some(old) = read_text(&path)? else { return Ok(false) };
+    let before = parse_json(&path, Some(&old))?;
     if !has_our_hooks(&before) {
         // The plugin's hooks need no change.
         return Ok(has_plugin(&before));
     }
     let after = with_session_end(before.clone(), &this_exe()?, reads_sessions());
     if after != before {
-        write_settings(&path, &after)?;
+        apply(&path, &Plan::Write(rewritten(Some(&old), &after)?))?;
     }
     Ok(true)
 }
@@ -227,21 +247,6 @@ fn with_session_end(mut settings: Value, exe: &Path, on: bool) -> Value {
         h.retain(|_, g| !g.is_null());
     }
     settings
-}
-
-fn write_settings(path: &Path, after: &Value) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    if path.exists() {
-        let backup = path.with_extension("json.hippo-backup");
-        std::fs::copy(path, &backup)?;
-        println!("    backed up {} to {}", path.display(), backup.display());
-    }
-    let tmp = path.with_extension("json.hippo-tmp");
-    let old = std::fs::read_to_string(path).ok();
-    let text = line_endings_of(old.as_deref(), serde_json::to_string_pretty(after)? + "\n");
-    Ok(crate::private::replace(path, &tmp, &text, false)?)
 }
 
 /// Claude Code's events after a call, and what of each `look` reads.
@@ -322,6 +327,11 @@ fn has_our_hooks(config: &Value) -> bool {
         .any(|g| is_ours(g) || g["hooks"].as_array().is_some_and(|hs| hs.iter().any(is_ours)))
 }
 
+/// The events whose list is empty as it is.
+fn empty_lists(hooks: &serde_json::Map<String, Value>) -> Vec<String> {
+    hooks.iter().filter(|(_, l)| l.as_array().is_some_and(Vec::is_empty)).map(|(k, _)| k.clone()).collect()
+}
+
 /// Settings with hippo's hooks removed, then (if `add`) the given ones added.
 pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> Value {
     if !add && !has_our_hooks(&settings) {
@@ -335,17 +345,19 @@ pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> 
         *hooks = json!({});
     }
     let hooks = hooks.as_object_mut().unwrap();
+    let empty = empty_lists(hooks);
     for (_, groups) in hooks.iter_mut() {
         if let Some(groups) = groups.as_array_mut() {
-            for g in groups.iter_mut() {
-                if let Some(hs) = g.get_mut("hooks").and_then(Value::as_array_mut) {
-                    hs.retain(|h| !is_ours(h));
-                }
-            }
-            groups.retain(|g| g.get("hooks").and_then(Value::as_array).is_none_or(|h| !h.is_empty()));
+            groups.retain_mut(|g| {
+                let Some(hs) = g.get_mut("hooks").and_then(Value::as_array_mut) else { return true };
+                let had = hs.len();
+                hs.retain(|h| !is_ours(h));
+                // An empty list that was there is not ours to take away.
+                had == 0 || !hs.is_empty()
+            });
         }
     }
-    hooks.retain(|_, g| g.as_array().is_none_or(|a| !a.is_empty()));
+    hooks.retain(|k, g| empty.contains(k) || g.as_array().is_none_or(|a| !a.is_empty()));
     if add {
         for s in specs {
             let mut entry = serde_json::Map::new();
@@ -396,12 +408,13 @@ fn with_flat_hooks(mut config: Value, add: &[(&str, Value)]) -> Value {
         *hooks = json!({});
     }
     let hooks = hooks.as_object_mut().unwrap();
+    let none = empty_lists(hooks);
     for (_, list) in hooks.iter_mut() {
         if let Some(list) = list.as_array_mut() {
             list.retain(|h| !is_ours(h));
         }
     }
-    hooks.retain(|_, l| l.as_array().is_none_or(|a| !a.is_empty()));
+    hooks.retain(|k, l| none.contains(k) || l.as_array().is_none_or(|a| !a.is_empty()));
     for (event, entry) in add {
         if let Some(a) = hooks.entry(*event).or_insert_with(|| json!([])).as_array_mut() {
             a.push(entry.clone());
@@ -459,6 +472,7 @@ const BLOCK_END: &str = "<!-- hippo:end -->";
 /// Markdown `text` with hippo's block taken out, then (if `add`) `block`
 /// appended. Whatever else is in the file stays as it is.
 pub fn with_block(text: &str, block: &str, add: bool) -> String {
+    let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let mut out = text.to_string();
     // Another tool's block may end with the same marker: ours is the first
     // one after our start.
@@ -466,20 +480,20 @@ pub fn with_block(text: &str, block: &str, add: bool) -> String {
         && let Some(b) = out[a..].find(BLOCK_END)
     {
         let mut end = a + b + BLOCK_END.len();
-        if out[end..].starts_with('\n') {
-            end += 1;
+        if out[end..].starts_with(nl) {
+            end += nl.len();
         }
-        let start = if a > 0 && out[..a].ends_with("\n\n") { a - 1 } else { a };
+        let start = if out[..a].ends_with(&nl.repeat(2)) { a - nl.len() } else { a };
         out.replace_range(start..end, "");
     }
     if add {
         if !out.is_empty() && !out.ends_with('\n') {
-            out.push('\n');
+            out.push_str(nl);
         }
         if !out.is_empty() {
-            out.push('\n');
+            out.push_str(nl);
         }
-        out.push_str(&format!("{BLOCK_START}\n{block}\n{BLOCK_END}\n"));
+        out.push_str(&[BLOCK_START, &block.replace('\n', nl), BLOCK_END, ""].join(nl));
     }
     out
 }
@@ -565,9 +579,8 @@ pub fn namesake_status() -> Vec<(bool, String)> {
 pub fn claude_code_status() -> Vec<(Status, String)> {
     let mut out = Vec::new();
     let path = settings_path();
-    let text = std::fs::read_to_string(&path).ok().filter(|s| !s.trim().is_empty());
-    let settings: Value = text.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
-    if text.is_some() && settings.is_null() {
+    let settings = read_config(&path);
+    if settings.is_null() && path.exists() {
         out.push((Status::Stale, format!("Claude Code hooks: {} is not valid JSON", path.display())));
     }
     if has_plugin(&settings) && !has_our_hooks(&settings) {
@@ -679,18 +692,15 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if add && mcp_hooks() {
         specs.extend(look_specs(&name));
     }
-    let settings = || -> Result<(Value, Value)> {
-        let before: Value = match std::fs::read_to_string(&path) {
-            Ok(s) if !s.trim().is_empty() => serde_json::from_str(&s)
-                .with_context(|| format!("{} is not valid JSON; not touching it", path.display()))?,
-            Ok(_) => json!({}),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
-            Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
-        };
-        let after = with_nested_hooks(before.clone(), &specs, add);
-        Ok((before, after))
+    let hooks = claude_hooks(&path, specs);
+    let settings = || match plan(&path, &[&hooks], add, add) {
+        // Claude Code's own file stays where it is.
+        Ok(Plan::Delete) => Ok(Plan::Write("{}\n".into())),
+        // Not there, or not to be read, and nothing says that ours is in it.
+        Err(_) if o.remove && !names_us(&path) => Ok(Plan::Unchanged),
+        p => p.map_err(|e| anyhow::anyhow!("{}", by_hand(&path, &e, &[&hooks], add, add))),
     };
-    let (before, after) = settings()?;
+    let planned = settings();
     let nothing_of_ours = o.remove && (theirs || !old.is_empty()) && owner(&name).is_none();
     let mcp_args = |verb: &str| -> Vec<String> {
         match verb {
@@ -719,10 +729,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         for n in &old {
             println!("would run: claude {}", remove_old(n).join(" "));
         }
-        if after != before {
-            println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
-        } else {
-            println!("{}", unchanged(&path));
+        match planned? {
+            Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
+            _ => println!("{}", unchanged(&path)),
         }
         return Ok(());
     }
@@ -778,21 +787,32 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     }
     // Read again: the download can take minutes, and Claude Code writes to
     // this file too (a permission granted meanwhile).
-    let (before, after) = settings()?;
     let step = if models { "3/3" } else { "2/2" };
-    if after == before {
-        println!("{step} hooks: {}", unchanged(&path));
-    } else {
-        write_settings(&path, &after)?;
-        let what = if o.remove { "removed from" } else { "added to" };
-        println!("{step} hooks: {what} {}", path.display());
-    }
+    let broken = match settings().and_then(|p| apply(&path, &p).map(|()| p)) {
+        Ok(Plan::Unchanged) => {
+            println!("{step} hooks: {}", unchanged(&path));
+            None
+        }
+        Ok(_) => {
+            let what = if o.remove { "removed from" } else { "added to" };
+            println!("{step} hooks: {what} {}", path.display());
+            None
+        }
+        Err(e) => {
+            println!("{step} hooks: NOT {done}, see below");
+            Some(e)
+        }
+    };
     if !left.is_empty() {
         println!(
             "\nOne step is left. Run this where `claude` is found, then start a new session:\n    {}",
             left.join("\n    ")
         );
-        bail!("Claude Code is not finished: its MCP server is still to be {done}");
+        let too = broken.map_or_else(String::new, |e| format!("\n{e:#}"));
+        bail!("Claude Code is not finished: its MCP server is still to be {done}{too}");
+    }
+    if let Some(e) = broken {
+        return Err(e);
     }
     if !o.remove {
         let next =
@@ -800,6 +820,12 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         if o.many { println!("    next: {next}") } else { println!("\nDone. {next}") }
     }
     Ok(())
+}
+
+/// Our hooks in Claude Code's settings.
+fn claude_hooks(path: &Path, specs: Vec<HookSpec>) -> Part {
+    let edit = Edit::Json(Box::new(move |v, add| with_nested_hooks(v, &specs, add)));
+    Part { label: "hooks", path: path.to_path_buf(), edit }
 }
 
 /// `s` as one word of a shell command.
@@ -903,6 +929,16 @@ const EARLIER_HOOKS: &str = "earlier hooks";
 /// The label of a config beside the one in use, only ever cleared of ours.
 const LEFTOVER: &str = "other config";
 
+/// A config beside the one in use, with ours taken out of it. Setup leaves one
+/// that it cannot read; removing says so.
+fn leftover(path: PathBuf, take_out: fn(&str) -> Result<String>) -> Part {
+    let edit = move |t: &str, add: bool| match take_out(t) {
+        Err(_) if add => Ok(t.to_string()),
+        r => r,
+    };
+    Part { label: LEFTOVER, path, edit: Edit::InPlace(Box::new(edit)) }
+}
+
 /// `{"command": exe, "args": ["serve"]}` plus any agent-specific fields.
 fn server_entry(exe: &Path, extra: Value) -> Value {
     let mut e = json!({"command": exe.display().to_string(), "args": ["serve"]});
@@ -952,11 +988,15 @@ pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value 
         *servers = json!({});
     }
     let servers = servers.as_object_mut().unwrap();
+    // What the user added to it (`env`) stays, also under its earlier name.
+    let from = servers.get(&name).or_else(|| servers.get(mine.first()?)).and_then(Value::as_object);
+    let mut whole = from.cloned().unwrap_or_default();
     for n in mine.iter().filter(|n| entry.is_none() || **n != name) {
         servers.shift_remove(n);
     }
     if let Some(e) = entry {
-        servers.insert(name, e);
+        whole.extend(e.as_object().cloned().unwrap_or_default());
+        servers.insert(name, Value::Object(whole));
     }
     if servers.is_empty() {
         obj.remove(key);
@@ -992,7 +1032,10 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
             doc["mcp_servers"].as_table_mut().context("mcp_servers is not a table; not touching it")?;
         let name = server_name(|n| servers.get(n).map(toml_is_ours));
         for n in our_toml_servers(servers).into_iter().filter(|n| *n != name) {
-            servers.remove(&n);
+            // What the user added there (`env`, timeouts) comes along.
+            if let Some(e) = servers.remove(&n).filter(|_| !servers.contains_key(&name)) {
+                servers.insert(&name, e);
+            }
         }
         if !servers.contains_key(&name) {
             servers.insert(&name, Item::Table(Table::new()));
@@ -1133,9 +1176,17 @@ impl Agent {
             Self::Amp => {
                 let dir = user_home().join(".config").join("amp");
                 let jsonc = dir.join("settings.jsonc");
-                let config = if jsonc.exists() { jsonc } else { dir.join("settings.json") };
+                let json = dir.join("settings.json");
+                let (config, other) = if jsonc.exists() { (jsonc, Some(json)) } else { (json, None) };
                 let rules = block(dir.join("AGENTS.md"), &config, "amp.mcpServers");
-                vec![kept(config, &["amp.mcpServers"]), rules]
+                let mut v = vec![kept(config, &["amp.mcpServers"]), rules];
+                // From before there was a `settings.jsonc`: ours goes from it.
+                v.extend(
+                    other
+                        .filter(|p| p.exists())
+                        .map(|p| leftover(p, |t| keeping_server(t, &["amp.mcpServers"], None))),
+                );
+                v
             }
             Self::Kiro => {
                 let dir = env_dir("KIRO_HOME", || user_home().join(".kiro"));
@@ -1452,10 +1503,10 @@ fn opencode_parts(exe: &Path) -> Vec<Part> {
     let files: Vec<PathBuf> = OPENCODE_FILES.iter().map(|f| dir.join(f)).collect();
     let main = files.iter().find(has_ours).or_else(|| files.iter().find(|p| p.exists()));
     let main = main.cloned().unwrap_or_else(|| dir.join("opencode.json"));
-    let take_out = |text: &str| -> Result<String> {
+    fn take_out(text: &str) -> Result<String> {
         let one = keeping_server(text, &["mcp"], None)?;
         if one.is_empty() { Ok(one) } else { keeping_server(&one, &["mcp", "servers"], None) }
-    };
+    }
     let edit = move |text: &str, add: bool| {
         if !add {
             return take_out(text);
@@ -1465,8 +1516,7 @@ fn opencode_parts(exe: &Path) -> Vec<Part> {
     let mut parts =
         vec![Part { label: "MCP server", path: main.clone(), edit: Edit::InPlace(Box::new(edit)) }];
     for other in files.into_iter().filter(|p| *p != main && p.exists()) {
-        let edit = Edit::InPlace(Box::new(move |t, _| Ok(take_out(t).unwrap_or_else(|_| t.to_string()))));
-        parts.push(Part { label: LEFTOVER, path: other, edit });
+        parts.push(leftover(other, take_out));
     }
     // OpenCode reads `~/.claude/CLAUDE.md` only while there is no AGENTS.md
     // of its own: making one would hide the user's rules from it.
@@ -1565,10 +1615,19 @@ fn say_others(path: &Path, removing: bool) {
 
 fn parse_json(path: &Path, text: Option<&str>) -> Result<Value> {
     match text {
-        Some(s) if !s.trim().is_empty() => serde_json::from_str(s).with_context(|| {
-            format!("{} is not plain JSON (comments or trailing commas?); not touching it", path.display())
-        }),
-        _ => Ok(json!({})),
+        Some(s) => {
+            jsonc::parse(s).with_context(|| format!("{} is not valid JSON; not touching it", path.display()))
+        }
+        None => Ok(json!({})),
+    }
+}
+
+/// The text of a JSON file that is to hold `after`: only what changes in it is
+/// written anew.
+fn rewritten(old: Option<&str>, after: &Value) -> Result<String> {
+    match old {
+        Some(t) if !t.trim().is_empty() => Ok(line_endings_of(old, jsonc::hold(t, after)?)),
+        _ => Ok(line_endings_of(old, serde_json::to_string_pretty(after)? + "\n")),
     }
 }
 
@@ -1586,8 +1645,6 @@ fn line_endings_of(old: Option<&str>, new: String) -> String {
 fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<Plan> {
     let text = read_text(path)?;
     let add = |p: &Part| if p.hooks() { add_hooks } else { add_mcp };
-    let pretty =
-        |v: &Value| serde_json::to_string_pretty(v).map(|s| line_endings_of(text.as_deref(), s + "\n"));
     match &parts[0].edit {
         Edit::Text(content) => {
             let ours =
@@ -1608,7 +1665,7 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
         }
         Edit::Block(block) => {
             let before = text.clone().unwrap_or_default();
-            let after = line_endings_of(text.as_deref(), with_block(&before, block, add(parts[0])));
+            let after = with_block(&before, block, add(parts[0]));
             Ok(match &text {
                 Some(t) if *t == after => Plan::Unchanged,
                 None if after.is_empty() => Plan::Unchanged,
@@ -1639,13 +1696,13 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
                     after = f(after, add(p));
                 }
             }
-            Ok(if after == before {
-                Plan::Unchanged
-            } else if after == json!({}) && text.is_some() {
-                Plan::Delete
-            } else {
-                Plan::Write(pretty(&after)?)
-            })
+            if after == before {
+                return Ok(Plan::Unchanged);
+            }
+            let new = rewritten(text.as_deref(), &after).with_context(|| path.display().to_string())?;
+            // Not where a comment of the user's is left.
+            let bare = new.split_whitespace().collect::<String>() == "{}";
+            Ok(if bare && text.is_some() { Plan::Delete } else { Plan::Write(new) })
         }
     }
 }
@@ -1662,32 +1719,76 @@ fn sibling(path: &Path, suffix: &str) -> PathBuf {
     path.with_file_name(name)
 }
 
+/// A copy of `path` as it is before a change. The one from before hippo was in
+/// it is never overwritten with one that has hippo's entries.
+fn back_up(path: &Path) -> Result<()> {
+    let backup = sibling(path, "hippo-backup");
+    if holds_ours(path) && backup.exists() && !holds_ours(&backup) {
+        println!("    kept {}, the copy from before hippo was in it", backup.display());
+        return Ok(());
+    }
+    std::fs::copy(path, &backup)
+        .with_context(|| format!("copying {} to {}", path.display(), backup.display()))?;
+    println!("    backed up {} to {}", path.display(), backup.display());
+    Ok(())
+}
+
+/// Whether hippo's entries are in the file at `path` (or in a copy of it).
+/// One that cannot be read as what it is counts if it names `hippo-mem`.
+pub fn holds_ours(path: &Path) -> bool {
+    let text = String::from_utf8_lossy(&std::fs::read(path).unwrap_or_default()).into_owned();
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let name = name.trim_end_matches(".hippo-backup");
+    if text.contains(BLOCK_START) || text.contains("Written by `hippo") {
+        return true;
+    }
+    if name.ends_with(".toml") {
+        return text.parse::<toml_edit::DocumentMut>().map_or_else(
+            |_| text.contains(NAME),
+            |d| {
+                let servers = d.get("mcp_servers").and_then(toml_edit::Item::as_table_like);
+                servers.is_some_and(|s| !our_toml_servers(s).is_empty())
+            },
+        );
+    }
+    if !is_json(Path::new(name)) {
+        return false;
+    }
+    let Ok(v) = jsonc::parse(&text) else { return text.contains(NAME) };
+    let mut maps = SERVER_KEYS.iter().map(|k| &v[*k]).chain([&v["mcp"], &v["mcp"]["servers"]]);
+    has_our_hooks(&v)
+        || maps.any(|m| {
+            let mut servers = m.as_object().into_iter().flatten();
+            servers.any(|(n, e)| ours_by_name(n) && namesake::is_our_server_json(e))
+        })
+}
+
 /// Back up, then replace atomically (or delete).
 fn apply(path: &Path, plan: &Plan) -> Result<()> {
     if *plan == Plan::Unchanged {
         return Ok(());
     }
     if path.exists() {
-        let backup = sibling(path, "hippo-backup");
-        std::fs::copy(path, &backup)?;
-        println!("    backed up {} to {}", path.display(), backup.display());
+        back_up(path)?;
     }
     match plan {
         Plan::Write(s) => {
             if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
+                std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
             }
             let tmp = sibling(path, "hippo-tmp");
             // A hook script is executable.
-            crate::private::replace(path, &tmp, s, s.starts_with("#!"))?;
+            crate::private::replace(path, &tmp, s, s.starts_with("#!"))
+                .with_context(|| format!("writing {}", path.display()))?;
         }
         // Of a link, the file it leads to is emptied: deleting only the link
         // would leave hippo in that file.
         Plan::Delete if std::fs::symlink_metadata(path)?.is_symlink() => {
             let empty = if is_json(path) { "{}\n" } else { "" };
-            crate::private::replace(path, &sibling(path, "hippo-tmp"), empty, false)?;
+            crate::private::replace(path, &sibling(path, "hippo-tmp"), empty, false)
+                .with_context(|| format!("writing {}", path.display()))?;
         }
-        Plan::Delete => std::fs::remove_file(path)?,
+        Plan::Delete => std::fs::remove_file(path).with_context(|| format!("deleting {}", path.display()))?,
         Plan::Unchanged => {}
     }
     Ok(())
@@ -1711,38 +1812,87 @@ fn unchanged(path: &Path) -> String {
     format!("{} {what}", path.display())
 }
 
+/// What becomes of one file: its path, what of ours is in it, its parts.
+type Planned<'a> = (&'a Path, String, Vec<&'a Part>, Plan);
+
+/// What becomes of each file of an agent, and what is left to do by hand in
+/// those that cannot be changed: one broken file does not keep the others.
+fn plans(parts: &[Part], add: bool, add_hooks: bool) -> (Vec<Planned<'_>>, Vec<String>) {
+    let (mut plans, mut left, mut no_server) = (Vec::new(), Vec::new(), false);
+    for (path, ps) in by_file(parts) {
+        let labels: Vec<&str> = ps.iter().map(|p| p.label).collect();
+        match plan(path, &ps, add, add_hooks) {
+            Ok(p) => plans.push((path, labels.join(" and "), ps, p)),
+            // Not to be read, and nothing in it says that hippo is there.
+            Err(_) if !add && !names_us(path) => {}
+            Err(e) => {
+                no_server |= labels.contains(&"MCP server");
+                left.push(by_hand(path, &e, &ps, add, add_hooks));
+            }
+        }
+    }
+    if add && no_server {
+        // They ask the agent to call a server that it would not have.
+        plans.retain(|(_, what, ..)| what != "rules");
+    }
+    (plans, left)
+}
+
+/// Whether the file at `path` names hippo, or cannot be read to tell.
+fn names_us(path: &Path) -> bool {
+    match std::fs::read(path) {
+        Ok(b) => String::from_utf8_lossy(&b).to_lowercase().contains("hippo"),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
+/// Why a file stays as it is, and what the user has to do there: the text to
+/// add, or the lines that name hippo.
+fn by_hand(path: &Path, e: &anyhow::Error, ps: &[&Part], add_mcp: bool, add_hooks: bool) -> String {
+    let why = format!("{e:#}");
+    let p = path.display().to_string();
+    let why = if why.contains(&p) { why } else { format!("{p}: {why}") };
+    if !add_mcp {
+        let bytes = std::fs::read(path).unwrap_or_default();
+        let text = String::from_utf8_lossy(&bytes);
+        let ours = text.lines().enumerate().filter(|(_, l)| l.to_lowercase().contains("hippo"));
+        let ours: Vec<String> = ours
+            .map(|(i, l)| {
+                let l: String = crate::secrets::redact(l.trim()).0.chars().take(90).collect();
+                format!("\n        line {}: {l}", i + 1)
+            })
+            .collect();
+        let more = if ours.len() > 8 { "\n        ..." } else { "" };
+        return format!(
+            "{why}\n      Take hippo's entries out of it yourself{}{}{more}",
+            if ours.is_empty() { "" } else { ":" },
+            ours.iter().take(8).map(String::as_str).collect::<String>()
+        );
+    }
+    // The same edits applied to an empty file.
+    let (mut entry, mut text) = (json!({}), String::new());
+    for p in ps {
+        let add = if p.hooks() { add_hooks } else { add_mcp };
+        match &p.edit {
+            Edit::Json(f) => entry = f(entry, add),
+            Edit::InPlace(f) if is_json(path) => text = f(&text, add).unwrap_or(text),
+            _ => {}
+        }
+    }
+    if let Some(v) = jsonc::parse(&text).ok().filter(|v| *v != json!({})) {
+        entry = v;
+    }
+    match serde_json::to_string_pretty(&entry) {
+        Ok(s) if entry != json!({}) => format!("{why}\nAdd this to it yourself:\n{s}"),
+        _ => why,
+    }
+}
+
 pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = this_exe()?;
     let parts = agent.parts(&exe);
     let (add_mcp, add_hooks) = (!o.remove, !o.remove && !o.no_hooks);
-    let one = |path: &Path, ps: &[&Part]| {
-        plan(path, ps, add_mcp, add_hooks).map_err(|e| {
-            // Say what to add by hand: the same edits applied to an empty file.
-            let mut by_hand = json!({});
-            for p in ps {
-                let add = if p.hooks() { add_hooks } else { add_mcp };
-                match &p.edit {
-                    Edit::Json(f) => by_hand = f(by_hand, add),
-                    Edit::InPlace(f) if is_json(path) => {
-                        by_hand = f("", add).ok().and_then(|t| jsonc::parse(&t).ok()).unwrap_or(by_hand);
-                    }
-                    _ => {}
-                }
-            }
-            match serde_json::to_string_pretty(&by_hand) {
-                Ok(s) if add_mcp && by_hand != json!({}) => {
-                    anyhow::anyhow!("{e:#}\nAdd this to it yourself:\n{s}")
-                }
-                _ => e,
-            }
-        })
-    };
-    let mut plans = Vec::new();
-    for (path, ps) in by_file(&parts) {
-        let labels: Vec<&str> = ps.iter().map(|p| p.label).collect();
-        let p = one(path, &ps)?;
-        plans.push((path, labels.join(" and "), ps, p));
-    }
+    let (mut plans, mut left) = plans(&parts, !o.remove, add_hooks);
     for (path, ..) in &plans {
         say_others(path, o.remove);
     }
@@ -1760,6 +1910,10 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
             );
         }
     }
+    let finished = |left: Vec<String>| match left.is_empty() {
+        true => Ok(()),
+        false => Err(anyhow::anyhow!("{}", left.join("\n"))),
+    };
     if o.dry_run {
         for (path, _, _, plan) in &plans {
             match plan {
@@ -1768,7 +1922,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
                 Plan::Delete => println!("would delete {} (nothing else left in it)", path.display()),
             }
         }
-        return Ok(());
+        return finished(left);
     }
     let models = !o.remove && !o.many;
     let total = plans.len() + usize::from(models);
@@ -1782,8 +1936,15 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         step += 1;
         // Planned again: the download can take minutes, and the agent may
         // have written to its file meanwhile.
-        let plan = &one(path, ps)?;
-        apply(path, plan)?;
+        let plan = plan(path, ps, add_mcp, add_hooks).and_then(|p| apply(path, &p).map(|()| p));
+        let plan = match &plan {
+            Ok(p) => p,
+            Err(e) => {
+                println!("{step}/{total} {} {what}: {} NOT changed, see below", agent.name(), path.display());
+                left.push(by_hand(path, e, ps, add_mcp, add_hooks));
+                continue;
+            }
+        };
         let done = match (plan, o.remove) {
             (Plan::Unchanged, _) if !path.exists() => "is not there; nothing to do".to_string(),
             (Plan::Unchanged, _) => "needs no change".to_string(),
@@ -1793,6 +1954,9 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         };
         println!("{step}/{total} {} {what}: {} {done}", agent.name(), path.display());
     }
+    if !left.is_empty() {
+        return finished(left);
+    }
     if !o.remove {
         let next = agent.after_note();
         if o.many { println!("    next: {next}") } else { println!("\nDone. {next}") }
@@ -1800,12 +1964,20 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     Ok(())
 }
 
+/// What would change in an agent's files, and those left for the user.
+#[derive(Default)]
+pub struct Preview {
+    pub lines: Vec<String>,
+    pub left: Vec<String>,
+}
+
 /// What `setup` (or, with `remove`, taking it out) would do to `agent`'s
 /// files, one line each; none when there is nothing to do.
-pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Preview> {
     let parts = agent.parts(&this_exe()?);
     let mut out = Vec::new();
-    for (path, ps) in by_file(&parts) {
+    let (plans, left) = plans(&parts, !remove, !remove && !no_hooks);
+    for (path, _, ps, plan) in plans {
         let what: Vec<&str> = ps.iter().map(|p| p.label).filter(|l| !no_hooks || *l != "hooks").collect();
         let leftover = ps[0].label == LEFTOVER;
         let what = if what == [EARLIER_HOOKS] {
@@ -1816,32 +1988,26 @@ pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Vec<String>
             what.join(" and ")
         };
         let p = path.display();
-        out.push(match plan(path, &ps, !remove, !remove && !no_hooks) {
-            Ok(Plan::Unchanged) => continue,
-            Ok(Plan::Delete) => format!("delete {p} (nothing but hippo's {what} is in it)"),
-            Ok(Plan::Write(_)) if remove || leftover => format!("take hippo's {what} out of {p}"),
-            Ok(Plan::Write(_)) if ps[0].label == EARLIER_HOOKS => format!("take {what} out of {p}"),
-            Ok(Plan::Write(_)) if path.exists() => format!("add the {what} to {p}"),
-            Ok(Plan::Write(_)) => format!("create {p} with the {what}"),
-            // Nothing of ours can be in a file that never names us.
-            Err(_) if remove && !std::fs::read_to_string(path).unwrap_or_default().contains("hippo") => {
-                continue;
-            }
-            Err(e) => return Err(e),
+        out.push(match plan {
+            Plan::Unchanged => continue,
+            Plan::Delete => format!("delete {p} (nothing but hippo's {what} is in it)"),
+            Plan::Write(_) if remove || leftover => format!("take hippo's {what} out of {p}"),
+            Plan::Write(_) if ps[0].label == EARLIER_HOOKS => format!("take {what} out of {p}"),
+            Plan::Write(_) if path.exists() => format!("add the {what} to {p}"),
+            Plan::Write(_) => format!("create {p} with the {what}"),
         });
     }
-    Ok(out)
+    Ok(Preview { lines: out, left })
 }
 
 /// `preview` for Claude Code.
-pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Preview> {
     let exe = this_exe()?;
     let path = settings_path();
-    let text = read_text(&path)?;
-    let before = parse_json(&path, text.as_deref())?;
+    let before = read_config(&path);
     // The plugin has them already.
     if !remove && has_plugin(&before) && !has_our_hooks(&before) {
-        return Ok(Vec::new());
+        return Ok(Preview::default());
     }
     let name = server_name(|n| claude_server(n, true));
     let ours = our_servers(true);
@@ -1851,7 +2017,8 @@ pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Vec<String>> {
         specs.extend(look_specs(&name));
     }
     // As `claude_code` does: with `--no-hooks`, ours go.
-    let after = with_nested_hooks(before.clone(), &specs, add);
+    let hooks = [claude_hooks(&path, specs)];
+    let (plans, left) = plans(&hooks, add, add);
     let mut out = Vec::new();
     let p = path.display();
     if remove {
@@ -1868,14 +2035,14 @@ pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Vec<String>> {
         let old = ours.iter().filter(|n| **n != name);
         out.extend(old.map(|n| format!("remove our MCP server under its other name, `{n}`")));
     }
-    if after != before {
+    if plans.iter().any(|x| x.3 != Plan::Unchanged) {
         out.push(match (remove, path.exists()) {
             (true, _) => format!("take hippo's hooks out of {p}"),
             (false, true) => format!("add the hooks to {p}"),
             (false, false) => format!("create {p} with the hooks"),
         });
     }
-    Ok(out)
+    Ok(Preview { lines: out, left })
 }
 
 /// Antigravity's folders in `~/.gemini`.
@@ -2036,6 +2203,11 @@ mod tests {
         assert_eq!(added["mcpServers"]["github"]["command"], "gh-mcp");
         assert_eq!(with_mcp_server(added.clone(), exe, true), added);
         assert_eq!(with_mcp_server(added, exe, false), mine);
+        let old =
+            json!({"mcpServers": {"hippo": {"command": "/old/hippo", "args": ["serve"], "env": {"A": "1"}}}});
+        let new = with_mcp_server(old, exe, true);
+        assert_eq!(new["mcpServers"]["hippo-mem"]["env"]["A"], "1", "{new}");
+        assert!(new["mcpServers"].get("hippo").is_none(), "{new}");
         assert_eq!(with_mcp_server(json!({}), exe, false), json!({}));
     }
 
@@ -2111,6 +2283,15 @@ mod tests {
         let doc: toml_edit::DocumentMut = moved.parse().unwrap();
         assert_eq!(doc["mcp_servers"]["hippo-mem"]["command"].as_str(), Some("/new/hippo"));
         assert_eq!(doc["mcp_servers"]["hippo-mem"]["env"]["HIPPO_HOME"].as_str(), Some("/data"));
+        // And one it added under our earlier name.
+        let old = moved
+            .replace("[mcp_servers.hippo-mem", "[mcp_servers.hippo")
+            .replace("[mcp_servers.hippo]\n", "[mcp_servers.hippo]\nstartup_timeout_sec = 60\n");
+        let new = with_codex_server(&old, exe, true).unwrap();
+        let doc: toml_edit::DocumentMut = new.parse().unwrap();
+        assert!(doc["mcp_servers"].get("hippo").is_none(), "{new}");
+        assert_eq!(doc["mcp_servers"]["hippo-mem"]["env"]["HIPPO_HOME"].as_str(), Some("/data"), "{new}");
+        assert_eq!(doc["mcp_servers"]["hippo-mem"]["startup_timeout_sec"].as_integer(), Some(60), "{new}");
         assert!(with_codex_server("mcp_servers = 3", exe, true).is_err());
         assert!(with_codex_server("not = [toml", exe, true).is_err());
     }
@@ -2222,6 +2403,12 @@ mod tests {
             assert_eq!(changed.matches(BLOCK_START).count(), 1, "{changed:?}");
             let removed = with_block(&added, "Call recall.", false);
             assert_eq!(removed.trim_end(), mine.trim_end(), "{removed:?}");
+            // The same with the line ends of Windows.
+            let (mine, block) = (mine.replace('\n', "\r\n") + "last\r\n", "Call recall.\nTwice.");
+            let added = with_block(&mine, block, true);
+            assert_eq!(added.matches('\n').count(), added.matches("\r\n").count(), "{added:?}");
+            assert_eq!(with_block(&added, block, true), added, "idempotent");
+            assert_eq!(with_block(&added, block, false), mine);
         }
     }
 
@@ -2293,6 +2480,18 @@ mod tests {
     }
 
     #[test]
+    fn empty_lists_of_the_users_stay() {
+        let exe = Path::new("/opt/bin/hippo");
+        let mine = json!({"hooks": {"Empty": [], "Stop": [{"matcher": "x", "hooks": []}]}});
+        let on = with_hooks(mine.clone(), exe, true);
+        assert_eq!(on["hooks"]["Empty"], json!([]));
+        assert_eq!(on["hooks"]["Stop"][0], mine["hooks"]["Stop"][0]);
+        assert_eq!(with_hooks(on, exe, false), mine);
+        let mine = json!({"version": 1, "hooks": {"stop": []}});
+        assert_eq!(with_cursor_hooks(with_cursor_hooks(mine.clone(), exe, true), exe, false), mine);
+    }
+
+    #[test]
     fn plans_files_on_disk() {
         let dir = std::env::temp_dir().join(format!("hippo-setup-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -2309,7 +2508,13 @@ mod tests {
         assert!(!no_hooks.contains("hook prompt"));
         assert_eq!(plan(&path, &refs, false, false).unwrap(), Plan::Delete, "nothing but hippo was in it");
         std::fs::write(&path, "{ // comment\n}").unwrap();
-        assert!(plan(&path, &refs, true, true).is_err(), "JSON with comments is left alone");
+        let Plan::Write(s) = plan(&path, &refs, true, true).unwrap() else { panic!() };
+        assert!(s.contains("// comment") && s.contains("hook prompt"), "{s}");
+        std::fs::write(&path, s).unwrap();
+        let Plan::Write(s) = plan(&path, &refs, false, false).unwrap() else { panic!("a comment is left") };
+        assert!(s.contains("// comment") && !s.contains("hippo"), "{s}");
+        std::fs::write(&path, "{ \"a\": ").unwrap();
+        assert!(plan(&path, &refs, true, true).is_err(), "what is no JSON is left alone");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

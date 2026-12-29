@@ -33,7 +33,7 @@ impl Target {
         }
     }
 
-    fn preview(self, remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+    fn preview(self, remove: bool, no_hooks: bool) -> Result<setup::Preview> {
         match self {
             Target::ClaudeCode => setup::claude_preview(remove, no_hooks),
             Target::Other(a) => setup::preview(a, remove, no_hooks),
@@ -74,11 +74,17 @@ pub fn setup_all(
     let (mut todo, mut broken) = (Vec::new(), Vec::new());
     for t in found {
         match t.preview(false, o.no_hooks) {
-            Ok(lines) if lines.is_empty() => println!("  {}: already set up", t.name()),
-            Ok(lines) => {
+            Ok(p) if p.lines.is_empty() && p.left.is_empty() => println!("  {}: already set up", t.name()),
+            Ok(p) => {
                 println!("  {}", t.name());
-                lines.iter().for_each(|l| println!("      {l}"));
-                todo.push(t);
+                p.lines.iter().for_each(|l| println!("      {l}"));
+                p.left.iter().for_each(|l| println!("      left alone: {l}"));
+                if !p.lines.is_empty() {
+                    todo.push(t);
+                }
+                if !p.left.is_empty() {
+                    broken.push(t.name());
+                }
             }
             Err(e) => {
                 println!("  {}: left alone, {e:#}", t.name());
@@ -114,7 +120,9 @@ pub fn setup_all(
             let options = setup::Options { dry_run: false, no_hooks: o.no_hooks, remove: false, many: true };
             if let Err(e) = t.run(options) {
                 println!("    {e:#}");
-                broken.push(t.name());
+                if !broken.contains(&t.name()) {
+                    broken.push(t.name());
+                }
             }
         }
     }
@@ -173,28 +181,29 @@ pub fn ending(notes: Option<usize>) {
 /// `hippo-mem uninstall`: take hippo out of every agent. `rules` removes what
 /// `hippo-mem rules` wrote into instruction files.
 pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) -> Result<()> {
-    let (mut found, mut broken) = (false, Vec::new());
+    // (the agent, what is left in a file of its), said at the end.
+    let (mut found, mut broken) = (false, Vec::<(&str, String)>::new());
     for t in Target::all() {
-        let lines = match t.preview(true, false) {
-            Ok(lines) => lines,
+        let p = match t.preview(true, false) {
+            Ok(p) => p,
             Err(e) => {
-                println!("{}: take hippo out by hand, {e:#}", t.name());
-                broken.push(t.name());
+                broken.push((t.name(), format!("{e:#}")));
                 continue;
             }
         };
-        if lines.is_empty() {
+        if p.lines.is_empty() {
+            broken.extend(p.left.into_iter().map(|l| (t.name(), l)));
             continue;
         }
         found = true;
         println!("{}", t.name());
         if dry_run {
-            lines.iter().for_each(|l| println!("    would {l}"));
+            p.lines.iter().for_each(|l| println!("    would {l}"));
+            broken.extend(p.left.into_iter().map(|l| (t.name(), l)));
         } else if let Err(e) =
             t.run(setup::Options { dry_run: false, no_hooks: false, remove: true, many: true })
         {
-            println!("    {e:#}");
-            broken.push(t.name());
+            broken.push((t.name(), format!("{e:#}")));
         }
     }
     if setup::plugin_is_on() {
@@ -211,7 +220,11 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
         println!("No agent here has anything of hippo's to take out.");
     }
     if !broken.is_empty() {
-        bail!("not taken out in full: {} (see above)", broken.join(", "));
+        println!("\nHippo is still in these files:");
+        broken.iter().for_each(|(name, l)| println!("  {name}: {l}"));
+        let mut names: Vec<&str> = broken.iter().map(|b| b.0).collect();
+        names.dedup();
+        bail!("not taken out in full: {} (see above)", names.join(", "));
     }
     Ok(())
 }
@@ -243,12 +256,19 @@ pub fn stays(home: &Path, db: &Path, count: Option<i64>) {
         "  team files (.hippo/memories.jsonl in your repositories): they belong to the repository;\n      \
          to delete one: git rm .hippo/memories.jsonl"
     );
-    let backups = setup::backups();
-    if !backups.is_empty() {
-        println!(
-            "  copies of settings from before hippo changed them (delete when you no longer want them):"
-        );
-        backups.iter().for_each(|b| println!("      {}", b.display()));
+    let (later, before): (Vec<PathBuf>, Vec<PathBuf>) =
+        setup::backups().into_iter().partition(|b| setup::holds_ours(b));
+    for (files, what) in [
+        (before, "from before hippo changed them (delete when you no longer want them)"),
+        (
+            later,
+            "from before a later change, with hippo's entries in them (delete when you no longer want them)",
+        ),
+    ] {
+        if !files.is_empty() {
+            println!("  copies of settings {what}:");
+            files.iter().for_each(|b| println!("      {}", b.display()));
+        }
     }
 }
 
@@ -341,6 +361,9 @@ pub fn delete_data(home: &Path, db: &Path, count: i64, answer: Option<&mut dyn B
     let _ = std::fs::remove_dir(home.join("models"));
     let _ = std::fs::remove_dir(home);
     println!("Deleted {} and the models.", memories(count));
+    println!(
+        "Close the agent sessions that are still open: hippo-mem runs in them, and has nothing to save to now."
+    );
     Ok(true)
 }
 

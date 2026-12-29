@@ -293,7 +293,7 @@ fn setup_keeps_both_and_says_so() {
     h.ok(&["setup", "copilot"]);
     let v = h.json(&mcp);
     let names: Vec<&String> = v["mcpServers"].as_object().unwrap().keys().collect();
-    assert_eq!(names, ["hippo-memory", "hippo-mem"], "{v}");
+    assert_eq!(names, ["hippo-mem", "hippo-memory"], "{v}");
 
     let toml = h.at(".codex/config.toml");
     std::fs::create_dir_all(toml.parent().unwrap()).unwrap();

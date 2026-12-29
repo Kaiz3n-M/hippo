@@ -218,6 +218,113 @@ fn put_first(text: &str, node: &Node, key: Option<&str>, item: &Value) -> String
     out
 }
 
+/// `text` with `item` last in the list `node`: on a line of its own after items
+/// that have one, and after what is said on the line of the last.
+fn put_last(text: &str, node: &Node, item: &Value) -> String {
+    let members = node.members.as_deref().unwrap_or_default();
+    let (Some(first), Some(last)) = (members.first(), members.last()) else {
+        return put_first(text, node, None, item);
+    };
+    let (newline, unit) = style(text);
+    let end = last.value.span.end;
+    let comma = skip(text, end);
+    let had = text[comma..].starts_with(',');
+    let mut at = if had { comma + 1 } else { end };
+    let lines = text[node.span.start..first.start].contains('\n');
+    let entry = if lines {
+        let line = text[at..].find('\n').map_or(at, |i| at + i);
+        if skip(text, at) >= line && !text[at..line].contains("/*") {
+            at = if text[..line].ends_with('\r') { line - 1 } else { line };
+        }
+        let ind = indent_of(text, last.start);
+        format!("{newline}{ind}{}", written(item, ind, unit, newline))
+    } else {
+        format!(" {}", written(item, indent_of(text, last.start), unit, newline))
+    };
+    let mut out = text.to_string();
+    out.insert_str(at, &entry);
+    if !had {
+        out.insert(end, ',');
+    }
+    out
+}
+
+/// The first place where `a` is not yet as `b`, and what to do there.
+enum Step {
+    Remove,
+    Set(Value),
+    Append(Value),
+}
+
+fn step(a: &Value, b: &Value, path: &mut Vec<String>) -> Option<Step> {
+    if a == b {
+        return None;
+    }
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            if let Some(k) = a.keys().find(|k| !b.contains_key(*k)) {
+                path.push(k.clone());
+                return Some(Step::Remove);
+            }
+            let (k, v) = b.iter().find(|(k, v)| a.get(*k) != Some(v))?;
+            path.push(k.clone());
+            a.get(k).map_or(Some(Step::Set(v.clone())), |old| step(old, v, path))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            let i = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+            let Some(new) = b.get(i) else {
+                path.push(i.to_string());
+                return Some(Step::Remove);
+            };
+            let Some(old) = a.get(i) else { return Some(Step::Append(new.clone())) };
+            path.push(i.to_string());
+            if a[i..].contains(new) { Some(Step::Remove) } else { step(old, new, path) }
+        }
+        _ => Some(Step::Set(b.clone())),
+    }
+}
+
+/// `text` changed so that it holds `value`. What is the same in both keeps its
+/// text: comments, spaces, and numbers as they were written (`1.10`, or one
+/// with more digits than a float holds).
+pub fn hold(text: &str, value: &Value) -> Result<String> {
+    let mut out = text.to_string();
+    for _ in 0..1000 {
+        let mut path = Vec::new();
+        let Some(step) = step(&parse(&out)?, value, &mut path) else { return Ok(out) };
+        let keys: Vec<&str> = path.iter().map(String::as_str).collect();
+        if keys.is_empty() {
+            bail!("not an object");
+        }
+        out = match step {
+            Step::Remove => remove(&out, &keys)?,
+            Step::Set(v) => set_at(&out, &keys, &v)?,
+            Step::Append(v) => {
+                let (root, _) = parse_nodes(&out)?;
+                put_last(&out, find(&root, &keys).context("a list that is not there")?, &v)
+            }
+        };
+    }
+    bail!("too much to change")
+}
+
+/// `set`, also for an item of a list.
+fn set_at(text: &str, path: &[&str], value: &Value) -> Result<String> {
+    if skip(text, 0) < text.len() {
+        let (root, _) = parse_nodes(text)?;
+        if let Some(node) = find(&root, path) {
+            let (newline, unit) = style(text);
+            let mut out = text.to_string();
+            out.replace_range(
+                node.span.clone(),
+                &written(value, indent_of(text, node.span.start), unit, newline),
+            );
+            return Ok(out);
+        }
+    }
+    set(text, path, value)
+}
+
 fn find<'a>(root: &'a Node, path: &[&str]) -> Option<&'a Node> {
     path.iter().try_fold(root, |n, k| member(n, k).map(|m| &m.value))
 }
@@ -361,6 +468,35 @@ mod tests {
             assert_eq!(set(&added, &["mcpServers", "hippo"], &ours()).unwrap(), added, "twice");
             assert_eq!(remove(&added, &["mcpServers", "hippo"]).unwrap(), mine, "{added}");
         }
+    }
+
+    #[test]
+    fn hold_changes_only_what_differs() {
+        let mine = "{\n  // big\n  \"n\": 12345678901234567890123, \"f\": 1.10,\n  \"hooks\": {\n    \"Stop\": [\n      {\"a\": 1}, // one\n      {\"b\": [2.50]} // two\n    ],\n    \"Empty\": []\n  }\n}\n";
+        for mine in [mine.to_string(), mine.replace('\n', "\r\n"), mine.replace("[2.50]}", "[2.50]},")] {
+            let mut want = parse(&mine).unwrap();
+            want["hooks"]["Stop"].as_array_mut().unwrap().push(ours());
+            want["hooks"]["Start"] = json!([ours()]);
+            let on = hold(&mine, &want).unwrap();
+            assert_eq!(parse(&on).unwrap(), want, "{on}");
+            for kept in
+                ["12345678901234567890123", "1.10", "[2.50]", "// big", "// one", "// two", "\"Empty\": []"]
+            {
+                assert!(on.contains(kept), "{kept}: {on}");
+            }
+            assert_eq!(
+                on.matches("\r\n").count(),
+                if mine.contains('\r') { on.matches('\n').count() } else { 0 }
+            );
+            let back = hold(&on, &parse(&mine).unwrap()).unwrap();
+            assert_eq!(parse(&back).unwrap(), parse(&mine).unwrap(), "{back}");
+            assert!(back.contains("1.10") && back.contains("// two"), "{back}");
+        }
+        // One taken out of the middle, one changed inside, one put last.
+        let t = "[{\"h\": [1, 2]}, 7, 8.0]";
+        let want = json!({"l": [{"h": [2]}, 8.0, 9]});
+        assert_eq!(hold(&format!("{{\"l\": {t}}}"), &want).unwrap(), "{\"l\": [{\"h\": [2]}, 8.0, 9]}");
+        assert!(hold("[1]", &json!({})).is_err());
     }
 
     #[test]
