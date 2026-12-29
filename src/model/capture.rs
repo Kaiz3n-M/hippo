@@ -847,10 +847,11 @@ fn store_one(
     if f.before.is_some() && old.is_none() {
         return Ok(None); // What came after it is gone.
     }
-    let text = match old.as_ref().filter(|_| f.before.is_none()).and_then(|(_, o)| e.get(*o)) {
-        Some(m) => with_former(f, &m),
-        None => f.text.clone(),
-    };
+    let text =
+        match old.as_ref().filter(|_| f.before.is_none()).map(|(_, o)| e.stored(*o)).transpose()?.flatten() {
+            Some(m) => with_former(f, &m),
+            None => f.text.clone(),
+        };
     let to = old.as_ref().map_or(to, |(of, _)| if of == GLOBAL { GLOBAL } else { to });
     let tags = [TAG.to_string()];
     e.project = Some(ns.to_string());

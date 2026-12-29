@@ -201,6 +201,14 @@ fn what_the_agent_saves_waits_for_a_person_and_what_the_user_states_does_not() {
     }
     has(&s.ok(&["review", "accept", "w1"]), &["w1 is saved as #"]);
     has(&s.tool("recall", json!({"query": "till port"})), &["8080"]);
+    // Since the agent said it, the user has: that stays, and the page says since when.
+    let old = s.ok(&["remember", "The crane is painted yellow"]);
+    let old: i64 = old.trim().trim_start_matches("saved #").parse().unwrap();
+    has(&s.tool("remember", json!({"text": "The crane is painted green", "replaces": old})), &["w3"]);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    s.ok(&["remember", "The crane is painted blue", "--replaces", &old.to_string()]);
+    has(&s.ok(&["review"]), &[&format!("only as a former value of #{}, said on 20", old + 1)]);
+    s.ok(&["review", "drop", "w3"]);
     has(&s.ok(&["review", "off"]), &["1 still waiting"]);
     s.ok(&["review", "drop", "all"]);
     assert!(s.tool("remember", json!({"text": "The lift is out of order"})).starts_with("saved #"));

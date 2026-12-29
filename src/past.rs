@@ -117,8 +117,7 @@ fn only_asked(t: &str) -> bool {
         | (?:has|have|needs?|must)\ (?:still\ )?(?:to\ )?(?:agree|decide|approve|confirm|sign) | (?:will|to)\ (?:ask|check|discuss)
         | thinks?\ about | (?:would|will|do|does|did)\ not\ (?:agree|want|do) | rather\ not | not\ sure
         | refused | declined | denied | rejected | turned\ down | said\ no | put\ off | deferred | on\ hold | backlog | wish\ list )\b";
-    let rule = r"(?ix)(?:^|\s)(?: only | always | never | every | each | once | twice | daily | weekly | monthly | quarterly | yearly
-        | instead\ of | rather\ than | from\ now\ on | no\ longer | no\ more )\b";
+    let rule = r"(?ix)(?:^|\s)(?: only\ (?:once|twice|every|on|in|at|when|where) | always | never | every | each | once | twice | from\ now\ on )\b";
     re(&OPEN, open).is_match(t) || !re(&RULE, rule).is_match(&t[asked.end()..])
 }
 
@@ -253,13 +252,16 @@ mod tests {
             "The client asked for a price of 15 euros.",
             "Kestrel asked for the API limit of 500 requests per minute.",
             "Kestrel asked for the deploys every Monday, which we would rather not do.",
+            "The client asked for 15 euros instead of 20.",
+            "Kestrel Road asked for a monthly report instead of a weekly one.",
+            "The harbour office asked for steps of 30 minutes rather than exact minutes.",
+            "Ben asked for a locker, but only after the renovation.",
             "Staff asked for the office to open at 9 from now on, the owner has to agree.",
         ] {
             assert!(is_plan(t), "{t}");
         }
         for t in [
             "The bank has asked for the statement only twice a year.",
-            "Kestrel Road asked for a monthly report instead of a weekly one.",
             "Hana asked for the invoices as PDF from now on.",
             "Oriel requested a call every Monday.",
         ] {

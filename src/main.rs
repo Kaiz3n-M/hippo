@@ -2997,7 +2997,8 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
         CaptureCmd::Undo { reading } => match capture::undo(engine, reading, now)? {
             Some((id, n)) => {
                 println!(
-                    "Took back reading {id}: {n} memories are gone, and what they had replaced is there again."
+                    "Took back reading {id}: {n} {} gone, and what had been replaced is there again.",
+                    if n == 1 { "memory is" } else { "memories are" }
                 );
                 for m in capture::not_its_own(engine.conn(), id)? {
                     println!("#{m} stays: capture did not save it (to delete it: hippo-mem forget {m})");

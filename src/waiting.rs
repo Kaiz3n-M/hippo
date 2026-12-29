@@ -579,7 +579,7 @@ pub fn listed(e: &Engine) -> Result<Vec<Value>> {
     let now = e.clock();
     let there = all(e.conn())?;
     let text = |r: i64| {
-        e.stored_text(r).map(|t| json!({"id": r, "text": secrets::redact(&t).0, "said": e.get(r).map(|m| day::date(m.created_at))}))
+        e.stored_text(r).map(|t| json!({"id": r, "text": secrets::redact(&t).0, "said": e.stored(r).ok().flatten().map(|m| day::date(m.created_at))}))
     };
     let roots: Vec<Root> = there.iter().map(|w| root(e.conn(), &there, w)).collect();
     let of = |(i, w): (usize, &Waiting)| {

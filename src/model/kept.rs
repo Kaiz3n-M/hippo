@@ -175,7 +175,7 @@ fn by_hand(e: &Engine, f: &Fact) -> bool {
     let hand = matches!(of.as_deref(), Some(source::UI | source::CLI));
     // What the hook picked up are the very words the fact is made of.
     let own = matches!(of.as_deref(), Some(source::SESSION | source::CAPTURE));
-    let newer = !own && e.get(old).is_some_and(|m| f.at > 0 && m.created_at > f.at);
+    let newer = !own && e.stored(old).ok().flatten().is_some_and(|m| f.at > 0 && m.created_at > f.at);
     hand && !f.theirs || newer
 }
 
