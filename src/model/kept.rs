@@ -39,12 +39,21 @@ enum Now {
 
 /// The notes that were saved while the session ran, and what became of them.
 #[derive(Debug, Default)]
-pub(super) struct Kept(Vec<(String, Now)>);
+pub(super) struct Kept {
+    notes: Vec<(String, Now)>,
+    /// What the prompt hook saved of the user's words here and is there still
+    /// (id, when it was said): the user may take it back later on.
+    pub(super) picked: Vec<(i64, i64)>,
+}
+
+/// A note of the prompt hook may bear another clock than the transcript.
+const APART: i64 = 3600;
 
 impl Kept {
     pub(super) fn of(conn: &Connection, transcript: &Path) -> Result<Kept> {
         let Ok(f) = std::fs::File::open(transcript) else { return Ok(Kept::default()) };
         let (mut asked, mut out): (HashMap<String, String>, Vec<(String, Now)>) = Default::default();
+        let mut picked = Vec::new();
         for raw in std::io::BufReader::new(f).split(b'\n') {
             let raw = raw?;
             let line = String::from_utf8_lossy(&raw);
@@ -85,20 +94,23 @@ impl Kept {
                     match id.map_or(Ok(Now::Gone), |i| now(conn, i))? {
                         // The user's words as they were: a sentence that is
                         // understood by itself may stand beside them.
-                        Now::There => {}
+                        Now::There => {
+                            let at = v["timestamp"].as_str().and_then(pause::seconds).map_or(0, |t| t as i64);
+                            picked.extend(id.filter(|&i| by_hook(conn, i, at)).map(|i| (i, at)));
+                        }
                         n => out.push((x.text, n)),
                     }
                 }
             }
         }
-        Ok(Kept(out))
+        Ok(Kept { notes: out, picked })
     }
 
     /// Whether `f` is not to be stored, as this was decided before.
     pub(super) fn settles(&self, e: &Engine, f: &Fact) -> bool {
         by_hand(e, f)
             || again(e.conn(), f)
-            || self.0.iter().any(|(text, now)| match now {
+            || self.notes.iter().any(|(text, now)| match now {
                 Now::Gone => same(e, &f.text, text),
                 Now::There => f.replaces.is_none() && same(e, &f.text, text),
                 Now::Replaced(at, by) => {
@@ -106,6 +118,30 @@ impl Kept {
                 }
             })
     }
+}
+
+/// Whether the prompt hook saved note `id` when this was said, and not long
+/// before, in another session.
+fn by_hook(conn: &Connection, id: i64, at: i64) -> bool {
+    let q = "SELECT 1 FROM memories WHERE id = ?1 AND source = ?2 AND key IS NULL AND created_at >= ?3";
+    let row = rusqlite::params![id, source::CAPTURE, at - APART];
+    at > 0 && conn.prepare_cached(q).and_then(|mut q| q.exists(row)).unwrap_or(false)
+}
+
+/// Whether the user takes something back in `text`: without such words a
+/// model's word is not enough to delete what they said.
+pub(super) fn takes_back(text: &str) -> bool {
+    static R: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?ix)\b(?: scrap | scratch | strike | forget | ignore | disregard | never\ ?mind | retract | misspoke
+            | mistaken | wrong | not\ (?:true|right|so) | mixed?(?:\ \w+)?\ up | mixing | confus\w+ | thinking\ of
+            | between\ us | off\ the\ record | to\ yourself | (?:don.?t|do\ not|no\ need\ to|needn.?t|not\ to)\ (?:\w+\ )?(?:save|keep|note|store|remember|record|write)
+            | take\ (?:that|it|this)\ back | (?:leave|keep)\ (?:that|it|this)\ out | drop\ (?:that|it|this) | delete
+            | (?:what|as)\ i\ (?:just\ )?said | said\ (?:that|it|earlier) )\b",
+        )
+        .expect("a valid pattern")
+    });
+    R.is_match(&text.replace('\u{2019}', "'"))
 }
 
 /// `saved #12`, `already known as #12`.

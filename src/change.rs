@@ -34,6 +34,9 @@ use std::collections::HashSet;
 pub struct Change {
     pub from: Vec<String>,
     pub to: Vec<String>,
+    /// What moved, where the memory says it apart from the values: "the
+    /// receipt mailer" of "the receipt mailer moved off teasel".
+    pub what: Vec<String>,
 }
 
 /// A word of a memory or question, or a clause boundary (`None`).
@@ -203,6 +206,45 @@ fn planned(t: &[Tok], i: usize) -> bool {
     })
 }
 
+/// What has to be done, not what was: "its input must be converted from
+/// Windows-1252", "needs to be moved off barley".
+fn bidden(t: &[Tok], i: usize) -> bool {
+    let i = if i > 0 && is(&t[i - 1], "be") { i - 1 } else { i };
+    let word = |back: usize| i.checked_sub(back).map(|j| &t[j]);
+    word(1).is_some_and(|w| any(w, &["must", "can", "cannot", "can't", "shall"]))
+        || word(1).is_some_and(|w| is(w, "to"))
+            && word(2).is_some_and(|w| any(w, &["has", "have", "needs", "need", "had", "needed"]))
+}
+
+/// Verbs that end the name of what moved: "the cron on Pumpernickel runs …".
+#[rustfmt::skip]
+const DOES: &[&str] = &[
+    "run", "runs", "ran", "live", "lives", "go", "goes", "use", "uses", "sit", "sits", "work", "works",
+    "sends", "stays", "having",
+];
+
+/// The words from `i` that name a thing, up to `end`: "the ownership of the
+/// ledger module" goes on past "of", "the cron on Pumpernickel" ends at "on".
+fn thing(t: &[Tok], i: usize, end: usize) -> Vec<String> {
+    let start = (i..end).find(|&j| !any(&t[j], LEAD)).unwrap_or(end);
+    let ends = |w: &str| (CUT.contains(&w) && w != "of") || DOES.contains(&w);
+    let words = t[start..end].iter().map_while(|w| w.as_deref().filter(|w| !ends(w)));
+    stems(&words.collect::<Vec<_>>().join(" "))
+}
+
+/// What the verb at `i` moved, the values beginning at `value`: named before
+/// the verb, or between the verb and the value. Where the clause
+/// begins with the verb ("…, having moved off teasel"), what the memory
+/// begins with.
+fn moved(t: &[Tok], i: usize, value: usize) -> Vec<String> {
+    let mut before = thing(t, clause(t, i).start, i);
+    if before.is_empty() && clause(t, i).all(|j| j >= i || any(&t[j], &["having", "was", "has", "been"])) {
+        before = thing(t, 0, i);
+    }
+    before.extend(thing(t, i + 1, value));
+    before
+}
+
 /// "took over", "has taken over".
 fn takes_over(t: &[Tok], i: usize) -> bool {
     any(&t[i], &["take", "takes", "took", "taken", "taking"]) && t.get(i + 1).is_some_and(|x| is(x, "over"))
@@ -239,13 +281,14 @@ pub fn change(text: &str) -> Option<Change> {
             );
         // "a nice change from the rush", "a big move": a noun, not a change made.
         let noun = i > 0 && w != "longer" && any(&t[i - 1], NOUN_BEFORE);
-        if !trigger || noun || planned(&t, i) {
+        if !trigger || noun || planned(&t, i) || (MOVE.contains(&w) && bidden(&t, i)) {
             continue;
         }
         if takes_over(&t, i) {
             // "Rhys has taken over the send from Tamsin": who did it before.
             let Some(f) = find(&t, i + 2, i + 12, &["from"]) else { continue };
             c.from.extend(phrase_at(&t, f + 1).into_iter().take(2));
+            c.what.extend(thing(&t, i + 2, f));
             let who = (0..i).rev().find(|&j| !any(&t[j], &["has", "have", "had", "is", "was", "will"]));
             c.to.extend(who.map_or(vec![], |j| phrase_before(&t, j + 1)));
             found = true;
@@ -262,6 +305,7 @@ pub fn change(text: &str) -> Option<Change> {
             }
             if let Some(f) = from {
                 c.from.extend(phrase_at(&t, f + 1));
+                c.what.extend(moved(&t, i, to.map_or(f, |x| x.min(f))));
             }
             if let Some(x) = to {
                 c.to.extend(phrase_at(&t, x + 1));
@@ -385,7 +429,8 @@ pub fn past_only(text: &str) -> bool {
 fn has_past(t: &[Tok]) -> bool {
     t.iter().enumerate().any(|(i, x)| {
         any(x, PAST)
-            || (used_to(t, i) && !planned(t, i))
+            // "…, because the check used to wake people": why, not what was.
+            || (used_to(t, i) && !planned(t, i) && !t[..i].iter().any(|p| is(p, "because")))
             || (is(x, "longer") && i > 0 && is(&t[i - 1], "no"))
             || (is(x, "until")
                 && t[..i].iter().any(|p| any(p, &["was", "were", "ran", "lived", "had", "used", "worked"])))
@@ -556,7 +601,15 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
     let values: HashSet<&String> = c.from.iter().chain(&c.to).collect();
     // The subject both name, besides the values: "staging" in "staging runs
     // on Heroku" and "we moved staging from Heroku to Fly.io".
-    let shared_subject = o.iter().any(|w| n.contains(w) && !values.contains(w));
+    // Where the change says what moved, only that: "the planner runs on teasel"
+    // stays when "the receipt mailer moved off teasel". An owner's name says
+    // whose, not what.
+    let what: Vec<&String> =
+        c.what.iter().filter(|w| !new.names.contains(*w) && !values.contains(w)).collect();
+    let shared_subject = match what.is_empty() {
+        true => o.iter().any(|w| n.contains(w) && !values.contains(w)),
+        false => what.into_iter().any(|w| o.contains(w)),
+    };
     !c.from.is_empty()
         && c.from.iter().all(|w| o.contains(w))
         && !c.to.iter().any(|w| o.contains(w))
@@ -720,6 +773,39 @@ mod tests {
         assert!(older(&mem(6, "The package manager is npm"), &sw));
         let q = mem(7, "We used to use Redis for the job queue, now Sidekiq uses Postgres");
         assert!(!older(&mem(8, "We use Redis for caching"), &q));
+    }
+
+    #[test]
+    fn a_change_is_about_what_moved() {
+        let old = |o: &str, n: &str| older(&mem(1, o), &mem(2, n));
+        let mailer = "The rider receipt mailer runs on the machine burdock, having moved off teasel.";
+        assert!(!old("The nightly planner job runs on teasel (from ops/hosts.md)", mailer));
+        assert!(!old("teasel's hosting contract runs out on 31 January.", mailer));
+        assert!(old("The receipt mailer runs on teasel", mailer));
+        let cron = "The backfill cron on Pumpernickel runs every Wednesday at 03:00, moved from Tuesdays \
+                    because the monthly maintenance reboot on the first Tuesday collided with it.";
+        let reboot = "Pumpernickel is rebooted for maintenance on the first Tuesday of every month at 03:00.";
+        assert!(!old(reboot, cron));
+        assert!(old("The backfill cron runs on Tuesday at 03:00", cron));
+        let previews = "The sound archive waveform preview job has been moved off barley and runs on teasel";
+        assert!(old("The sound archive previews are generated on the host barley.", previews));
+        let alarm = "The sound archive disk-space alarm waits for 92 percent, because the nightly checksum \
+                     run briefly reaches the high eighties and used to wake people";
+        assert!(!old(alarm, previews));
+        // What has to be done is no change.
+        assert!(!old(
+            "The lab's CSV export is Windows-1252, not UTF-8, so it must be converted before parsing.",
+            "The lab importer should not be simplified, because its input must be converted from \
+             Windows-1252 before parsing."
+        ));
+        let signoff = "Osei has taken over the final release sign-off from Maren";
+        assert!(!old(
+            "The team decided against Maren's proposed uptime check (recorded in the notes)",
+            signoff
+        ));
+        assert!(old("Maren gives the final sign-off on each release", signoff));
+        let search = "Catalogue search moved from Bramble to Teasel because Bramble was short of memory.";
+        assert!(old("SEARCH_URL points at bramble, the box running the catalogue search", search));
     }
 
     #[test]

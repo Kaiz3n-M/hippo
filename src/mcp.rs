@@ -35,6 +35,8 @@ pub struct Hippo {
     had: Arc<Mutex<std::collections::HashSet<i64>>>,
     /// Whether `look` answers (HIPPO_SECOND_LOOK).
     looks: bool,
+    /// The encoders, while they load: `recall` waits for them.
+    coming: Option<crate::coming::Coming>,
     /// A name for this server in the notes of `last`.
     server: Arc<str>,
     /// Model mode (`model`); None in CPU mode.
@@ -722,10 +724,17 @@ impl Hippo {
             session: Arc::new(Mutex::new(None)),
             had: Default::default(),
             looks: true,
+            coming: None,
             server: format!("{}{}-{}", last::SERVER, std::process::id(), last::clock() as i64).into(),
             llm: None,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// The encoders `recall` waits for while they load.
+    pub fn with_coming(mut self, coming: Option<crate::coming::Coming>) -> Self {
+        self.coming = coming;
+        self
     }
 
     /// Whether the second look (`look`) says anything.
@@ -1093,6 +1102,9 @@ impl Hippo {
         one of them names, or a part of it is missing, call again with that name or part before you answer.")]
     async fn recall(&self, Parameters(a): Parameters<RecallArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
+        if let Some(c) = &self.coming {
+            c.wait();
+        }
         caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
     }
 

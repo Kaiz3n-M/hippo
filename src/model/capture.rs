@@ -17,6 +17,8 @@
 
 #[path = "kept.rs"]
 mod kept;
+#[path = "mend.rs"]
+mod mend;
 
 use super::provider::Limited;
 use super::{Config, Stage, json_object};
@@ -122,7 +124,7 @@ subject has another value now, in whatever words), else null. Check each stored 
 not if both can be true. \"was\": then the former value \
 in a few words.
 
-\"drop\": ids of stored memories marked with this session that the developer now does not want kept.
+\"drop\": ids of stored memories marked with this session that the developer now does not want kept or has taken back as wrong.
 
 Reply with JSON: {\"facts\": [{\"n\": 3, \"quote\": \"...\", \"text\": \"...\", \"about\": \"project\", \"kind\": \
 \"fact\", \"file\": null, \"replaces\": null, \"was\": null}], \"drop\": []}. An empty list is a good answer when \
@@ -436,6 +438,7 @@ fn check(f: &Value, p: &Piece, near: &[Memory]) -> std::result::Result<Fact, No>
     let mut there: BTreeSet<String> =
         p.entries.iter().chain(&p.earlier).flat_map(|e| numbers(&e.text)).collect();
     there.extend(old.iter().flat_map(|m| numbers(&m.text)));
+    there.extend(p.entries.iter().flat_map(|e| mend::in_words(&e.text)));
     let undated = without_dates(&text);
     if numbers(&undated).iter().any(|w| !there.contains(w) && !there.iter().any(|t| t.contains(w.as_str()))) {
         return Err(No::Number);
@@ -472,6 +475,23 @@ fn check(f: &Value, p: &Piece, near: &[Memory]) -> std::result::Result<Fact, No>
     })
 }
 
+/// The same, and what is refused for its form only is repaired if it can be.
+fn checked(
+    f: &Value,
+    p: &Piece,
+    near: &[Memory],
+    around: impl FnOnce() -> mend::Around,
+) -> std::result::Result<Fact, No> {
+    let why = match check(f, p, near) {
+        Err(why) => why,
+        ok => return ok,
+    };
+    let Some(f) = mend::mend(f, p, why) else { return Err(why) };
+    let fact = check(&f, p, near).map_err(|_| why)?;
+    let i = whole(&f["n"]).map_or(0, |n| n as usize - 1);
+    if around().allows(&fact.text, p, i) { Ok(fact) } else { Err(why) }
+}
+
 /// `text` without its dates, which the model may have worked out.
 fn without_dates(text: &str) -> String {
     static R: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
@@ -480,7 +500,8 @@ fn without_dates(text: &str) -> String {
             r"(?ix)\b\d{4}-\d{2}(?:-\d{2})?\b
             | \b\d{1,2}(?:st|nd|rd|th)?\ (?:of\ )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:,?\ \d{4}\b)?
             | \b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\ \d{1,2}(?:st|nd|rd|th)?\b(?:,?\ \d{4}\b)?
-            | \b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\ \d{4}\b",
+            | \b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\ \d{4}\b
+            | \b(?:spring|summer|autumn|fall|winter)\ (?:of\ )?\d{4}\b",
         )
         .expect("a valid pattern")
     });
@@ -773,7 +794,12 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
         let words: usize =
             p.entries.iter().filter(|x| x.who == Who::User).map(|x| x.text.split_whitespace().count()).sum();
         if words >= MIN_WORDS || run.is_some() && !p.entries.is_empty() {
-            let own = own(e.conn(), id)?;
+            let mut own = own(e.conn(), id)?;
+            // What the prompt hook saved of this session goes the same way, if
+            // the user takes something back after it.
+            let back = p.entries.iter().filter(|x| x.who == Who::User && kept::takes_back(&x.text));
+            let back = back.map(|x| x.at).max().unwrap_or(0);
+            own.extend(kept.picked.iter().filter(|(_, at)| *at <= back).map(|(i, _)| *i));
             let near = near(e, &scope, &p, &own)?;
             let top: i64 =
                 e.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
@@ -798,7 +824,7 @@ fn read(e: &mut Engine, cfg: &Config, id: &str, now: i64, r: &mut Report) -> Res
             };
             let mut facts: Vec<Fact> = Vec::new();
             for f in v["facts"].as_array().into_iter().flatten().take(MAX_FACTS) {
-                let ok = check(f, &p, &near);
+                let ok = checked(f, &p, &near, || mend::Around::of(path));
                 match ok.and_then(|x| if kept.settles(e, &x) { Err(No::Settled) } else { Ok(x) }) {
                     Ok(x) if facts.iter().any(|y| y.text == x.text) => {}
                     Ok(mut x) => {
