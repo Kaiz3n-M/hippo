@@ -19,6 +19,7 @@ mod glossary;
 mod goon;
 mod guard;
 mod heard;
+mod history;
 mod hook;
 mod http;
 mod import;
@@ -288,6 +289,11 @@ enum Cmd {
     List {
         #[arg(long, default_value_t = 20)]
         limit: usize,
+    },
+    /// The values a fact had, oldest first: by memory number, key or words.
+    History {
+        #[arg(required = true)]
+        what: Vec<String>,
     },
     /// Find near-duplicate and outdated memories and propose merging them
     /// (a dry run unless --apply).
@@ -1754,6 +1760,7 @@ async fn run() -> Result<()> {
             confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
         }
+        Cmd::History { what } => print!("{}", history::run(&mut engine, &ns, &what.join(" "))?),
         Cmd::List { limit } => {
             let mems = engine.list_project(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());

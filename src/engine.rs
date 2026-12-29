@@ -1678,6 +1678,11 @@ impl Engine {
 
     /// Take in the embedding model after start-up. Indexes are rebuilt on next
     /// use, which also embeds any memory saved while it was loading.
+    /// Whether `session` is another session's, of which nothing is said here.
+    pub fn hides_session(&self, session: &Option<String>) -> bool {
+        session.is_some() && self.session.is_some() && *session != self.session
+    }
+
     pub fn set_embedder(&mut self, embedder: Arc<dyn Embedder>) {
         self.embedder = Some(embedder);
         self.indexes.clear();
