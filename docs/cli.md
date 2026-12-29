@@ -16,7 +16,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem review [on\|off\|accept <id>\|drop <id>]` | off by default: what your agent saves by itself waits for your yes; see [Review before saving](#review-before-saving) |
 | `hippo-mem history <id, key or words>` | the values a fact had, oldest first; see [History](#history-and-the-past) |
 | `hippo-mem never "<word or phrase>"` | store nothing that names it; see [Never save](#never-save) |
-| `hippo-mem forget <id>...` | delete memories |
+| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it |
 | `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo-mem pause`, `hippo-mem resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
@@ -56,8 +56,8 @@ hippo-mem list --as-of 2026-03-01
 
 `history` takes a memory's number, its key, or words from any of its values,
 replaced ones too. Each value has the days it was held (your local days), how
-it was saved and what replaced it. A forgotten memory is deleted with every
-value it replaced, and appears nowhere.
+it was saved and what replaced it. A memory forgotten with its older values
+appears nowhere.
 
 `--as-of DAY` answers from what hippo-mem held as true at the end of that day.
 It is about **when hippo-mem learnt something, not when it became true**: a move
@@ -130,8 +130,10 @@ If you ask your agent to remember something, the agent still writes it, so that 
 Until you accept a correction, the old memory is the one recalled.
 
 A session start says at most once a day how many wait, and that some have for more than 30
-days; none is ever deleted by itself. An accepted memory has the day it was saved on. One whose key or
-memory got a newer value since is not saved over it: `accept` says so and it goes on waiting.
+days; none is ever deleted by itself. The list and the page show the day each was said, and an accepted
+memory has that day. **The value said last holds, in whatever order you accept them**: one that was
+said before the value you have now goes into its history, and the list says so before you accept, with the
+value it would stand behind. `accept all` does the same with several values of one thing.
 What the agent wanted to share with the team is shared when you accept it, and the list says so.
 `capture undo` also deletes what still waits of that reading. `accept`, `drop` and `off` refuse to
 run in an agent's shell. An agent that means to get round that can, as it runs as you.
@@ -152,9 +154,10 @@ Nothing whose text, key or tags name a listed word or phrase is stored: not by
 `consolidate`, and whoever saves is told so without the text being repeated.
 Cues, paths and `avoid` commands that name one are left out too. The list stays
 in the local database: no export and no team file carries it, and no model is
-sent it. With `capture` on, the model still reads the session as it was said;
-what it writes down is then checked on your computer, and refused if it names a
-listed word.
+sent it. `capture` leaves out each message of a session that names a listed word, and
+the reply to it, as it does for `<private>` parts: the model is not sent them, so other
+facts in them are not kept either. A stored memory that names one is not sent along. What the model
+writes down is checked on your computer besides.
 
 It **matches words, not meanings**. Whole words, any case and simple plurals
 (`salary` matches "Salaries" and `user.salary_band`), and an accented letter in

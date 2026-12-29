@@ -125,7 +125,7 @@ fn a_note_for_some_files_is_told_when_one_is_edited() {
     // What takes its place is for the same files; what is forgotten is gone.
     h.cli(&shop, &["remember", "--replaces", "1", "Handlers return Problem JSON with a trace id"]);
     assert!(h.edit(&shop, "s3", "src/api/a.rs").contains("trace id"));
-    h.cli(&shop, &["forget", "2"]);
+    h.cli(&shop, &["forget", "2", "--with-older"]);
     h.cli(&shop, &["remember", "The office is closed on Fridays"]);
     assert_eq!(h.edit(&shop, "s4", "src/api/a.rs"), "{}");
 }

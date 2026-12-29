@@ -957,6 +957,14 @@ fn mine(conn: &Connection, run: i64, id: i64) -> bool {
         .unwrap_or(false)
 }
 
+/// Memory `id` is about to go without what stands behind it.
+pub fn make_way(e: &mut Engine, id: i64) -> Result<()> {
+    if used(e.conn())? {
+        line_up(e, id)?;
+    }
+    waiting::moved(e.conn(), id)
+}
+
 /// Before the last value `id` of a line goes: what `capture` filed behind it
 /// (`backfill`) is a line of its own with what `id` replaced, and only the
 /// latest of that may be live again. The user's own notes go behind a captured
@@ -991,8 +999,7 @@ fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
     if e.stored_text(id).is_some() && !matches!(from.as_deref(), Some(source::SESSION | source::CAPTURE)) {
         return Ok(false);
     }
-    line_up(e, id)?;
-    waiting::moved(e.conn(), id)?;
+    make_way(e, id)?;
     let gone = e.forget_alone(&[id], |_| false)? > 0;
     // What took its place in turn stands on what it had replaced.
     let q =

@@ -1,5 +1,6 @@
 mod about;
 mod asked;
+mod behind;
 mod bench;
 mod brief;
 mod busy;
@@ -324,6 +325,12 @@ enum Cmd {
         /// With --about, show this many, closest first, instead of a selection.
         #[arg(long, requires = "about")]
         limit: Option<usize>,
+        /// Delete the older values behind it too, without asking.
+        #[arg(long, conflicts_with_all = ["about", "restore"])]
+        with_older: bool,
+        /// Delete only this one: the value before it holds again.
+        #[arg(long, conflicts_with = "about")]
+        restore: bool,
     },
     /// The rules every session here starts with: go through what may be one
     /// and confirm yours.
@@ -2273,12 +2280,12 @@ async fn run() -> Result<()> {
         }
         Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
-        Cmd::Forget { ids, mut about, limit } => {
+        Cmd::Forget { ids, mut about, limit, with_older, restore } => {
+            use std::io::IsTerminal;
+            let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
             about.iter_mut().for_each(off_record::scrub);
             about.retain(|a| !a.is_empty());
             if !about.is_empty() {
-                use std::io::IsTerminal;
-                let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
                 let mut stdin = std::io::stdin().lock();
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
                 about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
@@ -2292,7 +2299,39 @@ async fn run() -> Result<()> {
                     );
                 }
             }
-            let ids = named(&mut engine, &ns, &ids)?;
+            let given = ids;
+            let ids = named(&mut engine, &ns, &given)?;
+            let mut older = if with_older || restore { vec![] } else { behind::of(&engine, &ids)? };
+            // A key is a fact with its history.
+            older.retain(|m| m.key.as_ref().is_none_or(|k| !given.contains(k)));
+            let what = if older.is_empty() {
+                Some(if restore { behind::Older::Restore } else { behind::Older::Delete })
+            } else if person {
+                behind::ask(&older, &mut std::io::stdin().lock(), &mut std::io::stdout())?
+            } else {
+                anyhow::bail!(
+                    "nothing is deleted yet. Older values stand behind it and would go too:\n{}\n\
+                     Say which: --with-older deletes them too, --restore only the newest, so that the one before \
+                     holds again.",
+                    behind::lines(&older)
+                );
+            };
+            match what {
+                None => {
+                    println!("nothing was deleted");
+                    return Ok(());
+                }
+                Some(behind::Older::Restore) => {
+                    let n = behind::restore(&mut engine, &ids)?;
+                    println!("forgot {n}; what was replaced holds again");
+                    if let Some(left) = engine.left() {
+                        println!("But {left}.");
+                    }
+                    team_sync(&mut engine);
+                    return Ok(());
+                }
+                Some(behind::Older::Delete) => {}
+            }
             let mut said = Vec::new();
             let done = engine.forget_each(&ids, |id, gone| {
                 said.push((id, if gone { "forgot" } else { "not found" }));

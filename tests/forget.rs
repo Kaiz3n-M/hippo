@@ -173,6 +173,33 @@ fn the_tool_says_it_and_the_server_removes_it_unasked() {
     let s = call("remember", json!({"text": "Lunch is at noon", "key": "lunch"}));
     assert!(s.starts_with("saved #"), "{s}");
     assert_eq!(call("forget", json!({"key": "lunch"})), "forgot 1 under lunch");
+    // What it had replaced is named before it goes, and can hold again.
+    let num = |s: String| -> i64 {
+        s.split('#')
+            .nth(1)
+            .unwrap()
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect::<String>()
+            .parse()
+            .unwrap()
+    };
+    let old = num(call("remember", json!({"text": "The till listens on port 7000"})));
+    let new = num(call(
+        "remember",
+        json!({"text": "The till listens on port 7001", "replaces": old, "key": "till"}),
+    ));
+    for by in [json!({"id": new}), json!({"key": "till"})] {
+        let s = call("forget", by);
+        assert!(
+            s.starts_with("Nothing is deleted yet") && s.contains("port 7000") && s.contains("restore"),
+            "{s}"
+        );
+    }
+    let s = call("forget", json!({"key": "till", "older": "restore"}));
+    assert!(s.starts_with("forgot 1") && s.contains("holds again"), "{s}");
+    let s = call("list", json!({}));
+    assert!(s.contains("port 7000") && !s.contains("port 7001"), "{s}");
 
     // Its other wordings are refused, the memory is not.
     let stop = "CREATE TRIGGER no BEFORE UPDATE OF cues ON memories BEGIN SELECT RAISE(ABORT, 'no'); END";

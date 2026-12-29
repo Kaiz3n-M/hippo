@@ -203,7 +203,7 @@ hippo-mem recall "package manager" --scores # what the agent would get, with sco
 hippo-mem last "use pnpm"                   # was the agent shown this, and if not, why
 hippo-mem remember "The atlas API listens on port 8080"
 hippo-mem rules                             # confirm which notes are your rules
-hippo-mem forget 42                         # or its key
+hippo-mem forget 42                         # asks first if older values would go too
 hippo-mem history deploy.target             # the values a fact had, oldest first
 hippo-mem never salary                      # store nothing that names it
 hippo-mem sessions search "flaky test"      # what was said in past Claude Code sessions

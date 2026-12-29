@@ -952,7 +952,7 @@ fn export(
                         e.paths = crate::paths::of(engine.conn(), m.id)?;
                     }
                 }
-                Some(_) if t.state == PENDING => {
+                Some(_) if t.state == PENDING && entry_stage != Some(0) => {
                     // Replaced before it was ever written: share nothing.
                     unmap(engine, ns, &t.sid)?;
                 }
@@ -994,6 +994,10 @@ fn export(
                     if let Some(e) = entries.get_mut(&t.sid) {
                         e.superseded_by = Some(target);
                         report.ended += 1;
+                    }
+                    // Its line was there from before it was unshared.
+                    if t.state == PENDING {
+                        set_mapping(engine, ns, &t.sid, t.mid, SYNCED)?;
                     }
                 }
             }

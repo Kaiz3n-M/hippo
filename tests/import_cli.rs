@@ -841,7 +841,7 @@ fn a_correction_forgotten_again_and_two_files_with_one_note() {
     let out = t.run(&["import", dir]);
     assert!(out.contains("imported 0 memories") && out.contains("9090") && out.contains("9191"), "{out}");
     // The correction goes too: then the whole note is forgotten.
-    t.run(&["forget", &ids(&t, "shop", "7777").remove(0)]);
+    t.run(&["forget", &ids(&t, "shop", "7777").remove(0), "--with-older"]);
     write("The API listens on port 9292", "The API now listens on port 9292");
     let out = t.run(&["import", dir]);
     assert!(out.contains("imported 0 memories") && ids(&t, "shop", "API").is_empty(), "{out}");

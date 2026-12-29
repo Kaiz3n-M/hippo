@@ -207,6 +207,40 @@ fn what_was_unshared_is_not_shared_again_as_the_new_value_of_another() {
     assert!(!std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap().contains("port"));
 }
 
+#[test]
+fn a_line_shared_again_and_replaced_at_once_is_replaced_in_the_file() {
+    let mut t = Two::new("atonce");
+    let old = t.ann.remember(NS, "The till listens on port 7000", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[old]).unwrap();
+    t.sync(true);
+    unshare(&mut t.ann, NS, &[old]).unwrap();
+    share(&mut t.ann, NS, &[old]).unwrap();
+    let new = t.ann.remember(NS, "The till listens on port 8003", None, &[], Some(old)).unwrap().id;
+    t.ann.set_created_at(NS, new, now() + 5).unwrap();
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till listens on port 8003"]);
+}
+
+#[test]
+fn an_older_value_that_holds_again_stays_with_its_writer() {
+    let mut t = Two::new("holds");
+    let key = Some("till.port");
+    let old = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[old]).unwrap();
+    t.sync(true);
+    let new = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.ann.set_created_at(NS, new, now() + 5).unwrap();
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[new]).unwrap();
+    let r = t.sync(true);
+    println!("{:?} {:?} {:?}", r.kept, texts(&mut t.ann), texts(&mut t.bob));
+    assert_eq!(texts(&mut t.ann), ["The till listens on port 7000"]);
+    assert!(texts(&mut t.bob).is_empty(), "until it is shared again");
+    share(&mut t.ann, NS, &[old]).unwrap();
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till listens on port 7000"]);
+}
+
 /// What hippo 0.11 does to the file on a sync: every text on one line, fields
 /// it does not know kept.
 fn by_an_older_hippo(file: &str) -> String {

@@ -273,10 +273,22 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             }
             13 | 14 => {
                 if let Some(id) = some {
-                    let line = p.line(id);
-                    did(format!("forgets #{id} with {line:?}"));
-                    p.took_back(&line, true);
-                    p.e.forget(id).unwrap();
+                    if d.below(3) == 0 {
+                        did(format!("forgets only #{id}"));
+                        p.took_back(&[id], true);
+                        crate::behind::restore(&mut p.e, &[id]).unwrap();
+                        // Its writer brought it back.
+                        for i in p.live(true) {
+                            if let Some(t) = p.own.get(&i) {
+                                p.back.remove(t);
+                            }
+                        }
+                    } else {
+                        let line = p.line(id);
+                        did(format!("forgets #{id} with {line:?}"));
+                        p.took_back(&line, true);
+                        p.e.forget(id).unwrap();
+                    }
                 }
             }
             15 | 16 => {

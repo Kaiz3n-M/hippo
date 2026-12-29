@@ -1,6 +1,7 @@
 //! MCP tools over stdio. Replies are plain, compact lines: every byte here
 //! ends up in the calling model's context.
 
+use crate::behind::Older;
 use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock, source};
 use crate::last::{self, Via};
 use crate::named::named;
@@ -125,6 +126,8 @@ pub struct ForgetArgs {
     pub id: Option<i64>,
     /// Or: delete the memory stored under this key, with its history.
     pub key: Option<String>,
+    /// For what it replaced: "delete" or "restore".
+    pub older: Option<String>,
     pub namespace: Option<String>,
 }
 
@@ -1532,7 +1535,49 @@ impl Hippo {
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
         let ns = self.ns(&e, a.namespace);
+        let older = match a.older.as_deref().map(|o| Older::named(o).ok_or(o)).transpose() {
+            Ok(o) => o,
+            Err(o) => {
+                return Err(McpError::invalid_params(
+                    format!("older is \"delete\" or \"restore\", not {o:?}"),
+                    None,
+                ));
+            }
+        };
+        let named: Vec<i64> = match (a.id, &a.key) {
+            (Some(id), _) => vec![id],
+            (None, Some(k)) => {
+                let of = |v: Vec<Memory>| -> Vec<i64> {
+                    v.into_iter().filter(|m| m.key.as_ref() == Some(k)).map(|m| m.id).collect()
+                };
+                let here = of(e.list(&ns, usize::MAX, Some(k)).map_err(err)?);
+                // Else under a name this project had before.
+                if here.is_empty() {
+                    of(e.list_project(&ns, usize::MAX, Some(k)).map_err(err)?)
+                } else {
+                    here
+                }
+            }
+            (None, None) => vec![],
+        };
+        let mut behind = crate::behind::of(&e, &named).map_err(err)?;
+        if a.id.is_none() {
+            // A key is a fact with its history.
+            behind.retain(|m| m.key != a.key);
+        }
         let reply = match (a.id, a.key) {
+            (id, key) if older == Some(Older::Restore) && (id.is_some() || key.is_some()) => {
+                let n = crate::behind::restore(&mut e, &named).map_err(err)?;
+                ok(format!("forgot {n}{}; what it had replaced holds again", left(&e)))
+            }
+            _ if older.is_none() && !behind.is_empty() => {
+                return ok(format!(
+                    "Nothing is deleted yet: older notes stand behind it and would go with it for good:\n{}\n\
+                     Call forget again with older: \"restore\" to delete only the newest, so that the one before holds \
+                     again, or with older: \"delete\" to delete them too. If the user did not say which, ask.",
+                    crate::behind::lines(&behind)
+                ));
+            }
             (Some(id), _) => ok(if e.forget(id).map_err(err)? {
                 format!("forgot #{id}{}", left(&e))
             } else {
@@ -1541,11 +1586,7 @@ impl Hippo {
             (None, Some(k)) => {
                 let mut n = e.forget_key(&ns, &k).map_err(err)?;
                 if n == 0 {
-                    // Under a name this project had before.
-                    let old = e.list_project(&ns, usize::MAX, Some(&k)).map_err(err)?;
-                    let old: Vec<i64> =
-                        old.iter().filter(|m| m.key.as_ref() == Some(&k)).map(|m| m.id).collect();
-                    e.forget_each(&old, |_, gone| n += usize::from(gone)).map_err(err)?;
+                    e.forget_each(&named, |_, gone| n += usize::from(gone)).map_err(err)?;
                 }
                 ok(format!("forgot {n} under {k}{}", left(&e)))
             }

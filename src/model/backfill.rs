@@ -167,7 +167,9 @@ impl Plan {
         let price = if haiku {
             let (a, b) = (n as f64 * USD.0, n as f64 * USD.1 + more as f64 * SHORT.1);
             let n = if b < 0.1 { 3 } else { 2 };
-            format!(", ${a:.n$} to ${b:.n$} at Haiku's list price")
+            format!(
+                ", ${a:.n$} to ${b:.n$} at Haiku's list price, the upper figure worked out from the tokens"
+            )
         } else {
             "; the price is that of the model you chose".into()
         };

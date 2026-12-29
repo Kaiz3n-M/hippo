@@ -135,8 +135,9 @@ pub fn statement_past(a: &Args) -> String {
     let (who, goes, pays) = who(a);
     format!(
         "Read by {who}.\n\
-         What is sent: {SENT} It goes to {goes}. Not what was said during `hippo-mem pause` or stands in \
-         <private> tags, and nothing of projects you told `hippo-mem sessions` to ignore.\n\
+         What is sent: {SENT} It goes to {goes}. Not what was said during `hippo-mem pause`, nor what \
+         stands in <private> tags or a message with a word on your never-save list, nor the reply to either, and nothing of projects \
+         you told `hippo-mem sessions` to ignore.\n\
          {pays}; at most {} calls a day (--llm-max-calls), and it stops when 80 % of a Claude plan's five-hour or \
          weekly limit is used.",
         a.max_calls
@@ -156,7 +157,8 @@ pub fn statement(a: &Args) -> String {
          when that limit is reset.\n\
          While it is on, hippo asks the agent to look back only for what it met in files, logs and output, since that \
          is not sent.\n\
-         Only what is said from now on is read. Not what is said during `hippo-mem pause`; and the model is told to \
+         Only what is said from now on is read. Not what is said during `hippo-mem pause`, nor a message that \
+         names a word on your never-save list (`hippo-mem never`), nor the reply to it; and the model is told to \
          leave out what you ask not to be kept, which it may miss.\n\
          hippo-mem capture status   what was saved, from which session\n\
          hippo-mem capture undo     take the last reading back\n\

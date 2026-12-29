@@ -5,6 +5,7 @@
 //! memories, and requests must carry a loopback Host (DNS rebinding).
 
 use crate::about;
+use crate::behind;
 use crate::engine::{self, Candidate, Engine, Memory, Scorer, TidyGroup, first_stage, score_as};
 use crate::links;
 use crate::mcp::{GLOBAL, date};
@@ -425,11 +426,14 @@ async fn examples(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
 struct ForgetB {
     id: i64,
     ns: Option<String>,
+    /// Only this one: what it had replaced holds again.
+    #[serde(default)]
+    restore: bool,
 }
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
-    let r = e.forget(b.id);
+    let r = if b.restore { behind::restore(&mut e, &[b.id]).map(|n| n > 0) } else { e.forget(b.id) };
     let left = e.left();
     if let Some(ns) = &b.ns {
         team_sync(&mut e, ns);

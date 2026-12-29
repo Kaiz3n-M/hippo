@@ -139,7 +139,7 @@ fn the_newest_are_read_the_oldest_first_and_dated_as_said() {
             .unwrap();
     assert_eq!((ids(&p), p.others, p.calls()), (vec!["a", "b", "c"], 1, 3), "one goes on, one says nothing");
     assert!(
-        p.cost(true).contains("about 3 calls to the model; 24,000 to 108,000 tokens in all, $0.006 to $0.042 at Haiku's list price (about 8,000 to 36,000 tokens, $0.002 to $0.014 a call)")
+        p.cost(true).contains("about 3 calls to the model; 24,000 to 108,000 tokens in all, $0.006 to $0.042 at Haiku's list price, the upper figure worked out from the tokens (about 8,000 to 36,000 tokens, $0.002 to $0.014 a call)")
     );
     assert!(fake.prompts.lock().unwrap().is_empty() && !used(e.conn()).unwrap(), "planning changes nothing");
     let (done, told) = go(&mut e, &fake, &p);

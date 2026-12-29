@@ -2318,6 +2318,12 @@ impl Engine {
         change::Facts::of(m, ns)
     }
 
+    /// A memory as the store has it, live or not.
+    pub fn stored(&self, id: i64) -> Result<Option<Memory>> {
+        let q = "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1";
+        Ok(self.select_memories(q, [id])?.pop())
+    }
+
     /// A live memory from a loaded namespace.
     pub fn get(&self, id: i64) -> Option<Memory> {
         self.doc(id).map(|d| d.mem.clone())
@@ -4766,8 +4772,7 @@ impl Engine {
             let q = "SELECT namespace FROM memories WHERE id = ?1 AND superseded_by IS NULL";
             let ns: Option<String> = self.conn.query_row(q, [id], |r| r.get(0)).optional()?;
             // From the store: the loaded memories were just let go.
-            let q = "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1";
-            if let (Some(ns), Some(m)) = (ns, self.select_memories(q, [id])?.pop()) {
+            if let (Some(ns), Some(m)) = (ns, self.stored(id)?) {
                 back.push((ns, m));
             }
         }

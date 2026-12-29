@@ -1795,8 +1795,8 @@ works with capture on or off.
   you said later replaces what you said earlier. `--limit` and `--since` change that,
   `--all-projects` takes every project's, each saved to its own. Not a part that capture
   has read already, nor the copy of an earlier session at the start of a resumed one. Projects you told
-  `hippo-mem sessions` to ignore stay out, and so do pauses, `<private>` parts and what is
-  on your never-save list.
+  `hippo-mem sessions` to ignore stay out, also what was said after a session moved into one. So do pauses,
+  `<private>` parts, and each message that names something on your never-save list, with the reply to it.
 - **What is older stays older.** Each memory has the day it was said. A fact that a newer
   memory has overtaken is kept as its former value (`hippo-mem history` shows it); one that
   hippo-mem knows, or knew and has replaced since, is not saved again. The model says which of
@@ -1809,8 +1809,8 @@ works with capture on or off.
 - **Stopping.** At a usage limit, at the day's cap on calls or after Ctrl-C, what was read is
   saved; the same command goes on with the rest.
 - **Taking it back.** Each session is one reading: `hippo-mem capture undo <reading>` takes
-  back its memories, `hippo-mem capture past --undo` those of the last `capture past`. The
-  sessions are not read a second time.
+  back its memories, `hippo-mem capture past --undo` those of the last `capture past`. Notes of
+  yours that they had replaced are current again. The sessions are not read a second time.
 
 **About 1 in 25 old values came back as current; look through what was saved,
 `hippo-mem capture past --undo` takes it all back.** This was tested with Haiku on 20 invented sessions
@@ -1857,8 +1857,8 @@ it on.
 - **What you can do.** `hippo-mem capture status` lists what each reading saved,
   `hippo-mem capture undo` takes the last one back, `hippo-mem capture off` stops it.
   Nothing said during `hippo-mem pause` is sent, nor a part marked
-  [`<private>`](cli.md#private-parts). Nothing that names something on your
-  [never-save list](cli.md#never-save) is saved, and the list is not sent.
+  [`<private>`](cli.md#private-parts), nor a message that names something on your
+  [never-save list](cli.md#never-save), nor the reply to either. The list itself is not sent.
 - **What is checked.** Each fact has to quote what was said, and a second check on
   your computer goes over its form. A fact that fails for its form alone is
   repaired where that is safe, else dropped. What you take back later in the same

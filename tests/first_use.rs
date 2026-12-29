@@ -588,6 +588,29 @@ fn forget_takes_a_key() {
 }
 
 #[test]
+fn forget_names_what_would_go_too_and_can_keep_it() {
+    let h = Home::new("older");
+    h.ok(&["remember", "The till listens on port 7000"]);
+    h.ok(&["remember", "--replaces", "1", "The till listens on port 7001"]);
+    h.ok(&["remember", "--replaces", "2", "--key", "till.port", "The till listens on port 7002"]);
+    for by in ["3", "till.port"] {
+        let out = h.run(&["forget", by]);
+        let said = both(&out);
+        assert!(!out.status.success() && said.contains("nothing is deleted yet"), "{said}");
+        assert!(
+            said.contains("port 7001") && said.contains("port 7000") && said.contains("--restore"),
+            "{said}"
+        );
+    }
+    assert!(h.ok(&["export"]).contains("7002"));
+    assert!(h.ok(&["forget", "3", "--restore"]).contains("holds again"));
+    let there = h.ok(&["list"]);
+    assert!(there.contains("7001") && !there.contains("7000") && !there.contains("7002"), "{there}");
+    h.ok(&["forget", "2", "--with-older"]);
+    assert!(!h.ok(&["list"]).contains("till"));
+}
+
+#[test]
 fn demo_runs_on_a_store_of_its_own() {
     let h = Home::new("demo");
     h.ok(&["remember", "My own secret recipe"]);

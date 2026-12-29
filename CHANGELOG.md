@@ -30,7 +30,8 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
 
   The estimate was too low in that test: 36 of 40 sessions stayed inside the printed range, and only 29
   with the short extra calls counted; the others went over. Its upper end is now what the largest calls
-  took, the short ones included. That has not been tested on new sessions.
+  took, the short ones included; the upper dollar figures are worked out from those tokens, not measured.
+  That has not been tested on new sessions.
 - **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
   you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
   secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets
@@ -40,24 +41,35 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
 - **`hippo-mem review on`** (off by default): what your agent or `capture` saves by itself waits for
   your yes and is not recalled before. `hippo-mem review` lists it, `accept` and `drop` decide, on the
   command line or in `hippo-mem ui`. What was to be shared with your team is shared when you
-  accept it. What you state yourself is saved at once
+  accept it. The list shows the day each was said, and the value said last holds, in whatever order you
+  accept them; the earlier ones become its history. What you state yourself is saved at once
   ([review before saving](docs/cli.md#review-before-saving)).
 - **`hippo-mem me`** shows what hippo-mem knows about you, grouped into preferences, how you work,
   people, places and other, without a model. In `hippo-mem ui` it opens "About you".
 
 ### Changed
 
+- **`capture` no longer sends a message that names a word on your never-save list, nor the reply to it.** Until now
+  the model read it, and only what it wrote down was checked. So other facts in such a message are not
+  kept either ([never save](docs/cli.md#never-save)).
+- **`forget` says first what would go with a memory.** If it replaced older values, `hippo-mem forget 12`, the
+  `forget` tool and the page name them and offer to delete only the newest, so that the one before holds
+  again. Without a terminal, `hippo-mem forget 12` then deletes nothing and exits with 1: scripts need
+  `--with-older` (as before) or `--restore`. An agent gets the same question. A memory that replaced nothing is deleted
+  at once, as before. So is a key with its older values, unless a note without that key stands behind it.
 - **`recall("#12")` also says where that memory came from**: who saved it, when, in which
   session and in what words, as far as hippo-mem knows. This is so for everyone; other
   replies do not show it.
 - "The bank has asked for the statement only twice a year" is no longer taken for a plan, which
-  `capture` and `remember` put beside the memory it corrects instead of in its place. A request for
-  something new, or one that is open or refused, still is.
+  `capture` and `remember` put beside the memory it corrects instead of in its place. What someone
+  asked for is a plan unless a word such as "only", "every" or "from now on" says that it is in force.
 - `hippo-mem capture undo` of a reading whose memory was replaced since no longer makes the
   value before it current again: that becomes a former value of the newer one.
 
 ### Fixed
 
+- A line of the team file stayed current for teammates if its memory was unshared, shared again and replaced,
+  all before the next sync.
 - A playbook step that a newer note contradicts was shown with the note's first 200 characters,
   cut without a sign. The note is now shown whole, up to 600 characters, or only named, with how to
   read it. A similar memory that the reply to `remember` cuts ends in "…".
