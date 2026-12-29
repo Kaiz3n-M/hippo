@@ -9,6 +9,8 @@
 use crate::engine::Engine;
 use anyhow::{Result, bail};
 use rusqlite::{Connection, params};
+use tokenizers::normalizers::NFC;
+use tokenizers::{NormalizedString, Normalizer};
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS never_save
     (namespace TEXT NOT NULL, term TEXT NOT NULL, PRIMARY KEY (namespace, term))";
@@ -38,8 +40,25 @@ pub fn or_none<T>(saved: Result<T>) -> Result<Option<T>> {
     }
 }
 
+/// `s` with each accented letter as one: `ü` can also be written as `u` and a
+/// mark after it, which looks the same and compares as different.
+fn composed(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.is_ascii() {
+        return s.into();
+    }
+    let mut n = NormalizedString::from(s);
+    match NFC.normalize(&mut n) {
+        Ok(()) => n.get().to_string().into(),
+        Err(_) => s.into(),
+    }
+}
+
 fn words(s: &str) -> Vec<String> {
-    s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
+    composed(s)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
 }
 
 /// Whether `a` is `b` or its plural.
@@ -196,6 +215,9 @@ mod tests {
             ("the Bonuses came", "bonus"),
             ("one home address here", "home addresses"),
             ("Health-Insurance renewal", "health insurance"),
+            // An accent as a mark of its own, on either side.
+            ("Mu\u{308}ller rang", "M\u{fc}ller"),
+            ("M\u{fc}ller rang", "Mu\u{308}ller"),
         ] {
             assert!(names(text, term), "{text} / {term}");
         }
