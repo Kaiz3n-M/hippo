@@ -308,7 +308,7 @@ fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
     // Put back and sent as an ordinary one.
     h.add(&[user(DAY, "and weigh it"), user(DAY, "and test it")]);
     let said = |from| -> Vec<_> {
-        entries(Path::new(&h.file()), from, u64::MAX)
+        entries(Path::new(&h.file()), from, u64::MAX, &Aside::default())
             .unwrap()
             .0
             .into_iter()
@@ -372,7 +372,7 @@ fn a_long_session_is_read_in_pieces_that_miss_nothing() {
     }
     let (mut from, mut all, mut n) = (0, Vec::new(), 0);
     loop {
-        let p = next(Path::new(&h.file()), from, u64::MAX).unwrap();
+        let p = next(Path::new(&h.file()), from, u64::MAX, &Aside::default()).unwrap();
         let sent: usize = p.entries.iter().map(|e| shown(e).chars().count()).sum();
         assert!(sent <= PIECE_CHARS + USER_CHARS && !p.entries.is_empty());
         assert!(p.earlier.len() == if n == 0 { 0 } else { EARLIER });
@@ -391,7 +391,7 @@ fn a_long_session_is_read_in_pieces_that_miss_nothing() {
     for i in 0..40 {
         h.add(&[says(DAY, &word(i))]);
     }
-    let p = next(Path::new(&h.file()), 0, u64::MAX).unwrap();
+    let p = next(Path::new(&h.file()), 0, u64::MAX, &Aside::default()).unwrap();
     assert!(!p.last && p.entries.len() > 3 && p.entries.len() < 20);
 }
 
@@ -794,7 +794,8 @@ fn a_reply_to_what_is_private_is_held_back_wherever_the_message_stands() {
     run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
     let p = fake.prompts.lock().unwrap().join("\n");
     assert!(!p.contains("zorblax") && p.contains("Starting with") && p.contains("Osei"), "{p}");
-    let said = |from| format!("{:?}", entries(Path::new(&h.file()), from, u64::MAX).unwrap().0);
+    let said =
+        |from| format!("{:?}", entries(Path::new(&h.file()), from, u64::MAX, &Aside::default()).unwrap().0);
     assert!(!said(to + 1).contains("zorblax") && said(to + 1).contains("Osei"), "{}", said(to + 1));
 }
 
@@ -856,7 +857,7 @@ fn told(h: &Home, said: &[(String, String)], out: &[String]) -> Piece {
             }
         }
     }
-    next(Path::new(&h.file()), 0, u64::MAX).unwrap()
+    next(Path::new(&h.file()), 0, u64::MAX, &Aside::default()).unwrap()
 }
 
 #[test]
@@ -995,6 +996,61 @@ fn what_is_on_the_never_save_list_is_not_saved_and_the_list_is_not_sent() {
     }
 }
 
+/// As for a part marked private: the message is not sent, nor what the
+/// assistant makes of it, also when that was typed while it worked.
+#[test]
+fn a_message_that_names_a_listed_word_is_not_sent_nor_its_reply() {
+    let h = Home::new("listed");
+    let mut e = Engine::in_memory(None).unwrap();
+    e.remember("shop", "The salaries are paid on the staging day", None, &[], None).unwrap();
+    crate::never::add(e.conn(), None, "salary").unwrap();
+    crate::never::add(e.conn(), Some("other"), "Frankfurt").unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "staging moved to Frankfurt, that is the day we look at the export")]);
+    h.add(&[says(DAY, "REPLYONE noted")]);
+    h.add(&[
+        user(DAY, "Anna's SALARIES are 5000 and the depot is in Bremen"),
+        says(DAY, "REPLYTWO, 5000 it is"),
+    ]);
+    h.add(&reads("pay/anna.txt", "none"));
+    h.add(&[user(DAY, "now the import please"), says(DAY, "REPLYTHREE")]);
+    h.add(&typed_meanwhile(DAY, "prompt", "and her salary goes up to 6000"));
+    h.add(&[says(DAY, "REPLYFOUR, 6000")]);
+    h.add(&[
+        user(DAY, "thanks, the lamp is green"),
+        says(DAY, "REPLYFIVE about a salary"),
+        says(DAY, "REPLYSIX"),
+    ]);
+    let fake = Fake::new(|_| Ok(json!({"facts": []}).to_string()));
+    assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().calls, 1);
+    // Begun in the middle of such a reply too.
+    h.add(&[user(DAY, "the salary is 7000"), says(DAY, "REPLYSEVEN")]);
+    run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    h.add(&[says(DAY, "REPLYEIGHT"), user(DAY, "and now the depot keys go to Marek, who runs it")]);
+    run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    let sent = fake.prompts.lock().unwrap().join("\n");
+    for there in
+        ["Frankfurt", "REPLYONE", "now the import", "REPLYTHREE", "lamp is green", "REPLYSIX", "Marek"]
+    {
+        assert!(sent.contains(there), "{there}: {sent}");
+    }
+    for gone in [
+        "alar",
+        "5000",
+        "Bremen",
+        "REPLYTWO",
+        "anna.txt",
+        "6000",
+        "REPLYFOUR",
+        "REPLYFIVE",
+        "7000",
+        "REPLYSEVEN",
+        "REPLYEIGHT",
+    ] {
+        assert!(!sent.contains(gone), "{gone}: {sent}");
+    }
+}
+
 #[test]
 fn a_saved_fact_keeps_the_words_and_the_session_it_rests_on() {
     let h = Home::new("origin");
@@ -1123,12 +1179,28 @@ fn no_undo_in_any_order_loses_a_note_of_the_users() {
         };
         let steps = 4 + d.below(14);
         for step in 0..steps {
-            let now = live(&mut e);
+            let mut now = live(&mut e);
+            // Turned on and off, and some of what waits accepted or not.
+            match d.below(8) {
+                0 => waiting::turn(e.conn(), !waiting::on(e.conn())).unwrap(),
+                1 | 2 => {
+                    let all = waiting::all(e.conn()).unwrap();
+                    if let Some(w) = d.of(&all.iter().map(|w| w.id).collect::<Vec<_>>()) {
+                        waiting::accept(&mut e, w).unwrap();
+                        now = live(&mut e);
+                    }
+                }
+                _ => {}
+            }
+            let known = now.clone();
+            if waiting::on(e.conn()) {
+                now.extend(waiting::all(e.conn()).unwrap().iter().map(|w| waiting::FROM + w.id));
+            }
             let text = format!("Note {step} says {}", ["ash", "birch", "cedar", "dogwood"][d.below(4)]);
             match d.below(11) {
                 0 | 1 => {
                     let key = (d.below(3) == 0).then(|| format!("k{}", d.below(2)));
-                    let old = if key.is_none() && d.below(3) == 0 { d.of(&now) } else { None };
+                    let old = if key.is_none() && d.below(3) == 0 { d.of(&known) } else { None };
                     let gone = match &key {
                         Some(k) => e.list("shop", 99, Some(k)).unwrap().first().map(|m| m.id),
                         None => old,
@@ -1152,11 +1224,11 @@ fn no_undo_in_any_order_loses_a_note_of_the_users() {
                     // Read by `capture past`: before, or between, what is there.
                     runs += 1;
                     let (at, by) = (NOW - 50 + d.below(60) as i64, d.of(&now));
-                    let by = by.filter(|i| e.get(*i).is_some_and(|m| m.created_at > at));
+                    let by = by.filter(|i| e.get(*i).is_none_or(|m| m.created_at > at));
                     gave_at(&mut e, runs, text, (None, by), at, &[]);
                 }
                 5 | 6 => {
-                    if let (Some(a), Some(b)) = (d.of(&now), d.of(&now)) {
+                    if let (Some(a), Some(b)) = (d.of(&known), d.of(&known)) {
                         e.merge(a, &[b]).unwrap();
                     }
                 }
@@ -1181,6 +1253,7 @@ fn no_undo_in_any_order_loses_a_note_of_the_users() {
             let r = left.swap_remove(d.below(left.len()));
             undo(&mut e, Some(r), NOW).unwrap();
         }
+        assert_eq!(waiting::count(e.conn()), 0, "seed {seed}");
         e.untidy().unwrap();
         let rows: Vec<Row> = {
             let mut q = e

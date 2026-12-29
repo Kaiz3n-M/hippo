@@ -161,7 +161,7 @@ fn belongs(s: &Home, here: &Home) -> bool {
     }
 }
 
-fn ignored_roots(home: &Path) -> Vec<String> {
+pub fn ignored_roots(home: &Path) -> Vec<String> {
     let s = std::fs::read_to_string(home.join(IGNORED)).unwrap_or_default();
     serde_json::from_str(&s).unwrap_or_default()
 }
@@ -169,6 +169,11 @@ fn ignored_roots(home: &Path) -> Vec<String> {
 fn is_ignored(ignored: &[String], cwd: &str, h: &Home) -> bool {
     let at = norm(cwd);
     ignored.iter().any(|r| under(&at, r) || h.git.as_deref().map(path_norm).as_ref() == Some(r))
+}
+
+/// The same for a folder a session moved into.
+pub fn of_ignored(ignored: &[String], cwd: &str) -> bool {
+    is_ignored(ignored, cwd, &home_of(cwd, None, None))
 }
 
 /// Add this project to those never read, or take it off. What the index has of
@@ -402,7 +407,7 @@ fn read(index: &Connection, path: &Path, cwd: &str, sid: &str, deaf: &[(f64, f64
     let mut r = BufReader::new(f.take((size - offset) as u64));
     let mut buf = Vec::new();
     // Read on after such a message: it may come once more.
-    let mut queued = crate::model::capture::before(path, offset as u64).1;
+    let mut queued = crate::model::capture::before(path, offset as u64, &Default::default()).1;
     while let Some(taken) = line(&mut r, &mut buf)? {
         offset += taken as i64;
         let s = String::from_utf8_lossy(&buf);

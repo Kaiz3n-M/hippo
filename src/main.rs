@@ -3034,11 +3034,14 @@ fn run_review(engine: &mut Engine, cmd: Option<ReviewCmd>, json: bool) -> Result
             }
             for id in ids {
                 match waiting::accept(engine, id) {
-                    Ok(waiting::Accepted { id: m, shared: None }) => println!("w{id} is saved as #{m}"),
-                    Ok(waiting::Accepted { id: m, shared: Some(Ok(())) }) => {
+                    Ok(waiting::Accepted { id: m, former: Some(h), .. }) => {
+                        println!("w{id} is saved as #{m}, as a former value of #{h}, which was said later")
+                    }
+                    Ok(waiting::Accepted { id: m, shared: None, .. }) => println!("w{id} is saved as #{m}"),
+                    Ok(waiting::Accepted { id: m, shared: Some(Ok(())), .. }) => {
                         println!("w{id} is saved as #{m} and shared with the team")
                     }
-                    Ok(waiting::Accepted { id: m, shared: Some(Err(x)) }) => {
+                    Ok(waiting::Accepted { id: m, shared: Some(Err(x)), .. }) => {
                         println!("w{id} is saved as #{m}, but not shared: {x:#}")
                     }
                     Err(x) => {
@@ -3083,7 +3086,12 @@ fn capture_past(
     let since = since.map(|d| when::parse_day(d).with_context(|| format!("{d}: not a day like 2026-03-01")));
     let args = switch::args_asked(&home(), llm)?;
     let cfg = args.config(&home())?.context("not inside a model call")?;
-    let ask = backfill::Ask { sessions: transcripts::past(run)?, since: since.transpose()?, limit };
+    let ask = backfill::Ask {
+        sessions: transcripts::past(run)?,
+        since: since.transpose()?,
+        limit,
+        ignored: transcripts::ignored_roots(run.home),
+    };
     let stamp = backfill::stamp(engine.conn())?;
     let plan = backfill::plan(engine, ask, engine.clock())?;
     let s = |n: usize| if n == 1 { "" } else { "s" };
@@ -3161,6 +3169,10 @@ fn capture_past(
         i += 1;
         let what = match r.saved {
             _ if !over => "not read to its end".to_string(),
+            0 if r.waiting > 0 => match r.waiting {
+                1 => "1 waits for your yes".into(),
+                n => format!("{n} wait for your yes"),
+            },
             0 => "nothing to keep".into(),
             1 => "1 memory".into(),
             n => format!("{n} memories"),
@@ -3193,8 +3205,9 @@ fn capture_past(
         println!(
             "Look through them:\n    \
              hippo-mem list --limit {}    the latest saved first\n    \
-             hippo-mem ui    all of them, to edit or delete\n\
-             hippo-mem capture undo <reading> takes one session back, hippo-mem capture past --undo all of them.",
+             hippo-mem ui    all of them\n\
+             To take one session back: hippo-mem capture undo <reading>. All of them: hippo-mem capture past --undo. \
+             Both bring back what was replaced. Deleting a memory does not: its older values go with it.",
             (r.saved - r.former).max(1)
         );
     }
@@ -3210,6 +3223,11 @@ fn capture_past(
 }
 
 fn capture_past_undo(engine: &mut Engine) -> Result<()> {
+    let Some(_lock) = model::switch::lock(&home())? else {
+        anyhow::bail!(
+            "a run is reading sessions just now; try again in a few minutes. Nothing was taken back"
+        );
+    };
     let now = engine.clock();
     match model::capture::backfill::undo(engine, now)? {
         Some((k, n)) => {

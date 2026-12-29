@@ -126,6 +126,8 @@ pub struct Ask {
     /// No session that ended before this day (counted from 1970-01-01).
     pub since: Option<i64>,
     pub limit: Option<usize>,
+    /// Projects the user told hippo to ignore, for a session that moved into one.
+    pub ignored: Vec<String>,
 }
 
 /// What would be read, the oldest first.
@@ -140,6 +142,7 @@ pub struct Plan {
     /// and that hippo does not know.
     pub paused: usize,
     pub nowhere: usize,
+    ignored: Vec<String>,
     /// Left out of this, to be forgotten as unfinished.
     dropped: Vec<String>,
 }
@@ -187,7 +190,7 @@ impl Plan {
 
 /// What to read. Changes nothing.
 pub fn plan(e: &Engine, ask: Ask, now: i64) -> Result<Plan> {
-    let mut p = Plan::default();
+    let mut p = Plan { ignored: ask.ignored, ..Plan::default() };
     let rows = Rows::of(e.conn())?;
     let mut best: HashMap<String, (u64, Past)> = HashMap::new();
     for s in ask.sessions {
@@ -209,7 +212,9 @@ pub fn plan(e: &Engine, ask: Ask, now: i64) -> Result<Plan> {
     let mut all: Vec<Session> = Vec::new();
     for (_, s) in best.into_values() {
         pause::learn(e.conn(), &s.names)?;
-        let Some(mut x) = scan(s) else { continue };
+        let scope: Vec<String> = s.names.iter().cloned().chain([mcp::GLOBAL.to_string()]).collect();
+        let aside = super::Aside::of(e.conn(), &scope, &p.ignored)?;
+        let Some(mut x) = scan(s, &aside) else { continue };
         let read_to = rows.past.get(&x.id).map_or(0, |r| r.0);
         let hooks = rows.hooks.contains(&x.id);
         // Before hippo noted where the hooks began, all of it counts as read.
@@ -307,8 +312,8 @@ impl Rows {
 
 /// The lines of a transcript that would be sent, without what was said while
 /// saving was paused or is marked private.
-fn scan(s: Past) -> Option<Session> {
-    let (all, until) = entries(&s.path, 0, u64::MAX)?;
+fn scan(s: Past, aside: &super::Aside) -> Option<Session> {
+    let (all, until) = entries(&s.path, 0, u64::MAX, aside)?;
     let times = || all.iter().map(|e| e.at).filter(|&t| t > 0);
     let written = std::fs::metadata(&s.path).ok()?.modified().ok()?;
     let written = written.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
@@ -349,6 +354,8 @@ fn scan(s: Past) -> Option<Session> {
 pub struct Reading {
     batch: i64,
     pub(super) until: u64,
+    /// Projects whose sessions are not to be read.
+    pub(super) ignored: Vec<String>,
     ended: i64,
 }
 
@@ -412,7 +419,7 @@ impl Reading {
         // (the fact, how many stand before it for that fact, how close, the memory)
         let mut pairs: Vec<(usize, usize, f32, Memory)> = Vec::new();
         for mut f in facts {
-            let named = f.before.take().and_then(|i| e.get(i));
+            let named = f.before.take().and_then(|i| e.get(i).or_else(|| waiting::memory(e.conn(), i)));
             if let Some(m) = named.as_ref().filter(|m| past::beside(&f.text, &m.text).is_none()) {
                 f.before = Some(m.id);
             }
@@ -510,7 +517,19 @@ fn newer(e: &mut Engine, scope: &[String], f: &Fact, own: &HashSet<i64>) -> Resu
     let mut out: Vec<Memory> = Vec::new();
     for m in hits.into_iter().chain(close.hits).map(|h| h.memory) {
         let note = !stack::is_fact(m.key.as_deref()) && !crate::playbook::is_memory(&m);
-        if note && m.created_at > f.at && !own.contains(&m.id) && !out.iter().any(|x| x.id == m.id) {
+        let listed = || crate::never::hit(e.conn(), &names, &[&m.text]).unwrap_or(true);
+        if note
+            && m.created_at > f.at
+            && !own.contains(&m.id)
+            && !out.iter().any(|x| x.id == m.id)
+            && !listed()
+        {
+            out.push(m);
+        }
+    }
+    // What waits for the user is as new as what is saved.
+    for m in waiting::memories(e.conn(), scope, &f.text)? {
+        if m.created_at > f.at && !own.contains(&m.id) {
             out.push(m);
         }
     }
@@ -520,7 +539,7 @@ fn newer(e: &mut Engine, scope: &[String], f: &Fact, own: &HashSet<i64>) -> Resu
 /// Whether fixed rules can tell that `m` has overtaken `f`: the same words but
 /// for one value, or a change away from the value `f` gives.
 fn overtaken(e: &Engine, scope: &[String], f: &Fact, m: &Memory, close: Option<f32>) -> bool {
-    let Some(ns) = e.note_in(scope, m.id) else { return false };
+    let Some(ns) = e.note_in(scope, m.id).or_else(|| waiting::project(e.conn(), m.id)) else { return false };
     if past::beside(&f.text, &m.text).is_some() {
         return false;
     }
@@ -608,7 +627,7 @@ pub fn run(
             done.stopped = Some(why);
             break;
         }
-        let past = Reading { batch, until: s.until, ended: s.last };
+        let past = Reading { batch, until: s.until, ignored: plan.ignored.clone(), ended: s.last };
         let of = "SELECT namespace FROM capture_past WHERE session = ?1";
         let ns: String = e.conn().query_row(of, [&s.id], |r| r.get(0))?;
         e.project = Some(ns.clone());

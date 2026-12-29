@@ -5,7 +5,7 @@
 //! it, whatever version of hippo looks. An older version does not know the
 //! switch and saves at once.
 
-use crate::engine::{Engine, Expiry, source};
+use crate::engine::{Engine, Expiry, Memory, RememberOutcome, indexes_of, source};
 use crate::{cues, day, guard, inject, never, off_record, origin, paths, pause, playbook, secrets, team};
 use anyhow::{Result, bail, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -32,6 +32,14 @@ pub struct Save {
     pub key: Option<String>,
     pub tags: Vec<String>,
     pub replaces: Option<i64>,
+    /// A newer memory: this was so before it.
+    pub before: Option<i64>,
+    /// Another save that waits, about the same thing.
+    pub kin: Option<i64>,
+    /// The memory that one of those became. Which of the two holds, the day says.
+    pub line: Option<i64>,
+    /// Memories that were said after it in the same second.
+    pub behind: Vec<i64>,
     pub cues: Vec<String>,
     pub avoid: Option<String>,
     pub paths: Vec<String>,
@@ -98,13 +106,12 @@ pub fn all(conn: &Connection) -> Result<Vec<Waiting>> {
     }
     let mut q = conn.prepare("SELECT id, at, run, body FROM waiting_saves ORDER BY id")?;
     let rows = q.query_map([], |r| {
-        let body: String = r.get(3)?;
-        Ok(Waiting {
-            id: r.get(0)?,
-            at: r.get(1)?,
-            run: r.get(2)?,
-            save: serde_json::from_str(&body).unwrap_or_default(),
-        })
+        let (at, body): (i64, String) = (r.get(1)?, r.get(3)?);
+        let mut save: Save = serde_json::from_str(&body).unwrap_or_default();
+        if save.said_at == 0 {
+            save.said_at = at;
+        }
+        Ok(Waiting { id: r.get(0)?, at, run: r.get(2)?, save })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
@@ -176,17 +183,210 @@ pub fn put(e: &mut Engine, mut s: Save, run: Option<i64>) -> Result<Put> {
     Ok(Put::Waits(c.last_insert_rowid()))
 }
 
+/// Memories have lower numbers than this: a save that waits is known to the
+/// model of `capture` as this and its own number.
+pub const FROM: i64 = 900_000_000;
+/// How many of them it is shown, the latest.
+const SHOWN: usize = 10;
+
+/// The save that waits behind such a number.
+pub fn number(id: i64) -> Option<i64> {
+    (id > FROM).then_some(id - FROM)
+}
+
+fn as_memory(w: &Waiting) -> Memory {
+    let s = &w.save;
+    let (text, key, tags) = (s.text.clone(), s.key.clone(), s.tags.clone());
+    Memory { id: FROM + w.id, text, key, tags, created_at: s.said_at }
+}
+
+/// What waits for one of `nss` and shares words with `said`, as `capture` reads
+/// it, and nobody else. While review is off nothing is put there.
+pub fn memories(conn: &Connection, nss: &[String], said: &str) -> Result<Vec<Memory>> {
+    if !on(conn) {
+        return Ok(vec![]);
+    }
+    let said: std::collections::HashSet<String> = crate::text::terms(said).into_iter().collect();
+    let close = |t: &str| {
+        let t: std::collections::HashSet<String> = crate::text::terms(t).into_iter().collect();
+        let both = t.intersection(&said).count();
+        both >= 2 && 4 * both >= t.len().min(said.len())
+    };
+    let names: Vec<&str> = nss.iter().map(String::as_str).collect();
+    let mut out = Vec::new();
+    for w in all(conn)?.iter().rev() {
+        let s = &w.save;
+        if out.len() < SHOWN
+            && nss.contains(&s.ns)
+            && !playbook::is(s.key.as_deref(), &s.text)
+            && close(&s.text)
+            && !never::hit(conn, &names, &[&s.text])?
+        {
+            out.push(as_memory(w));
+        }
+    }
+    Ok(out)
+}
+
+pub fn memory(conn: &Connection, id: i64) -> Option<Memory> {
+    find(conn, id).as_ref().map(as_memory)
+}
+
+pub fn project(conn: &Connection, id: i64) -> Option<String> {
+    find(conn, id).map(|w| w.save.ns)
+}
+
+fn find(conn: &Connection, id: i64) -> Option<Waiting> {
+    let n = number(id)?;
+    all(conn).ok()?.into_iter().find(|w| w.id == n)
+}
+
+/// The value that holds now on the line of memory `id`; None if it is gone.
+fn head(conn: &Connection, id: i64) -> Option<i64> {
+    let q = "WITH RECURSIVE up(id, next) AS (
+                 SELECT id, superseded_by FROM memories WHERE id = ?1
+                 UNION SELECT m.id, m.superseded_by FROM memories m JOIN up ON m.id = up.next)
+             SELECT id FROM up WHERE next IS NULL";
+    conn.query_row(q, [id], |r| r.get(0)).optional().ok()?
+}
+
+/// What a save is a value of: those with the same are about one thing.
+#[derive(Clone, PartialEq, Debug)]
+enum Root {
+    /// The live memory.
+    Memory(i64),
+    /// A key that has no memory.
+    Key(String, String),
+    /// The first of those that wait.
+    Waits(i64),
+}
+
+/// The live memory it names itself, by number.
+fn named(conn: &Connection, s: &Save) -> Option<i64> {
+    [s.replaces, s.before, s.line].into_iter().flatten().find_map(|i| head(conn, i))
+}
+
+fn root(conn: &Connection, there: &[Waiting], w: &Waiting) -> Root {
+    let (mut w, mut seen) = (w, vec![]);
+    loop {
+        let s = &w.save;
+        if let Some(h) = named(conn, s) {
+            return Root::Memory(h);
+        }
+        if let Some(k) = s.key.as_deref().filter(|k| !playbook::is(Some(k), &s.text)) {
+            let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL ORDER BY id DESC";
+            let live = conn.query_row(q, params![s.ns, k], |r| r.get(0)).optional().ok().flatten();
+            return live.map_or_else(|| Root::Key(s.ns.clone(), k.into()), Root::Memory);
+        }
+        seen.push(w.id);
+        match s.kin.filter(|k| !seen.contains(k)).and_then(|k| there.iter().find(|x| x.id == k)) {
+            Some(x) => w = x,
+            None => return Root::Waits(w.id),
+        }
+    }
+}
+
+/// Where a save goes once it is accepted.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Place {
+    New,
+    /// In place of this memory.
+    Over(i64),
+    /// As history of this one, which was said later.
+    Former(i64),
+}
+
+/// The value said last holds, in whatever order they are accepted.
+fn place(conn: &Connection, there: &[Waiting], w: &Waiting) -> Place {
+    let Root::Memory(h) = root(conn, there, w) else { return Place::New };
+    let s = &w.save;
+    // Nothing came between: it is as it was said to be.
+    if s.replaces == Some(h) {
+        return Place::Over(h);
+    }
+    let q = "SELECT created_at FROM memories WHERE id = ?1";
+    let at: i64 = conn.query_row(q, [h], |r| r.get(0)).unwrap_or(0);
+    if s.before == Some(h) || s.said_at < at || s.said_at == at && s.behind.contains(&h) {
+        Place::Former(h)
+    } else {
+        Place::Over(h)
+    }
+}
+
+fn write(conn: &Connection, w: &Waiting) -> Result<()> {
+    let body = serde_json::to_string(&w.save)?;
+    conn.execute("UPDATE waiting_saves SET body = ?2 WHERE id = ?1", params![w.id, body])?;
+    Ok(())
+}
+
+/// Take `w` out, which became memory `new` or was dropped, and keep what else
+/// waits about the same thing together.
+fn settle(conn: &Connection, w: &Waiting, new: Option<i64>) -> Result<()> {
+    let there = all(conn)?;
+    let of = root(conn, &there, w);
+    let live = if let Root::Memory(h) = of { Some(h) } else { None };
+    let mut first = w.save.kin;
+    for x in &there {
+        if x.id == w.id || root(conn, &there, x) != of {
+            continue;
+        }
+        let mut x = Waiting { id: x.id, at: x.at, run: x.run, save: x.save.clone() };
+        let s = &mut x.save;
+        let mut touched = s.kin == Some(w.id);
+        if let Some(m) = new.filter(|_| x.id < w.id && s.said_at == w.save.said_at) {
+            s.behind.push(m);
+            touched = true;
+        }
+        if s.key.is_none() && named(conn, s).is_none() && (new.is_some() || touched) {
+            s.line = new.or(live);
+            if s.kin == Some(w.id) {
+                s.kin = first.filter(|k| *k != x.id);
+                first = first.or(Some(x.id));
+            }
+            touched = true;
+        }
+        if touched {
+            write(conn, &x)?;
+        }
+    }
+    conn.execute("DELETE FROM waiting_saves WHERE id = ?1", [w.id])?;
+    Ok(())
+}
+
+/// Memory `id` is about to be taken back: what waits for a place on its line
+/// is about what stands there then.
+pub fn moved(conn: &Connection, id: i64) -> Result<()> {
+    let about = |s: &Save| [s.replaces, s.before, s.line].contains(&Some(id));
+    let mut there = all(conn)?;
+    there.retain(|w| about(&w.save));
+    if there.is_empty() {
+        return Ok(());
+    }
+    let q = "SELECT coalesce((SELECT superseded_by FROM memories WHERE id = ?1),
+                             (SELECT max(id) FROM memories WHERE superseded_by = ?1))";
+    let to: Option<i64> = conn.query_row(q, [id], |r| r.get(0))?;
+    for w in &mut there {
+        (w.save.replaces, w.save.before, w.save.line) = (None, None, to);
+        write(conn, w)?;
+    }
+    Ok(())
+}
+
 /// What `accept` did.
 pub struct Accepted {
     /// The new memory, or the one that says the same.
     pub id: i64,
+    /// The memory said later that it is only a former value of.
+    pub former: Option<i64>,
     /// Whether the team has it too; the reason if it should and does not.
     pub shared: Option<Result<()>>,
 }
 
-/// Save what waits as `id`, as it would have been saved then.
+/// Save what waits as `id`. If something said later about the same is there
+/// already, it becomes a former value of that.
 pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
-    let Some(w) = all(e.conn())?.into_iter().find(|w| w.id == id) else { bail!("nothing waits as w{id}") };
+    let there = all(e.conn())?;
+    let Some(w) = there.iter().find(|w| w.id == id) else { bail!("nothing waits as w{id}") };
     let s = &w.save;
     if let Some(t) = s.ends.filter(|t| *t <= e.clock()) {
         bail!("it was to hold until {} only: drop it", day::date(t - 1));
@@ -195,68 +395,88 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
     if pause::of_project(e.conn(), &scope)?.is_some() {
         bail!("saving is paused in {} (hippo-mem resume)", s.ns);
     }
-    // One of the two was right later, and it is not this one.
-    if let Some(k) = s.key.as_deref().filter(|k| !playbook::is(Some(k), &s.text)) {
-        let live = e.list(&s.ns, usize::MAX, Some(k))?;
-        if let Some(m) = live.iter().find(|m| m.key.as_deref() == Some(k) && m.created_at > w.at) {
-            bail!(
-                "#{} was saved under the same key since, and would go. Drop w{id}, or forget #{0} first",
-                m.id
-            );
-        }
+    let live = s.replaces.and_then(|r| head(e.conn(), r));
+    let steps = s.fact.is_none() && playbook::handles(e, &s.ns, &s.text, s.key.as_deref(), live)?;
+    if let Some(by) = live.filter(|h| steps && s.replaces != Some(*h)) {
+        bail!("#{by} is a newer version of these steps. Look at it (hippo-mem list), then drop w{id}")
     }
-    let gone =
-        |r: i64| e.conn().query_row("SELECT superseded_by FROM memories WHERE id = ?1", [r], |r| r.get(0));
-    let replaces = match s.replaces.map(|r| (r, gone(r).optional())) {
-        Some((r, Ok(Some(None)))) => Some(r),
-        Some((r, Ok(Some(Some(by))))) => {
-            let by: i64 = by;
-            bail!("#{r}, which it corrects, was replaced by #{by} since. Drop w{id}, or forget #{by} first")
-        }
-        Some((_, Err(x))) => return Err(x.into()),
-        // Forgotten since: nothing to replace.
-        Some((_, Ok(None))) | None => None,
-    };
+    let at = if steps { live.map_or(Place::New, Place::Over) } else { place(e.conn(), &there, w) };
     // Of the code as it is now, it says nothing.
     let (code, was, view) = (e.code.take(), std::mem::take(&mut e.source), e.view.take());
-    let done = make(e, &w, replaces);
+    let done = if steps {
+        make_steps(e, w, live).and_then(|new| settle(e.conn(), w, Some(new)).map(|()| new))
+    } else {
+        // All or nothing: a former value must not stand there as a live one.
+        let names: Vec<String> = scope.iter().flat_map(|n| indexes_of(n)).collect();
+        e.write(&names, |e| {
+            let new = make(e, w, at)?;
+            settle(e.conn(), w, Some(new))?;
+            Ok(new)
+        })
+    };
     (e.code, e.source, e.view) = (code, was, view);
     let new = done?;
-    e.conn().execute("DELETE FROM waiting_saves WHERE id = ?1", [id])?;
+    let former = if let Place::Former(h) = at { Some(h).filter(|h| *h != new) } else { None };
     // It is saved either way.
-    let root = team_of(e, &w.save);
+    let root = team_of(e, s);
     let shared = root.map(|root| {
-        team::share(e, &w.save.ns, &[new])?;
-        let r = team::sync(e, &w.save.ns, &root)?;
+        ensure!(former.is_none(), "a former value is not shared");
+        team::share(e, &s.ns, &[new])?;
+        let r = team::sync(e, &s.ns, &root)?;
         ensure!(r.refused.is_empty(), "it looks like it contains a secret");
         Ok(())
     });
-    Ok(Accepted { id: new, shared })
+    Ok(Accepted { id: new, former, shared })
 }
 
-fn make(e: &mut Engine, w: &Waiting, replaces: Option<i64>) -> Result<i64> {
+fn make_steps(e: &mut Engine, w: &Waiting, replaces: Option<i64>) -> Result<i64> {
+    let s = &w.save;
+    e.source = source::known(&s.source);
+    let expiry = Expiry { at: s.ends, session: s.ends_with.clone() };
+    let o = playbook::save(e, &s.ns, &s.text, s.key.as_deref(), &s.tags, replaces, &expiry, None)?.outcome;
+    beside(e, w, o)
+}
+
+fn make(e: &mut Engine, w: &Waiting, at: Place) -> Result<i64> {
     let s = &w.save;
     e.source = source::known(&s.source);
     if let (Some(run), Some(f)) = (w.run, &s.fact) {
-        return crate::model::capture::accept(e, run, f);
+        return crate::model::capture::accept(e, run, f, at);
     }
     let expiry = Expiry { at: s.ends, session: s.ends_with.clone() };
     let key = s.key.as_deref();
-    let over = replaces.and_then(|r| e.note_in(&e.scope(&s.ns), r).map(|of| (of, r)));
-    let o = if playbook::handles(e, &s.ns, &s.text, key, replaces)? {
-        playbook::save(e, &s.ns, &s.text, key, &s.tags, replaces, &expiry, None)?.outcome
-    } else {
-        match &over {
-            Some((of, r)) if *of != s.ns => {
-                e.remember_over(&s.ns, &s.text, key, &s.tags, (of, *r), &expiry)?
+    let of = |i: i64| e.note_in(&e.scope(&s.ns), i).map(|of| (of, i));
+    let o = match at {
+        Place::Former(h) => {
+            let Some((of, h)) = of(h) else { bail!("it cannot be saved any more: drop w{}", w.id) };
+            let o = e.remember_until(&s.ns, &s.text, None, &s.tags, None, &expiry)?;
+            if o.duplicate_of.is_none() {
+                crate::model::capture::file_behind(e, &s.ns, o.id, (&of, h), s.said_at)?;
             }
-            _ => e.remember_until(&s.ns, &s.text, key, &s.tags, replaces, &expiry)?,
+            o
         }
+        // Its key finds what it replaces.
+        Place::Over(_) if key.is_some() && s.replaces.is_none() => {
+            e.remember_until(&s.ns, &s.text, key, &s.tags, None, &expiry)?
+        }
+        Place::Over(h) => match of(h) {
+            Some((of, r)) if of != s.ns => {
+                e.remember_over(&s.ns, &s.text, key, &s.tags, (&of, r), &expiry)?
+            }
+            _ => e.remember_until(&s.ns, &s.text, key, &s.tags, Some(h), &expiry)?,
+        },
+        Place::New => e.remember_until(&s.ns, &s.text, key, &s.tags, None, &expiry)?,
     };
+    beside(e, w, o)
+}
+
+/// What is kept beside the memory that `w` became.
+fn beside(e: &mut Engine, w: &Waiting, o: RememberOutcome) -> Result<i64> {
+    let s = &w.save;
     if let Some(d) = o.duplicate_of {
         return Ok(d);
     }
-    e.set_created_at(&s.ns, o.id, w.at)?;
+    e.set_created_at(&s.ns, o.id, s.said_at)?;
     e.set_cues(&[(o.id, o.cues(s.cues.clone()))])?;
     guard::restore(e, o.id, s.avoid.as_deref())?;
     paths::add(e, o.id, &s.paths)?;
@@ -267,10 +487,8 @@ fn make(e: &mut Engine, w: &Waiting, replaces: Option<i64>) -> Result<i64> {
 /// Delete what waits as `ids`, for good; how many there were.
 pub fn drop_them(e: &mut Engine, ids: &[i64]) -> Result<usize> {
     let mut n = 0;
-    if made(e.conn()) {
-        for id in ids {
-            n += e.conn().execute("DELETE FROM waiting_saves WHERE id = ?1", [id])?;
-        }
+    for id in ids {
+        n += cut(e.conn(), *id)?;
     }
     if n > 0 {
         e.wipe()?;
@@ -278,12 +496,14 @@ pub fn drop_them(e: &mut Engine, ids: &[i64]) -> Result<usize> {
     Ok(n)
 }
 
+fn cut(conn: &Connection, id: i64) -> Result<usize> {
+    let Some(w) = all(conn)?.into_iter().find(|w| w.id == id) else { return Ok(0) };
+    settle(conn, &w, None).map(|()| 1)
+}
+
 /// What a run of `capture` left waiting goes when the run is taken back.
 pub fn undo_run(conn: &Connection, run: i64) -> Result<usize> {
-    if !made(conn) {
-        return Ok(0);
-    }
-    Ok(conn.execute("DELETE FROM waiting_saves WHERE run = ?1", [run])?)
+    all(conn)?.iter().filter(|w| w.run == Some(run)).map(|w| cut(conn, w.id)).sum()
 }
 
 /// When what waits for these projects was saved: to the Stop hook the agent
@@ -330,9 +550,10 @@ pub fn take_told(conn: &Connection, now: i64) -> Result<Option<String>> {
     Ok(Some(format!("{waits} for the user's yes{old}; until then no session gets them (`hippo-mem review`)")))
 }
 
-/// The numbers of `given`: "w3", "3", or "all".
+/// The numbers of `given`: "w3", "3", or "all"; what was said first comes first.
 pub fn chosen(conn: &Connection, given: &[String]) -> Result<Vec<i64>> {
-    let there = all(conn)?;
+    let mut there = all(conn)?;
+    there.sort_by_key(|w| (w.save.said_at, w.id));
     if given.iter().any(|g| g.eq_ignore_ascii_case("all")) {
         return Ok(there.iter().map(|w| w.id).collect());
     }
@@ -347,37 +568,44 @@ pub fn chosen(conn: &Connection, given: &[String]) -> Result<Vec<i64>> {
             out.push(id);
         }
     }
+    out.sort_by_key(|id| there.iter().position(|w| w.id == *id));
     Ok(out)
 }
 
 /// What waits, for `--json` and the page.
 pub fn listed(e: &Engine) -> Result<Vec<Value>> {
     let now = e.clock();
-    // A known key takes the place of its value, as it would have then.
-    let under = |s: &Save| -> Option<i64> {
-        let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL ORDER BY id DESC";
-        let k = s.key.as_deref()?;
-        e.conn().query_row(q, params![s.ns, k], |r| r.get(0)).optional().ok()?
+    let there = all(e.conn())?;
+    let text = |r: i64| {
+        e.stored_text(r).map(|t| json!({"id": r, "text": secrets::redact(&t).0, "said": e.get(r).map(|m| day::date(m.created_at))}))
     };
-    let of = |w: Waiting| {
+    let roots: Vec<Root> = there.iter().map(|w| root(e.conn(), &there, w)).collect();
+    let of = |(i, w): (usize, &Waiting)| {
         let shared = team_of(e, &w.save).is_some();
-        let s = w.save;
+        let s = &w.save;
         let c = secrets::redact_memory(&s.text, s.key.as_deref(), &s.tags);
-        let old = s
-            .replaces
-            .or_else(|| under(&s))
-            .and_then(|r| e.stored_text(r).map(|t| (r, secrets::redact(&t).0)));
+        let (over, former) = match place(e.conn(), &there, w) {
+            Place::New => (None, None),
+            Place::Over(h) => (text(h), None),
+            Place::Former(h) => (None, text(h)),
+        };
+        // Another that waits was said later about the same.
+        let last = there
+            .iter()
+            .zip(&roots)
+            .filter(|(x, r)| **r == roots[i] && (x.save.said_at, x.id) > (s.said_at, w.id));
+        let last = last.map(|(x, _)| x).max_by_key(|x| (x.save.said_at, x.id)).filter(|_| former.is_none());
         json!({
             "id": format!("w{}", w.id), "project": s.ns, "text": c.text, "key": c.key, "tags": c.tags,
-            "saved_at": w.at, "saved": day::date(w.at), "source": s.source,
-            "said_at": s.said_at, "session": s.session, "quote": s.quote.map(|q| secrets::redact(&q).0),
-            "replaces": old.map(|(id, text)| json!({"id": id, "text": text})),
+            "saved_at": w.at, "saved": day::date(w.at), "source": s.source, "said": day::date(s.said_at),
+            "said_at": s.said_at, "session": s.session, "quote": s.quote.as_deref().map(|q| secrets::redact(q).0),
+            "replaces": over, "former_of": former, "later": last.map(|x| format!("w{}", x.id)),
             "expires_at": s.ends, "avoid": s.avoid, "flagged": inject::flag(&s.text),
             "long": w.at < now - LONG,
             "shared": shared,
         })
     };
-    Ok(all(e.conn())?.into_iter().map(of).collect())
+    Ok(there.iter().enumerate().map(of).collect())
 }
 
 /// `hippo-mem review`, on the terminal.
@@ -406,12 +634,22 @@ pub fn page(e: &Engine) -> Result<String> {
         out.push_str(&format!("\n  {}  {key}{}\n", s("id"), text.join("\n      ")));
         let by = if s("source") == source::SESSION { "read by capture" } else { "saved by the agent" };
         let long = if w["long"] == true { ", more than 30 days ago" } else { "" };
-        out.push_str(&format!("      in {}, {by} on {}{long}\n", s("project"), s("saved")));
+        let said = if s("said") == s("saved") { String::new() } else { format!("said on {}, ", s("said")) };
+        out.push_str(&format!("      in {}, {said}{by} on {}{long}\n", s("project"), s("saved")));
         if let Some(q) = w["quote"].as_str() {
             out.push_str(&format!("      said: \"{}\"\n", flat(q)));
         }
         if let Some(t) = w["replaces"]["text"].as_str() {
             out.push_str(&format!("      in place of #{}: {}\n", w["replaces"]["id"], flat(t)));
+        }
+        if let Some(t) = w["former_of"]["text"].as_str() {
+            let (id, on) = (&w["former_of"]["id"], w["former_of"]["said"].as_str().unwrap_or_default());
+            out.push_str(&format!("      only as a former value of #{id}, said on {on}: {}\n", flat(t)));
+        }
+        if let Some(l) = w["later"].as_str() {
+            out.push_str(&format!(
+                "      {l}, said later, is about the same: with both accepted, that one holds\n"
+            ));
         }
         if let Some(t) = w["expires_at"].as_i64() {
             out.push_str(&format!("      holds until {}\n", day::date(t - 1)));
@@ -446,6 +684,91 @@ mod tests {
     fn waits(e: &mut Engine, s: Save) -> i64 {
         let Put::Waits(id) = put(e, s, None).unwrap() else { panic!("it does not wait") };
         id
+    }
+
+    /// The values that end with memory `last`, by when they were said; each
+    /// was replaced by one said after it.
+    fn line(e: &Engine, last: i64) -> Vec<i64> {
+        let q = "WITH RECURSIVE l(id) AS (SELECT ?1 UNION SELECT m.id FROM memories m JOIN l ON m.superseded_by = l.id)
+                 SELECT m.id, m.superseded_by, m.created_at FROM memories m JOIN l USING (id) ORDER BY m.created_at, m.id";
+        let mut q = e.conn().prepare(q).unwrap();
+        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
+        let v: Vec<(i64, Option<i64>, i64)> = q.query_map([last], row).unwrap().map(Result::unwrap).collect();
+        for (_, by, at) in &v {
+            assert!(by.is_none_or(|b| v.iter().any(|x| x.0 == b && x.2 >= *at)), "{v:?}");
+        }
+        v.into_iter().map(|x| x.0).collect()
+    }
+
+    /// Several values of one thing wait, linked in every way there is, and are
+    /// accepted or dropped in any order: the one said last holds, and the
+    /// others are its history.
+    #[test]
+    fn whatever_the_order_the_value_said_last_holds() {
+        for seed in 1u64..=1500 {
+            let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut below = |n: usize| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                (x % n as u64) as usize
+            };
+            let mut e = Engine::in_memory(None).unwrap();
+            let there = below(2) == 0;
+            let keyed = below(3) == 0;
+            let key = keyed.then(|| "till.port".to_string());
+            let old = there.then(|| {
+                let id = e.remember("shop", "The till listens on port 7000", key.as_deref(), &[], None);
+                let id = id.unwrap().id;
+                e.set_created_at("shop", id, 100).unwrap();
+                id
+            });
+            // With no key and nothing stored, each names one that waits.
+            let n = 2 + below(4);
+            let mut waiting: Vec<(i64, i64)> = Vec::new();
+            for i in 0..n {
+                let kin = (!waiting.is_empty()).then(|| waiting[below(waiting.len())].0);
+                let direct = old.filter(|_| kin.is_none() || below(2) == 0);
+                let (key, kin) =
+                    if keyed { (key.clone(), None) } else { (None, kin.filter(|_| direct.is_none())) };
+                // Said in another order than read, and some in the same second.
+                let said_at = 200 + below(4) as i64;
+                let s = Save {
+                    replaces: direct.filter(|_| !keyed),
+                    said_at,
+                    key,
+                    kin,
+                    ..save(&format!("The till listens on port 800{i}"))
+                };
+                waiting.push((waits(&mut e, s), said_at));
+            }
+            let mut ids: Vec<(i64, i64)> = waiting.clone();
+            let mut taken: Vec<((i64, i64), i64)> = Vec::new();
+            let shown = listed(&e).unwrap();
+            assert_eq!(shown.iter().filter(|w| w["later"].is_null()).count(), 1, "seed {seed}: {shown:?}");
+            while !ids.is_empty() {
+                let (w, said) = ids.swap_remove(below(ids.len()));
+                if below(4) == 0 {
+                    drop_them(&mut e, &[w]).unwrap();
+                } else {
+                    let done = accept(&mut e, w).unwrap();
+                    let last = taken.iter().max().filter(|t| t.0 > (said, w)).map(|t| t.1);
+                    assert_eq!(done.former.is_some(), last.is_some(), "seed {seed}, w{w}");
+                    taken.push(((said, w), done.id));
+                }
+                let live = e.list("shop", 9, None).unwrap();
+                let last = taken.iter().max().map(|t| t.1).or(old);
+                assert_eq!(
+                    live.iter().map(|m| m.id).collect::<Vec<_>>(),
+                    Vec::from_iter(last),
+                    "seed {seed}"
+                );
+                if let Some(l) = last {
+                    assert_eq!(line(&e, l).len(), taken.len() + usize::from(there), "seed {seed}");
+                }
+            }
+            assert_eq!(count(e.conn()), 0);
+        }
     }
 
     #[test]
@@ -504,13 +827,26 @@ mod tests {
         let old = e.remember("shop", "The till listens on port 8080", None, &[], None).unwrap().id;
         let id = waits(&mut e, Save { replaces: Some(old), ..save("The till listens on port 8081") });
         let newer = e.remember("shop", "The till listens on port 9090", None, &[], Some(old)).unwrap().id;
-        assert!(accept(&mut e, id).err().unwrap().to_string().contains(&format!("#{newer}")));
-        assert_eq!((count(e.conn()), e.list("shop", 9, None).unwrap().len()), (1, 1), "it still waits");
+        e.set_created_at("shop", old, 5).unwrap();
+        e.set_created_at("shop", newer, 9).unwrap();
+        let mut w = all(e.conn()).unwrap().remove(0);
+        w.save.said_at = 7;
+        write(e.conn(), &w).unwrap();
+        let p = page(&e).unwrap();
+        assert!(p.contains(&format!("only as a former value of #{newer}, said on 1970-01-01")), "{p}");
+        let done = accept(&mut e, id).unwrap();
+        assert_eq!(done.former, Some(newer));
+        assert_eq!(line(&e, newer), [old, done.id, newer], "between the two, and nothing is lost");
+        assert_eq!(e.list("shop", 9, None).unwrap().len(), 1);
         // The same with a key.
-        let id = waits(&mut e, Save { key: Some("db".into()), ..save("The database is Postgres") });
-        e.conn().execute("UPDATE waiting_saves SET at = at - 9", []).unwrap();
-        e.remember("shop", "The database is SQLite", Some("db"), &[], None).unwrap();
-        assert!(accept(&mut e, id).is_err());
+        let id =
+            waits(&mut e, Save { key: Some("db".into()), said_at: 7, ..save("The database is Postgres") });
+        let newer = e.remember("shop", "The database is SQLite", Some("db"), &[], None).unwrap().id;
+        let done = accept(&mut e, id).unwrap();
+        assert_eq!(done.former, Some(newer));
+        let q = "SELECT key FROM memories WHERE id = ?1";
+        let key: String = e.conn().query_row(q, [done.id], |r| r.get(0)).unwrap();
+        assert_eq!((line(&e, newer), key.as_str()), (vec![done.id, newer], "db"));
         assert!(e.list("shop", 9, Some("db")).unwrap()[0].text.contains("SQLite"));
     }
 

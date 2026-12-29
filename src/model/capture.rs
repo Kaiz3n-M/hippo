@@ -26,11 +26,11 @@ use super::provider::Limited;
 use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
-use crate::{inject, off_record, past, pause, secrets, session, waiting};
+use crate::{dialog, inject, off_record, past, pause, secrets, session, waiting};
 use anyhow::{Result, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::Duration;
@@ -204,10 +204,64 @@ pub fn readable(path: &Path) -> bool {
     ["\"sessionId\"", "\"leafUuid\""].iter().any(|k| start.contains(k))
 }
 
+/// What of a session is not sent, beside what is marked private.
+#[derive(Default)]
+pub struct Aside {
+    /// The user's never-save list, as it holds there.
+    never: Vec<String>,
+    /// Projects whose sessions are not to be read, for one that moves into them.
+    ignored: Vec<String>,
+    /// Whether a folder is of those.
+    known: std::cell::RefCell<HashMap<String, bool>>,
+}
+
+impl Aside {
+    fn of(conn: &Connection, scope: &[String], ignored: &[String]) -> Result<Aside> {
+        let names: Vec<&str> = scope.iter().map(String::as_str).collect();
+        let never = crate::never::terms(conn, &names)?;
+        Ok(Aside { never, ignored: ignored.to_vec(), ..Aside::default() })
+    }
+
+    fn named(&self, text: &str) -> bool {
+        self.never.iter().any(|t| crate::never::names(text, t))
+    }
+
+    /// Whether line `v` was said in a folder of an ignored project.
+    fn elsewhere(&self, v: &Value) -> bool {
+        let Some(cwd) = v["cwd"].as_str().filter(|_| !self.ignored.is_empty()) else { return false };
+        let is = |_: &String| crate::transcripts::of_ignored(&self.ignored, cwd);
+        *self.known.borrow_mut().entry(cwd.to_string()).or_insert_with_key(is)
+    }
+
+    /// `off_record::hushed`, and the same for a message that names a word of
+    /// the never-save list: the reply may repeat what it says.
+    fn hushed(&self, v: &Value, was: bool) -> bool {
+        let now = off_record::hushed(v, was);
+        if now
+            || self.never.is_empty()
+            || ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true)
+        {
+            return now;
+        }
+        let a = &v["attachment"];
+        match v["type"].as_str() {
+            Some("user") if a.is_null() => {
+                let event =
+                    serde_json::json!({"tool_name": dialog::TOOL, "tool_response": v["toolUseResult"]});
+                self.named(&off_record::typed(&v["message"]["content"]))
+                    || !dialog::answered(&event).is_empty() && self.named(&v["toolUseResult"].to_string())
+            }
+            // One typed while the assistant works stands here first.
+            Some("queue-operation") => self.named(v["content"].as_str().unwrap_or_default()),
+            _ => a["type"] == "queued_command" && self.named(&off_record::typed(&a["prompt"])),
+        }
+    }
+}
+
 /// Whether at byte `from` of a transcript the assistant is still answering what
 /// is not to be sent: the message may stand far before. And what was typed
 /// while it worked and may come once more.
-pub fn before(path: &Path, from: u64) -> (bool, off_record::Queued) {
+pub fn before(path: &Path, from: u64, aside: &Aside) -> (bool, off_record::Queued) {
     use std::io::BufRead;
     let (mut hushed, mut queued) = (false, off_record::Queued::default());
     let Ok(f) = std::fs::File::open(path) else { return (hushed, queued) };
@@ -217,11 +271,12 @@ pub fn before(path: &Path, from: u64) -> (bool, off_record::Queued) {
         let line = String::from_utf8_lossy(&raw);
         // Most of a transcript is the assistant's, and says nothing of this.
         any |= off_record::Queued::may_be(&line);
-        if (hushed || any || off_record::marked(&line) || line.contains("\"toolUseResult\""))
+        let any_said = !aside.never.is_empty() && (line.contains("\"user\"") || line.contains("queue"));
+        if (hushed || any || any_said || off_record::marked(&line) || line.contains("\"toolUseResult\""))
             && let Ok(mut v) = serde_json::from_str::<Value>(&line)
         {
             queued.take(&mut v);
-            hushed = off_record::hushed(&v, hushed);
+            hushed = aside.hushed(&v, hushed);
         }
     }
     (hushed, queued)
@@ -229,7 +284,7 @@ pub fn before(path: &Path, from: u64) -> (bool, off_record::Queued) {
 
 /// The entries of a Claude Code transcript from byte `from` on, no further than
 /// `until`, and where the last whole line ends.
-fn entries(path: &Path, from: u64, until: u64) -> Option<(Vec<Entry>, u64)> {
+fn entries(path: &Path, from: u64, until: u64, aside: &Aside) -> Option<(Vec<Entry>, u64)> {
     let mut f = std::fs::File::open(path).ok()?;
     let len = f.metadata().ok()?.len().min(until);
     let from = from.min(len);
@@ -239,8 +294,9 @@ fn entries(path: &Path, from: u64, until: u64) -> Option<(Vec<Entry>, u64)> {
     let whole = buf.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
     let (mut out, mut at_byte) = (Vec::new(), from);
     // What the assistant makes of a part marked private is not sent, nor what
-    // it makes of an answer in a question dialog that is not to be saved.
-    let (mut hushed, mut queued) = before(path, from);
+    // it makes of an answer in a question dialog that is not to be saved, or of
+    // a message that names a word on the never-save list.
+    let (mut hushed, mut queued) = before(path, from, aside);
     for raw in buf[..whole].split_inclusive(|&b| b == b'\n') {
         at_byte += raw.len() as u64;
         let line = String::from_utf8_lossy(raw);
@@ -252,10 +308,17 @@ fn entries(path: &Path, from: u64, until: u64) -> Option<(Vec<Entry>, u64)> {
         if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
             continue;
         }
-        hushed = off_record::hushed(&v, hushed);
+        hushed = aside.hushed(&v, hushed);
+        if aside.elsewhere(&v) {
+            continue;
+        }
         let at = v["timestamp"].as_str().and_then(pause::seconds).map_or(0, |t| t as i64);
         let content = &v["message"]["content"];
-        let mut put = |who, text: String| out.push(Entry { who, text, at, end: at_byte });
+        let mut put = |who, text: String| {
+            if !aside.named(&text) {
+                out.push(Entry { who, text, at, end: at_byte });
+            }
+        };
         if v["type"] == "user" {
             let result = content.as_array().is_some_and(|a| a.iter().any(|i| i["type"] == "tool_result"));
             if !result && let Some(t) = session::typed_text(content) {
@@ -329,8 +392,8 @@ fn fit(len: usize, user: impl Fn(usize) -> bool, size: impl Fn(usize) -> usize) 
 }
 
 /// The next piece from byte `from` on, no further than `until`.
-fn next(path: &Path, from: u64, until: u64) -> Option<Piece> {
-    let (all, end) = entries(path, from.saturating_sub(BEFORE), until)?;
+fn next(path: &Path, from: u64, until: u64, aside: &Aside) -> Option<Piece> {
+    let (all, end) = entries(path, from.saturating_sub(BEFORE), until, aside)?;
     // Read from the middle of a line on, its rest is no JSON and falls out.
     let (before, all): (Vec<Entry>, Vec<Entry>) = all.into_iter().partition(|e| e.end <= from);
     let mut earlier: Vec<Entry> = before.into_iter().filter(|e| e.who != Who::Tool).collect();
@@ -359,6 +422,7 @@ fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>, note: &str) -> String 
         s.push_str("Already stored:\n");
         for m in near {
             let mine = if own.contains(&m.id) { " from=\"this session\"" } else { "" };
+            let mine = if m.id > waiting::FROM { format!("{mine} waits=\"yes\"") } else { mine.to_string() };
             s.push_str(&fence(
                 "memory",
                 &format!(" id=\"{}\" date=\"{}\"{mine}", m.id, date(m.created_at)),
@@ -389,6 +453,9 @@ fn prompt(p: &Piece, near: &[Memory], own: &HashSet<i64>, note: &str) -> String 
     s.push_str(TASK);
     s
 }
+
+const WAITS: &str = "A stored memory with waits=\"yes\" has not been confirmed by the developer yet. Treat it like the \
+    others: do not write it down again, and name its id in \"replaces\" or \"drop\" where that fits.\n\n";
 
 fn weekday(t: i64) -> &'static str {
     ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -680,6 +747,9 @@ fn near(e: &mut Engine, scope: &[String], p: &Piece, own: &HashSet<i64>) -> Resu
     let fresh: Vec<Memory> =
         found.into_iter().map(|f| f.1).filter(|m| !own.contains(&m.id)).take(room).collect();
     out.extend(fresh);
+    // What waits for the user is known too, or it would be read twice.
+    let said: Vec<&str> = p.entries.iter().filter(|x| x.who != Who::Tool).map(|x| x.text.as_str()).collect();
+    out.extend(waiting::memories(e.conn(), scope, &said.join("\n"))?);
     out.sort_by_key(|m| (m.created_at, m.id));
     Ok(out)
 }
@@ -719,7 +789,10 @@ fn store(
     let mut twice = Vec::new();
     // First, and by itself: done again if the rest is.
     for d in drop {
-        n.dropped += usize::from(take_back(e, *d)?);
+        n.dropped += match waiting::number(*d) {
+            Some(w) => waiting::drop_them(e, &[w])?,
+            None => usize::from(take_back(e, *d)?),
+        };
     }
     let wait = waiting::on(e.conn());
     let done = e.write(&names, |e| {
@@ -796,13 +869,7 @@ fn store_one(
     }
     let mut replaced = None;
     if let Some((of, i)) = old.as_ref().filter(|_| f.before.is_some()) {
-        let by = backfill::follows(e.conn(), *i, f.at)?;
-        e.supersede(to, o.id, by)?;
-        // A former value under the same key, as if it had been saved with it.
-        if of == to {
-            let q = "UPDATE memories SET key = (SELECT key FROM memories WHERE id = ?2) WHERE id = ?1";
-            e.conn().execute(q, [o.id, *i])?;
-        }
+        file_behind(e, to, o.id, (of, *i), f.at)?;
         n.former += 1;
     } else if let Some((of, i)) = &old
         && e.supersede(of, *i, o.id)?
@@ -820,10 +887,24 @@ fn store_one(
     Ok(Some(o.id))
 }
 
+/// File memory `id` of `ns`, said at `at`, as a former value on the line of `last`.
+pub fn file_behind(e: &mut Engine, ns: &str, id: i64, (of, last): (&str, i64), at: i64) -> Result<()> {
+    let by = backfill::follows(e.conn(), last, at)?;
+    e.supersede(ns, id, by)?;
+    // Under the same key, as if it had been saved with it.
+    if of == ns {
+        let q = "UPDATE memories SET key = (SELECT key FROM memories WHERE id = ?2) WHERE id = ?1";
+        e.conn().execute(q, [id, last])?;
+    }
+    Ok(())
+}
+
 /// Put fact `f` with what waits for the user; false if nothing new waits.
 fn have_wait(e: &mut Engine, (id, ns): (&str, &str), scope: &[String], run: i64, f: &Fact) -> Result<bool> {
-    let old = f.replaces.or(f.before).filter(|o| e.note_in(scope, *o).is_some());
-    if f.before.is_some() && old.is_none() {
+    let named = f.replaces.or(f.before);
+    let old = named.filter(|o| e.note_in(scope, *o).is_some());
+    let kin = named.filter(|o| waiting::memory(e.conn(), *o).is_some()).and_then(waiting::number);
+    if f.before.is_some() && old.or(kin).is_none() {
         return Ok(false);
     }
     e.project = Some(ns.to_string());
@@ -832,6 +913,8 @@ fn have_wait(e: &mut Engine, (id, ns): (&str, &str), scope: &[String], run: i64,
         text: f.text.clone(),
         tags: vec![TAG.to_string()],
         replaces: old.filter(|_| f.before.is_none()),
+        before: old.filter(|_| f.before.is_some()),
+        kin,
         source: source::SESSION.to_string(),
         session: Some(id.to_string()),
         said_at: if f.at > 0 { f.at } else { e.clock() },
@@ -843,9 +926,15 @@ fn have_wait(e: &mut Engine, (id, ns): (&str, &str), scope: &[String], run: i64,
     Ok(matches!(put, Some(waiting::Put::Waits(_))))
 }
 
-/// Save a fact that waited, as `store` would have.
-pub fn accept(e: &mut Engine, run: i64, v: &Value) -> Result<i64> {
-    let f: Fact = serde_json::from_value(v["fact"].clone())?;
+/// Save a fact that waited, as `store` would have, at its place now.
+pub fn accept(e: &mut Engine, run: i64, v: &Value, place: waiting::Place) -> Result<i64> {
+    let mut f: Fact = serde_json::from_value(v["fact"].clone())?;
+    let over = if let waiting::Place::Over(i) = place { Some(i) } else { None };
+    if f.replaces != over {
+        // The words are about another value than the last.
+        (f.replaces, f.was) = (over, None);
+    }
+    f.before = if let waiting::Place::Former(i) = place { Some(i) } else { None };
     let (id, ns) = (v["session"].as_str().unwrap_or_default(), v["ns"].as_str().unwrap_or_default());
     let scope = e.scope(ns);
     let was = e.project.clone();
@@ -901,6 +990,7 @@ fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
         "#{id} was not saved by capture, so it is not taken back. To delete it: hippo-mem forget {id}"
     );
     line_up(e, id)?;
+    waiting::moved(e.conn(), id)?;
     let gone = e.forget_alone(&[id], |_| false)? > 0;
     // What took its place in turn stands on what it had replaced.
     let q =
@@ -911,12 +1001,17 @@ fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
     Ok(gone)
 }
 
-/// What this session's runs saved that is still there.
+/// What this session's runs saved that is still there, or waits for the user.
 fn own(conn: &Connection, session: &str) -> Result<HashSet<i64>> {
     let mut q = conn.prepare_cached(
         "SELECT memory_id FROM capture_saved JOIN capture_runs ON id = run WHERE session = ?1",
     )?;
-    Ok(q.query_map([session], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    let mut own: HashSet<i64> = q.query_map([session], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    if waiting::on(conn) {
+        let mine = |w: &waiting::Waiting| w.run.is_some() && w.save.session.as_deref() == Some(session);
+        own.extend(waiting::all(conn)?.iter().filter(|w| mine(w)).map(|w| waiting::FROM + w.id));
+    }
+    Ok(own)
 }
 
 /// Read session `id` on from where it was read to: one that hooks saw, or one
@@ -951,8 +1046,9 @@ fn read(
         None => None,
     };
     let kept = kept::Kept::of(e.conn(), path)?;
+    let aside = Aside::of(e.conn(), &scope, past_of.map_or(&[], |p| &p.ignored))?;
     for _ in 0..MAX_PIECES {
-        let Some(p) = next(path, from as u64, until) else { return Ok(()) };
+        let Some(p) = next(path, from as u64, until, &aside) else { return Ok(()) };
         let words: usize =
             p.entries.iter().filter(|x| x.who == Who::User).map(|x| x.text.split_whitespace().count()).sum();
         if words >= MIN_WORDS || run.is_some() && !p.entries.is_empty() {
@@ -962,12 +1058,17 @@ fn read(
             let back = p.entries.iter().filter(|x| x.who == Who::User && kept::takes_back(&x.text));
             let back = back.map(|x| x.at).max().unwrap_or(0);
             own.extend(kept.picked.iter().filter(|(_, at)| *at <= back).map(|(i, _)| *i));
-            let near = near(e, &scope, &p, &own)?;
+            let mut near = near(e, &scope, &p, &own)?;
+            // Stored before the word was put on the list.
+            near.retain(|m| !aside.named(&m.text));
             let top: i64 =
                 e.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
             r.calls += 1;
-            let note = past_of.map_or("", |_| backfill::note(&p, &near));
-            let asked = prompt(&p, &near, &own, note);
+            let mut note = past_of.map_or("", |_| backfill::note(&p, &near)).to_string();
+            if near.iter().any(|m| m.id > waiting::FROM) {
+                note.push_str(WAITS);
+            }
+            let asked = prompt(&p, &near, &own, &note);
             let mut reply = cfg.call_within(Stage::Capture, SYSTEM, &asked, TIMEOUT)?;
             let run = match run {
                 Some(i) => i,

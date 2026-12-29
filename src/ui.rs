@@ -578,7 +578,7 @@ async fn decided(State(app): State<App>, Json(b): Json<DecidedB>) -> Response {
         Ok(yes
             .into_iter()
             .filter_map(|id| match waiting::accept(&mut e, id) {
-                Ok(waiting::Accepted { id, shared: Some(Err(x)) }) => {
+                Ok(waiting::Accepted { id, shared: Some(Err(x)), .. }) => {
                     Some(format!("#{id} is saved, but not shared with the team: {x:#}"))
                 }
                 Ok(_) => None,

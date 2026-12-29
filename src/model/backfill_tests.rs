@@ -51,7 +51,7 @@ impl Home {
             own: true,
             names: vec!["shop".into()],
         };
-        Ask { sessions: ids.into_iter().map(past).collect(), since: None, limit: None }
+        Ask { sessions: ids.into_iter().map(past).collect(), since: None, limit: None, ignored: vec![] }
     }
 
     fn plan(&self, e: &Engine) -> Plan {
@@ -347,7 +347,11 @@ fn private_and_listed_words_stay_out() {
     let private = "fix the export please <private>the till listens on 8001</private> as we said before";
     h.says(
         "a",
-        &[("2026-01-10", private), ("2026-01-14", "and look at the kiosk, the till listens on 8003 there")],
+        &[
+            ("2026-01-10", private),
+            ("2026-01-14", "and look at the kiosk, the till listens on 8003 there"),
+            ("2026-01-15", "the lamp is green now, so we go on with the import of the week"),
+        ],
     );
     let mut e = engine();
     crate::never::add(e.conn(), None, "8003").unwrap();
@@ -355,7 +359,7 @@ fn private_and_listed_words_stay_out() {
     let (done, _) = h.read(&mut e, &fake);
     assert_eq!((done.read, done.report.saved), (1, 0));
     let p = fake.prompts.lock().unwrap()[0].clone();
-    assert!(p.contains("look at the kiosk") && !p.contains("8001"), "{p}");
+    assert!(p.contains("lamp is green") && !["8001", "8003", "kiosk"].iter().any(|w| p.contains(w)), "{p}");
     assert!(texts(&mut e).is_empty());
 }
 
