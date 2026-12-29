@@ -62,7 +62,8 @@ ask to remember something (both under Changed).
   the config files ([agents](docs/agents.md)).
 - **A Claude Code plugin**: `/plugin marketplace add Kaiz3n-M/hippo-mem`, then
   `/plugin install hippo-mem@hippo-mem`. It needs the program on `PATH`, and gives way
-  to what `setup` installed. Not yet tried in a real session.
+  to what `setup` installed. Tried in a few real sessions on a Mac, loaded from a folder; the
+  two install commands were not.
 - **`<private>…</private>`**: what stands between the tags in a message, a note or an
   import is not saved, not searched with and not sent to a model hippo-mem calls. Your agent
   and its provider still see it ([private parts](docs/cli.md#private-parts)).
@@ -125,9 +126,14 @@ ask to remember something (both under Changed).
 - A command whose output goes to a program that stops reading (`| head`) ends quietly, also on
   Windows. `hippo-mem ui` says where the page probably is when its port is taken.
 
-**Not tried by hand:** the six agents and the plugin (above), `<private>`, `--path` and the
-sessions hint in a real agent session, and all of this on Linux and Windows, where only the
-automated tests run.
+**Tried in 39 short real Claude Code sessions** (Haiku, on a Mac): private parts reached
+no file of hippo-mem's (5 of 5), and no search result or capture request (2 of 2); a note for some files was offered after such an
+edit each time, and followed in 2 of the last 3; the sessions hint and the plugin worked.
+**Not tried:** the six new agents, and all of this by hand on Linux and Windows, where only
+the automated tests run.
+
+**Known limit:** what you type while Claude Code is still working is seen by the prompt hook, but
+`capture` and `sessions` do not read it yet.
 
 ## 0.26.0
 

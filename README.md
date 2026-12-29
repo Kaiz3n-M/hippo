@@ -133,7 +133,8 @@ turn it on.
   price), counted against your plan.
 - In a blind test on 30 written sessions, 87% of questions were answered right,
   against 72% with an agent that saves by itself. 3.8% of its memories were wrong
-  and 4.3% outdated ([details](docs/how-it-works.md#what-is-sent-what-it-costs-what-it-got-wrong)).
+  and 4.3% outdated. The one answering could search the memory but not open the
+  project's files; with them the gap may be smaller ([details](docs/how-it-works.md#what-is-sent-what-it-costs-what-it-got-wrong)).
 
 ## Supported agents
 

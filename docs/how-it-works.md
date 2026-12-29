@@ -1800,7 +1800,9 @@ it on.
 
 In a blind test on 30 written sessions, questions about them were answered right 87% of
 the time (126 of 145), 72% with an agent that saves by itself and 1% with
-the hooks alone. Its faults: 3.8% of its memories were wrong and 4.3% outdated,
+the hooks alone. The one answering could search the memory up to three times but had no
+project files; an agent that can open them may find part of the answers there, so the gap
+may be smaller in real use. Its faults: 3.8% of its memories were wrong and 4.3% outdated,
 14% were needless or double, and one of 60 private, passing or retracted statements was kept. While capture
 is on, the agent is asked to look back only for what it met in files, logs and
 output, which capture is not sent. In a second blind test with ten small projects 81% of such
