@@ -1259,10 +1259,11 @@ fn run_hook(
             }
             out.push_str(&said);
             // Only if the user turned it on (`hippo sessions`).
-            if recall && std::env::var_os("HIPPO_SESSIONS_HINT").is_some_and(|v| v == "1") {
-                if history::asks_past(ask) {
-                    out.push_str(history::HINT);
-                }
+            if recall
+                && std::env::var_os("HIPPO_SESSIONS_HINT").is_some_and(|v| v == "1")
+                && history::asks_past(ask)
+            {
+                out.push_str(history::HINT);
             }
             out
         }

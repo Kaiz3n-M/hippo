@@ -21,7 +21,7 @@ impl Scratch {
         for d in ["shop/.git", "blog/.git", "claude/projects/p", "hippo"] {
             std::fs::create_dir_all(dir.join(d)).unwrap();
         }
-        Scratch(dir.canonicalize().unwrap())
+        Scratch(dunce::canonicalize(dir).unwrap())
     }
 
     fn cwd(&self, project: &str) -> String {
