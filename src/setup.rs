@@ -541,13 +541,23 @@ pub fn namesake_status() -> Vec<(bool, String)> {
 }
 
 /// What `hippo doctor` reports about the Claude Code integration.
-pub fn claude_code_status() -> Vec<(bool, String)> {
+pub fn claude_code_status() -> Vec<(Status, String)> {
     let mut out = Vec::new();
     let path = settings_path();
-    let settings: Value = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or(Value::Null);
+    let text = std::fs::read_to_string(&path).ok().filter(|s| !s.trim().is_empty());
+    let settings: Value = text.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
+    if text.is_some() && settings.is_null() {
+        out.push((Status::Stale, format!("Claude Code hooks: {} is not valid JSON", path.display())));
+    }
+    let ours = [claude_server("hippo", false), claude_server(OUR_OTHER_NAME, false)].contains(&Some(true));
+    // Someone who does not use it has nothing to mend.
+    if out.is_empty() && !has_our_hooks(&settings) && !ours && claude_server("hippo", true) != Some(true) {
+        if claude_here() {
+            out.push((Status::Off, "Claude Code: not set up (`hippo setup claude-code`)".into()));
+        }
+        return out;
+    }
+    let status = |ok: bool| if ok { Status::Ok } else { Status::Stale };
     let exe = this_exe().ok().map(|e| shell_path(&e));
     for &(event, arg) in CLAUDE_EVENTS.iter().chain(reads_sessions().then_some(&SESSION_END)) {
         let cmds: Vec<String> = settings["hooks"][event]
@@ -559,33 +569,49 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
             .filter_map(|h| h["command"].as_str().map(str::to_string))
             .collect();
         match cmds.first() {
-            None => out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)"))),
+            None => out.push((
+                Status::Stale,
+                format!("{event} hook: not installed (run `hippo setup claude-code`)"),
+            )),
             Some(c) => {
                 let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
                 let note = if current { "" } else { " (points at a different hippo binary)" };
-                out.push((current && c.ends_with(arg), format!("{event} hook: {c}{note}")));
+                out.push((status(current && c.ends_with(arg)), format!("{event} hook: {c}{note}")));
             }
         }
     }
     for event in LOOK_EVENTS {
         let groups = settings["hooks"][event].as_array().into_iter().flatten();
         if groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten()).any(is_look) {
-            out.push((true, format!("{event} hook: asks the running server")));
+            out.push((Status::Ok, format!("{event} hook: asks the running server")));
         } else if mcp_hooks() {
-            out.push((false, format!("{event} hook: not installed (run `hippo setup claude-code`)")));
+            out.push((Status::Stale, format!("{event} hook: not installed (run `hippo setup claude-code`)")));
         }
     }
-    match run_claude(&["mcp".into(), "get".into(), "hippo".into()]) {
+    let registered = "MCP server: registered in Claude Code";
+    let missing = "MCP server: not registered (run `hippo setup claude-code`)";
+    let as_other = || format!("{registered} as `{OUR_OTHER_NAME}`");
+    out.push(match run_claude(&["mcp".into(), "get".into(), "hippo".into()]) {
         Ok(o) if o.status.success() && claude_server("hippo", true) != Some(false) => {
-            out.push((true, "MCP server: registered in Claude Code".into()))
+            (Status::Ok, registered.into())
         }
-        Ok(_) if claude_server(OUR_OTHER_NAME, false) == Some(true) => {
-            out.push((true, format!("MCP server: registered in Claude Code as `{OUR_OTHER_NAME}`")))
+        _ if claude_server(OUR_OTHER_NAME, false) == Some(true) => (Status::Ok, as_other()),
+        Ok(_) => (Status::Stale, missing.into()),
+        // Without `claude`, its own record.
+        Err(_) if claude_server("hippo", false) == Some(true) => (Status::Ok, registered.into()),
+        Err(_) if env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json").exists() => {
+            (Status::Stale, missing.into())
         }
-        Ok(_) => out.push((false, "MCP server: not registered (run `hippo setup claude-code`)".into())),
-        Err(_) => out.push((false, "MCP server: `claude` is not on PATH, could not check".into())),
-    }
+        Err(_) => (Status::Stale, "MCP server: `claude` is not on PATH, could not check".into()),
+    });
     out
+}
+
+/// Whether Claude Code is used on this computer.
+fn claude_here() -> bool {
+    claude_dir().exists()
+        || env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json").exists()
+        || run_claude(&["--version".into()]).is_ok()
 }
 
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {

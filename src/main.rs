@@ -1907,7 +1907,11 @@ async fn run() -> Result<()> {
             return ui::serve(shared, port, open, &home()).await;
         }
         Cmd::Doctor => {
-            let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
+            let wrong = std::cell::Cell::new(0);
+            let mark = |ok: bool| {
+                wrong.set(wrong.get() + usize::from(!ok));
+                if ok { "ok  " } else { "!!  " }
+            };
             println!("hippo {} at {}", env!("CARGO_PKG_VERSION"), std::env::current_exe()?.display());
             let db = db_path(&cli);
             let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
@@ -1942,18 +1946,23 @@ async fn run() -> Result<()> {
                 println!("{}saving is on (`hippo pause` turns it off)", mark(true));
             }
             for p in held {
-                println!("!!  {p}");
+                println!("{}{p}", mark(false));
             }
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
             if !outdated.is_empty() {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
-                println!("!!  {} {noun} code that changed since (see hippo tidy)", outdated.len());
+                println!("{}{} {noun} code that changed since (see hippo tidy)", mark(false), outdated.len());
             }
             for (ok, msg) in setup::namesake_status() {
                 println!("{}{msg}", mark(ok));
             }
-            for (ok, msg) in setup::claude_code_status() {
-                println!("{}{msg}", mark(ok));
+            let shown = |status: setup::Status| match status {
+                setup::Status::Ok => mark(true),
+                setup::Status::Stale => mark(false),
+                setup::Status::Off => "--  ",
+            };
+            for (status, msg) in setup::claude_code_status() {
+                println!("{}{msg}", shown(status));
             }
             for (ok, msg) in confirmed::status(&engine)? {
                 println!("{}{msg}", mark(ok));
@@ -1961,19 +1970,15 @@ async fn run() -> Result<()> {
             if model::switch::is_on(&home(), &cli.llm) {
                 match model::capture::last_failure(engine.conn())? {
                     Some((at, why)) => println!(
-                        "!!  a model reads the sessions, but the last try failed ({}): {why}",
+                        "{}a model reads the sessions, but the last try failed ({}): {why}",
+                        mark(false),
                         mcp::date(at)
                     ),
                     None => println!("{}a model reads the sessions (hippo capture status)", mark(true)),
                 }
             }
             for (status, msg) in setup::agents_status() {
-                let m = match status {
-                    setup::Status::Ok => "ok  ",
-                    setup::Status::Stale => "!!  ",
-                    setup::Status::Off => "--  ",
-                };
-                println!("{m}{msg}");
+                println!("{}{msg}", shown(status));
             }
             let s = scan::scan(&engine)?;
             let msg = match (s.secrets.len(), s.flagged.len()) {
@@ -1984,6 +1989,11 @@ async fn run() -> Result<()> {
                 ),
             };
             println!("{}{msg}", mark(s.secrets.is_empty() && s.flagged.is_empty()));
+            match wrong.get() {
+                0 => println!("\nNothing to mend."),
+                1 => println!("\nOne line marked !! needs a look."),
+                n => println!("\n{n} lines marked !! need a look."),
+            }
         }
         Cmd::Scan { apply } => {
             scan::run(&mut engine, apply)?;

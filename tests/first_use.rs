@@ -119,3 +119,17 @@ fn setup_without_claude_on_path_is_not_done() {
     // Taking it out again has nothing to do there.
     h.ok(&["setup", "claude-code", "--remove"]);
 }
+
+#[test]
+fn doctor_does_not_fault_an_agent_never_set_up() {
+    let h = Home::new("doctor");
+    std::fs::create_dir_all(h.at(".codex")).unwrap();
+    h.ok(&["setup", "codex"]);
+    let out = h.ok(&["doctor"]);
+    assert!(!out.lines().any(|l| l.starts_with("!!") && !l.contains("downloaded")), "{out}");
+    assert!(out.contains("Nothing to mend."), "{out}");
+    // Claude Code is there but not set up: one line, not a fault.
+    std::fs::create_dir_all(h.at(".claude")).unwrap();
+    let out = h.ok(&["doctor"]);
+    assert!(out.contains("--  Claude Code: not set up"), "{out}");
+}

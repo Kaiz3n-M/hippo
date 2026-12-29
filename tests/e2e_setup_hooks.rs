@@ -614,7 +614,7 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
     c.arg("doctor").current_dir(&repo);
     s.env(&mut c, true);
     let doctor = String::from_utf8_lossy(&c.output().unwrap().stdout).to_string();
-    assert!(doctor.contains("SessionStart hook: not installed"), "{doctor}");
+    assert!(doctor.contains("--  Claude Code: not set up"), "{doctor}");
 
     let _ = std::fs::remove_dir_all(&s.root);
 }
