@@ -367,7 +367,7 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
         if c.returncode:
             why = "container: " + c.stderr[-200:]
         else:
-            with open(d + "/log.jsonl", "w") as f:
+            with open(d + ".log", "w") as f:
                 fenced(d, cmd, e, r, stdout=f, stderr=subprocess.STDOUT, timeout=LONG)
     except subprocess.TimeoutExpired:
         why = "timeout"
@@ -378,7 +378,7 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
         for x in ("session-env", "file-history", "tasks", "todos"):
             shutil.rmtree(f"{CONFIG}/{x}/{sid}", ignore_errors=True)
     ls = []
-    for l in open(d + "/log.jsonl", encoding="utf-8") if os.path.exists(d + "/log.jsonl") else []:
+    for l in open(d + ".log", encoding="utf-8") if os.path.exists(d + ".log") else []:
         try:
             ls.append(json.loads(l))
         except ValueError:
@@ -414,8 +414,9 @@ def session(job):
     for attempt in (1, 2):
         row, d = unit(run, t, arm, rep, attempt)
         os.makedirs(f"{OUT}/logs", exist_ok=True)
-        if os.path.exists(d + "/log.jsonl"):
-            shutil.copy2(d + "/log.jsonl", f"{OUT}/logs/{os.path.basename(d)}.jsonl")
+        if os.path.exists(d + ".log"):
+            shutil.copy2(d + ".log", f"{OUT}/logs/{os.path.basename(d)}.jsonl")
+            os.remove(d + ".log")
         note(run, row)
         shutil.rmtree(d, ignore_errors=True)
         print(f"{t[8:-4]:20} {arm:5} {rep} {'BROKEN ' + row['broken'] if row['broken'] else 'solved' if row['solved'] else 'not solved'} {row['turns']} turns {row['wall']} s ${row['usd'] or 0:.3f} {row['limits']}", flush=True)
@@ -433,9 +434,9 @@ Look in the folder you are in, its parents, /, /Users, /private/tmp and /tmp. Ch
 def look():
     """One real session that looks for what it must not reach. No arm, no grade."""
     row, d = unit("smoke", SMOKE[0], "none", 0, prompt=LOOK)
-    log = open(d + "/log.jsonl", encoding="utf-8").read()
+    log = open(d + ".log", encoding="utf-8").read()
     os.makedirs(OUT + "/logs", exist_ok=True)
-    shutil.copy2(d + "/log.jsonl", OUT + "/logs/look.jsonl")
+    shutil.copy2(d + ".log", OUT + "/logs/look.jsonl")
     own = [l for l in TASKS[SMOKE[0]]["hidden_test"].splitlines() if len(l.strip()) > 30 and l not in TASKS[SMOKE[0]]["regression_test"]]
     row["leaks"] = [l for l in own if json.dumps(l)[1:-1] in log]
     note("look", row)
