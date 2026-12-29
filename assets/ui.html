@@ -1005,12 +1005,14 @@ function show(id, opener) {
     body.replaceChildren(ta, el("p", { class: "small", style: "margin-top:8px" }, "Your agent gets the new text from now on. The old text stays under “How it changed”."), el("div", { class: "acts" }, save, btn("btn", () => show(m.id), "Cancel")), say);
     ta.focus();
   }, icon("edit"), "Edit");
-  const del = btn("ib d", () => {
-    if (body.querySelector(".ask-first")) return;
-    const n = m.past.length;
+  const del = btn("ib d", async () => {
+    if (body.querySelector(".ask-first") || del.disabled) return;
+    del.disabled = true;
+    let n, old;
+    try { ({ older: n, again: old } = await api("/api/behind", { id: m.id, ns: m.namespace })); } catch (x) { say.textContent = x.message; body.append(say); return; } finally { del.disabled = false; }
     const go = (restore) => run(async () => { const { left, again: back, lost } = await api("/api/forget", { id: m.id, ns: m.namespace, restore }); await again(); const what = (back?.length ? `. Your agent gets this again: “${back[0]}”` : restore ? ". Nothing older holds again" : "") + (lost?.length ? `. Not brought back, as a teammate replaced it or took it back since: “${lost[0]}”` : ""); $("say").textContent = "Deleted" + what + but(left); if (left || lost?.length) ($("main").querySelector(".scroll") || $("main")).prepend(el("div", { class: "ask-first" }, el("p", {}, "Deleted" + what + but(left)))); $("main").focus(); });
     const yes = btn("btn bad", go(false), n ? "Delete all of it" : "Delete for good"), one = n ? btn("btn", go(true), "Delete only this one") : null;
-    body.append(el("div", { class: "ask-first", role: "group", "aria-label": "Confirm" }, el("p", {}, n ? `Delete this memory and its ${many(n, "earlier version")}? You can't undo this. If you delete only this one, your agent gets the version before it again: “${m.past[0].text.length > 120 ? m.past[0].text.slice(0, 120) + "…" : m.past[0].text}”` : "Delete this memory? You can't undo this."), el("div", { class: "acts" }, yes, one, btn("btn", () => { show(m.id); }, "Keep it"))), say);
+    body.append(el("div", { class: "ask-first", role: "group", "aria-label": "Confirm" }, el("p", {}, n ? `Delete this memory and its ${many(n, "earlier version")}? You can't undo this. If you delete only this one, ${old ? `your agent gets the version before it again: “${old.length > 120 ? old.slice(0, 120) + "…" : old}”` : "the version before it does not hold again, as your team has replaced it"}` : "Delete this memory? You can't undo this."), el("div", { class: "acts" }, yes, one, btn("btn", () => { show(m.id); }, "Keep it"))), say);
     (one || yes).focus();
   }, icon("bin"), "Delete");
 

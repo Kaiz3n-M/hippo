@@ -98,6 +98,14 @@ impl Reach {
     }
 }
 
+/// Every memory of the projects `scope` under `key`, live or not.
+pub fn under(e: &Engine, scope: &[String], key: Option<&str>) -> Result<Vec<i64>> {
+    let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
+    let ids: Vec<i64> =
+        e.conn().prepare_cached(q)?.query_map([key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    ids.into_iter().filter_map(|id| e.within(scope, id).map(|w| w.then_some(id)).transpose()).collect()
+}
+
 /// "#3 [till.port] The till listens on port 7000 (2026-12-01)", a line each.
 pub fn lines(older: &[Memory]) -> String {
     const SHOWN: usize = 10;
@@ -240,6 +248,16 @@ pub fn ask(older: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Re
         "r" => Some(Older::Restore),
         _ => None,
     })
+}
+
+/// A sync has just changed what `forget` was given means, and `said` is that now: whether
+/// it is to go on, asked on a terminal.
+pub fn meant(said: &str, input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
+    write!(out, "The team has just changed what this command means.\n{said}\nGo on with this? [y/N] ")?;
+    out.flush()?;
+    let mut l = String::new();
+    input.read_line(&mut l)?;
+    Ok(matches!(l.trim().to_lowercase().as_str(), "y" | "yes"))
 }
 
 #[cfg(test)]

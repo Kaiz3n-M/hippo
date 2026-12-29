@@ -16,6 +16,11 @@
 //!    they were, whoever wrote what and whatever was synced in between; and
 //!    what is said to hold again does.
 //!
+//! 7. of what replaced one another in the file one holds, or was replaced or taken
+//!    back since; right after two did so, the same one at both and in the file;
+//! 8. a sync or an undo that is killed at any point, or cannot write the file, and
+//!    is done again, leaves store and file as if nothing had happened.
+//!
 //! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite.
 
 use super::tests::{Dice, gave};
@@ -40,6 +45,8 @@ struct Person {
     back: HashSet<String>,
     written: HashSet<String>,
     known: HashSet<String>,
+    /// The lines of what they deleted so that the one before holds again.
+    undone: HashSet<String>,
     /// Notes that are shared by the rule, and the texts that ever were.
     shared: HashSet<i64>,
     may: HashSet<String>,
@@ -81,6 +88,7 @@ impl Person {
             now,
             at: now,
             manifest: None,
+            undone: HashSet::new(),
         }
     }
 
@@ -113,9 +121,14 @@ impl Person {
     /// They want `ids` gone, or replaced by something of their own.
     fn took_back(&mut self, ids: &[i64], gone: bool) {
         let live = self.live(false);
+        let shared = team::shared_ids(&self.e, NS).unwrap();
         for i in ids {
-            // Unless they have said the same under another key too.
-            let same = |t: &str| self.own.iter().any(|(o, x)| x == t && !ids.contains(o) && live.contains(o));
+            // Unless they have said the same under another key too, or share it as a
+            // note that they gave an end.
+            let same = |t: &str| {
+                self.own.iter().any(|(o, x)| x == t && !ids.contains(o) && live.contains(o))
+                    || shared.iter().any(|o| !ids.contains(o) && self.e.stored_text(*o).unwrap() == t)
+            };
             if let Some(t) = self.own.get(i).filter(|t| !same(t)).cloned() {
                 self.back.insert(t);
             }
@@ -158,15 +171,20 @@ impl Person {
         self.e.conn().prepare(q).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     }
 
-    /// What memory `id` had replaced, as their team file has it.
-    fn replaced_by(&self, id: i64) -> Vec<String> {
+    /// The lines of memory `id`.
+    fn lines_of(&self, id: i64) -> HashSet<String> {
         let c = self.e.conn();
         let q = "SELECT sid FROM team_memories WHERE memory_id = ?1";
         let again = format!("{q} UNION SELECT first FROM team_again WHERE memory_id = ?1");
         let Ok(mut q) = c.prepare(&again).or_else(|_| c.prepare(q)) else {
-            return Vec::new();
+            return HashSet::new();
         };
-        let sids: HashSet<String> = q.query_map([id], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        q.query_map([id], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    }
+
+    /// What memory `id` had replaced, as their team file has it.
+    fn replaced_by(&self, id: i64) -> Vec<String> {
+        let sids = self.lines_of(id);
         let file = std::fs::read_to_string(team::file_in(&self.root)).unwrap();
         let lines = file.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok());
         let by = |l: &serde_json::Value| l["superseded_by"].as_str().is_some_and(|s| sids.contains(s));
@@ -231,15 +249,96 @@ fn sync(p: &mut Person, other: &Person, remote: &mut String) {
         }
     }
     p.written.clone_from(&p.back);
-    p.known = &other.written - &crossed(remote);
+    p.known.clone_from(&other.written);
+    // What the one deleted alone, the other had put in the place of this, which was read
+    // only later: it holds again too.
+    for e in team::parse(remote).0.into_values() {
+        if e.superseded_by.is_some_and(|by| p.undone.contains(&by) || other.undone.contains(&by)) {
+            p.known.remove(&e.text.unwrap_or_default());
+        }
+    }
 }
 
-/// Each replaced the one by the other at the same time: either may hold then.
-fn crossed(remote: &str) -> HashSet<String> {
-    let lines = team::parse(remote).0;
-    let by = |e: &team::Entry| e.superseded_by.as_ref().and_then(|s| lines.get(s)).cloned();
-    let both = lines.values().filter(|e| by(e).is_some_and(|b| b.superseded_by.as_ref() == Some(&e.id)));
-    both.filter_map(|e| e.text.clone()).collect()
+/// Do `op` on a copy of what `p` has, and here, where it is stopped at some point
+/// and done again. What is not the same then. `n`: what is written before the stop,
+/// or 0: the file cannot be written.
+fn stopped(
+    p: &mut Person,
+    dir: &Path,
+    n: usize,
+    op: &dyn Fn(&mut Engine, &Path) -> Result<()>,
+) -> Option<String> {
+    let _ = std::fs::remove_dir_all(dir);
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    std::fs::create_dir_all(dir.join(team::DIR)).unwrap();
+    let (file, copy) = (team::file_in(&p.root), team::file_in(dir));
+    std::fs::copy(&file, &copy).unwrap();
+    let db = dir.join("db");
+    p.e.conn().execute("VACUUM INTO ?1", [db.to_string_lossy()]).unwrap();
+    let mut e = Engine::open(&db, None).unwrap();
+    e.conn().execute_batch("PRAGMA synchronous = OFF").unwrap();
+    e.params.clock = p.e.params.clock;
+    (e.source, e.project) = (source::CLI, Some(NS.into()));
+    let holds = |e: &Engine, file: &Path| {
+        let mut q = e.conn().prepare("SELECT key, text FROM memories WHERE superseded_by IS NULL").unwrap();
+        let row = |r: &rusqlite::Row| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, String>(1)?));
+        let mut v: Vec<_> = q.query_map([], row).unwrap().map(Result::unwrap).collect();
+        v.sort();
+        (v, std::fs::read_to_string(file).unwrap())
+    };
+    op(&mut e, dir).unwrap();
+    team::sync(&mut e, NS, dir).unwrap();
+    let want = holds(&e, &copy);
+    drop(e);
+    let _ = std::fs::remove_dir_all(dir);
+    let there = |f: &Path| std::fs::read_to_string(f).unwrap();
+    let before = there(&file);
+    if n == 0 {
+        let tmp = file.with_extension(format!("jsonl.tmp-{}", std::process::id()));
+        std::fs::create_dir(&tmp).unwrap();
+        let _ = op(&mut p.e, &p.root);
+        std::fs::remove_dir(&tmp).unwrap();
+        assert_eq!(there(&file), before);
+    } else {
+        p.e.stop_at(Some(n));
+        let _ = op(&mut p.e, &p.root);
+    }
+    p.e.stop_at(None);
+    if let Err(e) = op(&mut p.e, &p.root) {
+        return Some(format!("8 NOT AGAIN #{e:#}"));
+    }
+    team::sync(&mut p.e, NS, &p.root).unwrap();
+    let is = holds(&p.e, &file);
+    if is.0 != want.0 {
+        return Some(format!("8 STOPPED, IN THE STORE #at {n}: {:?} is {:?}", want.0, is.0));
+    }
+    (is.1 != want.1).then(|| format!("8 STOPPED, IN THE FILE #at {n}\n{}is\n{}", want.1, is.1))
+}
+
+/// A line whose way ends nowhere, each replaced by the next: nothing holds.
+fn nowhere(file: &str) -> Option<String> {
+    let lines = team::parse(file).0;
+    // One memory: a line, and those that brought it back.
+    let first = |e: &team::Entry| e.again.clone().unwrap_or_else(|| e.id.clone());
+    let same = |e: &team::Entry| lines.values().filter(|x| first(x) == first(e)).collect::<Vec<_>>();
+    for e in lines.values().filter(|e| e.superseded_by.is_some()) {
+        let (mut look, mut seen) = (vec![e], HashSet::new());
+        let ends = loop {
+            let Some(e) = look.pop() else { break false };
+            if !seen.insert(&e.id) {
+                continue;
+            }
+            let Some(by) = &e.superseded_by else { break true };
+            // Not in the file: on another branch, perhaps.
+            let Some(by) = lines.get(by) else { break true };
+            look.push(by);
+            look.extend(same(e));
+        };
+        if !ends {
+            return Some(format!("7 NOTHING HOLDS #{}", e.text.as_deref().unwrap_or_default()));
+        }
+    }
+    None
 }
 
 fn wrong(p: &Person) -> Option<String> {
@@ -454,9 +553,8 @@ fn undone(
         p.own.retain(|i, _| there.contains(i));
         p.written.clone_from(&p.back);
     }
-    let crossed = crossed(remote);
-    two[0].known = &two[1].back - &crossed;
-    two[1].known = &two[0].back - &crossed;
+    two[0].known = two[1].back.clone();
+    two[1].known = two[0].back.clone();
     if let Some(i) = lies {
         return Some(format!("6 SAID TO HOLD #{i}"));
     }
@@ -479,8 +577,9 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
         let key = (d.below(2) == 0).then(|| format!("k{}", d.below(2)));
         let (live, lasting) = (p.live(false), p.live(true));
         let some = d.of(&live);
+        let mut stop: Option<String> = None;
         let mut did = |s: String| log.push_str(&format!("  {} {s}\n", ["ann", "bob"][i]));
-        match d.below(38) {
+        match d.below(44) {
             0..=2 => {
                 let old = some.filter(|_| key.is_none() && d.below(2) == 0);
                 did(format!("says {text:?} {key:?} for {old:?}"));
@@ -598,7 +697,19 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                         p.took_back(&[id], true);
                         let before = p.rows();
                         let replaced = p.replaced_by(id);
-                        crate::behind::restore(&mut p.e, &[id]).unwrap();
+                        let lines = p.lines_of(id);
+                        p.undone.extend(lines);
+                        let restore = |e: &mut Engine, root: &Path| {
+                            crate::behind::restore(e, &[id])?;
+                            team::sync(e, NS, root).map(|_| ())
+                        };
+                        if d.below(2) == 0 {
+                            let n = 1 + d.below(30);
+                            did(format!("stopped at {n}, and again"));
+                            stop = stopped(p, &dir.join("copy"), n, &restore);
+                        } else {
+                            crate::behind::restore(&mut p.e, &[id]).unwrap();
+                        }
                         // For the team too, whoever wrote it.
                         let live = p.live(false);
                         let held = before.iter().filter(|r| r.1.is_some() && live.contains(&r.0));
@@ -724,6 +835,67 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     return Some((why.clone(), format!("  seed {seed}: {why}\n{log}{two}{remote}")));
                 }
             }
+            38..=40 => {
+                let n = [0, 1 + d.below(6), 1 + d.below(40)][d.below(3)];
+                let pulled = d.below(2) == 0;
+                did(format!("{}syncs, stopped at {n}", if pulled { "pulls and " } else { "" }));
+                if pulled {
+                    let file = team::file_in(&p.root);
+                    let all = remote.clone() + &std::fs::read_to_string(&file).unwrap();
+                    std::fs::write(&file, all).unwrap();
+                }
+                let sync_it = |e: &mut Engine, root: &Path| team::sync(e, NS, root).map(|_| ());
+                stop = stopped(p, &dir.join("copy"), n, &sync_it);
+                sync(p, q, &mut remote);
+            }
+            41 | 42 => {
+                // Each replaces the one by the other, and has not read that the other did.
+                for i in [0, 1, 0, 1] {
+                    if i == 0 { sync(p, q, &mut remote) } else { sync(q, p, &mut remote) }
+                }
+                let text = |p: &Person, i: i64| p.e.stored_text(i).unwrap();
+                let shared = |p: &Person| {
+                    let s = team::shared_ids(&p.e, NS).unwrap();
+                    p.live(true).into_iter().filter(|i| s.contains(i)).map(|i| text(p, i)).collect::<Vec<_>>()
+                };
+                let (ps, qs) = (shared(p), shared(q));
+                let both: Vec<&String> = ps.iter().filter(|t| qs.contains(t)).collect();
+                if both.len() > 1 {
+                    let i = d.below(both.len());
+                    let (x, y) = (both[i], both[(i + 1) % both.len()]);
+                    did(format!("says {x:?} for {y:?}, and the other the opposite"));
+                    // With a private note of the same words, for the one or the other, it is not.
+                    let mut opposite = true;
+                    for (p, new, old) in [(&mut *p, x, y), (&mut *q, y, x)] {
+                        let before = p.rows();
+                        let mut team = team::shared_ids(&p.e, NS).unwrap();
+                        team.retain(|i| {
+                            let q = "SELECT count(*) FROM team_met WHERE memory_id = ?1";
+                            p.e.conn().query_row(q, [i], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0
+                        });
+                        let its = |i: &i64| p.e.stored_text(*i).as_ref() == Some(old);
+                        let id = p.live(true).into_iter().find(its);
+                        p.says(new, None, id, &Expiry::never());
+                        opposite &= p.over(&before).into_iter().any(|(o, by)| {
+                            Some(o) == id
+                                && team.contains(&o)
+                                && (team.contains(&by) || before.iter().all(|r| r.0 != by))
+                        });
+                    }
+                    for i in [0, 1, 0, 1, 0, 1] {
+                        if i == 0 { sync(p, q, &mut remote) } else { sync(q, p, &mut remote) }
+                    }
+                    // One holds, the same one for both and in the file.
+                    let of = |v: Vec<String>| [x, y].map(|t| v.contains(t));
+                    let live = |e: &team::Entry| e.superseded_by.is_none() && !e.deleted;
+                    let file = team::parse(&remote).0.into_values().filter(live);
+                    let file = of(file.filter_map(|e| e.text).collect());
+                    let is = [of(shared(p)), of(shared(q)), file];
+                    if opposite && (file == [false; 2] || is != [file; 3]) {
+                        stop = stop.or(Some(format!("7 NOT ONE FOR ALL #{x} {y}: {is:?}")));
+                    }
+                }
+            }
             _ => {
                 did("syncs".into());
                 sync(p, q, &mut remote);
@@ -732,6 +904,9 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     sync(q, p, &mut remote);
                 }
             }
+        }
+        if let Some(why) = stop.or_else(|| nowhere(&remote)) {
+            return Some((why.clone(), format!("  seed {seed}: {why}\n{log}{remote}")));
         }
         let files = two.iter().map(|p| std::fs::read_to_string(team::file_in(&p.root)).unwrap());
         let files = files.collect::<String>() + &remote;

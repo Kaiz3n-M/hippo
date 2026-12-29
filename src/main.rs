@@ -893,13 +893,18 @@ fn one_text(words: &[String]) -> Result<String> {
     Ok(words.join(" "))
 }
 
+/// "12" or "#12".
+fn number(g: &str) -> Option<i64> {
+    g.strip_prefix('#').unwrap_or(g).parse().ok()
+}
+
 /// What `forget` was given, as ids: a number is one, anything else a key of
 /// this project, or else of the user's own memories. Says which memory a key
 /// stood for.
 fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
     let mut ids = Vec::new();
     for g in given {
-        if let Ok(id) = g.strip_prefix('#').unwrap_or(g).parse() {
+        if let Some(id) = number(g) {
             ids.push(id);
             continue;
         }
@@ -2016,6 +2021,23 @@ async fn run() -> Result<()> {
         Cmd::Tidy { undo: true, .. }
             | Cmd::Capture { cmd: CaptureCmd::Undo { .. } | CaptureCmd::Past { undo: true, .. } }
     );
+    // What is named to be deleted, before the sync changes what that means.
+    let given: Vec<String> = match &cli.cmd {
+        Cmd::Forget { ids, .. } => ids.clone(),
+        _ => vec![],
+    };
+    let places = engine.scope(&ns);
+    let reach = |e: &Engine| -> Result<behind::Reach> {
+        let mut ids = Vec::new();
+        for g in &given {
+            match number(g) {
+                Some(id) => ids.push(id),
+                None => ids.extend(behind::under(e, &places, Some(g))?),
+            }
+        }
+        behind::reach(e, &ids)
+    };
+    let before = reach(&engine)?;
     if undoes
         || matches!(
             cli.cmd,
@@ -2024,6 +2046,9 @@ async fn run() -> Result<()> {
     {
         team_sync(&mut engine);
     }
+    let after = reach(&engine)?;
+    let keyed = given.iter().any(|g| number(g).is_none());
+    let changed = after.more_than(&before) || keyed && !after.names_the_same(&before);
     // The agent may have run it: nothing says whose shell this is.
     let wanted = wants_encoder(&cli);
     let in_shell = last::Note::begin(engine.conn(), "", &ns, last::Via::Shell);
@@ -2313,6 +2338,18 @@ async fn run() -> Result<()> {
                          drop {0}",
                         ids.join(" ")
                     );
+                }
+            }
+            if changed {
+                let said = after.said(&engine)?;
+                anyhow::ensure!(
+                    person,
+                    "nothing is deleted yet: the team has just changed what this command means.\n{said}\n\
+                     The same command again acts on this."
+                );
+                if !behind::meant(&said, &mut std::io::stdin().lock(), &mut std::io::stdout())? {
+                    println!("nothing was deleted");
+                    return Ok(());
                 }
             }
             let given = ids;

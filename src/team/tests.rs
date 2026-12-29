@@ -1014,3 +1014,269 @@ fn sharing_everything_from_an_older_version_is_paused_until_said_again() {
     assert_eq!(std::fs::read_to_string(file_in(&globex)).unwrap(), "");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Wherever a sync is killed, or if it cannot write the file, the next one ends as if
+/// nothing had happened, and what it says to have shared is in the file.
+#[test]
+fn a_sync_that_is_stopped_goes_on_with_the_next() {
+    let key = Some("till.port");
+    // Share a first one, share a new value, delete it, undo a replacement.
+    for what in 0..4 {
+        let mut whole: Option<String> = None;
+        for stop in 0.. {
+            let mut t = Two::new(&format!("stop{what}-{stop}"));
+            let root = t.dir.join("ann");
+            let blocked = file_in(&root).with_extension(format!("jsonl.tmp-{}", std::process::id()));
+            let a = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+            t.ann.set_created_at(NS, a, 1_700_000_000).unwrap();
+            if what > 0 {
+                share(&mut t.ann, NS, &[a]).unwrap();
+                sync(&mut t.ann, NS, &root).unwrap();
+            }
+            let new = (what > 1).then(|| {
+                let b = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+                t.ann.set_created_at(NS, b, 1_700_000_100).unwrap();
+                sync(&mut t.ann, NS, &root).unwrap();
+                b
+            });
+            match what {
+                0 => _ = share(&mut t.ann, NS, &[a]).unwrap(),
+                1 => {
+                    let b = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+                    t.ann.set_created_at(NS, b, 1_700_000_100).unwrap();
+                }
+                2 => _ = t.ann.forget(new.unwrap()).unwrap(),
+                _ => _ = crate::behind::restore(&mut t.ann, &[new.unwrap()]).unwrap(),
+            }
+            // First whole; then no file can be written; then killed at each commit.
+            match stop {
+                0 => {}
+                1 => std::fs::create_dir_all(&blocked).unwrap(),
+                n => t.ann.stop_at(Some(n - 1)),
+            }
+            let first = sync(&mut t.ann, NS, &root);
+            t.ann.stop_at(None);
+            let _ = std::fs::remove_dir(&blocked);
+            assert_eq!(first.is_err(), stop == 1 || stop > 1 && first.is_err(), "{what} {stop}");
+            if first.is_err() && what == 0 {
+                let not_yet = not_yet(&t.ann, NS).unwrap();
+                let in_file = std::fs::read_to_string(file_in(&root)).unwrap().contains("7000");
+                assert!(in_file || not_yet.contains(&a), "{stop}: it does not pass for shared");
+            }
+            let done = first.is_ok();
+            if !done {
+                let r = maybe_sync(&mut t.ann, NS, &root).unwrap();
+                assert!(r.is_some(), "{what} {stop}: the next sync has something to do");
+            }
+            assert!(not_yet(&t.ann, NS).unwrap().is_empty());
+            let file = std::fs::read_to_string(file_in(&root)).unwrap();
+            let whole = whole.get_or_insert_with(|| file.clone());
+            assert_eq!(*whole, file, "{what} {stop}");
+            t.sync(true);
+            assert_eq!(texts(&mut t.ann), texts(&mut t.bob), "{what} {stop}");
+            if stop > 1 && done {
+                assert!(stop > 3, "{what}: it commits more than once");
+                break;
+            }
+        }
+    }
+}
+
+/// Two who replace one by the other at once, and git joins the lines: one of the two
+/// holds, the same for everybody, also for who was not there.
+#[test]
+fn of_two_opposite_replacements_one_holds() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let (a, b) = ("The till listens on port 7000", "The till listens on port 8003");
+    for (n, later) in [(0, a), (1, b)] {
+        let root = scratch(&format!("cross{n}"));
+        git(&root, &["init", "-q", "--bare", "remote.git"]);
+        let mut ann = Checkout::new(&root, "ann");
+        init(&mut ann.e, NS, &ann.dir, false).unwrap();
+        ann.share(a, None, -100);
+        ann.share(b, None, if later == b { -90 } else { -110 });
+        ann.commit("both");
+        ann.push();
+        let mut bob = Checkout::new(&root, "bob");
+        let mut cat = Checkout::new(&root, "cat");
+        sync(&mut bob.e, NS, &bob.dir).unwrap();
+        sync(&mut cat.e, NS, &cat.dir).unwrap();
+        for (c, old, new) in [(&mut ann, b, a), (&mut bob, a, b)] {
+            let (old, new) = (c.id_of(old), c.id_of(new));
+            c.e.supersede(NS, old, new).unwrap();
+            sync(&mut c.e, NS, &c.dir).unwrap();
+            c.commit("one for the other");
+        }
+        ann.push();
+        bob.pull();
+        // Each finds it by itself.
+        let joined = bob.file();
+        assert!(parse(&joined).0.values().all(|e| !e.live()), "{joined}");
+        let mut files = Vec::new();
+        for c in [&mut ann, &mut bob, &mut cat] {
+            std::fs::write(file_in(&c.dir), &joined).unwrap();
+            sync(&mut c.e, NS, &c.dir).unwrap();
+            assert_eq!(texts(&mut c.e), [later], "{n} {}", c.dir.display());
+            files.push(c.file());
+            let again = sync(&mut c.e, NS, &c.dir).unwrap();
+            assert!(!again.file_changed, "it is settled");
+        }
+        assert!(files.iter().all(|f| *f == files[0]), "{files:?}");
+        // What one of them does with it then holds for all.
+        let id = cat.id_of(later);
+        cat.e.forget(id).unwrap();
+        sync(&mut cat.e, NS, &cat.dir).unwrap();
+        for c in [&mut ann, &mut bob] {
+            std::fs::write(file_in(&c.dir), cat.file()).unwrap();
+            sync(&mut c.e, NS, &c.dir).unwrap();
+            let live = parse(&c.file()).0.values().filter(|e| e.live()).count();
+            assert_eq!(live, 0, "{n}: it does not come back for the team");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// What a killed sync left in the store goes into the file after a pull too, beside
+/// what the pull brought.
+#[test]
+fn a_stopped_sync_goes_on_after_a_merge() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    for stop in 1..6 {
+        let root = scratch(&format!("stopmerge{stop}"));
+        git(&root, &["init", "-q", "--bare", "remote.git"]);
+        let mut ann = Checkout::new(&root, "ann");
+        init(&mut ann.e, NS, &ann.dir, false).unwrap();
+        ann.share("The till listens on port 7000", Some("till"), -100);
+        ann.commit("till");
+        ann.push();
+        let mut bob = Checkout::new(&root, "bob");
+        sync(&mut bob.e, NS, &bob.dir).unwrap();
+        bob.share("The lamp is green", None, -80);
+        bob.commit("lamp");
+        bob.push();
+        ann.remember("The till listens on port 8003", Some("till"), -90);
+        let door = ann.remember("The door is blue", None, -90);
+        share(&mut ann.e, NS, &[door]).unwrap();
+        ann.e.stop_at(Some(stop));
+        let _ = sync(&mut ann.e, NS, &ann.dir);
+        ann.e.stop_at(None);
+        ann.commit("whatever is there");
+        ann.pull();
+        sync(&mut ann.e, NS, &ann.dir).unwrap();
+        ann.commit("all of it");
+        ann.push();
+        bob.pull();
+        sync(&mut bob.e, NS, &bob.dir).unwrap();
+        for c in [&mut ann, &mut bob] {
+            let mut all = texts(&mut c.e);
+            all.sort();
+            let want = ["The door is blue", "The lamp is green", "The till listens on port 8003"];
+            assert_eq!(all, want, "{stop}");
+            assert_eq!(parse(&c.file()).0.values().filter(|e| e.live()).count(), 3);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// An unshared note that had once replaced a shared one is private, also when a teammate
+/// says the same later: so is what the user makes of it.
+#[test]
+fn an_edit_of_an_unshared_note_stays_private_when_a_teammate_says_the_same() {
+    let mut t = Two::new("bornmet");
+    let key = Some("till.port");
+    let a = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[a]).unwrap();
+    t.sync(true);
+    let b = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.sync(true);
+    unshare(&mut t.ann, NS, &[b]).unwrap();
+    t.sync(true);
+    let same = t.bob.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    share(&mut t.bob, NS, &[same]).unwrap();
+    t.sync(false);
+    t.ann.remember(NS, "The till listens on port 9999, says Ann", key, &[], None).unwrap();
+    t.sync(true);
+    let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
+    assert!(file.contains("8003") && !file.contains("9999"), "{file}");
+}
+
+/// Bob's note stood behind Ann's, whose clock is behind his. As hers goes and comes back,
+/// it is there and then behind hers again.
+#[test]
+fn a_line_that_comes_back_takes_its_place_whatever_the_clocks_say() {
+    let mut t = Two::new("clocks");
+    let key = Some("till.port");
+    let old = t.bob.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    t.bob.set_created_at(NS, old, now() + 50).unwrap();
+    share(&mut t.bob, NS, &[old]).unwrap();
+    t.sync(false);
+    let mine = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.ann.set_created_at(NS, mine, now() - 50).unwrap();
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till listens on port 8003"]);
+    let over = t.ann.remember(NS, "The till is gone", None, &[], Some(mine)).unwrap().id;
+    let ends = t.ann.remember(NS, "The till is back", None, &[], Some(over)).unwrap().id;
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[ends]).unwrap();
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[over]).unwrap();
+    t.sync(true);
+    for e in [&mut t.ann, &mut t.bob] {
+        assert_eq!(texts(e), ["The till listens on port 8003"]);
+    }
+}
+
+/// What a sync could not write is not kept past its memory: forgotten is forgotten.
+#[test]
+fn a_line_that_was_never_written_goes_with_its_memory() {
+    let mut t = Two::new("unwrittengone");
+    let root = t.dir.join("ann");
+    let blocked = file_in(&root).with_extension(format!("jsonl.tmp-{}", std::process::id()));
+    std::fs::create_dir_all(&blocked).unwrap();
+    let id = t.ann.remember(NS, "The till code is on the blue card", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[id]).unwrap();
+    sync(&mut t.ann, NS, &root).unwrap_err();
+    let kept = |e: &Engine| -> i64 {
+        let q = "SELECT count(*) FROM team_unwritten WHERE line LIKE '%blue card%'";
+        e.conn().query_row(q, [], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(kept(&t.ann), 1);
+    t.ann.forget(id).unwrap();
+    assert_eq!(kept(&t.ann), 0);
+    sync(&mut t.ann, NS, &root).unwrap();
+    std::fs::remove_dir(&blocked).unwrap();
+    t.sync(true);
+    let file = std::fs::read_to_string(file_in(&root)).unwrap();
+    assert!(!file.contains("blue card") && texts(&mut t.bob).is_empty(), "{file}");
+}
+
+/// Ann replaced Bob's note, which he then forgot: her undo does not bring it back.
+#[test]
+fn an_undo_does_not_bring_back_what_its_writer_forgot_behind_it() {
+    let mut t = Two::new("forgotbehind");
+    let old = t.bob.remember(NS, "The till listens on port 7000", None, &[], None).unwrap().id;
+    share(&mut t.bob, NS, &[old]).unwrap();
+    t.sync(false);
+    let there = t.ann.list(NS, 9, None).unwrap()[0].id;
+    let first = t.ann.remember(NS, "The till is gone", None, &[], Some(there)).unwrap().id;
+    t.sync(true);
+    // Her line goes and comes back, so that his is his alone for a while.
+    let on = t.ann.remember(NS, "The till is back", None, &[], Some(first)).unwrap().id;
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[on]).unwrap();
+    t.sync(true);
+    let front = t.bob.list(NS, 9, None).unwrap()[0].id;
+    t.bob.forget(front).unwrap();
+    crate::behind::restore(&mut t.ann, &[first]).unwrap();
+    t.sync(false);
+    t.sync(true);
+    for e in [&mut t.ann, &mut t.bob] {
+        assert!(texts(e).is_empty(), "{:?}", texts(e));
+    }
+}

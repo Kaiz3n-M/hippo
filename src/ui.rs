@@ -58,6 +58,7 @@ fn router(app: App) -> Router {
         .route("/api/list", get(list))
         .route("/api/search", get(search))
         .route("/api/forget", post(forget))
+        .route("/api/behind", post(stands_behind))
         .route("/api/about", get(subject))
         .route("/api/about/forget", post(forget_chosen))
         .route("/api/edit", post(edit))
@@ -202,7 +203,9 @@ struct ListQ {
 async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
     let mut e = engine::lock(&app.engine);
     team_sync(&mut e, &q.ns);
-    let shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
+    let mut shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
+    let not_yet = team::not_yet(&e, &q.ns).unwrap_or_default();
+    shared.retain(|i| !not_yet.contains(i));
     match e.list(&q.ns, usize::MAX, None) {
         Ok(v) => {
             let ids: Vec<i64> = v.iter().map(|m| m.id).collect();
@@ -432,6 +435,35 @@ struct ForgetB {
     /// Only this one: what it had replaced holds again.
     #[serde(default)]
     restore: bool,
+}
+
+/// What the question before a deletion says, by the team's file as it is now: the older
+/// versions, and which of them can hold again.
+async fn stands_behind(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
+    let mut e = engine::lock(&app.engine);
+    if let Some(ns) = &b.ns {
+        team_sync(&mut e, ns);
+    }
+    let r = || -> anyhow::Result<Option<Value>> {
+        if e.stored(b.id)?.is_none() {
+            return Ok(None);
+        }
+        let past = behind::of(&e, &[b.id])?;
+        let mut again = None;
+        for m in &past {
+            // As the deletion itself goes by it.
+            if !team::over(e.conn(), m.id)? || team::undone_by(e.conn(), m.id, &[b.id], true)?.is_some() {
+                again = Some(mem_json(m, "")["text"].clone());
+                break;
+            }
+        }
+        Ok(Some(json!({"older": past.len(), "again": again})))
+    };
+    match r() {
+        Ok(Some(v)) => Json(v).into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "It is gone already: a teammate deleted it.").into_response(),
+        Err(err) => fail(err),
+    }
 }
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
@@ -792,6 +824,7 @@ mod tests {
             ("GET", "/api/waiting"),
             ("POST", "/api/waiting"),
             ("POST", "/api/forget"),
+            ("POST", "/api/behind"),
             ("POST", "/api/about/forget"),
             ("POST", "/api/edit"),
             ("POST", "/api/share"),
@@ -897,6 +930,61 @@ mod tests {
             let path = format!("/api/search?ns=p&q={}", q.as_str().unwrap().replace(' ', "+"));
             assert!(!read(at, &path).await.0["returned"].as_array().unwrap().is_empty(), "{q}");
         }
+    }
+
+    /// The page has the list from before a pull: the question goes by the file.
+    #[tokio::test]
+    async fn the_question_before_a_deletion_promises_only_what_comes_back() {
+        let dir = std::env::temp_dir().join(format!("hippo-ui-behind-{}", std::process::id()));
+        for (n, share) in [(0, false), (1, false), (2, false), (3, true), (4, true)] {
+            let _ = std::fs::remove_dir_all(&dir);
+            let roots = ["ann", "bob"].map(|w| dir.join(w));
+            let pull = |to: usize| {
+                std::fs::copy(team::file_in(&roots[1 - to]), team::file_in(&roots[to])).unwrap();
+            };
+            let mut ann = Engine::in_memory(None).unwrap();
+            let mut bob = Engine::in_memory(None).unwrap();
+            for (e, r) in [&mut ann, &mut bob].into_iter().zip(&roots) {
+                std::fs::create_dir_all(r).unwrap();
+                team::init(e, "p", r, false).unwrap();
+            }
+            let say = |e: &mut Engine, port: u32| {
+                e.remember("p", &format!("The till is on port {port}"), Some("till"), &[], None).unwrap().id
+            };
+            let a = say(&mut ann, 7000);
+            team::share(&mut ann, "p", &[a]).unwrap();
+            team::sync(&mut ann, "p", &roots[0]).unwrap();
+            pull(1);
+            team::sync(&mut bob, "p", &roots[1]).unwrap();
+            let b = say(&mut bob, 8000);
+            if share {
+                team::share(&mut bob, "p", &[b]).unwrap();
+                team::sync(&mut bob, "p", &roots[1]).unwrap();
+                pull(0);
+                team::sync(&mut ann, "p", &roots[0]).unwrap();
+            }
+            match n {
+                1 | 3 => _ = ann.forget(a).unwrap(),
+                2 => _ = say(&mut ann, 9000),
+                _ => {}
+            }
+            team::sync(&mut ann, "p", &roots[0]).unwrap();
+            pull(1);
+            let app = App { engine: Arc::new(Mutex::new(bob)), token: Arc::default(), home: Arc::default() };
+            let body = |restore| Json(ForgetB { id: b, ns: Some("p".into()), restore });
+            let of = async |r: Response| {
+                assert_eq!(r.status(), StatusCode::OK, "{n}");
+                let b = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+                serde_json::from_slice::<Value>(&b).unwrap()
+            };
+            let asked = of(stands_behind(State(app.clone()), body(false)).await).await;
+            let done = of(forget(State(app.clone()), body(true)).await).await;
+            let old = json!("The till is on port 7000");
+            assert_eq!(asked["again"] == old, matches!(n, 0 | 4), "{n}: {asked}");
+            let back = done["again"].as_array().unwrap().contains(&old);
+            assert_eq!(asked["again"] == old, back, "{n}: {asked} {done}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

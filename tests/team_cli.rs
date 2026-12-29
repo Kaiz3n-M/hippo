@@ -213,3 +213,67 @@ fn a_key_does_not_take_what_a_pull_has_just_changed() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The same on the command line, which has nobody to ask without a terminal.
+#[test]
+fn forget_by_a_key_stops_when_a_pull_brought_something_under_it() {
+    if !Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let root = std::env::temp_dir().join(format!("hippo-team-forget-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let root: PathBuf = dunce::canonicalize(&root).unwrap();
+    let dirs = ["ann", "bob"].map(|who| root.join(who).join("shop"));
+    let run = |i: usize, args: &[&str]| hippo(&root, ["ann", "bob"][i], &dirs[i], args, None);
+    let pull = |to: usize| {
+        let f = |i: usize| dirs[i].join(".hippo/memories.jsonl");
+        std::fs::copy(f(1 - to), f(to)).unwrap();
+    };
+    for (i, d) in dirs.iter().enumerate() {
+        std::fs::create_dir_all(d).unwrap();
+        git(d, &["init", "-q"]);
+        assert!(run(i, &["team", "init"]).0);
+    }
+    assert!(run(0, &["remember", "--share", "--key", "till", "The till listens on port 7000"]).0);
+    pull(1);
+    assert!(run(1, &["list"]).1.contains("port 7000"));
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert!(run(0, &["remember", "--key", "till", "The till listens on port 9000"]).0);
+    // By its number too, if it was history when it was read and holds again.
+    pull(1);
+    assert!(run(1, &["list"]).1.contains("port 9000"));
+    assert!(run(0, &["forget", "2", "--restore"]).0);
+    pull(1);
+    let (ok, out) = run(1, &["forget", "1", "--with-older"]);
+    assert!(!ok && out.contains("nothing is deleted yet") && out.contains("port 7000"), "{out}");
+    assert!(run(1, &["list"]).1.contains("port 7000"));
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert!(run(0, &["remember", "--key", "till", "The till listens on port 9000"]).0);
+    for more in [&[][..], &["--with-older"], &["--restore"]] {
+        pull(1);
+        std::fs::remove_file(root.join("bob.db")).unwrap();
+        let args = [&["forget", "till"][..], more].concat();
+        let (ok, out) = run(1, &args);
+        assert!(
+            !ok && out.contains("nothing is deleted yet") && out.contains("port 9000"),
+            "{args:?}: {out}"
+        );
+        assert!(run(1, &["list"]).1.contains("port 9000"));
+    }
+    // The older one holds again.
+    let id = |i: usize, port: &str| {
+        let list = run(i, &["list"]).1;
+        let line = list.lines().find(|l| l.contains(port)).unwrap_or_else(|| panic!("{list}"));
+        line.split(['#', ' ']).find(|w| w.parse::<i64>().is_ok()).unwrap().to_string()
+    };
+    assert!(run(0, &["forget", &id(0, "9000"), "--restore"]).0);
+    pull(1);
+    let (ok, out) = run(1, &["forget", "till", "--with-older"]);
+    assert!(!ok && out.contains("nothing is deleted yet") && out.contains("port 7000"), "{out}");
+    let (ok, out) = run(1, &["forget", "till"]);
+    assert!(ok && out.contains("forgot"), "{out}");
+    assert!(!run(1, &["list"]).1.contains("port 7000"));
+    let _ = std::fs::remove_dir_all(&root);
+}
