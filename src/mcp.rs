@@ -1552,8 +1552,9 @@ impl Hippo {
                 ));
             }
         };
-        // First what the team did since, as an undo goes by what the file says. What that
-        // brings under the same key nobody here has read: a key is not to mean it unasked.
+        // First what the team did since, as an undo goes by what the file says. After that a
+        // key can mean what nobody here has read, or an older value that holds again: then
+        // it is asked first.
         let scope = e.scope(&ns);
         let same = match (a.id, &a.key) {
             (Some(id), _) if e.within(&scope, id).map_err(err)? => {
@@ -1562,33 +1563,48 @@ impl Hippo {
             (Some(_), _) => None,
             (None, k) => k.clone(),
         };
-        let under = |e: &Engine| -> anyhow::Result<Vec<i64>> {
-            let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
-            let ids: Vec<i64> = (e.conn().prepare_cached(q)?)
-                .query_map([&same], |r| r.get(0))?
+        // All of that key, and which of them hold.
+        let under = |e: &Engine| -> anyhow::Result<Vec<(i64, bool)>> {
+            let q = "SELECT id, superseded_by IS NULL FROM memories WHERE key = ?1 ORDER BY id";
+            let mut all: Vec<(i64, bool)> = (e.conn().prepare_cached(q)?)
+                .query_map([&same], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<rusqlite::Result<_>>()?;
-            ids.into_iter()
-                .filter_map(|id| e.within(&scope, id).map(|w| w.then_some(id)).transpose())
-                .collect()
+            let mut here = Vec::new();
+            for m in all.drain(..) {
+                if e.within(&scope, m.0)? {
+                    here.push(m);
+                }
+            }
+            Ok(here)
         };
         let known = under(&e).map_err(err)?;
         self.team_sync(&mut e, &self.namespace);
-        let mut fresh: Vec<Memory> = Vec::new();
-        for id in under(&e).map_err(err)?.into_iter().filter(|id| !known.contains(id)) {
-            fresh.extend(e.stored(id).map_err(err)?);
+        let now = under(&e).map_err(err)?;
+        let texts = |e: &Engine, ids: &mut dyn Iterator<Item = i64>| -> anyhow::Result<Vec<Memory>> {
+            ids.filter_map(|id| e.stored(id).transpose()).collect()
+        };
+        if a.id.is_none() && now != known {
+            let holds = texts(&e, &mut now.iter().filter(|m| m.1).map(|m| m.0)).map_err(err)?;
+            return ok(if holds.is_empty() {
+                "Nothing is deleted by this call: the team has just changed what is under this key, and nothing holds \
+                 there now."
+                    .to_string()
+            } else {
+                format!(
+                    "Nothing is deleted yet: the team has just changed what is under this key. Now this holds:\n{}\n\
+                     The same call again acts on this one. If the user did not mean it, or already has what they \
+                     want, leave it; if unsure, ask.",
+                    crate::behind::lines(&holds)
+                )
+            });
         }
+        let mut fresh = now.iter().map(|m| m.0).filter(|id| known.iter().all(|k| k.0 != *id));
+        let fresh = texts(&e, &mut fresh).map_err(err)?;
         let fresh = if fresh.is_empty() {
             String::new()
         } else {
             format!("\nNew from the team's file under the same key:\n{}", crate::behind::lines(&fresh))
         };
-        if a.id.is_none() && !fresh.is_empty() {
-            return ok(format!(
-                "Nothing is deleted yet: what this key names has just changed.{fresh}\n\
-                 Call forget with the id of the one that is to go, or again with the key for all of it. If the user \
-                 did not say which, ask."
-            ));
-        }
         // In the same words as `recall "#12"`, whatever is in other projects.
         if let Some(id) = a.id
             && !e.within(&e.scope(&ns), id).map_err(err)?

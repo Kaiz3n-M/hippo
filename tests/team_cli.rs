@@ -110,9 +110,10 @@ fn shared_memories_reach_a_teammate_through_git() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-/// A teammate's newer value that a pull has just brought is not what a key meant to the agent.
+/// What a key names can change with a pull: a newer value of a teammate's, or the older one
+/// holds again. The agent has read neither, so it is told first.
 #[test]
-fn a_key_does_not_take_a_value_nobody_here_has_read() {
+fn a_key_does_not_take_what_a_pull_has_just_changed() {
     use serde_json::{Value, json};
     use std::io::{BufRead, BufReader};
     if !Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success()) {
@@ -123,11 +124,16 @@ fn a_key_does_not_take_a_value_nobody_here_has_read() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     let root: PathBuf = dunce::canonicalize(&root).unwrap();
-    for (n, args) in [
-        json!({"key": "till"}),
-        json!({"key": "till", "older": "restore"}),
-        json!({"key": "till", "older": "delete"}),
-        json!({"id": 2}),
+    let restore = json!({"key": "till", "older": "restore"});
+    // Who wrote 8001, and whether ann then replaces it or takes it back.
+    for (n, (writer, newer, args)) in [
+        (1, true, json!({"key": "till"})),
+        (1, true, restore.clone()),
+        (1, true, json!({"key": "till", "older": "delete"})),
+        (1, true, json!({"id": 2})),
+        (0, false, restore.clone()),
+        (1, false, restore),
+        (0, false, json!({"key": "till"})),
     ]
     .into_iter()
     .enumerate()
@@ -156,11 +162,16 @@ fn a_key_does_not_take_a_value_nobody_here_has_read() {
         std::thread::sleep(std::time::Duration::from_millis(1100));
         pull(1);
         run(1, &["list"]);
-        say(1, "8001");
-        pull(0);
-        run(0, &["list"]);
-        say(0, "9000");
+        say(writer, "8001");
+        pull(1 - writer);
+        run(1 - writer, &["list"]);
+        if newer {
+            say(0, "9000");
+        } else {
+            run(0, &["forget", "2", "--restore"]);
+        }
         pull(1);
+        let holds = if newer { "port 9000" } else { "port 7000" };
         let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
             .arg("serve")
             .current_dir(&dirs[1])
@@ -185,8 +196,8 @@ fn a_key_does_not_take_a_value_nobody_here_has_read() {
         rpc("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who}));
         let mut call = |args: &Value| rpc("tools/call", json!({"name": "forget", "arguments": args}));
         let s = call(&args);
-        assert!(s.starts_with("Nothing is deleted yet") && s.contains("port 9000"), "{args}: {s}");
-        assert!(run(1, &["list"]).contains("port 9000"), "{args}");
+        assert!(s.starts_with("Nothing is deleted yet") && s.contains(holds), "{n} {args}: {s}");
+        assert!(run(1, &["list"]).contains(holds), "{n} {args}");
         // Told of it, the agent can delete it all the same.
         if n == 2 {
             let s = call(&args);
