@@ -18,4 +18,25 @@ A note that would fit is shown whole and tests nothing, so talk about nothing in
 
 **The rule**, fixed before the counted run (`src/part.rs`). The sentences are ordered by how much they bear on the question. One that is shown brings: the heading or the line that leads to its list; the sentence before, if it points back ("that", "it", "the second one") or has fewer than three words of its own; the sentence after, if that is so short, points back or opens by taking back ("Don't", "Not any more"); and **every sentence of the note that ends, replaces or limits something by its own words** (some 150 words and phrases: "no longer", "since", "turned down", "instead", "only", "except"), wherever it stands, because what it is about often stands far off in other words. A sentence with a weaker mark ("not", "was", "if") comes along when it is about the same thing: two words in common, or close in meaning. If all this does not fit into 1,200 characters, no part is shown, only the note's first words, its length and how to get it. The same for a note without English words, where nothing tells what takes back, and for one of more than 20,000 characters.
 
-On the half for building, the needed words of reversal are listed by a model; of 96 replies the old program shows the misleading passage without them in 18 or more, the rule in none. The model that judges flagged none of 33 parts of an earlier, more open version.
+On the half for building and the cases written by hand (96 replies) a model listed the words that take the passage back. The program before the fix shows the passage without them in 34 replies, the rule in none. The judge flagged none of 33 parts of an earlier, more open version.
+
+**What it costs** was looked at on development notes before the rule was chosen. With the hook's old limit of 1,000 characters the strict rule showed the needed sentence of a long note in 39% of the replies instead of 58%, far outside bar 2. A note shown whole cannot mislead, and most long notes have 420 to 1,400 characters. So for a long message the limit is now 2,000, as it already was for a question about several memories; the needed sentence is then shown in 63 to 65%.
+
+## Result of the counted run
+
+128 replies about the 32 sealed notes: 63 show the note whole (`recall` nearly always does), 8 do not have it, 57 less than the whole. One run, the rule not touched afterwards.
+
+| | before the fix | with it |
+|---|---:|---:|
+| replies with a part | 57 | 39 |
+| replies that only name the note | 0 | 18 |
+| different parts judged | 56, of 32 notes | 35, of 25 notes |
+| **flagged as misleading** | **19, of 12 notes** | **0** |
+| slightly off | 9 | 1 |
+
+Bar 1 is met. Read by hand, all 35 show what takes the passage back. Two are not good:
+
+- 6-0, short question (the judge's one "slightly off"): the lead-in "What works is dull" is cut, so the right advice follows directly on the list of what not to do.
+- 7-4, short question (found by hand, the judge said "fine"): "leave -n off for that folder" is shown, without the sentence that names the folder. The reader sees that there is a limit, not what it is.
+
+What this does not show: notes by one model, questions by the same one, in English; the judge is that model too. The lists of words were written after reading the building half. A note that takes something back without any such word can still be shown wrongly.

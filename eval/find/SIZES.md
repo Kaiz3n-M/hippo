@@ -78,6 +78,8 @@ If one is missed it is said so, and no number is moved.
 | hook speaks, other project's prompt | 47 / 25, -21.9 (-23.5 to -20.2) | 37 / 17, -20.2 (-22.1 to -18.4) | 42 / 21, -21.0 (-22.3 to -19.7) |
 | hook speaks, nothing about it stored | 75 / 60, -15.4 (-20.1 to -10.5) | 65 / 56, -9.2 (-16.7 to -1.8) | 70 / 58, -12.2 (-17.4 to -7.0) |
 | rule in `recall` | 75 / 82, +7.4 (+5.7 to +9.2) | 77 / 91, +13.0 (+10.5 to +15.7) | 76 / 86, +10.2 (+8.6 to +11.8) |
+| BM25 in the same room: hook, 1,000 characters | 66 | 26 | 46 |
+| BM25 in the same room: `recall`, the mean length of the new replies | 79 | 86 | 82 |
 
 By size of the store and length of the needed note:
 

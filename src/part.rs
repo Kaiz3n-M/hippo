@@ -154,23 +154,40 @@ fn best(e: &Engine, nss: &[&str], query: &str, text: &str, room: usize) -> Optio
     let mut order: Vec<usize> = (0..all.len()).filter(|&i| !all[i].head).collect();
     order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
     let first = *order.first()?;
+    // What ends or limits something comes along whatever is chosen. No more is
+    // gathered than fits: a note may have thousands of short sentences.
     let mut keep = vec![false; all.len()];
+    for i in (0..all.len()).filter(|&i| !all[i].head && ends(&all[i])) {
+        if !needs(&all, &vectors, (i, false), room, &mut keep) {
+            return None;
+        }
+    }
     let mut out: Option<String> = None;
+    let mut missed = 0;
     for i in order.into_iter().filter(|i| score[*i] > 0.0 && score[*i] > FILL * score[first] || *i == first) {
-        if keep[i] {
+        if keep[i] && out.is_some() {
             continue;
         }
         let mut with = keep.clone();
-        needs(&all, &vectors, i, &mut with);
-        let t = joined(text, &at, &with);
-        if t.len() <= room {
+        // One that is there for another's sake still brings its own.
+        with[i] = false;
+        let t = needs(&all, &vectors, (i, true), room, &mut with).then(|| joined(text, &at, &with));
+        if let Some(t) = t.filter(|t| t.len() <= room) {
             (keep, out) = (with, Some(t));
         } else if i == first {
             return None;
+        } else {
+            missed += 1;
+            if missed == MISSES {
+                break;
+            }
         }
     }
     out
 }
+
+/// After so many sentences that do not fit no other is tried.
+const MISSES: usize = 8;
 
 /// How much of the best one's score another sentence needs to be shown beside it.
 const FILL: f32 = 0.5;
@@ -220,15 +237,26 @@ fn words(s: &str) -> Vec<String> {
 
 /// Marks in `with` sentence `i` and all without which it could mislead: the
 /// heading and the lead-in it stands under, what it refers back to, what
-/// follows and refers to it, and whatever the note says anywhere that limits,
-/// ends or replaces something. Each of these with its own.
-fn needs(all: &[Said], vectors: &[Vec<f32>], i: usize, with: &mut [bool]) {
-    let mut todo = vec![(i, true)];
+/// follows and refers to it, and, if `turned`, what may turn it elsewhere in the
+/// note. Each of these with its own. False once they are longer than `room`.
+fn needs(
+    all: &[Said],
+    vectors: &[Vec<f32>],
+    (i, turned): (usize, bool),
+    room: usize,
+    with: &mut [bool],
+) -> bool {
+    let mut size: usize = all.iter().zip(&*with).filter(|(_, w)| **w).map(|(s, _)| s.at.1 - s.at.0).sum();
+    let mut todo = vec![(i, turned)];
     while let Some((i, turned)) = todo.pop() {
         if std::mem::replace(&mut with[i], true) {
             continue;
         }
         let s = &all[i];
+        size += s.at.1 - s.at.0;
+        if size > room {
+            return false;
+        }
         if let Some(h) = (0..i).rev().find(|&h| all[h].head) {
             todo.push((h, false));
         }
@@ -263,12 +291,14 @@ fn needs(all: &[Said], vectors: &[Vec<f32>], i: usize, with: &mut [bool]) {
             };
             let shared = || t.terms.intersection(&s.terms).count();
             let same = || shared() >= SHARED || close() >= if shared() > 0 { CLOSE } else { CLOSER };
-            if ends(t) || may_turn(t) && same() {
+            if may_turn(t) && same() {
                 todo.push((j, false));
             }
         }
     }
+    true
 }
+
 /// A sentence that may turn something is about the same as another one if they
 /// share so many words, or one and are so close, or are closer still. Found on
 /// notes written for it (eval/find/PARTS.md).
@@ -507,6 +537,15 @@ mod tests {
             "Das Wetter war gut und die Leute gingen am Fluss entlang. ".repeat(20)
         );
         assert!(part(&german).starts_with("[a note of"));
+    }
+
+    #[test]
+    fn a_note_of_a_thousand_short_sentences_takes_no_time() {
+        let from = std::time::Instant::now();
+        for s in ["We use Oracle. ", "It was not so. ", ". "] {
+            part(&format!("We deploy billing to the Oracle database. {}", s.repeat(15_000 / s.len())));
+        }
+        assert!(from.elapsed().as_secs() < 20, "{:?}", from.elapsed());
     }
 
     #[test]
