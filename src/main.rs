@@ -14,6 +14,7 @@ mod day;
 mod dialog;
 mod embed;
 mod engine;
+mod everywhere;
 mod general;
 mod glossary;
 mod goon;
@@ -237,6 +238,9 @@ enum Cmd {
         /// Show the top candidates and their score parts, ignoring the threshold.
         #[arg(long)]
         explain: bool,
+        /// Search every project's memories and yours, each with its project.
+        #[arg(long, conflicts_with = "explain")]
+        all_projects: bool,
     },
     /// Store nothing in this project until `hippo resume`. Recall goes on.
     ///
@@ -1637,8 +1641,11 @@ async fn run() -> Result<()> {
                 println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
             }
         }
-        Cmd::Recall { mut query, k, scores, explain } => {
+        Cmd::Recall { mut query, k, scores, explain, all_projects } => {
             off_record::scrub(&mut query);
+            if all_projects {
+                return everywhere::recall(&mut engine, &query, k, scores);
+            }
             if explain {
                 let mut c = engine.candidates(&scope, &query)?;
                 let p = engine.params;

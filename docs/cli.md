@@ -87,6 +87,22 @@ Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
 first time 0.6 opens them. Older hippo binaries keep working on them but recall
 expiring memories as if they were permanent.
 
+## Searching every project
+
+`recall` looks in the project you are in and in your own memories. To ask all
+of them, once:
+
+```
+$ hippo recall --all-projects "how do we deploy"
+[shop] #1 The shop deploys with make ship (2026-12-28)
+[global] #3 The user deploys on Tuesdays (2026-12-28)
+```
+
+Each result has its project's name. Replaced and expired memories stay out, as
+anywhere; a paused project is searched, since pausing stops only saving. Saved
+playbooks are not part of this search. No hook and no MCP tool does this by
+itself.
+
 ## Private parts
 
 Put `<private>` and `</private>` around what hippo must not keep:
