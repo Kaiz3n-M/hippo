@@ -60,3 +60,10 @@ The five bars at the top hold as they are: nothing stored at most 40%; the neede
 All sixteen code bases were used to choose the rule, so somewhat less than the table must be expected. If a bar is missed, this rule is not shipped, and no number is moved.
 
 The program, built from the commit with this text: SHA-256 258eec3e11eaa924f5947180bdd3acbd24a085148b31b4cae97e23bb90153b6f. The other one is 0.28.0 as built for the release, 7b67640de9674c18f6be97c2bc0ffa139661cf3d4c4a9c74b17a89d36c40fa3b.
+
+### The material, before the run
+
+2,223 notes and as many short ones as pair.py gives, 1,416 questions, 1,176 of them with an answer; 2 of 120 groups lost. SHA-256:
+
+- `quiet.json` 7a9471cc0589c37f61cd6d4b75c65f6362ad45403169cccbb54315a209ab1afa
+- `short.json` 27b4ba78bb02946de07047cbcf2a142b78d7c58febe6777213b14427887c4b8e
