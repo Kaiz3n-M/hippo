@@ -1306,15 +1306,24 @@ So for a question of more than 300 characters (English only):
 - **`recall`** orders by the words of the whole (BM25) and by what the encoders
   make of all its pieces, together (reciprocal rank fusion), and leaves the
   reranker out. Its reply has up to 1,350 tokens.
-- **The prompt hook** judges a memory by its length. One of up to 300 bytes the
+- **The prompt hook** takes the eight memories that share the most words with the
+  prompt (BM25), and weighs four things for each: how many plain words it shares;
+  how much more it shares than the memories in places 4 to 10, which is what this
+  store gives this prompt anyway; the best score of the reranker, which reads the
+  memory beside the two pieces of the prompt closest to it (of a memory of more
+  than 250 bytes, the sentences that share the most); and against it, its length
+  and the size of the store. If the best one passes, up to four are shown, and
+  places left over go to rules that one step of the prompt asks for. If none
+  does, only a rule that fits one step very well is shown. The weights were fitted
+  on sixteen invented code bases and tested on ten others:
+  [QUIET.md](../eval/find/QUIET.md).
+- **Without one of the two models** the hook judges a memory by its length. One of up to 300 bytes the
   reranker can read whole, and its judgement of it and the first 400 characters
   of the prompt counts. The more of the prompt lies beyond these, the more the
   words count that the memory shares with the whole prompt, for the number of
   different words asked and the size of the store. A longer memory is judged by
   these words alone. If any memory passes, the places left over go to those that
   share the most words.
-
-This is the same for a store of any size.
 
 Up to 4,000 characters of a message are read; of a longer one the first and the
 last 2,000, as what is asked mostly stands in one of them.
