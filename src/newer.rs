@@ -286,7 +286,9 @@ pub fn notes(e: &Engine, m: &Memory) -> HashMap<usize, String> {
             // Masked before it is cut: half a key is not recognised.
             let t = secrets::redact(&n.text).0;
             let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect();
-            out.entry(i).or_insert_with(|| format!("newer note #{}: {t}", n.id));
+            out.entry(i).or_insert_with(|| {
+                format!("newer note #{}{}: {t}", n.id, crate::paths::shown(e.conn(), n.id))
+            });
         }
     }
     out

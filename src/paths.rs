@@ -9,8 +9,10 @@
 //! the one that replaces it.
 
 use crate::engine::{Engine, Memory};
+use crate::{inject, secrets};
 use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
+use std::collections::HashMap;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS memory_paths (memory_id INTEGER PRIMARY KEY, globs TEXT NOT NULL);
@@ -122,6 +124,19 @@ fn there(c: &Connection) -> Result<bool> {
     Ok(c.prepare_cached(q)?.exists([])?)
 }
 
+/// What the attached database `from` says of the memories that are here too.
+pub fn copy(c: &Connection, from: &str) -> Result<()> {
+    let q = format!("SELECT 1 FROM {from}.sqlite_master WHERE type = 'table' AND name = 'memory_paths'");
+    if c.prepare(&q)?.exists([])? {
+        c.execute_batch(SCHEMA)?;
+        c.execute_batch(&format!(
+            "INSERT INTO main.memory_paths SELECT memory_id, globs FROM {from}.memory_paths
+             WHERE memory_id IN (SELECT id FROM main.memories)"
+        ))?;
+    }
+    Ok(())
+}
+
 /// The globs of memory `id`; empty for most.
 pub fn of(c: &Connection, id: i64) -> Result<Vec<String>> {
     if !there(c)? {
@@ -156,12 +171,61 @@ pub fn add(e: &Engine, id: i64, globs: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// What a listing puts after a memory: nothing for one without paths.
-pub fn shown(c: &Connection, id: i64) -> String {
-    match of(c, id) {
-        Ok(g) if !g.is_empty() => format!(" [paths: {}]", g.join(", ")),
-        _ => String::new(),
+/// Characters of globs in a label; the first is always there.
+const LABEL: usize = 160;
+
+/// "(only for src/api/**)", as every reader of the memory sees it: without it
+/// an agent takes the note to hold everywhere. The globs may come from a
+/// teammate's file, so what reads as an instruction in them is not repeated.
+fn label(globs: &str) -> String {
+    let globs: String = globs.chars().filter(|c| *c == '\n' || !c.is_control()).collect();
+    let words = secrets::redact(&globs.replace('\n', ", ")).0;
+    if inject::flag(&words).is_some() {
+        return "(only for some files)".into();
     }
+    let all: Vec<&str> = words.split(", ").collect();
+    let mut used = 0;
+    let fit = |g: &&&str| {
+        used += g.chars().count() + 2;
+        used <= LABEL
+    };
+    let n = all.iter().take_while(fit).count().max(1);
+    let more = if n < all.len() { format!(" and {} more", all.len() - n) } else { String::new() };
+    format!("(only for {}{more})", all[..n].join(", "))
+}
+
+/// The labels of those among `ids` that have paths: one question for all, and
+/// none past whether the table is there in a store without paths.
+pub fn labels(c: &Connection, ids: &[i64]) -> HashMap<i64, String> {
+    let read = || -> Result<HashMap<i64, String>> {
+        if ids.is_empty() || !there(c)? {
+            return Ok(HashMap::new());
+        }
+        let q =
+            "SELECT memory_id, globs FROM memory_paths WHERE memory_id IN (SELECT value FROM json_each(?1))";
+        let mut s = c.prepare_cached(q)?;
+        let rows = s.query_map([serde_json::to_string(ids)?], |r| Ok((r.get(0)?, r.get::<_, String>(1)?)))?;
+        Ok(rows.map(|r| r.map(|(id, g)| (id, label(&g)))).collect::<rusqlite::Result<_>>()?)
+    };
+    read().unwrap_or_else(|x| {
+        eprintln!("hippo-mem: which files a memory is for: {x:#}");
+        HashMap::new()
+    })
+}
+
+/// `labels` for a list of memories.
+pub fn of_all<'a>(c: &Connection, mems: impl IntoIterator<Item = &'a Memory>) -> HashMap<i64, String> {
+    labels(c, &mems.into_iter().map(|m| m.id).collect::<Vec<_>>())
+}
+
+/// " (only for src/api/**)", what goes after the number of memory `id`.
+pub fn after(only: &HashMap<i64, String>, id: i64) -> String {
+    only.get(&id).map(|l| format!(" {l}")).unwrap_or_default()
+}
+
+/// The same for a single memory.
+pub fn shown(c: &Connection, id: i64) -> String {
+    after(&labels(c, &[id]), id)
 }
 
 /// The live memories of `nss` that are for `file` (as `within` has it), the

@@ -17,7 +17,7 @@
 
 use crate::engine::{Engine, Memory};
 use crate::mcp::GLOBAL;
-use crate::{inject, private, project, review, rules, secrets, setup};
+use crate::{inject, paths, private, project, review, rules, secrets, setup};
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
@@ -138,6 +138,15 @@ pub fn line(m: &Memory) -> String {
         if even(at) { format!("{}`@{}`", &c[1], &c[2]) } else { c[0].to_string() }
     });
     format!("- {t}")
+}
+
+/// `line`, with the files the rule is for: a rule file and the brief are read
+/// for all of the work.
+fn line_of(m: &Memory, only: &HashMap<i64, String>) -> String {
+    match only.get(&m.id) {
+        None => line(m),
+        Some(l) => line(&Memory { text: format!("{l} {}", m.text), ..m.clone() }),
+    }
 }
 
 fn hash(line: &str) -> String {
@@ -321,8 +330,9 @@ fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> R
     }
     let Some(old) = ours(&f.path)? else { return Ok(()) }; // As above.
     let known = elsewhere(&f, &setup::claude_dir());
-    let want: Vec<String> =
-        live(engine, &f.names)?.iter().filter(|m| !known.has(&m.text)).map(line).collect();
+    let rules = live(engine, &f.names)?;
+    let only = paths::of_all(engine.conn(), &rules);
+    let want: Vec<String> = rules.iter().filter(|m| !known.has(&m.text)).map(|m| line_of(m, &only)).collect();
     let title = if own {
         "# Rules the user confirmed for all their work"
     } else {
@@ -593,10 +603,11 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     };
     let known = loads.then(|| known(&root.map(|r| r.to_string_lossy()).unwrap_or_default()));
     let mut out = String::new();
+    let only = paths::of_all(engine.conn(), &all);
     let missing: Vec<&Memory> = all
         .iter()
         .filter(|m| {
-            let l = line(m);
+            let l = line_of(m, &only);
             let there = here.iter().any(|f| f.lines.contains(&hash(&l)))
                 || known.as_ref().is_some_and(|k| k.has(&m.text));
             !there || changed.added.contains(&l)
@@ -609,7 +620,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
         ));
         let mut left = 0;
         for m in &missing {
-            let l = crate::hook::fenced(&line(m)).into_owned();
+            let l = crate::hook::fenced(&line_of(m, &only)).into_owned();
             if out.len() + l.len() > MOST {
                 left += 1;
                 ids.retain(|i| *i != m.id);
@@ -636,7 +647,7 @@ pub fn note(conn: &Connection, id: i64, text: &str) -> Result<Option<String>> {
     if !ids(conn)?.contains(&id) {
         return Ok(None);
     }
-    let h = hash(&line(&Memory::of_text(text)));
+    let h = hash(&line_of(&Memory { id, ..Memory::of_text(text) }, &paths::labels(conn, &[id])));
     let at: Vec<String> =
         files(conn)?.iter().filter(|f| f.lines.contains(&h)).map(|f| f.path.display().to_string()).collect();
     Ok(Some(if at.is_empty() {
@@ -735,7 +746,17 @@ pub fn ask(
     let mut done = false;
     let mine = of(engine, ns)?;
     if !mine.is_empty() {
-        write!(out, "{}", rules::list("Rules you confirmed", &mine, &HashMap::new(), &HashSet::new()))?;
+        write!(
+            out,
+            "{}",
+            rules::list(
+                "Rules you confirmed",
+                &mine,
+                &paths::of_all(engine.conn(), &mine),
+                &HashMap::new(),
+                &HashSet::new()
+            )
+        )?;
     }
     let parts = rules::parts(engine, ns, all)?;
     if mine.is_empty() && parts.is_empty() {
@@ -745,7 +766,17 @@ pub fn ask(
         write!(out, "{}", review::status(engine, ns)?)?;
     }
     for part in &parts {
-        write!(out, "\n{}", rules::list(part.title, &part.mems, &part.older, &part.fresh))?;
+        write!(
+            out,
+            "\n{}",
+            rules::list(
+                part.title,
+                &part.mems,
+                &paths::of_all(engine.conn(), &part.mems),
+                &part.older,
+                &part.fresh
+            )
+        )?;
         let from: Vec<i64> = part.mems.iter().map(|m| m.id).collect();
         let q = if part.sure {
             "\nWhich of these are your rules? Numbers, such as 12 15-19, or all (Enter for none): "
@@ -804,7 +835,13 @@ pub fn ask(
             write!(
                 out,
                 "\n{}",
-                rules::list("Of the same thing, and they differ", &two, &only, &HashSet::new())
+                rules::list(
+                    "Of the same thing, and they differ",
+                    &two,
+                    &paths::of_all(engine.conn(), &two),
+                    &only,
+                    &HashSet::new()
+                )
             )?;
             // What is ticked no more, and whether the user said so of one.
             let (gone, lost) = loop {
@@ -1172,7 +1209,7 @@ mod tests {
             e.remember("shop", &t, None, &[], None).unwrap();
         }
         let start =
-            |e: &mut Engine, loads| crate::hook::session_start(e, "shop", Some(&root), loads).unwrap();
+            |e: &mut Engine, loads| crate::hook::session_start(e, "shop", Some(&root), loads, false).unwrap();
         assert!(start(&mut e, true).len() <= 9500);
         let ids = every(&mut e);
         tick(&mut e, &root, &ids, "no");
@@ -1273,7 +1310,7 @@ mod tests {
         let (_d, root, mut e, v) = chain("middle", &[PLAIN, RANGE, DICE]);
         let (a, b, c) = (v[0], v[1], v[2]);
         let p = &rules::parts(&mut e, "shop", false).unwrap()[0];
-        let l = rules::list(p.title, &p.mems, &p.older, &p.fresh);
+        let l = rules::list(p.title, &p.mems, &HashMap::new(), &p.older, &p.fresh);
         assert!(
             l.contains(&format!("; differs from #{a}; maybe outdated: #{c} is newer and differs)")),
             "{l}"
@@ -1515,7 +1552,7 @@ mod tests {
         let again = e.remember("shop", COMMITS, None, &[], None).unwrap();
         assert_eq!(again.duplicate_of, Some(a));
         rules::hint(&e, false).unwrap();
-        let start = |e: &mut Engine| crate::hook::session_start(e, "shop", Some(&root), true).unwrap();
+        let start = |e: &mut Engine| crate::hook::session_start(e, "shop", Some(&root), true, false).unwrap();
         let before = start(&mut e);
         tick_all(&mut e, &root);
         start(&mut e);

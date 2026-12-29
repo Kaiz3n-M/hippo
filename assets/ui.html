@@ -350,7 +350,8 @@ function short(m) {
   return { line: (lines[0] || "").replace(/^Playbook: /, "How to: "), more };
 }
 const plain = (m) => { const s = short(m); return s.line.replaceAll("`", "") + (s.more ? ` (${s.more})` : ""); };
-const row1 = (m) => { const s = short(m); return [coded(s.line), s.more ? el("span", { class: "soft" }, ` (${s.more})`) : null]; };
+const files = (m) => m.only ? el("small", {}, cap(m.only)) : null;
+const row1 = (m) => { const s = short(m); return [m.only ? el("span", { class: "soft" }, `${cap(m.only)}: `) : null, coded(s.line), s.more ? el("span", { class: "soft" }, ` (${s.more})`) : null]; };
 
 // ------------------------------------------------------------------ data
 
@@ -1010,7 +1011,7 @@ function show(id, opener) {
   }, icon("bin"), "Delete");
 
   const mine = D.of.get(m.id) || [], team = S.teams.includes(m.namespace);
-  const facts = [["Saved", day(m.date)], SOURCE[m.source] ? ["Saved by", SOURCE[m.source].startsWith("hippo") ? SOURCE[m.source] : cap(SOURCE[m.source])] : null, ["Project", m.namespace === S.global ? "All, because it is about you" : m.namespace], m.expires ? ["Kept", m.expires] : null,
+  const facts = [["Saved", day(m.date)], SOURCE[m.source] ? ["Saved by", SOURCE[m.source].startsWith("hippo") ? SOURCE[m.source] : cap(SOURCE[m.source])] : null, ["Project", m.namespace === S.global ? "All, because it is about you" : m.namespace], m.expires ? ["Kept", m.expires] : null, m.only ? ["Files", cap(m.only)] : null,
     team ? ["Team", [m.shared ? "Shared through git " : "Only you have it ", btn("btn", run(async () => { await api("/api/share", { id: m.id, ns: m.namespace, share: !m.shared }); await again(m.id); $("say").textContent = m.shared ? "No longer shared" : "Shared"; }), m.shared ? "Stop sharing" : "Share with team")]] : null,
     mine.length ? ["About", mine.map(tag)] : null].filter(Boolean);
   const kids = [body, el("p", { class: "note soft", role: "status" }), el("dl", { class: "pr" }, facts.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)])), say];
@@ -1141,10 +1142,10 @@ async function tidy() {
   };
   const pair = (rows) => el("dl", { class: "pair" }, rows.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));
   if (same.length) col.append(el("h2", { class: "sec" }, "Memories that repeat"), ...same.map((g) => item(
-    [pair([["Keep", [words(g.keep.text), el("p", { class: "small" }, `Saved ${day(g.keep.date)}`)]], ...g.drop.map((x) => [x.kind === "duplicate" ? "Says the same" : "Older", [words(x.text), el("p", { class: "small" }, `Saved ${day(x.date)}`)]])]), el("p", { class: "why" }, `Merge keeps the first. The ${g.drop.length > 1 ? "others move" : "other moves"} to its history, and your agent stops getting ${g.drop.length > 1 ? "them" : "it"}. `, el("code", {}, "hippo-mem tidy --undo"), " brings merged memories back.")],
+    [pair([["Keep", [words(g.keep.text), files(g.keep), el("p", { class: "small" }, `Saved ${day(g.keep.date)}`)]], ...g.drop.map((x) => [x.kind === "duplicate" ? "Says the same" : "Older", [words(x.text), files(x), el("p", { class: "small" }, `Saved ${day(x.date)}`)]])]), el("p", { class: "why" }, `Merge keeps the first. The ${g.drop.length > 1 ? "others move" : "other moves"} to its history, and your agent stops getting ${g.drop.length > 1 ? "them" : "it"}. `, el("code", {}, "hippo-mem tidy --undo"), " brings merged memories back.")],
     (run) => btn("btn go", run(() => api("/api/tidy/apply", { ns: S.ns, keep: g.keep.id, drop: g.drop.map((x) => x.id) })), "Merge"))));
   if (stale.length) col.append(el("h2", { class: "sec" }, "Memories about code that changed"), ...stale.map((m) => item(
-    [pair([["It says", words(m.text)], ["But", el("div", {}, m.reasons.map((r) => el("p", {}, r)))], m.fix ? ["Suggestion", words(m.fix)] : null].filter(Boolean))],
+    [pair([["It says", [words(m.text), files(m)]], ["But", el("div", {}, m.reasons.map((r) => el("p", {}, r)))], m.fix ? ["Suggestion", words(m.fix)] : null].filter(Boolean))],
     (run) => [m.fix ? btn("btn go", run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: m.fix })), "Use the suggestion") : null, btn("btn", run(() => api("/api/stale/keep", { id: m.id })), "Still true"), btn("btn", (e) => show(m.id, e.currentTarget), "Open")])));
 }
 
@@ -1170,7 +1171,7 @@ async function forget(done, left) {
   r.texts ||= new Map(r.found.map((m) => [m.id, plain(m)]));
   const name = (id) => { const t = r.texts.get(id) || ""; return t.length > 60 ? t.slice(0, 60).trimEnd() + "…" : t; };
   const line = (m) => el("label", { class: "row pk" }, el("input", { type: "checkbox", checked: ids.has(m.id), onchange: (e) => { if (e.target.checked) ids.add(m.id); else ids.delete(m.id); count(); } }),
-    el("div", {}, words(m.text), m.why === "shares" ? el("small", {}, `${and(m.word.split(", ").map((w) => `“${w}”`))} ${m.word.includes(", ") ? "are" : "is"} also in “${name(m.with)}”`) : null, m.old.map((o) => el("small", {}, `Before: ${plain(o)}`))), el("em", {}, m.namespace !== S.ns ? "About you" : brief(m.date)));
+    el("div", {}, words(m.text), files(m), m.why === "shares" ? el("small", {}, `${and(m.word.split(", ").map((w) => `“${w}”`))} ${m.word.includes(", ") ? "are" : "is"} also in “${name(m.with)}”`) : null, m.old.map((o) => el("small", {}, `Before: ${plain(o)}`))), el("em", {}, m.namespace !== S.ns ? "About you" : brief(m.date)));
   const GROUPS = { names: "These name it", shares: "Tied to it by a name or a word", alike: "Only alike, and most are about something else" };
   const rows = (ms) => ms.flatMap((m, i) => [m.why !== ms[i - 1]?.why ? el("h2", { class: "sec", style: "margin-bottom:6px" }, GROUPS[m.why]) : null, line(m)]);
   const first = r.found.filter((m) => m.first || ids.has(m.id)), rest = r.found.length - first.length, list = el("div", {}, rows(first));
@@ -1191,7 +1192,7 @@ async function forget(done, left) {
     const no = () => { out.replaceChildren(...shown); count(); dock.querySelector("button")?.focus(); };
     const box = el("div", { class: "ask-first", role: "group", "aria-label": "Confirm", onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); no(); } } },
       el("p", {}, `Delete ${ms.length > 1 ? `these ${mems(ms.length)}` : "this memory"}${past ? ` and ${many(past, "earlier version")}` : ""}? You can't undo this.`), el("div", { class: "acts" }, yes, btn("btn", no, "Go back")), say);
-    out.replaceChildren(box, el("ul", { style: "margin-top:14px" }, ms.map((m) => el("li", { class: "item", style: "padding:12px 0;margin:0" }, words(m.text)))));
+    out.replaceChildren(box, el("ul", { style: "margin-top:14px" }, ms.map((m) => el("li", { class: "item", style: "padding:12px 0;margin:0" }, words(m.text), files(m)))));
     $("main").querySelector(".scroll").scrollTop = 0; yes.focus();
   }
   const shown = [note, list, el("p", { class: "small", style: "margin-top:18px" }, "hippo-mem goes by names and likeness, so there may be more. Look again with another name from this list, such as a person or a product."), dock].filter(Boolean);

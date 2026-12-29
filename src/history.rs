@@ -9,7 +9,7 @@
 //! These are the times hippo learnt things, not when they became true.
 
 use crate::engine::{Engine, Memory, source};
-use crate::{day, mcp, secrets, text, tidy};
+use crate::{day, mcp, paths, secrets, text, tidy};
 use anyhow::{Context, Result};
 use rusqlite::params;
 use std::collections::{BTreeSet, HashMap};
@@ -243,7 +243,9 @@ pub fn run(e: &mut Engine, ns: &str, what: &str) -> Result<String> {
     let ids = find(e, &store, ns, what)?;
     let now = e.clock();
     let mut out = String::new();
-    for line in store.lines(&ids) {
+    let lines = store.lines(&ids);
+    let only = paths::of_all(e.conn(), lines.iter().flatten().map(|r| &r.memory));
+    for line in lines {
         let last = line.last().context("an empty line")?;
         let key = line.iter().rev().find_map(|r| clean(&r.memory).1);
         let head = key.map_or(String::new(), |k| format!("[{k}] "));
@@ -251,8 +253,9 @@ pub fn run(e: &mut Engine, ns: &str, what: &str) -> Result<String> {
         for r in line {
             out.push_str(&format!("  {}  {}\n", days(&store, r, now), mcp::brief_text(&clean(&r.memory).0)));
             out.push_str(&format!(
-                "      #{}, {}; {}\n",
+                "      #{}{}, {}; {}\n",
                 r.memory.id,
+                paths::after(&only, r.memory.id),
                 how(r.source.as_deref()),
                 status(&store, r, now)
             ));
@@ -283,11 +286,14 @@ pub fn as_of(e: &Engine, db: &Path, day: &str) -> Result<Engine> {
     let conn = past.conn();
     conn.execute("ATTACH DATABASE ?1 AS real", params![db.to_string_lossy()])?;
     conn.execute_batch(&format!(
-        "INSERT INTO main.memories (id, namespace, text, key, tags, created_at, embedding, model, source, cues)
-         SELECT id, namespace, text, key, tags, created_at, embedding, model, source, cues
+        "INSERT INTO main.memories (id, namespace, text, key, tags, created_at, embedding, model, source, cues,
+                                    expires_at, session)
+         SELECT id, namespace, text, key, tags, created_at, embedding, model, source, cues, expires_at, session
          FROM real.memories WHERE id IN ({}) ORDER BY id;",
         ids.join(",")
     ))?;
+    // The files a memory is for, as they are now: no record is kept of earlier ones.
+    crate::paths::copy(conn, "real")?;
     conn.execute_batch("DETACH DATABASE real")?;
     Ok(past)
 }

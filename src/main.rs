@@ -841,8 +841,9 @@ fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
                 "no memory has the id or key {g:?}; nothing was deleted (hippo-mem list shows both)"
             );
         }
+        let only = paths::of_all(engine.conn(), &found);
         for m in found {
-            println!("{}", mcp::line(&m));
+            println!("{}", mcp::line_only(&m, &only));
             ids.push(m.id);
         }
     }
@@ -1358,7 +1359,10 @@ fn run_hook(
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
             let loads = format == hook::Format::Claude && confirmed::loads_files();
-            let mut out = hook::session_start(&mut engine, &ns, root.as_deref(), loads)?;
+            // Notes for some files are left to the hook after an edit, where
+            // it is known that there is one.
+            let at_edits = loads && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
+            let mut out = hook::session_start(&mut engine, &ns, root.as_deref(), loads, at_edits)?;
             let left = root
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
@@ -2034,7 +2038,7 @@ async fn run() -> Result<()> {
                 team_sync(&mut engine);
             }
             if json {
-                json::print("remember", json::remembered(&o, expiry.at, &said));
+                json::print("remember", json::remembered(engine.conn(), &o, expiry.at, &said));
                 return Ok(());
             }
             match o.duplicate_of {
@@ -2058,10 +2062,15 @@ async fn run() -> Result<()> {
                 println!("{}", said.trim());
             }
             if !globs.is_empty() {
-                println!("for files{}", paths::shown(engine.conn(), id));
+                println!("{}", paths::shown(engine.conn(), id).trim_start());
             }
+            let only = paths::labels(engine.conn(), &o.similar.iter().map(|x| x.0).collect::<Vec<_>>());
             for (id, t, s) in o.similar {
-                println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
+                println!(
+                    "similar #{id}{} ({s:.2}): {}",
+                    paths::after(&only, id),
+                    secrets::redact(&mcp::brief_text(&t)).0
+                );
             }
         }
         Cmd::Recall { mut query, k, scores, explain, all_projects, json, .. } => {
@@ -2250,7 +2259,7 @@ async fn run() -> Result<()> {
                 if playbook::is_memory(m) {
                     println!("{}", playbook::pointer(m));
                 } else {
-                    println!("{}{}", mcp::line_noted(m, &notes), paths::shown(engine.conn(), m.id));
+                    println!("{}", mcp::line_noted(m, &notes));
                 }
             }
             let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
@@ -2546,8 +2555,9 @@ async fn run() -> Result<()> {
             if !expired.is_empty() {
                 let noun = if expired.len() == 1 { "memory has" } else { "memories have" };
                 println!("{} {noun} expired (never recalled any more):", expired.len());
+                let only = paths::of_all(engine.conn(), expired.iter().map(|x| &x.1));
                 for (ns, m) in &expired {
-                    println!("  expired     [{ns}] {}", mcp::line(m));
+                    println!("  expired     [{ns}] {}", mcp::line_only(m, &only));
                 }
                 if apply {
                     let n = engine.purge_expired((!all).then_some(&nss[..]))?;
@@ -2563,11 +2573,13 @@ async fn run() -> Result<()> {
                 }
             }
             let n: usize = groups.iter().map(|g| g.drop.len()).sum();
+            let mems = groups.iter().flat_map(|g| g.drop.iter().map(|d| &d.1).chain([&g.keep.1]));
+            let only = paths::of_all(engine.conn(), mems);
             for g in &groups {
                 let (ns, keep) = &g.keep;
-                println!("keep [{ns}] {}", mcp::line(keep));
+                println!("keep [{ns}] {}", mcp::line_only(keep, &only));
                 for (ns, m, kind) in &g.drop {
-                    println!("  {:<11} [{ns}] {}", kind.label(), mcp::line(m));
+                    println!("  {:<11} [{ns}] {}", kind.label(), mcp::line_only(m, &only));
                 }
             }
             if apply && !groups.is_empty() {
@@ -2767,8 +2779,9 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                     r.usd,
                     r.model
                 );
+                let only = paths::of_all(engine.conn(), &r.memories);
                 for m in &r.memories {
-                    println!("  #{} {}", m.id, secrets::redact(&m.text).0);
+                    println!("  #{}{} {}", m.id, paths::after(&only, m.id), secrets::redact(&m.text).0);
                 }
             }
         }
@@ -2824,10 +2837,11 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
                 if !mems.is_empty() {
                     println!("\nsaved earlier under \"{name}\", shown here too:");
                 }
+                let only = paths::of_all(engine.conn(), &mems);
                 for m in &mems {
                     println!(
                         "  {}",
-                        if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line(m) }
+                        if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line_only(m, &only) }
                     );
                 }
             }
@@ -2835,8 +2849,10 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
             if !gone.is_empty() {
                 println!("\nunder \"{ns}\", but saved from another repository and shown only there:");
             }
+            let only = paths::labels(engine.conn(), &gone.iter().map(|x| x.0).collect::<Vec<_>>());
             for (id, text, whose) in gone {
-                println!("  #{id} [{whose}] {}", secrets::redact(&mcp::brief_text(&text)).0);
+                let of = paths::after(&only, id);
+                println!("  #{id}{of} [{whose}] {}", secrets::redact(&mcp::brief_text(&text)).0);
             }
         }
         Some(ProjectCmd::Use { name }) => {
@@ -2879,12 +2895,13 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
     }
     let file = team::file_in(root);
     let shown = file.strip_prefix(root).unwrap_or(&file).display().to_string();
-    let print_report = |r: &team::Report| {
+    let print_report = |engine: &Engine, r: &team::Report| {
+        let only = paths::of_all(engine.conn(), r.written.iter().chain(r.refused.iter().map(|x| &x.0)));
         for m in &r.written {
-            println!("  shared  {}", mcp::line(m));
+            println!("  shared  {}", mcp::line_only(m, &only));
         }
         for (m, why) in &r.refused {
-            println!("  refused {} (looks like it contains {why})", mcp::line(m));
+            println!("  refused {} (looks like it contains {why})", mcp::line_only(m, &only));
         }
         println!("{shown}: {}", r.summary());
     };
@@ -2892,11 +2909,14 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
         TeamCmd::Init { all, yes } => {
             if all && !yes {
                 let preview = team::preview_all(engine, ns)?;
+                let only = paths::of_all(engine.conn(), preview.iter().map(|x| &x.0));
                 println!("`hippo-mem team init --all` would share these memories of \"{ns}\" in {shown}:");
                 for (m, why) in &preview {
                     match why {
-                        None => println!("  {}", mcp::line(m)),
-                        Some(w) => println!("  skip {} (looks like it contains {w})", mcp::line(m)),
+                        None => println!("  {}", mcp::line_only(m, &only)),
+                        Some(w) => {
+                            println!("  skip {} (looks like it contains {w})", mcp::line_only(m, &only))
+                        }
                     }
                 }
                 if preview.is_empty() {
@@ -2909,7 +2929,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 return Ok(());
             }
             let r = team::init(engine, ns, root, all)?;
-            print_report(&r);
+            print_report(engine, &r);
             println!(
                 "\nThis repository now shares {} memories of \"{ns}\". Commit its two files so teammates get them:\n  \
                  git add {DIR}/{FILE} {DIR}/.gitattributes && git commit -m \"Share project memory\"",
@@ -2926,7 +2946,8 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 anyhow::bail!("this repository does not share memories yet: run `hippo-mem team init` first");
             }
             team::share(engine, ns, &ids)?;
-            print_report(&team::sync(engine, ns, root)?);
+            let r = team::sync(engine, ns, root)?;
+            print_report(engine, &r);
         }
         TeamCmd::Unshare { ids } => {
             let n = team::unshare(engine, ns, &ids)?;
@@ -2934,9 +2955,13 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 println!("none of those memories is shared");
                 return Ok(());
             }
-            print_report(&team::sync(engine, ns, root)?);
+            let r = team::sync(engine, ns, root)?;
+            print_report(engine, &r);
         }
-        TeamCmd::Sync => print_report(&team::sync(engine, ns, root)?),
+        TeamCmd::Sync => {
+            let r = team::sync(engine, ns, root)?;
+            print_report(engine, &r);
+        }
         TeamCmd::Status => {
             if !file.exists() {
                 println!("{ns}: not shared (no {shown}). Start with: hippo-mem team init");
@@ -2957,8 +2982,9 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             if let Some(why) = team::paused(engine, &engine.own_names(ns), root)? {
                 println!("{why}");
             }
+            let only = paths::of_all(engine.conn(), &mems);
             for m in &mems {
-                println!("  {}", mcp::line(m));
+                println!("  {}", mcp::line_only(m, &only));
             }
         }
     }

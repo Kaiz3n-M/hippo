@@ -5,7 +5,7 @@ use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock
 use crate::last::{self, Via};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, look, off_record, playbook, project, rules, secrets};
+use crate::{guard, inject, look, off_record, paths, playbook, project, rules, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -169,8 +169,13 @@ static POSES: std::sync::LazyLock<regex::Regex> =
 
 /// A memory on one line, without the secrets an older hippo stored.
 pub fn line(m: &Memory) -> String {
+    line_only(m, &HashMap::new())
+}
+
+/// `line`, with the files the memory is for after its number (`paths::labels`).
+pub fn line_only(m: &Memory, only: &HashMap<i64, String>) -> String {
     let c = secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
-    let mut s = format!("#{} ", m.id);
+    let mut s = format!("#{}{} ", m.id, paths::after(only, m.id));
     let one_line = |t: &str| t.replace(['\n', '\r'], " ");
     if let Some(k) = &c.key {
         s.push_str(&format!("[{}] ", one_line(k)));
@@ -188,17 +193,38 @@ pub fn line(m: &Memory) -> String {
     s
 }
 
+/// What is said of memories beside their own words: notes behind the line, by
+/// memory, and which files a memory is for, in front.
+#[derive(Default, Debug)]
+pub struct Notes {
+    behind: HashMap<i64, String>,
+    pub only: HashMap<i64, String>,
+}
+
+impl std::ops::Deref for Notes {
+    type Target = HashMap<i64, String>;
+    fn deref(&self) -> &Self::Target {
+        &self.behind
+    }
+}
+
+impl std::ops::DerefMut for Notes {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.behind
+    }
+}
+
 /// `line`, with a note such as "(may be outdated: src/old.rs no longer exists)".
-pub fn line_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
+pub fn line_noted(m: &Memory, notes: &Notes) -> String {
     match notes.get(&m.id) {
-        Some(n) => format!("{} ({n})", line(m)),
-        None => line(m),
+        Some(n) => format!("{} ({n})", line_only(m, &notes.only)),
+        None => line_only(m, &notes.only),
     }
 }
 
 /// Notes for memories about to be shown: when they expire, and whether
 /// they may be outdated (see `stale::notes`).
-pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
+pub fn notes(e: &Engine, mems: &[&Memory]) -> Notes {
     let ids: Vec<i64> = mems.iter().map(|m| m.id).collect();
     let mut out = stale::notes(e.conn(), &ids, e.code.as_ref());
     for (id, x) in e.expiries(&ids).unwrap_or_default() {
@@ -212,12 +238,12 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
         let n = format!("maybe about another \"{name}\"");
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
-    out
+    Notes { behind: out, only: paths::labels(e.conn(), &ids) }
 }
 
 /// `notes` for the memories of one reply, plus "superseded by #12" on a
 /// memory another one shown beside it says has changed (`change::older_f`).
-pub fn reply_notes(e: &Engine, mems: &[&Memory]) -> HashMap<i64, String> {
+pub fn reply_notes(e: &Engine, mems: &[&Memory]) -> Notes {
     let mut out = notes(e, mems);
     let facts: Vec<crate::change::Facts> = mems.iter().map(|m| e.facts(m)).collect();
     for (m, f) in mems.iter().zip(&facts) {
@@ -242,7 +268,7 @@ pub fn expiry_note(x: &Expiry) -> String {
 /// A memory as the agent sees it on explicit recall or list, with its
 /// notes: secrets stored before redaction existed are masked, and one that
 /// reads as an instruction is marked as data (hooks leave those out).
-pub fn shown_noted(m: &Memory, notes: &HashMap<i64, String>) -> String {
+pub fn shown_noted(m: &Memory, notes: &Notes) -> String {
     let l = line_noted(m, notes);
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
     match inject::flag(&m.text) {
@@ -294,7 +320,7 @@ pub fn answer(
 /// What a reply shows of `hits` (best first by score, in their own order):
 /// at most `n`, within `budget` (see `pack`), and past the `LONG_FREE` best,
 /// no memory longer than `LONG_TOKENS`.
-pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &HashMap<i64, String>) -> Vec<Hit> {
+pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &Notes) -> Vec<Hit> {
     let mut by_score: Vec<usize> = (0..hits.len()).collect();
     by_score.sort_by(|&a, &b| hits[b].score.total_cmp(&hits[a].score));
     let mut keep = vec![false; hits.len()];
@@ -367,7 +393,7 @@ fn cut(mut hits: Vec<Hit>) -> Vec<Hit> {
 /// shows them all: best scores first, skipping one that would overflow
 /// instead of ending there; always the best one. They keep their order
 /// (`recall` puts a timeline oldest first).
-pub fn pack(hits: Vec<Hit>, budget: usize, notes: &HashMap<i64, String>) -> Vec<Hit> {
+pub fn pack(hits: Vec<Hit>, budget: usize, notes: &Notes) -> Vec<Hit> {
     let mut by_score: Vec<usize> = (0..hits.len()).collect();
     by_score.sort_by(|&a, &b| hits[b].score.total_cmp(&hits[a].score));
     let mut keep = vec![false; hits.len()];
@@ -414,7 +440,7 @@ fn retired(e: &Engine, id: i64) -> String {
             let t = secrets::redact(&brief_text(&t)).0;
             let cut: String = t.chars().take(120).collect();
             let more = if cut.len() < t.len() { "…" } else { "" };
-            format!("#{id} \"{cut}{more}\"")
+            format!("#{id}{} \"{cut}{more}\"", paths::shown(e.conn(), id))
         }
         None => format!("#{id}"),
     }
@@ -574,7 +600,7 @@ fn personal_note(e: &Engine, nss: &[&str], hits: &[Hit], close: &[Hit]) -> Optio
 /// The close memories that fit `budget`, best first, skipping one that does
 /// not; with `first`, the best one in any case, cut if it is longer than a
 /// whole reply may be (`CLOSE_CAP`).
-fn close_fit(close: Vec<Hit>, notes: &HashMap<i64, String>, budget: usize, first: bool) -> Vec<Hit> {
+fn close_fit(close: Vec<Hit>, notes: &Notes, budget: usize, first: bool) -> Vec<Hit> {
     let (mut out, mut used) = (vec![], 0);
     for mut h in close {
         let mut cost = approx_tokens(&close_line(&h, notes)) + 1;
@@ -596,20 +622,20 @@ fn close_fit(close: Vec<Hit>, notes: &HashMap<i64, String>, budget: usize, first
     out
 }
 
-fn close_lines(close: &[Hit], notes: &HashMap<i64, String>) -> String {
+fn close_lines(close: &[Hit], notes: &Notes) -> String {
     close.iter().map(|h| close_line(h, notes)).collect::<Vec<_>>().join("\n")
 }
 
 /// A close memory: with its key, which says whose fact it is when the text
 /// names nobody, but not its tags.
-fn close_line(h: &Hit, notes: &HashMap<i64, String>) -> String {
+fn close_line(h: &Hit, notes: &Notes) -> String {
     // Redacted with the tags: they can be what gives a secret away.
     let c = secrets::redact_memory(&h.memory.text, h.memory.key.as_deref(), &h.memory.tags);
     shown_noted(&Memory { text: c.text, key: c.key, tags: vec![], ..h.memory.clone() }, notes)
 }
 
 /// Render hits within an approximate token budget. Always shows the first.
-pub fn render_hits(hits: &[Hit], budget: usize, notes: &HashMap<i64, String>) -> String {
+pub fn render_hits(hits: &[Hit], budget: usize, notes: &Notes) -> String {
     if hits.is_empty() {
         return "no memory".into();
     }
@@ -1324,10 +1350,11 @@ impl Hippo {
         let mut o = o;
         if let Some((m, why)) = &beside {
             s.push_str(&format!(
-                "\n(kept #{0} beside it, without the key: {why}. #{0}: \"{1}\" If #{0} does not hold any more, call \
+                "\n(kept #{0} beside it, without the key: {why}. #{0}{2}: \"{1}\" If #{0} does not hold any more, call \
                  remember again the same way with replaces={0})",
                 m.id,
-                brief_text(&secrets::redact(&m.text).0)
+                brief_text(&secrets::redact(&m.text).0),
+                paths::shown(e.conn(), m.id)
             ));
             o.similar.clear();
         }
@@ -1348,12 +1375,14 @@ impl Hippo {
         }
         let ids: Vec<i64> = o.similar.iter().map(|(id, _, _)| *id).collect();
         let stale = stale::notes(e.conn(), &ids, e.code.as_ref());
+        let only = paths::labels(e.conn(), &ids);
         for (id, text, _) in &o.similar {
             let text = secrets::redact(text).0;
             let text = start_of(text);
+            let of = paths::after(&only, *id);
             match stale.get(id) {
-                Some(n) => s.push_str(&format!("\nsimilar #{id} ({n}): {}", brief_text(&text))),
-                None => s.push_str(&format!("\nsimilar #{id}: {}", brief_text(&text))),
+                Some(n) => s.push_str(&format!("\nsimilar #{id}{of} ({n}): {}", brief_text(&text))),
+                None => s.push_str(&format!("\nsimilar #{id}{of}: {}", brief_text(&text))),
             }
         }
         if let Some(id) = ids.iter().find(|id| stale.contains_key(id)) {
@@ -1803,17 +1832,17 @@ mod tests {
     #[test]
     fn pack_skips_what_overflows_and_keeps_filling() {
         let hits = vec![hit(1, "first"), hit(2, &"long ".repeat(40)), hit(3, "short one")];
-        let packed = pack(hits, 20, &HashMap::new());
+        let packed = pack(hits, 20, &Notes::default());
         let ids: Vec<i64> = packed.iter().map(|h| h.memory.id).collect();
         assert_eq!(ids, [1, 3]);
         // Everything packed is shown: the renderer cuts nothing.
-        assert_eq!(render_hits(&packed, 20, &HashMap::new()).lines().count(), 2);
+        assert_eq!(render_hits(&packed, 20, &Notes::default()).lines().count(), 2);
         // Best scores are kept, in the order given (a timeline, oldest first).
         let dated = vec![hit(3, &"old ".repeat(30)), hit(1, "best"), hit(2, "next")];
-        let ids: Vec<i64> = pack(dated, 12, &HashMap::new()).iter().map(|h| h.memory.id).collect();
+        let ids: Vec<i64> = pack(dated, 12, &Notes::default()).iter().map(|h| h.memory.id).collect();
         assert_eq!(ids, [1, 2]);
         // The first memory is always shown, however long.
-        assert_eq!(pack(vec![hit(2, &"long ".repeat(40))], 5, &HashMap::new()).len(), 1);
+        assert_eq!(pack(vec![hit(2, &"long ".repeat(40))], 5, &Notes::default()).len(), 1);
     }
 
     #[tokio::test]
@@ -1851,10 +1880,10 @@ mod tests {
             (1..=8).map(|i| hit(i, if i == 2 || i == 5 { &long } else { "short" })).collect();
         let ids = |v: Vec<Hit>| v.iter().map(|h| h.memory.id).collect::<Vec<_>>();
         // The second best is long but among the best `LONG_FREE`; the fifth is skipped.
-        assert_eq!(ids(pick(hits.clone(), 5, 4000, &HashMap::new())), [1, 2, 3, 4, 6]);
+        assert_eq!(ids(pick(hits.clone(), 5, 4000, &Notes::default())), [1, 2, 3, 4, 6]);
         // At most n, and within the budget.
-        assert_eq!(ids(pick(hits.clone(), 3, 4000, &HashMap::new())), [1, 2, 3]);
-        assert_eq!(ids(pick(hits, 10, 30, &HashMap::new())), [1, 3, 4, 6]);
+        assert_eq!(ids(pick(hits.clone(), 3, 4000, &Notes::default())), [1, 2, 3]);
+        assert_eq!(ids(pick(hits, 10, 30, &Notes::default())), [1, 3, 4, 6]);
     }
 
     #[test]
@@ -1910,7 +1939,7 @@ mod tests {
         hits[0].memory.tags = vec!["football".into()];
         hits[1].memory.key = Some("staging.db.port".into());
         let shown = |hits: &[Hit], budget, first| {
-            let none = HashMap::new();
+            let none = Notes::default();
             close_lines(&close_fit(hits.to_vec(), &none, budget, first), &none)
         };
         assert_eq!(
@@ -1956,7 +1985,7 @@ mod tests {
             "c d ".repeat(900)
         );
         let hits = vec![hit(1, &long)];
-        let r = close_lines(&close_fit(hits, &HashMap::new(), CLOSE_BUDGET, true), &HashMap::new());
+        let r = close_lines(&close_fit(hits, &Notes::default(), CLOSE_BUDGET, true), &Notes::default());
         assert!(size(&r) <= CLOSE_CAP && size(&r) > CLOSE_CAP - 20, "{}", size(&r));
         assert!(r.starts_with("#1 Backups go") && r.contains("[…]") && !r.contains("hunter2"), "{r}");
     }

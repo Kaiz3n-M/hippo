@@ -172,6 +172,8 @@ pub fn ask(
     }
     writeln!(out, "Memories that may be about {it}, in {ns} and about you. Nothing is deleted yet.")?;
     let mut head = "";
+    let only = crate::paths::of_all(e.conn(), found.iter().map(|f| &f.mem));
+    let of = |f: &Found| crate::paths::after(&only, f.mem.id);
     for f in &found {
         let (h, why) = match &f.why {
             Why::Names => ("These name it", String::new()),
@@ -184,7 +186,14 @@ pub fn ask(
             writeln!(out, "\n{h}:")?;
             head = h;
         }
-        writeln!(out, "  #{} {} ({}){why}", f.mem.id, shown(&f.mem), crate::mcp::date(f.mem.created_at))?;
+        writeln!(
+            out,
+            "  #{}{} {} ({}){why}",
+            f.mem.id,
+            of(f),
+            shown(&f.mem),
+            crate::mcp::date(f.mem.created_at)
+        )?;
         for o in &f.old {
             writeln!(out, "      before: {}", shown(o))?;
         }
@@ -222,7 +231,7 @@ pub fn ask(
     };
     writeln!(out, "\nTo be deleted for good, with their older versions:")?;
     for f in found.iter().filter(|f| ids.contains(&f.mem.id)) {
-        writeln!(out, "  #{} {}", f.mem.id, shown(&f.mem))?;
+        writeln!(out, "  #{}{} {}", f.mem.id, of(f), shown(&f.mem))?;
     }
     write!(out, "Delete {}? This cannot be undone. Type yes: ", many(ids.len()))?;
     out.flush()?;

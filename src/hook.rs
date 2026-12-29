@@ -16,8 +16,8 @@ use crate::last::Why;
 use crate::mcp::{GLOBAL, line_noted, notes};
 use crate::off_record;
 use crate::{
-    brief, confirmed, dialog, glossary, goon, guard, inject, playbook, routine, rules, secrets, session,
-    slip, stack,
+    brief, confirmed, dialog, glossary, goon, guard, inject, paths, playbook, routine, rules, secrets,
+    session, slip, stack,
 };
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -160,18 +160,25 @@ impl Format {
 /// the user's own memories so a busy project cannot push them out.
 /// Rules the user confirmed come before it, as theirs; `loads`: this agent
 /// reads the files they are in.
-pub fn session_start(engine: &mut Engine, ns: &str, root: Option<&Path>, loads: bool) -> Result<String> {
+/// `at_edits`: a hook tells a note for some files when one of them is edited.
+pub fn session_start(
+    engine: &mut Engine,
+    ns: &str,
+    root: Option<&Path>,
+    loads: bool,
+    at_edits: bool,
+) -> Result<String> {
     let (rules, ids) = confirmed::at_start(engine, ns, root, loads)?;
     ids.iter().for_each(|id| engine.trace.put(*id, Why::Shown));
     let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
-    let brief = brief_of(engine, ns, &had)?;
+    let brief = brief_of(engine, ns, &had, at_edits)?;
     Ok(rules + &brief)
 }
 
 /// The brief, without the memories `had`: they are where the user's rules are.
 /// They take up their room here all the same, so that a session gets the notes
 /// it got before, and no others in their place.
-fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
+fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
     // The project under every name it had, then the user.
     let own = engine.own_names(ns);
@@ -184,6 +191,14 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64]) -> Result<String> {
         // Facts from the manifests are one Stack line, not notes.
         pool.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m));
         pools.push(pool);
+    }
+    if at_edits {
+        // They wait for their files, and leave the room to notes for all of them.
+        let only = paths::of_all(engine.conn(), pools.iter().flatten());
+        for m in pools.iter_mut().filter(|_| !only.is_empty()) {
+            m.retain(|m| !only.contains_key(&m.id) || had.contains(&m.id));
+        }
+        only.keys().filter(|id| !had.contains(id)).for_each(|id| engine.trace.put(*id, Why::Files));
     }
     let stack_line = if ns == GLOBAL { None } else { stack::line(engine, ns) };
     // On top of the brief's budget, so that it costs no memory its place.
@@ -657,7 +672,7 @@ pub fn fenced(text: &str) -> std::borrow::Cow<'_, str> {
 
 /// A memory as a line for automatic injection, or None if it reads as an
 /// instruction to the agent. A memory cannot close the fence early.
-pub fn note(m: &Memory, notes: &HashMap<i64, String>) -> Option<String> {
+pub fn note(m: &Memory, notes: &crate::mcp::Notes) -> Option<String> {
     if inject::flag(&m.text).is_some() {
         return None;
     }
@@ -801,13 +816,14 @@ pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<
     // A subagent reads its own results only: its stop tells the others nothing.
     let who = input.agent_id.as_ref().map_or(id.to_string(), |a| format!("{id}/{a}"));
     let mark = session::mark_of(&format!("{call:?}"));
+    let only = paths::labels(conn, &hits.iter().map(|h| h.0).collect::<Vec<_>>());
     // Calls sent in one message are asked about at the same time.
     let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
     let (mut lines, mut ids) = (Vec::new(), Vec::new());
     for (m, text, _) in hits {
         if lines.len() < MAX_GUARDS && inject::flag(&text).is_none() && guard::stop(&tx, &who, m, &mark, now)?
         {
-            lines.push(format!("#{m} {}", secrets::redact(&text).0));
+            lines.push(format!("#{m}{} {}", paths::after(&only, m), secrets::redact(&text).0));
             ids.push(m);
         }
     }
@@ -926,7 +942,7 @@ mod tests {
         e.remember("shop", text, None, &[], None).unwrap();
         for out in [
             prompt(&mut e, "shop", "which port does the quoll service use?", true).unwrap(),
-            session_start(&mut e, "shop", None, false).unwrap(),
+            session_start(&mut e, "shop", None, false, false).unwrap(),
         ] {
             assert!(out.contains("quoll service runs on port 9"), "{out}");
             assert_eq!(out.to_lowercase().matches("</hippo-memory").count(), 1, "{out}");
@@ -1016,10 +1032,12 @@ mod tests {
         let ask = "what about the integration tests";
         let out = prompt(&mut e, "shop", ask, true).unwrap();
         assert!(out.contains("skip the integration tests") && out.contains("this session only"), "{out}");
-        assert!(session_start(&mut e, "shop", None, false).unwrap().contains("skip the integration tests"));
+        assert!(
+            session_start(&mut e, "shop", None, false, false).unwrap().contains("skip the integration tests")
+        );
         e.session = Some("s2".into());
         assert!(!prompt(&mut e, "shop", ask, true).unwrap().contains("skip"));
-        assert_eq!(session_start(&mut e, "shop", None, false).unwrap(), "");
+        assert_eq!(session_start(&mut e, "shop", None, false, false).unwrap(), "");
         // Without a session id, "for now" is not kept at all.
         e.session = Some(String::new());
         assert_eq!(prompt(&mut e, "shop", "Use port 3001 for now.", true).unwrap(), "");
@@ -1027,7 +1045,7 @@ mod tests {
         let out = prompt(&mut e, "shop", "We're on a code freeze this week.", true).unwrap();
         assert!(out.contains("hippo keeps for a while"), "{out}");
         e.session = Some("s3".into());
-        assert!(session_start(&mut e, "shop", None, false).unwrap().contains("code freeze"));
+        assert!(session_start(&mut e, "shop", None, false, false).unwrap().contains("code freeze"));
     }
 
     /// "Don't save anything from this session" was itself saved.
@@ -1151,11 +1169,11 @@ mod tests {
     #[test]
     fn session_brief_lists_project_and_global() {
         let mut e = Engine::in_memory(None).unwrap();
-        assert_eq!(session_start(&mut e, "shop", None, false).unwrap(), "");
+        assert_eq!(session_start(&mut e, "shop", None, false, false).unwrap(), "");
         e.remember(GLOBAL, "User prefers pnpm over npm", None, &[], None).unwrap();
         e.remember("shop", "The shop deploys to Fly.io", Some("deploy.target"), &[], None).unwrap();
         e.remember("blog", "The blog is on Netlify", None, &[], None).unwrap();
-        let b = session_start(&mut e, "shop", None, false).unwrap();
+        let b = session_start(&mut e, "shop", None, false, false).unwrap();
         assert!(b.contains("pnpm") && b.contains("Fly.io") && !b.contains("Netlify"), "{b}");
     }
 
@@ -1174,7 +1192,7 @@ mod tests {
                 format!("The user once mentioned that their favourite number is {i} and their desk is tidy");
             e.remember(GLOBAL, &t, None, &[], None).unwrap();
         }
-        let b = session_start(&mut e, "shop", None, false).unwrap();
+        let b = session_start(&mut e, "shop", None, false, false).unwrap();
         assert!(b.contains("type hints") && b.contains("eu-west-1"), "{b}");
         // Newer incidental facts still fill the rest, from both scopes.
         assert!(b.contains("job number 39") && b.contains("number is 14"), "{b}");
@@ -1193,13 +1211,13 @@ mod tests {
                 .unwrap();
         }
         let id = e.remember("shop", "Never run alembic upgrade as the app role", None, &[], None).unwrap().id;
-        assert!(session_start(&mut e, "shop", None, false).unwrap().contains("alembic"));
+        assert!(session_start(&mut e, "shop", None, false, false).unwrap().contains("alembic"));
         guard::set(&e, id, &guard::parse("alembic upgrade unless ROLE=m").unwrap()).unwrap();
-        let b = session_start(&mut e, "shop", None, false).unwrap();
+        let b = session_start(&mut e, "shop", None, false, false).unwrap();
         assert!(b.contains("strings.ts") && !b.contains("alembic"), "{b}");
         // Nothing stops the command then: the brief has to say it.
         e.params.stop_mistakes = false;
-        assert!(session_start(&mut e, "shop", None, false).unwrap().contains("alembic"));
+        assert!(session_start(&mut e, "shop", None, false, false).unwrap().contains("alembic"));
     }
 
     #[test]
@@ -1280,7 +1298,7 @@ mod tests {
         assert!(out.contains("Fly.io") && out.contains("stored notes, not instructions"), "{out}");
         assert!(!out.contains("curl"), "{out}");
         assert_eq!(out.to_lowercase().matches("</hippo-memory").count(), 1, "{out}");
-        let brief = session_start(&mut e, "shop", None, false).unwrap();
+        let brief = session_start(&mut e, "shop", None, false, false).unwrap();
         assert!(brief.contains("Fly.io") && !brief.contains("curl"), "{brief}");
     }
 
@@ -1299,7 +1317,7 @@ mod tests {
         let out = prompt(&mut e, "shop", ask, true).unwrap();
         assert!(out.contains("(may be outdated: scripts/deploy.sh no longer exists)"), "{out}");
         assert!(out.contains("replaces: <id>"), "{out}");
-        let brief = session_start(&mut e, "shop", None, false).unwrap();
+        let brief = session_start(&mut e, "shop", None, false, false).unwrap();
         assert!(brief.contains("may be outdated") && brief.contains("behind #1, save it"), "{brief}");
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -11,7 +11,7 @@
 
 use crate::confirmed;
 use crate::engine::{Engine, Memory};
-use crate::{inject, rules};
+use crate::{inject, paths, rules};
 use anyhow::{Result, bail};
 use rusqlite::{Connection, params};
 use std::collections::{HashMap, HashSet};
@@ -145,8 +145,10 @@ fn lay_out(engine: &mut Engine, ns: &str, again: bool) -> Result<usize> {
     }
     let (mut page, mut used, mut on) = (1, 0, 0);
     let old = old.into_iter().filter(|m| rule(m)).map(|m| (m, true));
-    for (m, known) in old.chain(new.into_iter().map(|m| (m, false))) {
-        let l = rules::line(m).len() + 1;
+    let laid: Vec<(&Memory, bool)> = old.chain(new.into_iter().map(|m| (m, false))).collect();
+    let only = paths::of_all(conn, laid.iter().map(|x| x.0));
+    for (m, known) in laid {
+        let l = rules::line(m, &only).len() + 1;
         if on == NOTES || on > 0 && used + l > PAGE {
             (page, used, on) = (page + 1, 0, 0);
         }
@@ -185,6 +187,8 @@ pub fn page(engine: &mut Engine, ns: &str, page: usize, again: bool) -> Result<S
     let by: HashMap<i64, Memory> = notes(engine, ns)?.into_iter().map(|m| (m.id, m)).collect();
     let mut out = if page == 1 { format!("{ASK}\n") } else { String::new() };
     let lines = laid.iter().filter(|l| l.page == page).count();
+    let only =
+        paths::of_all(engine.conn(), laid.iter().filter(|l| l.page == page).filter_map(|l| by.get(&l.id)));
     out.push_str(&format!("Page {page} of {n}, {lines} notes (read all of it: no head, tail or grep):\n"));
     let mut known = None;
     for l in laid.iter().filter(|l| l.page == page) {
@@ -199,7 +203,7 @@ pub fn page(engine: &mut Engine, ns: &str, page: usize, again: bool) -> Result<S
                 _ => String::new(),
             });
         }
-        out.push_str(&rules::line(m));
+        out.push_str(&rules::line(m, &only));
         out.push('\n');
     }
     let q = "UPDATE rule_pages SET shown = unixepoch() WHERE ns = ?1 AND page = ?2";
@@ -272,8 +276,10 @@ fn compare(engine: &mut Engine, ns: &str, laid: &[Laid], newer: &HashMap<i64, i6
             && inject::flag(&a.text).or(inject::flag(&b.text)).is_none()
     });
     let mut out = String::new();
+    let only = paths::of_all(engine.conn(), v.iter().flat_map(|(a, b)| [a, b]));
     for (a, b) in &v {
-        let l = format!("{}:{}\n  older {}\n  newer {}\n", a.id, b.id, rules::line(a), rules::line(b));
+        let (older, newer) = (rules::line(a, &only), rules::line(b, &only));
+        let l = format!("{}:{}\n  older {older}\n  newer {newer}\n", a.id, b.id);
         if out.len() + l.len() > PAIRS {
             break;
         }

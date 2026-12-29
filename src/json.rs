@@ -68,11 +68,23 @@ pub fn history(e: &Engine, store: &Store, ids: &[i64]) -> Result<Value> {
 }
 
 /// `remember`: what was saved, and what it did.
-pub fn remembered(o: &RememberOutcome, expires_at: Option<i64>, said: &str) -> Value {
+pub fn remembered(
+    conn: &rusqlite::Connection,
+    o: &RememberOutcome,
+    expires_at: Option<i64>,
+    said: &str,
+) -> Value {
+    let only = crate::paths::labels(conn, &o.similar.iter().map(|x| x.0).collect::<Vec<_>>());
     let similar: Vec<Value> = o
         .similar
         .iter()
-        .map(|(id, t, s)| json!({"id": id, "score": s, "text": secrets::redact(&mcp::brief_text(t)).0}))
+        .map(|(id, t, s)| {
+            let mut v = json!({"id": id, "score": s, "text": secrets::redact(&mcp::brief_text(t)).0});
+            if only.contains_key(id) {
+                v["paths"] = json!(crate::paths::of(conn, *id).unwrap_or_default());
+            }
+            v
+        })
         .collect();
     json!({
         "saved": o.duplicate_of.is_none(),

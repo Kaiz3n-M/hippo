@@ -18,7 +18,7 @@ use crate::engine::{Engine, Memory};
 use crate::hook::{fenced, refs};
 use crate::last::Why;
 use crate::session::State;
-use crate::{inject, playbook, secrets, stack, text};
+use crate::{inject, paths, playbook, secrets, stack, text};
 use anyhow::Result;
 use regex::Regex;
 use rusqlite::OptionalExtension;
@@ -295,7 +295,12 @@ fn line(e: &Engine, scope: &[String], old: i64, new: i64) -> Result<Option<Strin
             .join(" ")
     };
     let (was, is) = (clean(&a), clean(&b));
-    let l = format!("#{old} \"{}\" is now #{new} \"{}\"", around(&was, &is), cut(&is, NEW));
+    let l = format!(
+        "#{old} \"{}\" is now #{new}{} \"{}\"",
+        around(&was, &is),
+        paths::shown(e.conn(), new),
+        cut(&is, NEW)
+    );
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
     Ok(Some(fenced(&l).into_owned()))
 }

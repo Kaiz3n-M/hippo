@@ -18,7 +18,7 @@ use crate::embed;
 use crate::engine::{Engine, Memory, source};
 use crate::hook;
 use crate::mcp::GLOBAL;
-use crate::{pairs, playbook, review, secrets, stack};
+use crate::{pairs, paths, playbook, review, secrets, stack};
 use anyhow::Result;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -261,9 +261,9 @@ pub fn sure(engine: &Engine, ns: &str, ids: &[i64]) -> Result<Vec<i64>> {
 }
 
 /// `#12 <text>`, as hooks may show it: on one line, secrets masked.
-pub fn line(m: &Memory) -> String {
+pub fn line(m: &Memory, only: &HashMap<i64, String>) -> String {
     let bare = Memory { key: None, tags: vec![], ..m.clone() };
-    let l = crate::mcp::line(&bare);
+    let l = crate::mcp::line_only(&bare, only);
     // Without the date: the numbers give the order.
     let l = l.rfind(" (").map_or(l.as_str(), |i| &l[..i]).split_whitespace().collect::<Vec<_>>().join(" ");
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
@@ -539,10 +539,16 @@ fn words(text: &str) -> HashSet<String> {
 }
 
 /// One part as a list.
-pub fn list(title: &str, mems: &[Memory], older: &HashMap<i64, i64>, fresh: &HashSet<i64>) -> String {
+pub fn list(
+    title: &str,
+    mems: &[Memory],
+    only: &HashMap<i64, String>,
+    older: &HashMap<i64, i64>,
+    fresh: &HashSet<i64>,
+) -> String {
     let mut s = format!("{title} ({}):\n", mems.len());
     for m in mems {
-        s.push_str(&format!("  {}", line(m)));
+        s.push_str(&format!("  {}", line(m, only)));
         let new = older.get(&m.id).map(|new| format!("; maybe outdated: #{new} is newer and differs"));
         let old = older.iter().filter(|(_, new)| **new == m.id).map(|(old, _)| old).max();
         let old = old.map(|old| format!("; differs from #{old}"));
@@ -585,11 +591,19 @@ pub fn listed(engine: &mut Engine, ns: &str, all: bool) -> Result<String> {
     let mut out = if done.is_empty() {
         String::new()
     } else {
-        list("Rules you confirmed", &done, &HashMap::new(), &HashSet::new())
+        list(
+            "Rules you confirmed",
+            &done,
+            &paths::of_all(engine.conn(), &done),
+            &HashMap::new(),
+            &HashSet::new(),
+        )
     };
     out.push_str(&review::status(engine, ns)?);
     let parts = parts(engine, ns, all)?;
-    parts.iter().for_each(|p| out.push_str(&list(p.title, &p.mems, &p.older, &p.fresh)));
+    parts.iter().for_each(|p| {
+        out.push_str(&list(p.title, &p.mems, &paths::of_all(engine.conn(), &p.mems), &p.older, &p.fresh))
+    });
     if out.is_empty() {
         return Ok("no rules stored for this project\n".into());
     }

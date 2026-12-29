@@ -22,7 +22,7 @@
 use crate::engine::{Engine, lock};
 use crate::mcp::GLOBAL;
 use crate::sentence::{Encode, Sentences};
-use crate::{cues, embed, glossary, hook, inject, playbook, secrets, session, stack, text};
+use crate::{cues, embed, glossary, hook, inject, paths, playbook, secrets, session, stack, text};
 use anyhow::Result;
 use regex::Regex;
 use rusqlite::{Connection, params};
@@ -80,9 +80,11 @@ pub enum Why {
     /// It matched a prompt that is not English, but shares too few words with
     /// it that say something of the subject (`Engine::telling`).
     Vague,
+    /// It is for some files, and a hook offers it when one is edited.
+    Files,
 }
 
-const CODES: [(Why, &str); 11] = [
+const CODES: [(Why, &str); 12] = [
     (Why::Shown, "shown"),
     (Why::Wrote, "wrote"),
     (Why::Already, "already"),
@@ -94,6 +96,7 @@ const CODES: [(Why, &str); 11] = [
     (Why::Model, "model"),
     (Why::Fact, "fact"),
     (Why::Vague, "vague"),
+    (Why::Files, "files"),
 ];
 
 impl Why {
@@ -513,6 +516,8 @@ struct Mem {
     session: Option<String>,
     created: i64,
     cues: Option<String>,
+    /// Which files it is for, or empty (`paths::after`).
+    only: String,
 }
 
 fn memories(conn: &Connection) -> Result<Vec<Mem>> {
@@ -532,9 +537,13 @@ fn memories(conn: &Connection) -> Result<Vec<Mem>> {
             session: r.get(7)?,
             created: r.get(8)?,
             cues: r.get(9)?,
+            only: String::new(),
         })
     })?;
-    Ok(v.collect::<rusqlite::Result<_>>()?)
+    let mut v: Vec<Mem> = v.collect::<rusqlite::Result<_>>()?;
+    let only = paths::labels(conn, &v.iter().map(|m| m.id).collect::<Vec<_>>());
+    v.iter_mut().filter(|m| only.contains_key(&m.id)).for_each(|m| m.only = paths::after(&only, m.id));
+    Ok(v)
 }
 
 /// The notes of project names `names`, oldest first, with the prompts for
@@ -672,7 +681,7 @@ fn cut(t: &str, n: usize) -> String {
 fn show(m: &Mem, n: usize) -> String {
     let tags: Vec<String> = m.tags.split(',').filter(|t| !t.is_empty()).map(str::to_string).collect();
     let c = secrets::redact_memory(&m.text, m.key.as_deref(), &tags);
-    format!("#{} {}", m.id, cut(&crate::mcp::brief_text(&c.text), n))
+    format!("#{}{} {}", m.id, m.only, cut(&crate::mcp::brief_text(&c.text), n))
 }
 
 fn short(session: &str) -> String {
@@ -732,6 +741,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
             Why::Vague => {
                 "it shared too few telling words with the prompt, which decide when a prompt is not in English"
             }
+            Why::Files => "it is for some files only: the agent is told it when it edits one of them",
             Why::Fact => {
                 "it is a fact from the project's manifests, shown only when the prompt asks about it by name"
             }

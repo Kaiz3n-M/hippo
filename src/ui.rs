@@ -141,6 +141,33 @@ fn mem_json(m: &Memory, ns: &str) -> Value {
     json!({"id": m.id, "namespace": ns, "text": c.text, "key": c.key, "tags": c.tags, "date": date(m.created_at)})
 }
 
+/// `v` with "only" on each memory that is for some files (`paths::labels`).
+fn with_files(e: &Engine, mut v: Value) -> Value {
+    fn each(v: &mut Value, f: &mut impl FnMut(i64, &mut Value)) {
+        match v {
+            Value::Array(a) => a.iter_mut().for_each(|x| each(x, f)),
+            Value::Object(o) => {
+                o.values_mut().filter(|x| x.is_array() || x.is_object()).for_each(|x| each(x, f));
+                if let Some(id) = o.get("id").and_then(Value::as_i64).filter(|_| o.contains_key("text")) {
+                    f(id, v);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut ids = Vec::new();
+    each(&mut v, &mut |id, _| ids.push(id));
+    let only = crate::paths::labels(e.conn(), &ids);
+    if !only.is_empty() {
+        each(&mut v, &mut |id, m| {
+            if let Some(l) = only.get(&id) {
+                m["only"] = json!(l.trim_start_matches('(').strip_suffix(')'));
+            }
+        });
+    }
+    v
+}
+
 async fn state(State(app): State<App>) -> Response {
     let e = engine::lock(&app.engine);
     let teams = team::repos(&e).unwrap_or_default();
@@ -339,7 +366,7 @@ fn silence(e: &Engine, q: &str, cands: &[Candidate]) -> Value {
 async fn graph(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
     let mut e = engine::lock(&app.engine);
     match graph_json(&mut e, &q.ns) {
-        Ok(v) => Json(v).into_response(),
+        Ok(v) => Json(with_files(&e, json!(v))).into_response(),
         Err(err) => fail(err),
     }
 }
@@ -433,7 +460,7 @@ async fn subject(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
         v
     });
     let found: Vec<Value> = found.collect();
-    Json(json!({"found": found, "beyond": about::BEYOND})).into_response()
+    Json(with_files(&e, json!({"found": found, "beyond": about::BEYOND}))).into_response()
 }
 
 #[derive(Deserialize)]
@@ -532,7 +559,7 @@ async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
             json!({"keep": mem_json(&g.keep.1, &g.keep.0), "drop": drop})
         })
         .collect();
-    Json(out).into_response()
+    Json(with_files(&e, json!(out))).into_response()
 }
 
 #[derive(Deserialize)]
@@ -598,7 +625,7 @@ async fn outdated(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
         v["fix"] = json!(f.fix.map(|t| secrets::redact(&t).0));
         out.push(v);
     }
-    Json(out).into_response()
+    Json(with_files(&e, json!(out))).into_response()
 }
 
 #[derive(Deserialize)]

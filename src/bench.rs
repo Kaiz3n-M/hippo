@@ -1113,7 +1113,7 @@ pub fn scale(engine: &mut Engine, scope: &[&str], file: &std::path::Path) -> Res
 /// How many of `hits` the rendered `reply` shows: it stops at the first
 /// memory that would overflow the budget.
 fn shown_count(hits: &[crate::engine::Hit], budget: usize, reply: &str) -> usize {
-    (1..=hits.len()).find(|&n| render_hits(&hits[..n], budget, &HashMap::new()) == reply).unwrap_or(0)
+    (1..=hits.len()).find(|&n| render_hits(&hits[..n], budget, &Default::default()) == reply).unwrap_or(0)
 }
 
 /// What `recall` hands the agent for each query, written as JSON lines for
@@ -1167,7 +1167,7 @@ fn dump(
             } else {
                 crate::mcp::answer(engine, &scope(&q.namespace), &q.q, k, budget)?
             };
-            let reply = render_hits(&hits, budget, &HashMap::new());
+            let reply = render_hits(&hits, budget, &Default::default());
             let shown = shown_count(&hits, budget, &reply);
             let hit_ids: Vec<&str> =
                 hits.iter().take(shown).filter_map(|h| by_engine_id.get(&h.memory.id).copied()).collect();
