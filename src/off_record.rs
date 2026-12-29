@@ -9,7 +9,9 @@
 //! mention of the tag, so there it counts only where it begins a line
 //! (`strip_closed`).
 
+use crate::{dialog, session};
 use regex::Regex;
+use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
@@ -24,6 +26,48 @@ static TAG: LazyLock<Regex> =
 /// Whether `text` has a part that is not to be kept.
 pub fn marked(text: &str) -> bool {
     TAG.captures_iter(text).any(|c| c[1].is_empty())
+}
+
+/// Whether, after line `v` of a Claude Code transcript, what the assistant says
+/// and runs is to be held back: it may repeat what was marked private. `was`
+/// is how it stood before the line.
+///
+/// A message of the user decides it anew. One typed while the assistant works
+/// is no message in the file but an attachment, `queued_command`, and may
+/// stand in a line of the queue too; what follows answers it as well as the
+/// message before, so it can only begin the holding back. Its words are looked
+/// for in the whole line: where they stand has changed between versions.
+pub fn hushed(v: &Value, was: bool) -> bool {
+    if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
+        return was;
+    }
+    let content = &v["message"]["content"];
+    match v["type"].as_str() {
+        Some("assistant") => was,
+        Some("user") => {
+            if content.as_array().is_some_and(|a| a.iter().any(|i| i["type"] == "tool_result")) {
+                // An answer in a question dialog that is not to be saved.
+                let event = json!({"tool_name": dialog::TOOL, "tool_response": v["toolUseResult"]});
+                return was || dialog::unwanted(&dialog::answered(&event)) || dialog::marked(&event);
+            }
+            let marked = marked(&typed(content));
+            marked || was && session::typed_text(content).is_none()
+        }
+        Some("attachment") if v["attachment"]["type"].as_str().is_some_and(|t| !t.contains("queue")) => was,
+        _ => was || marked(&v.to_string()),
+    }
+}
+
+/// The text of a user's message without what Claude Code put into it.
+pub fn typed(content: &Value) -> String {
+    static ADDED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?s)<system-reminder>.*?</system-reminder>").expect("a pattern"));
+    let parts: Vec<&str> = match content {
+        Value::String(s) => vec![s],
+        Value::Array(a) => a.iter().filter_map(|i| i["text"].as_str()).collect(),
+        _ => return String::new(),
+    };
+    parts.iter().map(|p| ADDED.replace_all(p, "").into_owned()).collect::<Vec<_>>().join(" ")
 }
 
 /// `text` without its private parts, each a space in its place. One that is

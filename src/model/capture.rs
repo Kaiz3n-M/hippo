@@ -24,10 +24,10 @@ use super::provider::Limited;
 use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
-use crate::{dialog, inject, off_record, past, pause, secrets, session};
+use crate::{inject, off_record, past, pause, secrets, session};
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -196,6 +196,24 @@ pub fn readable(path: &Path) -> bool {
     ["\"sessionId\"", "\"leafUuid\""].iter().any(|k| start.contains(k))
 }
 
+/// Whether at byte `from` of a transcript the assistant is still answering what
+/// is not to be sent: the message may stand far before.
+fn hushed_at(path: &Path, from: u64) -> bool {
+    use std::io::BufRead;
+    let Ok(f) = std::fs::File::open(path) else { return false };
+    let mut hushed = false;
+    for raw in std::io::BufReader::new(f.take(from)).split(b'\n').map_while(Result::ok) {
+        let line = String::from_utf8_lossy(&raw);
+        // Most of a transcript is the assistant's, and says nothing of this.
+        if (hushed || off_record::marked(&line) || line.contains("\"toolUseResult\""))
+            && let Ok(v) = serde_json::from_str::<Value>(&line)
+        {
+            hushed = off_record::hushed(&v, hushed);
+        }
+    }
+    hushed
+}
+
 /// The entries of a Claude Code transcript from byte `from` on, and where the
 /// last whole line ends.
 fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {
@@ -207,9 +225,9 @@ fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {
     f.take(len - from).read_to_end(&mut buf).ok()?;
     let whole = buf.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
     let (mut out, mut at_byte) = (Vec::new(), from);
-    // After an answer in a question dialog that is not to be saved: the dialog
-    // is not sent, and so nothing of what the assistant makes of it is either.
-    let mut hushed = false;
+    // What the assistant makes of a part marked private is not sent, nor what
+    // it makes of an answer in a question dialog that is not to be saved.
+    let mut hushed = hushed_at(path, from);
     for raw in buf[..whole].split_inclusive(|&b| b == b'\n') {
         at_byte += raw.len() as u64;
         let line = String::from_utf8_lossy(raw);
@@ -220,21 +238,15 @@ fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {
         if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
             continue;
         }
+        hushed = off_record::hushed(&v, hushed);
         let at = v["timestamp"].as_str().and_then(pause::seconds).map_or(0, |t| t as i64);
         let content = &v["message"]["content"];
         let mut put = |who, text: String| out.push(Entry { who, text, at, end: at_byte });
         if v["type"] == "user" {
             let result = content.as_array().is_some_and(|a| a.iter().any(|i| i["type"] == "tool_result"));
-            if !result {
-                // Nor what the assistant makes of a part marked private.
-                let marked = off_record::marked(&content.to_string());
-                if let Some(t) = session::typed_text(content) {
-                    put(Who::User, t);
-                }
-                hushed = marked;
+            if !result && let Some(t) = session::typed_text(content) {
+                put(Who::User, t);
             }
-            let event = json!({"tool_name": dialog::TOOL, "tool_response": v["toolUseResult"]});
-            hushed |= result && (dialog::unwanted(&dialog::answered(&event)) || dialog::marked(&event));
         } else if v["type"] == "assistant" && !hushed {
             for it in content.as_array().into_iter().flatten() {
                 match it["type"].as_str() {

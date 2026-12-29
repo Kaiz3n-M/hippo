@@ -9,7 +9,7 @@
 //! anything is written; what was said while saving was paused is not read; a
 //! project the user told it to ignore is neither read nor kept.
 
-use crate::{day, dialog, inject, off_record, pause, private, project, secrets, session, text};
+use crate::{day, inject, off_record, pause, private, project, secrets, session, text};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde_json::{Value, json};
@@ -257,19 +257,6 @@ fn clean(s: &str, max: usize) -> String {
     cap(secrets::redact(&s).0, max)
 }
 
-/// What the user typed, without what the agent's program adds to it.
-fn typed(content: &Value) -> String {
-    static ADDED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"(?s)<system-reminder>.*?</system-reminder>").expect("a pattern")
-    });
-    let parts: Vec<String> = match content {
-        Value::String(s) => vec![s.clone()],
-        Value::Array(a) => a.iter().filter_map(|i| i["text"].as_str().map(str::to_string)).collect(),
-        _ => return String::new(),
-    };
-    parts.iter().map(|p| ADDED.replace_all(p, "").into_owned()).collect::<Vec<_>>().join(" ")
-}
-
 /// A tool call as one line: a command or a file, and nothing else.
 fn ran(item: &Value, cwd: &str) -> Option<String> {
     let name = item["name"].as_str()?;
@@ -412,7 +399,7 @@ fn read(index: &Connection, path: &Path, cwd: &str, sid: &str, deaf: &[(f64, f64
     while let Some(taken) = line(&mut r, &mut buf)? {
         offset += taken as i64;
         let s = String::from_utf8_lossy(&buf);
-        if !s.contains("\"user\"") && !s.contains("\"assistant\"") {
+        if !s.contains("\"user\"") && !s.contains("\"assistant\"") && !off_record::marked(&s) {
             continue;
         }
         let Ok(v) = serde_json::from_str::<Value>(&s) else { continue };
@@ -428,23 +415,20 @@ fn read(index: &Connection, path: &Path, cwd: &str, sid: &str, deaf: &[(f64, f64
             continue;
         }
         let at = at.map_or(0, |t| t as i64);
+        hushed = off_record::hushed(&v, hushed);
         let content = &v["message"]["content"];
         if v["type"] == "user" {
             let result = content.as_array().is_some_and(|a| a.iter().any(|i| i["type"] == "tool_result"));
             if result {
-                let event = json!({"tool_name": dialog::TOOL, "tool_response": v["toolUseResult"]});
-                hushed |= dialog::unwanted(&dialog::answered(&event)) || dialog::marked(&event);
                 continue;
             }
-            let said = typed(content);
-            // Nor what the assistant makes of a part marked private.
+            let said = off_record::typed(content);
             let marked = off_record::marked(&said);
             let t = session::typed_text(&Value::String(said));
-            if t.is_some() || marked {
-                hushed = marked;
-                if let Some(mut e) = cur.take() {
-                    put(&tx, file, &mut n, &mut e)?;
-                }
+            if (t.is_some() || marked)
+                && let Some(mut e) = cur.take()
+            {
+                put(&tx, file, &mut n, &mut e)?;
             }
             if let Some(t) = t {
                 let user = clean(&t, USER_CHARS);

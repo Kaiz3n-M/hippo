@@ -1,5 +1,6 @@
 use super::super::tests::Fake;
 use super::*;
+use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -709,6 +710,32 @@ fn what_is_marked_private_is_not_sent_nor_what_is_answered_to_it() {
     let p = fake.prompts.lock().unwrap()[0].clone();
     assert!(!p.contains("zorblax") && !p.contains("quux"), "{p}");
     assert!(p.contains("SQLite") && p.contains("Osei looks after it"), "{p}");
+}
+
+/// Also where the message was typed while the assistant worked, and where it
+/// stands so far before the piece that it is not read with it.
+#[test]
+fn a_reply_to_what_is_private_is_held_back_wherever_the_message_stands() {
+    let h = Home::new("private-queued");
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    let queued = json!({"type": "attachment", "timestamp": "2026-12-20T10:00:00Z", "attachment":
+        {"type": "queued_command", "prompt": "<private>zorblax is leaving</private> also the docs"}});
+    let work = json!({"type": "progress", "data": "x".repeat(BEFORE as usize + 9)});
+    h.add(&[
+        user(DAY, "rename the price field of the kiosk in every serializer"),
+        says(DAY, "Starting with the serializers."),
+        queued,
+    ]);
+    let to = std::fs::metadata(h.file()).unwrap().len();
+    h.add(&[work, says(DAY, "Since zorblax is leaving, the docs too.")]);
+    h.add(&[user(DAY, "good, and Osei looks after the kiosk from now on")]);
+    let fake = always(vec![]);
+    run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    let p = fake.prompts.lock().unwrap().join("\n");
+    assert!(!p.contains("zorblax") && p.contains("Starting with") && p.contains("Osei"), "{p}");
+    let said = |from| format!("{:?}", entries(Path::new(&h.file()), from).unwrap().0);
+    assert!(!said(to + 1).contains("zorblax") && said(to + 1).contains("Osei"), "{}", said(to + 1));
 }
 
 #[derive(serde::Deserialize)]

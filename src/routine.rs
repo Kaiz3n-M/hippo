@@ -13,7 +13,7 @@
 //! clipped, with secrets redacted and without what only holds on this
 //! machine (`clean`).
 
-use crate::{secrets, session, text};
+use crate::{off_record, secrets, session, text};
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
@@ -559,18 +559,22 @@ pub fn read(path: &Path) -> Vec<Turn> {
     }
     let text = String::from_utf8_lossy(&buf);
     let (mut wrote, mut root): (Vec<String>, Option<String>) = (Vec::new(), None);
+    // What ran in answer to a part marked private may repeat it.
+    let mut hushed = false;
     for line in text.lines().skip(usize::from(start > 0)) {
         // Cheap filters before parsing: most lines are neither.
         let call = line.contains("\"tool_use\"");
         let failed = line.contains("\"is_error\":true");
         let typed = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
-        if !call && !failed && !typed || !crate::pause::heard(path, line) {
+        let marked = off_record::marked(line);
+        if !call && !failed && !typed && !marked || !crate::pause::heard(path, line) {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
         if v["isSidechain"] == true {
             continue;
         }
+        hushed = off_record::hushed(&v, hushed);
         if root.is_none() {
             root = v["cwd"].as_str().map(str::to_string);
         }
@@ -582,7 +586,7 @@ pub fn read(path: &Path) -> Vec<Turn> {
         }
         for it in v["message"]["content"].as_array().into_iter().flatten() {
             match it["type"].as_str() {
-                Some("tool_use") if v["type"] == "assistant" => {
+                Some("tool_use") if v["type"] == "assistant" && !hushed => {
                     if let Some(cmd) = it["input"]["command"].as_str() {
                         let call = it["id"].as_str().unwrap_or_default();
                         on_ran(&mut turns, call, cmd, &wrote, root.as_deref().unwrap_or_default());
@@ -1061,6 +1065,7 @@ pub fn show(t: &Taught, only: Option<&[String]>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn turns(t: &[(&str, &[&str])]) -> Vec<Turn> {
         let mut out = Vec::new();
@@ -1075,6 +1080,30 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn what_ran_in_answer_to_a_private_part_is_no_step() {
+        let user = |t: &str| json!({"type": "user", "message": {"content": t}});
+        let ran = |c: &str| {
+            let call = json!({"type": "tool_use", "id": c, "name": "Bash", "input": {"command": c}});
+            json!({"type": "assistant", "message": {"content": [call]}})
+        };
+        let queued = json!({"type": "attachment", "attachment":
+            {"type": "queued_command", "prompt": "<private>for zorblax</private> tag it too"}});
+        let lines = [
+            user("bump it"),
+            ran("relctl bump"),
+            queued,
+            ran("relctl tag zorblax"),
+            user("now publish"),
+            ran("relctl publish"),
+        ];
+        let f = std::env::temp_dir().join(format!("hippo-routine-{}.jsonl", std::process::id()));
+        std::fs::write(&f, lines.map(|l| format!("{l}\n")).concat()).unwrap();
+        let all: Vec<String> = read(&f).into_iter().flat_map(|t| t.ran).map(|r| r.cmd).collect();
+        std::fs::remove_file(&f).unwrap();
+        assert_eq!(all, ["relctl bump", "relctl publish"]);
     }
 
     #[test]

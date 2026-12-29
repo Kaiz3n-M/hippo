@@ -208,5 +208,15 @@ fn lets_carry_on_quotes_nothing_private() {
     let out = h.hook("prompt", "two", "ok, let's carry on", &h.0.join("none.jsonl"));
     assert!(out.contains("The last session here ended") && out.contains("serializer"), "{out}");
     assert!(!out.contains(SECRET), "{out}");
+    // The same where it was typed while the agent worked.
+    let t = h.0.join("three.jsonl");
+    let said = "rename the price field in every serializer";
+    let queued = json!({"type": "attachment", "attachment":
+        {"type": "queued_command", "prompt": "<private>for zorblax</private> the docs too"}});
+    std::fs::write(&t, typed(said) + &format!("{queued}\n{reply}\n")).unwrap();
+    h.hook("prompt", "three", said, &t);
+    let out = h.hook("prompt", "four", "ok, let's carry on", &h.0.join("none.jsonl"));
+    assert!(out.contains("The last session here ended") && out.contains("serializer"), "{out}");
+    assert!(!out.contains(SECRET), "{out}");
     h.clean();
 }

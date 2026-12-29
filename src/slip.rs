@@ -5,7 +5,7 @@
 //!
 //! Read from Claude Code's transcript each time; nothing of it is stored.
 
-use crate::{guard, routine, secrets, session};
+use crate::{guard, off_record, routine, secrets, session};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
@@ -81,11 +81,14 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
     if f.seek(SeekFrom::Start(start)).is_err() || f.take(TAIL).read_to_end(&mut buf).is_err() {
         return out;
     }
+    let mut hushed = false;
     for line in String::from_utf8_lossy(&buf).lines().skip(usize::from(start > 0)) {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
         if v["isSidechain"] == true || v["isMeta"] == true || !crate::pause::heard(path, line) {
             continue;
         }
+        // What ran in answer to a part marked private may repeat it.
+        hushed = off_record::hushed(&v, hushed);
         if root.is_empty() {
             *root = v["cwd"].as_str().unwrap_or_default().to_string();
         }
@@ -99,7 +102,7 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
         for it in content.as_array().into_iter().flatten() {
             let s = |x: &serde_json::Value| x.as_str().unwrap_or_default().to_string();
             match it["type"].as_str() {
-                Some("tool_use") if v["type"] == "assistant" => {
+                Some("tool_use") if v["type"] == "assistant" && !hushed => {
                     let name = s(&it["name"]);
                     if name.ends_with("remember") {
                         out.push(Event::Saved);

@@ -513,13 +513,15 @@ fn read(path: &Path) -> End {
         }
         let line = String::from_utf8_lossy(line);
         let user = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
-        if !user && !line.contains("\"type\":\"assistant\"") || !crate::pause::heard(path, &line) {
+        let other = !user && !line.contains("\"type\":\"assistant\"");
+        if other && !off_record::marked(&line) || !crate::pause::heard(path, &line) {
             continue;
         }
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
         if v["isSidechain"] == true {
             continue;
         }
+        hushed = off_record::hushed(&v, hushed);
         let content = &v["message"]["content"];
         if v["type"] == "user" {
             let raw = content.as_str().or_else(|| content[0]["text"].as_str()).unwrap_or_default().trim();
@@ -527,13 +529,12 @@ fn read(path: &Path) -> End {
                 ours = true;
             } else if raw.starts_with("[Request interrupted") {
                 end.cut = false;
-            } else if v["isMeta"] != true {
-                hushed = off_record::marked(&content.to_string());
-                if let Some(said) = session::typed_text(content) {
-                    ours = false;
-                    end.cut = true;
-                    end.prompts.push(said);
-                }
+            } else if v["isMeta"] != true
+                && let Some(said) = session::typed_text(content)
+            {
+                ours = false;
+                end.cut = true;
+                end.prompts.push(said);
             }
         } else if v["type"] == "assistant" && !ours && !end.prompts.is_empty() {
             if v["isApiErrorMessage"] == true {
