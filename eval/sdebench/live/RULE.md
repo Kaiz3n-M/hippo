@@ -81,3 +81,13 @@ Claude Code runs on the Mac in the fence of `eval/obey`: it writes only in its o
 hippo-mem 0.29.0, built from `98de188` (the commits after it up to `3d70590` touch only the release workflow and the docs).
 sha256 `f8a17bac54dc535f99577285c973560e6a4d0cfb554430ba5eae349dacbad6d7`. Nothing is run before its own release checks have finished.
 Image `python:3.12-slim`, arm64, `sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76`, with git 2.47.3 and pytest 8.4.2.
+
+## Corrected after the smoke sessions, before the pilot
+
+No bar, bug, arm, order or score changed.
+
+- **A fault of this runner starved the hippo arm.** The conversations were read in one folder and the sessions ran in another, both without a git remote, so hippo-mem took them for two repositories and held the notes back. A user works in one. Smoke with the fault, not counted: hippo 0 of 2, notes 2 of 2, none 0 of 1. Every copy, in all arms, now has the remote that a clone of `boltons` has, by which hippo-mem knows a second clone. hippo-mem itself and its database were not touched.
+- The notes of the 140 conversations were kept. Those of the 33 bugs were read again, as they had gone under the second name; what was stored is therefore judged again.
+- A hippo session that is told it is in "another repository" counts as broken.
+- Two more smoke sessions, of the hippo arm, to see that this works.
+- A session's log lies outside of what it can read; the first smoke session could see its own.

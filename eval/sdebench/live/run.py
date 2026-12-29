@@ -62,6 +62,8 @@ def got(name):
 
 # ---------------------------------------------------------------- the repository, and the containers
 
+# As every clone has it. hippo-mem knows by it that two folders are one project; without it a session does not see what was noted in another folder.
+REMOTE = "https://github.com/mahmoud/boltons.git"
 GIT = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "HOME": "/nowhere"}
 
 
@@ -85,6 +87,7 @@ def repo(t, dest, notes=None):
     g = ["git", "-C", dest, "-c", "user.name=Dev", "-c", "user.email=dev@example.com"]
     for c in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-qm", "Work so far"]):
         subprocess.run([*g, *c], check=True, env={**GIT, **when})
+    subprocess.run([*g, "remote", "add", "origin", REMOTE], check=True, env=GIT)
 
 
 def box(name, mounts, *cmd, detach=False, **kw):
@@ -399,6 +402,8 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
             why = "a hook failed"
         elif not calls:
             why = "no tool was used"
+        elif arm == "hippo" and "another repository" in json.dumps([h.get("stdout") for h in hooks]):
+            why = "hippo-mem took the repository for another one"
     said = lambda e: "\n".join((h.get("stdout") or h.get("output") or "") for h in hooks if h.get("hook_event") == e)  # noqa: E731
     row = {"run": run, "task": t, "arm": arm, "rep": rep, "attempt": attempt, "broken": why, "at": int(t0), "wall": round(time.time() - t0), "usd": res.get("total_cost_usd"), "turns": res.get("num_turns"), "end": res.get("subtype"),
            "usage": {k: v for k, v in (res.get("usage") or {}).items() if isinstance(v, int)}, "tools": [c["name"] for c in calls], "recalled": [c["input"] for c in calls if c["name"].startswith("mcp__")],
