@@ -64,3 +64,15 @@ session's sum: they are reported by themselves, and so is the share with them in
 is the program's own matter.
 
 **Calls.** At most 300 for the whole run, hippo's and the judge's.
+
+## The program and the runner, recorded before the run
+
+The binary is `hippo290past` (branch next-0.29, 4948ddb), sha1 `d1d75d18be2a1832500f4fe5490e930ef892c35d`. Runner and stand-in, kept with the material: run.py
+`4e3c2dfa486e2e9e04549812fe96ce3793ba531f353da6023cf65cca035ecd51`, shim.py `72979681a986a93bea126ca0eaed93d37e87b24b92ea9fc60ceedc3cfa5b54ad`. Tried with the stand-in only; no real call has been made to this binary.
+
+The cost rule stays "as printed". This build prints three decimals for small sums, and counts the short calls it may make more, which a memory holding only the
+session's transcript has none of.
+
+Reported besides, without a bar: the pairs (an older fact and a newer note) that the fixed rules decided, those the reading model named and those the short call
+decided, each right or wrong as two Sonnet readings of the pair alone have it; the number and size of the short calls; how often the answer was "unclear". The rules
+say only "overtaken", so what they pass over is not counted.
