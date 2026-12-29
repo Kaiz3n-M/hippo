@@ -134,6 +134,10 @@ fn a_key_does_not_take_what_a_pull_has_just_changed() {
         (0, false, restore.clone()),
         (1, false, restore),
         (0, false, json!({"key": "till"})),
+        // It was history when the agent read it, and holds again.
+        (0, false, json!({"id": 1})),
+        (1, false, json!({"id": 1, "older": "delete"})),
+        (1, false, json!({"id": 1, "older": "restore"})),
     ]
     .into_iter()
     .enumerate()
@@ -234,6 +238,16 @@ fn forget_by_a_key_stops_when_a_pull_brought_something_under_it() {
     }
     assert!(run(0, &["remember", "--share", "--key", "till", "The till listens on port 7000"]).0);
     pull(1);
+    assert!(run(1, &["list"]).1.contains("port 7000"));
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert!(run(0, &["remember", "--key", "till", "The till listens on port 9000"]).0);
+    // By its number too, if it was history when it was read and holds again.
+    pull(1);
+    assert!(run(1, &["list"]).1.contains("port 9000"));
+    assert!(run(0, &["forget", "2", "--restore"]).0);
+    pull(1);
+    let (ok, out) = run(1, &["forget", "1", "--with-older"]);
+    assert!(!ok && out.contains("nothing is deleted yet") && out.contains("port 7000"), "{out}");
     assert!(run(1, &["list"]).1.contains("port 7000"));
     std::thread::sleep(std::time::Duration::from_millis(1100));
     assert!(run(0, &["remember", "--key", "till", "The till listens on port 9000"]).0);

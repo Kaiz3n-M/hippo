@@ -1553,38 +1553,42 @@ impl Hippo {
             }
         };
         // First what the team did since, as an undo goes by what the file says. After that a
-        // key can mean what nobody here has read, or an older value that holds again: then
-        // it is asked first.
+        // key or a number can mean what nobody here has read, or what was history can hold
+        // again: then nothing goes before it is said.
         let scope = e.scope(&ns);
+        let given = match a.id {
+            Some(id) if e.within(&scope, id).map_err(err)? => vec![id],
+            _ => vec![],
+        };
         let same = match (a.id, &a.key) {
-            (Some(id), _) if e.within(&scope, id).map_err(err)? => {
-                e.stored(id).map_err(err)?.and_then(|m| m.key)
-            }
-            (Some(_), _) => None,
+            (Some(_), _) if given.is_empty() => None,
+            (Some(id), _) => e.stored(id).map_err(err)?.and_then(|m| m.key),
             (None, k) => k.clone(),
         };
-        let known = crate::behind::under(&e, &scope, same.as_deref()).map_err(err)?;
+        let under = |e: &Engine| crate::behind::under(e, &scope, same.as_deref());
+        let reach =
+            |e: &Engine, keyed: &[i64]| crate::behind::reach(e, if a.id.is_some() { &given } else { keyed });
+        let known = under(&e).map_err(err)?;
+        let before = reach(&e, &known).map_err(err)?;
         self.team_sync(&mut e, &self.namespace);
-        let changed = crate::behind::changed(&e, &scope, same.as_deref(), &known).map_err(err)?;
-        if let Some(c) = changed.as_ref().filter(|_| a.id.is_none()) {
-            return ok(if c.holds.is_empty() {
-                "Nothing is deleted by this call: the team has just changed what is under this key, and nothing holds \
-                 there now."
-                    .to_string()
-            } else {
-                format!(
-                    "Nothing is deleted yet: the team has just changed what is under this key. Now this holds:\n{}\n\
-                     The same call again acts on this one. If the user did not mean it, or already has what they \
-                     want, leave it; if unsure, ask.",
-                    crate::behind::lines(&c.holds)
-                )
-            });
+        let now = under(&e).map_err(err)?;
+        let after = reach(&e, &now).map_err(err)?;
+        if after.more_than(&before) || (a.id.is_none() && !after.names_the_same(&before)) {
+            return ok(format!(
+                "Nothing is deleted yet: the team has just changed what this call means.\n{}\n\
+                 The same call again acts on this. If the user did not mean it, or already has what they want, \
+                 leave it; if unsure, ask.",
+                after.said(&e).map_err(err)?
+            ));
         }
-        let fresh = match changed.filter(|c| !c.fresh.is_empty()) {
-            Some(c) => {
-                format!("\nNew from the team's file under the same key:\n{}", crate::behind::lines(&c.fresh))
-            }
-            None => String::new(),
+        let mut fresh: Vec<Memory> = Vec::new();
+        for id in now.into_iter().filter(|id| !known.contains(id)) {
+            fresh.extend(e.stored(id).map_err(err)?);
+        }
+        let fresh = if fresh.is_empty() {
+            String::new()
+        } else {
+            format!("\nNew from the team's file under the same key:\n{}", crate::behind::lines(&fresh))
         };
         // In the same words as `recall "#12"`, whatever is in other projects.
         if let Some(id) = a.id

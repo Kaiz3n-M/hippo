@@ -44,45 +44,66 @@ pub fn of(e: &Engine, ids: &[i64]) -> Result<Vec<Memory>> {
     Ok(found)
 }
 
-/// All that is under `key` in the projects `scope`, and which of them hold.
-pub fn under(e: &Engine, scope: &[String], key: Option<&str>) -> Result<Vec<(i64, bool)>> {
-    let q = "SELECT id, superseded_by IS NULL FROM memories WHERE key = ?1 ORDER BY id";
-    let mut q = e.conn().prepare_cached(q)?;
-    let all = q.query_map([key], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
-    all.into_iter().filter_map(|m| e.within(scope, m.0).map(|w| w.then_some(m)).transpose()).collect()
+/// What a call to delete names, and all that stands behind it, each with whether it holds.
+#[derive(PartialEq, Debug)]
+pub struct Reach {
+    named: Vec<(i64, bool)>,
+    behind: Vec<(i64, bool)>,
 }
 
-/// What a key names after a sync that changed it: nobody here has read that.
-#[derive(Default, Debug)]
-pub struct Changed {
-    /// What holds under it now.
-    pub holds: Vec<Memory>,
-    /// What came with the sync.
-    pub fresh: Vec<Memory>,
+/// Taken before and after a sync: what the call means can have changed in between.
+pub fn reach(e: &Engine, named: &[i64]) -> Result<Reach> {
+    let holds =
+        |ids: Vec<i64>| ids.into_iter().map(|id| Ok((id, e.holds_now(id)?))).collect::<Result<Vec<_>>>();
+    let mut there = Vec::new();
+    for id in named {
+        if e.stored(*id)?.is_some() {
+            there.push(*id);
+        }
+    }
+    let behind = of(e, &there)?.iter().map(|m| m.id).collect();
+    Ok(Reach { named: holds(there)?, behind: holds(behind)? })
 }
 
-/// Whether what is under `key` is other than `known`, which was `under` it before a sync.
-pub fn changed(
-    e: &Engine,
-    scope: &[String],
-    key: Option<&str>,
-    known: &[(i64, bool)],
-) -> Result<Option<Changed>> {
-    let now = under(e, scope, key)?;
-    if now == known {
-        return Ok(None);
+impl Reach {
+    /// Whether the call means more now than its caller can know: something would go
+    /// that would not have gone before, or something named holds that did not.
+    pub fn more_than(&self, before: &Reach) -> bool {
+        let known = |id: i64| before.named.iter().chain(&before.behind).any(|b| b.0 == id);
+        self.named.iter().chain(&self.behind).any(|m| !known(m.0))
+            || self.named.iter().any(|m| m.1 && !before.named.contains(m))
     }
-    let mut c = Changed::default();
-    for (id, holds) in now {
-        let Some(m) = e.stored(id)? else { continue };
-        if known.iter().all(|k| k.0 != id) {
-            c.fresh.push(m.clone());
-        }
-        if holds {
-            c.holds.push(m);
-        }
+
+    /// The same is named, and as much of it holds.
+    pub fn names_the_same(&self, before: &Reach) -> bool {
+        self.named == before.named
     }
-    Ok(Some(c))
+
+    /// What of the named holds, and what is behind them.
+    pub fn said(&self, e: &Engine) -> Result<String> {
+        let texts = |ids: Vec<i64>| -> Result<Vec<Memory>> {
+            ids.into_iter().filter_map(|id| e.stored(id).transpose()).collect()
+        };
+        let live = texts(self.named.iter().filter(|m| m.1).map(|m| m.0).collect())?;
+        let behind: Vec<i64> = self.named.iter().filter(|m| !m.1).chain(&self.behind).map(|m| m.0).collect();
+        let mut v = vec![if live.is_empty() {
+            "None of it holds now.".to_string()
+        } else {
+            format!("Now this holds:\n{}", lines(&live))
+        }];
+        if !behind.is_empty() {
+            v.push(format!("And this stands behind it:\n{}", lines(&texts(behind)?)));
+        }
+        Ok(v.join("\n"))
+    }
+}
+
+/// Every memory of the projects `scope` under `key`, live or not.
+pub fn under(e: &Engine, scope: &[String], key: Option<&str>) -> Result<Vec<i64>> {
+    let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
+    let ids: Vec<i64> =
+        e.conn().prepare_cached(q)?.query_map([key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    ids.into_iter().filter_map(|id| e.within(scope, id).map(|w| w.then_some(id)).transpose()).collect()
 }
 
 /// "#3 [till.port] The till listens on port 7000 (2026-12-01)", a line each.
@@ -229,14 +250,10 @@ pub fn ask(older: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Re
     })
 }
 
-/// A sync has just changed what the key that `forget` was given names, and now `holds` is
-/// under it: whether that is to go, asked on a terminal.
-pub fn meant(holds: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
-    write!(
-        out,
-        "The team has just changed what is under this key. Now this holds:\n{}\nDelete it? [y/N] ",
-        lines(holds)
-    )?;
+/// A sync has just changed what `forget` was given means, and `said` is that now: whether
+/// it is to go on, asked on a terminal.
+pub fn meant(said: &str, input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
+    write!(out, "The team has just changed what this command means.\n{said}\nGo on with this? [y/N] ")?;
     out.flush()?;
     let mut l = String::new();
     input.read_line(&mut l)?;

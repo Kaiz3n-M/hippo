@@ -2021,16 +2021,23 @@ async fn run() -> Result<()> {
         Cmd::Tidy { undo: true, .. }
             | Cmd::Capture { cmd: CaptureCmd::Undo { .. } | CaptureCmd::Past { undo: true, .. } }
     );
-    // What a key names that is to be deleted, before the sync brings something new.
-    let keys: Vec<String> = match &cli.cmd {
-        Cmd::Forget { ids, .. } => ids.iter().filter(|g| number(g).is_none()).cloned().collect(),
+    // What is named to be deleted, before the sync changes what that means.
+    let given: Vec<String> = match &cli.cmd {
+        Cmd::Forget { ids, .. } => ids.clone(),
         _ => vec![],
     };
     let places = engine.scope(&ns);
-    let mut known = Vec::new();
-    for k in &keys {
-        known.push(behind::under(&engine, &places, Some(k))?);
-    }
+    let reach = |e: &Engine| -> Result<behind::Reach> {
+        let mut ids = Vec::new();
+        for g in &given {
+            match number(g) {
+                Some(id) => ids.push(id),
+                None => ids.extend(behind::under(e, &places, Some(g))?),
+            }
+        }
+        behind::reach(e, &ids)
+    };
+    let before = reach(&engine)?;
     if undoes
         || matches!(
             cli.cmd,
@@ -2039,12 +2046,9 @@ async fn run() -> Result<()> {
     {
         team_sync(&mut engine);
     }
-    let mut changed: Option<Vec<engine::Memory>> = None;
-    for (k, known) in keys.iter().zip(&known) {
-        if let Some(c) = behind::changed(&engine, &places, Some(k), known)? {
-            changed.get_or_insert_default().extend(c.holds);
-        }
-    }
+    let after = reach(&engine)?;
+    let keyed = given.iter().any(|g| number(g).is_none());
+    let changed = after.more_than(&before) || keyed && !after.names_the_same(&before);
     // The agent may have run it: nothing says whose shell this is.
     let wanted = wants_encoder(&cli);
     let in_shell = last::Note::begin(engine.conn(), "", &ns, last::Via::Shell);
@@ -2336,18 +2340,14 @@ async fn run() -> Result<()> {
                     );
                 }
             }
-            if let Some(holds) = &changed {
-                anyhow::ensure!(
-                    !holds.is_empty(),
-                    "nothing is deleted: the team has just changed what is under this key, and nothing holds there now"
-                );
+            if changed {
+                let said = after.said(&engine)?;
                 anyhow::ensure!(
                     person,
-                    "nothing is deleted yet: the team has just changed what is under this key. Now this holds:\n{}\n\
-                     The same command again deletes it. For another one, give its number.",
-                    behind::lines(holds)
+                    "nothing is deleted yet: the team has just changed what this command means.\n{said}\n\
+                     The same command again acts on this."
                 );
-                if !behind::meant(holds, &mut std::io::stdin().lock(), &mut std::io::stdout())? {
+                if !behind::meant(&said, &mut std::io::stdin().lock(), &mut std::io::stdout())? {
                     println!("nothing was deleted");
                     return Ok(());
                 }
