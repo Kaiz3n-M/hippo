@@ -37,6 +37,7 @@ mod look;
 mod many;
 mod markdown;
 mod mcp;
+mod me;
 mod model;
 mod namesake;
 mod never;
@@ -44,6 +45,7 @@ mod newer;
 mod notes;
 mod off_record;
 mod onboard;
+mod origin;
 mod owner;
 mod pairs;
 mod past;
@@ -79,6 +81,7 @@ mod transfer;
 mod ui;
 mod values;
 mod versions;
+mod waiting;
 mod when;
 
 use anyhow::{Context, Result};
@@ -365,6 +368,22 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// What hippo knows about you, in groups: the memories that every project
+    /// gets.
+    Me {
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
+    /// Look at what your agent saves before it is stored (off by default).
+    /// Without a word: what waits for your yes.
+    Review {
+        #[command(subcommand)]
+        cmd: Option<ReviewCmd>,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// The values a fact had, oldest first: by memory number, key or words.
     History {
         #[arg(required = true)]
@@ -520,6 +539,10 @@ enum Cmd {
         /// <name>/SKILL.md per playbook (skills).
         #[arg(long, value_name = "DIR", required_if_eq("format", "skills"))]
         to: Option<PathBuf>,
+        /// Also where each memory came from: the session, and the words it
+        /// rests on. Your own words are then in the file.
+        #[arg(long)]
+        with_sources: bool,
     },
     /// Save notes you already have as memories.
     ///
@@ -690,6 +713,25 @@ enum HookEvent {
     PreCompact,
     /// SessionEnd, with `hippo-mem capture` on: have the session read.
     SessionEnd,
+}
+
+#[derive(Subcommand)]
+enum ReviewCmd {
+    /// What your agent or `capture` saves by itself waits for your yes. What
+    /// you state yourself is saved at once.
+    On,
+    /// Everything is saved at once again. What waits goes on waiting.
+    Off,
+    /// Save what waits: its numbers (w3), or all.
+    Accept {
+        #[arg(required = true)]
+        ids: Vec<String>,
+    },
+    /// Delete what waits, for good: its numbers (w3), or all.
+    Drop {
+        #[arg(required = true)]
+        ids: Vec<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -1395,7 +1437,8 @@ fn run_hook(
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
             let news = project::take_news(engine.conn(), &project).unwrap_or_default();
-            for n in [left.flatten(), news].into_iter().flatten() {
+            let waits = waiting::take_told(engine.conn(), now).unwrap_or_default();
+            for n in [left.flatten(), news, waits].into_iter().flatten() {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
@@ -1800,6 +1843,8 @@ async fn run() -> Result<()> {
         cli.cmd,
         Cmd::Doctor { .. }
             | Cmd::Show { .. }
+            | Cmd::Me { .. }
+            | Cmd::Review { cmd: None | Some(ReviewCmd::On | ReviewCmd::Off | ReviewCmd::Drop { .. }), .. }
             | Cmd::List { .. }
             | Cmd::Stats { .. }
             | Cmd::Never { .. }
@@ -1827,6 +1872,7 @@ async fn run() -> Result<()> {
             | Cmd::Remember { .. }
             | Cmd::Import { .. }
             | Cmd::Consolidate { .. }
+            | Cmd::Review { .. }
             | Cmd::Capture { .. }
     ) {
         // Tidy compares sentence vectors, and saving checks for similar
@@ -1903,6 +1949,8 @@ async fn run() -> Result<()> {
         Cmd::Import { .. }
             | Cmd::Export { .. }
             | Cmd::Ui { .. }
+            | Cmd::Me { .. }
+            | Cmd::Review { .. }
             | Cmd::Scan { .. }
             | Cmd::Tidy { all: true, .. }
     ) {
@@ -2020,6 +2068,33 @@ async fn run() -> Result<()> {
             }
             let book = playbook::handles(&engine, target, &text, key.as_deref(), replaces)?;
             anyhow::ensure!(!book || globs.is_empty(), "--path ties a note to files, not a playbook");
+            let shell = std::env::var("CLAUDE_CODE_SESSION_ID").ok();
+            // The agent's own save, by another way than its tool.
+            if waiting::on(engine.conn()) && confirmed::agents_shell().is_some() {
+                let s = waiting::Save {
+                    ns: target.to_string(),
+                    text,
+                    key,
+                    replaces,
+                    cues,
+                    paths: globs,
+                    ends: expiry.at,
+                    source: engine::source::AGENT.to_string(),
+                    session: shell,
+                    said_at: engine.clock(),
+                    ..Default::default()
+                };
+                let mut said = mcp::has_to_wait(&mut engine, s)?;
+                if share {
+                    said.push_str(" (not shared either: hippo-mem team share, once it is accepted)");
+                }
+                if json {
+                    json::print("remember", json!({"saved": false, "message": said}));
+                } else {
+                    println!("{said}");
+                }
+                return Ok(());
+            }
             let saved = if book {
                 let s =
                     playbook::save(&mut engine, target, &text, key.as_deref(), &[], replaces, &expiry, None)?;
@@ -2040,6 +2115,9 @@ async fn run() -> Result<()> {
                 eprintln_or(json, format!("{}: {x:#}", mcp::NO_CUES));
             }
             let id = o.duplicate_of.unwrap_or(o.id);
+            if o.duplicate_of.is_none() {
+                origin::note(&engine, o.id, shell.as_deref(), engine.clock(), None);
+            }
             paths::add(&engine, id, &globs)?;
             if !o.redacted.is_empty() {
                 eprintln_or(
@@ -2194,6 +2272,15 @@ async fn run() -> Result<()> {
                 let mut stdin = std::io::stdin().lock();
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
                 about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
+                let waits = waiting::naming(engine.conn(), &about)?;
+                if !waits.is_empty() {
+                    let ids: Vec<String> = waits.iter().map(|w| format!("w{}", w.id)).collect();
+                    println!(
+                        "\nWhat waits for your yes names it too: {0} (hippo-mem review). To delete: hippo-mem review \
+                         drop {0}",
+                        ids.join(" ")
+                    );
+                }
             }
             let ids = named(&mut engine, &ns, &ids)?;
             let mut said = Vec::new();
@@ -2267,6 +2354,14 @@ async fn run() -> Result<()> {
                 print!("{}", show::text(&card));
             }
         }
+        Cmd::Me { json } => {
+            if json {
+                json::print("me", me::json(&mut engine)?);
+            } else {
+                print!("{}", me::text(&mut engine)?);
+            }
+        }
+        Cmd::Review { cmd, json } => run_review(&mut engine, cmd, json)?,
         Cmd::History { what, json } => {
             let what = what.join(" ");
             if json {
@@ -2294,9 +2389,13 @@ async fn run() -> Result<()> {
             let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
             in_shell.write_from_shell(engine.conn(), "", ids);
         }
-        Cmd::Export { only, format, to } => match (format, to) {
+        Cmd::Export { format: ExportAs::Markdown | ExportAs::Skills, with_sources: true, .. } => {
+            anyhow::bail!("--with-sources goes with --format jsonl")
+        }
+        Cmd::Export { only, format, to, with_sources } => match (format, to) {
             (ExportAs::Jsonl, None) => {
-                let n = transfer::export(&mut engine, only.as_deref(), &mut std::io::stdout().lock())?;
+                let out = &mut std::io::stdout().lock();
+                let n = transfer::export(&mut engine, only.as_deref(), with_sources, out)?;
                 eprintln!("exported {n} memories");
             }
             (ExportAs::Jsonl, Some(_)) => anyhow::bail!("--to goes with --format markdown or skills"),
@@ -2875,9 +2974,73 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                     "read {} sessions in {} model calls ({} failed): {} memories saved, {} older ones replaced, {} taken back, {} facts refused",
                     r.sessions, r.calls, r.failed, r.saved, r.replaced, r.dropped, r.refused
                 );
+                if r.waiting > 0 {
+                    println!("{} more wait for your yes: hippo-mem review", r.waiting);
+                }
             }
         }
     }
+    Ok(())
+}
+
+/// `hippo-mem review`. Only a person says yes: an agent that could would review
+/// its own saves.
+fn run_review(engine: &mut Engine, cmd: Option<ReviewCmd>, json: bool) -> Result<()> {
+    if let Some(ReviewCmd::Off | ReviewCmd::Accept { .. } | ReviewCmd::Drop { .. }) = &cmd
+        && let Some(why) = confirmed::agents_shell()
+    {
+        anyhow::bail!(
+            "this shell is an agent's ({why}); only a person can do this, in a terminal of their own or in \
+             hippo-mem ui"
+        );
+    }
+    let mut failed = 0;
+    match cmd {
+        None if json => {
+            let on = waiting::on(engine.conn());
+            json::print("review", json!({"on": on, "waiting": waiting::listed(engine)?}));
+        }
+        None => print!("{}", waiting::page(engine)?),
+        Some(ReviewCmd::On) => {
+            waiting::turn(engine.conn(), true)?;
+            println!(
+                "On. What your agent or capture saves by itself now waits for your yes, and no session gets it \
+                 before. What you state yourself is saved at once, as is what you import. A session start says, at \
+                 most once a day, how many wait.\nLook at them: hippo-mem review"
+            );
+        }
+        Some(ReviewCmd::Off) => {
+            waiting::turn(engine.conn(), false)?;
+            println!("Off. Everything is saved at once again.");
+            let n = waiting::count(engine.conn());
+            if n > 0 {
+                println!("{n} still waiting: hippo-mem review");
+            }
+        }
+        Some(ReviewCmd::Accept { ids }) => {
+            let ids = waiting::chosen(engine.conn(), &ids)?;
+            if ids.is_empty() {
+                println!("Nothing waits.");
+            }
+            for id in ids {
+                match waiting::accept(engine, id) {
+                    Ok(m) => println!("w{id} is saved as #{m}"),
+                    Err(x) => {
+                        failed += 1;
+                        eprintln!("w{id}: {x:#}");
+                    }
+                }
+            }
+        }
+        Some(ReviewCmd::Drop { ids }) => {
+            let ids = waiting::chosen(engine.conn(), &ids)?;
+            println!("deleted {} of what waited", waiting::drop_them(engine, &ids)?);
+            if let Some(l) = engine.left() {
+                println!("({l})");
+            }
+        }
+    }
+    anyhow::ensure!(failed == 0, "{failed} could not be saved and still wait");
     Ok(())
 }
 
@@ -2999,6 +3162,9 @@ fn capture_past(
         r.former,
         r.replaced
     );
+    if r.waiting > 0 {
+        println!("{} more wait for your yes: hippo-mem review", r.waiting);
+    }
     if let Some(why) = &done.stopped {
         println!("Stopped: {why}.");
     }

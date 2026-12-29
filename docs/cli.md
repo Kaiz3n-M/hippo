@@ -11,7 +11,9 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
 | `hippo-mem recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo-mem list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
-| `hippo-mem show <id>` | one memory with everything known about it: day, project, key, tags, how it was saved, session, commit, what it replaced, whether it was shown lately |
+| `hippo-mem show <id>` | one memory with everything known about it: day, project, key, tags, how it was saved, session, the words it rests on, commit, what it replaced, whether it was shown lately; see [Where a memory came from](#where-a-memory-came-from) |
+| `hippo-mem me` | what hippo-mem knows about you, from the memories every project gets, in groups; see [What it knows about you](#what-it-knows-about-you) |
+| `hippo-mem review [on\|off\|accept <id>\|drop <id>]` | off by default: what your agent saves by itself waits for your yes; see [Review before saving](#review-before-saving) |
 | `hippo-mem history <id, key or words>` | the values a fact had, oldest first; see [History](#history-and-the-past) |
 | `hippo-mem never "<word or phrase>"` | store nothing that names it; see [Never save](#never-save) |
 | `hippo-mem forget <id>...` | delete memories |
@@ -29,7 +31,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
 | `hippo-mem ui` | see, ask, edit and delete memories in a local web page |
 | `hippo-mem import` | save the notes you already have: agents' instruction files, Claude Code's memory, other memory servers; see [Import](#import-the-notes-you-already-have) |
-| `hippo-mem export` | JSON Lines backup; `hippo-mem import` restores it. `--format markdown` or `skills` for files to read; see [Backup and move](#backup-and-move) |
+| `hippo-mem export` | JSON Lines backup; `hippo-mem import` restores it. `--with-sources` adds [where each came from](#where-a-memory-came-from). `--format markdown` or `skills` for files to read; see [Backup and move](#backup-and-move) |
 | `hippo-mem team init\|share\|unshare\|sync\|status` | share project memories with your team through git (see [below](#sharing-with-a-team)) |
 | `hippo-mem setup [agent]` | connect an agent, or without a name those found on this computer, after asking once (`--yes` does not ask, `--dry-run` only shows; see [agents.md](agents.md)) |
 | `hippo-mem uninstall` | take hippo-mem out of every agent, and say what stays; `--data` also deletes the memories and models, after a typed yes; `--dry-run` only shows |
@@ -72,6 +74,69 @@ made in February and saved in April is not there in March. Also:
 - A memory edited in place (`scan --apply` masking a secret) shows as it is now.
 - Memories of one session only are left out.
 
+## Where a memory came from
+
+When a memory is saved, hippo-mem keeps the session and the time beside it and, where
+it has them at that moment, the words it rests on:
+
+| saved by | session | words |
+|---|---|---|
+| the prompt hook, from what you typed | yes | your sentence |
+| `capture` | yes | the quote the model had to give |
+| the agent with `remember` | yes, where hooks tell hippo-mem which session runs | no |
+| `hippo-mem remember` | only in the shell of a Claude Code session | no |
+| an import, a team file, the page, `consolidate`, a manifest | no | no |
+
+`hippo-mem show <id>` prints it, with the command that shows that session:
+
+```
+from      said on 2026-11-12 in session ab12cd34: "we always use pnpm in this repo"
+next      hippo-mem sessions show ab12cd34
+```
+
+Memories from before this say "not recorded". The words are cut to 200 characters,
+with secrets masked and without [private parts](#private-parts), and left out if they
+name something you [never save](#never-save). An agent gets them only when it asks for that one
+memory (`recall("#12")`), never in other replies or hooks. `forget` deletes them
+with the memory, and `forget --about` also looks in them. They are not in the team's file, and
+in an export only with `--with-sources`, which no import reads back.
+
+## What it knows about you
+
+`hippo-mem me` lists the memories that every project gets (`scope: "global"`), under
+Preferences, How you work, People, Places and Other, each with its number. No model is asked:
+the key or words of the text decide, so one may stand in the wrong place, and text that is
+not in English mostly ends up under Other. `hippo-mem ui` opens with the same list
+under About you.
+
+## Review before saving
+
+```sh
+hippo-mem review on
+hippo-mem review                  # what waits
+hippo-mem review accept w3        # or: accept all
+hippo-mem review drop w3          # or: drop all
+```
+
+Off by default. With it on, what an agent saves with `remember` and what `capture` reads
+waits for your yes, for every project. Nothing that waits is recalled, listed or
+exported. The agent is told that it waits. What goes in at once, as before:
+
+- what you state in a prompt and the prompt hook picks up;
+- what you save, edit or import yourself. `hippo-mem remember` run by an agent waits;
+- facts from manifests, the team's file, and `consolidate`, which only splits memories you have.
+
+If you ask your agent to remember something, the agent still writes it, so that waits too.
+Until you accept a correction, the old memory is the one recalled.
+
+A session start says at most once a day how many wait, and that some have for more than 30
+days; none is ever deleted by itself. An accepted memory has the day it was saved on. One whose key or
+memory got a newer value since is not saved over it: `accept` says so and it goes on waiting.
+`capture undo` also deletes what still waits of that reading. `accept`, `drop` and `off` refuse to
+run in an agent's shell. An agent that means to get round that can, as it runs as you.
+`hippo-mem ui` has a Review page while it is on or something waits. A hippo-mem older than this one does
+not know the switch and saves at once.
+
 ## Never save
 
 ```sh
@@ -103,7 +168,7 @@ what is saved to it, and for what a session in it saves as global.
 
 ## JSON output
 
-`recall`, `list`, `show`, `history`, `stats`, `doctor` and `remember` take
+`recall`, `list`, `show`, `me`, `review`, `history`, `stats`, `doctor` and `remember` take
 `--json`: one object on one line on standard output, with `"version": 1` and
 `"command"`. Within a version fields may be added; none changes its meaning or
 goes away. Warnings stay on standard error, and a failed command exits
@@ -119,7 +184,9 @@ Secrets are masked.
 |---|---|
 | `recall` | `query`, `project` (null with `--all-projects`), `memories` (each with `score`), `playbooks` (text or null) |
 | `list` | `project`, `memories` |
-| `show` | `memory`, with `how`, `status`, `session`, `session_from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
+| `show` | `memory`, with `how`, `status`, `session`, `session_from`, `said_at`, `quote`, `from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
+| `me` | `count`, `groups` (`group`: `preferences`, `how_you_work`, `people`, `places` or `other`; `name`; `memories`) |
+| `review` | `on`, `waiting` (`id`, `project`, `text`, `key`, `tags`, `saved_at`, `source`, `session`, `quote`, `replaces`, `expires_at`, `avoid`, `flagged`, `long`: for more than 30 days) |
 | `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
 | `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
 | `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning` or `info`; `message`) |
@@ -132,7 +199,7 @@ Secrets are masked.
 | tool | what it does | reply |
 |---|---|---|
 | `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?, cues?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). `cues`: up to four other ways it may be asked for, used only to find it (see [cues](how-it-works.md#cues)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one. A text starting with `Playbook:` is a [playbook](how-it-works.md#playbooks), whose key always starts with `playbook.` (the reply says so when you gave another) |
-| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, then the closest other memories (without `k`, or when nothing matches) and the steps of a playbook the question asks for. `no memory` when the store has nothing to show, or with `HIPPO_STRICT=1` when nothing matches. `recall("#12")` returns playbook 12 whole |
+| `recall(query, k?, budget?, namespace?)` | Up to `k` relevant memories from this project and global memory, within an approximate token budget | one line per memory, then the closest other memories (without `k`, or when nothing matches) and the steps of a playbook the question asks for. `no memory` when the store has nothing to show, or with `HIPPO_STRICT=1` when nothing matches. `recall("#12")` returns playbook 12 whole, and any other memory with where it came from |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
 
@@ -489,7 +556,9 @@ hippo-mem ui --open
 ```
 
 This opens a local page. Pick a project on the left, or **About you** for the
-memories every project shares. The page has five views:
+memories every project shares: that page starts with
+[`hippo-mem me`](#what-it-knows-about-you). The page has five views, and a sixth, **Review**,
+while [something waits for your yes](#review-before-saving) or review is on:
 
 - **Map.** A grey dot is a memory. A purple dot is something two or more
   memories share: a tool, a file, a command, a name in the code, or a topic

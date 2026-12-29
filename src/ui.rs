@@ -12,6 +12,7 @@ use crate::playbook;
 use crate::secrets;
 use crate::stale;
 use crate::team;
+use crate::waiting;
 use anyhow::Result;
 use axum::extract::{Query, Request, State};
 use axum::http::{StatusCode, header};
@@ -66,6 +67,9 @@ fn router(app: App) -> Router {
         .route("/api/tidy/apply", post(tidy_apply))
         .route("/api/stale", get(outdated))
         .route("/api/stale/keep", post(still_true))
+        .route("/api/me", get(about_you))
+        .route("/api/waiting", get(waits))
+        .route("/api/waiting", post(decided))
         .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
     Router::new()
         .route("/", get(|| async { Html(PAGE) }))
@@ -171,8 +175,12 @@ fn with_files(e: &Engine, mut v: Value) -> Value {
 async fn state(State(app): State<App>) -> Response {
     let e = engine::lock(&app.engine);
     let teams = team::repos(&e).unwrap_or_default();
+    // The page has a tab for it only then.
+    let waiting = waiting::count(e.conn());
+    let waiting = (waiting > 0 || waiting::on(e.conn())).then_some(waiting);
     match e.stats() {
         Ok(s) => Json(json!({
+            "waiting": waiting,
             "teams": teams,
             "namespaces": s.iter().map(|(n, live, old)| json!({"name": n, "live": live, "superseded": old})).collect::<Vec<_>>(),
             "scorer": format!("{:?}", e.scorer()),
@@ -208,6 +216,9 @@ async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
                             j["cues"] = json!(c);
                         }
                         j["shared"] = json!(shared.contains(&m.id));
+                        if let Some(o) = crate::origin::of(e.conn(), m.id) {
+                            j["said"] = json!(crate::origin::line(Some(&o), false));
+                        }
                         if let Some(x) = expiries.get(&m.id) {
                             j["expires"] = json!(crate::mcp::expiry_note(x));
                         }
@@ -533,6 +544,51 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
     }
 }
 
+async fn about_you(State(app): State<App>) -> Response {
+    match crate::me::json(&mut engine::lock(&app.engine)) {
+        Ok(v) => Json(v).into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+/// What the agent saved and the user has not looked at yet (`waiting`).
+async fn waits(State(app): State<App>) -> Response {
+    let e = engine::lock(&app.engine);
+    match waiting::listed(&e) {
+        Ok(v) => Json(json!({"on": waiting::on(e.conn()), "waiting": v})).into_response(),
+        Err(err) => fail(err),
+    }
+}
+
+#[derive(Deserialize)]
+struct DecidedB {
+    #[serde(default)]
+    accept: Vec<String>,
+    #[serde(default)]
+    drop: Vec<String>,
+}
+
+async fn decided(State(app): State<App>, Json(b): Json<DecidedB>) -> Response {
+    let mut e = engine::lock(&app.engine);
+    let ids = |e: &Engine, v: &[String]| waiting::chosen(e.conn(), v);
+    let done = (|| -> Result<Vec<String>> {
+        let (yes, no) = (ids(&e, &b.accept)?, ids(&e, &b.drop)?);
+        waiting::drop_them(&mut e, &no)?;
+        // One that cannot be saved keeps none of the others.
+        Ok(yes
+            .into_iter()
+            .filter_map(|id| waiting::accept(&mut e, id).err().map(|x| format!("w{id}: {x:#}")))
+            .collect())
+    })();
+    match done {
+        Ok(failed) if failed.is_empty() => {
+            Json(with_left(json!({"ok": true}), e.left().as_deref())).into_response()
+        }
+        Ok(failed) => (StatusCode::CONFLICT, failed.join("\n")).into_response(),
+        Err(err) => (StatusCode::BAD_REQUEST, err.to_string()).into_response(),
+    }
+}
+
 fn scope(ns: &str) -> Vec<&str> {
     if ns == GLOBAL { vec![GLOBAL] } else { vec![ns, GLOBAL] }
 }
@@ -702,6 +758,9 @@ mod tests {
             ("GET", "/api/tidy?ns=p"),
             ("GET", "/api/stale?ns=p"),
             ("GET", "/api/about?ns=p&q=production"),
+            ("GET", "/api/me"),
+            ("GET", "/api/waiting"),
+            ("POST", "/api/waiting"),
             ("POST", "/api/forget"),
             ("POST", "/api/about/forget"),
             ("POST", "/api/edit"),
@@ -718,6 +777,27 @@ mod tests {
         }
         assert_eq!(ask(at, "GET", "/", "localhost:1", None).await.0, 200);
         assert_eq!(ask(at, "GET", "/", "evil.example", None).await.0, 403);
+    }
+
+    #[tokio::test]
+    async fn what_waits_has_a_tab_only_when_there_is_something() {
+        let mut e = store();
+        e.remember(GLOBAL, "User prefers pnpm", None, &[], None).unwrap();
+        let (at, engine) = start(e).await;
+        assert!(read(at, "/api/state").await.0["waiting"].is_null());
+        {
+            let mut e = engine.lock().unwrap();
+            waiting::turn(e.conn(), true).unwrap();
+            let s =
+                waiting::Save { ns: "p".into(), text: "Carts live in Redis".into(), ..Default::default() };
+            waiting::put(&mut e, s, None).unwrap();
+        }
+        assert_eq!(read(at, "/api/state").await.0["waiting"], 1);
+        let v = read(at, "/api/waiting").await.0;
+        assert_eq!((&v["on"], &v["waiting"][0]["id"]), (&json!(true), &json!("w1")));
+        let me = read(at, "/api/me").await.0;
+        assert_eq!(me["groups"][0]["memories"][0]["text"], "User prefers pnpm");
+        assert!(!me.to_string().contains("Postgres"), "a project's memory is not about the user: {me}");
     }
 
     #[tokio::test]

@@ -185,7 +185,8 @@ More: [the recall pipeline](how-it-works.md), questions about time
 Put `<private>` and `</private>` around a part of a message, and hippo-mem neither
 saves nor searches with it; your agent still sees it. `hippo-mem never <word>`
 keeps everything that names the word out of the store. Both are in
-[docs/cli.md](cli.md#private-parts).
+[docs/cli.md](cli.md#private-parts). To look at what the agent saves before it counts, run
+[`hippo-mem review on`](cli.md#review-before-saving).
 
 ## Memories that do not last
 

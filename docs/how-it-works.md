@@ -1486,6 +1486,11 @@ tool), `capture` (picked out of a prompt by the hook), `session` (read by a
 model with `hippo-mem capture` on), `cli`, `import` or `ui`. Databases from 0.4 and earlier get the column on first open, the way
 `rev` was added; their rows have no source, and older versions of hippo-mem keep
 working with the file. `hippo-mem export` includes it; `hippo-mem scan` shows it.
+The session, the time and the quote a memory rests on are in a table beside it
+(`memory_origin`), whose rows a trigger deletes with the memory, also when an older
+hippo-mem deletes it ([where a memory came from](cli.md#where-a-memory-came-from)). What waits for
+the user with `hippo-mem review on` is in a table of its own (`waiting_saves`) and no
+memory yet, so no version recalls it.
 
 **Secrets** (`src/secrets.rs`). Every write goes through `Engine::remember`,
 which replaces each secret value with `[redacted]` before anything is stored

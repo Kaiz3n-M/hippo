@@ -26,7 +26,7 @@ use super::provider::Limited;
 use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
-use crate::{inject, off_record, past, pause, secrets, session};
+use crate::{inject, off_record, past, pause, secrets, session, waiting};
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
@@ -397,9 +397,11 @@ fn weekday(t: i64) -> &'static str {
 
 // ------------------------------------------------------------------- the reply
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, serde::Serialize, serde::Deserialize)]
 struct Fact {
     text: String,
+    /// The words it rests on, as the model gave them.
+    quote: String,
     /// In the user's own words, not the assistant's.
     theirs: bool,
     global: bool,
@@ -503,6 +505,7 @@ fn check(f: &Value, p: &Piece, near: &[Memory]) -> std::result::Result<Fact, No>
     let was = f["was"].as_str().map(str::trim).filter(|w| !w.is_empty() && w.len() < 160 && old.is_some());
     Ok(Fact {
         text,
+        quote: f["quote"].as_str().unwrap_or_default().to_string(),
         theirs: e.who == Who::User,
         global: f["about"] == "user",
         replaces: old.map(|m| m.id),
@@ -687,6 +690,8 @@ pub struct Report {
     pub calls: usize,
     pub failed: usize,
     pub saved: usize,
+    /// Not saved: the user looks at them first (`waiting`).
+    pub waiting: usize,
     pub replaced: usize,
     /// Of those saved, how many as the former value of a newer memory.
     pub former: usize,
@@ -716,56 +721,14 @@ fn store(
     for d in drop {
         n.dropped += usize::from(take_back(e, *d)?);
     }
+    let wait = waiting::on(e.conn());
     let done = e.write(&names, |e| {
         for f in facts {
-            let to = if f.global { GLOBAL } else { ns };
-            let old = match f.replaces.or(f.before) {
-                // Still there, and a note: another process may have been faster.
-                Some(o) => e.note_in(&scope, o).map(|of| (of, o)),
-                None => None,
-            };
-            if f.before.is_some() && old.is_none() {
-                continue; // What came after it is gone.
+            if wait {
+                n.waiting += usize::from(have_wait(e, (id, ns), &scope, run, f)?);
+            } else {
+                store_one(e, (id, ns), &scope, run, f, shown_to, &mut n, &mut twice)?;
             }
-            let text = match old.as_ref().filter(|_| f.before.is_none()).and_then(|(_, o)| e.get(*o)) {
-                Some(m) => with_former(f, &m),
-                None => f.text.clone(),
-            };
-            let to = old.as_ref().map_or(to, |(of, _)| if of == GLOBAL { GLOBAL } else { to });
-            let tags = [TAG.to_string()];
-            e.project = Some(ns.to_string());
-            let saved = e.remember_until(to, &text, None, &tags, None, &Expiry::never());
-            let Some(o) = crate::never::or_none(saved)? else { continue };
-            if o.duplicate_of.is_some() {
-                continue;
-            }
-            // Saved meanwhile by the agent itself: one of the two is enough.
-            if o.similar
-                .iter()
-                .any(|(i, _, s)| *i > shown_to && *i < o.id && *s > 0.8 && !mine(e.conn(), run, *i))
-            {
-                twice.push(o.id);
-                continue;
-            }
-            if f.at > 0 {
-                e.set_created_at(to, o.id, f.at)?;
-            }
-            let mut replaced = None;
-            if let Some((_, i)) = old.as_ref().filter(|_| f.before.is_some()) {
-                let by = backfill::follows(e.conn(), *i, f.at)?;
-                e.supersede(to, o.id, by)?;
-                n.former += 1;
-            } else if let Some((of, i)) = &old
-                && e.supersede(of, *i, o.id)?
-            {
-                replaced = Some(*i);
-                n.replaced += 1;
-            }
-            e.conn().execute(
-                "INSERT INTO capture_saved (run, memory_id, replaced, hash) VALUES (?1, ?2, ?3, ?4)",
-                params![run, o.id, replaced, hash(&f.text)],
-            )?;
-            n.saved += 1;
         }
         let c = e.conn();
         c.execute(
@@ -784,10 +747,109 @@ fn store(
         e.forget(i)?;
     }
     r.saved += n.saved;
+    r.waiting += n.waiting;
     r.replaced += n.replaced;
     r.former += n.former;
     r.dropped += n.dropped;
     Ok(())
+}
+
+/// Save fact `f` of session `id`; the memory it became, or the one that says
+/// the same. None if it is not stored.
+#[allow(clippy::too_many_arguments)]
+fn store_one(
+    e: &mut Engine,
+    (id, ns): (&str, &str),
+    scope: &[String],
+    run: i64,
+    f: &Fact,
+    shown_to: i64,
+    n: &mut Report,
+    twice: &mut Vec<i64>,
+) -> Result<Option<i64>> {
+    let to = if f.global { GLOBAL } else { ns };
+    let old = match f.replaces.or(f.before) {
+        // Still there, and a note: another process may have been faster.
+        Some(o) => e.note_in(scope, o).map(|of| (of, o)),
+        None => None,
+    };
+    if f.before.is_some() && old.is_none() {
+        return Ok(None); // What came after it is gone.
+    }
+    let text = match old.as_ref().filter(|_| f.before.is_none()).and_then(|(_, o)| e.get(*o)) {
+        Some(m) => with_former(f, &m),
+        None => f.text.clone(),
+    };
+    let to = old.as_ref().map_or(to, |(of, _)| if of == GLOBAL { GLOBAL } else { to });
+    let tags = [TAG.to_string()];
+    e.project = Some(ns.to_string());
+    let saved = e.remember_until(to, &text, None, &tags, None, &Expiry::never());
+    let Some(o) = crate::never::or_none(saved)? else { return Ok(None) };
+    if o.duplicate_of.is_some() {
+        return Ok(o.duplicate_of);
+    }
+    // Saved meanwhile by the agent itself: one of the two is enough.
+    if o.similar.iter().any(|(i, _, s)| *i > shown_to && *i < o.id && *s > 0.8 && !mine(e.conn(), run, *i)) {
+        twice.push(o.id);
+        return Ok(None);
+    }
+    if f.at > 0 {
+        e.set_created_at(to, o.id, f.at)?;
+    }
+    let mut replaced = None;
+    if let Some((_, i)) = old.as_ref().filter(|_| f.before.is_some()) {
+        let by = backfill::follows(e.conn(), *i, f.at)?;
+        e.supersede(to, o.id, by)?;
+        n.former += 1;
+    } else if let Some((of, i)) = &old
+        && e.supersede(of, *i, o.id)?
+    {
+        replaced = Some(*i);
+        n.replaced += 1;
+    }
+    e.conn().execute(
+        "INSERT INTO capture_saved (run, memory_id, replaced, hash) VALUES (?1, ?2, ?3, ?4)",
+        params![run, o.id, replaced, hash(&f.text)],
+    )?;
+    let at = if f.at > 0 { f.at } else { e.clock() };
+    crate::origin::note(e, o.id, Some(id), at, Some(&f.quote));
+    n.saved += 1;
+    Ok(Some(o.id))
+}
+
+/// Put fact `f` with what waits for the user; false if nothing new waits.
+fn have_wait(e: &mut Engine, (id, ns): (&str, &str), scope: &[String], run: i64, f: &Fact) -> Result<bool> {
+    let old = f.replaces.or(f.before).filter(|o| e.note_in(scope, *o).is_some());
+    if f.before.is_some() && old.is_none() {
+        return Ok(false);
+    }
+    e.project = Some(ns.to_string());
+    let s = waiting::Save {
+        ns: if f.global { GLOBAL } else { ns }.to_string(),
+        text: f.text.clone(),
+        tags: vec![TAG.to_string()],
+        replaces: old.filter(|_| f.before.is_none()),
+        source: source::SESSION.to_string(),
+        session: Some(id.to_string()),
+        said_at: if f.at > 0 { f.at } else { e.clock() },
+        quote: Some(f.quote.clone()),
+        fact: Some(serde_json::json!({"session": id, "ns": ns, "fact": f})),
+        ..Default::default()
+    };
+    let put = crate::never::or_none(waiting::put(e, s, Some(run)))?;
+    Ok(matches!(put, Some(waiting::Put::Waits(_))))
+}
+
+/// Save a fact that waited, as `store` would have.
+pub fn accept(e: &mut Engine, run: i64, v: &Value) -> Result<i64> {
+    let f: Fact = serde_json::from_value(v["fact"].clone())?;
+    let (id, ns) = (v["session"].as_str().unwrap_or_default(), v["ns"].as_str().unwrap_or_default());
+    let scope = e.scope(ns);
+    let was = e.project.clone();
+    // The user has said yes to this one, however like another it is.
+    let done = store_one(e, (id, ns), &scope, run, &f, i64::MAX, &mut Report::default(), &mut vec![]);
+    e.project = was;
+    done?.ok_or_else(|| anyhow::anyhow!("it cannot be saved any more: drop it"))
 }
 
 /// Of a text, to know it again when the memory itself is gone.
@@ -1083,15 +1145,20 @@ pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, us
         return Ok(None);
     }
     e.conn().execute_batch(TABLES)?;
+    e.conn().execute_batch(waiting::SCHEMA)?;
     let q = "SELECT id FROM capture_runs WHERE undone IS NULL AND (?1 IS NULL OR id = ?1)
-             AND EXISTS (SELECT 1 FROM capture_saved WHERE run = capture_runs.id) ORDER BY id DESC LIMIT 1";
+             AND (EXISTS (SELECT 1 FROM capture_saved WHERE run = capture_runs.id)
+                  OR EXISTS (SELECT 1 FROM waiting_saves WHERE run = capture_runs.id)) ORDER BY id DESC LIMIT 1";
     let Some(run) = e.conn().query_row(q, [id], |r| r.get::<_, i64>(0)).optional()? else { return Ok(None) };
     let ids: Vec<i64> = {
         let mut q =
             e.conn().prepare("SELECT memory_id FROM capture_saved WHERE run = ?1 ORDER BY memory_id DESC")?;
         q.query_map([run], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
     };
-    let mut n = 0;
+    let mut n = waiting::undo_run(e.conn(), run)?;
+    if n > 0 {
+        e.wipe()?;
+    }
     for i in ids {
         n += usize::from(take_back(e, i)?);
     }

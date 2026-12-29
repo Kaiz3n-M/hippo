@@ -1373,6 +1373,11 @@ pub mod source {
     pub const IMPORT: &str = "import";
     /// Edited in `hippo-mem ui`.
     pub const UI: &str = "ui";
+
+    /// One of these, as it was written down.
+    pub fn known(s: &str) -> &'static str {
+        [AGENT, CAPTURE, SESSION, CORRECTED, CLI, IMPORT, UI].into_iter().find(|k| *k == s).unwrap_or(AGENT)
+    }
 }
 
 fn now() -> i64 {
@@ -4477,6 +4482,7 @@ impl Engine {
             };
             tx.execute("UPDATE memories SET cues = ?1 WHERE id = ?2", params![cues::store(&kept), id])?;
             playbook::mask_went_on(&tx, *id)?;
+            crate::origin::mask(&tx, *id)?;
             nss.insert(ns);
         }
         tx.commit()?;
@@ -4487,6 +4493,11 @@ impl Engine {
         }
         self.scrub(nss.iter().map(String::as_str))?;
         Ok(n)
+    }
+
+    /// Take what was just deleted beside the memories out of hippo's files.
+    pub fn wipe(&self) -> Result<bool> {
+        self.scrub([])
     }
 
     /// Rewrite the database file without its free space, where memories

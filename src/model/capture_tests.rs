@@ -957,3 +957,57 @@ fn what_is_on_the_never_save_list_is_not_saved_and_the_list_is_not_sent() {
         }
     }
 }
+
+#[test]
+fn a_saved_fact_keeps_the_words_and_the_session_it_rests_on() {
+    let h = Home::new("origin");
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "fix the export please, staging moved to Frankfurt last week by the way")]);
+    let fake = Fake::new(|_| {
+        let f = fact(1, "staging moved to Frankfurt last week", "Staging runs in Frankfurt.");
+        Ok(json!({ "facts": [f] }).to_string())
+    });
+    run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    let m = e.list("shop", 1, None).unwrap().remove(0);
+    let o = crate::origin::of(e.conn(), m.id).unwrap();
+    assert_eq!((o.session.as_deref(), date(o.at).as_str()), (Some("s1"), "2026-02-16"));
+    assert_eq!(o.quote.as_deref(), Some("staging moved to Frankfurt last week"));
+}
+
+#[test]
+fn with_review_on_what_it_reads_waits_and_is_taken_back_too() {
+    let h = Home::new("review");
+    let mut e = Engine::in_memory(None).unwrap();
+    e.source = source::AGENT;
+    let old = e.remember("shop", "Staging runs in Dublin", None, &[], None).unwrap().id;
+    e.set_created_at("shop", old, NOW - 90 * 86_400).unwrap();
+    waiting::turn(e.conn(), true).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "fix the export please, staging moved to Frankfurt last week, Marek runs it")]);
+    let fake = Fake::new(move |_| {
+        let mut f = fact(1, "staging moved to Frankfurt", "Staging runs in Frankfurt.");
+        f["replaces"] = json!(old);
+        f["was"] = json!("Dublin");
+        Ok(json!({"facts": [f, fact(1, "Marek runs it", "Marek runs the staging server.")]}).to_string())
+    });
+    let r = run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap();
+    assert_eq!((r.saved, r.waiting, r.replaced), (0, 2, 0));
+    assert_eq!(texts(&mut e, "shop"), ["Staging runs in Dublin"], "nothing changed yet");
+    let there = waiting::all(e.conn()).unwrap();
+    let id = there.iter().find(|w| w.save.text.contains("Frankfurt")).unwrap().id;
+    let new = waiting::accept(&mut e, id).unwrap();
+    // As it would have been stored: with its day, its words and the value before it.
+    let m = e.get(new).unwrap();
+    assert!(m.text.contains("Until 2026-02-16: Dublin"), "{}", m.text);
+    assert_eq!(date(m.created_at), "2026-02-16");
+    assert_eq!(e.source_of(new).unwrap().as_deref(), Some(source::SESSION));
+    assert_eq!(
+        crate::origin::of(e.conn(), new).unwrap().quote.as_deref(),
+        Some("staging moved to Frankfurt")
+    );
+    assert_eq!(texts(&mut e, "shop").len(), 1, "the other goes on waiting");
+    // The reading is undone with what still waits of it.
+    assert_eq!(undo(&mut e, None, NOW).unwrap().unwrap().1, 2);
+    assert_eq!((texts(&mut e, "shop"), waiting::count(e.conn())), (vec!["Staging runs in Dublin".into()], 0));
+}

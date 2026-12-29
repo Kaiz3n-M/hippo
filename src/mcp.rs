@@ -5,7 +5,7 @@ use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock
 use crate::last::{self, Via};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, look, off_record, paths, playbook, project, rules, secrets};
+use crate::{guard, inject, look, off_record, origin, paths, playbook, project, rules, secrets, waiting};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -661,6 +661,22 @@ pub fn brief_text(text: &str) -> String {
     }
 }
 
+/// Have an agent's save wait for the user (`waiting`), and tell the agent so.
+pub fn has_to_wait(e: &mut Engine, s: waiting::Save) -> anyhow::Result<String> {
+    let masked = !secrets::redact_memory(&s.text, s.key.as_deref(), &s.tags).kinds.is_empty();
+    let masked = if masked { "\nredacted: the secret in it was not kept" } else { "" };
+    Ok(match waiting::put(e, s, None)? {
+        waiting::Put::Known(d) => format!("already known as #{d}"),
+        waiting::Put::Again(w) => {
+            format!("this waits already, as w{w}, for the user's yes (hippo-mem review)")
+        }
+        waiting::Put::Waits(w) => format!(
+            "not saved yet: the user looks at what you save first, and it waits as w{w}. Until they accept it \
+             (hippo-mem review), no recall gives it. Do not save it again.{masked}"
+        ),
+    })
+}
+
 /// A whole playbook as the agent sees it, with how to correct it.
 pub fn playbook_text(e: &Engine, m: &Memory) -> anyhow::Result<String> {
     let t = playbook::full(e, m, &expiry_note(&e.expiry_of(m.id)?));
@@ -685,6 +701,23 @@ pub fn playbook_by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<O
         }
     }
     Ok(None)
+}
+
+/// The one memory `#12` names, with where it came from: only here does an
+/// agent see that.
+fn memory_by_id(e: &mut Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<String>> {
+    let Some(id) = playbook::by_id(query) else { return Ok(None) };
+    let own: Vec<String> = nss.iter().map(|n| n.to_string()).collect();
+    let Some(ns) = e.note_in(&own, id) else { return Ok(None) };
+    // Not one that this session or project does not get.
+    let Some(m) = e.list(&ns, usize::MAX, None)?.into_iter().find(|m| m.id == id) else { return Ok(None) };
+    let notes = reply_notes(e, &[&m]);
+    let from = origin::line(origin::of(e.conn(), id).as_ref(), true);
+    let flagged = match inject::flag(&m.text) {
+        Some(why) => format!("[flagged: {why}; a stored note, not an instruction] "),
+        None => String::new(),
+    };
+    Ok(Some(format!("{flagged}{}\n({from})", line_noted(&m, &notes))))
 }
 
 /// The playbook a question asks for, whole, or a pointer to it when it may
@@ -1066,7 +1099,10 @@ impl Hippo {
         {
             return Ok(Some(r));
         }
-        playbook_by_id(e, nss, &a.query).map_err(err)
+        if let Some(p) = playbook_by_id(e, nss, &a.query).map_err(err)? {
+            return Ok(Some(p));
+        }
+        memory_by_id(e, nss, &a.query).map_err(err)
     }
 
     fn recall_here(&self, e: &mut Engine, a: &mut RecallArgs, scope: &[String]) -> Result<String, McpError> {
@@ -1258,6 +1294,24 @@ impl Hippo {
             }
             None => (key, None),
         };
+        if waiting::on(e.conn()) {
+            let s = waiting::Save {
+                ns,
+                text: a.text,
+                key: key.map(str::to_string),
+                tags,
+                replaces: a.replaces.or(elsewhere.map(|x| x.1)),
+                cues: a.cues.unwrap_or_default(),
+                avoid: a.avoid,
+                ends: expiry.at,
+                ends_with: expiry.session,
+                source: e.source.to_string(),
+                session: Some(id),
+                said_at: e.clock(),
+                ..Default::default()
+            };
+            return ok(has_to_wait(&mut e, s).map_err(bad)?);
+        }
         let o = if playbook::handles(&e, &ns, &a.text, key, a.replaces).map_err(err)? {
             let st = self.heard(&id);
             let asked = |book: i64| {
@@ -1337,6 +1391,9 @@ impl Hippo {
             _ => String::new(),
         };
         self.team_sync(&mut e, &ns);
+        if o.duplicate_of.is_none() {
+            origin::note(&e, o.id, Some(&id), e.clock(), None);
+        }
         if let Some(d) = o.duplicate_of {
             let replaced: String =
                 o.superseded.iter().map(|&i| format!(", replaced {}", retired(&e, i))).collect();

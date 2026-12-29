@@ -426,7 +426,9 @@ function groups(most = 1e9) {
 
 // ---------------------------------------------------------------- moving
 
-const VIEWS = { map: ["Map", "map", "How the memories connect"], memories: ["Memories", "list", "All memories, as a list"], changes: ["Changes", "clock", "What memories said before"], tidy: ["Clean up", "tidy", "Repeats and outdated memories to check"], forget: ["Forget", "bin", "Find what is about a subject, and choose what goes"] };
+const VIEWS = { me: ["About you", "you", "What your agents know about you, in every project"], map: ["Map", "map", "How the memories connect"], memories: ["Memories", "list", "All memories, as a list"], changes: ["Changes", "clock", "What memories said before"], tidy: ["Clean up", "tidy", "Repeats and outdated memories to check"], forget: ["Forget", "bin", "Find what is about a subject, and choose what goes"], review: ["Review", "tidy", "What your agent saved and you have not looked at yet"] };
+/** "About you" is about no project, and Review is there only when it is on or something waits. */
+const views = () => Object.keys(VIEWS).filter((k) => (k === "me" ? S.ns === S.global : k === "review" ? S.waiting != null : true));
 function href(to) {
   const t = { ns: S.ns, view: S.view, q: "", ...to }, p = new URLSearchParams({ ns: t.ns, view: t.view });
   if (t.q && /map|forget/.test(t.view)) p.set("q", t.q);
@@ -437,12 +439,13 @@ function read() {
   const p = new URLSearchParams(location.search), v = p.get("view");
   if (p.get("ns")) S.ns = p.get("ns");
   S.q = p.get("q") || "";
-  S.view = VIEWS[v] ? v : "map";
+  S.view = VIEWS[v] ? v : "";
 }
 async function arrive(moved) {
   read(); shut(false);
   try {
     if (!D || D.ns !== S.ns) await refresh();
+    if (!views().includes(S.view)) S.view = S.ns === S.global ? "me" : "map";
     frame(); await draw();
     if (moved && S.view !== "map") $("main").focus({ preventScroll: true });
   } catch (e) { oops(e); }
@@ -450,32 +453,32 @@ async function arrive(moved) {
 async function refresh() {
   const s = await api("/api/state");
   S.seen = JSON.stringify(s.namespaces);
-  S.global = s.global; S.teams = s.teams || [];
+  S.global = s.global; S.waiting = s.waiting; S.teams = s.teams || [];
   S.spaces = s.namespaces.filter((x) => x.live && x.name !== s.global).sort((a, b) => a.name.localeCompare(b.name));
   S.you = s.namespaces.find((x) => x.name === s.global)?.live || 0;
   if (!S.ns) S.ns = (S.spaces.find((x) => x.name === s.here) || S.spaces[0] || { name: s.here && !S.you ? s.here : s.global }).name;
   await load();
 }
 function oops(e) {
-  const known = S.view === "map" ? "Map" : VIEWS[S.view][0];
+  const known = (VIEWS[S.view] || VIEWS.map)[0];
   document.body.classList.remove("on-map");
   $("main").replaceChildren(el("div", { class: "top" }, el("h1", {}, known)), el("div", { class: "scroll" }, el("div", { class: "col" }, el("h2", { style: "font-size:17px" }, "That didn't work"), el("p", { class: "lead", role: "alert", style: "margin-top:6px" }, e.message))));
 }
 function frame() {
-  const n = { memories: D.mine.length, changes: D.mine.filter((m) => m.past.length).length, tidy: D.tidy ? D.tidy.same.length + D.tidy.stale.length : 0 };
+  const n = { memories: D.mine.length, changes: D.mine.filter((m) => m.past.length).length, tidy: D.tidy ? D.tidy.same.length + D.tidy.stale.length : 0, review: S.waiting };
   const count = (x) => (x ? el("span", { class: "n" }, x.toLocaleString("en")) : null);
   const nav = (k) => { const b = btn("nav", () => go({ view: k }), icon(VIEWS[k][1]), el("b", {}, VIEWS[k][0]), count(n[k])); b.title = VIEWS[k][2]; return b; };
   const tab = (k) => btn(null, () => go({ view: k }), VIEWS[k][0]);
   const mark = (b, k) => (S.view === k && b.setAttribute("aria-current", "page"), b);
-  const space = (name, live, ic) => { const b = btn("nav", () => go({ ns: name }), icon(ic), el("b", {}, Who(name)), count(live)); if (name === S.ns && !nobody()) b.setAttribute("aria-current", "true"); return b; };
-  $("views").replaceChildren(...Object.keys(VIEWS).map((k) => mark(nav(k), k)));
-  $("tabs").replaceChildren(...Object.keys(VIEWS).map((k) => mark(tab(k), k)));
+  const space = (name, live, ic) => { const b = btn("nav", () => go({ ns: name, ...(name === S.global ? { view: "me" } : {}) }), icon(ic), el("b", {}, Who(name)), count(live)); if (name === S.ns && !nobody()) b.setAttribute("aria-current", "true"); return b; };
+  $("views").replaceChildren(...views().map((k) => mark(nav(k), k)));
+  $("tabs").replaceChildren(...views().map((k) => mark(tab(k), k)));
   const rest = S.spaces.some((x) => x.name === S.ns) || S.ns === S.global ? S.spaces : [...S.spaces, { name: S.ns, live: 0 }];
   $("spaces").replaceChildren(rest.length ? el("p", { class: "cap" }, "Projects") : "", ...rest.map((x) => space(x.name, x.live, "folder")), el("p", { class: "cap" }, "In every project"), space(S.global, S.you, "you"));
   $("pick").replaceChildren(...rest.map((x) => el("option", { value: x.name, selected: x.name === S.ns }, x.name)), el("option", { value: S.global, selected: S.ns === S.global }, "About you"));
   document.title = `${VIEWS[S.view][0]}: ${Who(S.ns)} · hippo-mem`;
 }
-const draw = () => ({ map: home, memories, changes, tidy, forget })[S.view]();
+const draw = () => ({ me, map: home, memories, changes, tidy, forget, review })[S.view]();
 /** A page with a title, what it is, and its controls. */
 function page(sub, tools, ...kids) {
   document.body.classList.remove("on-map"); M = null;
@@ -1011,7 +1014,7 @@ function show(id, opener) {
   }, icon("bin"), "Delete");
 
   const mine = D.of.get(m.id) || [], team = S.teams.includes(m.namespace);
-  const facts = [["Saved", day(m.date)], SOURCE[m.source] ? ["Saved by", SOURCE[m.source].startsWith("hippo") ? SOURCE[m.source] : cap(SOURCE[m.source])] : null, ["Project", m.namespace === S.global ? "All, because it is about you" : m.namespace], m.expires ? ["Kept", m.expires] : null, m.only ? ["Files", cap(m.only)] : null,
+  const facts = [["Saved", day(m.date)], m.said ? ["From", cap(m.said)] : null, SOURCE[m.source] ? ["Saved by", SOURCE[m.source].startsWith("hippo") ? SOURCE[m.source] : cap(SOURCE[m.source])] : null, ["Project", m.namespace === S.global ? "All, because it is about you" : m.namespace], m.expires ? ["Kept", m.expires] : null, m.only ? ["Files", cap(m.only)] : null,
     team ? ["Team", [m.shared ? "Shared through git " : "Only you have it ", btn("btn", run(async () => { await api("/api/share", { id: m.id, ns: m.namespace, share: !m.shared }); await again(m.id); $("say").textContent = m.shared ? "No longer shared" : "Shared"; }), m.shared ? "Stop sharing" : "Share with team")]] : null,
     mine.length ? ["About", mine.map(tag)] : null].filter(Boolean);
   const kids = [body, el("p", { class: "note soft", role: "status" }), el("dl", { class: "pr" }, facts.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)])), say];
@@ -1149,6 +1152,31 @@ async function tidy() {
     (run) => [m.fix ? btn("btn go", run(() => api("/api/edit", { id: m.id, ns: m.namespace, text: m.fix })), "Use the suggestion") : null, btn("btn", run(() => api("/api/stale/keep", { id: m.id })), "Still true"), btn("btn", (e) => show(m.id, e.currentTarget), "Open")])));
 }
 
+// ------------------------------------------------- about you, and review
+
+async function me() {
+  if (!D.live.length) return page("", null).append(nothing());
+  const out = page(mems(D.mine.length), null), d = D, { groups } = await inNs("/api/me");
+  if (S.view !== "me" || D !== d) return;
+  for (const g of groups) {
+    const v = g.memories.map((m) => D.all.get(m.id)).filter(Boolean);
+    if (v.length) out.append(el("h2", { class: "gh" }, g.name, el("span", {}, v.length.toLocaleString("en"))), ...v.map((m) => row(m)));
+  }
+}
+/** What waits for a yes, of every project. */
+async function review() {
+  const col = el("div", { class: "col" });
+  page("", null, col);
+  const { on, waiting } = await api("/api/waiting");
+  if (S.view !== "review") return;
+  const say = el("p", { class: "err", role: "alert" }), ids = waiting.map((w) => w.id);
+  const run = (body, done) => async (e) => { const b = e.currentTarget; b.disabled = true; let wrong = ""; try { await api("/api/waiting", body); } catch (x) { wrong = x.message; } await refresh(); if (S.waiting == null) return go({ view: "map" }); frame(); await review(); if (wrong) $("main").querySelector(".err").textContent = wrong; $("say").textContent = wrong || done; $("main").focus(); };
+  col.append(el("p", { class: "lead" }, waiting.length ? "Your agent saved these by itself. No session gets one until you accept it." : on ? "Nothing waits. What your agent saves by itself shows up here first." : "Nothing waits."), say);
+  if (ids.length > 1) col.append(el("div", { class: "acts" }, btn("btn", run({ accept: ids }, "Accepted"), `Accept all ${ids.length}`)));
+  col.append(...waiting.map((w) => el("section", { class: "item" }, el("dl", { class: "pair" }, [["It says", words(w.text)], w.quote ? ["You said", el("p", {}, `“${w.quote}”`)] : null, w.replaces ? ["In place of", words(w.replaces.text)] : null, ["Project", w.project === S.global ? "All, because it is about you" : w.project], ["Saved", day(w.saved) + (w.long ? ", more than 30 days ago" : "")], w.flagged ? ["Careful", "It reads like an instruction to an agent"] : null].filter(Boolean).map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)])),
+    el("div", { class: "acts" }, btn("btn go", run({ accept: [w.id] }, "Accepted"), "Accept"), btn("btn", run({ drop: [w.id] }, "Deleted"), "Delete")))));
+}
+
 // --------------------------------------------------------------- forget
 
 /** What may be about a subject. Nothing is chosen until the person does. */
@@ -1207,7 +1235,7 @@ const system = matchMedia("(prefers-color-scheme: dark)"), paintTheme = () => { 
 paintTheme(); system.addEventListener("change", paintTheme);
 for (const b of document.querySelectorAll(".theme")) { b.append(icon("half")); b.addEventListener("click", () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; store.set(root.dataset.theme); }); }
 $("lock").replaceWith(icon("lock"));
-$("pick").addEventListener("change", (e) => go({ ns: e.target.value }));
+$("pick").addEventListener("change", (e) => go({ ns: e.target.value, ...(e.target.value === S.global ? { view: "me" } : {}) }));
 addEventListener("popstate", () => arrive(false));
 addEventListener("keydown", (e) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);

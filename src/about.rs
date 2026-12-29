@@ -374,7 +374,9 @@ fn rows(e: &mut Engine, nss: &[String]) -> Result<Vec<Row>> {
                 continue;
             }
             let key = r.mem.key.as_deref().unwrap_or("");
-            let whole = format!("{} {key} {} {}", r.mem.text, r.mem.tags.join(" "), r.cues);
+            // The words it was saved from may name what it does not.
+            let quote = crate::origin::stored(e.conn(), r.mem.id).unwrap_or_default();
+            let whole = format!("{} {key} {} {} {quote}", r.mem.text, r.mem.tags.join(" "), r.cues);
             r.words = text::terms(&whole).into_iter().collect();
             r.written = tokens(&whole).map(|(_, w)| w.to_string()).collect();
             r.tokens = tokens(&whole).map(|(_, w)| w.to_lowercase()).collect();

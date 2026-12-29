@@ -14,7 +14,7 @@ use super::{Config, Limited, Stage, hold, note_failure, read, take_back};
 use super::{Fact, MIN_WORDS, Memory, No, Piece, Report, TABLES, Who, entries, fit, held, kept, used};
 use crate::engine::Engine;
 use crate::transcripts::Past;
-use crate::{day, mcp, pause, project};
+use crate::{day, mcp, pause, project, waiting};
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
@@ -465,6 +465,7 @@ impl Report {
         self.calls += r.calls;
         self.failed += r.failed;
         self.saved += r.saved;
+        self.waiting += r.waiting;
         self.replaced += r.replaced;
         self.former += r.former;
         self.dropped += r.dropped;
@@ -555,8 +556,10 @@ pub fn undo(e: &mut Engine, now: i64) -> Result<Option<(usize, usize)>> {
         return Ok(None);
     }
     e.conn().execute_batch(TABLES)?;
+    e.conn().execute_batch(waiting::SCHEMA)?;
     let q = "SELECT max(batch) FROM capture_past_runs JOIN capture_runs ON id = run
-             WHERE undone IS NULL AND EXISTS (SELECT 1 FROM capture_saved s WHERE s.run = capture_past_runs.run)";
+             WHERE undone IS NULL AND (EXISTS (SELECT 1 FROM capture_saved s WHERE s.run = capture_past_runs.run)
+                                       OR EXISTS (SELECT 1 FROM waiting_saves w WHERE w.run = capture_past_runs.run))";
     let Some(batch) = e.conn().query_row(q, [], |r| r.get::<_, Option<i64>>(0))? else { return Ok(None) };
     // The last saved first, across the sessions: each stands on those before.
     let ids: Vec<(i64, i64)> = {
@@ -566,8 +569,22 @@ pub fn undo(e: &mut Engine, now: i64) -> Result<Option<(usize, usize)>> {
         )?;
         q.query_map([batch], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?
     };
-    let sessions: HashSet<i64> = ids.iter().map(|i| i.1).collect();
+    let mut sessions: HashSet<i64> = ids.iter().map(|i| i.1).collect();
+    let runs: Vec<i64> = {
+        let mut q = e.conn().prepare("SELECT run FROM capture_past_runs WHERE batch = ?1")?;
+        q.query_map([batch], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+    };
     let mut n = 0;
+    for run in runs {
+        let waited = waiting::undo_run(e.conn(), run)?;
+        if waited > 0 {
+            sessions.insert(run);
+            n += waited;
+        }
+    }
+    if n > 0 {
+        e.wipe()?;
+    }
     for (id, _) in ids {
         n += usize::from(take_back(e, id)?);
     }

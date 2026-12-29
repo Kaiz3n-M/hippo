@@ -51,7 +51,7 @@ fn entry(v: &Value) -> String {
 /// The export of `only` (or everything) as one file per project.
 pub fn export(engine: &mut Engine, only: Option<&str>) -> Result<(BTreeMap<String, String>, usize)> {
     let mut lines = Vec::new();
-    let n = transfer::export(engine, only, &mut lines)?;
+    let n = transfer::export(engine, only, false, &mut lines)?;
     let mut by: BTreeMap<String, BTreeMap<(u8, &str), Vec<Value>>> = BTreeMap::new();
     for line in String::from_utf8(lines)?.lines() {
         let v: Value = serde_json::from_str(line)?;
@@ -157,7 +157,7 @@ pub fn write(engine: &mut Engine, only: Option<&str>, to: Option<&Path>) -> Resu
 /// Each playbook as `<to>/<name>/SKILL.md`.
 pub fn skills(engine: &mut Engine, only: Option<&str>, to: &Path) -> Result<String> {
     let mut lines = Vec::new();
-    transfer::export(engine, only, &mut lines)?;
+    transfer::export(engine, only, false, &mut lines)?;
     folder(to)?;
     let (mut written, mut kept, mut used) = (0, Vec::new(), Vec::<String>::new());
     for line in String::from_utf8(lines)?.lines() {
@@ -288,7 +288,7 @@ mod tests {
 
     fn all(e: &mut Engine) -> String {
         let mut b = Vec::new();
-        transfer::export(e, None, &mut b).unwrap();
+        transfer::export(e, None, false, &mut b).unwrap();
         String::from_utf8(b).unwrap()
     }
 

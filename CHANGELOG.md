@@ -12,8 +12,22 @@
   past sessions there are. How good the memories from old sessions are has not been measured
   yet ([the sessions you had before](docs/how-it-works.md#the-sessions-you-had-before)).
 
+- **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
+  you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
+  secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets
+  them only when it asks for that memory by its number. They are deleted with the memory, never go
+  into the team's file, and into an export only with `--with-sources`
+  ([where a memory came from](docs/cli.md#where-a-memory-came-from)).
+- **`hippo-mem review on`** (off by default): what your agent or `capture` saves by itself waits for
+  your yes and is not recalled before. `hippo-mem review` lists it, `accept` and `drop` decide, on the
+  command line or in `hippo-mem ui`. What you state yourself is saved at once
+  ([review before saving](docs/cli.md#review-before-saving)).
+- **`hippo-mem me`** shows what hippo-mem knows about you, grouped into preferences, how you work,
+  people, places and other, without a model. In `hippo-mem ui` it opens "About you".
+
 ### Changed
 
+- `recall("#12")` returns that memory, also when it is no playbook. It was searched for as a word before.
 - `hippo-mem capture undo` of a reading whose memory was replaced since no longer makes the
   value before it current again: that becomes a former value of the newer one.
 

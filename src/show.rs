@@ -1,10 +1,11 @@
 //! `hippo-mem show <id>`: one memory and everything the store knows about it.
-//! Nothing is stored for it: the session comes from what `capture` read, or
-//! from the note of the save (`last`), and may be unknown.
+//! The session and the words come from what was noted at the save (`origin`);
+//! for a memory from before that, the session from what `capture` read or from
+//! `last`, and either may be unknown.
 
 use crate::engine::Engine;
 use crate::history::{self, Store};
-use crate::{day, guard, inject, secrets};
+use crate::{day, guard, inject, origin, secrets};
 use anyhow::{Result, bail};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -35,7 +36,10 @@ fn session(conn: &Connection, id: i64, scoped: &Option<String>) -> Option<(Strin
     let wrote = "SELECT r.session FROM receipt_items i JOIN receipts r ON r.seq = i.seq
                  WHERE i.id = ?1 AND i.why = 'wrote' AND r.session != '' AND r.session NOT GLOB 'mcp-*'
                  ORDER BY r.at";
-    text(wrote).map(|s| (s, "the agent saved it there"))
+    if let Some(s) = text(wrote) {
+        return Some((s, "the agent saved it there"));
+    }
+    origin::of(conn, id)?.session.map(|s| (s, "it was saved there"))
 }
 
 /// Everything known, as `--json` gives it; the text output is made from it.
@@ -70,6 +74,7 @@ pub fn card(e: &Engine, id: i64) -> Result<Value> {
     let files =
         rows(conn, "SELECT DISTINCT path FROM import_files WHERE memory = ?1", id, |r| r.get::<_, String>(0));
     let by = session(conn, id, &row.session);
+    let from = origin::of(conn, id);
     Ok(json!({
         "id": id,
         "project": row.ns,
@@ -84,6 +89,9 @@ pub fn card(e: &Engine, id: i64) -> Result<Value> {
         "expires_at": row.expires_at,
         "session": by.as_ref().map(|b| &b.0),
         "session_from": by.as_ref().map(|b| b.1),
+        "said_at": from.as_ref().map(|o| o.at),
+        "quote": from.as_ref().and_then(|o| o.quote.as_deref()),
+        "from": from.as_ref().map(|o| origin::line(Some(o), false)),
         "commit": code.first().and_then(|c| c.0.clone()),
         "repository": code.first().map(|c| c.1.clone()),
         "imported_from": files.iter().filter(|f| !f.is_empty()).collect::<Vec<_>>(),
@@ -121,6 +129,12 @@ pub fn text(c: &Value) -> String {
     match c["session"].as_str() {
         Some(id) => line("session", format!("{id} ({})", s("session_from"))),
         None => line("session", "not recorded".into()),
+    }
+    line("from", c["from"].as_str().unwrap_or("not recorded").to_string());
+    if let Some(id) = c["session"].as_str().and_then(origin::real) {
+        // Without --all only the sessions of this folder's project are read.
+        let all = if c["project"] == crate::mcp::GLOBAL { " --all" } else { "" };
+        line("next", format!("hippo-mem sessions show {id}{all}"));
     }
     match (c["commit"].as_str(), c["repository"].as_str()) {
         (Some(sha), Some(root)) => line("commit", format!("{sha} in {root}")),

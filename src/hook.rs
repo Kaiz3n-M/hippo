@@ -433,6 +433,10 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let clean = secrets::redact(p).0;
     let keep =
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
+    // The session it was said in, and the sentence.
+    let from = |e: &Engine, id: i64, said: Option<String>| {
+        crate::origin::note(e, id, e.session.as_deref(), e.clock(), said.as_deref());
+    };
     let mut refused = false;
     let facts = if engine.paused { vec![] } else { capture::extract(&clean) };
     for f in facts.iter().filter(|f| f.scope != Scope::Nowhere && keep(&f.text)) {
@@ -446,6 +450,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             continue;
         };
         if o.duplicate_of.is_none() {
+            from(engine, o.id, capture::said(&clean, &f.text));
             saved.push((o.id, f.text.clone()));
         }
     }
@@ -472,6 +477,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
                 continue;
             };
             if o.duplicate_of.is_none() {
+                from(engine, o.id, capture::said_for_now(&clean, &t.text));
                 temporary.push((o.id, t.text));
             }
         }
@@ -744,6 +750,8 @@ pub fn stop(
                 .map(|m| m.created_at),
         );
     }
+    // Saved too, as far as the agent goes: the user has yet to look at it.
+    saved.extend(crate::waiting::times(engine.conn(), &engine.scope(ns)));
     let reason = if reads { None } else { session::nudge(&st, |t| saved.iter().any(|&c| c >= t)) };
     st.ns = ns.to_string();
     st.branch = goon::branch(&st.root);
