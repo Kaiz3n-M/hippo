@@ -1504,6 +1504,18 @@ pub fn installed(agent: Agent) -> bool {
     dirs.iter().any(|d| d.is_dir())
 }
 
+/// The copies setup kept of files it changed, which are still there.
+pub fn backups() -> Vec<PathBuf> {
+    let Ok(exe) = this_exe() else { return Vec::new() };
+    let mut out: Vec<PathBuf> =
+        AGENTS.iter().flat_map(|a| a.parts(&exe)).map(|p| sibling(&p.path, "hippo-backup")).collect();
+    out.push(settings_path().with_extension("json.hippo-backup"));
+    out.retain(|p| p.exists());
+    out.sort();
+    out.dedup();
+    out
+}
+
 /// How one piece of an integration looks on disk.
 pub enum Status {
     Ok,

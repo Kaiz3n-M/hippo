@@ -1,9 +1,10 @@
-//! The first thing someone does with hippo: `setup` for every agent found
-//! here, and what to do once it is set up.
+//! The first and the last thing someone does with hippo: `setup` for every
+//! agent found here, what to do once it is set up, and `uninstall`.
 
 use crate::setup::{self, AGENTS, Agent};
 use anyhow::{Result, bail};
 use std::io::{BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 
 /// An agent hippo can be set up in.
 #[derive(Clone, Copy)]
@@ -163,5 +164,176 @@ pub fn ending(notes: Option<usize>) {
             "\nHave notes in a project (CLAUDE.md, AGENTS.md, another memory server)? \
              `{hippo} import` there shows what it would keep."
         ),
+    }
+}
+
+/// `hippo uninstall`: take hippo out of every agent. `rules` removes what
+/// `hippo rules` wrote into instruction files.
+pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) -> Result<()> {
+    let (mut found, mut broken) = (false, Vec::new());
+    for t in Target::all() {
+        let lines = match t.preview(true, false) {
+            Ok(lines) => lines,
+            Err(e) => {
+                println!("{}: take hippo out by hand, {e:#}", t.name());
+                broken.push(t.name());
+                continue;
+            }
+        };
+        if lines.is_empty() {
+            continue;
+        }
+        found = true;
+        println!("{}", t.name());
+        if dry_run {
+            lines.iter().for_each(|l| println!("    would {l}"));
+        } else if let Err(e) =
+            t.run(setup::Options { dry_run: false, no_hooks: false, remove: true, many: true })
+        {
+            println!("    {e:#}");
+            broken.push(t.name());
+        }
+    }
+    if !dry_run {
+        for p in rules()? {
+            found = true;
+            println!("removed the rules from {}", p.display());
+        }
+    }
+    if !found && broken.is_empty() {
+        println!("No agent here has anything of hippo's to take out.");
+    }
+    if !broken.is_empty() {
+        bail!("not taken out in full: {} (see above)", broken.join(", "));
+    }
+    Ok(())
+}
+
+/// "1 memory", "2 memories".
+fn memories(n: i64) -> String {
+    format!("{n} {}", if n == 1 { "memory" } else { "memories" })
+}
+
+/// What `uninstall` leaves, and how to delete it.
+pub fn stays(home: &Path, db: &Path, count: Option<i64>) {
+    let hippo = command_name();
+    println!("\nWhat stays:");
+    let count = count.map_or_else(String::new, |n| format!(" ({})", memories(n)));
+    if db.exists() {
+        println!("  your memories{count}: {}\n      to delete them: {hippo} uninstall --data", db.display());
+    }
+    if home.join("models").exists() {
+        println!(
+            "  the models: {}\n      to delete them: {hippo} uninstall --data",
+            home.join("models").display()
+        );
+    }
+    if let Ok(exe) = setup::this_exe() {
+        println!("  the program: {}\n      to delete it: delete that file", exe.display());
+    }
+    println!(
+        "  team files (.hippo/memories.jsonl in your repositories): they belong to the repository;\n      \
+         to delete one: git rm .hippo/memories.jsonl"
+    );
+    let backups = setup::backups();
+    if !backups.is_empty() {
+        println!(
+            "  copies of settings from before hippo changed them (delete when you no longer want them):"
+        );
+        backups.iter().for_each(|b| println!("      {}", b.display()));
+    }
+}
+
+/// The files of `home` and `db` that are hippo's, by name: the folder can
+/// hold another tool's too.
+fn data(home: &Path, db: &Path) -> Vec<PathBuf> {
+    let beside = |suffix: &str| {
+        let mut p = db.as_os_str().to_owned();
+        p.push(suffix);
+        PathBuf::from(p)
+    };
+    let mut v = vec![db.to_path_buf()];
+    v.extend(["-wal", "-shm", "-journal", "-index", "-scrub"].map(beside));
+    v.extend(
+        ["sessions", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
+            .map(|f| home.join(f)),
+    );
+    let models = home.join("models");
+    // Kept elsewhere and linked here: only the link goes.
+    if std::fs::symlink_metadata(&models).is_ok_and(|m| m.is_symlink()) {
+        v.push(models);
+    } else {
+        let ours = |n: &str| n.contains("__") || n.starts_with("close-encoders");
+        for e in std::fs::read_dir(&models).into_iter().flatten().flatten() {
+            if ours(&e.file_name().to_string_lossy()) {
+                v.push(e.path());
+            }
+        }
+    }
+    v.retain(|p| std::fs::symlink_metadata(p).is_ok());
+    v
+}
+
+/// Delete memories and models, after a `yes` typed to a question that says
+/// how many memories go. Whether they did.
+pub fn delete_data(home: &Path, db: &Path, count: i64, answer: Option<&mut dyn BufRead>) -> Result<bool> {
+    let files = data(home, db);
+    if files.is_empty() {
+        println!("\nThere are no memories or models to delete.");
+        return Ok(false);
+    }
+    let Some(answer) = answer else {
+        bail!(
+            "--data deletes {} for good, so it takes a `yes` typed at a terminal of your own: \
+             run `hippo uninstall --data` there. No memory or model was deleted",
+            memories(count)
+        );
+    };
+    println!("\nThis deletes {}, their history and the downloaded models, for good:", memories(count));
+    files.iter().for_each(|f| println!("    {}", f.display()));
+    print!("Type yes to delete them: ");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    answer.read_line(&mut line)?;
+    if line.trim() != "yes" {
+        println!("Kept.");
+        return Ok(false);
+    }
+    for f in &files {
+        if std::fs::symlink_metadata(f)?.is_dir() {
+            std::fs::remove_dir_all(f)?;
+        } else {
+            std::fs::remove_file(f)?;
+        }
+    }
+    // Only if nothing else is left in them.
+    let _ = std::fs::remove_dir(home.join("models"));
+    let _ = std::fs::remove_dir(home);
+    println!("Deleted {} and the models.", memories(count));
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_goes_only_after_yes_and_only_hippos() {
+        let home = std::env::temp_dir().join(format!("hippo-data-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("models/org__model")).unwrap();
+        std::fs::create_dir_all(home.join("models/theirs")).unwrap();
+        let db = home.join("memory.db");
+        for f in ["memory.db", "memory.db-wal", "hippo.db"] {
+            std::fs::write(home.join(f), "x").unwrap();
+        }
+        assert!(delete_data(&home, &db, 3, None).is_err());
+        assert!(!delete_data(&home, &db, 3, Some(&mut "y\n".as_bytes())).unwrap());
+        assert!(db.exists() && home.join("models/org__model").exists());
+        assert!(delete_data(&home, &db, 3, Some(&mut "yes\n".as_bytes())).unwrap());
+        assert!(!db.exists() && !home.join("memory.db-wal").exists());
+        assert!(!home.join("models/org__model").exists());
+        assert!(home.join("hippo.db").exists() && home.join("models/theirs").exists());
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

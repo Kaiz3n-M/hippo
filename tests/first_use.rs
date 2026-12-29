@@ -195,7 +195,7 @@ fn setup_without_an_agent_asks_first() {
 }
 
 #[test]
-fn setup_yes_sets_up_every_agent_found() {
+fn setup_yes_sets_up_every_agent_found_and_uninstall_takes_it_out() {
     let h = Home::new("all");
     let (codex, cursor) = two_agents(&h);
     let before = (read(&codex), read(&cursor));
@@ -210,15 +210,52 @@ fn setup_yes_sets_up_every_agent_found() {
     assert!(out.contains("2 memories") && out.contains("import --yes"), "{out}");
     let again = h.ok(&["setup", "--yes"]);
     assert!(again.contains("Codex: already set up") && again.contains("Cursor: already set up"), "{again}");
-    let _ = before;
+
+    h.ok(&["remember", "Staging is the blue cluster"]);
+    let dry = h.ok(&["uninstall", "--dry-run"]);
+    assert!(dry.contains("would") && read(&codex).contains("serve"), "{dry}");
+    let out = h.ok(&["uninstall"]);
+    assert_eq!((read(&codex), read(&cursor)), before, "{out}");
+    assert!(!h.at(".codex/hooks.json").exists() && !h.at(".cursor/hooks.json").exists());
+    assert!(
+        out.contains("What stays") && out.contains("(1 memory)") && out.contains("uninstall --data"),
+        "{out}"
+    );
+    assert!(h.ok(&["list"]).contains("blue cluster"));
+    let none = h.ok(&["uninstall"]);
+    assert!(none.contains("No agent here has anything of hippo's"), "{none}");
+
+    // No terminal to type yes at: nothing is deleted.
+    let out = h.run(&["uninstall", "--data"]);
+    assert!(!out.status.success() && both(&out).contains("1 memory"), "{}", both(&out));
+    assert!(h.ok(&["list"]).contains("blue cluster"));
+}
+
+#[test]
+fn another_tools_entries_outlive_uninstall() {
+    let h = Home::new("theirs");
+    let path = h.at(".cursor/mcp.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let theirs = "{\n  \"mcpServers\": {\n    \"hippo\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"hippo-memory\",\n        \"mcp\"\n      ]\n    }\n  }\n}\n";
+    std::fs::write(&path, theirs).unwrap();
+    h.ok(&["setup", "--yes"]);
+    assert!(read(&path).contains("hippo-mcp"));
+    h.ok(&["uninstall"]);
+    assert_eq!(read(&path), theirs);
 }
 
 #[cfg(unix)]
 #[test]
-fn setup_finds_claude_code() {
+fn setup_finds_claude_code_and_uninstall_removes_its_server() {
     let h = Home::new("claude");
     let log = h.fake_claude();
     let out = h.ok(&["setup", "--yes"]);
     assert!(out.contains("Claude Code") && read(&log).contains("mcp add"), "{out}");
     assert!(read(&h.at(".claude/settings.json")).contains("hook prompt"));
+    // As Claude Code records it; the fake one does not.
+    let record = serde_json::json!({"mcpServers": {"hippo": {"command": env!("CARGO_BIN_EXE_hippo"), "args": ["serve"]}}});
+    std::fs::write(h.at(".claude/.claude.json"), record.to_string()).unwrap();
+    h.ok(&["uninstall"]);
+    assert!(read(&log).contains("mcp remove --scope user hippo"));
+    assert!(!read(&h.at(".claude/settings.json")).contains("hook prompt"));
 }

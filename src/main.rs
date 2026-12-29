@@ -482,6 +482,15 @@ enum Cmd {
         #[arg(long, requires = "agent")]
         remove: bool,
     },
+    /// Take hippo out of every agent it was set up in. Your memories stay.
+    Uninstall {
+        /// Delete the memories and models too, after you type yes.
+        #[arg(long, conflicts_with = "dry_run")]
+        data: bool,
+        /// Show what would change without changing anything.
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Evaluate retrieval on a labelled dataset (see eval/).
     Bench {
         #[arg(default_value = "eval/dataset.json")]
@@ -621,6 +630,33 @@ fn notes_to_import(cli: &Cli) -> Option<usize> {
         Ok(import::plan(&mut engine, &ask, Vec::new())?.new.len())
     };
     count().ok()
+}
+
+fn uninstall(cli: &Cli, data: bool, dry_run: bool) -> Result<()> {
+    let db = db_path(cli);
+    let taken_out = onboard::uninstall(dry_run, || confirmed::remove_with(&db));
+    // Every memory, current or replaced: what `--data` deletes.
+    let memories = db.exists().then(|| -> Result<i64> {
+        let conn = rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        Ok(conn.query_row("SELECT count(*) FROM memories WHERE superseded_by IS NULL", [], |r| r.get(0))?)
+    });
+    let memories = memories.and_then(Result::ok);
+    if !data {
+        onboard::stays(&home(), &db, memories);
+        return taken_out;
+    }
+    taken_out?;
+    // The question must name the number: without it, nothing goes.
+    if db.exists() && memories.is_none() {
+        anyhow::bail!("could not count the memories in {}; no memory or model was deleted", db.display());
+    }
+    use std::io::IsTerminal;
+    let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    let mut stdin = std::io::stdin().lock();
+    let answer =
+        (person && confirmed::agents_shell().is_none()).then_some(&mut stdin as &mut dyn std::io::BufRead);
+    onboard::delete_data(&home(), &db, memories.unwrap_or(0), answer)?;
+    Ok(())
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1334,6 +1370,9 @@ async fn run() -> Result<()> {
     private::close(&home());
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
+    }
+    if let Cmd::Uninstall { data, dry_run } = cli.cmd {
+        return uninstall(&cli, data, dry_run);
     }
     if let Cmd::Setup { agent, yes, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
@@ -2173,6 +2212,7 @@ async fn run() -> Result<()> {
         Cmd::Bench { .. }
         | Cmd::Hook { .. }
         | Cmd::Setup { .. }
+        | Cmd::Uninstall { .. }
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
         | Cmd::PlaybookEval { .. }
