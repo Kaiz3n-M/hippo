@@ -191,7 +191,7 @@ fn it_reads_goes_on_after_a_crash_and_is_taken_back() {
         &["There are no past sessions here that hippo has not read"],
     );
     assert_eq!(s.sent().len(), 4);
-    has(&s.ok("shop", &["capture", "undo", "2"]), &["Took back reading 2: 1 memories"]);
+    has(&s.ok("shop", &["capture", "undo", "2"]), &["Took back reading 2: 1 memory is"]);
     has(&s.ok("shop", &["capture", "past", "--undo"]), &["from 2 sessions. Memories gone: 2"]);
     assert!(!s.ok("shop", &["list"]).contains("800") && !s.ok("blog", &["list"]).contains("800"));
 }

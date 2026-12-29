@@ -3,7 +3,7 @@
 ## 0.29.0
 
 `capture past` and the new commands do nothing until you run them, and `review` is off. With
-them unused, recall gives the same replies as 0.28.0, but for what is under Changed and Fixed.
+them unused, recall gives the same replies as 0.28.1, but for what is under Changed and Fixed.
 
 ### Added
 
