@@ -57,7 +57,7 @@ story. In a store without long memories nothing changes for shorter ones.
   of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
   instead of 146). Short ones take as long as before.
 - The hook adds more text: at long messages with an answer about 1,230 characters on average
-  instead of 670. At short questions only where memories are longer than a few lines: 1,081
+  instead of 670. At short questions only where memories are longer than a few lines: 1,075
   instead of 634 in a store of 60 memories of 300 to 900 characters.
 - A needed memory of 1,200 characters or more is only named at 27% of the long messages, so the
   agent has to ask for it.
