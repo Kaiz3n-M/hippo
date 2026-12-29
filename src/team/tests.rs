@@ -1156,3 +1156,75 @@ fn a_stopped_sync_goes_on_after_a_merge() {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+/// An unshared note that had once replaced a shared one is private, also when a teammate
+/// says the same later: so is what the user makes of it.
+#[test]
+fn an_edit_of_an_unshared_note_stays_private_when_a_teammate_says_the_same() {
+    let mut t = Two::new("bornmet");
+    let key = Some("till.port");
+    let a = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[a]).unwrap();
+    t.sync(true);
+    let b = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.sync(true);
+    unshare(&mut t.ann, NS, &[b]).unwrap();
+    t.sync(true);
+    let same = t.bob.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    share(&mut t.bob, NS, &[same]).unwrap();
+    t.sync(false);
+    t.ann.remember(NS, "The till listens on port 9999, says Ann", key, &[], None).unwrap();
+    t.sync(true);
+    let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
+    assert!(file.contains("8003") && !file.contains("9999"), "{file}");
+}
+
+/// Bob's note stood behind Ann's, whose clock is behind his. As hers goes and comes back,
+/// it is there and then behind hers again.
+#[test]
+fn a_line_that_comes_back_takes_its_place_whatever_the_clocks_say() {
+    let mut t = Two::new("clocks");
+    let key = Some("till.port");
+    let old = t.bob.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    t.bob.set_created_at(NS, old, now() + 50).unwrap();
+    share(&mut t.bob, NS, &[old]).unwrap();
+    t.sync(false);
+    let mine = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.ann.set_created_at(NS, mine, now() - 50).unwrap();
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till listens on port 8003"]);
+    let over = t.ann.remember(NS, "The till is gone", None, &[], Some(mine)).unwrap().id;
+    let ends = t.ann.remember(NS, "The till is back", None, &[], Some(over)).unwrap().id;
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[ends]).unwrap();
+    t.sync(true);
+    crate::behind::restore(&mut t.ann, &[over]).unwrap();
+    t.sync(true);
+    for e in [&mut t.ann, &mut t.bob] {
+        assert_eq!(texts(e), ["The till listens on port 8003"]);
+    }
+}
+
+/// What a sync could not write is not kept past its memory: forgotten is forgotten.
+#[test]
+fn a_line_that_was_never_written_goes_with_its_memory() {
+    let mut t = Two::new("unwrittengone");
+    let root = t.dir.join("ann");
+    let blocked = file_in(&root).with_extension(format!("jsonl.tmp-{}", std::process::id()));
+    std::fs::create_dir_all(&blocked).unwrap();
+    let id = t.ann.remember(NS, "The till code is on the blue card", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[id]).unwrap();
+    sync(&mut t.ann, NS, &root).unwrap_err();
+    let kept = |e: &Engine| -> i64 {
+        let q = "SELECT count(*) FROM team_unwritten WHERE line LIKE '%blue card%'";
+        e.conn().query_row(q, [], |r| r.get(0)).unwrap()
+    };
+    assert_eq!(kept(&t.ann), 1);
+    t.ann.forget(id).unwrap();
+    assert_eq!(kept(&t.ann), 0);
+    sync(&mut t.ann, NS, &root).unwrap();
+    std::fs::remove_dir(&blocked).unwrap();
+    t.sync(true);
+    let file = std::fs::read_to_string(file_in(&root)).unwrap();
+    assert!(!file.contains("blue card") && texts(&mut t.bob).is_empty(), "{file}");
+}

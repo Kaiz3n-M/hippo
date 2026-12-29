@@ -84,6 +84,15 @@
   person or a pull does, nothing notices. Not marked either are
   memories saved by earlier versions or outside a git repository. Checking out a branch that
   lacks a file can mark a memory saved on another branch.
+- **A team in which some have an older hippo-mem** gets its file right in all but two cases. Update everybody to
+  avoid them:
+  - Two people replace one value by the other's at the same time. hippo-mem 0.30 lets the later one hold and writes it on a
+    new line, which older versions read as a new memory. Until somebody with 0.30 has synced, a teammate with an older version sees
+    neither, and one of the two who has an older version may see both values afterwards. If that is 0.28.1, both can stay gone from the file: that version may mark its
+    own line as deleted, which looks like a real deletion. Its user still has their value in their own store.
+  - Somebody undoes the replacement of a teammate's memory, and its writer, on 0.28.1 or older, forgets it before they have
+    read that. The memory stays in the file until the one who undid it syncs again; then it goes for
+    everybody. To tell this from a memory that was brought back on purpose, the file does not say enough.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it

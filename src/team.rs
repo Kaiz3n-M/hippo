@@ -99,9 +99,14 @@ CREATE TABLE IF NOT EXISTS team_under (memory_id INTEGER PRIMARY KEY, by INTEGER
 -- Lines that others replaced, and not this store: undoing a merge here leaves them so.
 CREATE TABLE IF NOT EXISTS team_others (namespace TEXT NOT NULL, sid TEXT NOT NULL, PRIMARY KEY (namespace, sid));
 -- Lines that this store takes as written, kept until the file at `root` has them.
+-- `fresh`: it has none with that id. The text of such a one goes with its memory.
 CREATE TABLE IF NOT EXISTS team_unwritten (
-    namespace TEXT NOT NULL, root TEXT NOT NULL, sid TEXT NOT NULL, line TEXT NOT NULL,
+    namespace TEXT NOT NULL, root TEXT NOT NULL, sid TEXT NOT NULL, line TEXT NOT NULL, fresh INTEGER NOT NULL,
     PRIMARY KEY (namespace, root, sid));
+CREATE TRIGGER IF NOT EXISTS team_unwritten_gone AFTER DELETE ON memories BEGIN
+    DELETE FROM team_unwritten WHERE fresh AND EXISTS (SELECT 1 FROM team_memories t
+        WHERE t.memory_id = OLD.id AND t.namespace = team_unwritten.namespace AND t.sid = team_unwritten.sid);
+END;
 CREATE TABLE IF NOT EXISTS team_kept (memory_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS team_met (memory_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS team_over (
@@ -1038,7 +1043,8 @@ pub fn born(conn: &Connection, mid: i64, old: &[i64]) -> Result<()> {
     let q = "INSERT OR IGNORE INTO team_born (memory_id, old) SELECT ?1, ?2 WHERE
                  EXISTS (SELECT 1 FROM team_memories WHERE memory_id = ?2 AND state < ?3
                          AND memory_id NOT IN (SELECT memory_id FROM team_met))
-                 OR EXISTS (SELECT 1 FROM team_born WHERE memory_id = ?2)";
+                 OR EXISTS (SELECT 1 FROM team_born WHERE memory_id = ?2
+                            AND memory_id NOT IN (SELECT memory_id FROM team_met))";
     for o in old {
         conn.prepare_cached(q)?.execute([mid, *o, PRIVATE])?;
     }
@@ -1439,10 +1445,11 @@ fn keep(
     file: &BTreeMap<String, Entry>,
     entries: &BTreeMap<String, Entry>,
 ) -> Result<()> {
-    let q = "INSERT OR REPLACE INTO team_unwritten (namespace, root, sid, line) VALUES (?1, ?2, ?3, ?4)";
+    let q = "INSERT OR REPLACE INTO team_unwritten (namespace, root, sid, line, fresh)
+             VALUES (?1, ?2, ?3, ?4, ?5)";
     let mut q = engine.conn().prepare_cached(q)?;
     for e in entries.values().filter(|e| file.get(&e.id) != Some(e)) {
-        q.execute(params![ns, root.to_string_lossy(), e.id, e.line()])?;
+        q.execute(params![ns, root.to_string_lossy(), e.id, e.line(), !file.contains_key(&e.id)])?;
     }
     Ok(())
 }
@@ -1899,13 +1906,14 @@ fn read_in(
     let had = e.again.as_ref().and_then(|a| known.get(a)).map(|t| t.mid);
     if let Some(k) = &e.key {
         // A newer value of your own under the same key wins here. One that
-        // ends was beside a line that was here and is brought back now.
-
+        // ends was beside a line that was here and is brought back now; one that stood
+        // behind that line, and holds only as it had gone, does again.
         let newer: bool = engine.conn().query_row(
             "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2
                  AND superseded_by IS NULL AND created_at > ?3 AND (expires_at IS NULL OR ?5) AND id NOT IN
-                 (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4))",
-            params![ns, k, at, PRIVATE, had.is_none()],
+                 (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4
+                  UNION SELECT memory_id FROM team_freed WHERE sid = ?6))",
+            params![ns, k, at, PRIVATE, had.is_none(), e.again],
             |r| r.get(0),
         )?;
         if newer {

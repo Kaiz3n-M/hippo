@@ -16,7 +16,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem review [on\|off\|accept <id>\|drop <id>]` | off by default: what your agent saves by itself waits for your yes; see [Review before saving](#review-before-saving) |
 | `hippo-mem history <id, key or words>` | the values a fact had, oldest first; see [History](#history-and-the-past) |
 | `hippo-mem never "<word or phrase>"` | store nothing that names it; see [Never save](#never-save) |
-| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it |
+| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it, or a `git pull` has just changed what the key names: then hippo-mem shows what holds now and asks |
 | `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo-mem pause`, `hippo-mem resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
@@ -501,6 +501,10 @@ memory's time, so new memories are added at the end:
 - Two people setting the same key at once: the later memory wins on every
   clone (on a tie, the larger id). The same sentence shared twice keeps the
   first.
+- Two people replacing one memory by the other at once, each the other way round: the later memory holds, on a new
+  line, whose id is the same on every clone.
+- If a sync is killed or cannot write the file, the next one writes what is missing. Until then your store
+  keeps those lines.
 - Edit memories with hippo-mem, not in the file: a line's id is tied to its text.
 
 ## Sharing one server over HTTP

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.30.0
+
+### Fixed
+
+- **A sync with the team's file that is killed, or cannot write it, loses nothing** (it did in 0.28.1 too). hippo-mem noted in its store
+  that a value was shared, or that an undo had brought it back, before it wrote the file. If the write failed, the
+  value was never written: a later `team share` or `team status` called it shared, and your team did not have it. Now the store keeps
+  each new line until the file has it, and the next sync goes on from there. The page
+  does not mark a memory as shared before that.
+- **Two people who replace one value by the other's at the same time no longer lose both** (they did in 0.27.0 too). Ann put A in
+  the place of B while Bob put B in the place of A; after the merge neither held. Now one of them holds, the same for
+  everybody: the later one, which gets a new line in the file. Files in which this happened before are put right by the next sync of a
+  hippo-mem 0.30, so an old value can come back that way. For a team with older versions, see
+  [known limits](docs/limits.md).
+- **`hippo-mem forget <key>` asks first if a pull has just changed what the key names**, as the `forget` tool does. It deleted a teammate's
+  value for the whole team that nobody here had read. Without a terminal it deletes nothing, shows what holds now and
+  exits with 1; the same command again deletes that.
+- The page's question before you delete a memory goes by the team's file as it is now. It could promise the
+  version before, although a teammate had replaced it or taken it back.
+- An edit of a note that you had unshared was shared, if the note had once replaced a shared one and a teammate later shared
+  the same words.
+- A teammate's value that an undo in two steps brought back could stay out of your store, if your own older one under the key
+  had the later date.
+- An undo could take a teammate's restored line out of the file, if both of you had brought back the same words.
+
 ## 0.29.0
 
 `capture past` and the new commands do nothing until you run them, and `review` is off. With

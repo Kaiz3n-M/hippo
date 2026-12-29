@@ -45,6 +45,8 @@ struct Person {
     back: HashSet<String>,
     written: HashSet<String>,
     known: HashSet<String>,
+    /// The lines of what they deleted so that the one before holds again.
+    undone: HashSet<String>,
     /// Notes that are shared by the rule, and the texts that ever were.
     shared: HashSet<i64>,
     may: HashSet<String>,
@@ -86,6 +88,7 @@ impl Person {
             now,
             at: now,
             manifest: None,
+            undone: HashSet::new(),
         }
     }
 
@@ -168,15 +171,20 @@ impl Person {
         self.e.conn().prepare(q).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     }
 
-    /// What memory `id` had replaced, as their team file has it.
-    fn replaced_by(&self, id: i64) -> Vec<String> {
+    /// The lines of memory `id`.
+    fn lines_of(&self, id: i64) -> HashSet<String> {
         let c = self.e.conn();
         let q = "SELECT sid FROM team_memories WHERE memory_id = ?1";
         let again = format!("{q} UNION SELECT first FROM team_again WHERE memory_id = ?1");
         let Ok(mut q) = c.prepare(&again).or_else(|_| c.prepare(q)) else {
-            return Vec::new();
+            return HashSet::new();
         };
-        let sids: HashSet<String> = q.query_map([id], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        q.query_map([id], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    }
+
+    /// What memory `id` had replaced, as their team file has it.
+    fn replaced_by(&self, id: i64) -> Vec<String> {
+        let sids = self.lines_of(id);
         let file = std::fs::read_to_string(team::file_in(&self.root)).unwrap();
         let lines = file.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok());
         let by = |l: &serde_json::Value| l["superseded_by"].as_str().is_some_and(|s| sids.contains(s));
@@ -242,6 +250,13 @@ fn sync(p: &mut Person, other: &Person, remote: &mut String) {
     }
     p.written.clone_from(&p.back);
     p.known.clone_from(&other.written);
+    // What the one deleted alone, the other had put in the place of this, which was read
+    // only later: it holds again too.
+    for e in team::parse(remote).0.into_values() {
+        if e.superseded_by.is_some_and(|by| p.undone.contains(&by) || other.undone.contains(&by)) {
+            p.known.remove(&e.text.unwrap_or_default());
+        }
+    }
 }
 
 /// Do `op` on a copy of what `p` has, and here, where it is stopped at some point
@@ -682,6 +697,8 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                         p.took_back(&[id], true);
                         let before = p.rows();
                         let replaced = p.replaced_by(id);
+                        let lines = p.lines_of(id);
+                        p.undone.extend(lines);
                         let restore = |e: &mut Engine, root: &Path| {
                             crate::behind::restore(e, &[id])?;
                             team::sync(e, NS, root).map(|_| ())
