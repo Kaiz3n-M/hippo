@@ -5,6 +5,7 @@ mod brief;
 mod busy;
 mod capture;
 mod change;
+mod coming;
 mod confirmed;
 #[cfg(test)]
 mod contention;
@@ -711,9 +712,12 @@ fn encoders_on_disk(id: &str, wanted: bool) -> last::Encoders {
 /// server's engine, then make the vectors that are missing, now and whenever
 /// a recall finds some. All on a thread of its own: the server answers from
 /// the start, in the reranker's order until the first encoder's vectors are
-/// there, and in that one's until the further ones' are.
-fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
+/// there, and in that one's until the further ones' are. What it returns, if
+/// nothing has to be downloaded, is what a recall waits for (see `coming`).
+fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) -> Option<coming::Coming> {
     let (id, cache, db) = (cli.encoder.clone(), home().join("models"), db_path(cli));
+    let here = sentence::Sentences::on_disk(&id, &cache) && !sentence::Sentences::three_to_come(&id, &cache);
+    let (coming, loading) = here.then(coming::Coming::new).unzip();
     std::thread::spawn(move || {
         // An update: the encoder already there serves during the download.
         if sentence::Sentences::three_to_come(&id, &cache)
@@ -737,7 +741,7 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
                 e.set_further(further.clone());
             }
         }
-        drop(engine);
+        drop((engine, loading));
         loop {
             let mut done = sentence::fill(&db, Place::Own, own.as_ref());
             if let (Ok(_), Some(further)) = (&done, &further) {
@@ -753,6 +757,7 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) {
             while wake.try_recv().is_ok() {}
         }
     });
+    coming
 }
 
 /// Download the models that are not there, those that search most first, and
@@ -1535,7 +1540,7 @@ async fn run() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
-            let hippo = mcp::Hippo::new(engine, ns)
+            let mut hippo = mcp::Hippo::new(engine, ns)
                 .with_avoid(stops)
                 .with_look(looks)
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
@@ -1547,7 +1552,7 @@ async fn run() -> Result<()> {
             if defer {
                 models_in_background(cli, shared, true);
             } else if wants_encoder(&cli) {
-                encode_in_background(&cli, shared);
+                hippo = hippo.with_coming(encode_in_background(&cli, shared));
             }
             if let Some(addr) = http {
                 return http::serve(hippo, addr, token).await;
