@@ -1026,19 +1026,17 @@ impl Hippo {
     /// Catch up with the team file when `ns` is this repository's project.
     /// Errors never fail a tool call: team sync is a side channel.
     fn team_sync(&self, e: &mut Engine, ns: &str) {
-        self.team_synced(e, ns);
+        if let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace)
+            && let Err(x) = crate::team::maybe_sync(e, ns, root)
+        {
+            eprintln!("hippo-mem team: {x:#}");
+        }
     }
 
-    /// The same, and what took the place of a shared memory but is not shared.
-    fn team_synced(&self, e: &mut Engine, ns: &str) -> Vec<i64> {
-        let Some(root) = self.repo.as_deref().filter(|_| ns == self.namespace) else { return vec![] };
-        match crate::team::maybe_sync(e, ns, root) {
-            Ok(r) => r.map(|r| r.alone).unwrap_or_default(),
-            Err(x) => {
-                eprintln!("hippo-mem team: {x:#}");
-                vec![]
-            }
-        }
+    /// Once: what took the place of a shared memory and is not shared.
+    fn alone(&self, e: &Engine) -> String {
+        let said = crate::team::take_alone(e, &self.namespace).unwrap_or_default();
+        said.map_or(String::new(), |s| format!("\n(tell the user once: hippo: {s})"))
     }
 
     /// Share memory `id` of `ns` with the team; a note for the reply.
@@ -1445,12 +1443,8 @@ impl Hippo {
             Some(true) => self.share(&mut e, &ns, o.id),
             _ => String::new(),
         };
-        for i in self.team_synced(&mut e, &ns) {
-            notes.push_str(&format!(
-                "\nnote: #{i} is not shared with the team, though what it replaced was (the user can: hippo-mem team \
-                 share {i})"
-            ));
-        }
+        self.team_sync(&mut e, &ns);
+        notes.push_str(&self.alone(&e));
         if o.duplicate_of.is_none() {
             origin::note(&e, o.id, Some(&id), e.clock(), None);
         }
@@ -1542,7 +1536,8 @@ impl Hippo {
             .map(|r| crate::team::take_paused(&e, &e.own_names(&self.namespace), r).unwrap_or_default());
         let [paused, news] =
             [paused.flatten(), news].map(|n| n.map(|n| format!("(tell the user once: hippo: {n})")));
-        ok([aside, Some(r), paused, news].into_iter().flatten().collect::<Vec<_>>().join("\n"))
+        ok([aside, Some(r), paused, news].into_iter().flatten().collect::<Vec<_>>().join("\n")
+            + &self.alone(&e))
     }
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
@@ -1667,12 +1662,12 @@ impl Hippo {
         e.view_again();
         let mems = mems.map_err(err)?;
         if mems.is_empty() {
-            return ok("no memory".into());
+            return ok(format!("no memory{}", self.alone(&e)));
         }
         let notes = notes(&e, &mems.iter().collect::<Vec<_>>());
         let show =
             |m: &Memory| if playbook::is_memory(m) { playbook::pointer(m) } else { shown_noted(m, &notes) };
-        ok(mems.iter().map(show).collect::<Vec<_>>().join("\n"))
+        ok(mems.iter().map(show).collect::<Vec<_>>().join("\n") + &self.alone(&e))
     }
 }
 

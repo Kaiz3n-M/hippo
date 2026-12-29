@@ -9,7 +9,8 @@
 //! 3. what the manifests say is what the store says of them, but for a key
 //!    under which somebody saved a note of their own;
 //! 4. no text stands in the team file that nobody shared: neither the very
-//!    note, nor a shared one that it was saved in place of.
+//!    note, nor a shared one that it was saved in place of;
+//! 5. under one key there is one lasting value.
 //!
 //! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite.
 
@@ -38,6 +39,8 @@ struct Person {
     /// Notes that are shared by the rule, and the texts that ever were.
     shared: HashSet<i64>,
     may: HashSet<String>,
+    /// Merged by a tidy before the last step.
+    tidied: HashSet<i64>,
     runs: i64,
     now: i64,
     at: i64,
@@ -69,6 +72,7 @@ impl Person {
             known: HashSet::new(),
             shared: HashSet::new(),
             may: HashSet::new(),
+            tidied: HashSet::new(),
             runs: 0,
             now,
             at: now,
@@ -134,17 +138,32 @@ impl Person {
     }
 
     /// They undid what had replaced some: these hold again, and are shared again.
-    fn holds_again(&mut self, before: &[Row]) {
+    /// Only what stood behind `over`, or was merged by a tidy, can.
+    fn holds_again(&mut self, before: &[Row], over: &HashSet<i64>) {
         let shared = team::shared_ids(&self.e, NS).unwrap();
         let live = self.live(false);
-        for r in before.iter().filter(|r| r.1.is_some() && live.contains(&r.0) && shared.contains(&r.0)) {
-            self.back.remove(&r.3);
+        for r in before.iter().filter(|r| live.contains(&r.0) && shared.contains(&r.0)) {
+            if r.1.is_some_and(|by| over.contains(&by) || self.tidied.contains(&r.0)) {
+                self.back.remove(&r.3);
+            }
         }
+    }
+
+    fn tagged(&self) -> HashSet<i64> {
+        let q = "SELECT id FROM memories WHERE ',' || tags || ',' LIKE '%,tidied,%'";
+        self.e.conn().prepare(q).unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    }
+
+    /// Shared here: their own by their word, or a teammate's.
+    fn team(&self) -> HashSet<i64> {
+        let mut t = team::shared_ids(&self.e, NS).unwrap();
+        t.retain(|i| self.shared.contains(i) || !self.own.contains_key(i));
+        t
     }
 
     /// A lasting note saved for the first time in place of a shared one is shared.
     fn follows(&mut self, before: &[Row]) {
-        let team = team::shared_ids(&self.e, NS).unwrap();
+        let team = self.team();
         for (old, by) in self.over(before) {
             let new = before.iter().all(|r| r.0 != by) && self.live(true).contains(&by);
             // It is no longer live, so the store does not name it as shared.
@@ -157,7 +176,7 @@ impl Person {
 
     fn says(&mut self, text: &str, key: Option<&str>, old: Option<i64>, x: &Expiry) {
         let live = self.rows();
-        self.shared.extend(team::shared_ids(&self.e, NS).unwrap());
+        self.shared.extend(self.team());
         self.said.insert(text.into());
         let Ok(o) = self.e.remember_until(NS, text, key, &[], old, x) else { return };
         let over: Vec<i64> = self.over(&live).into_iter().filter(|x| x.1 == o.id).map(|x| x.0).collect();
@@ -204,6 +223,12 @@ fn wrong(p: &Person) -> Option<String> {
             ended |= p.ended.contains(&n.0);
             r = n;
         }
+    }
+    let mut keys: Vec<&String> =
+        rows.iter().filter(|r| r.1.is_none() && r.2).filter_map(|r| r.4.as_ref()).collect();
+    keys.sort();
+    if let Some(k) = keys.windows(2).find(|k| k[0] == k[1]) {
+        return Some(format!("5 TWO VALUES #{}", k[0]));
     }
     let mine = |t: &str| p.said.contains(t) || p.own.values().any(|o| o == t);
     if let Some(r) = rows.iter().find(|r| r.1.is_none() && p.known.contains(&r.3) && !mine(&r.3)) {
@@ -304,15 +329,16 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             9 => {
                 did("undoes the tidies".into());
                 let before = p.rows();
+                p.tidied = p.tagged();
                 p.e.untidy().unwrap();
-                p.holds_again(&before);
+                p.holds_again(&before, &HashSet::new());
             }
             10 | 11 => {
                 p.runs += 1;
                 let old = d.of(&lasting).filter(|_| d.below(3) > 0);
                 did(format!("captures {text:?} for {old:?}"));
                 p.said.insert(text.clone());
-                p.shared.extend(team::shared_ids(&p.e, NS).unwrap());
+                p.shared.extend(p.team());
                 let before = p.rows();
                 gave(&mut p.e, p.runs, text, old, &[]);
                 p.follows(&before);
@@ -320,9 +346,17 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
             12 => {
                 let run = 1 + d.below(p.runs.max(1) as usize) as i64;
                 did(format!("undoes reading {run}"));
+                p.tidied = p.tagged();
+                let q = "SELECT memory_id FROM capture_saved WHERE run = ?1";
+                let read = |r: &rusqlite::Row| r.get::<_, i64>(0);
+                let c = p.e.conn();
+                let its: HashSet<i64> = match c.prepare(q) {
+                    Ok(mut q) => q.query_map([run], read).unwrap().map(Result::unwrap).collect(),
+                    Err(_) => HashSet::new(),
+                };
                 let before = p.rows();
                 undo(&mut p.e, Some(run), p.now).unwrap();
-                p.holds_again(&before);
+                p.holds_again(&before, &its);
             }
             13 | 14 => {
                 if let Some(id) = some {

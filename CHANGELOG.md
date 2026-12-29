@@ -66,8 +66,21 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
 - `hippo-mem capture undo` of a reading whose memory was replaced since no longer makes the
   value before it current again: that becomes a former value of the newer one.
 
+- **A tidy no longer takes a shared memory from your team without a word.** If a shared memory is merged into one that
+  you did not share, `tidy` says before and after that it leaves the team's file, and how to share the
+  other one. When something else did it, such as an import of a changed notes file, hippo-mem says it once: in the next
+  command, at the start of the next session or in a tool's reply. `tidy --undo` shares again what had left
+  the file. Of two memories in the same words, `tidy` keeps the shared one.
+- **Your edit of a private note stays private** also if a teammate has shared a note in the same words. Until now the edit
+  was shared.
+
 ### Fixed
 
+- `hippo-mem tidy --undo` could leave two current values under one key, if you had saved a new one since the tidy. The
+  older one now becomes a former value of the newer.
+- After you deleted a note of your own under a key that hippo uses for facts from manifests (such as
+  `manifest.package-manager`), the fact stayed out until a manifest changed. Now it is back at the next session start.
+- `hippo-mem team unshare` could say in one reply that a memory is yours alone and how to share it. It now says one thing.
 - A playbook step that a newer note contradicts was shown with the note's first 200 characters,
   cut without a sign. The note is now shown whole, up to 600 characters, or only named, with how to
   read it. A similar memory that the reply to `remember` cuts ends in "…".

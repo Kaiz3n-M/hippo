@@ -82,6 +82,9 @@ CREATE TABLE IF NOT EXISTS team_born (
     old       INTEGER NOT NULL,
     PRIMARY KEY (memory_id, old)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS team_alone (memory_id INTEGER PRIMARY KEY, namespace TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS team_taken (memory_id INTEGER PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS team_met (memory_id INTEGER PRIMARY KEY);
 ";
 
 /// Marked for sharing, not written yet.
@@ -506,9 +509,7 @@ impl Report {
             ));
         }
         for i in &self.alone {
-            parts.push(format!(
-                "#{i} is not shared, though what it replaced was: hippo-mem team share {i} shares it"
-            ));
+            parts.push(not_shared(*i));
         }
         if parts.is_empty() { "up to date".to_string() } else { parts.join(", ") }
     }
@@ -630,7 +631,9 @@ pub fn along(conn: &Connection, gone: &[i64], asked: Option<i64>) -> Result<()> 
 
 /// Memory `mid` was just saved for the first time, in place of `old`: if that
 /// is shared, the new value is too. Nothing else is taken for one: a note that
-/// was there before, or that `tidy` or an import put in that place.
+/// was there before, or that `tidy` or an import put in that place. A note of
+/// the user's with the words of a teammate's line is not shared by that, nor
+/// is what they make of it.
 pub fn born(conn: &Connection, mid: i64, old: &[i64]) -> Result<()> {
     let q = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'team_memories'";
     if old.is_empty() || !conn.prepare_cached(q)?.exists([])? {
@@ -638,7 +641,8 @@ pub fn born(conn: &Connection, mid: i64, old: &[i64]) -> Result<()> {
     }
     conn.execute_batch(SCHEMA)?;
     let q = "INSERT OR IGNORE INTO team_born (memory_id, old) SELECT ?1, ?2 WHERE
-                 EXISTS (SELECT 1 FROM team_memories WHERE memory_id = ?2 AND state < ?3)
+                 EXISTS (SELECT 1 FROM team_memories WHERE memory_id = ?2 AND state < ?3
+                         AND memory_id NOT IN (SELECT memory_id FROM team_met))
                  OR EXISTS (SELECT 1 FROM team_born WHERE memory_id = ?2)";
     for o in old {
         conn.prepare_cached(q)?.execute([mid, *o, PRIVATE])?;
@@ -667,6 +671,85 @@ fn follows(conn: &Connection, id: i64, private: &HashSet<i64>) -> Result<bool> {
 fn unmap(engine: &Engine, ns: &str, sid: &str) -> Result<()> {
     engine.conn().execute("DELETE FROM team_memories WHERE namespace = ?1 AND sid = ?2", params![ns, sid])?;
     Ok(())
+}
+
+/// Memories `drop` are to go behind `keep`. Those of them that the user shared
+/// and that leave the team's file with that, as `keep` is not shared.
+pub fn leaves(engine: &Engine, keep: i64, drop: &[i64]) -> Result<Vec<i64>> {
+    let Some((ns, ..)) = row(engine, keep)?.filter(|r| shareable(&r.0)) else { return Ok(vec![]) };
+    if !has_schema(engine)? {
+        return Ok(vec![]);
+    }
+    ensure_schema(engine)?;
+    let there = mapped(engine, &ns)?;
+    let state = |id: i64| there.iter().filter(|t| t.mid == id).map(|t| t.state).min();
+    // Where every memory is shared, that one is too, unless the user said no.
+    let all = || -> Result<bool> {
+        let Some(r) = repo(engine, &ns)? else { return Ok(false) };
+        shares_all(engine, &ns, &r.root)
+    };
+    if state(keep).is_some_and(|s| s < PRIVATE) || state(keep).is_none() && all()? {
+        return Ok(vec![]);
+    }
+    let mut out = Vec::new();
+    for &id in drop {
+        if state(id).is_some_and(|s| s < PRIVATE) && own(engine.conn(), id)? {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
+/// `tidy --undo` made `ids` live again: what left the file when it was merged
+/// is shared again. Not what the user unshared.
+pub fn again(conn: &Connection, ids: &[i64]) -> Result<()> {
+    if !knows(conn)? {
+        return Ok(());
+    }
+    conn.execute_batch(SCHEMA)?;
+    for id in ids {
+        if conn.execute("DELETE FROM team_taken WHERE memory_id = ?1", [id])? > 0 {
+            let q = "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3";
+            conn.execute(q, [*id, PENDING, PRIVATE])?;
+        }
+    }
+    Ok(())
+}
+
+/// What to say once of the memories of `ns` that took the place of a shared
+/// one and are not shared themselves; None if all was said.
+pub fn take_alone(engine: &Engine, ns: &str) -> Result<Option<String>> {
+    if !has_schema(engine)? {
+        return Ok(None);
+    }
+    ensure_schema(engine)?;
+    let shared = shared_ids(engine, ns)?;
+    let ids: Vec<i64> = engine
+        .conn()
+        .prepare_cached("DELETE FROM team_alone WHERE namespace = ?1 RETURNING memory_id")?
+        .query_map([ns], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut said = Vec::new();
+    for id in ids {
+        if !shared.contains(&id) && row(engine, id)?.is_some_and(|r| r.2.is_none()) {
+            said.push(not_shared(id));
+        }
+    }
+    Ok((!said.is_empty()).then(|| said.join("; ")))
+}
+
+/// The user has been told about `ids`.
+pub fn told(engine: &Engine, ids: &[i64]) -> Result<()> {
+    for id in ids {
+        engine.conn().execute("DELETE FROM team_alone WHERE memory_id = ?1", [id])?;
+    }
+    Ok(())
+}
+
+fn not_shared(id: i64) -> String {
+    format!(
+        "#{id} is not shared with the team, though what it replaced was: hippo-mem team share {id} shares it"
+    )
 }
 
 /// Follow `superseded_by` from `id` to the live memory at the end, if any.
@@ -1035,9 +1118,14 @@ fn export(
                         None if mine => {
                             entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
                             set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                            let c = engine.conn();
+                            c.execute("INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)", [t.mid])?;
                             report.ended += 1;
                             if lns == ns && !report.alone.contains(&l.id) {
                                 report.alone.push(l.id);
+                                let q =
+                                    "INSERT OR IGNORE INTO team_alone (memory_id, namespace) VALUES (?1, ?2)";
+                                c.execute(q, params![l.id, ns])?;
                             }
                             continue;
                         }
@@ -1099,7 +1187,13 @@ fn import(
         let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
         crate::paths::add(engine, o.duplicate_of.unwrap_or(o.id), &globs)?;
         match o.duplicate_of {
-            Some(d) => set_mapping(engine, ns, &e.id, d, SYNCED)?,
+            Some(d) => {
+                // The user's own, and not shared by them: what they make of it is theirs.
+                if !mapped(engine, ns)?.iter().any(|t| t.mid == d && t.state < PRIVATE) {
+                    engine.conn().execute("INSERT OR IGNORE INTO team_met (memory_id) VALUES (?1)", [d])?;
+                }
+                set_mapping(engine, ns, &e.id, d, SYNCED)?;
+            }
             None => {
                 engine.set_created_at(ns, o.id, at)?;
                 set_mapping(engine, ns, &e.id, o.id, SYNCED)?;
@@ -1307,6 +1401,9 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
     for m in &out {
         let id = m.id;
         wrote(engine, id, true)?;
+        for t in ["team_met", "team_taken", "team_alone"] {
+            engine.conn().execute(&format!("DELETE FROM {t} WHERE memory_id = ?1"), [id])?;
+        }
         let existing: Option<(String, i64)> = engine
             .conn()
             .query_row(
@@ -1349,6 +1446,7 @@ pub fn unshare(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<i64>> {
         // A teammate's too is the user's own from now on.
         let q = "INSERT OR REPLACE INTO team_wrote (memory_id, own) VALUES (?1, 1)";
         engine.conn().execute(q, [id])?;
+        engine.conn().execute("DELETE FROM team_taken WHERE memory_id = ?1", [id])?;
     }
     Ok(done)
 }

@@ -977,18 +977,21 @@ fn line_up(e: &mut Engine, id: i64) -> Result<()> {
     if !e.conn().prepare_cached(live)?.exists([id])? {
         return Ok(());
     }
-    let line: Vec<(i64, bool)> = {
+    let line: Vec<(i64, bool, bool)> = {
         let mut q = e.conn().prepare_cached(
-            "SELECT id, id IN (SELECT memory_id FROM capture_saved) FROM memories
+            "SELECT id, id IN (SELECT memory_id FROM capture_saved), expires_at IS NULL FROM memories
              WHERE superseded_by = ?1 AND (',' || tags || ',') NOT LIKE '%,' || ?2 || ',%'
              ORDER BY created_at DESC, id DESC",
         )?;
-        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?));
+        let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
         q.query_map(params![id, crate::tidy::TAG], row)?.collect::<rusqlite::Result<_>>()?
     };
-    let Some(&(last, captured)) = line.first() else { return Ok(()) };
-    for (old, _) in line[1..].iter().filter(|(_, c)| captured || *c) {
-        e.conn().execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [last, *old])?;
+    // One that ends takes none behind it that lasts: that has a line of its own.
+    for (i, (old, c, lasts)) in line.iter().enumerate() {
+        let Some((last, captured, _)) = line[..i].iter().find(|x| x.2 || !lasts) else { continue };
+        if *captured || *c {
+            e.conn().execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [last, old])?;
+        }
     }
     Ok(())
 }

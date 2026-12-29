@@ -238,6 +238,23 @@ fn an_own_note_under_a_key_of_hippos_survives_export_and_import() {
     }
 }
 
+#[test]
+fn a_fact_is_back_once_the_users_own_note_is_deleted() {
+    let key = "manifest.package-manager";
+    let root = repo("back", &[("package.json", PKG)]);
+    let mut e = Engine::in_memory(None).unwrap();
+    e.source = crate::engine::source::CLI;
+    let id = e.remember("shop", "Yarn is what we take here", Some(key), &[], None).unwrap().id;
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert_eq!(live_text(&e, "shop", key).unwrap().as_deref(), Some("Yarn is what we take here"));
+    assert!(refresh(&mut e, "shop", &root, false).unwrap().cached);
+    e.forget(id).unwrap();
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert!(live_text(&e, "shop", key).unwrap().unwrap().contains("pnpm"));
+    assert!(refresh(&mut e, "shop", &root, false).unwrap().cached);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Every fact that hippo writes is known as one, and what is only like it is not.
 #[test]
 fn facts_are_known_by_key_and_text() {

@@ -4999,14 +4999,45 @@ impl Engine {
             }
         }
         let within: HashSet<&str> = nss.iter().copied().collect();
-        let groups = tidy::find(&items, global, &within)
+        let mut groups: Vec<TidyGroup> = tidy::find(&items, global, &within)
             .into_iter()
             .map(|g| TidyGroup {
                 keep: (items[g.keep].ns.to_string(), mems[g.keep].clone()),
                 drop: g.drop.iter().map(|&(i, k)| (items[i].ns.to_string(), mems[i].clone(), k)).collect(),
             })
             .collect();
+        for g in &mut groups {
+            self.keep_shared(g)?;
+        }
         Ok(groups)
+    }
+
+    /// Of two notes in the same words the one that the team has is kept.
+    fn keep_shared(&self, g: &mut TidyGroup) -> Result<()> {
+        let (ns, keep) = &g.keep;
+        let shared = crate::team::shared_ids(self, ns)?;
+        if shared.contains(&keep.id) {
+            return Ok(());
+        }
+        let terms = |m: &Memory| text::terms(&m.text).into_iter().collect::<HashSet<String>>();
+        let files = |m: &Memory| crate::paths::of(&self.conn, m.id);
+        let newest = g.drop.iter().filter(|d| d.2 == tidy::Kind::Update).map(|d| d.1.created_at).max();
+        for i in 0..g.drop.len() {
+            let (of, m, kind) = &g.drop[i];
+            if *kind == tidy::Kind::Duplicate
+                && of == ns
+                && shared.contains(&m.id)
+                && (keep.key.is_none() || m.key.is_some())
+                && newest.is_none_or(|at| at <= m.created_at)
+                && terms(m) == terms(keep)
+                && files(m)? == files(keep)?
+            {
+                let old = std::mem::replace(&mut g.keep, (g.drop[i].0.clone(), g.drop[i].1.clone()));
+                g.drop[i] = (old.0, old.1, tidy::Kind::Duplicate);
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Supersede `drop` with `keep`, as a keyed update would, and tag them
@@ -5044,20 +5075,33 @@ impl Engine {
 
     /// Bring back every memory a tidy merged away. Returns their ids. Not one
     /// that was saved again since, or merged twice: it would be there twice.
+    /// Under a key only one lasting memory holds: an older value goes behind it.
     pub fn untidy(&mut self) -> Result<Vec<i64>> {
-        type Row = (i64, String, Option<String>, String, String, bool);
+        type Row = (i64, String, Option<String>, String, String, bool, i64, bool);
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         let rows: Vec<Row> = {
             let mut s = tx.prepare(
-                "SELECT id, namespace, key, text, tags, superseded_by IS NULL FROM memories ORDER BY id",
+                "SELECT id, namespace, key, text, tags, superseded_by IS NULL, created_at, expires_at IS NULL
+                 FROM memories ORDER BY id",
             )?;
-            s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
-                .collect::<rusqlite::Result<_>>()?
+            let row = |r: &rusqlite::Row| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
+            };
+            s.query_map([], row)?.collect::<rusqlite::Result<_>>()?
         };
         let says = |r: &Row| (r.1.clone(), r.2.clone(), crate::team::normalise(&r.3));
         let mut there: HashSet<_> = rows.iter().filter(|r| r.5).map(says).collect();
         let mut ids = Vec::new();
-        for r in rows.iter().filter(|r| !r.5) {
+        // The lasting memory that holds under each key.
+        let mut holds: HashMap<(&str, &str), i64> = HashMap::new();
+        for r in rows.iter().filter(|r| r.5 && r.7) {
+            if let Some(k) = &r.2 {
+                holds.insert((&r.1, k), r.0);
+            }
+        }
+        let mut merged: Vec<&Row> = rows.iter().filter(|r| !r.5).collect();
+        merged.sort_by_key(|r| std::cmp::Reverse((r.6, r.0)));
+        for r in merged {
             let tags = split_tags(&r.4);
             if !tags.iter().any(|t| t == tidy::TAG) {
                 continue;
@@ -5069,10 +5113,20 @@ impl Engine {
                 "UPDATE memories SET superseded_by = iif(?3, NULL, superseded_by), tags = ?1 WHERE id = ?2",
                 params![rest.join(","), r.0, back],
             )?;
+            let key = r.2.as_deref().filter(|_| r.7 && back).map(|k| (r.1.as_str(), k));
+            if let Some(by) = key.and_then(|k| holds.get(&k)) {
+                tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [*by, r.0])?;
+                continue;
+            }
+            if let Some(k) = key {
+                holds.insert(k, r.0);
+            }
             if back {
                 ids.push(r.0);
             }
         }
+        ids.sort_unstable();
+        crate::team::again(&tx, &ids)?;
         tx.commit()?;
         self.indexes.clear();
         crate::confirmed::sync_quietly(self);
@@ -6761,6 +6815,23 @@ mod tests {
         let restored = e.list("shop", 10, None).unwrap();
         assert_eq!(restored.iter().find(|m| m.id == short).unwrap().tags, vec!["auto".to_string()]);
         assert_eq!(e.list("global", 10, None).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn an_undone_tidy_leaves_one_value_under_a_key() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let old = e.remember("shop", "The till listens on port 7000", Some("till"), &[], None).unwrap().id;
+        let more = "The till of the hall listens on port 7000";
+        let other = e.remember("shop", more, None, &[], None).unwrap().id;
+        e.merge(other, &[old]).unwrap();
+        let new = e.remember("shop", "The till listens on port 8003", Some("till"), &[], None).unwrap().id;
+        assert!(e.untidy().unwrap().is_empty());
+        let live: Vec<i64> = e.list("shop", 9, Some("till")).unwrap().iter().map(|m| m.id).collect();
+        assert_eq!(live, [new]);
+        let by = "SELECT superseded_by FROM memories WHERE id = ?1";
+        let by: Option<i64> = e.conn().query_row(by, [old], |r| r.get(0)).unwrap();
+        assert_eq!(by, Some(new), "an older value of it");
+        assert!(e.forget(new).unwrap());
     }
 
     #[test]

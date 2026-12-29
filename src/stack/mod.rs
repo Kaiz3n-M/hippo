@@ -650,6 +650,10 @@ pub fn refresh(engine: &mut Engine, ns: &str, root: &Path, force: bool) -> Resul
         engine.conn().prepare_cached(&q)?.exists(params![seen, ns])
     };
     let brought = state.map(|(_, seen)| brought(seen)).transpose()?.unwrap_or(false);
+    // What the user said instead of a fact was deleted: the fact holds again.
+    let gone =
+        "SELECT 1 FROM manifest_facts WHERE namespace = ?1 AND kept_out NOT IN (SELECT id FROM memories)";
+    let brought = brought || engine.conn().prepare_cached(gone)?.exists([ns])?;
     match state {
         Some((old, seen)) if old == fp && !force && !brought => {
             report.cached = true;

@@ -290,6 +290,72 @@ fn an_older_value_that_holds_again_stays_with_its_writer() {
     assert_eq!(texts(&mut t.bob), ["The till listens on port 7000"]);
 }
 
+#[test]
+fn a_tidy_says_what_the_team_loses_and_its_undo_shares_it_again() {
+    let mut t = Two::new("tidyteam");
+    let mut say = |text: &str| t.ann.remember(NS, text, None, &[], None).unwrap().id;
+    let private = say("The till of the shop listens on port 8003 of the hall");
+    let shared = say("The till of the shop listens on port 8003");
+    share(&mut t.ann, NS, &[shared]).unwrap();
+    t.sync(true);
+    assert_eq!(leaves(&t.ann, private, &[shared]).unwrap(), [shared]);
+    assert_eq!(leaves(&t.ann, shared, &[private]).unwrap(), [0; 0]);
+    t.ann.merge(private, &[shared]).unwrap();
+    t.sync(true);
+    assert!(texts(&mut t.bob).is_empty());
+    // Until somebody was told, and once.
+    t.sync(true);
+    let said = take_alone(&t.ann, NS).unwrap().unwrap();
+    assert!(said.contains(&format!("team share {private} shares it")), "{said}");
+    assert_eq!(take_alone(&t.ann, NS).unwrap(), None);
+    assert_eq!(t.ann.untidy().unwrap(), [shared]);
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The till of the shop listens on port 8003"]);
+    assert!(!shared_ids(&t.ann, NS).unwrap().contains(&private));
+    // What the user took out themselves stays out.
+    t.ann.merge(private, &[shared]).unwrap();
+    t.sync(true);
+    unshare(&mut t.ann, NS, &[shared]).unwrap();
+    t.ann.untidy().unwrap();
+    t.sync(true);
+    assert!(texts(&mut t.bob).is_empty());
+}
+
+#[test]
+fn of_the_same_words_twice_a_tidy_keeps_the_shared_one() {
+    let mut t = Two::new("tidykeep");
+    let shared = t.ann.remember(NS, "The shop deploys to Fly.io", Some("deploy"), &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[shared]).unwrap();
+    t.sync(true);
+    let again = t.ann.remember(NS, "The shop deploys to Fly.io", None, &[], None).unwrap();
+    assert_eq!(again.duplicate_of, None, "a note of its own");
+    t.ann.set_created_at(NS, again.id, now() + 50).unwrap();
+    let g = t.ann.tidy(&[NS], GLOBAL).unwrap();
+    assert_eq!((g.len(), g[0].keep.1.id, g[0].drop[0].1.id), (1, shared, again.id));
+}
+
+#[test]
+fn a_note_that_a_teammate_has_too_stays_private_when_it_is_edited() {
+    let mut t = Two::new("both");
+    let text = "The till listens on port 7000";
+    let mine = t.ann.remember(NS, text, None, &[], None).unwrap().id;
+    let theirs = t.bob.remember(NS, text, None, &[], None).unwrap().id;
+    share(&mut t.bob, NS, &[theirs]).unwrap();
+    t.sync(false);
+    let new =
+        t.ann.remember(NS, "The till listens on port 7001 in my copy", None, &[], Some(mine)).unwrap().id;
+    t.sync(true);
+    let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
+    assert!(!file.contains("7001"), "{file}");
+    assert_eq!(texts(&mut t.bob), [text]);
+    // Shared by its writer, it goes on as every shared one does.
+    share(&mut t.ann, NS, &[new]).unwrap();
+    t.sync(true);
+    t.ann.remember(NS, "The till listens on port 7002 now", None, &[], Some(new)).unwrap();
+    t.sync(true);
+    assert!(texts(&mut t.bob).contains(&"The till listens on port 7002 now".to_string()));
+}
+
 /// What hippo 0.11 does to the file on a sync: every text on one line, fields
 /// it does not know kept.
 fn by_an_older_hippo(file: &str) -> String {

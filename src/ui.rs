@@ -275,7 +275,10 @@ async fn share(State(app): State<App>, Json(b): Json<ShareB>) -> Response {
         Ok(r) if b.share && !r.refused.is_empty() => {
             (StatusCode::BAD_REQUEST, "not shared: it looks like it contains a secret").into_response()
         }
-        Ok(r) => Json(json!({"summary": r.summary()})).into_response(),
+        Ok(r) => {
+            let _ = team::told(&e, &[b.id]);
+            Json(json!({"summary": r.summary()})).into_response()
+        }
         Err(err) => fail(err),
     }
 }
@@ -622,7 +625,9 @@ async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
                     v
                 })
                 .collect();
-            json!({"keep": mem_json(&g.keep.1, &g.keep.0), "drop": drop})
+            let ids: Vec<i64> = g.drop.iter().map(|d| d.1.id).collect();
+            let leaves = team::leaves(&e, g.keep.1.id, &ids).unwrap_or_default();
+            json!({"keep": mem_json(&g.keep.1, &g.keep.0), "drop": drop, "leaves": leaves.len()})
         })
         .collect();
     Json(with_files(&e, json!(out))).into_response()

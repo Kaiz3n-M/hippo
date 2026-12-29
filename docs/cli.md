@@ -431,8 +431,13 @@ a move, not for another repository of the same name.
 Replacing a shared memory with a new text (a new value under its key, `replaces`, an edit in
 `hippo-mem ui`) shares the new version, and forgetting one takes it out of the file. A note you already
 had is never shared that way: if you say it again in place of a shared one, or `tidy` merges a shared one
-into it, only the shared line goes, and hippo-mem says so with the command that shares the note. `team unshare`
-also works before the first sync, and for a note that was never shared: it then stays out until you share it. Never written: personal (`global`) memories, memories of other
+into it, only the shared line goes. hippo-mem says so once, with the command that shares the note: `tidy` before
+and after it merges, otherwise the next command, tool reply or session start. `tidy --undo` shares again what left the
+file that way. Of two notes in the same words `tidy` keeps the shared one. `team unshare`
+also works before the first sync, and for a note that was never shared: it then stays out until you share it.
+With `init --all` that holds for the note as it is: a new text in its place is a new memory, and is shared like all
+others; unshare that too. If a teammate shares a note in the very words of a private one of yours, the two
+are one memory in your store, but your edits of it stay private until you share them. Never written: personal (`global`) memories, memories of other
 projects, and text that looks like a credential (cloud and API keys, tokens,
 private keys, `password=…`, URLs with a password, long random strings). These
 are refused even when asked for.

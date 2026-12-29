@@ -1446,7 +1446,8 @@ fn run_hook(
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
             let news = project::take_news(engine.conn(), &project).unwrap_or_default();
             let waits = waiting::take_told(engine.conn(), now).unwrap_or_default();
-            for n in [left.flatten(), news, waits].into_iter().flatten() {
+            let alone = team::take_alone(&engine, &ns).unwrap_or_default();
+            for n in [left.flatten(), news, waits, alone].into_iter().flatten() {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&hook::news(&n));
             }
@@ -1999,10 +2000,14 @@ async fn run() -> Result<()> {
             Ok(Some(r))
                 if r.file_changed || r.imported + r.removed > 0 || !r.refused.is_empty() || r.never > 0 =>
             {
-                eprintln!("hippo-mem team: {}", r.summary())
+                eprintln!("hippo-mem team: {}", r.summary());
+                let _ = team::told(engine, &r.alone);
             }
             Ok(_) => {}
             Err(e) => eprintln!("hippo-mem team: {e:#}"),
+        }
+        if let Ok(Some(said)) = team::take_alone(engine, &ns) {
+            eprintln!("hippo-mem team: {said}");
         }
     };
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }) {
@@ -2516,9 +2521,10 @@ async fn run() -> Result<()> {
                     rest.extend(found.map(|(records, _)| import::Source::Text(records)));
                 }
             } else if rest.is_empty() && !paths.is_empty() {
+                team_sync(&mut engine);
                 return Ok(());
             }
-            let ask = import::Ask::new(ns, repo, into, again, all);
+            let ask = import::Ask::new(ns.clone(), repo.clone(), into, again, all);
             let plan = import::plan(&mut engine, &ask, rest)?;
             if show {
                 print!("{}", import::describe(&plan, full));
@@ -2559,6 +2565,7 @@ async fn run() -> Result<()> {
                 print!("{}", import::replaced(&plan, Some(&replaced), full));
             }
             print!("{}", import::remarks(&plan, true));
+            team_sync(&mut engine);
             print!("{}", import::gone(&plan));
             let gone = &plan.again.gone;
             if !gone.is_empty() {
@@ -2713,6 +2720,7 @@ async fn run() -> Result<()> {
             if undo {
                 let ids = engine.untidy()?;
                 println!("restored {} memories", ids.len());
+                team_sync(&mut engine);
                 return Ok(());
             }
             let names: Vec<String> = if all {
@@ -2764,6 +2772,15 @@ async fn run() -> Result<()> {
                 println!("keep [{ns}] {}", mcp::line_only(keep, &only));
                 for (ns, m, kind) in &g.drop {
                     println!("  {:<11} [{ns}] {}", kind.label(), mcp::line_only(m, &only));
+                }
+                let drop: Vec<i64> = g.drop.iter().map(|d| d.1.id).collect();
+                for old in team::leaves(&engine, keep.id, &drop)? {
+                    let will = if apply { "leaves" } else { "would leave" };
+                    println!(
+                        "  team: #{old} is shared, #{0} is not: with this #{old} {will} the team's file. To share #{0} \
+                         instead: hippo-mem team share {0}",
+                        keep.id
+                    );
                 }
             }
             if apply && !groups.is_empty() {
@@ -3373,6 +3390,10 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             println!("  refused {} (looks like it contains {why})", mcp::line_only(m, &only));
         }
         println!("{shown}: {}", r.summary());
+        let _ = team::told(engine, &r.alone);
+        if let Ok(Some(said)) = team::take_alone(engine, ns) {
+            println!("{said}");
+        }
     };
     match cmd {
         TeamCmd::Init { all, yes } => {
@@ -3422,7 +3443,9 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             let done = team::unshare(engine, ns, &ids)?;
             for id in &ids {
                 if done.contains(id) {
-                    println!("#{id} is yours alone: it stays out of the team file until you share it");
+                    println!(
+                        "#{id} is yours alone: it stays out of the team file until you share it (hippo-mem team share {id})"
+                    );
                 } else {
                     println!("#{id} is no memory of this project");
                 }
@@ -3430,7 +3453,10 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             if done.is_empty() || !file.exists() {
                 return Ok(());
             }
-            let r = team::sync(engine, ns, root)?;
+            let mut r = team::sync(engine, ns, root)?;
+            // That was said just now.
+            team::told(engine, &done)?;
+            r.alone.retain(|i| !done.contains(i));
             print_report(engine, &r);
         }
         TeamCmd::Sync => {
