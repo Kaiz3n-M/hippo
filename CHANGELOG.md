@@ -116,8 +116,12 @@ them unused, recall gives the same replies as 0.28.1, but for what is under Chan
 - **A private note could get into the team file** (since 0.5.0) when it took the place of a shared one without being
   its new value: one that you had saved after the sharing and that `tidy` merged the shared one into, or that you
   said again with `--replaces`. Now a note goes there only if you shared that very note, or if it was
-  saved for the first time in place of a shared one and you did not unshare it. In all other cases the old
-  line is taken back and the new text stays with you; the sync names it, with the command that shares it.
+  saved for the first time in place of a shared one and you did not unshare it. Otherwise the
+  new text stays with you, and the old line, if you wrote it, is taken back (of a line shared before this version the
+  writer is unknown, so it stays). A sync from the shell names it once, with the command that shares it; one at a session start
+  does not. So **after `hippo-mem tidy --apply` in a project with a team file, look at `hippo-mem team status`** and
+  share what the team should still have: a shared memory that was merged into one you had not shared is no longer in
+  the file, and `tidy --undo` does not share it again.
 - **`team unshare` holds before the first sync too**, and for a note that was never shared. Until now such a memory
   could be shared all the same, as the new value of a shared one.
 - A shared line stayed current for teammates if its memory was unshared, shared again and replaced, all before the
