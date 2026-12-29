@@ -76,10 +76,12 @@ memories. The prompt hook adds one line to a message with words of change
 when a memory is saved under a new key, or states a change, and replaces
 nothing, the reply names the nearest older one that is likely about the same
 thing. What was replaced is quoted in
-the reply and kept as history ([measured](../eval/correct/README.md)).
+the reply (of more than 600 characters only named, never cut) and kept as history ([measured](../eval/correct/README.md)).
 
 **What was so before.** `recall` says beside a memory what it replaced, and
-until when: `before 2026-05-29: "Hanneke Bos is the contact"`. The prompt hook
+until when: `before 2026-05-29: "Hanneke Bos is the contact"`. One of more than
+200 characters is only named, as a part of it could say what the rest takes back;
+`recall "#2"` gives it whole, behind what replaced it. The prompt hook
 does so when the question is about the past. A memory whose `expires` date has
 passed is shown apart, at most two in a reply, under "(ended, not so any
 more:)", and no other memory leads to it (`src/past.rs`).
@@ -708,7 +710,7 @@ viewer, the command line or a teammate's pull replaces or forgets that memory.
 At the next message the prompt hook says so, once, in about 70 tokens:
 
 ```
-#12 "…Postgres is on 5432" is now #31 "Staging Postgres is on 5433"
+#12 "Staging Postgres is on 5432" is now #31 "Staging Postgres is on 5433"
 #9 was forgotten
 ```
 
@@ -1339,7 +1341,7 @@ of a part were tried and dropped: [PARTS.md](../eval/find/PARTS.md). Measured in
 [eval/find](../eval/find/SIZES.md), by length of the memory and size of the store.
 
 **`recall` with only a number** gives that memory, or its first 20,000 characters.
-If it was replaced: `#2 was replaced by #3 …`. If there is none, or it belongs to
+If it was replaced: `#2 was replaced by #3 …`, and what it said before that. If there is none, or it belongs to
 another project: `no memory #8 here`.
 
 ## Questions about time

@@ -33,9 +33,10 @@ const KEPT: usize = 200;
 const LINES: usize = 3;
 /// Forgotten ones named at one prompt.
 const GONE: usize = 8;
-/// Characters of the old memory, around what differs, and of the new one.
-const OLD: usize = 60;
-const NEW: usize = 240;
+/// Characters up to which either memory is quoted. Of a longer one a part could
+/// leave out what takes it back: the old one then goes by its number, which the
+/// agent has seen, the new one is only named.
+const QUOTED: usize = 240;
 /// At most this much of a transcript is read at a prompt, from its end.
 const TAIL: u64 = 4 << 20;
 
@@ -204,7 +205,7 @@ pub fn note(
             Now::By(new) if seen.contains(&new) || keep.iter().any(|(x, _)| *x == new) => {}
             Now::By(new) if lines.len() < LINES => match line(e, &scope, id, new)? {
                 Some(l) => {
-                    e.trace.put(new, Why::Shown);
+                    e.trace.put(new, if crate::named::is(&l) { Why::Begins } else { Why::Shown });
                     lines.push(l);
                     keep.push((new, temporary));
                 }
@@ -286,7 +287,6 @@ fn line(e: &Engine, scope: &[String], old: i64, new: i64) -> Result<Option<Strin
     {
         return Ok(None);
     }
-    // Masked before they are cut: half a key is not recognised.
     let clean = |m: &Memory| {
         secrets::redact_memory(&m.text, m.key.as_deref(), &[])
             .text
@@ -295,29 +295,12 @@ fn line(e: &Engine, scope: &[String], old: i64, new: i64) -> Result<Option<Strin
             .join(" ")
     };
     let (was, is) = (clean(&a), clean(&b));
-    let l = format!(
-        "#{old} \"{}\" is now #{new}{} \"{}\"",
-        around(&was, &is),
-        paths::shown(e.conn(), new),
-        cut(&is, NEW)
-    );
+    let short = |t: &str| t.chars().count() <= QUOTED;
+    let was = if short(&was) { format!(" \"{was}\"") } else { String::new() };
+    let is = if short(&is) { format!("\"{is}\"") } else { crate::named::named(&b).text };
+    let l = format!("#{old}{was} is now #{new}{} {is}", paths::shown(e.conn(), new));
     let l = if secrets::find(&l).is_empty() { l } else { secrets::redact(&l).0 };
     Ok(Some(fenced(&l).into_owned()))
-}
-
-fn cut(t: &str, n: usize) -> String {
-    let s: String = t.chars().take(n).collect();
-    if s.len() < t.len() { format!("{}…", s.trim_end()) } else { s }
-}
-
-/// `was`, from a few words before the first one that `is` does not start with.
-fn around(was: &str, is: &str) -> String {
-    let same = was.split(' ').zip(is.split(' ')).take_while(|(a, b)| a == b).count();
-    let words: Vec<&str> = was.split(' ').collect();
-    if was.chars().count() <= OLD || same <= 3 || same >= words.len() {
-        return cut(was, OLD);
-    }
-    format!("…{}", cut(&words[same - 3..].join(" "), OLD))
 }
 
 // ------------------------------------------------- a change or other words
@@ -505,9 +488,19 @@ mod tests {
     }
 
     #[test]
-    fn the_old_memory_is_cut_around_what_differs() {
-        let was = "Spare parts are ordered by ringing the stores desk on extension 4172, before noon";
-        assert_eq!(around(was, &was.replace("4172", "4395")), "…desk on extension 4172, before noon");
-        assert_eq!(around("Port 1", "Port 2"), "Port 1");
+    fn neither_memory_is_quoted_in_part() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut save = |t: &str, over: Option<i64>| e.remember("p", t, None, &[], over).unwrap().id;
+        let long =
+            |port| format!("The till listens on port {port}. {}Not any more.", "It is so. ".repeat(30));
+        let a = save("The till listens on port 7000", None);
+        let b = save(&long(7001), Some(a));
+        let c = save(&long(7002), Some(b));
+        let d = save("The till listens on port 7003", Some(c));
+        let say = |old, new| line(&e, &["p".into()], old, new).unwrap().unwrap();
+        let l = say(a, b);
+        assert!(l.starts_with("#1 \"The till listens on port 7000\" is now #2 [a note of "), "{l}");
+        assert!(l.contains("read it with recall \"#2\"") && crate::named::is(&l), "{l}");
+        assert_eq!(say(c, d), "#3 is now #4 \"The till listens on port 7003\"");
     }
 }

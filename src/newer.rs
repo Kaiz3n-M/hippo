@@ -261,9 +261,6 @@ pub fn step_against(text: &str, note: &str) -> Option<usize> {
     (sure > 0).then_some(i)
 }
 
-/// A note of so many characters is shown whole beside the step.
-const WHOLE: usize = 600;
-
 /// For the steps of playbook `m`, the newest later note that gives another
 /// value, ready to show.
 pub fn notes(e: &Engine, m: &Memory) -> HashMap<usize, String> {
@@ -288,7 +285,7 @@ pub fn notes(e: &Engine, m: &Memory) -> HashMap<usize, String> {
         {
             // Whole or only named: a part could leave out what takes it back.
             let t = secrets::redact(&n.text).0.split_whitespace().collect::<Vec<_>>().join(" ");
-            let t = if t.chars().count() <= WHOLE { t } else { crate::named::named(&n).text };
+            let t = if t.chars().count() <= crate::named::WHOLE { t } else { crate::named::named(&n).text };
             out.entry(i).or_insert_with(|| {
                 format!("newer note #{}{}: {t}", n.id, crate::paths::shown(e.conn(), n.id))
             });

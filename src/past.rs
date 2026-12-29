@@ -10,14 +10,15 @@
 //! Fixed patterns, no model.
 
 use crate::engine::{Engine, Memory};
-use crate::{inject, playbook, secrets, text};
+use crate::named::mentioned;
+use crate::{inject, playbook, text};
 use anyhow::Result;
 use regex::Regex;
 use rusqlite::params;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
-/// Characters of an old memory that a reply quotes.
+/// Characters up to which a reply quotes an old memory; a longer one is named.
 const QUOTED: usize = 200;
 /// Memories a reply quotes behind one, the latest.
 const BEHIND: usize = 2;
@@ -34,7 +35,7 @@ pub fn before(e: &Engine, mems: &[&Memory]) -> Result<HashMap<i64, String>> {
         "WITH RECURSIVE old(id, depth) AS (
              SELECT id, 1 FROM memories WHERE superseded_by = ?1
              UNION SELECT m.id, depth + 1 FROM memories m JOIN old ON m.superseded_by = old.id WHERE depth < 4)
-         SELECT m.text, m.key, n.created_at, m.created_at FROM old CROSS JOIN memories m ON m.id = old.id
+         SELECT m.text, m.key, n.created_at, m.created_at, m.id FROM old CROSS JOIN memories m ON m.id = old.id
              CROSS JOIN memories n ON n.id = m.superseded_by
          WHERE m.session IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 8",
     )?;
@@ -46,11 +47,12 @@ pub fn before(e: &Engine, mems: &[&Memory]) -> Result<HashMap<i64, String>> {
                 r.get::<_, Option<String>>(1)?,
                 r.get::<_, i64>(2)?,
                 r.get::<_, i64>(3)?,
+                r.get::<_, i64>(4)?,
             ))
         })?;
         let mut said: BTreeSet<String> = text::terms(&m.text).into_iter().collect();
         let mut out = Vec::new();
-        for (old, key, until, from) in rows.collect::<rusqlite::Result<Vec<_>>>()? {
+        for (old, key, until, from, id) in rows.collect::<rusqlite::Result<Vec<_>>>()? {
             let terms: BTreeSet<String> = text::terms(&old).into_iter().collect();
             // Put right within the day: a slip, not something that was so.
             if playbook::is(key.as_deref(), &old)
@@ -60,10 +62,8 @@ pub fn before(e: &Engine, mems: &[&Memory]) -> Result<HashMap<i64, String>> {
             {
                 continue;
             }
-            let old = secrets::redact_memory(&old, key.as_deref(), &[]).text.replace(['\n', '\r'], " ");
-            let short: String = old.chars().take(QUOTED).collect();
-            let more = if short.len() < old.len() { "\u{2026}" } else { "" };
-            out.push(format!("before {}: \"{}{more}\"", crate::mcp::date(until), short.replace('"', "'")));
+            let old = Memory { id, text: old, key, tags: vec![], created_at: from };
+            out.push(format!("before {}: {}", crate::mcp::date(until), mentioned(&old, QUOTED)));
             said.extend(terms);
             if out.len() == BEHIND {
                 break;

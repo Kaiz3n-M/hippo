@@ -2,8 +2,8 @@
 
 ## 0.30.0
 
-Both changes are in the prompt hook of Claude Code, and for English only. `recall` ranks as
-before.
+The two changes are in the prompt hook of Claude Code, and for English only. `recall` ranks as
+before; what it says beside a memory is under Fixed.
 
 ### Changed
 
@@ -32,6 +32,15 @@ before.
   that take two memories both were shown for 23 instead of 8, and for 18 instead of 5 among 1,000
   others. The hook spoke exactly as often, lost no memory it had shown, and added 6% more text
   ([eval/pair](eval/pair/PLAN.md)).
+
+### Fixed
+
+- **An older or similar memory mentioned beside another is whole or only named, never cut.** `recall`
+  and the hook cut what a memory had replaced after 200 characters, the reply to `remember` after 120 or
+  600, and the hook a memory changed elsewhere after 60 or 240: a cut can leave out the "not any more" at the end.
+  Now a longer one is given by its length, its first words and its number.
+- **`recall("#2")` also gives what a replaced memory said**, after the one that replaced it. Until
+  now it gave only the newer one.
 
 ### Known weak spots
 
