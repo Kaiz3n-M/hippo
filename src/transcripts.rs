@@ -406,6 +406,11 @@ fn read(index: &Connection, path: &Path, cwd: &str, sid: &str, deaf: &[(f64, f64
         if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
             continue;
         }
+        // Claude Code's own records between the messages (requests, the queue)
+        // carry no time, and end no exchange.
+        if v["type"] != "user" && v["type"] != "assistant" && !off_record::marked(&s) {
+            continue;
+        }
         let at = v["timestamp"].as_str().and_then(pause::seconds);
         if !deaf.is_empty() && at.is_none_or(|t| deaf.iter().any(|(a, b)| (*a..=*b).contains(&t))) {
             // What follows belongs to no exchange that was heard.
