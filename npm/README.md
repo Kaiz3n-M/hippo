@@ -29,5 +29,5 @@ To remove it: `npx hippo-mem uninstall`, then delete `~/.hippo/npm`.
 
 ## Platforms
 
-macOS (Apple silicon and Intel), Linux with glibc (x64 and arm64) and Windows
-x64. Elsewhere, build it: `cargo install --locked hippo-mem`.
+macOS (Apple silicon and Intel), Linux with glibc 2.35 or newer (x64 and arm64;
+Ubuntu 22.04, Debian 12 and later) and Windows x64. Elsewhere, build it: `cargo install --locked hippo-mem`.
