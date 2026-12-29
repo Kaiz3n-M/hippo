@@ -56,7 +56,11 @@ story. In a store without long memories nothing changes for shorter ones.
 - **`recall` takes a third to a half longer for long questions**: 103 to 117 ms instead
   of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
   instead of 146). Short ones take as long as before.
-- The hook adds more text at long messages, 890 characters on average instead of 668.
+- The hook adds more text at long messages, about 1,230 characters on average instead of 668.
+- The blind test was run before the last change to how long memories are shown in part. On
+  12,175 of the same messages the hook then shows the needed memory at 58.7% instead of 57.3%
+  and speaks up as often as before. But memories of 1,200 characters or more are now often
+  only named: what is needed from them is shown in 62% instead of 71%.
 - All of this was measured with invented projects, on notes and questions written by a model.
 
 ## 0.27.0
