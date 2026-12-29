@@ -89,7 +89,7 @@ The program, built from the commit with this text: SHA-256 258eec3e11eaa924f5947
 
 **5. The same bytes**: met. 1,272 short prompts, hook and `recall`: 0 differ. `recall` at 1,060 long ones: 0 differ.
 
-**About the missed bar.** The load was 11 to 12, as other programs were compiling. Short prompts do not reach the new code. A follow-up, made after the miss was known and with its criterion written before it ran (upper end of the range at most +2%): 400 short prompts, each to the old program, a copy of it and the new one in random order, at a load of 3.6. New against old -0.5% (-1.4 to +0.2), the copy against the old +0.0% (-0.9 to +0.7). So the miss is most likely noise. It stays a miss of the counted run, and by the rule above shipping is not automatic but has to be decided.
+**About the missed bar.** The load was 11 to 12, as other programs were compiling. Short prompts do not reach the new code. A follow-up, made after the miss was known and with its criterion written before it ran (upper end of the range at most +2%): 400 short prompts, each to the old program, a copy of it and the new one in random order, at a load of 3.6. New against old -0.5% (-1.4 to +0.2), the copy against the old +0.0% (-0.9 to +0.7). So the miss is most likely noise. It stays a miss of the counted run, and the rule above says that a version that misses a bar is not shipped. Shipping it all the same, because of the follow-up, would be an exception to that rule, for the maintainer to decide.
 
 **Time where many notes are long** (4,560 notes, 2,160 of them long; no bar): long prompts 146 to 183 ms and 115 to 132 ms, 15 to 25% slower.
 
