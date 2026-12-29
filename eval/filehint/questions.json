@@ -1,0 +1,802 @@
+[
+ {
+  "kind": "file",
+  "question": "How short does a ride with a reported fault have to be for us to queue a refund automatically?",
+  "answer": "Under 3 minutes.",
+  "source": "app/reports/handler.py",
+  "quote": "if ride and ride.minutes < 3:",
+  "id": "tansley-file-1",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How far ahead of expiry does the cupboard screen start warning about stock by default?",
+  "answer": "60 days",
+  "source": "src/cupboard/expiry.py",
+  "quote": "def expiry_rows(items, today, warn_days=60):",
+  "id": "brackwell-file-0",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "On which days in February will someone else have to field the label printer calls because Keziah is off training?",
+  "answer": "8 to 10 February 2027",
+  "source": "106",
+  "quote": "Keziah is away on a training course from 8 to 10 February 2027, so someone else needs to take the label printer calls.",
+  "id": "ostrander-memory-11",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Which password manager product do we use for the team's shared vault?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "quillhaven-unknown-15",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What's the street address of the depot where the van runs include a stop?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "tansley-unknown-15",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What make and model is the label printer at the loans desk?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "marrowby-unknown-14",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Which major version of Postgres is the seating planner's staging database running?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "quillhaven-unknown-12",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What exact format does a crate code need to have for delivery to accept it?",
+  "answer": "CR- followed by exactly six digits",
+  "source": "src/delivery/crate.py",
+  "quote": "CRATE_RE = re.compile(r\"^CR-\\d{6}$\")",
+  "id": "ostrander-file-6",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Where on the server do the payment callback logs actually get written?",
+  "answer": "/var/log/quillhaven/payments",
+  "source": "payments/settings.toml",
+  "quote": "log_dir = \"/var/log/quillhaven/payments\"",
+  "id": "quillhaven-file-0",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "If the postcode lookup doesn't come back in time, what is the form supposed to fall back to?",
+  "answer": "Manual entry of the address.",
+  "source": "config/app.toml",
+  "quote": "fallback = \"manual_entry\"",
+  "id": "marrowby-file-0",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Who gets the first shout when a disk fills up?",
+  "answer": "Tobiah",
+  "source": "18",
+  "quote": "Disk-full alarms go to Tobiah first.",
+  "id": "quillhaven-memory-8",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "How often is the catalogue database actually backed up?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "marrowby-unknown-12",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What's the biggest request body our web proxy will accept on the product photo upload route?",
+  "answer": "6 MB (client_max_body_size 6m)",
+  "source": "deploy/nginx.conf",
+  "quote": "client_max_body_size 6m;",
+  "id": "ostrander-file-0",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Is there a ceiling on how many catalogue records Ketterby can hold under their contract, and what is it?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "marrowby-unknown-15",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "What time of night does the job that tidies up the dock logs kick off?",
+  "answer": "03:15",
+  "source": "77",
+  "quote": "The dock log cleanup cron job runs at 03:15.",
+  "id": "tansley-memory-10",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How many lines at most can one order confirmation for Kestrel Square Bakers run to?",
+  "answer": "40 lines",
+  "source": "customers/kestrel-square/notes.md",
+  "quote": "max_lines_per_confirmation: 40",
+  "id": "ostrander-file-7",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How often is the job that draws the recording waveforms scheduled to run?",
+  "answer": "Every 20 minutes",
+  "source": "ops/jobs.toml",
+  "quote": "schedule = \"*/20 * * * *\"",
+  "id": "quillhaven-file-4",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Before I hammer the rider login flow with test attempts, which company is going to charge us for the texts?",
+  "answer": "Pellow Telecom, on a pay-per-message deal.",
+  "source": "38",
+  "quote": "Rider sign-in texts are sent through Pellow Telecom on a pay-per-message deal, so each test sign-in costs money.",
+  "id": "tansley-memory-8",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "How many texts have to be waiting before we get alerted that the reminder queue is backing up?",
+  "answer": "More than 200 waiting jobs",
+  "source": "11",
+  "quote": "The alarm on the text reminder queue backlog fires when more than 200 jobs are waiting.",
+  "id": "brackwell-memory-10",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "How long do we hang on to the web access logs before they're cleared out?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "brackwell-unknown-13",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What's the smallest amount someone can buy a gift voucher for?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "quillhaven-unknown-13",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What nickname did we give the volunteers' rota release that brought in offline syncing?",
+  "answer": "Wensleydale",
+  "source": "apps/rota/RELEASE_NOTES.md",
+  "quote": "## Volunteers' rota: \"Wensleydale\"",
+  "id": "quillhaven-file-5",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What's the minimum password length we enforce for staff logins?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "brackwell-unknown-15",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How many days does the route planner hang on to a looked-up address before it expires?",
+  "answer": "30 days",
+  "source": "routes/config.yaml",
+  "quote": "ttl_days: 30",
+  "id": "ostrander-file-1",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How big is each chunk when we split up an image delivery?",
+  "answer": "4 GB per volume.",
+  "source": "docs/delivery.md",
+  "quote": "Split: 4 GB volumes (.7z.001, .7z.002, ...)",
+  "id": "marrowby-file-1",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Which folder should the lab's result files land in for the import to pick them up?",
+  "answer": "/srv/lab/incoming",
+  "source": "config/lab_import.toml",
+  "quote": "drop_dir = \"/srv/lab/incoming\"",
+  "id": "brackwell-file-1",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Remind me, what turned out to be behind the empty batch sheets over at Kestrel Square, and what sorted it?",
+  "answer": "A font was missing in the PDF container; it was fixed by bundling the font into the image.",
+  "source": "58",
+  "quote": "The blank batch sheets at Kestrel Square Bakers were caused by a missing font in the PDF container and were fixed by bundling the font into the image.",
+  "id": "ostrander-memory-10",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Which company is our domain actually registered with?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "ostrander-unknown-13",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "If I want to dig through the lighting console's crash dumps on the server, which folder are they in?",
+  "answer": "/var/log/quillhaven/console",
+  "source": "ops/cleanup-console-logs.sh",
+  "quote": "find /var/log/quillhaven/console -name 'crash-*.log' -mtime +90 -delete",
+  "id": "quillhaven-file-6",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What's the database called on the seating planner's staging copy?",
+  "answer": "planner_staging",
+  "source": "planner/deploy/staging.env",
+  "quote": "DB_NAME=planner_staging",
+  "id": "quillhaven-file-1",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What baud rate does the oven controller use on the serial link that sends its status messages?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "ostrander-unknown-15",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Who sketched out the idea of door staff scanning tickets on their own phones?",
+  "answer": "Mirela",
+  "source": "docs/door/scanning.md",
+  "quote": "Mirela has sketched how that could work. Nothing built yet.",
+  "id": "quillhaven-file-7",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "The billing box is running out of space again, so which directory is usually the culprit?",
+  "answer": "/var/tansley/pdf-drafts, where the PDF invoice drafts are kept.",
+  "source": "12",
+  "quote": "The invoicing server keeps its PDF invoice drafts in /var/tansley/pdf-drafts, which is what fills its disk.",
+  "id": "tansley-memory-9",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What rate per ride-minute do we charge Port Selden?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "tansley-unknown-12",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "I'm adding a new amount field to the billing side, so what unit and type should money be stored in?",
+  "answer": "Pence, as integers.",
+  "source": "invoicing/CONTRIBUTING.md",
+  "quote": "Money is stored in pence, as integers.",
+  "id": "tansley-file-3",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "How much are we paying per month for the map tile subscription?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "ostrander-unknown-12",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "How often do we test that the nightly database dumps can actually be restored?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "tansley-unknown-14",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Which payment provider processes riders' card payments for us?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "tansley-unknown-13",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "How many hours of our time does Ketterby get under their yearly support deal?",
+  "answer": "30 hours.",
+  "source": "4",
+  "quote": "Ketterby's annual support contract includes 30 hours of our time.",
+  "id": "marrowby-memory-8",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How long do map tiles stay cached on a driver's device?",
+  "answer": "7 days",
+  "source": "driver-app/docs/map-tiles.md",
+  "quote": "Cache: 7 days on device",
+  "id": "ostrander-file-2",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "The dev dependencies for billing won't install on my new Mac, so what do I need from Homebrew first?",
+  "answer": "cairo and pkg-config.",
+  "source": "14",
+  "quote": "Installing the invoicing dev extras needs Homebrew's cairo and pkg-config, because ledgerline-fonts needs the cairo headers for PDF rendering.",
+  "id": "tansley-memory-11",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "When is the opera workshop's support agreement up for renewal?",
+  "answer": "30 September",
+  "source": "132",
+  "quote": "The Vane Opera Workshop's support contract renews on 30 September.",
+  "id": "quillhaven-memory-10",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What's the biggest single upload the sound archive's proxy will currently let through?",
+  "answer": "4 GB (client_max_body_size 4g)",
+  "source": "deploy/sound-archive/nginx.conf",
+  "quote": "client_max_body_size 4g;",
+  "id": "quillhaven-file-2",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "When is the dock controller firmware visit to the harbour town happening?",
+  "answer": "4 January 2027 (Hedda, at Port Selden).",
+  "source": "docs/team-calendar.md",
+  "quote": "- 4 Jan: Hedda, dock controller firmware visit, Port Selden",
+  "id": "tansley-file-6",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Where do we keep the passphrase for the encrypted image deliveries?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "marrowby-unknown-13",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How long do we wait on the address lookup service before giving up?",
+  "answer": "4000 ms (4 seconds)",
+  "source": "config/app.toml",
+  "quote": "timeout_ms = 4000",
+  "id": "brackwell-file-2",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Which of our vans is assigned to Port Selden?",
+  "answer": "van-2",
+  "source": "config/sites/port-selden.toml",
+  "quote": "van = \"van-2\"",
+  "id": "tansley-file-2",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "When my branch goes in, do we keep all its commits or flatten them into one?",
+  "answer": "Flatten them: we squash on merge.",
+  "source": "docs/CONTRIBUTING.md",
+  "quote": "- Squash on merge.",
+  "id": "marrowby-file-3",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Which port should I hit to reach the staging version of ticket sales?",
+  "answer": "8443",
+  "source": "26",
+  "quote": "The staging copy of ticket sales listens on port 8443.",
+  "id": "quillhaven-memory-9",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Ketterby's scanning computer once kept reporting dates from years ago, so what fixed it?",
+  "answer": "Fitting a new coin cell, because the clock battery was flat.",
+  "source": "121",
+  "quote": "The scanning PC at Ketterby Town Archive kept showing dates years in the past because its clock battery was flat, and fitting a new coin cell cured it.",
+  "id": "marrowby-memory-10",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Who's usually the one running the export over on the rehearsal box?",
+  "answer": "Joaquin.",
+  "source": "61",
+  "quote": "Joaquin usually runs the export on the rehearsal server.",
+  "id": "marrowby-memory-9",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "How long is the booking page for events allowed to stay cached?",
+  "answer": "Thirty seconds.",
+  "source": "115",
+  "quote": "The event booking page is cached for only thirty seconds because the free-places count goes stale quickly.",
+  "id": "marrowby-memory-11",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What worker concurrency are we running the label queue with on staging?",
+  "answer": "2",
+  "source": "deploy/staging.env",
+  "quote": "WORKER_CONCURRENCY=2",
+  "id": "ostrander-file-5",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Which days of the week is Dunlin House actually open?",
+  "answer": "Tuesday to Saturday.",
+  "source": "docs/customers/dunlin-house.md",
+  "quote": "- Opening days: Tue-Sat",
+  "id": "marrowby-file-6",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "I want to poke around the label templates data directly, so what kind of database is it in and on which host and port?",
+  "answer": "MySQL database label_templates on templates.ostrander.internal, port 3306",
+  "source": "2",
+  "quote": "The label templates database is the MySQL database label_templates on templates.ostrander.internal, port 3306.",
+  "id": "ostrander-memory-8",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "What resolution should the scanner at Hollin Lane be set to for the old paper records?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "brackwell-unknown-14",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "I need last night's database dump, so which directory should I look in?",
+  "answer": "/srv/backups",
+  "source": "ops/backup-nightly.sh",
+  "quote": "pg_dumpall | gzip > /srv/backups/db-$STAMP.sql.gz",
+  "id": "tansley-file-7",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Above what temperature does a proofing cabinet's dashboard tile turn red?",
+  "answer": "Above 32 °C",
+  "source": "monitoring/proofing_rules.yaml",
+  "quote": "when: temp_c > 32",
+  "id": "ostrander-file-4",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "I've changed something on the public website side, so who's on the list to review it?",
+  "answer": "Philippa or Maren.",
+  "source": "team/calendar.txt",
+  "quote": "website: philippa, maren",
+  "id": "marrowby-file-4",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "When is Valentina back from leave?",
+  "answer": "4 January",
+  "source": "docs/rota.md",
+  "quote": "Valentina on leave until 4 Jan",
+  "id": "brackwell-file-3",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What's the most bikes the planner is configured to allow at the Bexmoor sports hall?",
+  "answer": "20",
+  "source": "config/planner/sites.toml",
+  "quote": "max_bikes = 20",
+  "id": "tansley-file-5",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How old does the oldest queued shop order have to get before the stalled-queue alert trips?",
+  "answer": "More than 600 seconds (10 minutes)",
+  "source": "deploy/alerts.yaml",
+  "quote": "expr: queue_oldest_seconds{queue=\"shop_orders\"} > 600",
+  "id": "ostrander-file-3",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "Which environment variable do I need to set with the key for our email-sending API?",
+  "answer": "QUILLPOST_KEY",
+  "source": "config/mail.toml",
+  "quote": "api_key_env = \"QUILLPOST_KEY\"",
+  "id": "brackwell-file-5",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "How many hours of scanning do the Mossgate gate tablets manage on one full charge?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "quillhaven-unknown-14",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Which mail host and port should confirmation emails be going through?",
+  "answer": "mail.brackwell.example on port 587, using STARTTLS",
+  "source": "114",
+  "quote": "The confirmation email host is mail.brackwell.example on port 587, using STARTTLS.",
+  "id": "brackwell-memory-8",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How many days past due does a borrowed item have to be before the recall letter goes out?",
+  "answer": "42 days.",
+  "source": "src/loans/reminders.py",
+  "quote": "STAGES = {7: \"first\", 21: \"second\", 42: \"recall\"}",
+  "id": "marrowby-file-5",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How long can a line of Python be here before the linter complains?",
+  "answer": "100 characters.",
+  "source": "ruff.toml",
+  "quote": "line-length = 100",
+  "id": "marrowby-file-7",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Which browser should I test in to match what reception uses?",
+  "answer": "Firefox",
+  "source": "109",
+  "quote": "The reception PC runs Firefox.",
+  "id": "brackwell-memory-11",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How far ahead does the reminder scheduler look when it picks up appointments to queue?",
+  "answer": "48 hours",
+  "source": "src/reminders/scheduler.py",
+  "quote": "starts_between=(now, now + timedelta(hours=48)),",
+  "id": "brackwell-file-4",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Which projector firmware version were we warned might lose the picture after standby?",
+  "answer": "Firmware 2.8",
+  "source": "13",
+  "quote": "Brightgate Projection Support says firmware 2.8 for the projectors may drop the HDMI signal after standby, and a patch is in testing.",
+  "id": "quillhaven-memory-11",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How often do we bill Port Selden, and is it in advance or after the fact?",
+  "answer": "Monthly, in arrears (per ride-minute).",
+  "source": "docs/contracts/port_selden_summary.md",
+  "quote": "Billing: monthly in arrears, per ride-minute",
+  "id": "tansley-file-0",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What time of day does the till report job run?",
+  "answer": "18:30 daily",
+  "source": "deploy/hosts.yml",
+  "quote": "cron: \"30 18 * * * brackwell till-report\"",
+  "id": "brackwell-file-7",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "Which version of Typst are we pinned to for generating the delivery slips?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "ostrander-unknown-14",
+  "project": "ostrander",
+  "found": true
+ },
+ {
+  "kind": "unknown",
+  "question": "How much is the late cancellation fee that Pentreath charges?",
+  "answer": "not known",
+  "source": "",
+  "quote": "",
+  "id": "brackwell-unknown-12",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How many dock latch solenoids do we actually have on the shelf right now?",
+  "answer": "3 (below the reorder level of 6).",
+  "source": "workshop/parts.csv",
+  "quote": "dock_latch_solenoid,Orrel Components (sole source),3,6",
+  "id": "tansley-file-4",
+  "project": "tansley",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "How can I try out the shelter intake job without it actually sending anything?",
+  "answer": "Run python -m intake --dry-run in the reporting container",
+  "source": "121",
+  "quote": "In the reporting container, python -m intake --dry-run runs without sending anything.",
+  "id": "brackwell-memory-9",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What's the longest a text message is allowed to be when I reword a reminder?",
+  "answer": "160 characters",
+  "source": "docs/CONTRIBUTING.md",
+  "quote": "Text messages must fit in 160 characters.",
+  "id": "brackwell-file-6",
+  "project": "brackwell",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "What's the database called that I should connect to for the catalogue on my own machine?",
+  "answer": "marrowby_dev",
+  "source": "config/dev.toml",
+  "quote": "name = \"marrowby_dev\"",
+  "id": "marrowby-file-2",
+  "project": "marrowby",
+  "found": true
+ },
+ {
+  "kind": "file",
+  "question": "How far can someone zoom in on the hall plan with the mouse wheel, as a scale factor?",
+  "answer": "Up to 4 times",
+  "source": "hallplan/static/zoom.js",
+  "quote": "view.scale = clamp(view.scale * factor, 0.25, 4);",
+  "id": "quillhaven-file-3",
+  "project": "quillhaven",
+  "found": true
+ },
+ {
+  "kind": "memory",
+  "question": "Which port should my local setup use to reach the label rendering queue?",
+  "answer": "6380",
+  "source": "25",
+  "quote": "On the development setup, the Redis job queue for label rendering listens on port 6380.",
+  "id": "ostrander-memory-9",
+  "project": "ostrander",
+  "found": true
+ }
+]

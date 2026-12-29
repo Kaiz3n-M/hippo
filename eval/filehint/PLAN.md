@@ -34,3 +34,21 @@ Each is a `claude -p` session of its own in that folder with its usual system pr
 - mean cost a question: at most 15% more
 
 Sonnet's 20 are reported beside it; if they point the other way, that is said. At most 300 model calls in all.
+
+## Result: stopped at the pilot, nothing built
+
+Agents open the files anyway. hippo 0.27.0 with today's reply, Haiku, 15 questions:
+
+| | right | opened a file | asked `recall` |
+|---|---:|---:|---:|
+| file | 8 of 9 | 9 of 9 | 8 of 9 |
+| memory | 3 of 3 | 3 of 3 | 3 of 3 |
+| unknown | 3 of 3, nothing invented | 3 of 3 | 3 of 3 |
+
+Both conditions for stopping hold. The one file question that was missed had a search too, with the wrong words; a sentence that says "look in the files" would not have helped it. No wording was tried, no main run was made, Sonnet was not asked.
+
+**The lead was made by my own test.** Not part of the plan: the six questions that `recall` alone had lost in `eval/source` were put to the same real sessions. All six were answered right, each after a search in the files, also the four from which this study came. There I had played the agent's steps one by one, with a prompt of my own that put `recall` first; a real session with its usual prompt searches the files by itself.
+
+Limits: few questions, one model, 84 to 122 short files a project, which are easier to search than a real one. The questions of kind file are mostly settings and limits, which an agent expects in files.
+
+30 model calls: 5 to write the questions, 21 sessions, 4 to mark them.
