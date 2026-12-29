@@ -174,7 +174,7 @@ conditions.
 | Our 219 short developer facts, held-out half ([benchmarks](docs/benchmarks.md#our-dataset)) | answers 82% of answerable questions (BM25 keyword search: 68%); silent on 93% of off-topic ones |
 | LongMemEval_S, 500 questions, Claude Haiku 5.5 answers and Sonnet 5.5 grades ([QA accuracy](docs/benchmarks.md#end-to-end-qa-accuracy)) | 83% with `recall`, 87% with 10 results (BM25 top 10: 79%); not comparable with published GPT-4o results |
 | 11 scripted coding tasks: did the agent do what an earlier session taught it? ([outcomes](docs/benchmarks.md#coding-agent-outcomes)) | 98% with hippo-mem 0.11.0, 82% with Claude Code's auto-memory, 62% with none |
-| 8,931 long messages (bug reports, logs, tasks) about ten invented code bases ([test](eval/find/SIZES.md)) | the prompt hook shows the needed note for 57%, up from 32% with 0.25 (BM25 in the same room: 46%); it speaks up at 21% of those about another project, down from 42% |
+| 12,175 long messages (bug reports, logs, tasks) about ten invented code bases ([test](eval/find/SIZES.md)); development figures, not a blind test | the prompt hook shows the needed note whole for 58%, up from 32% with 0.27; it speaks up at 21% of those about another project, down from 42% |
 | 16 small projects: questions about earlier sessions ([test](eval/save/README.md)) | 86% right, up from 33% with 0.19.1; the work cost 29% more |
 
 Against other local memory servers hippo-mem comes out ahead on some sets and behind

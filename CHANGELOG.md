@@ -8,13 +8,10 @@ story. In a store without long memories nothing changes for shorter ones.
 ### Fixed
 
 - **The prompt hook no longer stays silent when the best memory is long.** Over
-  1,000 characters it showed nothing. Now there is room for 2,000, and where a
-  memory still does not fit it shows the sentences that bear on your message and goes on to
-  the next memory. Such a part brings everything in the memory that ends, replaces or limits
-  something ("Don't", "since May", "only for"); if that does not fit, or the memory is not
-  in English, the hook only names the memory. In a test with 32 memories written to mislead
-  when read in part, a model that compared them found none of 35 parts misleading, and 19 of
-  56 without this rule ([eval/find](eval/find/PARTS.md)).
+  1,000 characters it showed nothing. Now there is room for 2,000, and a memory that still
+  does not fit is named, with its length, its first words and how to read it, before smaller
+  ones that do fit. A memory is shown whole or only named, in the hook and in `recall`, never
+  in part: a part can say what the rest takes back ([what was tried](eval/find/PARTS.md)).
 - **`recall` with a number**, such as "#12", gives that memory: whole, or its first 20,000
   characters. For a replaced one it says what replaced it, and for a number that is not
   here it says so.
@@ -24,18 +21,21 @@ story. In a store without long memories nothing changes for shorter ones.
   the meaning of all these parts. A short memory is still judged by the model that can read
   it whole.
 
-  A blind test, its rule and program fixed before the material was written: 8,931 long
-  messages about ten invented code bases, in stores of 5 to 1,000 memories
-  ([eval/find](eval/find/SIZES.md)). All seven bars were met:
+  At 12,175 long messages about ten invented code bases, in stores of 5 to 1,000 memories
+  ([eval/find](eval/find/SIZES.md)). These are development figures, as the messages were known by
+  then; the way memories are found passed a blind test on 8,931 before, in a version that
+  showed long ones in part:
 
-  | | 0.25.0 | this | text search (BM25), same room |
-  |---|---:|---:|---:|
-  | the prompt hook shows the memory that is needed | 32% | **57%** | 46% |
-  | … if it is a short one | 47% | **59%** | 66% |
-  | … if it is a long one | 16% | **55%** | 26% |
-  | the hook speaks up at a message about another project | 42% | **21%** | always |
-  | … at one about something not stored | 70% | **58%** | always |
-  | what is needed is in the reply of `recall` | 76% | **86%** | 82% |
+  | | 0.27.0 | this |
+  |---|---:|---:|
+  | the prompt hook shows the memory that is needed, whole | 32% | **58%** |
+  | … if it is a short one | 48% | **60%** |
+  | … if it is a long one (400 characters or more) | 17% | **56%** |
+  | the hook speaks up at a message about another project | 42% | **21%** |
+  | … at one about something not stored | 71% | **58%** |
+
+  What is needed is in the reply of `recall` at 86% instead of 76% (0.25.0; BM25 text search in
+  the same room: 82%), in the blind test.
 
 - **What you type while Claude Code works** was seen by the prompt hook only. `hippo-mem sessions`,
   `capture` (also when you take something back), playbooks and "let's carry on" now read it
@@ -56,13 +56,11 @@ story. In a store without long memories nothing changes for shorter ones.
 - **`recall` takes a third to a half longer for long questions**: 103 to 117 ms instead
   of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
   instead of 146). Short ones take as long as before.
-- The hook adds more text at long messages, about 1,230 characters on average instead of 668.
-  At short ones it adds more only in stores with long memories.
-- The blind test was run before the last change to how long memories are shown in part. On
-  12,175 of the same messages the hook then shows the needed memory at 58.7% instead of 57.3%
-  and speaks up as often as before. But memories of 1,200 characters or more are now often
-  only named: what is needed from them is shown in 62% instead of 71%.
-- All of this was measured with invented projects, on notes and questions written by a model.
+- The hook adds more text: at long messages with an answer about 1,230 characters on average
+  instead of 670. At short questions only where memories are longer than a few lines: 1,081
+  instead of 634 in a store of 60 memories of 300 to 900 characters.
+- A needed memory of 1,200 characters or more is only named at 27% of the long messages, so the
+  agent has to ask for it.
 
 ## 0.27.0
 
