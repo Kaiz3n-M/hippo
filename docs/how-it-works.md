@@ -641,6 +641,59 @@ did it rightly, 5 without the note, and 6 when CLAUDE.md told the agent to
 look at git first. Of 550 ordinary first messages 2 got a note
 ([eval/goon](../eval/goon/README.md)).
 
+## Search of past sessions
+
+hippo-mem keeps facts. "What did we try about the flaky test?" or "which command
+fixed it?" often has its answer only in an old session, and Claude Code keeps
+those as transcripts on your computer. `hippo-mem sessions` searches them, with no
+model and nothing sent anywhere.
+
+```sh
+hippo-mem sessions                      # this project's sessions: day, first request, length
+hippo-mem sessions search "flaky test"  # the exchanges that fit best (-k 5)
+hippo-mem sessions show 1a2b3c4d        # one session, readably
+hippo-mem sessions search redis --all   # every project
+```
+
+`--json` gives the same for scripts.
+
+- **Off until you run it.** No hook reads or indexes a transcript.
+- **The index** is `sessions-index.db` in `HIPPO_HOME`, apart from your
+  memories, readable by you only. It is filled from where each transcript was
+  read to, so a second run reads only what is new. A transcript that is gone
+  leaves it at the next run, a damaged index is built again, and
+  `hippo-mem sessions forget` deletes it.
+- **What is in it:** what you typed, what the assistant said, command lines
+  (the first line, at most 200 characters) and the paths of files read or
+  edited. Never what a tool returned, and not subagents' own transcripts. A
+  very long message keeps its start and end.
+- **Secrets** are masked by the same rules as for memories, before they are
+  written and again when shown.
+- **`<private>` parts** of a message, and what was answered to one that has
+  them, are not indexed ([private parts](cli.md#private-parts)).
+- **Not read:** what was said while saving was [paused](agents.md#pausing),
+  and projects you turned off with `hippo-mem sessions ignore` (run it in the
+  project; what was indexed of it is deleted at once).
+- **Quotes, not instructions.** Output says so, every quoted line is marked,
+  and a message that reads as an instruction to an agent is not shown.
+- **Ranking** is by words (SQLite full-text search with English stemming), so
+  use words that were likely said. On a development set of 48 questions over
+  20 made-up sessions (`eval/sessions`), the right exchange came first for 25
+  of 26 questions in the session's words, and among the first five for only 7
+  of 22 worded differently.
+
+For agents there is no new tool. Set `HIPPO_SESSIONS_HINT=1` where the hooks
+run, and a message that asks about an earlier session ("why did we reject
+Redis?") gets one line saying that `hippo-mem sessions search` exists, about 40
+tokens; the agent then runs it in its shell. The session that asks is left out
+of the results (Claude Code says which it is).
+
+Limits: Claude Code only (Codex keeps transcripts too, but hippo-mem does not read
+them yet); the transcripts under `CLAUDE_CONFIG_DIR`, else `~/.claude`;
+`hippo-mem forget` deletes a memory, not what a transcript says (use
+`hippo-mem sessions ignore`, or delete the transcript); the word lists of the hint
+are English.
+
 ## When a memory changes under a running session
 
 A session was told "staging Postgres is on 5432"; then another session, the

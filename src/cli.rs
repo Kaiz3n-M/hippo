@@ -18,6 +18,7 @@ Memories
 
 Your agent
   hippo-mem last                  what the latest session got from hippo
+  hippo-mem sessions              list and search past Claude Code sessions
   hippo-mem rules                 the rules every session here starts with
   hippo-mem pause, resume         store nothing in this project, and again
 
@@ -43,6 +44,7 @@ const COMMANDS: &[&str] = &[
     "team",
     "stats",
     "capture",
+    "sessions",
     "consolidate",
     "scan",
     "doctor",

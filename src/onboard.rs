@@ -288,6 +288,7 @@ fn data(home: &Path, db: &Path) -> Vec<PathBuf> {
         ["sessions", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
             .map(|f| home.join(f)),
     );
+    v.extend(crate::transcripts::FILES.map(|f| home.join(f)));
     let models = home.join("models");
     // Kept elsewhere and linked here: only the link goes.
     if std::fs::symlink_metadata(&models).is_ok_and(|m| m.is_symlink()) {
@@ -354,7 +355,7 @@ mod tests {
         std::fs::create_dir_all(home.join("models/org__model")).unwrap();
         std::fs::create_dir_all(home.join("models/theirs")).unwrap();
         let db = home.join("memory.db");
-        for f in ["memory.db", "memory.db-wal", "hippo.db"] {
+        for f in ["memory.db", "memory.db-wal", "sessions-index.db", "hippo.db"] {
             std::fs::write(home.join(f), "x").unwrap();
         }
         assert!(delete_data(&home, &db, 3, None).is_err());
@@ -362,6 +363,7 @@ mod tests {
         assert!(db.exists() && home.join("models/org__model").exists());
         assert!(delete_data(&home, &db, 3, Some(&mut "yes\n".as_bytes())).unwrap());
         assert!(!db.exists() && !home.join("memory.db-wal").exists());
+        assert!(!home.join("sessions-index.db").exists());
         assert!(!home.join("models/org__model").exists());
         assert!(home.join("hippo.db").exists() && home.join("models/theirs").exists());
         std::fs::remove_dir_all(&home).unwrap();

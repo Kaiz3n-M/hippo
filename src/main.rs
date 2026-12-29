@@ -68,6 +68,7 @@ mod stale;
 mod team;
 mod text;
 mod tidy;
+mod transcripts;
 mod transfer;
 mod ui;
 mod values;
@@ -339,6 +340,23 @@ enum Cmd {
         #[command(subcommand)]
         cmd: TeamCmd,
     },
+    /// Search past Claude Code sessions word for word, on this computer.
+    ///
+    /// Without a command, lists this project's sessions. Nothing is read or
+    /// indexed until you run this.
+    Sessions {
+        #[command(subcommand)]
+        cmd: Option<SessionsCmd>,
+        /// Every project's sessions, not only this one's.
+        #[arg(long, global = true)]
+        all: bool,
+        /// For scripts.
+        #[arg(long, global = true)]
+        json: bool,
+        /// List this many sessions.
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
     /// Counts per namespace, and model calls made in model mode.
     Stats,
     /// Have a model of your choice read each Claude Code session when it is
@@ -602,6 +620,26 @@ enum HookEvent {
     PreCompact,
     /// SessionEnd, with `hippo-mem capture` on: have the session read.
     SessionEnd,
+}
+
+#[derive(Subcommand)]
+enum SessionsCmd {
+    /// The exchanges that fit these words best.
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// How many to show.
+        #[arg(short, default_value_t = 5)]
+        k: usize,
+    },
+    /// Print one session, by the start of its id.
+    Show { id: String },
+    /// Delete the index. The transcripts stay.
+    Forget,
+    /// Never read this project's sessions, and take them out of the index.
+    Ignore,
+    /// Read this project's sessions again.
+    Unignore,
 }
 
 #[derive(Subcommand)]
@@ -1022,6 +1060,38 @@ fn background_flags(cli: &Cli) -> Vec<String> {
     flags
 }
 
+/// `hippo-mem sessions`: needs no models, and only reads the memory database.
+fn sessions(cli: &Cli, cmd: Option<&SessionsCmd>, all: bool, json: bool, limit: usize) -> Result<()> {
+    use transcripts::Ask;
+    let query;
+    let ask = match cmd {
+        None => Ask::List { limit },
+        Some(SessionsCmd::Search { words, k }) => {
+            query = words.join(" ");
+            Ask::Search { query: &query, k: *k }
+        }
+        Some(SessionsCmd::Show { id }) => Ask::Show { id },
+        Some(SessionsCmd::Forget) => Ask::Forget,
+        Some(SessionsCmd::Ignore) => Ask::Ignore(true),
+        Some(SessionsCmd::Unignore) => Ask::Ignore(false),
+    };
+    let claude = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|d| !d.is_empty())
+        .map_or_else(|| setup::user_home().join(".claude"), PathBuf::from);
+    let run = transcripts::Run {
+        home: &home(),
+        db: &db_path(cli),
+        claude,
+        dir: std::env::current_dir()?,
+        ns: Some(cli.namespace.as_str()).filter(|n| *n != "auto"),
+        current: std::env::var("CLAUDE_CODE_SESSION_ID").ok(),
+        all,
+        json,
+    };
+    println!("{}", transcripts::command(&run, ask)?);
+    Ok(())
+}
+
 fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
@@ -1340,6 +1410,13 @@ fn run_hook(
             if input.marked && recall {
                 out.push_str(off_record::HINT);
             }
+            // Only if the user turned it on (`hippo-mem sessions`).
+            if recall
+                && std::env::var_os("HIPPO_SESSIONS_HINT").is_some_and(|v| v == "1")
+                && transcripts::asks_past(ask)
+            {
+                out.push_str(transcripts::HINT);
+            }
             out
         }
     };
@@ -1556,6 +1633,9 @@ async fn run() -> Result<()> {
         }
         return done;
     }
+    if let Cmd::Sessions { cmd, all, json, limit } = &cli.cmd {
+        return sessions(&cli, cmd.as_ref(), *all, *json, *limit);
+    }
     if let Cmd::Extract { signals } = cli.cmd {
         for l in std::io::stdin().lines() {
             let p: String = serde_json::from_str(&l?).unwrap_or_default();
@@ -1757,6 +1837,7 @@ async fn run() -> Result<()> {
     let llm_cfg =
         if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
     match cli.cmd {
+        Cmd::Sessions { .. } => unreachable!("answered above"),
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
