@@ -98,6 +98,10 @@ CREATE TABLE IF NOT EXISTS team_freed (
 CREATE TABLE IF NOT EXISTS team_under (memory_id INTEGER PRIMARY KEY, by INTEGER NOT NULL);
 -- Lines that others replaced, and not this store: undoing a merge here leaves them so.
 CREATE TABLE IF NOT EXISTS team_others (namespace TEXT NOT NULL, sid TEXT NOT NULL, PRIMARY KEY (namespace, sid));
+-- Lines that this store takes as written, kept until the file at `root` has them.
+CREATE TABLE IF NOT EXISTS team_unwritten (
+    namespace TEXT NOT NULL, root TEXT NOT NULL, sid TEXT NOT NULL, line TEXT NOT NULL,
+    PRIMARY KEY (namespace, root, sid));
 CREATE TABLE IF NOT EXISTS team_kept (memory_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS team_met (memory_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS team_over (
@@ -118,8 +122,8 @@ const PRIVATE: i64 = 2;
 /// A teammate's line that the file has as replaced or deleted, or that went
 /// here with something else. It is not live here again, and nothing is written.
 const OVER: i64 = 3;
-/// Raised when `import` learns something new, so that every store syncs once.
-const LOGIC: i64 = 2;
+/// Raised when a sync learns something new, so that every store syncs once.
+const LOGIC: i64 = 3;
 /// In `team_over`, in place of the line that replaced one: it was taken back
 /// here.
 const UNDONE: &str = "-";
@@ -447,6 +451,7 @@ pub fn parse(text: &str) -> (BTreeMap<String, Entry>, usize) {
 /// twice keeps its first line, and of the live memories under one key the
 /// latest (then the larger id) wins. The others are marked superseded.
 pub fn settle(entries: &mut BTreeMap<String, Entry>) {
+    uncross(entries);
     let mut first: HashMap<String, String> = HashMap::new();
     let mut by_key: HashMap<String, Vec<(i64, String)>> = HashMap::new();
     let mut retire: Vec<(String, String)> = Vec::new();
@@ -471,6 +476,66 @@ pub fn settle(entries: &mut BTreeMap<String, Entry>) {
         if let Some(e) = entries.get_mut(&id) {
             e.superseded_by = Some(by);
         }
+    }
+}
+
+/// Lines that replaced each other in a circle, as when two people replaced one by the
+/// other at once: none holds, and a line only ends. So the latest of them (then the
+/// larger id) is written once more, on a line whose id every clone works out alike. A
+/// line of one of them that came later says that it was done.
+fn uncross(entries: &mut BTreeMap<String, Entry>) {
+    let next = |s: &String| entries.get(s).filter(|e| e.stage() == 1).and_then(|e| e.superseded_by.as_ref());
+    let (mut seen, mut circles) = (HashSet::new(), Vec::new());
+    for id in entries.keys() {
+        let (mut way, mut at) = (Vec::new(), Some(id));
+        while let Some(s) = at.filter(|s| seen.insert(*s)) {
+            way.push(s);
+            at = next(s);
+        }
+        if let Some(i) = at.and_then(|s| way.iter().position(|w| *w == s)) {
+            circles.push(way.split_off(i).into_iter().cloned().collect::<Vec<String>>());
+        }
+    }
+    for circle in circles {
+        const MOST: i64 = 64;
+        let of = |s: &String| {
+            let e = &entries[s];
+            let m = Memory {
+                key: e.key.clone(),
+                created_at: e.at.unwrap_or(0),
+                ..Memory::of_text(&e.full_text())
+            };
+            let n = (0..MOST).find(|n| sid(&m, *n) == *s).unwrap_or(0);
+            (m, n)
+        };
+        // Of one of them, the latest line that is not in the circle.
+        let later = |s: &String| {
+            let (m, n) = of(s);
+            let mut ids = (n + 1..=n + MOST).map(|n| sid(&m, n));
+            ids.rfind(|s| entries.contains_key(s) && !circle.contains(s))
+        };
+        let Some(latest) = circle.iter().max_by_key(|s| (entries[*s].at, *s)) else { continue };
+        let mut done = circle.iter().filter_map(|s| Some((s, later(s)?))).collect::<Vec<_>>();
+        done.sort_by_key(|(s, id)| (entries[id].live(), entries[*s].at, *s));
+        let (best, id) = done.pop().unwrap_or_else(|| {
+            let e = &entries[latest];
+            let same = entries.values().find(|x| x.live() && (&x.key, &x.text) == (&e.key, &e.text));
+            let (m, n) = of(latest);
+            (latest, same.map_or_else(|| sid(&m, n + 1), |x| x.id.clone()))
+        });
+        let e = entries[best].clone();
+        // The circle is open: whoever follows it comes to what holds.
+        for s in circle
+            .iter()
+            .filter(|s| entries[*s].superseded_by.as_ref() == Some(best))
+            .cloned()
+            .collect::<Vec<_>>()
+        {
+            if let Some(x) = entries.get_mut(&s) {
+                x.superseded_by = Some(id.clone());
+            }
+        }
+        entries.entry(id.clone()).or_insert(Entry { id, superseded_by: None, again: None, ..e });
     }
 }
 
@@ -1267,7 +1332,7 @@ pub fn maybe_sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Option<R
     let share_all = enter(engine, ns, root)?;
     let seen: i64 =
         engine.conn().query_row("SELECT seen FROM team_repos WHERE namespace = ?1", [ns], |r| r.get(0))?;
-    if signature(engine, ns, &bytes, share_all)? == seen {
+    if signature(engine, ns, &bytes, share_all)? == seen && unwritten(engine, ns, root)?.is_empty() {
         return Ok(None);
     }
     sync(engine, ns, root).map(Some)
@@ -1280,36 +1345,140 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
         bail!("\"{ns}\" is not a project namespace; only project memories can be shared");
     }
     let path = file_in(root);
-    let before = std::fs::read_to_string(&path)
-        .with_context(|| format!("no team file at {} (run `hippo-mem team init`)", path.display()))?;
+    let read = || {
+        std::fs::read_to_string(&path)
+            .with_context(|| format!("no team file at {} (run `hippo-mem team init`)", path.display()))
+    };
+    read()?;
     let share_all = enter(engine, ns, root)?;
-    let (mut entries, skipped) = parse(&before);
-    let mut report = Report { skipped_lines: skipped, ..Default::default() };
     if share_all {
         mark_all(engine, ns)?;
     }
-    replaced_by_others(engine, ns, &entries)?;
-    lift(engine, ns, &mut entries)?;
+    let mut report = Report::default();
     // Export, settle, import, then once more: importing can end local
     // memories (forgetting one also forgets what it replaced), and those
-    // ends belong in the file in this same pass.
-    export(engine, ns, &mut entries, &mut report)?;
-    settle(&mut entries);
+    // ends belong in the file in this same pass. What this store takes as
+    // written is kept in it until the file has it: whatever stops this sync,
+    // the next one goes on from there.
+    let (before, mut entries) = engine.write(&[], |e| {
+        let before = read()?;
+        let (file, skipped) = parse(&before);
+        report.skipped_lines = skipped;
+        let mut entries = file.clone();
+        for l in unwritten(e, ns, root)? {
+            let was = file.get(&l.id).map(Entry::stage);
+            match known_as(e, ns, &l.id)? {
+                Some(m) if l.live() && was.is_none() => report.written.push(m),
+                _ => report.ended += usize::from(was.is_some_and(|w| w < l.stage())),
+            }
+            put(&mut entries, l);
+        }
+        replaced_by_others(e, ns, &file)?;
+        lift(e, ns, &mut entries)?;
+        export(e, ns, &mut entries, &mut report)?;
+        settle(&mut entries);
+        keep(e, ns, root, &file, &entries)?;
+        Ok((before, entries))
+    })?;
     import(engine, ns, &entries, &mut report)?;
-    export(engine, ns, &mut entries, &mut report)?;
-    if behind_again(engine, ns)? {
-        export(engine, ns, &mut entries, &mut report)?;
-    }
-    settle(&mut entries);
-    note_over(engine, ns, &entries)?;
-    let after = render(&entries);
-    if after != before {
-        write_atomic(&path, &after)?;
-        report.file_changed = true;
-    }
-    let sig = signature(engine, ns, after.as_bytes(), share_all)?;
-    engine.conn().execute("UPDATE team_repos SET seen = ?1 WHERE namespace = ?2", params![sig, ns])?;
+    engine.write(&[], |e| {
+        ends(e, ns, &entries, &mut report)?;
+        export(e, ns, &mut entries, &mut report)?;
+        if behind_again(e, ns)? {
+            export(e, ns, &mut entries, &mut report)?;
+        }
+        settle(&mut entries);
+        note_over(e, ns, &entries)?;
+        keep(e, ns, root, &parse(&before).0, &entries)
+    })?;
+    // One at a time for this store, and not over what came into the file meanwhile.
+    report.file_changed = engine.write(&[], |e| {
+        let now = read()?;
+        let mut all = if now == before { std::mem::take(&mut entries) } else { parse(&now).0 };
+        for l in unwritten(e, ns, root)? {
+            put(&mut all, l);
+        }
+        settle(&mut all);
+        let after = render(&all);
+        if after != now {
+            write_atomic(&path, &after).context(
+                "the team's file is not written; what is new here goes into it with the next sync",
+            )?;
+        }
+        e.conn().execute(
+            "DELETE FROM team_unwritten WHERE namespace = ?1 AND root = ?2",
+            params![ns, root.to_string_lossy()],
+        )?;
+        if now == before {
+            let sig = signature(e, ns, after.as_bytes(), share_all)?;
+            e.conn().execute("UPDATE team_repos SET seen = ?1 WHERE namespace = ?2", params![sig, ns])?;
+        }
+        Ok(after != now)
+    })?;
     Ok(report)
+}
+
+/// Line `l` over the one that is there, unless that is further along.
+fn put(entries: &mut BTreeMap<String, Entry>, l: Entry) {
+    if entries.get(&l.id).is_none_or(|e| e.stage() <= l.stage()) {
+        entries.insert(l.id.clone(), l);
+    }
+}
+
+/// What the file at `root` is still to get of `entries`.
+fn keep(
+    engine: &Engine,
+    ns: &str,
+    root: &Path,
+    file: &BTreeMap<String, Entry>,
+    entries: &BTreeMap<String, Entry>,
+) -> Result<()> {
+    let q = "INSERT OR REPLACE INTO team_unwritten (namespace, root, sid, line) VALUES (?1, ?2, ?3, ?4)";
+    let mut q = engine.conn().prepare_cached(q)?;
+    for e in entries.values().filter(|e| file.get(&e.id) != Some(e)) {
+        q.execute(params![ns, root.to_string_lossy(), e.id, e.line()])?;
+    }
+    Ok(())
+}
+
+/// The lines that the file at `root` is still to get: a sync was stopped, or could
+/// not write it. Those of a worktree that is gone go into this one.
+fn unwritten(engine: &Engine, ns: &str, root: &Path) -> Result<Vec<Entry>> {
+    let (c, root) = (engine.conn(), root.to_string_lossy());
+    let others: Vec<String> = c
+        .prepare_cached("SELECT DISTINCT root FROM team_unwritten WHERE namespace = ?1 AND root != ?2")?
+        .query_map(params![ns, root], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for r in others.iter().filter(|r| !Path::new(r).exists()) {
+        let q = "UPDATE OR IGNORE team_unwritten SET root = ?2 WHERE namespace = ?1 AND root = ?3";
+        c.execute(q, params![ns, root, r])?;
+        c.execute("DELETE FROM team_unwritten WHERE namespace = ?1 AND root = ?2", [ns, r])?;
+    }
+    let lines: Vec<String> = c
+        .prepare_cached("SELECT line FROM team_unwritten WHERE namespace = ?1 AND root = ?2 ORDER BY sid")?
+        .query_map(params![ns, root], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(parse(&lines.join("\n")).0.into_values().collect())
+}
+
+/// The memory here that line `sid` is, if it is live.
+fn known_as(engine: &Engine, ns: &str, sid: &str) -> Result<Option<Memory>> {
+    let q = "SELECT memory_id FROM team_memories WHERE namespace = ?1 AND sid = ?2";
+    let mid: Option<i64> = engine.conn().prepare_cached(q)?.query_row([ns, sid], |r| r.get(0)).optional()?;
+    let row = mid.map(|m| row(engine, m)).transpose()?.flatten();
+    Ok(row.filter(|r| r.2.is_none()).map(|r| r.1))
+}
+
+/// Memories of `ns` that the team's file does not have yet, though they are to be in it.
+pub fn not_yet(engine: &Engine, ns: &str) -> Result<HashSet<i64>> {
+    if !has_schema(engine)? {
+        return Ok(HashSet::new());
+    }
+    ensure_schema(engine)?;
+    let q = "SELECT memory_id FROM team_memories t WHERE namespace = ?1 AND (state = ?2 OR EXISTS
+                 (SELECT 1 FROM team_unwritten u WHERE u.namespace = t.namespace AND u.sid = t.sid))";
+    let mut q = engine.conn().prepare_cached(q)?;
+    Ok(q.query_map(params![ns, PENDING], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
 /// What was live only as a teammate's note that it stood behind had gone, goes behind
@@ -1672,77 +1841,12 @@ fn import(
         mapped(engine, ns)?.into_iter().map(|m| (m.sid.clone(), m)).collect();
     // New memories, oldest first, so a key ends on its latest value.
     for e in entries.values().filter(|e| !e.deleted && !known.contains_key(&e.id)) {
-        if brought_back(engine, ns, e, entries, &known)? || !e.live() {
+        if !e.live() && e.again.is_none() {
             continue;
         }
-        let (text, at) = (e.full_text(), e.at.unwrap_or(0));
-        if crate::off_record::strip_closed(&text).is_empty() {
-            continue;
-        }
-        let had = e.again.as_ref().and_then(|a| known.get(a)).map(|t| t.mid);
-        if let Some(k) = &e.key {
-            // A newer value of your own under the same key wins here. One that
-            // ends was beside a line that was here and is brought back now.
-
-            let newer: bool = engine.conn().query_row(
-                "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2
-                 AND superseded_by IS NULL AND created_at > ?3 AND (expires_at IS NULL OR ?5) AND id NOT IN
-                 (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4))",
-                params![ns, k, at, PRIVATE, had.is_none()],
-                |r| r.get(0),
-            )?;
-            if newer {
-                report.shadowed += 1;
-                continue;
-            }
-        }
-        // Of the user's under that key, what ends and was said later stays beside it.
-        let beside: Vec<i64> = engine
-            .conn()
-            .prepare_cached(
-                "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND id > ?3
-                 AND superseded_by IS NULL AND expires_at IS NOT NULL",
-            )?
-            .query_map(params![ns, e.key, had], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        let saved = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None);
-        let Some(o) = crate::never::or_none(saved)? else {
-            report.never += 1;
-            continue;
-        };
-        engine.set_cues(&[(o.id, o.cues(e.cues.clone()))])?;
-        let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
-        crate::paths::add(engine, o.duplicate_of.unwrap_or(o.id), &globs)?;
-        match o.duplicate_of {
-            Some(d) => {
-                // The user's own, and not shared by them: what they make of it is theirs.
-                if !mapped(engine, ns)?.iter().any(|t| t.mid == d && t.state < PRIVATE) {
-                    engine.conn().execute("INSERT OR IGNORE INTO team_met (memory_id) VALUES (?1)", [d])?;
-                }
-                set_mapping(engine, ns, &e.id, d, SYNCED)?;
-                if let Some(first) = &e.again {
-                    let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
-                    engine.conn().execute(q, params![d, first])?;
-                }
-            }
-            None => {
-                engine.set_created_at(ns, o.id, at)?;
-                if let Some(first) = &e.again {
-                    its_lines(engine, ns, o.id, first, entries, &known)?;
-                }
-                set_mapping(engine, ns, &e.id, o.id, SYNCED)?;
-                wrote(engine, o.id, false)?;
-                report.imported += 1;
-                for b in beside {
-                    engine.beside(b, o.id)?;
-                }
-                if let Some(first) = &e.again {
-                    let c = engine.conn();
-                    let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
-                    c.execute(q, params![o.id, first])?;
-                }
-            }
-        }
+        // Each whole or not at all, and no lock over all of them: they are embedded.
+        let names = if e.live() { vec![ns.to_string()] } else { vec![] };
+        engine.write(&names, |g| read_in(g, ns, e, entries, &known, report))?;
     }
     // Cues that a line got since it was read; your own stay.
     for e in entries.values().filter(|e| e.live() && !e.cues.is_empty()) {
@@ -1761,7 +1865,90 @@ fn import(
             crate::paths::add(engine, t.mid, &globs)?;
         }
     }
-    ends(engine, ns, entries, report)
+    Ok(())
+}
+
+/// Line `e`, new here, into this store.
+fn read_in(
+    engine: &mut Engine,
+    ns: &str,
+    e: &Entry,
+    entries: &BTreeMap<String, Entry>,
+    known: &HashMap<String, Mapped>,
+    report: &mut Report,
+) -> Result<()> {
+    if brought_back(engine, ns, e, entries, known)? || !e.live() {
+        return Ok(());
+    }
+    let (text, at) = (e.full_text(), e.at.unwrap_or(0));
+    if crate::off_record::strip_closed(&text).is_empty() {
+        return Ok(());
+    }
+    let had = e.again.as_ref().and_then(|a| known.get(a)).map(|t| t.mid);
+    if let Some(k) = &e.key {
+        // A newer value of your own under the same key wins here. One that
+        // ends was beside a line that was here and is brought back now.
+
+        let newer: bool = engine.conn().query_row(
+            "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2
+                 AND superseded_by IS NULL AND created_at > ?3 AND (expires_at IS NULL OR ?5) AND id NOT IN
+                 (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4))",
+            params![ns, k, at, PRIVATE, had.is_none()],
+            |r| r.get(0),
+        )?;
+        if newer {
+            report.shadowed += 1;
+            return Ok(());
+        }
+    }
+    // Of the user's under that key, what ends and was said later stays beside it.
+    let beside: Vec<i64> = engine
+        .conn()
+        .prepare_cached(
+            "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND id > ?3
+                 AND superseded_by IS NULL AND expires_at IS NOT NULL",
+        )?
+        .query_map(params![ns, e.key, had], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let saved = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None);
+    let Some(o) = crate::never::or_none(saved)? else {
+        report.never += 1;
+        return Ok(());
+    };
+    engine.set_cues(&[(o.id, o.cues(e.cues.clone()))])?;
+    let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
+    crate::paths::add(engine, o.duplicate_of.unwrap_or(o.id), &globs)?;
+    match o.duplicate_of {
+        Some(d) => {
+            // The user's own, and not shared by them: what they make of it is theirs.
+            if !mapped(engine, ns)?.iter().any(|t| t.mid == d && t.state < PRIVATE) {
+                engine.conn().execute("INSERT OR IGNORE INTO team_met (memory_id) VALUES (?1)", [d])?;
+            }
+            set_mapping(engine, ns, &e.id, d, SYNCED)?;
+            if let Some(first) = &e.again {
+                let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
+                engine.conn().execute(q, params![d, first])?;
+            }
+        }
+        None => {
+            engine.set_created_at(ns, o.id, at)?;
+            if let Some(first) = &e.again {
+                its_lines(engine, ns, o.id, first, entries, known)?;
+            }
+            set_mapping(engine, ns, &e.id, o.id, SYNCED)?;
+            wrote(engine, o.id, false)?;
+            report.imported += 1;
+            for b in beside {
+                engine.beside(b, o.id)?;
+            }
+            if let Some(first) = &e.again {
+                let c = engine.conn();
+                let q = "INSERT OR IGNORE INTO team_again (memory_id, first) VALUES (?1, ?2)";
+                c.execute(q, params![o.id, first])?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Memory `mid` had these lines before: what they replaced names them. They are noted

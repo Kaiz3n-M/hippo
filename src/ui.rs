@@ -202,7 +202,9 @@ struct ListQ {
 async fn list(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
     let mut e = engine::lock(&app.engine);
     team_sync(&mut e, &q.ns);
-    let shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
+    let mut shared = team::shared_ids(&e, &q.ns).unwrap_or_default();
+    let not_yet = team::not_yet(&e, &q.ns).unwrap_or_default();
+    shared.retain(|i| !not_yet.contains(i));
     match e.list(&q.ns, usize::MAX, None) {
         Ok(v) => {
             let ids: Vec<i64> = v.iter().map(|m| m.id).collect();

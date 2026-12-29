@@ -1393,6 +1393,8 @@ pub struct Engine {
     lock_wait: std::cell::Cell<std::time::Duration>,
     /// See `left` and `settle`.
     left: std::cell::Cell<bool>,
+    /// Where something was deleted inside a write transaction: scrubbed after it.
+    to_scrub: std::cell::RefCell<HashSet<String>>,
     /// Deleted texts to look for in the rule files, and what to say of them.
     gone: std::cell::RefCell<Vec<String>>,
     filed: std::cell::RefCell<Option<String>>,
@@ -1727,6 +1729,17 @@ impl Engine {
         })
     }
 
+    /// From the `n`th commit on nothing is written, as if the process was killed there.
+    /// None: a new process, which has nothing in memory.
+    #[cfg(test)]
+    pub fn stop_at(&mut self, n: Option<usize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let done = AtomicUsize::new(1);
+        let hook = n.map(|n| move || done.fetch_add(1, Ordering::Relaxed) >= n);
+        self.conn.commit_hook(hook).unwrap();
+        self.indexes.clear();
+    }
+
     pub fn in_memory(embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         Self::with_conn(Connection::open_in_memory()?, embedder)
     }
@@ -1778,6 +1791,7 @@ impl Engine {
             noted: Default::default(),
             lock_wait: std::cell::Cell::new(busy::WAIT),
             left: Default::default(),
+            to_scrub: Default::default(),
             gone: Default::default(),
             filed: Default::default(),
             settled: Default::default(),
@@ -3468,6 +3482,10 @@ impl Engine {
             self.indexes.clear();
         }
         self.end_write(keep)?;
+        let gone = self.to_scrub.take();
+        if keep && !gone.is_empty() {
+            self.scrub(gone.iter().map(String::as_str))?;
+        }
         self.settle();
         r.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     }
@@ -4215,7 +4233,9 @@ impl Engine {
         });
         self.left.set(false);
         self.unfile();
-        if !nss.is_empty() {
+        if !self.conn.is_autocommit() {
+            self.to_scrub.borrow_mut().extend(nss);
+        } else if !nss.is_empty() {
             self.scrub(nss.iter().map(String::as_str))?;
         }
         done?;
@@ -4224,7 +4244,7 @@ impl Engine {
 
     fn cut_out(&mut self, id: i64, with: &impl Fn(&Behind) -> bool, undo: bool) -> Result<Option<Cut>> {
         let files = crate::confirmed::any_file(&self.conn)?;
-        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let (own, tx) = (self.begin()?, &self.conn);
         let count = || tx.query_row("SELECT count(*) FROM memories", [], |r| r.get::<_, i64>(0));
         let before = count()?;
         let row = "SELECT namespace, superseded_by, key, tags FROM memories WHERE id = ?1";
@@ -4255,9 +4275,9 @@ impl Engine {
                     continue;
                 }
                 let over = by.is_none()
-                    && crate::team::over(&tx, b.id)?
+                    && crate::team::over(tx, b.id)?
                     && !(undo
-                        && crate::team::undone_by(&tx, b.id, &[if undone[i] { go[i] } else { id }], true)?
+                        && crate::team::undone_by(tx, b.id, &[if undone[i] { go[i] } else { id }], true)?
                             .is_some());
                 if over || with(&b) {
                     go.push(b.id);
@@ -4281,7 +4301,7 @@ impl Engine {
         // What goes only as the team has it as replaced may come back.
         let back = |g: &i64| !undo || go.iter().position(|x| x == g).is_some_and(|i| !undone[i]);
         for (id, g, tidied) in from.iter().filter(|f| by.is_none() && back(&f.1)) {
-            crate::team::freed(&tx, *id, *g, *tidied)?;
+            crate::team::freed(tx, *id, *g, *tidied)?;
         }
         for g in &go {
             if files {
@@ -4306,7 +4326,7 @@ impl Engine {
                     let holds: Option<i64> =
                         tx.query_row(now, params![b.ns, b.key, b.id, ends], |r| r.get(0)).optional()?;
                     match holds {
-                        Some(now) if undo && !ends && crate::team::yields(&tx, now, b.id)? => {
+                        Some(now) if undo && !ends && crate::team::yields(tx, now, b.id)? => {
                             tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [b.id, now])?;
                             None
                         }
@@ -4329,16 +4349,16 @@ impl Engine {
             }
         }
         if undo {
-            crate::team::under(&tx, &mut again, id)?;
-            crate::team::hold_behind(&tx, &stay.iter().map(|b| b.id).collect::<Vec<_>>(), &[id])?;
-            crate::team::again(&tx, &again)?;
-            crate::team::mark_undone(&tx, id)?;
+            crate::team::under(tx, &mut again, id)?;
+            crate::team::hold_behind(tx, &stay.iter().map(|b| b.id).collect::<Vec<_>>(), &[id])?;
+            crate::team::again(tx, &again)?;
+            crate::team::mark_undone(tx, id)?;
         }
         ensure!(
             count()? + go.len() as i64 == before,
             "#{id} was not deleted: more would have gone than was to go. Nothing was changed"
         );
-        tx.commit()?;
+        own.map_or(Ok(()), rusqlite::Transaction::commit)?;
         Ok(Some(Cut {
             went: go.len(),
             stayed: !stay.is_empty(),
@@ -5145,13 +5165,13 @@ impl Engine {
     /// Memory `older`, which stands behind `newer`, holds again, or what holds under
     /// its key does; `newer` goes behind it.
     pub fn swap(&mut self, older: i64, newer: i64) -> Result<()> {
-        let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
+        let (own, tx) = (self.begin()?, &self.conn);
         let now = "SELECT n.id FROM memories n JOIN memories o ON o.id = ?1 AND n.namespace = o.namespace AND n.key = o.key
                    WHERE n.superseded_by IS NULL AND n.expires_at IS NULL AND n.id NOT IN (?1, ?2) LIMIT 1";
         let by: Option<i64> = tx.query_row(now, [older, newer], |r| r.get(0)).optional()?;
         tx.execute("UPDATE memories SET superseded_by = ?2 WHERE id = ?1", params![older, by])?;
         tx.execute("UPDATE memories SET superseded_by = ?2 WHERE id = ?1", [newer, older])?;
-        tx.commit()?;
+        own.map_or(Ok(()), rusqlite::Transaction::commit)?;
         self.indexes.clear();
         crate::confirmed::sync_quietly(self);
         Ok(())
