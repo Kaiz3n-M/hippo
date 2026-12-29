@@ -1,0 +1,99 @@
+//! What a new user meets: the command line's edges, `setup` without an agent,
+//! `uninstall` and `demo`. Everything runs in a throwaway home, keyword-only,
+//! with no `claude` but a fake one.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+struct Home {
+    root: PathBuf,
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("hippo-first-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["home", "bin", "appdata", "work"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        Home { root: dunce::canonicalize(&root).unwrap() }
+    }
+
+    fn at(&self, rel: &str) -> PathBuf {
+        self.root.join("home").join(rel)
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo"));
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy().to_ascii_uppercase();
+            if ["HIPPO_", "CLINE_", "XDG_", "CLAUDE"].iter().any(|p| name.starts_with(p)) {
+                c.env_remove(&k);
+            }
+        }
+        let home = self.root.join("home");
+        c.args(args)
+            .current_dir(self.root.join("work"))
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("APPDATA", self.root.join("appdata"))
+            .env("CLAUDE_CONFIG_DIR", home.join(".claude"))
+            .env("CODEX_HOME", home.join(".codex"))
+            .env("COPILOT_HOME", home.join(".copilot"))
+            .env("HIPPO_HOME", self.root.join("hippo-home"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env("PATH", self.root.join("bin"))
+            .stdin(Stdio::null());
+        c
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
+    }
+
+    /// Both streams of a command that succeeds.
+    fn ok(&self, args: &[&str]) -> String {
+        let out = self.run(args);
+        assert!(out.status.success(), "hippo {args:?}: {}", both(&out));
+        both(&out)
+    }
+
+    /// A `claude` that records its arguments; `mcp get` finds nothing.
+    #[cfg(unix)]
+    fn fake_claude(&self) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let (p, log) = (self.root.join("bin/claude"), self.root.join("claude-args"));
+        let script =
+            format!("#!/bin/sh\necho \"$@\" >> '{}'\ncase \"$2\" in get) exit 1;; esac\n", log.display());
+        std::fs::write(&p, script).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        log
+    }
+}
+
+fn both(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
+}
+
+#[test]
+fn a_reader_that_goes_away_is_no_error() {
+    let h = Home::new("pipe");
+    h.ok(&["remember", "We use pnpm here"]);
+    for args in [&["stats"][..], &["list"], &["doctor"], &["export"], &["rules"], &["recall", "pnpm"]] {
+        for _ in 0..15 {
+            let mut c = h.command(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+            drop(c.stdout.take());
+            let out = c.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&out.stderr).into_owned();
+            assert!(!err.contains("panicked") && !err.contains("Broken pipe"), "{args:?}: {err}");
+            // Ended by SIGPIPE (no code) or quietly by itself.
+            assert!(matches!(out.status.code(), None | Some(0)), "{args:?}: {:?} {err}", out.status);
+        }
+    }
+}

@@ -1222,6 +1222,21 @@ fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall
 /// panicking on a closed pipe. Not for servers: a client hanging up must not
 /// kill them.
 fn exit_quietly_on_closed_pipe() {
+    // SIGPIPE alone is not enough: with several threads the writing one may
+    // get the error, and panic, before the signal ends the process (macOS).
+    // Windows has no such signal at all.
+    CLOSED_PIPE_IS_QUIET.store(true, std::sync::atomic::Ordering::Relaxed);
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| {
+        let said = p.payload().downcast_ref::<String>().map(String::as_str).unwrap_or_default();
+        // Broken pipe; on Windows, a pipe closed or being closed.
+        let gone: &[&str] =
+            if cfg!(windows) { &["(os error 232)", "(os error 109)"] } else { &["(os error 32)"] };
+        if said.starts_with("failed printing to stdout") && gone.iter().any(|g| said.ends_with(g)) {
+            std::process::exit(0);
+        }
+        before(p)
+    }));
     #[cfg(unix)]
     {
         unsafe extern "C" {
@@ -1258,12 +1273,26 @@ fn parse() -> Cli {
     })
 }
 
+/// Set where a reader that goes away is no error (every command but `serve`).
+static CLOSED_PIPE_IS_QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn closed_pipe(e: &anyhow::Error) -> bool {
+    let kind =
+        |c: &(dyn std::error::Error + 'static)| c.downcast_ref::<std::io::Error>().map(std::io::Error::kind);
+    e.chain().any(|c| kind(c) == Some(std::io::ErrorKind::BrokenPipe))
+}
+
 /// Windows gives a program's first thread 1 MB of stack, and an unoptimised
 /// build needs more to read the command line. A thread of our own has the same
 /// room everywhere.
 fn main() -> Result<()> {
     let t = std::thread::Builder::new().name("hippo".into()).stack_size(8 << 20).spawn(run)?;
-    t.join().unwrap_or_else(|p| std::panic::resume_unwind(p))
+    match t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)) {
+        Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
+            Ok(())
+        }
+        done => done,
+    }
 }
 
 #[tokio::main]
