@@ -118,6 +118,10 @@ What is not good:
 - Before it went on, 70 of the saved replies were asked for again: the hook gave the same, 2 of `recall`, both in stores of 5, had their notes in another order.
 - The cause is in the runner: it asks `recall` as soon as the server has started, when the encoders are not loaded yet, so the first question of a cell is probably answered without them, by both programs. That question is always the bug report. Looked at afterwards, without a bar: over the first questions `recall` changes by -2.9 (-5.8 to +0.0) for short notes and +3.4 (-0.3 to +7.2) for long ones; over the later two, a log and a task, by +12.6 (+10.5 to +14.7) and +17.8 (+15.0 to +20.9). In stores of 30, short notes: -7.9 (-12.3 to -3.9) and -1.1 (-4.1 to +1.9). Whether that is the missing encoders or the kind of question this run cannot tell. The hook does not use them.
 
+### Beside the blind test: the 20 prompts of recorded runs
+
+The table under "development" above holds for this program: at the 20 long prompts for which 0.24.0 found something, its first note is shown at 17 / 15 / 15 / 17 / 17 / 14 in stores of 5 / 20 / 50 / 100 / 190 / 1,000, and by 0.25.0 at 18 / 17 / 17 / 17 / 18 / 15: at one or two fewer in five of the six sizes. These are the only prompts here that no model wrote to fit a note, and they point the other way than the blind test. But nobody judged whether that note was needed: it is only what 0.24.0 happened to show, some are one prompt in several runs, and 20 are few.
+
 ### Afterwards, on the same material
 
 None of this was in the rule, and nothing was changed by it.

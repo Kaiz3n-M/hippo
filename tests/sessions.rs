@@ -105,6 +105,25 @@ fn output(cwd: &str, at: &str, text: &str) -> Value {
            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": text}]}})
 }
 
+/// A message typed while the assistant works, with the lines of the queue
+/// around it, as Claude Code writes them.
+fn typed_meanwhile(cwd: &str, at: &str, mode: &str, text: &str) -> [Value; 3] {
+    let q = |mut v: Value| {
+        let o = v.as_object_mut().unwrap();
+        o.extend([("cwd".to_string(), cwd.into()), ("timestamp".to_string(), at.into())]);
+        v
+    };
+    [
+        q(json!({"type": "queue-operation", "operation": "enqueue", "content": text})),
+        q(json!({"type": "attachment", "isSidechain": false, "attachment":
+            {"type": "queued_command", "prompt": text, "commandMode": mode},
+            "rendered": [{"type": "text", "text": format!("The user sent a message: {text}")}], "renderedRole": "system"})),
+        q(
+            json!({"type": "queue-operation", "operation": "remove", "content": text, "reason": "absorbed_mid_turn"}),
+        ),
+    ]
+}
+
 const T1: &str = "2026-12-01T10:00:00.000Z";
 const T2: &str = "2026-12-01T10:05:00.000Z";
 
@@ -299,6 +318,40 @@ fn a_private_part_in_a_queued_message_holds_back_the_reply() {
     assert_eq!(s.search("shop", "narwhal notes explain").len(), 1);
 }
 
+#[test]
+fn a_message_typed_while_the_agent_works_is_a_message_once() {
+    let s = Scratch::new("meanwhile");
+    let c = s.cwd("shop");
+    let key = format!("sk_live_{}", "51HxTESTxyzABCDEFGHIJKLMNOP");
+    let mut lines = vec![user(&c, T1, "Rename the kiosk price field"), said(&c, T1, "Starting.")];
+    let text = format!("The kiosk is Osei's, <private>zorblax</private> his key is {key}");
+    lines.extend(typed_meanwhile(&c, T2, "prompt", &text));
+    lines.push(said(&c, T2, "Since zorblax, noted."));
+    lines.push(user(&c, T2, "Go on"));
+    lines.extend(typed_meanwhile(&c, T2, "prompt", "The narwhal till is on port 7"));
+    lines.push(said(&c, T2, "I use port 7 for it."));
+    for mode in ["bash", "task-notification"] {
+        lines.extend(typed_meanwhile(&c, T2, mode, "the durian job is over"));
+    }
+    s.write("abcd-meanwhile", &lines);
+    let show = || s.out("shop", &["sessions", "show", "abcd"]);
+    let out = show();
+    assert!(out.contains("Osei's") && !out.contains("zorblax") && !out.contains("51Hx"), "{out}");
+    assert!(!out.contains("durian"), "{out}");
+    let at = |x: &str| out.find(x).unwrap_or_else(|| panic!("{x}: {out}"));
+    assert!(at("Go on") < at("narwhal till") && at("narwhal till") < at("I use port 7"), "{out}");
+    assert_eq!(out.matches("narwhal till").count(), 1, "{out}");
+    // Put back and sent as an ordinary one, after the index was read so far.
+    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "The narwhal till is on port 7")));
+    assert_eq!(show().matches("narwhal till").count(), 1);
+    // Said again later, it is a message of its own; read at once or in parts alike.
+    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "The narwhal till is on port 7")));
+    let out = show();
+    assert_eq!(out.matches("narwhal till").count(), 2);
+    s.out("shop", &["sessions", "forget"]);
+    assert_eq!(show(), out);
+}
+
 /// The same session under two of Claude Code's config folders.
 #[test]
 fn a_session_in_two_folders_is_listed_once() {
@@ -355,25 +408,106 @@ fn planted_instructions_are_not_shown() {
     }
 }
 
+/// Now, as a transcript writes it, to the second.
+fn now() -> String {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
+    let secs = t.as_secs() as i64;
+    let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.500Z", rest / 3600, rest / 60 % 60, rest % 60)
+}
+
+/// Three real sessions of Claude Code, with names, paths and ids taken out: a
+/// message was typed while it worked, and in the last the session was paused.
+#[test]
+fn real_transcripts_with_messages_typed_meanwhile() {
+    let s = Scratch::new("real");
+    let cwd = serde_json::to_string(&s.cwd("shop")).unwrap();
+    let real = |name: &str| {
+        let f = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/transcripts");
+        let t = std::fs::read_to_string(format!("{f}/queued-{name}.jsonl")).unwrap();
+        t.replace("\"/repo\"", &cwd)
+    };
+    std::fs::write(s.transcript("aaaa-public"), real("public")).unwrap();
+    std::fs::write(s.transcript("bbbb-private"), real("private-and-public")).unwrap();
+    let show = |id: &str| s.out("shop", &["sessions", "show", id]);
+    let check = || {
+        let public = show("aaaa");
+        assert_eq!(
+            public.matches("By the way, the staging database moved to port 6544").count(),
+            1,
+            "{public}"
+        );
+        assert!(public.contains("All four files now have a one-line docstring"), "{public}");
+        let private = show("bbbb");
+        assert_eq!(private.matches("the staging database moved to port 6545").count(), 1, "{private}");
+        assert!(!private.contains("Marmalorix") && !private.contains("codename"), "{private}");
+    };
+    check();
+    s.out("shop", &["pause"]);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let (during, mut paused) = (now(), String::new());
+    for l in real("around-pause").lines() {
+        let mut v: Value = serde_json::from_str(l).unwrap();
+        for at in ["/timestamp", "/attachment/timestamp"] {
+            if let Some(t) = v.pointer_mut(at) {
+                *t = during.clone().into();
+            }
+        }
+        paused += &format!("{v}\n");
+    }
+    std::fs::write(s.transcript("cccc-paused"), paused).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    s.out("shop", &["resume"]);
+    // Read again, now that there was a pause: it takes nothing from the others.
+    s.out("shop", &["sessions", "forget"]);
+    check();
+    for words in ["6546", "6547", "6548", "docstring h.py", "Marmalorix"] {
+        assert!(!s.out("shop", &["sessions", "search", words]).contains("cccc"), "{words}");
+    }
+    for f in std::fs::read_dir(s.0.join("hippo")).unwrap().flatten() {
+        let bytes = std::fs::read(f.path()).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(!text.contains("Marmalorix") && !text.contains("port 6547"), "{:?}", f.path());
+    }
+}
+
+/// Claude Code repeats what was typed in records without a time.
+#[test]
+fn a_record_that_repeats_a_private_part_ends_no_exchange_after_a_pause() {
+    let s = Scratch::new("repeated");
+    let c = s.cwd("shop");
+    let blob = json!({"type": "api-request-blob", "message":
+        {"role": "user", "content": "<private>zorblax is leaving</private> earlier"}});
+    s.out("shop", &["pause"]);
+    s.out("shop", &["resume"]);
+    s.write(
+        "abab-repeated",
+        &[
+            user(&c, T1, "Why is the kiosk slow?"),
+            said(&c, T1, "Looking at the kiosk."),
+            blob,
+            said(&c, T1, "Because of zorblax."),
+            user(&c, T2, "And the kiosk tests?"),
+            said(&c, T2, "The kiosk tests pass."),
+        ],
+    );
+    let out = s.out("shop", &["sessions", "show", "abab"]);
+    assert!(out.contains("Looking at the kiosk") && out.contains("tests pass"), "{out}");
+    assert!(!out.contains("zorblax"), "{out}");
+}
+
 #[test]
 fn what_was_said_while_paused_is_never_read() {
     let s = Scratch::new("paused");
     let c = s.cwd("shop");
-    let now = || {
-        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
-        // As a transcript writes it, to the second.
-        let secs = t.as_secs() as i64;
-        let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z - era * 146_097;
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
-        let y = yoe + era * 400 + i64::from(m <= 2);
-        format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.500Z", rest / 3600, rest / 60 % 60, rest % 60)
-    };
     // Claude Code writes its requests between the messages, without a time.
     let blob =
         json!({"type": "api-request-blob", "message": {"role": "user", "content": "Talk about mangoes."}});
@@ -392,6 +526,9 @@ fn what_was_said_while_paused_is_never_read() {
             said(&c, &during, "About the durian.")
         ),
     );
+    for l in typed_meanwhile(&c, &during, "prompt", "The durian is ill.") {
+        s.append("eeee-pause", &format!("{l}\n"));
+    }
     assert!(s.search("shop", "durian").is_empty());
     std::thread::sleep(std::time::Duration::from_millis(1100));
     s.out("shop", &["resume"]);

@@ -29,6 +29,11 @@ story. In a store without long memories nothing changes for shorter ones.
   | … at one about something not stored | 70% | **58%** | always |
   | what is needed is in the reply of `recall` | 76% | **86%** | 82% |
 
+- **What you type while Claude Code works** was seen by the prompt hook only. `hippo-mem sessions`,
+  `capture` (also when you take something back), playbooks and "let's carry on" now read it
+  like any other message. `<private>` parts, pauses and the never-save list hold for it.
+  The index of past sessions is built again once.
+
 ### Known weak spots
 
 - In stores of about 30 memories `recall` gains nothing for short memories: 87% instead of
@@ -38,6 +43,8 @@ story. In a store without long memories nothing changes for shorter ones.
 - At long messages about something your project has no memory of, the hook still speaks up
   more often than not (58%).
 - Text search shows more of the short memories, but it never stays silent.
+- At 20 long messages from recorded agent runs the memory that 0.24 showed first is shown at 14
+  to 17 with stores of 5 to 1,000, and by 0.25 at 15 to 18. Nobody judged whether it was needed.
 - **`recall` takes a third to a half longer for long questions**: about 105 to 117 ms instead
   of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
   instead of 146). Short ones take as long as before.

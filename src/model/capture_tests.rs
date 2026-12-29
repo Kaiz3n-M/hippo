@@ -42,6 +42,24 @@ fn says(at: &str, text: &str) -> Value {
     json!({"type": "assistant", "timestamp": format!("{at}.000Z"), "message": {"content": [{"type": "text", "text": text}]}})
 }
 
+/// A message typed while the assistant works, with the lines of the queue
+/// around it, as Claude Code writes them.
+fn typed_meanwhile(at: &str, mode: &str, text: &str) -> [Value; 3] {
+    let q = |mut v: Value| {
+        v["timestamp"] = format!("{at}.000Z").into();
+        v
+    };
+    [
+        q(json!({"type": "queue-operation", "operation": "enqueue", "content": text})),
+        q(json!({"type": "attachment", "isSidechain": false, "attachment":
+            {"type": "queued_command", "prompt": text, "commandMode": mode},
+            "rendered": [{"type": "text", "text": format!("The user sent a message: {text}")}], "renderedRole": "system"})),
+        q(
+            json!({"type": "queue-operation", "operation": "remove", "content": text, "reason": "absorbed_mid_turn"}),
+        ),
+    ]
+}
+
 fn reads(file: &str, shows: &str) -> [Value; 2] {
     [
         json!({"type": "assistant", "timestamp": format!("{DAY}.000Z"), "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": file}}]}}),
@@ -247,6 +265,7 @@ fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
         ("Right, and look at the bounce format while you are there", at, source::CAPTURE, false),
         (back, at - 86_400, source::CAPTURE, false),
         (back, at, source::AGENT, false),
+        (back, at, source::CAPTURE, true),
     ]
     .into_iter()
     .enumerate()
@@ -257,7 +276,15 @@ fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
         let id = e.remember("shop", &auto[0].text, None, &["auto".into()], None).unwrap().id;
         e.set_created_at("shop", id, saved).unwrap();
         seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
-        h.add(&[user(DAY, said), says(DAY, "I will check the format."), user(later, next)]);
+        // The last time both are typed while the assistant works.
+        if i == 4 {
+            h.add(&[user(DAY, "Look at the bounces of the reminders"), says(DAY, "Looking.")]);
+            h.add(&typed_meanwhile(DAY, "prompt", said));
+            h.add(&[says(DAY, "I will check the format.")]);
+            h.add(&typed_meanwhile(later, "prompt", next));
+        } else {
+            h.add(&[user(DAY, said), says(DAY, "I will check the format."), user(later, next)]);
+        }
         let fake = Fake::new(move |p| {
             assert_eq!(p.contains("from=\"this session\""), gone, "{i}");
             Ok(json!({"facts": [], "drop": [id]}).to_string())
@@ -265,6 +292,36 @@ fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
         assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().dropped, usize::from(gone), "{i}");
         assert_eq!(texts(&mut e, "shop").is_empty(), gone, "{i}");
     }
+}
+
+#[test]
+fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
+    let h = Home::new("meanwhile");
+    h.add(&[user(DAY, "rename the price field of the kiosk"), says(DAY, "Starting.")]);
+    h.add(&typed_meanwhile(DAY, "prompt", "Osei owns the kiosk <private>zorblax</private>"));
+    h.add(&[says(DAY, "As zorblax said, Osei.")]);
+    h.add(&typed_meanwhile(DAY, "bash", "make lychee"));
+    h.add(&typed_meanwhile(DAY, "task-notification", "the durian job is over"));
+    h.add(&typed_meanwhile(DAY, "prompt", "<teammate-message teammate_id=\"a\">mango</teammate-message>"));
+    let to = std::fs::metadata(h.file()).unwrap().len();
+    h.add(&[user(DAY, "Osei owns the kiosk <private>zorblax</private>"), user(DAY, "and test it")]);
+    let said = |from| -> Vec<_> {
+        entries(Path::new(&h.file()), from)
+            .unwrap()
+            .0
+            .into_iter()
+            .map(|e| (e.who == Who::User, e.text))
+            .collect()
+    };
+    let own = |t: &str| (true, t.to_string());
+    let all = [
+        own("rename the price field of the kiosk"),
+        (false, "Starting.".to_string()),
+        own("Osei owns the kiosk"),
+        own("and test it"),
+    ];
+    assert_eq!(said(0), all);
+    assert_eq!(said(to), all[3..], "nor when it is read on from there");
 }
 
 #[test]
@@ -736,6 +793,40 @@ fn a_reply_to_what_is_private_is_held_back_wherever_the_message_stands() {
     assert!(!p.contains("zorblax") && p.contains("Starting with") && p.contains("Osei"), "{p}");
     let said = |from| format!("{:?}", entries(Path::new(&h.file()), from).unwrap().0);
     assert!(!said(to + 1).contains("zorblax") && said(to + 1).contains("Osei"), "{}", said(to + 1));
+}
+
+/// Three real sessions of Claude Code, with names, paths and ids taken out.
+#[test]
+fn real_transcripts_with_messages_typed_meanwhile() {
+    let sent = |id: &str, text: &str, pause: bool| {
+        let h = Home::new(id);
+        let mut e = Engine::in_memory(None).unwrap();
+        let file = h.0.join(format!("{id}.jsonl")).display().to_string();
+        seen(e.conn(), id, &file, "shop", NOW).unwrap();
+        let mut text = text.to_string();
+        if pause {
+            pause::pause(e.conn(), "shop", Some(id)).unwrap();
+            let t = crate::last::clock() as i64 + 1;
+            let now = format!("{}T{:02}:{:02}:{:02}", date(t), t % 86_400 / 3600, t % 3600 / 60, t % 60);
+            text =
+                regex::Regex::new(r"2026-12-29T\d\d:\d\d:\d\d").unwrap().replace_all(&text, now).into_owned();
+            std::thread::sleep(Duration::from_millis(2100));
+            pause::resume(e.conn(), &["shop".to_string()], Some(id)).unwrap();
+        }
+        std::fs::write(&file, text).unwrap();
+        let fake = Fake::new(|_| Ok(r#"{"facts":[]}"#.into()));
+        run(&mut e, &cfg(&fake), Some(id), NOW).unwrap();
+        fake.prompts.lock().unwrap().join("\n")
+    };
+    let public = sent("real-public", include_str!("../../tests/transcripts/queued-public.jsonl"), false);
+    assert_eq!(public.matches("By the way, the staging database moved to port 6544").count(), 1, "{public}");
+    assert!(public.contains("All four files now have"), "{public}");
+    let both = include_str!("../../tests/transcripts/queued-private-and-public.jsonl");
+    let both = sent("real-private", both, false);
+    assert_eq!(both.matches("the staging database moved to port 6545").count(), 1, "{both}");
+    assert!(!both.contains("Marmalorix") && !both.contains("codename"), "{both}");
+    let paused = sent("real-paused", include_str!("../../tests/transcripts/queued-around-pause.jsonl"), true);
+    assert!(!paused.contains("654") && !paused.contains("docstring"), "{paused}");
 }
 
 #[derive(serde::Deserialize)]

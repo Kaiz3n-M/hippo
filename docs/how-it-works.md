@@ -665,6 +665,10 @@ hippo-mem sessions search redis --all   # every project
   `hippo-mem sessions forget` deletes it.
 - **One session, once:** a session that is in two of Claude Code's config
   folders (copied with the settings) is listed once, from the longer copy.
+- **Typed while the agent works:** such a message counts as yours, once, where
+  the agent got it. What programs put in the same queue (shell commands, the end
+  of a background task, messages of other agents) does not. The same holds for
+  `hippo-mem capture`, playbooks and "let's carry on".
 - **What is in it:** what you typed, what the assistant said, command lines
   (the first line, at most 200 characters) and the paths of files read or
   edited. Never what a tool returned, and not subagents' own transcripts. A

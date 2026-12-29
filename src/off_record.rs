@@ -33,10 +33,9 @@ pub fn marked(text: &str) -> bool {
 /// is how it stood before the line.
 ///
 /// A message of the user decides it anew. One typed while the assistant works
-/// is no message in the file but an attachment, `queued_command`, and may
-/// stand in a line of the queue too; what follows answers it as well as the
-/// message before, so it can only begin the holding back. Its words are looked
-/// for in the whole line: where they stand has changed between versions.
+/// (`Queued`) stands in a line of the queue too; what follows answers it as
+/// well as the message before, so it can only begin the holding back. Its words
+/// are looked for in the whole line, whatever its shape.
 pub fn hushed(v: &Value, was: bool) -> bool {
     if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
         return was;
@@ -44,7 +43,7 @@ pub fn hushed(v: &Value, was: bool) -> bool {
     let content = &v["message"]["content"];
     match v["type"].as_str() {
         Some("assistant") => was,
-        Some("user") => {
+        Some("user") if v["attachment"].is_null() => {
             if content.as_array().is_some_and(|a| a.iter().any(|i| i["type"] == "tool_result")) {
                 // An answer in a question dialog that is not to be saved.
                 let event = json!({"tool_name": dialog::TOOL, "tool_response": v["toolUseResult"]});
@@ -55,6 +54,57 @@ pub fn hushed(v: &Value, was: bool) -> bool {
         }
         Some("attachment") if v["attachment"]["type"].as_str().is_some_and(|t| !t.contains("queue")) => was,
         _ => was || marked(&v.to_string()),
+    }
+}
+
+/// The messages a user typed while the assistant worked. In a transcript of
+/// Claude Code such a one is no message but an attachment:
+/// `{"type": "attachment", "attachment": {"type": "queued_command",
+/// "commandMode": "prompt", "prompt": …}}`. Every reader passes its lines
+/// through here, in order, and then finds a user's message in its place.
+#[derive(Default)]
+pub struct Queued(Vec<String>);
+
+impl Queued {
+    /// Whether a line may be one, before it is parsed.
+    pub fn may_be(line: &str) -> bool {
+        line.contains("\"queued_command\"")
+    }
+
+    /// `v` as a user's message if it is one typed so. What a program put in the
+    /// queue is left as it is: a shell command, the end of a task, the message
+    /// of another agent, a scheduled prompt. A text that comes a second time,
+    /// again so or as the next ordinary message, is marked as `isMeta`, which
+    /// no reader takes for the user's.
+    pub fn take(&mut self, v: &mut Value) {
+        let meta = |v: &Value| ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true);
+        let a = &v["attachment"];
+        let queued = v["type"] == "attachment" && a["type"] == "queued_command";
+        if meta(v) || !queued && (v["type"] != "user" || self.0.is_empty()) {
+            return;
+        }
+        let ours = |v: &Value| {
+            (v["origin"].is_null() || v["origin"]["kind"] == "human") && v["scheduledTaskId"].is_null()
+        };
+        if queued && (a["commandMode"] != "prompt" || meta(a) || !ours(a) || !ours(v)) {
+            return;
+        }
+        let content = if queued { a["prompt"].clone() } else { v["message"]["content"].clone() };
+        let text = typed(&content).trim().to_string();
+        if !marked(&text) && session::typed_text(&content).is_none() {
+            return;
+        }
+        let again = self.0.contains(&text);
+        if queued {
+            v["type"] = "user".into();
+            v["message"] = json!({"role": "user", "content": content});
+            self.0.push(text);
+        } else {
+            self.0.clear();
+        }
+        if again {
+            v["isMeta"] = true.into();
+        }
     }
 }
 
@@ -147,6 +197,53 @@ pub fn scrub(text: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_typed_while_the_agent_works_is_the_users_once() {
+        let line = |a: Value| {
+            let mut v = json!({"type": "attachment", "attachment": {"type": "queued_command"}});
+            v["attachment"].as_object_mut().unwrap().extend(a.as_object().unwrap().clone());
+            v
+        };
+        let is = |v: &Value| v["type"] == "user" && v["isMeta"] != true;
+        for a in [
+            json!({"commandMode": "prompt", "prompt": "use pnpm"}),
+            json!({"commandMode": "prompt", "prompt": [{"type": "text", "text": "use pnpm"}, {"type": "image"}]}),
+            json!({"commandMode": "prompt", "prompt": "use pnpm", "origin": {"kind": "human"}}),
+        ] {
+            let (mut q, mut v) = (Queued::default(), line(a));
+            assert!(Queued::may_be(&v.to_string()));
+            q.take(&mut v);
+            assert!(is(&v) && session::typed_text(&v["message"]["content"]).unwrap() == "use pnpm", "{v}");
+            // The same as the next message, and later in earnest.
+            let next = json!({"type": "user", "message": {"content": "use pnpm"}});
+            let seen = [(); 2].map(|()| {
+                let mut v = next.clone();
+                q.take(&mut v);
+                is(&v)
+            });
+            assert_eq!(seen, [false, true]);
+        }
+        for a in [
+            json!({"prompt": "use pnpm"}),
+            json!({"commandMode": "bash", "prompt": "use pnpm"}),
+            json!({"commandMode": "task-notification", "prompt": "use pnpm"}),
+            json!({"commandMode": "prompt", "prompt": "<task-notification>use pnpm</task-notification>"}),
+            json!({"commandMode": "prompt", "prompt": "<teammate-message teammate_id=\"a\">use pnpm</teammate-message>"}),
+            json!({"commandMode": "prompt", "prompt": "use pnpm", "origin": {"kind": "peer"}}),
+            json!({"commandMode": "prompt", "prompt": "use pnpm", "isMeta": true}),
+            json!({"commandMode": "prompt", "prompt": "use pnpm", "scheduledTaskId": "t1"}),
+        ] {
+            let was = line(a);
+            let mut v = was.clone();
+            Queued::default().take(&mut v);
+            assert_eq!(v, was);
+        }
+        let mut side = line(json!({"commandMode": "prompt", "prompt": "use pnpm"}));
+        side["isSidechain"] = true.into();
+        Queued::default().take(&mut side);
+        assert_eq!(side["type"], "attachment");
+    }
 
     #[test]
     fn what_is_marked_goes() {

@@ -247,9 +247,10 @@ inside a code block counts too. The agent is told in one line not to save that
 part.
 
 A message sent while the agent is still working counts like any other: replies
-after it are held back until your next message. Claude Code writes such messages
-in a form of their own, which it does not document, so hippo-mem goes by any line
-between two replies that has a private part.
+after it are held back until your next message, and the rest of it is kept.
+Claude Code writes such messages in a form of their own, which it does not
+document, so any line between two replies that has a private part holds them
+back too.
 
 It is a mark for hippo-mem only. **The agent and its provider still see the whole
 message**, and the agent's own transcript keeps it. What the agent says or does

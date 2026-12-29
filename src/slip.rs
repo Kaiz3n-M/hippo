@@ -82,8 +82,10 @@ fn events(path: &Path, root: &mut String) -> Vec<Event> {
         return out;
     }
     let mut hushed = false;
+    let mut queued = off_record::Queued::default();
     for line in String::from_utf8_lossy(&buf).lines().skip(usize::from(start > 0)) {
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        let Ok(mut v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        queued.take(&mut v);
         if v["isSidechain"] == true || v["isMeta"] == true || !crate::pause::heard(path, line) {
             continue;
         }
@@ -516,6 +518,13 @@ mod tests {
         ];
         let note = "The catalog must be built with `SHOP_PROFILE=web make catalog`; plain `make catalog` has base prices.";
         assert_eq!(of(&s, note).as_deref(), Some("make catalog unless SHOP_PROFILE=web"));
+        // The same where the user said it while the agent was working.
+        let mut meanwhile = s.clone();
+        meanwhile[2] =
+            json!({"type": "attachment", "attachment": {"type": "queued_command", "commandMode": "prompt",
+            "prompt": "wrong prices, that one is built with SHOP_PROFILE=web"}})
+            .to_string();
+        assert_eq!(of(&meanwhile, note).as_deref(), Some("make catalog unless SHOP_PROFILE=web"));
         assert_eq!(of(&s, "The mug costs 11 euros, not 12"), None, "about something else");
         assert_eq!(of(&s[..2], note), None, "the right call was never made");
         let s = [
