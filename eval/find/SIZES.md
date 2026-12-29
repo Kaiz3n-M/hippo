@@ -65,3 +65,53 @@ If one is missed it is said so, and no number is moved.
 - `sizes.json` 95ea25b074d97fdcc972a8cf7002b36e8e28a0a5a4b49ee44d7f4fbdc8a77f65
 - `short.json` be7d1e59e9b5e3d494aa6589cd50b3d329f75e0c727d6e218164d826eb92cc03
 - the program, built from the commit with the rule: 6a468eeef2e6095e0a355c7a9cee8d069f556284d894a7f7e090dece08a88911
+
+## Result of the blind test
+
+8,931 long prompts with an answer, 7,152 of other projects and 1,797 about something not stored, in 3,576 stores cut from 360 places; 17,880 replies of each program, and 1,293 to ordinary short questions. In %, 0.25.0 / new; the difference with its 95% range.
+
+| | short notes | long notes | all |
+|---|---:|---:|---:|
+| hook shows the needed note | 47 / 59, +11.3 (+9.7 to +12.9) | 16 / 55, +38.2 (+33.2 to +43.1) | 32 / 57, +24.6 (+21.9 to +27.3) |
+| hook speaks, other project's prompt | 47 / 25, -21.9 (-23.5 to -20.2) | 37 / 17, -20.2 (-22.1 to -18.4) | 42 / 21, -21.0 (-22.3 to -19.7) |
+| hook speaks, nothing about it stored | 75 / 60, -15.4 (-20.1 to -10.5) | 65 / 56, -9.2 (-16.7 to -1.8) | 70 / 58, -12.2 (-17.4 to -7.0) |
+| rule in `recall` | 75 / 82, +7.4 (+5.7 to +9.2) | 77 / 91, +13.0 (+10.5 to +15.7) | 76 / 86, +10.2 (+8.6 to +11.8) |
+
+By size of the store and length of the needed note:
+
+| memories | note | hook shows it | other project's prompt | nothing stored | rule in `recall` |
+|---:|---|---:|---:|---:|---:|
+| 5 | short | 78 / 85, +6.8 (+4.5 to +9.4) | 16 / 14, -1.5 (-3.7 to +0.7) | 56 / 49 | 99 / 99, +0.0 (-0.6 to +0.6) |
+| | long | 30 / 68, +38.7 (+31.4 to +46.1) | 18 / 14, -3.2 (-6.8 to +0.3) | 58 / 46 | 95 / 97, +2.0 (-0.1 to +4.1) |
+| 30 | short | 57 / 67, +10.6 (+7.7 to +13.4) | 40 / 21, -18.6 (-22.1 to -15.3) | 82 / 75 | 90 / 87, **-3.4 (-5.9 to -0.9)** |
+| | long | 16 / 53, +37.8 (+31.9 to +43.9) | 43 / 23, -20.1 (-24.4 to -15.9) | 82 / 68 | 86 / 94, +8.2 (+5.2 to +11.3) |
+| 100 | short | 43 / 55, +12.4 (+9.6 to +15.2) | 53 / 29, -24.8 (-29.1 to -20.5) | 84 / 67 | 77 / 81, +4.1 (+0.9 to +7.3) |
+| | long | 13 / 55, +41.6 (+35.9 to +47.2) | 46 / 18, -28.7 (-32.8 to -24.8) | 74 / 61 | 72 / 90, +17.9 (+14.1 to +22.0) |
+| 300 | short | 34 / 47, +13.7 (+11.0 to +16.5) | 63 / 26, -36.9 (-40.5 to -33.3) | 76 / 56 | 61 / 76, +14.1 (+10.6 to +17.4) |
+| | long | 12 / 51, +38.5 (+32.2 to +44.6) | 47 / 17, -30.7 (-35.7 to -25.5) | 64 / 60 | 69 / 87, +17.5 (+13.1 to +22.0) |
+| 1,000 | short | 28 / 40, +12.7 (+10.1 to +15.5) | 62 / 35, -27.0 (-30.7 to -23.2) | 75 / 50 | 50 / 70, +20.4 (+16.6 to +24.2) |
+| | long | 12 / 47, +34.6 (+29.1 to +40.1) | 31 / 13, -17.9 (-21.8 to -13.7) | 47 / 43 | 66 / 85, +18.9 (+15.1 to +22.8) |
+
+| bar | | |
+|---|---|---|
+| 1. short notes in the hook | lowest lower end +4.5 (5 memories), allowed -5 | met |
+| 2. long notes in the hook | lowest lower end +29.1 (1,000 memories) | met |
+| 3. another project's prompts | upper ends -20.2 (short) and -18.4 (long) | met |
+| 4. nothing stored | -12.2; in stores of only long notes -4.6 (-13.5 to +4.8), not the rise that was expected | met |
+| 5. `recall` | lower ends +5.7 (short) and +10.5 (long), over all sizes | met |
+| 6. short questions | stores of short notes: 0 of 309 differ. Others, 984: hook 131, `recall` 3, no note lost | met |
+| 7. time of the hook, 10,000 notes, development questions, loads of 5 to 11 | short prompts -2, -1 and 0%, long ones +7, +8 and +8% (three rounds; 146 to 158 ms in the last) | met |
+
+What is not good:
+
+- **`recall` loses short notes in stores of 30**: -3.4 points, and the range does not reach 0. Bar 5 was set over all sizes, so it is met; one for each size would have been missed here.
+- **Where the project does not have the answer the hook still speaks at 58% of the long prompts.** For long notes in stores of 300 and 1,000 that hardly changed (-3.6, -14.7 to +8.2, and -3.9, -14.0 to +6.5).
+- **BM25 with the same limit shows more of the short notes**: 66%, against 59. It speaks at every prompt, whatever is stored. For long notes it has 26 against 55, or 60 if its first note may be of any length.
+- **`recall` takes longer for long questions**: at 10,000 notes 79 to 117, 103 and 104 ms (+50, +32 and +31%); on development builds it had been +45 to +60%. Short questions take as long as before. There was no bar for it.
+- The hook gives 890 characters on average instead of 668.
+
+### How the run went
+
+- It was paused for heat with 2,715 replies of 0.25.0 saved (the lid of the Mac was closed), and the Mac restarted before it went on. The saved replies were kept. From then on the models were read from a copy in another folder. Other programs were built on the Mac meanwhile.
+- Before it went on, 70 of the saved replies were asked for again: the hook gave the same, 2 of `recall`, both in stores of 5, had their notes in another order.
+- The cause is in the runner: it asks `recall` as soon as the server has started, when the encoders are not loaded yet, so the first question of a cell is probably answered without them, by both programs. That question is always the bug report. Looked at afterwards, without a bar: over the first questions `recall` changes by -2.9 (-5.8 to +0.0) for short notes and +3.4 (-0.3 to +7.2) for long ones; over the later two, a log and a task, by +12.6 (+10.5 to +14.7) and +17.8 (+15.0 to +20.9). In stores of 30, short notes: -7.9 (-12.3 to -3.9) and -1.1 (-4.1 to +1.9). Whether that is the missing encoders or the kind of question this run cannot tell. The hook does not use them.
