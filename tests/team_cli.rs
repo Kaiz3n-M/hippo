@@ -109,3 +109,92 @@ fn shared_memories_reach_a_teammate_through_git() {
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+/// A teammate's newer value that a pull has just brought is not what a key meant to the agent.
+#[test]
+fn a_key_does_not_take_a_value_nobody_here_has_read() {
+    use serde_json::{Value, json};
+    use std::io::{BufRead, BufReader};
+    if !Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let root = std::env::temp_dir().join(format!("hippo-team-key-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let root: PathBuf = dunce::canonicalize(&root).unwrap();
+    for (n, args) in [
+        json!({"key": "till"}),
+        json!({"key": "till", "older": "restore"}),
+        json!({"key": "till", "older": "delete"}),
+        json!({"id": 2}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let root = root.join(n.to_string());
+        let dirs = ["ann", "bob"].map(|who| root.join(who).join("shop"));
+        let run = |i: usize, args: &[&str]| {
+            let (ok, out) = hippo(&root, ["ann", "bob"][i], &dirs[i], args, None);
+            assert!(ok, "{args:?}: {out}");
+            out
+        };
+        let pull = |to: usize| {
+            let f = |i: usize| dirs[i].join(".hippo/memories.jsonl");
+            std::fs::copy(f(1 - to), f(to)).unwrap();
+        };
+        let say = |i: usize, port: &str| {
+            run(i, &["remember", "--key", "till", &format!("The till listens on port {port}")]);
+            std::thread::sleep(std::time::Duration::from_millis(1100));
+        };
+        for (i, d) in dirs.iter().enumerate() {
+            std::fs::create_dir_all(d).unwrap();
+            git(d, &["init", "-q"]);
+            run(i, &["team", "init"]);
+        }
+        run(0, &["remember", "--share", "--key", "till", "The till listens on port 7000"]);
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        pull(1);
+        run(1, &["list"]);
+        say(1, "8001");
+        pull(0);
+        run(0, &["list"]);
+        say(0, "9000");
+        pull(1);
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
+            .arg("serve")
+            .current_dir(&dirs[1])
+            .env("HIPPO_HOME", root.join("home-bob"))
+            .env("HIPPO_DB", root.join("bob.db"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env_remove("HIPPO_NAMESPACE")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (mut to, mut from) = (c.stdin.take().unwrap(), BufReader::new(c.stdout.take().unwrap()));
+        let mut rpc = |method: &str, params: Value| -> String {
+            writeln!(to, "{}", json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
+                .unwrap();
+            let mut l = String::new();
+            from.read_line(&mut l).unwrap();
+            let v: Value = serde_json::from_str(&l).unwrap();
+            v["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
+        };
+        let who = json!({"name": "t", "version": "0"});
+        rpc("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who}));
+        let mut call = |args: &Value| rpc("tools/call", json!({"name": "forget", "arguments": args}));
+        let s = call(&args);
+        assert!(s.starts_with("Nothing is deleted yet") && s.contains("port 9000"), "{args}: {s}");
+        assert!(run(1, &["list"]).contains("port 9000"), "{args}");
+        // Told of it, the agent can delete it all the same.
+        if n == 2 {
+            let s = call(&args);
+            assert!(s.starts_with("forgot 3 under till"), "{s}");
+            assert!(!run(1, &["list"]).contains("till"));
+        }
+        drop(to);
+        c.wait().unwrap();
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
