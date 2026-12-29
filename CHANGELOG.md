@@ -19,10 +19,14 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
   asks the model in one short call more, and what stays unclear is kept as history, not as
   current. The estimate counts these calls.
 
-  In a test with a real model and 30 invented sessions, an earlier build did as well on an empty
-  memory as `capture` does on sessions as they end. Beside a stored newer value it failed: in 6
-  of 60 cases the old one came in as current. The comparison above was built after that
-  and has not been tested with a model yet ([eval/past](eval/past/README.md)).
+  **About 1 in 25 old values came back as current; look through what was saved,
+  `hippo-mem capture past --undo` takes it all back.** That is from a test on two invented projects:
+  beside a stored newer value the old one came in as current in 3 of 70 cases. An earlier build did so in
+  6 of 60 other ones. The bar, set beforehand, was 2 of 70, so this **missed it**. All three were
+  beside notes without a key. Of 30 facts that were still true, 2 were filed as history or lost.
+  With an empty memory it kept 90.1% of the facts, against 90.6% with `capture` as the sessions
+  ended; 6.2% of its notes were wrong or outdated against 5.6%, and 25% needless against 21%. 36 of 40
+  sessions cost what the estimate said, the others slightly more ([eval/past2](eval/past2/README.md)).
 - **Where a memory came from.** A memory saved from now on keeps its session, the time and, if
   you or `capture` said it in words hippo-mem had at hand, those words: at most 200 characters,
   secrets masked, private parts left out. `hippo-mem show <id>` prints them. An agent gets

@@ -1803,12 +1803,21 @@ works with capture on or off.
   back its memories, `hippo-mem capture past --undo` those of the last `capture past`. The
   sessions are not read a second time.
 
-This was tried with Haiku on 30 invented sessions ([eval/past](../eval/past/README.md)), before
-the look by a fact's own words was there. On an empty memory it kept 86.9% of the facts, 88.2%
-if they were read as they ended, and 6.3% of its notes were wrong or outdated against 7.5%. Where the
-memory held the newer value already, the old one came in as current in 6 of 60 cases, which is
-too many. The look was built because of that, and has not been tested with a model yet. A
-call took 16,000 tokens and $0.006 on average.
+**About 1 in 25 old values came back as current; look through what was saved,
+`hippo-mem capture past --undo` takes it all back.** This was tested with Haiku on 20 invented sessions
+of two projects ([eval/past2](../eval/past2/README.md)), its bars set beforehand:
+
+| | result | bar |
+|---|---|---|
+| an old value came in as current beside a stored newer one | 3 of 70 (4.3%) | at most 2: **missed** |
+| a fact that was still true was filed as history or lost | 2 of 30 | at most 3: met |
+| facts kept with an empty memory | 90.1%, 90.6% if read as the sessions ended | at most 3 points lower: met |
+| notes wrong or outdated | 6.2%, 5.6% if read as they ended | at most 1 point more: met |
+| sessions that cost what the estimate said | 36 of 40, the others slightly more | 90%: just met |
+
+All three old values came in beside notes without a key. 25% of the notes were needless, 21% if read as the
+sessions ended. The [first test](../eval/past/README.md), before hippo-mem looked for newer
+memories by a fact's own words, had 6 of 60 old values as current.
 
 What each stage does to accuracy, latency and cost was measured before it
 shipped; see [benchmarks](benchmarks.md#model-mode) and

@@ -61,7 +61,9 @@ ends.
 30 marks drawn with seed 1 (12 held, 10 note labels, 8 part-2 cases), read by the agent that ran this, not by a person. All 30 counted results agree
 with that reading. In one of them (tansley-25) one of the two readings was wrong; it did not count, as both are needed.
 
-## What was changed after it, not tried with a model
+## What was changed after it
+
+Tried on new cases in [the retest](../past2/README.md): better, but over the bar.
 
 For 0.29.0, without a look at the six cases beyond what stands above:
 
@@ -75,7 +77,7 @@ For 0.29.0, without a look at the six cases beyond what stands above:
 - A former value gets the key of the note it goes behind.
 - The estimate printed is now 8,000 to 26,000 tokens and $0.002 to $0.010 a call, with the calls that may be added counted.
 
-The pairs are printed by the ignored test `pairs_as_the_rules_see_them`. A retest needs new cases.
+The pairs are printed by the ignored test `pairs_as_the_rules_see_them`.
 
 ## Limits
 

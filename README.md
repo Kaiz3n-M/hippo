@@ -134,9 +134,8 @@ turn it on.
 - In our test it took one call and about 16,000 tokens a session ($0.006 at list
   price), counted against your plan.
 - `hippo-mem capture past` does the same for the sessions you had before: it says what
-  that sends and costs, and asks. In our test it did as well as reading them when they ended, but
-  6 of 60 old values came in beside a newer one as current; the check built against
-  that has not been tested with a model yet ([details](docs/how-it-works.md#the-sessions-you-had-before)).
+  that sends and costs, and asks. About 1 in 25 old values came back as current; look through what was
+  saved, `capture past --undo` takes it all back ([details](docs/how-it-works.md#the-sessions-you-had-before)).
 - In a blind test on 30 written sessions, 87% of questions were answered right,
   against 72% with an agent that saves by itself. 3.8% of its memories were wrong
   and 4.3% outdated. The one answering could search the memory but not open the
