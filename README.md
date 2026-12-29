@@ -163,7 +163,7 @@ answered more ([comparison](docs/comparison.md),
 
 ## Known limits
 
-- With hundreds of memories, unconfirmed rules often never reach the agent: one was broken in 27 of 36 test sessions. Confirm them with `hippo rules`.
+- With hundreds of memories, unconfirmed rules often never reach the agent: one was broken in 27 of 36 test sessions. Confirm them with `hippo rules` (then 4 of 72).
 - English works best.
 - Near misses often still get an answer: silent on only 51% of them in the held-out half of our dataset.
 - Questions that share no words with the answer, or name only a category, are often missed.
