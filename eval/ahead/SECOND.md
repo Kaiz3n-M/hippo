@@ -17,3 +17,5 @@ It misses the first bar, so the program does not have it.
 - **Price**: one more call a session, $0.0029 beside $0.0058 for the first.
 - **Why so little**: a fresh first reading found by itself most of what the prototype had won. What one reading misses, the next often has.
 - **Not done as planned**: the questions were asked once, not twice. A second round could hardly have lifted a result that needed four.
+
+**Corrected afterwards**: the store without the second look's notes was a copy, and hippo took it for another project of the same name: every reply from it said "maybe about another ...", none from the store with them. That can only have favoured the second look, so it stays out. But the answers said to stand for the two repairs in CHECK.md (15 of 33, 37 of 40) came from that store too and may be too low.
