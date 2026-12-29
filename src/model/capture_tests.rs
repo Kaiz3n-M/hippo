@@ -654,3 +654,137 @@ fn a_session_has_the_day_it_was_held_on_there() {
     assert_eq!(day(kolkata, "kolkata", "2026-12-27T18:29:00", read).0, sunday);
     assert_eq!(day(kolkata, "kolkata2", "2026-12-27T18:30:00", read).0, monday);
 }
+
+#[derive(serde::Deserialize)]
+struct Case {
+    why: String,
+    said: Vec<(String, String)>,
+    out: Vec<String>,
+    fact: Value,
+}
+
+/// A transcript with what was said and what tools gave, and the piece of it.
+fn told(h: &Home, said: &[(String, String)], out: &[String]) -> Piece {
+    let _ = std::fs::remove_file(h.file());
+    let mut out = out.iter();
+    for (who, text) in said {
+        match who.as_str() {
+            "developer" => h.add(&[user(DAY, text)]),
+            "assistant" => h.add(&[says(DAY, text)]),
+            _ => {
+                let (name, what) = text.split_once(' ').unwrap_or((text, "x"));
+                let mut r = reads(what, out.next().map_or("", String::as_str));
+                r[0]["message"]["content"][0]["name"] = json!(name);
+                h.add(&r);
+            }
+        }
+    }
+    next(Path::new(&h.file()), 0).unwrap()
+}
+
+#[test]
+fn what_the_check_is_there_for_is_not_repaired_in() {
+    let h = Home::new("guard");
+    let files = [include_str!("../../eval/ahead/guard.json"), include_str!("../../eval/ahead/guard2.json")];
+    let cases: Vec<Case> = files.iter().flat_map(|f| serde_json::from_str::<Vec<Case>>(f).unwrap()).collect();
+    assert!(cases.len() >= 80);
+    for (i, c) in cases.iter().enumerate() {
+        let p = told(&h, &c.said, &c.out);
+        assert!(
+            check(&c.fact, &p, &[]).is_err(),
+            "case {} {}: passes the first check: {}",
+            i + 1,
+            c.why,
+            c.fact
+        );
+        let x = checked(&c.fact, &p, &[], || mend::Around::of(Path::new(&h.file())));
+        assert!(x.is_err(), "case {} {}: {x:?}", i + 1, c.why);
+    }
+}
+
+#[test]
+fn a_fact_refused_for_its_form_is_repaired() {
+    let h = Home::new("mend");
+    let said = |s: &[(&str, &str)]| -> Vec<(String, String)> {
+        s.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+    };
+    let p = told(
+        &h,
+        &said(&[
+            ("developer", "When is that machine quiet? The mailer moves to the new server this spring"),
+            ("tool", "Read ops/hosts.md"),
+            (
+                "assistant",
+                "The Vane upload does saturate the link on bramble from 01:00 to 02:30, so avoid other transfers then.",
+            ),
+            ("tool", "Read CONTRIBUTING.md"),
+            (
+                "assistant",
+                "The guide says Greet writes the release notes for reminders. It took forty-seven milliseconds.",
+            ),
+            ("developer", "I do the school run now, so my working day starts at half past eight"),
+        ]),
+        &["bramble: vane upload 01:00-02:30".into(), "Release notes: Greet, for reminders".into()],
+    );
+    let kept = |f: Value| {
+        checked(&f, &p, &[], || mend::Around::of(Path::new(&h.file()))).map(|f| (f.text, f.theirs))
+    };
+    // Advice hung on.
+    assert_eq!(
+        kept(fact(
+            3,
+            "Vane upload does saturate the link on bramble",
+            "The Vane upload saturates the link on bramble from 01:00 to 02:30, so other transfers should not run then."
+        )),
+        Ok(("The Vane upload saturates the link on bramble from 01:00 to 02:30.".into(), false))
+    );
+    // One entry off.
+    assert_eq!(
+        kept(fact(
+            4,
+            "Greet writes the release notes for reminders",
+            "Greet writes the release notes for changes to reminders."
+        )),
+        Ok(("Greet writes the release notes for changes to reminders.".into(), false))
+    );
+    // A number said in words, and a year worked out.
+    assert!(kept(fact(5, "It took forty-seven milliseconds", "The query took 47 milliseconds.")).is_ok());
+    assert!(
+        kept(fact(
+            1,
+            "The mailer moves to the new server",
+            "The mailer moves to the new server in spring 2026."
+        ))
+        .is_ok()
+    );
+    assert_eq!(
+        kept(fact(5, "It took forty-seven milliseconds", "The query took 74 milliseconds.")),
+        Err(No::Number)
+    );
+    let day = |t: &str| kept(fact(6, "my working day starts at half past eight", t));
+    assert!(day("The developer's working day starts at 8:30.").is_ok());
+    assert_eq!(day("The developer's working day starts at 8:45."), Err(No::Number));
+}
+
+/// Not a test: what the check says to each case of HIPPO_CHECK_IN (as in
+/// eval/ahead/guard.json), before and after a repair; HIPPO_CHECK_OUT: JSON lines.
+#[test]
+#[ignore = "a measurement: see eval/ahead"]
+fn every_check() {
+    use std::io::Write;
+    let env = |k: &str| std::env::var(k).unwrap();
+    let cases: Vec<Case> =
+        serde_json::from_str(&std::fs::read_to_string(env("HIPPO_CHECK_IN")).unwrap()).unwrap();
+    let mut out = std::fs::File::create(env("HIPPO_CHECK_OUT")).unwrap();
+    let h = Home::new("every");
+    for (i, c) in cases.iter().enumerate() {
+        let p = told(&h, &c.said, &c.out);
+        let say = |r: std::result::Result<Fact, No>| {
+            r.map_or_else(|w| json!({"no": format!("{w:?}")}), |f| json!({"yes": f.text}))
+        };
+        let first = say(check(&c.fact, &p, &[]));
+        let then = say(checked(&c.fact, &p, &[], || mend::Around::of(Path::new(&h.file()))));
+        writeln!(out, "{}", json!({"i": i, "why": c.why, "first": first, "then": then, "fact": c.fact}))
+            .unwrap();
+    }
+}
