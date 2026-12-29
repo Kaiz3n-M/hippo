@@ -134,6 +134,10 @@ fn a_key_does_not_take_what_a_pull_has_just_changed() {
         (0, false, restore.clone()),
         (1, false, restore),
         (0, false, json!({"key": "till"})),
+        // It was history when the agent read it, and holds again.
+        (0, false, json!({"id": 1})),
+        (1, false, json!({"id": 1, "older": "delete"})),
+        (1, false, json!({"id": 1, "older": "restore"})),
     ]
     .into_iter()
     .enumerate()

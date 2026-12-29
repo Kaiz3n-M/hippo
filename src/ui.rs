@@ -437,9 +437,6 @@ struct ForgetB {
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
     let mut back = None;
-    if let Some(ns) = &b.ns {
-        team_sync(&mut e, ns);
-    }
     let r = if b.restore {
         behind::restore(&mut e, &[b.id]).map(|r| back.insert(r).gone > 0)
     } else {
