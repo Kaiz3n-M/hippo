@@ -1768,7 +1768,7 @@ async fn run() -> Result<()> {
         cli.cmd,
         Cmd::Doctor { .. }
             | Cmd::Show { .. }
-            | Cmd::List { as_of: None, .. }
+            | Cmd::List { .. }
             | Cmd::Stats { .. }
             | Cmd::Never { .. }
             | Cmd::Export { .. }
