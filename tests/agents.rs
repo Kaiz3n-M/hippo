@@ -1,0 +1,129 @@
+//! `hippo setup` on files people wrote by hand, comments and all, with the real
+//! binary in a throwaway home.
+
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const HIPPO: &str = env!("CARGO_BIN_EXE_hippo");
+
+struct Home(PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Home {
+        let dir = std::env::temp_dir().join(format!("hippo-agents-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("work").join(".git")).unwrap();
+        Home(dunce::canonicalize(dir).unwrap())
+    }
+
+    fn env(&self, c: &mut Command) {
+        for (k, _) in std::env::vars_os() {
+            let k = k.to_string_lossy().to_string();
+            let theirs = ["CLAUDE_", "XDG_", "OPENCODE_", "QWEN_", "KIRO_", "HIPPO_"];
+            if theirs.iter().any(|p| k.to_ascii_uppercase().starts_with(p)) {
+                c.env_remove(k);
+            }
+        }
+        c.current_dir(self.0.join("work"))
+            .env("HOME", &self.0)
+            .env("USERPROFILE", &self.0)
+            .env("APPDATA", self.0.join("AppData"))
+            .env("HIPPO_HOME", self.0.join("hippo-home"))
+            .env("HIPPO_NO_MODEL", "1");
+    }
+
+    fn hippo(&self, args: &[&str]) -> String {
+        let mut c = Command::new(HIPPO);
+        c.args(args);
+        self.env(&mut c);
+        let out = c.output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "hippo {args:?}:\n{text}");
+        text
+    }
+
+    fn write(&self, path: &str, text: &str) -> PathBuf {
+        let p = self.0.join(path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, text).unwrap();
+        p
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap()
+}
+
+/// Every line of `before` is in `after`, in the same order.
+fn keeps_lines(before: &str, after: &str) -> bool {
+    let mut after = after.lines();
+    before.lines().all(|l| after.any(|a| a == l))
+}
+
+#[test]
+fn hand_written_files_keep_every_line() {
+    let home = Home::new("comments");
+    let opencode = "// my OpenCode\n{\n  \"model\": \"a/b\", // cheap\n  \"mcp\": {\n    \"gh\": {\n      \
+                    \"type\": \"local\",\n      \"command\": [\"gh-mcp\"],\n    },\n  },\n}\n";
+    for (agent, path, mine) in [("opencode", ".config/opencode/opencode.jsonc", opencode)] {
+        let file = home.write(path, mine);
+        let dry = home.hippo(&["setup", agent, "--dry-run"]);
+        assert!(dry.contains("would write") && read(&file) == mine, "{agent}: {dry}");
+        home.hippo(&["setup", agent]);
+        let set_up = read(&file);
+        assert!(keeps_lines(mine, &set_up), "{agent}:\n{set_up}");
+        assert!(set_up.contains("serve"), "{agent}:\n{set_up}");
+        let again = home.hippo(&["setup", agent]);
+        assert!(read(&file) == set_up && !again.contains("written"), "{agent} twice: {again}");
+        let doctor = home.hippo(&["doctor"]);
+        assert!(doctor.lines().any(|l| l.starts_with("ok") && l.contains("OpenCode MCP server")), "{doctor}");
+        home.hippo(&["setup", agent, "--remove"]);
+        assert_eq!(read(&file), mine, "{agent}: --remove gives the file back");
+    }
+}
+
+#[test]
+fn an_entry_that_is_there_and_a_config_that_is_broken() {
+    let home = Home::new("entries");
+    // Another tool's `hippo`, in the 2.x shape: ours goes in beside it.
+    let theirs = "{\n  \"mcp\": {\n    \"servers\": {\n      \"hippo\": {\"type\": \"local\", \"command\": \
+                  [\"npx\", \"hippo-memory\"]}\n    }\n  }\n}\n";
+    let file = home.write(".config/opencode/opencode.json", theirs);
+    home.hippo(&["setup", "opencode"]);
+    let v: Value = serde_json::from_str(&read(&file)).unwrap();
+    assert_eq!(v["mcp"]["servers"]["hippo-mcp"]["command"][1], "serve", "{v}");
+    home.hippo(&["setup", "opencode", "--remove"]);
+    assert_eq!(read(&file), theirs);
+    // Our own entry from an old path, with a field the user added.
+    let old = "{\n  \"mcp\": {\n    \"hippo\": {\"type\": \"local\", \"command\": [\"/old/hippo\", \"serve\"], \
+               \"enabled\": false}\n  }\n}\n";
+    std::fs::write(&file, old).unwrap();
+    home.hippo(&["setup", "opencode"]);
+    let v: Value = serde_json::from_str(&read(&file)).unwrap();
+    assert_ne!(v["mcp"]["hippo"]["command"][0], "/old/hippo");
+    assert_eq!(v["mcp"]["hippo"]["enabled"], false, "the user's own field stays");
+    // What cannot be read is left alone.
+    std::fs::write(&file, "{ \"mcp\": ").unwrap();
+    let mut c = Command::new(HIPPO);
+    c.args(["setup", "opencode"]);
+    home.env(&mut c);
+    let out = c.output().unwrap();
+    assert!(!out.status.success(), "{out:?}");
+    assert_eq!(read(&file), "{ \"mcp\": ");
+}
+
+#[test]
+fn opencode_keeps_reading_claude_md() {
+    let home = Home::new("claude-md");
+    home.write(".claude/CLAUDE.md", "be brief\n");
+    let out = home.hippo(&["setup", "opencode"]);
+    assert!(out.contains("no AGENTS.md made"), "{out}");
+    assert!(!home.0.join(".config/opencode/AGENTS.md").exists());
+}

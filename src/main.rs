@@ -23,6 +23,7 @@ mod hook;
 mod http;
 mod import;
 mod inject;
+mod jsonc;
 mod lang;
 mod last;
 mod links;
@@ -602,6 +603,8 @@ enum Agent {
     Copilot,
     Factory,
     Cline,
+    #[value(name = "opencode")]
+    OpenCode,
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1322,6 +1325,7 @@ async fn run() -> Result<()> {
             Agent::Copilot => other(setup::Agent::Copilot),
             Agent::Factory => other(setup::Agent::Factory),
             Agent::Cline => other(setup::Agent::Cline),
+            Agent::OpenCode => other(setup::Agent::OpenCode),
         };
         if done.is_ok() && !dry_run && remove && matches!(agent, Agent::ClaudeCode) {
             for p in confirmed::remove_with(&db_path(&cli))? {

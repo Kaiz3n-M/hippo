@@ -24,7 +24,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const AGENTS: [&str; 10] = [
+const AGENTS: [&str; 11] = [
     "claude-code",
     "claude-desktop",
     "cursor",
@@ -35,6 +35,7 @@ const AGENTS: [&str; 10] = [
     "copilot",
     "factory",
     "cline",
+    "opencode",
 ];
 
 struct Sandbox {
@@ -99,6 +100,7 @@ impl Sandbox {
             "XDG_CONFIG_HOME",
             "CLINE_DIR",
             "CLINE_DATA_DIR",
+            "OPENCODE_CONFIG_DIR",
         ] {
             c.env_remove(k);
         }
@@ -168,6 +170,8 @@ fn paths(s: &Sandbox) -> Vec<(&'static str, PathBuf)> {
         v.push(("cline", hooks.join("TaskStart")));
         v.push(("cline", hooks.join("UserPromptSubmit")));
     }
+    let opencode = h.join(".config").join("opencode");
+    v.extend([("opencode", opencode.join("opencode.json")), ("opencode", opencode.join("AGENTS.md"))]);
     v
 }
 
@@ -582,6 +586,7 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         "Copilot CLI",
         "Factory Droid",
         "Cline",
+        "OpenCode",
     ] {
         assert!(doctor.contains(&format!("ok  {name} MCP server")), "{name}:\n{doctor}");
     }
@@ -591,7 +596,7 @@ fn setup_hooks_doctor_and_remove_for_every_agent() {
         hooks,
         "Cursor, Gemini, Codex, Copilot, Factory, Cline:\n{doctor}"
     );
-    assert_eq!(doctor.matches(" rules: ").count(), 2, "Zed and Copilot rules:\n{doctor}");
+    assert_eq!(doctor.matches(" rules: ").count(), 3, "Zed, Copilot and OpenCode rules:\n{doctor}");
 
     // --remove takes hippo out and leaves the rest as it was.
     for a in AGENTS {

@@ -1,5 +1,6 @@
 //! `hippo setup claude-code`: register the MCP server and the hooks.
 
+use crate::jsonc;
 use crate::namesake::{self, OUR_OTHER_NAME};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
@@ -700,9 +701,10 @@ pub enum Agent {
     Copilot,
     Factory,
     Cline,
+    OpenCode,
 }
 
-pub const AGENTS: [Agent; 9] = [
+pub const AGENTS: [Agent; 10] = [
     Agent::ClaudeDesktop,
     Agent::Cursor,
     Agent::Gemini,
@@ -712,6 +714,7 @@ pub const AGENTS: [Agent; 9] = [
     Agent::Copilot,
     Agent::Factory,
     Agent::Cline,
+    Agent::OpenCode,
 ];
 
 fn env_dir(var: &str, default: impl FnOnce() -> PathBuf) -> PathBuf {
@@ -729,13 +732,14 @@ fn zed_dir() -> PathBuf {
 }
 
 type JsonEdit = Box<dyn Fn(Value, bool) -> Value>;
-type TomlEdit = Box<dyn Fn(&str, bool) -> Result<String>>;
+type TextEdit = Box<dyn Fn(&str, bool) -> Result<String>>;
 
-/// How one file changes: a JSON or TOML transform (`add` = put hippo in,
-/// otherwise take it out), or a whole text file.
+/// How one file changes: a transform of its JSON or of its text (`add` = put
+/// hippo in, otherwise take it out), or a whole text file.
 enum Edit {
     Json(JsonEdit),
-    Toml(TomlEdit),
+    /// The text of a TOML or JSONC file, changed where hippo's entry is.
+    InPlace(TextEdit),
     /// A whole text file hippo owns; one that someone else wrote is left alone.
     Text(String),
     /// hippo's block in a Markdown file (`with_block`).
@@ -758,6 +762,8 @@ impl Part {
 
 /// The label of a file that setup only ever takes our hooks out of.
 const EARLIER_HOOKS: &str = "earlier hooks";
+/// The label of a config beside the one in use, only ever cleared of ours.
+const LEFTOVER: &str = "other config";
 
 /// `{"command": exe, "args": ["serve"]}` plus any agent-specific fields.
 fn server_entry(exe: &Path, extra: Value) -> Value {
@@ -901,6 +907,7 @@ impl Agent {
             Self::Copilot => "Copilot CLI",
             Self::Factory => "Factory Droid",
             Self::Cline => "Cline",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -916,6 +923,7 @@ impl Agent {
             Self::Copilot => "copilot",
             Self::Factory => "factory",
             Self::Cline => "cline",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -944,6 +952,7 @@ impl Agent {
         // The name our server has, or gets, in this config: the rules use it.
         let name_in = |path: &Path, key: &str| json_server_name(&read_config(path), key);
         match self {
+            Self::OpenCode => opencode_parts(&exe),
             Self::ClaudeDesktop => {
                 vec![mcp(
                     app_config_dir().join("Claude").join("claude_desktop_config.json"),
@@ -972,7 +981,7 @@ impl Agent {
                     Part {
                         label: "MCP server",
                         path: codex().join("config.toml"),
-                        edit: Edit::Toml(Box::new(move |t, add| with_codex_server(t, &e, add))),
+                        edit: Edit::InPlace(Box::new(move |t, add| with_codex_server(t, &e, add))),
                     },
                     nested(codex().join("hooks.json"), codex_specs),
                 ]
@@ -1069,6 +1078,9 @@ impl Agent {
                     "Restart Cline. The CLI reads the MCP server from this file; in the VS Code extension, add it under MCP Servers > Configure (the hooks work in both)."
                 }
             }
+            Self::OpenCode => {
+                "Restart OpenCode. It runs no hooks of hippo's: recall and saving go through the MCP tools."
+            }
             Self::Gemini => "Restart Gemini CLI to load hippo.",
             Self::VsCode => "Restart VS Code (or run MCP: List Servers) and start hippo when asked.",
             Self::Zed => {
@@ -1077,6 +1089,128 @@ impl Agent {
             Self::ClaudeDesktop => "Restart Claude Desktop to load hippo.",
         }
     }
+}
+
+/// Where a config's MCP servers are, as a path of keys.
+pub type Keys = &'static [&'static str];
+
+/// `text` of a JSON file with our server among those under `keys` set to
+/// `entry`, or taken out. Only that entry's text changes; fields the user
+/// added to it stay, and so does a server called `hippo` that is not ours.
+pub fn keeping_server(text: &str, keys: &[&str], entry: Option<&Value>) -> Result<String> {
+    let config = jsonc::parse(text).context("not valid JSON; not touching it")?;
+    let servers = keys.iter().try_fold(&config, |v, k| v.get(k)).unwrap_or(&Value::Null);
+    let name = server_name(|n| servers.get(n).map(namesake::is_our_server_json));
+    let mut out = text.to_string();
+    let mine = servers.as_object().into_iter().flatten();
+    for (n, _) in mine.filter(|(n, e)| ours_by_name(n) && namesake::is_our_server_json(e)) {
+        if entry.is_none() || *n != name {
+            out = jsonc::remove(&out, &[keys, &[n.as_str()]].concat())?;
+        }
+    }
+    let Some(entry) = entry else {
+        // Nothing but hippo was in it: the file goes, as with the others.
+        let emptied = out != text && out.trim() == "{}";
+        return Ok(if emptied { String::new() } else { out });
+    };
+    let mut path = [keys, &[name.as_str()]].concat();
+    match servers.get(&name) {
+        Some(Value::Object(_)) => {
+            for (field, value) in entry.as_object().into_iter().flatten() {
+                path.push(field);
+                out = jsonc::set(&out, &path, value)?;
+                path.pop();
+            }
+        }
+        _ => out = jsonc::set(&out, &path, entry)?,
+    }
+    Ok(out)
+}
+
+/// OpenCode's global config folder, on every OS.
+fn opencode_dir() -> PathBuf {
+    env_dir("OPENCODE_CONFIG_DIR", || {
+        env_dir("XDG_CONFIG_HOME", || user_home().join(".config")).join("opencode")
+    })
+}
+
+/// The files OpenCode merges there, the one that wins first.
+const OPENCODE_FILES: [&str; 3] = ["opencode.jsonc", "opencode.json", "config.json"];
+
+/// Where a config of OpenCode names its servers: `mcp.servers` (2.x) if it
+/// has that, else `mcp` (1.x, which 2.x reads as well).
+fn opencode_keys(config: &Value) -> Keys {
+    let native = &config["mcp"]["servers"];
+    if native.is_object() && native.get("type").is_none() { &["mcp", "servers"] } else { &["mcp"] }
+}
+
+/// The servers a config of OpenCode names, under either key.
+fn opencode_servers(config: &Value) -> impl Iterator<Item = (&String, &Value)> {
+    let both = [&config["mcp"], &config["mcp"]["servers"]];
+    both.into_iter().filter_map(Value::as_object).flatten()
+}
+
+fn opencode_parts(exe: &Path) -> Vec<Part> {
+    let dir = opencode_dir();
+    let entry = json!({"type": "local", "command": [exe.display().to_string(), "serve"]});
+    let has_ours = |p: &&PathBuf| {
+        opencode_servers(&read_config(p)).any(|(n, e)| ours_by_name(n) && namesake::is_our_server_json(e))
+    };
+    let files: Vec<PathBuf> = OPENCODE_FILES.iter().map(|f| dir.join(f)).collect();
+    let main = files.iter().find(has_ours).or_else(|| files.iter().find(|p| p.exists()));
+    let main = main.cloned().unwrap_or_else(|| dir.join("opencode.json"));
+    let take_out = |text: &str| -> Result<String> {
+        let one = keeping_server(text, &["mcp"], None)?;
+        if one.is_empty() { Ok(one) } else { keeping_server(&one, &["mcp", "servers"], None) }
+    };
+    let edit = move |text: &str, add: bool| {
+        if !add {
+            return take_out(text);
+        }
+        keeping_server(text, opencode_keys(&jsonc::parse(text).unwrap_or_default()), Some(&entry))
+    };
+    let mut parts =
+        vec![Part { label: "MCP server", path: main.clone(), edit: Edit::InPlace(Box::new(edit)) }];
+    for other in files.into_iter().filter(|p| *p != main && p.exists()) {
+        let edit = Edit::InPlace(Box::new(move |t, _| Ok(take_out(t).unwrap_or_else(|_| t.to_string()))));
+        parts.push(Part { label: LEFTOVER, path: other, edit });
+    }
+    // OpenCode reads `~/.claude/CLAUDE.md` only while there is no AGENTS.md
+    // of its own: making one would hide the user's rules from it.
+    let agents = dir.join("AGENTS.md");
+    if agents.exists() || !user_home().join(".claude").join("CLAUDE.md").exists() {
+        let v = read_config(&main);
+        let servers = opencode_keys(&v).iter().try_fold(&v, |v, k| v.get(k));
+        let name = server_name(|n| servers?.get(n).map(namesake::is_our_server_json));
+        parts.push(Part { label: "rules", path: agents, edit: Edit::Block(rules(&name)) });
+    }
+    parts
+}
+
+/// What a project's own OpenCode config says that wins over the global one,
+/// looked for from `from` up to the repository's root.
+fn opencode_project(from: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let files = ["opencode.jsonc", "opencode.json", ".opencode/opencode.jsonc", ".opencode/opencode.json"];
+    let global = opencode_dir();
+    for dir in from.ancestors() {
+        for path in files.iter().map(|f| dir.join(f)).filter(|p| p.parent() != Some(global.as_path())) {
+            let off = |e: &Value| e["enabled"] == false || e["disabled"] == true;
+            let config = read_config(&path);
+            if opencode_servers(&config)
+                .any(|(n, e)| n == "hippo" && (off(e) || !namesake::is_our_server_json(e)))
+            {
+                out.push(format!(
+                    "{} sets a server called `hippo` for this project, which wins over the global one",
+                    path.display()
+                ));
+            }
+        }
+        if dir.join(".git").exists() {
+            break;
+        }
+    }
+    out
 }
 
 /// What a file should become.
@@ -1095,9 +1229,9 @@ fn read_text(path: &Path) -> Result<Option<String>> {
     }
 }
 
-/// A JSON config, or null if there is none to read.
+/// A JSON config (comments allowed), or null if there is none to read.
 fn read_config(path: &Path) -> Value {
-    std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null)
+    std::fs::read_to_string(path).ok().and_then(|s| jsonc::parse(&s).ok()).unwrap_or(Value::Null)
 }
 
 /// Every MCP server key an agent here uses.
@@ -1113,8 +1247,9 @@ fn others_in(path: &Path) -> (bool, Vec<String>) {
         return (theirs, Vec::new());
     }
     let v = read_config(path);
-    let theirs =
-        SERVER_KEYS.iter().filter_map(|k| v[*k].get("hippo")).any(|e| !namesake::is_our_server_json(e));
+    let named = SERVER_KEYS.iter().filter_map(|k| v[*k].get("hippo"));
+    let mut named = named.chain(v["mcp"].get("hippo")).chain(v["mcp"]["servers"].get("hippo"));
+    let theirs = named.any(|e| !namesake::is_our_server_json(e));
     (theirs, namesake::their_hooks(&v))
 }
 
@@ -1187,10 +1322,10 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
                 _ => Plan::Write(after),
             })
         }
-        Edit::Toml(_) => {
+        Edit::InPlace(_) => {
             let mut after = text.clone().unwrap_or_default();
             for p in parts {
-                if let Edit::Toml(f) = &p.edit {
+                if let Edit::InPlace(f) = &p.edit {
                     after = f(&after, add(p)).with_context(|| path.display().to_string())?;
                 }
             }
@@ -1219,6 +1354,10 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
             })
         }
     }
+}
+
+fn is_json(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "json" || e == "jsonc")
 }
 
 /// `settings.json` -> `settings.json.<suffix>`, next to it.
@@ -1251,7 +1390,7 @@ fn apply(path: &Path, plan: &Plan) -> Result<()> {
         // Of a link, the file it leads to is emptied: deleting only the link
         // would leave hippo in that file.
         Plan::Delete if std::fs::symlink_metadata(path)?.is_symlink() => {
-            let empty = if path.extension().is_some_and(|e| e == "json") { "{}\n" } else { "" };
+            let empty = if is_json(path) { "{}\n" } else { "" };
             crate::private::replace(path, &sibling(path, "hippo-tmp"), empty, false)?;
         }
         Plan::Delete => std::fs::remove_file(path)?,
@@ -1281,8 +1420,13 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
             // Say what to add by hand: the same edits applied to an empty file.
             let mut by_hand = json!({});
             for p in ps {
-                if let Edit::Json(f) = &p.edit {
-                    by_hand = f(by_hand, if p.hooks() { add_hooks } else { add_mcp });
+                let add = if p.hooks() { add_hooks } else { add_mcp };
+                match &p.edit {
+                    Edit::Json(f) => by_hand = f(by_hand, add),
+                    Edit::InPlace(f) if is_json(path) => {
+                        by_hand = f("", add).ok().and_then(|t| jsonc::parse(&t).ok()).unwrap_or(by_hand);
+                    }
+                    _ => {}
                 }
             }
             match serde_json::to_string_pretty(&by_hand) {
@@ -1302,6 +1446,16 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     for (path, ..) in &plans {
         say_others(path, o.remove);
     }
+    if agent == Agent::OpenCode && !o.remove {
+        for l in std::env::current_dir().map(|d| opencode_project(&d)).unwrap_or_default() {
+            println!("    {l}");
+        }
+        if !parts.iter().any(|p| p.label == "rules") {
+            println!(
+                "    no AGENTS.md made: OpenCode reads your ~/.claude/CLAUDE.md only while it has none of its own"
+            );
+        }
+    }
     if o.dry_run {
         for (path, _, _, plan) in &plans {
             match plan {
@@ -1313,7 +1467,9 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         return Ok(());
     }
     // A file with nothing of ours to take out is not worth a line.
-    plans.retain(|(_, what, _, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
+    plans.retain(|(_, what, _, plan)| {
+        ![EARLIER_HOOKS, LEFTOVER].contains(&what.as_str()) || *plan != Plan::Unchanged
+    });
     let total = plans.len() + usize::from(!o.remove);
     let mut step = 0;
     if !o.remove {
@@ -1361,7 +1517,11 @@ pub fn agents_status() -> Vec<(Status, String)> {
         if !parts[0].path.parent().is_some_and(Path::exists) {
             continue;
         }
-        for p in &parts {
+        if a == Agent::OpenCode {
+            let here = std::env::current_dir().map(|d| opencode_project(&d)).unwrap_or_default();
+            out.extend(here.into_iter().map(|l| (Status::Stale, format!("{} project: {l}", a.name()))));
+        }
+        for p in parts.iter().filter(|p| p.label != LEFTOVER) {
             let what = format!("{} {}", a.name(), p.label);
             if p.label == EARLIER_HOOKS {
                 if plan(&p.path, &[p], false, false).is_ok_and(|x| x != Plan::Unchanged) {

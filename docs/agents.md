@@ -8,7 +8,8 @@ every file it changes (next to the file) and leaves your other servers and
 hooks alone.
 
 ```sh
-hippo setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop
+hippo setup claude-code     # or codex, gemini, factory, cline, cursor, copilot, vscode, zed, claude-desktop,
+                            # or opencode
 hippo setup codex --dry-run # show what would change
 hippo setup codex --no-hooks  # MCP tools only
 hippo setup codex --remove  # undo; a config file left empty is deleted (backup kept)
@@ -32,6 +33,20 @@ hippo. If you have another tool whose command is also `hippo`, see
 | `vscode` | `servers` in the user `mcp.json` | none (MCP tools only) | restart VS Code, or run *MCP: List Servers*, and start hippo when asked |
 | `zed` | `context_servers` in `~/.config/zed/settings.json` (Windows: `%APPDATA%\Zed\settings.json`) | none (no hooks); a block in Zed's personal rules file `AGENTS.md`, next to `settings.json`, asking the agent to recall | Zed reloads settings on its own |
 | `claude-desktop` | `claude_desktop_config.json` | none (no hooks) | restart Claude Desktop |
+| `opencode` | `mcp` (or `mcp.servers`) in `~/.config/opencode/opencode.json` or `.jsonc` | none; a block in `~/.config/opencode/AGENTS.md` asking the agent to recall | restart OpenCode |
+
+**OpenCode was set up from its documentation and source and tested on the
+files, not inside OpenCode** (checked 2026-12-28). Only the text of hippo's own
+entry changes in its config, comments and all, and `--remove` gives the file back
+as it was. Its global config is `~/.config/opencode` on every system
+(`XDG_CONFIG_HOME` and `OPENCODE_CONFIG_DIR` are honoured; `OPENCODE_CONFIG`, a
+file of your own choosing, is not). A project's `opencode.json` can override the
+global `hippo` entry: setup and `hippo doctor`, run in that project, say so.
+OpenCode reads `~/.claude/CLAUDE.md` only while it has no `AGENTS.md` of its
+own, so where you have the first and not the second, setup writes no
+`AGENTS.md`. hippo installs no OpenCode plugin: the 1.x and 2.x plugin APIs do
+not run each other's plugins, and one that could not be run here would be likely
+to break.
 
 Cursor's and Copilot CLI's prompt hooks cannot add context, so there hippo
 keeps what you state on each prompt and briefs at session start, and recall
@@ -56,8 +71,8 @@ yourself (it says so). Cline added the context hooks return
 (`contextModification`) to the model only from mid-2026 (cline/cline#14160);
 older versions run the hooks, keep what you state, and drop the recall.
 
-`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed), `CLINE_DIR` and
-`CLINE_DATA_DIR` are honoured. On
+`CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` (Zed, OpenCode),
+`CLINE_DIR` and `CLINE_DATA_DIR` are honoured. On
 Windows, `~` is `%USERPROFILE%`, and the VS Code, Zed and Claude Desktop
 files are under `%APPDATA%` (`Code\User\mcp.json`, `Zed\settings.json`,
 `Claude\claude_desktop_config.json`).
@@ -82,21 +97,15 @@ it):
 | Zed | no hooks [10] | no hooks | `~/.config/zed/AGENTS.md` [10] | MCP, rules block |
 | Claude Desktop | no hooks | no hooks | none | MCP |
 
-Not supported by `hippo setup` yet (any of them can use `hippo serve` as an
-MCP server by hand):
+Not supported by `hippo setup` (any of them that speaks MCP can use `hippo
+serve` by hand):
 
-- **Windsurf** is now Devin Desktop. Its new Devin Local agent takes Claude
-  Code-format hooks with `hookSpecificOutput.additionalContext` on
-  `UserPromptSubmit` and `SessionStart` [11], and reads `~/.claude/settings.json`
-  hooks by default, so `hippo setup claude-code` may already reach it (not
-  tested). The older Cascade hooks can only block a prompt, not add context.
-- **OpenCode** and **Amp** have no command hooks; they would need a JS/TS
-  plugin that calls hippo. Both load a personal `AGENTS.md`
-  (`~/.config/opencode/AGENTS.md`, `~/.config/amp/AGENTS.md`).
-- **Kiro**: `SessionStart` stdout is added to the context; whether a
-  Prompt Submit hook's is, is not documented.
-- **Roo Code**, **Continue** and **JetBrains Junie**: no documented hooks;
-  rules folders only.
+- **OpenCode** and **Amp** have no command hooks; hooks there would need a
+  JS/TS plugin, so hippo connects over MCP only [12][13].
+- **Antigravity** has hooks that run at each model call and leave what they add
+  in the history [14]; hippo does not use them.
+- **Roo Code** (shut down), **Continue** and **JetBrains Junie**: no documented
+  hooks; rules folders only.
 
 Sources: [1] docs.factory.com/reference/hooks-reference; [2]
 docs.factory.com/cli/configuration/agents-md; [3]
@@ -108,7 +117,12 @@ docs.github.com/en/copilot/reference/hooks-reference; [8]
 docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference;
 [9] code.visualstudio.com/docs/copilot/customization/hooks; [10]
 zed.dev/docs/ai/instructions; [11]
-docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.
+docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks; [12]
+opencode.ai/docs/mcp-servers and opencode.ai/docs/build/plugins; [13]
+ampcode.com/docs/markdown/customize/mcp; [14] antigravity.google/docs/hooks;
+also antigravity.google/docs/mcp, kiro.dev/docs/hooks,
+kiro.dev/docs/mcp/configuration, docs.devin.ai/cli/extensibility/mcp/configuration
+and github.com/QwenLM/qwen-code (docs/users).
 
 ## Adding hippo by hand
 
