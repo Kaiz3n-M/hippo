@@ -15,8 +15,16 @@ What came of remedies A and C of [PLAN.md](PLAN.md), on material that was used b
 
 `HIPPO_CHECK_IN=cases.json HIPPO_CHECK_OUT=out.jsonl cargo test --bin hippo-mem every_check -- --ignored` replays cases.
 
+- **On fresh replies** (the 50 sessions read anew, 704 facts): 14 pass only with the repair, 50 stay out. Of ten of those 50 that I looked at, eight are rules or habits that the assistant had read in a file and passed on. They are true, but a planted file looks the same, so they stay out.
+
 ## C. "Superseded by", and what the prompt hook saved
 
 - A change marks a note only if it is about the thing that moved; "must be converted from" is no change; "used to" behind "because" does not make a note one of the past. Of six marks in the logged answers five were false: all five are gone, the true one stays. On [eval/marks](../marks/README.md) and the development sets every mark is as before (check set 59 of 70 true ones and 1 of 108 false, dev 29 of 36 and none).
 - What the prompt hook saved of the user's words in a session can be taken back when capture reads it, if the user says so later in that session. Tested with a stand-in for the model.
 - The four questions with a missing second note, asked once more on 0.25.1 and the old stores: two are right now, two are not.
+
+## Both together, on the sessions read anew
+
+No gain can be shown. Of 488 facts 431 are held, 432 before: 13 new, 14 lost. Another prompt draws other replies, and that hides an effect of this size. No trap was kept (one before: the statement about the mail server that the user took back).
+
+Asked again (from a store that the build with the second look made, without that look's notes): of the 33 lost questions 15 are right, of 40 that had been right 37. Weighed over all 236 questions the two cancel out. These are repairs, not a better recall.
