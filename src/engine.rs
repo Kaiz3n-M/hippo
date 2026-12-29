@@ -438,6 +438,20 @@ const CLAUSE_LONG: f32 = -1.0;
 /// The same for an agent that asked: 97 in 100 have it.
 const ENOUGH_ASKED: (f32, f32) = (0.3, 0.38);
 
+/// `read_whole` reads this many memories, those that share the most words.
+const HEARD: usize = 8;
+/// Beside each so many pieces of the prompt, those closest to it.
+const HEARD_PIECES: usize = 3;
+/// Of a longer memory the part that bears on the prompt, of so many bytes.
+const HEARD_PART: usize = 450;
+/// The places by shared words whose mean is what the store gives a prompt anyway.
+const HEARD_BEHIND: std::ops::Range<usize> = 3..10;
+/// The reranker's score of a memory that it did not read.
+const NOT_READ: f32 = -11.0;
+fn heard_line() -> f32 {
+    std::env::var("HIPPO_LINE").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0)
+}
+
 /// The candidates that share a word with the question, by BM25.
 fn by_words(cands: &[Candidate]) -> Vec<i64> {
     by_score(cands, |c| (c.bm25 > 0.0).then_some(c.bm25))
@@ -3024,6 +3038,11 @@ impl Engine {
         rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
         k: usize,
     ) -> Result<Vec<Hit>> {
+        if std::env::var_os("HIPPO_OLD").is_none()
+            && let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone())
+        {
+            return self.read_whole(nss, whole, rules, k, &*e, &r);
+        }
         let words = self.bm25(nss, whole)?;
         let (shared, enough) = (Self::shared(whole), self.enough(nss, ENOUGH));
         let bm25: HashMap<i64, f32> = words.iter().copied().collect();
@@ -3059,6 +3078,95 @@ impl Engine {
             rest.for_each(|h| self.trace.put(h.memory.id, Why::Check));
         } else {
             rest.for_each(|h| add(&mut hits, h));
+        }
+        Ok(hits)
+    }
+
+    /// `recall_long` with both models: the memories that share the most words
+    /// with the prompt, each read by the reranker beside the pieces of the
+    /// prompt closest to it, and judged by all of it together (`HEARD`).
+    fn read_whole(
+        &mut self,
+        nss: &[&str],
+        whole: &str,
+        rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
+        k: usize,
+        embedder: &dyn Embedder,
+        reranker: &Reranker,
+    ) -> Result<Vec<Hit>> {
+        let words = self.bm25(nss, whole)?;
+        let shared = Self::shared(whole);
+        // What the store gives this prompt anyway: the memories after the best.
+        let behind = if words.len() > HEARD_BEHIND.start { HEARD_BEHIND } else { 1..HEARD_BEHIND.end };
+        let behind: Vec<f32> = words.iter().take(behind.end).skip(behind.start).map(|w| w.1).collect();
+        let usual = behind.iter().sum::<f32>() / behind.len().max(1) as f32;
+        let plain: Vec<String> = text::words(whole)
+            .into_iter()
+            .filter(|(w, _)| !w.contains('_') && !w.chars().any(|c| c.is_ascii_digit()))
+            .map(|(_, stem)| stem)
+            .collect();
+        let of = (text::words(whole).len().max(1) as f32).sqrt();
+        let near: Vec<(Memory, f32)> = words
+            .iter()
+            .filter_map(|(id, b)| Some((self.doc(*id)?.mem.clone(), *b)))
+            .filter(|(m, _)| crate::stack::asks::fits(whole, m))
+            .take(HEARD)
+            .collect();
+        let texts: Vec<String> = near
+            .iter()
+            .map(|(m, _)| {
+                let part = || crate::part::shorten(self, nss, whole, m, &Default::default(), HEARD_PART);
+                if m.text.len() <= HEARD_PART { None } else { part() }
+                    .map_or_else(|| m.text.clone(), |p| p.text)
+            })
+            .collect();
+        let pieces = pieces(whole);
+        let asked = embedder.embed(&pieces.iter().map(|p| p.to_string()).collect::<Vec<_>>());
+        let (mut pairs, mut from, mut close) = (Vec::new(), Vec::new(), Vec::new());
+        for (n, v) in embedder.embed(&texts).iter().enumerate() {
+            let mut by: Vec<(f32, usize)> =
+                asked.iter().enumerate().map(|(i, a)| (embed::dot(a, v), i)).collect();
+            by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            close.push(by.first().map_or(0.0, |b| b.0));
+            for (_, i) in by.into_iter().take(HEARD_PIECES) {
+                pairs.push((pieces[i], texts[n].as_str()));
+                from.push(n);
+            }
+        }
+        let mut read = vec![NOT_READ; near.len()];
+        for (n, rr) in from.into_iter().zip(reranker.score_pairs(&pairs)?) {
+            read[n] = read[n].max(rr);
+        }
+        let size = (nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32).ln();
+        let mut found: Vec<Hit> = Vec::new();
+        for (n, (m, bm25)) in near.into_iter().enumerate() {
+            let own: HashSet<String> = text::terms(&m.text).into_iter().collect();
+            let same = plain.iter().filter(|w| own.contains(*w)).count() as f32 / of;
+            let (over, rr) = (shared(bm25 - usual), read[n]);
+            let long = f32::from(u8::from(m.text.len() > SHORT));
+            let score =
+                same + 0.9 * over - 0.2 * rr * over + 0.32 * rr + 1.3 * close[n] - 1.4 * long - 0.25 * size
+                    + 0.1;
+            found.push(Hit { memory: m, score });
+        }
+        found.sort_by(|a, b| b.score.total_cmp(&a.score));
+        if std::env::var_os("HIPPO_QUIET").is_some() {
+            let all: Vec<_> = found.iter().map(|h| (h.memory.id, h.score)).collect();
+            eprintln!("QUIET {}", serde_json::json!({"all": all, "pairs": pairs.len()}));
+        }
+        let speaks = found.first().is_some_and(|h| h.score >= heard_line());
+        let mut hits: Vec<Hit> = Vec::new();
+        if speaks {
+            hits.extend(found.into_iter().take(k));
+        } else {
+            found.iter().take(k).for_each(|h| self.trace.put(h.memory.id, Why::Check));
+        }
+        let t = CLAUSE_LONG.max(self.threshold());
+        let more = if hits.len() < k { rules(self)? } else { vec![] };
+        for h in more.into_iter().filter(|h| h.score >= t && h.memory.text.len() <= SHORT) {
+            if hits.len() < k && hits.iter().all(|x| x.memory.id != h.memory.id) {
+                hits.push(h);
+            }
         }
         Ok(hits)
     }
