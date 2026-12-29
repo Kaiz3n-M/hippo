@@ -50,7 +50,7 @@ not affiliated. If you have both installed, read
 - [Short developer facts: ranking and staying silent](#short-developer-facts-ranking-and-staying-silent)
 - [Long chat history: LoCoMo and LongMemEval](#long-chat-history-locomo-and-longmemeval)
 - [ai-memory and hippo-mem, feature by feature](#ai-memory-and-hippo-mem-feature-by-feature)
-- [hippo-memory: the other `hippo-mem`](#hippo-memory-and-hippo-mem)
+- [hippo-memory: the other `hippo`](#hippo-memory-and-hippo-mem)
 - [End-to-end QA on LongMemEval](#end-to-end-qa-on-longmemeval)
 - [Cost of running it](#cost-of-running-it)
 - [Where hippo-mem loses](#where-hippo-mem-loses)
