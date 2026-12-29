@@ -1,0 +1,14 @@
+{
+  "version": "0.28.1",
+  "files": {
+    "aarch64-apple-darwin": "4f25f442363c82786501486e919ab6945dd7510d578271e2079f6dc50a72186c",
+    "aarch64-unknown-linux-gnu": "502c163adc533f6a36419d34657626c163561f2f0061d569d28c72e03b953f25",
+    "x86_64-apple-darwin": "9075017093afa4a271599bb3b1a5f58140f73c4e8546bf0bf79979b8f62c124b",
+    "x86_64-pc-windows-msvc": "9df0b220d4089ab5817a05f4ee5f6fc11a0aa50e77ed31769777eb3c63ff5228",
+    "x86_64-unknown-linux-gnu": "158a26bed08449e1f09bf6ce73848a53e549834d33b47f3c335dc64bfad3f73d"
+  },
+  "glibc": {
+    "aarch64-unknown-linux-gnu": "2.38",
+    "x86_64-unknown-linux-gnu": "2.43"
+  }
+}
