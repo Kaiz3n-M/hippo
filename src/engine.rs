@@ -3093,39 +3093,29 @@ impl Engine {
         Ok(hits)
     }
 
-    /// The sentences of `text` that bear on `query` most, as many as fit into
-    /// `room`: for the reranker to judge the memory by. Never to be shown.
-    fn gist(&self, nss: &[&str], query: &str, text: &str, room: usize, embedder: &dyn Embedder) -> String {
-        let own: Vec<String> = text::runs(text, 0)
-            .into_iter()
-            .take(HEARD_SENTENCES)
-            .map(|(a, b)| text[a..b].to_string())
-            .collect();
+    /// The sentences of `text` that share the most with `query`, as many as fit
+    /// into `room`: for the reranker to judge the memory by. Never to be shown.
+    fn gist(&self, nss: &[&str], query: &str, text: &str, room: usize) -> String {
         let asked: HashSet<String> = text::terms(query).into_iter().collect();
         let n = nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(2) as f32;
-        let vectors = embedder.embed(&[&[query.to_string()], &own[..]].concat());
-        let score: Vec<f32> = own
-            .iter()
-            .zip(&vectors[1..])
-            .map(|(s, v)| {
-                let shared: HashSet<String> =
-                    text::terms(s).into_iter().filter(|t| asked.contains(t)).collect();
-                let rare = |t: &String| (n / self.held_by(nss, t).max(1) as f32).max(1.0).ln();
-                let rule = crate::rules::like(s, None).clamp(-3.0, 4.0);
-                embed::dot(&vectors[0], v) + 0.1 * shared.iter().map(rare).sum::<f32>() + 0.1 * rule
-            })
-            .collect();
-        let mut order: Vec<usize> = (0..own.len()).collect();
-        order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+        let own: Vec<&str> =
+            text::runs(text, 0).into_iter().take(HEARD_SENTENCES).map(|(a, b)| &text[a..b]).collect();
+        let mut by: Vec<(f32, usize)> = Vec::new();
+        for (i, s) in own.iter().enumerate() {
+            let shared: HashSet<String> = text::terms(s).into_iter().filter(|t| asked.contains(t)).collect();
+            let rare = |t: &String| (n / self.held_by(nss, t).max(1) as f32).max(1.0).ln();
+            let rule = crate::rules::like(s, None).clamp(-3.0, 4.0);
+            by.push((shared.iter().map(rare).sum::<f32>() + rule, i));
+        }
+        by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let (mut keep, mut left) = (vec![false; own.len()], room);
-        for i in order {
+        for (_, i) in by {
             if own[i].len() < left {
                 keep[i] = true;
                 left -= own[i].len() + 1;
             }
         }
-        let kept = own.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| s.as_str());
-        kept.collect::<Vec<_>>().join(" ")
+        own.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| *s).collect::<Vec<_>>().join(" ")
     }
 
     /// `recall_long` with both models: the memories that share the most words
@@ -3164,7 +3154,7 @@ impl Engine {
                 if m.text.len() <= HEARD_PART {
                     return m.text.clone();
                 }
-                let gist = self.gist(nss, whole, &m.text, HEARD_PART, embedder);
+                let gist = self.gist(nss, whole, &m.text, HEARD_PART);
                 if gist.is_empty() { m.text.chars().take(HEARD_PART).collect() } else { gist }
             })
             .collect();

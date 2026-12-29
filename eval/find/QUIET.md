@@ -24,3 +24,13 @@ No new text is needed for it. The blind sets of README.md and SIZES.md have been
 Rules are chosen on the code bases of the first development set and five of the ten others, and looked at once on the remaining five before anything is frozen.
 
 What "shown" and "speaks" mean is as in SIZES.md. A note shown at a prompt without an answer need not be useless: it is often about the same function. That is not judged here.
+
+## Development
+
+The reference is the released 0.28.0 (a note whole or only named; a named one is not shown). 8% of all cells, 6,751 prompts.
+
+**The rule.** The eight notes that share the most words with the prompt are read by the reranker, each beside the three pieces of the prompt closest to it; of a note over 450 characters it reads the sentences that share the most with the prompt. Then one sum decides (`heard` in `src/engine.rs`): the plain words they share, what they share *beyond what this store gives this prompt anyway* (the notes in places 4 to 10), the reranker's score, less for a long note and for a large store. If the best note does not reach the line, nothing is shown, except a rule for one step of the prompt with a score of 1 or more.
+
+**What added nothing**, each fitted across code bases: the reranker on all pieces instead of three, with the names of the code masked, or sentence by sentence; how far the best note is ahead of the others; how many pieces a note covers; the closeness of the encoders. At the same number of needed notes "nothing stored" stayed within 3 points of the simple sum.
+
+**The held-out five were a warning.** On the eleven code bases that the rule was fitted on: needed +2.2 (-0.2 to +5.0), nothing stored 59 to 37%. On the five others, looked at once: needed **-2.1 (-5.5 to +1.0)**, nothing stored 53 to 40%. Beyond bar 2, so that version was not frozen. With a store of mostly long notes it also took 37% more time. From then on all sixteen are development material, and only the blind run can tell.
