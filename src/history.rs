@@ -86,7 +86,7 @@ impl Store {
         let tidied = row.memory.tags.iter().any(|t| t == tidy::TAG);
         let at = self.noted.get(&row.memory.id).copied().or_else(|| {
             let t = next?.memory.created_at;
-            (!tidied && t > row.memory.created_at).then_some(t)
+            (!tidied && t >= row.memory.created_at).then_some(t)
         });
         Some(Replaced { by, at, tidied })
     }
