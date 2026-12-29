@@ -454,8 +454,7 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
                     return fail(err);
                 }
                 let texts = |ms: &[Memory]| ms.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
-                (v["again"], v["lost"]) =
-                    (json!(texts(&[&back.again[..], &back.came].concat())), json!(texts(&back.lost)));
+                (v["again"], v["lost"]) = (json!(texts(&back.again)), json!(texts(&back.lost)));
             }
             Json(with_left(v, left.as_deref())).into_response()
         }
