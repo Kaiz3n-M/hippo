@@ -69,6 +69,22 @@ const EXPLICIT: &[&str] = &[
     "remember ",
 ];
 
+/// "Remember for this project that X", "remember this for the repo: X": the
+/// request, for which projects, and only then the fact. What says neither a
+/// place nor `this:` is left to `EXPLICIT`.
+static ASKED: LazyLock<Regex> = LazyLock::new(|| {
+    let ask = r"(?P<weak>keep in mind)|remember|don't forget|do not forget|never forget|make a note|save this|note this";
+    let one = r"(?P<one>(?:for|in|on|about) (?:this|the|our) (?:whole |entire )?(?:project|repo|repository|codebase|app)(?: only)?)";
+    let all = r"(?P<all>(?:for|in|on|across) (?:all|every|any)(?: of)?(?: my| our| the)? (?:projects?|repos?|repositories)|globally|everywhere)";
+    let when = r"for (?:me|later|next time|the future|future sessions|future reference)";
+    let sep = r"(?:(?: ?[:,;\u{2013}\u{2014}]+ ?| -+ )(?:that )?| that )";
+    let this = r"(?: this| that| it| the following)?";
+    Regex::new(&format!(
+        r"(?i)^(?:(?:can|could|would) you )?(?:please )?(?:(?:{ask}){this},? (?:{one}|{all}|{when}){sep}|remember (?:this|the following)(?: ?[:,\u{{2013}}\u{{2014}}]+ ?| -+ ))"
+    ))
+    .expect("a pattern")
+});
+
 /// Explicit phrases that also open ordinary remarks ("note that this only
 /// affects dev"): what follows must stand on its own.
 const WEAK_EXPLICIT: &[&str] = &["keep in mind that ", "keep in mind ", "note that "];
@@ -336,22 +352,21 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
     if !(3..=40).contains(&words) || s.len() > 240 || s.contains('`') || s.contains("://") {
         return None;
     }
+    if let Some(c) = ASKED.captures(s) {
+        let rest = strip_fillers(&s[c[0].len()..]);
+        let scope = match (c.name("one"), c.name("all")) {
+            (Some(_), _) => Some(Scope::Project),
+            (_, Some(_)) => Some(Scope::Global),
+            _ => None,
+        };
+        return told(rest, c.name("weak").is_some() && (!prose_ok || vague(&rest.to_lowercase())), scope);
+    }
     for p in EXPLICIT {
         if let Some(rest) = lower.strip_prefix(p) {
             let rest = &s[s.len() - rest.len()..];
             let rest = rest.trim_start_matches([':', ',', ' ']);
-            let rl = rest.to_lowercase();
-            let to_agent = ["to ", "you ", "you're ", "claude "].iter().any(|p| rl.starts_with(p));
-            if rest.split_whitespace().count() < 3 || to_agent {
-                // "remember to run the tests" is an instruction for now, and
-                // "remember: you have a debug tool" a prompt for an agent.
-                return None;
-            }
-            if WEAK_EXPLICIT.contains(p) && (!prose_ok || vague(&rl)) {
-                return None;
-            }
-            let scope = if first_person(rest) { Scope::Global } else { Scope::Project };
-            return Some(Fact { text: finish(&third_person(rest)), scope });
+            let weak = WEAK_EXPLICIT.contains(p) && (!prose_ok || vague(&rest.to_lowercase()));
+            return told(rest, weak, None);
         }
     }
     if !prose_ok || s.ends_with(':') {
@@ -423,6 +438,20 @@ fn fact(sentence: &str, prose_ok: bool) -> Option<Fact> {
         return Some(Fact { text: finish(s), scope: Scope::Project });
     }
     None
+}
+
+/// What the user asked to be remembered, `rest` of the sentence. `weak`: only
+/// a remark. `scope`: where it holds, if they said.
+fn told(rest: &str, weak: bool, scope: Option<Scope>) -> Option<Fact> {
+    let rl = rest.to_lowercase();
+    // "remember to run the tests" is an instruction for now, and "remember:
+    // you have a debug tool" a prompt for an agent.
+    let to_agent = ["to ", "you ", "you're ", "claude "].iter().any(|p| rl.starts_with(p));
+    if weak || to_agent || rest.split_whitespace().count() < 3 {
+        return None;
+    }
+    let own = if first_person(rest) { Scope::Global } else { Scope::Project };
+    Some(Fact { text: finish(&third_person(rest)), scope: scope.unwrap_or(own) })
 }
 
 /// How long a temporary instruction holds.
@@ -789,6 +818,52 @@ mod tests {
         );
         assert!(extract("Keep in mind this is just a prototype.").is_empty(), "a remark, not a request");
         assert!(extract("Note that this only affects the dev build.").is_empty());
+    }
+
+    #[test]
+    fn a_request_to_remember_is_not_part_of_the_fact() {
+        use Scope::{Global, Project};
+        for (p, want, scope) in [
+            (
+                "Please remember for this project that the deadline is fixed",
+                "The deadline is fixed.",
+                Project,
+            ),
+            ("Remember this for the project: we deploy on Fridays", "We deploy on Fridays.", Project),
+            ("remember for this repo: we deploy on Fridays.", "We deploy on Fridays.", Project),
+            ("Remember in this project, tests run with make test", "Tests run with make test.", Project),
+            ("please remember that for this repo: we squash commits", "We squash commits.", Project),
+            (
+                "Can you please remember this on this project - we squash commits",
+                "We squash commits.",
+                Project,
+            ),
+            ("Don't forget for this codebase that ports start at 9000", "Ports start at 9000.", Project),
+            ("Remember for this project that I prefer tabs", "User prefers tabs.", Project),
+            ("Remember this: we deploy on Fridays", "We deploy on Fridays.", Project),
+            ("Remember this, we deploy on Fridays", "We deploy on Fridays.", Project),
+            ("Remember this \u{2014} we deploy on Fridays", "We deploy on Fridays.", Project),
+            ("Remember the following: we deploy on Fridays", "We deploy on Fridays.", Project),
+            ("Please remember for later that staging is blue", "Staging is blue.", Project),
+            ("Remember for all my projects that I squash commits", "User squashes commits.", Global),
+            ("please remember that we deploy on Fridays", "We deploy on Fridays.", Project),
+            // Words of the fact, not of the request.
+            ("Remember that for this project we use pnpm", "For this project we use pnpm.", Project),
+            ("Remember in this repo we use pnpm", "In this repo we use pnpm.", Project),
+            ("Remember this project uses pnpm", "This project uses pnpm.", Project),
+            ("Remember the project that we forked uses npm", "The project that we forked uses npm.", Project),
+        ] {
+            assert_eq!(texts(p), [(want.to_string(), scope)], "{p}");
+        }
+        for p in [
+            "For this project that deadline is fixed",
+            "This for the project: we deploy on Fridays",
+            "Remember this: you have a debug tool",
+            "Do you remember this for the project: we deploy on Fridays?",
+            "Keep in mind for this project that this only affects dev",
+        ] {
+            assert!(extract(p).is_empty(), "{p}: {:?}", extract(p));
+        }
     }
 
     #[test]
