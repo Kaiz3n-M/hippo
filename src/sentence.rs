@@ -70,7 +70,7 @@ const TOKENS: usize = 1024;
 /// the latest one (install.sh asks for that) and whose files never change:
 /// other files get another release and another `SET_DIR`. When they cannot be
 /// had it is `gte-small` alone.
-const SET_HOST: Option<&str> = Some("https://github.com/Kaiz3n-M/hippo/releases/download/models-1");
+const SET_HOST: Option<&str> = Some("https://github.com/Kaiz3n-M/hippo-mem/releases/download/models-1");
 
 /// The folder of `SET` in the models folder. Other files get another name.
 const SET_DIR: &str = "close-encoders-1";
