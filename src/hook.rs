@@ -540,12 +540,12 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             let Some(l) = note(m, &notes) else { continue };
             let sure = sure.contains(&m.id);
             let left = if sure { cap } else { UNSURE_CHARS }.saturating_sub(body.len());
-            let l = if l.len() <= left {
-                l
+            let (l, why) = if l.len() <= left {
+                (l, Why::Shown)
             } else if sure {
                 // Smaller ones further down may still fit.
                 match note(&named(m), &notes).filter(|l| l.len() <= left) {
-                    Some(l) => l,
+                    Some(l) => (l, Why::Begins),
                     None => continue,
                 }
             } else if body.is_empty() {
@@ -555,7 +555,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             };
             body.push_str(&l);
             body.push('\n');
-            engine.trace.put(m.id, Why::Shown);
+            engine.trace.put(m.id, why);
         }
         if !body.is_empty() {
             body.push_str(&outdated_hint(hits.iter().map(|h| h.memory.id), &notes));

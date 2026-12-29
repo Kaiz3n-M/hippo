@@ -65,6 +65,8 @@ pub enum Why {
     Already,
     /// A playbook too long to show, or not surely the one meant.
     Named,
+    /// A note too long to show: how it begins and how to read it (`named`).
+    Begins,
     /// It matched, or came close behind what did, but others matched better.
     Outranked,
     /// It matched, or a session start looked at it, and there was no room left.
@@ -84,11 +86,12 @@ pub enum Why {
     Files,
 }
 
-const CODES: [(Why, &str); 12] = [
+const CODES: [(Why, &str); 13] = [
     (Why::Shown, "shown"),
     (Why::Wrote, "wrote"),
     (Why::Already, "already"),
     (Why::Named, "named"),
+    (Why::Begins, "begins"),
     (Why::Outranked, "outranked"),
     (Why::Room, "room"),
     (Why::Check, "check"),
@@ -111,6 +114,11 @@ impl Why {
     /// Whether the agent had its text.
     fn had(self) -> bool {
         matches!(self, Self::Shown | Self::Wrote)
+    }
+
+    /// Whether the agent knew of it, but had only its name or its beginning.
+    fn told(self) -> bool {
+        matches!(self, Self::Named | Self::Already | Self::Begins)
     }
 }
 
@@ -207,7 +215,12 @@ fn in_reply(out: &str) -> Vec<(i64, Why)> {
         t.put(id, Why::Wrote);
     }
     for (id, rest) in lines(out) {
-        t.put(id, if rest.contains("not shown; recall \"#") { Why::Named } else { Why::Shown });
+        let why = match rest {
+            r if r.contains("not shown; recall \"#") => Why::Named,
+            r if crate::named::is(r) => Why::Begins,
+            _ => Why::Shown,
+        };
+        t.put(id, why);
     }
     t.items
 }
@@ -714,6 +727,9 @@ struct Asked<'a> {
 /// Said only of memories that a session start did look at.
 const NO_ROOM: &str = "it did not make the start brief (about 1,500 characters, rules first): no room";
 
+/// Said of a note that was only named.
+const FIRST_WORDS: &str = "named, not shown: the agent had only its first words";
+
 /// Why `m` is not among what note `n` shows; Err when hippo can't know.
 fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> {
     let ok = |s: &str| Ok(s.to_string());
@@ -726,6 +742,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
                 "already shown: its steps were given earlier in the session, so only its name was"
             }
             Why::Named => "only its name was shown, not its steps",
+            Why::Begins => FIRST_WORDS,
             Why::Outranked if has(flag::WINDOW) => {
                 "it was saved in the time asked about, but others were closer or newer, and at most a few are shown"
             }
@@ -845,21 +862,27 @@ fn overview(conn: &Connection, l: &Last, ns: &str, mems: &[Mem]) -> String {
     let of: HashMap<i64, &Mem> = mems.iter().map(|m| (m.id, m)).collect();
     let mut out = heading(conn, l, ns);
     let today = day(conn, l.notes[0].at);
-    let mut told: HashSet<i64> = HashSet::new();
+    let (mut told, mut had): (HashSet<i64>, HashSet<i64>) = Default::default();
     let mut row = |at: String, n: &Note, what: &str| {
         let mut s = format!("{at}  {what}\n");
         let mut again = Vec::new();
-        for (id, w) in n.items.iter().filter(|(_, w)| w.had() || matches!(w, Why::Named | Why::Already)) {
+        for (id, w) in n.items.iter().filter(|(_, w)| w.had() || w.told()) {
             let Some(m) = of.get(id) else { continue };
             let how = match w {
                 Why::Wrote => " (saved by the agent)",
                 Why::Named | Why::Already => " (its name only)",
+                Why::Begins => " (named, not shown: its first words only)",
                 _ => "",
             };
+            // Read whole after it was only named: said, not "again".
+            let read = w.had() && !had.contains(id) && told.contains(id);
+            if w.had() {
+                had.insert(*id);
+            }
             if told.insert(*id) {
                 s.push_str(&format!("       {}{how}\n", show(m, 90)));
             } else {
-                again.push(format!("#{id}"));
+                again.push(format!("#{id}{}", if read { " (now whole)" } else { "" }));
             }
         }
         if !again.is_empty() {
@@ -867,7 +890,7 @@ fn overview(conn: &Connection, l: &Last, ns: &str, mems: &[Mem]) -> String {
         }
         s
     };
-    let empty = |n: &Note| !n.items.iter().any(|(_, w)| w.had() || matches!(w, Why::Named | Why::Already));
+    let empty = |n: &Note| !n.items.iter().any(|(_, w)| w.had() || w.told());
     let mut i = 0;
     while i < l.notes.len() {
         let n = &l.notes[i];
@@ -944,6 +967,8 @@ struct Fate<'a> {
     shown: Vec<&'a Note>,
     /// Of `shown`, the last one of the agent itself.
     own: Option<&'a Note>,
+    /// Those that only gave its beginning to the agent itself, before the first that shows it.
+    begun: Vec<&'a Note>,
     /// Shown in one of several sessions, maybe this.
     unsure: Vec<&'a Note>,
     /// The compaction after `own`.
@@ -957,6 +982,13 @@ fn fate<'a>(a: &Asked, m: &Mem, l: &'a Last) -> Fate<'a> {
     let had = |n: &&Note| n.items.iter().any(|(id, w)| *id == m.id && w.had());
     let shown: Vec<&Note> = l.notes.iter().filter(had).collect();
     let own = shown.iter().rev().find(|n| !n.flags.contains(flag::SUBAGENT)).copied();
+    let first = shown.iter().find(|n| !n.flags.contains(flag::SUBAGENT)).map(|n| n.at);
+    let begins = |n: &&Note| {
+        n.items.contains(&(m.id, Why::Begins))
+            && !n.flags.contains(flag::SUBAGENT)
+            && first.is_none_or(|at| n.at <= at)
+    };
+    let begun = l.notes.iter().filter(begins).collect();
     let compacted =
         own.and_then(|o| l.notes.iter().find(|n| n.at > o.at && n.flags.contains(flag::COMPACTED)));
     let mut whys: Vec<(std::result::Result<String, String>, Vec<&Note>)> = Vec::new();
@@ -971,7 +1003,7 @@ fn fate<'a>(a: &Asked, m: &Mem, l: &'a Last) -> Fate<'a> {
         }
         whys.sort_by_key(|(_, ns)| std::cmp::Reverse(ns.len()));
     }
-    Fate { shown, own, unsure: l.unsure.iter().filter(had).collect(), compacted, whys }
+    Fate { shown, own, begun, unsure: l.unsure.iter().filter(had).collect(), compacted, whys }
 }
 
 /// How a note showed a memory: "prompt hook", "saved by the agent itself".
@@ -999,8 +1031,20 @@ fn verdict(conn: &Connection, a: &Asked, m: &Mem, l: Option<&Last>) -> String {
     let f = fate(a, m, l);
     let mut out = String::new();
     if f.own.is_some() {
+        let then = match f.shown.iter().find(|n| !n.flags.contains(flag::SUBAGENT)) {
+            Some(n) if !f.begun.is_empty() && n.via == Via::Recall => {
+                "first only named, then read with recall"
+            }
+            Some(_) if !f.begun.is_empty() => "first only named, then shown",
+            _ => "the agent had it",
+        };
+        out.push_str(&format!("Shown in the latest session here ({}): {then}.\n", short(&l.session)));
+        for n in &f.begun {
+            out.push_str(&format!("  {}  {}: {FIRST_WORDS}\n", at(n), n.via.name()));
+        }
+    } else if f.shown.is_empty() && !f.begun.is_empty() {
         out.push_str(&format!(
-            "Shown in the latest session here ({}): the agent had it.\n",
+            "Named, not shown, in the latest session here ({}): the agent had only its first words.\n",
             short(&l.session)
         ));
     } else {
@@ -1044,14 +1088,20 @@ fn brief(conn: &Connection, a: &Asked, m: &Mem, l: &Last) -> String {
             f.shown.iter().map(|n| format!("{} {}", span(conn, &today, n.at, n.at), how(m, n))).collect();
         let more = all.len().saturating_sub(4);
         let more = if more > 0 { format!(", and {more} more") } else { String::new() };
-        let sub = if f.own.is_none() { "shown to a subagent only" } else { "shown" };
+        let sub = match f.own {
+            None => "shown to a subagent only",
+            Some(_) if !f.begun.is_empty() => "first only named, then shown",
+            Some(_) => "shown",
+        };
         out.push_str(&format!("    {sub}: {}{more}\n", all[..all.len().min(4)].join(", ")));
     }
     if f.compacted.is_some() {
         out.push_str("    not shown again after the session was compacted\n");
     }
     for (w, ns) in &f.whys {
-        out.push_str(&format!("    not shown: {} [{}]\n", said(w), counted(ns)));
+        let w = said(w);
+        let not = if w == FIRST_WORDS { "" } else { "not shown: " };
+        out.push_str(&format!("    {not}{w} [{}]\n", counted(ns)));
     }
     if !f.unsure.is_empty() {
         out.push_str(&format!("    maybe shown: {}\n", whose(f.unsure[0])));

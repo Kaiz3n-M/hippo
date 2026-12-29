@@ -25,6 +25,13 @@ pub fn named(m: &Memory) -> Memory {
     Memory { text, key: c.key, tags: c.tags, ..m.clone() }
 }
 
+/// Whether a line about a memory, after its number, only names it so.
+pub fn is(rest: &str) -> bool {
+    rest.split_once("[a note of ").is_some_and(|(_, r)| {
+        r.trim_start_matches(|c: char| c.is_ascii_digit()).starts_with(" characters, not shown;")
+    })
+}
+
 /// The first words of `text`, to know it by. Cut after punctuation or a space,
 /// or between two letters of a script that has no spaces; never in a word or a number.
 fn beginning(text: &str) -> String {

@@ -61,6 +61,11 @@ them unused, recall gives the same replies as 0.28.0, but for what is under Chan
 - A playbook step that a newer note contradicts was shown with the note's first 200 characters,
   cut without a sign. The note is now shown whole, up to 600 characters, or only named, with how to
   read it. A similar memory that the reply to `remember` cuts ends in "…".
+- `hippo-mem last` said "the agent had it" of a memory too long for the prompt hook, which had only
+  named it. It now says "named, not shown: the agent had only its first words", and whether the
+  agent then read it with `recall`.
+- A long memory that reads as an instruction kept its warning in `recall` only when the instruction
+  was in the part shown. It now has it when it is only named or cut, too.
 - When Claude Code stops, hippo-mem asks once whether something of a long session should be
   saved, if nothing was. What it had itself read in the project's manifests counted as saved, so
   in the first session of a project the question could stay out. It no longer counts.

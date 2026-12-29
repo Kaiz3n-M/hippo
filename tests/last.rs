@@ -239,6 +239,34 @@ fn a_recall_counts_for_the_only_session_and_for_none_of_two() {
     assert!(saved.starts_with("saved #"), "{saved}");
 }
 
+/// A note too long for the hook is only named there: the agent had not read it,
+/// unless it did so by its number afterwards.
+#[test]
+fn a_named_note_was_not_shown_until_it_is_read() {
+    let p = Place::new("named");
+    let story = "The harbour crane was painted twice, and nobody minded the colour. ".repeat(50);
+    let id = p.remember(&format!("The quoll service keeps a port open. {story}"));
+    let said = |p: &Place| p.last(&format!("#{id}"));
+    p.start("s1");
+    let out = p.prompt("s1", "which port does the quoll service keep open?");
+    assert!(out.contains("characters, not shown;"), "{out}");
+    let s = said(&p);
+    assert!(s.contains("Named, not shown, in the latest session here"), "{s}");
+    assert!(s.contains("named, not shown: the agent had only its first words"), "{s}");
+    assert!(!s.contains("the agent had it") && !s.contains("\nShown"), "{s}");
+    let all = p.cli("shop", &["last"]);
+    assert!(all.contains("(named, not shown: its first words only)"), "{all}");
+    let near = p.last("quoll service port");
+    assert!(near.contains("    named, not shown: ") && !near.contains("    shown: "), "{near}");
+    let whole = p.serve().call("recall", json!({"query": format!("#{id}")}));
+    assert!(whole.contains("nobody minded"), "{whole}");
+    let s = said(&p);
+    assert!(s.contains("\nShown") && s.contains("first only named, then read with recall"), "{s}");
+    assert!(s.contains("prompt hook: named, not shown") && s.contains("  recall\n"), "{s}");
+    let all = p.cli("shop", &["last"]);
+    assert!(all.contains(&format!("again: #{id} (now whole)")), "{all}");
+}
+
 #[test]
 fn an_agent_without_hooks_or_deaf_at_prompts() {
     let p = Place::new("deaf");
