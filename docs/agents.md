@@ -550,6 +550,24 @@ The hooks never block a prompt: if anything goes wrong, they print nothing.
 Memories saved by a hook or from the shell show up in a running server
 straight away.
 
+## Installing the binary
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo/main/install.sh | sh
+```
+
+- The script installs a prebuilt binary for macOS (Apple Silicon, Intel) or
+  Linux (x86_64, ARM64) to `~/.local/bin`, after checking its checksum. If
+  `hippo` is not found afterwards, add that folder to your `PATH`; the script
+  prints the line to add.
+- Windows: download the zip from
+  [Releases](https://github.com/Kaiz3n-M/hippo/releases). See
+  [Platforms](#platforms) for what has been tested there.
+- From source, with Rust: `cargo install --git https://github.com/Kaiz3n-M/hippo`.
+- No GPU needed. The models are downloaded once, about 290 MB together
+  ([which ones](configuration.md#models-and-offline-use)). With
+  `HIPPO_NO_MODEL=1` hippo skips them and uses keyword search only.
+
 ## Platforms
 
 Prebuilt binaries: macOS (Apple Silicon and Intel), Linux (x86_64 and ARM64)

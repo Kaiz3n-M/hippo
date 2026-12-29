@@ -11,6 +11,7 @@ products use Apple's Accelerate library. Elsewhere it is slower: on Linux
 130 ms at the median with v0.4.0, against about 340 ms with v0.3.1's encoder,
 with identical results.
 
+- [Summary of the main results](#summary-of-the-main-results)
 - [Terms](#terms)
 - [Our dataset](#our-dataset)
 - [LongMemEval](#longmemeval)
@@ -24,6 +25,7 @@ with identical results.
 - [Coding-agent outcomes](#coding-agent-outcomes)
 - [Doing multi-step work again](#doing-multi-step-work-again)
 - [Model mode](#model-mode)
+  - [CPU mode against model mode](#cpu-mode-against-model-mode)
   - [Deep recall](#deep-recall)
 - [Other rerankers](#other-rerankers)
 - [Cues](#cues)
@@ -32,6 +34,57 @@ with identical results.
 - [Tokens](#tokens)
 - [Tidy](#tidy)
 - [Tried, measured, not shipped](how-it-works.md#tried-measured-not-shipped)
+
+## Summary of the main results
+
+The first three rows are retrieval: whether `recall` returns the memory or
+message that holds the answer. *Delivered* means the evidence is in what
+`recall` actually returns to the agent, after the threshold. The last row is
+an LLM's final answer, graded.
+
+| dataset | what it is | delivered | tokens per reply | recall p50 |
+|---|---|---:|---:|---:|
+| ours (`eval/dataset.json`) | 219 short developer facts, 368 questions | 86% | ~86 | ~34 ms |
+| [LongMemEval_S](https://github.com/xiaowu0162/LongMemEval) | ~245 chat messages per question, 419 questions | 91% (0.8.0's reply) | ~470 | ~93 ms |
+| [LoCoMo](https://github.com/snap-research/locomo) | 10 long two-person chats, 1,536 answerable questions | 80% | ~485 | ~66 ms |
+| LongMemEval_S, end-to-end QA | all 500 questions; Claude Haiku 5.5 answers, Claude Sonnet 5.5 grades | QA accuracy 83% (`recall`), 87% (`recall(k: 10)`; BM25 top 10: 79%) | ~1,100 / ~1,550 | – |
+
+- **Ours:** on the held-out half, hippo answers 82% of answerable questions,
+  against 68% for BM25 keyword search and 64% for embeddings alone, while
+  staying silent on 93% of off-topic questions. The dataset is small and
+  synthetic, written by an agent that hadn't seen hippo's code.
+- **LongMemEval** (ICLR 2025), not tuned on (bar two time-handling choices,
+  made on half its questions): some evidence message is in the top 5 for 95.7%
+  of questions (BM25: 88.8%), and every evidence message for 80.4% (BM25:
+  67.5%). Counting and total questions ("how many...", "how much in total")
+  get up to 10 memories without asking, hence the larger average reply.
+- **LoCoMo** (ACL 2024): read the way the paper's Table 3 can be read, hippo is
+  above the paper's DRAGON retriever at k = 5, 10 and 25 (65.7 / 70.4 / 77.5
+  against 56.7 / 66.2 / 76.7). On the strictest reading it is slightly below
+  (65.3 against 66.2 at 10). Setups and data versions may differ.
+- **LongMemEval QA** (0.9.0 and later): the default `recall` reply,
+  up to 10 memories about the question, answers 83% (83.2%; 66.2% on 0.7.0,
+  whose reply was the best match and close runners-up in 300 tokens); with
+  10 memories asked for, 87% (86.6%; 83.6% on 0.7.0), against 79% for BM25's
+  top 10 in about twice the tokens. The prompt hook keeps its small replies.
+  On a 50-question pilot, no memory scores 6% and the gold evidence 98%. Our
+  reader and judge are not the GPT-4o of published results, so those numbers
+  are not comparable; see
+  [End-to-end QA accuracy](#end-to-end-qa-accuracy).
+- **Coding-agent outcomes**: in 11 scripted multi-session coding tasks run
+  through Claude Code (Haiku 5.5, 5 repeats), the agent did what an earlier
+  session taught it, first time, in 98% of runs with hippo 0.11.0, 82% with
+  Claude Code's auto-memory and 62% with none (54, 45 and 34 of 55). Earlier
+  runs gave 100% (0.5.1 to 0.7.0), 80% and 58%; with 45 newer, unrelated
+  memories in the store hippo 0.7.0 got 98%. In three more tasks where the
+  earlier session is irrelevant, every setup got 100%.
+  Synthetic and small; see
+  [Coding-agent outcomes](#coding-agent-outcomes).
+
+Methods, every table, the threshold trade-off and how to reproduce:
+this page.
+
+The comparison with other local memory servers is in [comparison.md](comparison.md).
 
 ## Terms
 
@@ -47,7 +100,7 @@ with identical results.
   of Australia?"). hippo should stay silent.
 - **Near miss**: a question on a stored topic whose answer is not stored ("who
   is Miso's vet?" when only Miso's breed is stored). hippo should stay silent;
-  about half the time it doesn't (see [Known limits](../README.md#known-limits)).
+  about half the time it doesn't (see [Known limits](limits.md)).
 - **Zero-overlap**: a question that shares no content words with its answer
   ("what car do I own?" against "User drives a Tesla Model 3").
 - **hit@3**: the answer is among the first 3 results.
@@ -1326,6 +1379,64 @@ through `claude -p` on our datasets (3.8 s at the median on the pilot, on a
 heavily loaded machine); most of it is the CLI starting. The CPU part reads
 60 candidates with the reranker instead of 20. One call per `recall`, none
 per hook unless `prompt` is on.
+
+### CPU mode against model mode
+
+hippo has two modes. **CPU mode** is the default and is everything above: no
+language model is called and nothing leaves your machine. **Model mode** is
+opt-in (`HIPPO_MODE=model`). The MCP `recall` tool then sends the question and
+its top 30 candidates to a model you choose, and returns the memories that
+model picks. It says `no memory` when the model picks none, or when the CPU
+threshold would and the model says its pick is not enough or only tailors a
+general question (a how-to picked for your style preferences, say):
+
+- `claude-cli`: your own Claude subscription through `claude -p` (Haiku by
+  default). Calls count against your plan.
+- `ollama`: a local model. Nothing leaves the machine, unless you pick one of
+  Ollama's cloud models or a remote `HIPPO_LLM_URL`.
+- `anthropic` or `openai-compatible`: an API key from an environment
+  variable.
+
+**We advise leaving it off for now.** CPU mode has improved since model mode was
+built, and has overtaken it. Of 360 answerable questions
+from a set we had developed on, with 1,000 unrelated memories in the store, model
+mode (Haiku) led to 73.9% right answers and CPU mode to 80.0%. It took 3.3 seconds a `recall` instead
+of 0.2. Its replies are shorter: 52 tokens instead of 277. A reworked version
+answered more questions right than CPU mode in a blind test, but also gave more
+wrong answers than we allow, so it is not in hippo
+([both results](../eval/model/README.md)).
+
+Earlier figures, from before those improvements: LongMemEval_S end-to-end QA (all
+500 questions, same reader and judge as above, Haiku on hippo's side):
+
+| `recall` | QA accuracy | memory tokens | preference | multi-session | knowledge-update | temporal |
+|---|---:|---:|---:|---:|---:|---:|
+| CPU, no `k` (0.8.0) | 67.0% | ~680 | 36.7% | 61.7% | 82.1% | 55.6% |
+| CPU, no `k` (0.9.0, fuller reply) | 83.2% | ~1,100 | 63.3% | 72.9% | 91.0% | 81.2% |
+| CPU, `k: 10` (0.8.0) | 84.4% | ~2,900 | 56.7% | 72.9% | 91.0% | 85.7% |
+| CPU, `k: 10` (0.9.0) | 86.6% | ~1,550 | 83.3% | 75.9% | 92.3% | 85.7% |
+| **model, no `k`** (measured on 0.8.0) | **87.8%** | **~450** | **70.0%** | **75.2%** | **97.4%** | **91.0%** |
+
+On our own datasets of that time, model `recall` delivered the answer for 96–100%
+of answerable questions (CPU: 70–95%) and was silent on more near misses and
+on at least as many off-topic questions (95 of 96, against 94). See
+[Model mode](#model-mode).
+
+For answers spread over several memories, `HIPPO_LLM_STAGES=deep` lets the
+model ask for more searches and pick again, at twice the calls and about
+9 s a recall instead of 4. On LoCoMo it put every piece of evidence in the
+reply for 63% of questions instead of 50%, and QA accuracy went from 63% to
+69% (220 questions, half of them multi-hop); on LongMemEval_S it changed
+nothing beyond noise. See [Deep recall](#deep-recall).
+
+The costs are real. With `claude-cli`, each `recall` takes about 4 seconds
+instead of tens of milliseconds, and the memory text (with secrets redacted)
+goes to the provider. The prompt hook stays on the CPU unless you opt in.
+Write-time consolidation (`hippo consolidate`, which turns long memories
+into keyed atomic facts) is available but off: on the pilot it added 1
+question with model recall. Any error, timeout or reached daily cap answers
+as CPU mode would. Settings, privacy and cost:
+[configuration.md](configuration.md#model-mode).
 
 ### Deep recall
 

@@ -1419,8 +1419,8 @@ a memory must never hold a credential, and a memory must never be able to
 steer the agent.
 
 **Provenance.** Each memory has a `source`: `agent` (the MCP `remember`
-tool), `capture` (picked out of a prompt by the hook), `cli`, `import` or
-`ui`. Databases from 0.4 and earlier get the column on first open, the way
+tool), `capture` (picked out of a prompt by the hook), `session` (read by a
+model with `hippo capture` on), `cli`, `import` or `ui`. Databases from 0.4 and earlier get the column on first open, the way
 `rev` was added; their rows have no source, and older versions of hippo keep
 working with the file. `hippo export` includes it; `hippo scan` shows it.
 
@@ -1679,6 +1679,37 @@ The [blind test](../eval/capture2/README.md) says how well this works and where 
 What each stage does to accuracy, latency and cost was measured before it
 shipped; see [benchmarks](benchmarks.md#model-mode) and
 [Tried, measured, not shipped](#tried-measured-not-shipped).
+
+#### What is sent, what it costs, what it got wrong
+
+Agents save what they think of saving. `hippo capture on` lets a model go through
+each Claude Code session afterwards and save the lasting facts itself: by default
+Haiku, through **your own Claude plan** (`claude -p`). It is **off** unless you turn
+it on.
+
+- **What is sent, and when.** When a session ends, before it is compacted, and
+  for a missed session when the next one starts: your messages and the
+  assistant's since the last time, the start (160 characters) of each command, file
+  path, web address or search it used, and up to 40 stored memories, your personal
+  ones too. Not file contents or command output, unless they are quoted in the talk. Secrets hippo recognises are masked first. It goes to Anthropic, or to the
+  provider you name.
+- **What it costs.** In our test one call and about 16,000 tokens a session ($0.006
+  at list price), more for long sessions. It counts against your plan's limits. hippo
+  stops when 80% of the five-hour or weekly limit is used, by whatever, and catches
+  up later. At most 200 calls a day.
+- **What you can do.** `hippo capture status` lists what each reading saved,
+  `hippo capture undo` takes the last one back, `hippo capture off` stops it.
+  Nothing said during `hippo pause` is sent.
+
+In a blind test on 30 written sessions, questions about them were answered right 87% of
+the time (126 of 145), 72% with an agent that saves by itself and 1% with
+the hooks alone. Its faults: 3.8% of its memories were wrong and 4.3% outdated,
+14% were needless or double, and one of 60 private, passing or retracted statements was kept. While capture
+is on, the agent is asked to look back only for what it met in files, logs and
+output, which capture is not sent. In a second blind test with ten small projects 81% of such
+facts were then stored, up from 46%, and about 5% of the memories were double
+([eval/light](../eval/light/BLIND.md)). The sessions were
+written by a model, not taken from real work ([eval/capture2](../eval/capture2/README.md)).
 
 ## Storage and scale
 

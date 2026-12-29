@@ -1,0 +1,88 @@
+# Known limits
+
+[Back to the README](../README.md)
+
+- **With hundreds of memories, rules you have not confirmed often never reach
+  the agent.** A session start has room for 8 to 12 lines. In our test with
+  about 300 memories and tasks chosen to tempt, a stored rule was broken in 27
+  of 36 sessions. Confirm your rules with `hippo rules` (then 4 of 72), or keep
+  them in `CLAUDE.md` or `AGENTS.md` (3 of 72). Either makes sessions cost more
+  ([eval/rules](../eval/rules/README.md)).
+- **English works best.** hippo's models are English. In Chinese, Japanese,
+  Korean, Russian, German, Spanish, Italian, Portuguese and French `recall`
+  finds more than before 0.18 in most of them, though less than in English
+  (Korean least), and about half of lasting statements are captured. The prompt
+  hook is quiet on most unrelated prompts in seven of them, but in German,
+  Spanish, Italian, Portuguese and French it also shows the right memory less
+  often than before. In Russian it still speaks on every prompt, in Japanese
+  hardly ever. Asking in one language about notes in another is still weak. Our
+  tests were written by a model; no native speaker checked them
+  ([eval/lang](../eval/lang/README.md)).
+- **Near misses still often get an answer.** "Who is Miso's vet?" gets `no
+  memory` when the vet was never stored: hippo checks that a question asking
+  for an attribute (a vet, a version, a hostname, a birthday, a font) gets a
+  memory that has it ([the attribute check](how-it-works.md#the-attribute-check)),
+  and not for something else: "who is the release owner for the search
+  service?" against the payments service's, "when is my mum's birthday?"
+  against the user's own ([the qualifier check](how-it-works.md#the-qualifier-check)).
+  That makes it silent on 51% of near misses on the held-out half of our
+  dataset (8% before the attribute check; 58% over all its questions), 54%
+  on a held-out developer set, and 13 of 21 on the half of a fresh set not
+  looked at while building the qualifier check (5 before). The rest are not
+  shaped like an attribute question ("how long are logs retained?", "has my
+  talk been accepted?"), name an attribute that isn't listed, or put the
+  qualifier where the rules don't look ("the p99 latency target" against
+  "p95 latency"); hippo stays silent on only 4 of LongMemEval's 30
+  abstention questions, which are mostly counts and durations over several
+  sessions. Catching these reliably needs reading comprehension a
+  22M-parameter classifier doesn't have.
+- **Questions that share no words with the answer are often missed.** "What car
+  do I own?" can find "User drives a Tesla Model 3", but under the default
+  threshold only 51% of such questions in our dataset get their answer in the
+  top 3 (77% with the threshold turned off; 43% on the half not looked at
+  while tuning), because they look like unrelated questions. Lower
+  `HIPPO_THRESHOLD` if recall matters more to you than silence. Memories
+  saved with [cues](how-it-works.md#cues), which agents are asked to
+  give, are found more often: on held-out questions that share no content
+  word with the answer, 65% instead of 45%. Memories hippo captures itself,
+  and those saved by earlier versions, have none.
+- **Category questions often miss.** A built-in glossary of about 3,300
+  developer tools lets "which package manager should I use?" find "User
+  prefers pnpm", but on a held-out set only 38% of such questions got their
+  answer (25% with 0.6's glossary, 11% without one).
+- **Automatic capture is deliberately narrow,** and automatic recall uses the
+  same threshold, so "how do we ship this?" against "we deploy to Fly.io"
+  usually gets nothing. The agent can still call `recall` itself.
+- **"Don't save this" does not always work.** If you tell the agent not to save
+  something, hippo may still keep what you said in the same message or
+  session. To be certain about what comes next, use
+  [`hippo pause`](agents.md#pausing), and `hippo resume` when you are done:
+  - **As a message** of its own, for that session. This works only in agents
+    that run hippo's hooks: Claude Code, Codex, Gemini CLI, Factory, Cline (not
+    on Windows), Cursor and Copilot CLI.
+  - **In a shell**, for the project, whatever the agent. VS Code, Zed and
+    Claude Desktop have no hooks: a message does nothing there, even if the
+    model answers "paused".
+
+  **`hippo doctor` says whether saving is paused.** What you said before stays:
+  look with `hippo list` (this project) and `hippo -n global list` (about you),
+  and delete with `hippo forget <id>`.
+- **Outdated memories are caught only through the code or the version they name.** A memory
+  that names a file, script, tool or identifier is marked when that changes
+  (100% precision, 78–94% recall on our [staleness benchmark](how-it-works.md#memories-that-name-code)).
+  A changed version was marked in 57% of cases on 20 public repositories.
+  About 95% of the warnings were right; the wrong ones name another file
+  ([measurements and limits](how-it-works.md#versions-that-change)).
+  "The API listens on port 8000" after the port moved is not marked. If your
+  agent moves it, hippo asks it to replace such notes: in a blind test 13 of 55
+  were still left outdated (47 before, [eval/line2](../eval/line2/README.md)). If a
+  person or a pull does, nothing notices. Not marked either are
+  memories saved by earlier versions or outside a git repository. Checking out a branch that
+  lacks a file can mark a memory saved on another branch.
+- **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
+  project with 100,000 memories and about 1 s with a million
+  ([measurements](how-it-works.md#large-stores)); past a few million it
+  would need an approximate nearest-neighbour index.
+
+What was tried and didn't work is listed in
+[docs/how-it-works.md](how-it-works.md#tried-measured-not-shipped).
