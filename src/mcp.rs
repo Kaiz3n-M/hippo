@@ -1552,8 +1552,43 @@ impl Hippo {
                 ));
             }
         };
-        // First what the team did since, as an undo goes by what the file says.
+        // First what the team did since, as an undo goes by what the file says. What that
+        // brings under the same key nobody here has read: a key is not to mean it unasked.
+        let scope = e.scope(&ns);
+        let same = match (a.id, &a.key) {
+            (Some(id), _) if e.within(&scope, id).map_err(err)? => {
+                e.stored(id).map_err(err)?.and_then(|m| m.key)
+            }
+            (Some(_), _) => None,
+            (None, k) => k.clone(),
+        };
+        let under = |e: &Engine| -> anyhow::Result<Vec<i64>> {
+            let q = "SELECT id FROM memories WHERE key = ?1 ORDER BY id";
+            let ids: Vec<i64> = (e.conn().prepare_cached(q)?)
+                .query_map([&same], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            ids.into_iter()
+                .filter_map(|id| e.within(&scope, id).map(|w| w.then_some(id)).transpose())
+                .collect()
+        };
+        let known = under(&e).map_err(err)?;
         self.team_sync(&mut e, &self.namespace);
+        let mut fresh: Vec<Memory> = Vec::new();
+        for id in under(&e).map_err(err)?.into_iter().filter(|id| !known.contains(id)) {
+            fresh.extend(e.stored(id).map_err(err)?);
+        }
+        let fresh = if fresh.is_empty() {
+            String::new()
+        } else {
+            format!("\nNew from the team's file under the same key:\n{}", crate::behind::lines(&fresh))
+        };
+        if a.id.is_none() && !fresh.is_empty() {
+            return ok(format!(
+                "Nothing is deleted yet: what this key names has just changed.{fresh}\n\
+                 Call forget with the id of the one that is to go, or again with the key for all of it. If the user \
+                 did not say which, ask."
+            ));
+        }
         // In the same words as `recall "#12"`, whatever is in other projects.
         if let Some(id) = a.id
             && !e.within(&e.scope(&ns), id).map_err(err)?
@@ -1591,12 +1626,12 @@ impl Hippo {
                 return ok(format!(
                     "Nothing is deleted yet: older notes stand behind it and would go with it for good:\n{}\n\
                      Call forget again with older: \"restore\" to delete only the newest, so that the one before holds \
-                     again, or with older: \"delete\" to delete them too. If the user did not say which, ask.",
+                     again, or with older: \"delete\" to delete them too. If the user did not say which, ask.{fresh}",
                     crate::behind::lines(&behind)
                 ));
             }
             (Some(id), _) => ok(if e.forget(id).map_err(err)? {
-                format!("forgot #{id}{}", left(&e))
+                format!("forgot #{id}{}{fresh}", left(&e))
             } else {
                 format!("no memory #{id}")
             }),
@@ -1619,7 +1654,7 @@ impl Hippo {
             return ok(match (back.gone, key) {
                 (0, Some(k)) => format!("no memory under {k}"),
                 (0, None) => format!("no memory #{}", named.first().unwrap_or(&0)),
-                (n, _) => format!("forgot {n}{left}. {}", back.said()),
+                (n, _) => format!("forgot {n}{left}. {}{fresh}", back.said()),
             });
         }
         reply
