@@ -126,12 +126,14 @@ impl Around {
     pub(super) fn of(transcript: &Path) -> Around {
         let mut a = Around::default();
         let Ok(f) = std::fs::File::open(transcript) else { return a };
+        let mut queued = crate::off_record::Queued::default();
         for raw in std::io::BufReader::new(f).split(b'\n').map_while(Result::ok) {
             let line = String::from_utf8_lossy(&raw);
             if !pause::heard(transcript, &line) {
                 continue;
             }
-            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+            let Ok(mut v) = serde_json::from_str::<Value>(&line) else { continue };
+            queued.take(&mut v);
             let content = &v["message"]["content"];
             for it in content.as_array().into_iter().flatten().filter(|i| i["type"] == "tool_result") {
                 match &it["content"] {

@@ -505,6 +505,7 @@ fn read(path: &Path) -> End {
     // Whether the latest message had a part marked private: then what was
     // answered to it is not quoted.
     let mut hushed = false;
+    let mut queued = off_record::Queued::default();
     for line in buf.split(|&b| b == b'\n').skip(usize::from(start > 0)) {
         // Cheap filters before parsing: most of a transcript is neither, and
         // the large lines, results of tools, say so near their start.
@@ -513,11 +514,12 @@ fn read(path: &Path) -> End {
         }
         let line = String::from_utf8_lossy(line);
         let user = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
-        let other = !user && !line.contains("\"type\":\"assistant\"");
+        let other = !user && !line.contains("\"type\":\"assistant\"") && !off_record::Queued::may_be(&line);
         if other && !off_record::marked(&line) || !crate::pause::heard(path, &line) {
             continue;
         }
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+        let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+        queued.take(&mut v);
         if v["isSidechain"] == true {
             continue;
         }

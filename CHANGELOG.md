@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- What you type while Claude Code works was seen by the prompt hook only. `hippo-mem sessions`,
+  `capture` (also when you take something back), playbooks and "let's carry on" now read it
+  like any other message. `<private>` parts, pauses and the never-save list hold for it.
+  The index of past sessions is built again once.
+
 ## 0.27.0
 
 If you use nothing new here and `capture` is off, your agent gets the same recall and hook

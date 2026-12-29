@@ -22,7 +22,7 @@ use std::time::Duration;
 const INDEX: &str = "sessions-index.db";
 const IGNORED: &str = "sessions-ignore.json";
 /// A new release reads everything again: what is masked may have changed.
-const VERSION: &str = concat!("2 ", env!("CARGO_PKG_VERSION"));
+const VERSION: &str = concat!("3 ", env!("CARGO_PKG_VERSION"));
 /// A longer line of a transcript is passed over (a pasted image, a dump).
 const MAX_LINE: u64 = 16 << 20;
 /// Characters kept of one exchange: the user's, the assistant's, the tools'.
@@ -396,13 +396,17 @@ fn read(index: &Connection, path: &Path, cwd: &str, sid: &str, deaf: &[(f64, f64
     // No further than it was long: it may grow while it is read.
     let mut r = BufReader::new(f.take((size - offset) as u64));
     let mut buf = Vec::new();
+    // Read on after such a message: it may come once more.
+    let mut queued = crate::model::capture::before(path, offset as u64).1;
     while let Some(taken) = line(&mut r, &mut buf)? {
         offset += taken as i64;
         let s = String::from_utf8_lossy(&buf);
-        if !s.contains("\"user\"") && !s.contains("\"assistant\"") && !off_record::marked(&s) {
+        let typed = off_record::Queued::may_be(&s);
+        if !s.contains("\"user\"") && !s.contains("\"assistant\"") && !typed && !off_record::marked(&s) {
             continue;
         }
-        let Ok(v) = serde_json::from_str::<Value>(&s) else { continue };
+        let Ok(mut v) = serde_json::from_str::<Value>(&s) else { continue };
+        queued.take(&mut v);
         if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
             continue;
         }

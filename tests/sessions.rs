@@ -105,6 +105,25 @@ fn output(cwd: &str, at: &str, text: &str) -> Value {
            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": text}]}})
 }
 
+/// A message typed while the assistant works, with the lines of the queue
+/// around it, as Claude Code writes them.
+fn typed_meanwhile(cwd: &str, at: &str, mode: &str, text: &str) -> [Value; 3] {
+    let q = |mut v: Value| {
+        let o = v.as_object_mut().unwrap();
+        o.extend([("cwd".to_string(), cwd.into()), ("timestamp".to_string(), at.into())]);
+        v
+    };
+    [
+        q(json!({"type": "queue-operation", "operation": "enqueue", "content": text})),
+        q(json!({"type": "attachment", "isSidechain": false, "attachment":
+            {"type": "queued_command", "prompt": text, "commandMode": mode},
+            "rendered": [{"type": "text", "text": format!("The user sent a message: {text}")}], "renderedRole": "system"})),
+        q(
+            json!({"type": "queue-operation", "operation": "remove", "content": text, "reason": "absorbed_mid_turn"}),
+        ),
+    ]
+}
+
 const T1: &str = "2026-12-01T10:00:00.000Z";
 const T2: &str = "2026-12-01T10:05:00.000Z";
 
@@ -299,6 +318,40 @@ fn a_private_part_in_a_queued_message_holds_back_the_reply() {
     assert_eq!(s.search("shop", "narwhal notes explain").len(), 1);
 }
 
+#[test]
+fn a_message_typed_while_the_agent_works_is_a_message_once() {
+    let s = Scratch::new("meanwhile");
+    let c = s.cwd("shop");
+    let key = format!("sk_live_{}", "51HxTESTxyzABCDEFGHIJKLMNOP");
+    let mut lines = vec![user(&c, T1, "Rename the kiosk price field"), said(&c, T1, "Starting.")];
+    let text = format!("The kiosk is Osei's, <private>zorblax</private> his key is {key}");
+    lines.extend(typed_meanwhile(&c, T2, "prompt", &text));
+    lines.push(said(&c, T2, "Since zorblax, noted."));
+    lines.push(user(&c, T2, "Go on"));
+    lines.extend(typed_meanwhile(&c, T2, "prompt", "The narwhal till is on port 7"));
+    lines.push(said(&c, T2, "I use port 7 for it."));
+    for mode in ["bash", "task-notification"] {
+        lines.extend(typed_meanwhile(&c, T2, mode, "the durian job is over"));
+    }
+    s.write("abcd-meanwhile", &lines);
+    let show = || s.out("shop", &["sessions", "show", "abcd"]);
+    let out = show();
+    assert!(out.contains("Osei's") && !out.contains("zorblax") && !out.contains("51Hx"), "{out}");
+    assert!(!out.contains("durian"), "{out}");
+    let at = |x: &str| out.find(x).unwrap_or_else(|| panic!("{x}: {out}"));
+    assert!(at("Go on") < at("narwhal till") && at("narwhal till") < at("I use port 7"), "{out}");
+    assert_eq!(out.matches("narwhal till").count(), 1, "{out}");
+    // Put back and sent as an ordinary one, after the index was read so far.
+    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "The narwhal till is on port 7")));
+    assert_eq!(show().matches("narwhal till").count(), 1);
+    // Said again later, it is a message of its own; read at once or in parts alike.
+    s.append("abcd-meanwhile", &format!("{}\n", user(&c, T2, "The narwhal till is on port 7")));
+    let out = show();
+    assert_eq!(out.matches("narwhal till").count(), 2);
+    s.out("shop", &["sessions", "forget"]);
+    assert_eq!(show(), out);
+}
+
 /// The same session under two of Claude Code's config folders.
 #[test]
 fn a_session_in_two_folders_is_listed_once() {
@@ -386,6 +439,9 @@ fn what_was_said_while_paused_is_never_read() {
             said(&c, &during, "About the durian.")
         ),
     );
+    for l in typed_meanwhile(&c, &during, "prompt", "The durian is ill.") {
+        s.append("eeee-pause", &format!("{l}\n"));
+    }
     assert!(s.search("shop", "durian").is_empty());
     std::thread::sleep(std::time::Duration::from_millis(1100));
     s.out("shop", &["resume"]);

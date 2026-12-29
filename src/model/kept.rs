@@ -54,13 +54,15 @@ impl Kept {
         let Ok(f) = std::fs::File::open(transcript) else { return Ok(Kept::default()) };
         let (mut asked, mut out): (HashMap<String, String>, Vec<(String, Now)>) = Default::default();
         let mut picked = Vec::new();
+        let mut queued = crate::off_record::Queued::default();
         for raw in std::io::BufReader::new(f).split(b'\n') {
             let raw = raw?;
             let line = String::from_utf8_lossy(&raw);
             if !pause::heard(transcript, &line) {
                 continue;
             }
-            let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+            let Ok(mut v) = serde_json::from_str::<Value>(&line) else { continue };
+            queued.take(&mut v);
             if ["isMeta", "isCompactSummary"].iter().any(|k| v[*k] == true) {
                 continue;
             }

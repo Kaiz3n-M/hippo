@@ -42,6 +42,24 @@ fn says(at: &str, text: &str) -> Value {
     json!({"type": "assistant", "timestamp": format!("{at}.000Z"), "message": {"content": [{"type": "text", "text": text}]}})
 }
 
+/// A message typed while the assistant works, with the lines of the queue
+/// around it, as Claude Code writes them.
+fn typed_meanwhile(at: &str, mode: &str, text: &str) -> [Value; 3] {
+    let q = |mut v: Value| {
+        v["timestamp"] = format!("{at}.000Z").into();
+        v
+    };
+    [
+        q(json!({"type": "queue-operation", "operation": "enqueue", "content": text})),
+        q(json!({"type": "attachment", "isSidechain": false, "attachment":
+            {"type": "queued_command", "prompt": text, "commandMode": mode},
+            "rendered": [{"type": "text", "text": format!("The user sent a message: {text}")}], "renderedRole": "system"})),
+        q(
+            json!({"type": "queue-operation", "operation": "remove", "content": text, "reason": "absorbed_mid_turn"}),
+        ),
+    ]
+}
+
 fn reads(file: &str, shows: &str) -> [Value; 2] {
     [
         json!({"type": "assistant", "timestamp": format!("{DAY}.000Z"), "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": file}}]}}),
@@ -247,6 +265,7 @@ fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
         ("Right, and look at the bounce format while you are there", at, source::CAPTURE, false),
         (back, at - 86_400, source::CAPTURE, false),
         (back, at, source::AGENT, false),
+        (back, at, source::CAPTURE, true),
     ]
     .into_iter()
     .enumerate()
@@ -257,7 +276,15 @@ fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
         let id = e.remember("shop", &auto[0].text, None, &["auto".into()], None).unwrap().id;
         e.set_created_at("shop", id, saved).unwrap();
         seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
-        h.add(&[user(DAY, said), says(DAY, "I will check the format."), user(later, next)]);
+        // The last time both are typed while the assistant works.
+        if i == 4 {
+            h.add(&[user(DAY, "Look at the bounces of the reminders"), says(DAY, "Looking.")]);
+            h.add(&typed_meanwhile(DAY, "prompt", said));
+            h.add(&[says(DAY, "I will check the format.")]);
+            h.add(&typed_meanwhile(later, "prompt", next));
+        } else {
+            h.add(&[user(DAY, said), says(DAY, "I will check the format."), user(later, next)]);
+        }
         let fake = Fake::new(move |p| {
             assert_eq!(p.contains("from=\"this session\""), gone, "{i}");
             Ok(json!({"facts": [], "drop": [id]}).to_string())
@@ -265,6 +292,36 @@ fn what_the_prompt_hook_saved_goes_when_the_user_takes_it_back() {
         assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().dropped, usize::from(gone), "{i}");
         assert_eq!(texts(&mut e, "shop").is_empty(), gone, "{i}");
     }
+}
+
+#[test]
+fn what_is_typed_while_the_assistant_works_is_sent_once_and_as_the_users() {
+    let h = Home::new("meanwhile");
+    h.add(&[user(DAY, "rename the price field of the kiosk"), says(DAY, "Starting.")]);
+    h.add(&typed_meanwhile(DAY, "prompt", "Osei owns the kiosk <private>zorblax</private>"));
+    h.add(&[says(DAY, "As zorblax said, Osei.")]);
+    h.add(&typed_meanwhile(DAY, "bash", "make lychee"));
+    h.add(&typed_meanwhile(DAY, "task-notification", "the durian job is over"));
+    h.add(&typed_meanwhile(DAY, "prompt", "<teammate-message teammate_id=\"a\">mango</teammate-message>"));
+    let to = std::fs::metadata(h.file()).unwrap().len();
+    h.add(&[user(DAY, "Osei owns the kiosk <private>zorblax</private>"), user(DAY, "and test it")]);
+    let said = |from| -> Vec<_> {
+        entries(Path::new(&h.file()), from)
+            .unwrap()
+            .0
+            .into_iter()
+            .map(|e| (e.who == Who::User, e.text))
+            .collect()
+    };
+    let own = |t: &str| (true, t.to_string());
+    let all = [
+        own("rename the price field of the kiosk"),
+        (false, "Starting.".to_string()),
+        own("Osei owns the kiosk"),
+        own("and test it"),
+    ];
+    assert_eq!(said(0), all);
+    assert_eq!(said(to), all[3..], "nor when it is read on from there");
 }
 
 #[test]

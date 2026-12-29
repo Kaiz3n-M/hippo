@@ -197,21 +197,26 @@ pub fn readable(path: &Path) -> bool {
 }
 
 /// Whether at byte `from` of a transcript the assistant is still answering what
-/// is not to be sent: the message may stand far before.
-fn hushed_at(path: &Path, from: u64) -> bool {
+/// is not to be sent: the message may stand far before. And what was typed
+/// while it worked and may come once more.
+pub fn before(path: &Path, from: u64) -> (bool, off_record::Queued) {
     use std::io::BufRead;
-    let Ok(f) = std::fs::File::open(path) else { return false };
-    let mut hushed = false;
+    let (mut hushed, mut queued) = (false, off_record::Queued::default());
+    let Ok(f) = std::fs::File::open(path) else { return (hushed, queued) };
+    // Whether there was such a message: else an ordinary one says nothing.
+    let mut any = false;
     for raw in std::io::BufReader::new(f.take(from)).split(b'\n').map_while(Result::ok) {
         let line = String::from_utf8_lossy(&raw);
         // Most of a transcript is the assistant's, and says nothing of this.
-        if (hushed || off_record::marked(&line) || line.contains("\"toolUseResult\""))
-            && let Ok(v) = serde_json::from_str::<Value>(&line)
+        any |= off_record::Queued::may_be(&line);
+        if (hushed || any || off_record::marked(&line) || line.contains("\"toolUseResult\""))
+            && let Ok(mut v) = serde_json::from_str::<Value>(&line)
         {
+            queued.take(&mut v);
             hushed = off_record::hushed(&v, hushed);
         }
     }
-    hushed
+    (hushed, queued)
 }
 
 /// The entries of a Claude Code transcript from byte `from` on, and where the
@@ -227,14 +232,15 @@ fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {
     let (mut out, mut at_byte) = (Vec::new(), from);
     // What the assistant makes of a part marked private is not sent, nor what
     // it makes of an answer in a question dialog that is not to be saved.
-    let mut hushed = hushed_at(path, from);
+    let (mut hushed, mut queued) = before(path, from);
     for raw in buf[..whole].split_inclusive(|&b| b == b'\n') {
         at_byte += raw.len() as u64;
         let line = String::from_utf8_lossy(raw);
         if !pause::heard(path, &line) {
             continue;
         }
-        let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(mut v) = serde_json::from_str::<Value>(&line) else { continue };
+        queued.take(&mut v);
         if ["isMeta", "isSidechain", "isCompactSummary"].iter().any(|k| v[*k] == true) {
             continue;
         }

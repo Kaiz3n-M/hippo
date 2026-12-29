@@ -561,16 +561,19 @@ pub fn read(path: &Path) -> Vec<Turn> {
     let (mut wrote, mut root): (Vec<String>, Option<String>) = (Vec::new(), None);
     // What ran in answer to a part marked private may repeat it.
     let mut hushed = false;
+    let mut queued = off_record::Queued::default();
     for line in text.lines().skip(usize::from(start > 0)) {
         // Cheap filters before parsing: most lines are neither.
         let call = line.contains("\"tool_use\"");
         let failed = line.contains("\"is_error\":true");
-        let typed = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
+        let typed = off_record::Queued::may_be(line)
+            || line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
         let marked = off_record::marked(line);
         if !call && !failed && !typed && !marked || !crate::pause::heard(path, line) {
             continue;
         }
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        let Ok(mut v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+        queued.take(&mut v);
         if v["isSidechain"] == true {
             continue;
         }
@@ -1090,7 +1093,7 @@ mod tests {
             json!({"type": "assistant", "message": {"content": [call]}})
         };
         let queued = json!({"type": "attachment", "attachment":
-            {"type": "queued_command", "prompt": "<private>for zorblax</private> tag it too"}});
+            {"type": "queued_command", "commandMode": "prompt", "prompt": "<private>for zorblax</private> tag it too"}});
         let lines = [
             user("bump it"),
             ran("relctl bump"),
@@ -1101,8 +1104,14 @@ mod tests {
         ];
         let f = std::env::temp_dir().join(format!("hippo-routine-{}.jsonl", std::process::id()));
         std::fs::write(&f, lines.map(|l| format!("{l}\n")).concat()).unwrap();
-        let all: Vec<String> = read(&f).into_iter().flat_map(|t| t.ran).map(|r| r.cmd).collect();
+        let turns = read(&f);
         std::fs::remove_file(&f).unwrap();
+        // What led to nothing is told with the turn before it.
+        assert_eq!(
+            turns.iter().map(|t| t.said.as_str()).collect::<Vec<_>>(),
+            ["bump it / tag it too", "now publish"]
+        );
+        let all: Vec<String> = turns.into_iter().flat_map(|t| t.ran).map(|r| r.cmd).collect();
         assert_eq!(all, ["relctl bump", "relctl publish"]);
     }
 
