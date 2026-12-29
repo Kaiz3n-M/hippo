@@ -10,6 +10,7 @@ use crate::{playbook, transfer};
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// How an export in Markdown begins.
@@ -235,28 +236,30 @@ fn is_export(s: &str) -> bool {
     s.trim_start_matches('\u{feff}').starts_with(HEAD)
 }
 
-/// The records of `path`, if it is a Markdown export or a folder of them only.
-pub fn read(path: &Path) -> Result<Option<String>> {
-    let files: Vec<PathBuf> = if path.is_dir() {
-        let mut v: Vec<PathBuf> = std::fs::read_dir(path)?
-            .filter_map(|e| Some(e.ok()?.path()))
-            .filter(|p| p.extension().is_some_and(|x| x == "md"))
-            .collect();
-        v.sort();
-        v
-    } else if path.extension().is_some_and(|x| x == "md" || x == "markdown") {
-        vec![path.to_path_buf()]
+/// Whether the file at `path` is one that `export --format markdown` wrote.
+pub fn is_export_file(path: &Path) -> bool {
+    let mut start = Vec::new();
+    let file = std::fs::File::open(path);
+    file.is_ok_and(|f| f.take(HEAD.len() as u64 + 3).read_to_end(&mut start).is_ok())
+        && is_export(&String::from_utf8_lossy(&start))
+}
+
+/// The records of the Markdown exports at `path`, a file or a folder; None
+/// where there is none. With whether a folder has other notes beside them.
+pub fn read(path: &Path) -> Result<Option<(String, bool)>> {
+    let (files, others) = if path.is_dir() {
+        crate::import::exports(path)?
+    } else if is_export_file(path) {
+        (vec![path.to_path_buf()], false)
     } else {
         return Ok(None);
     };
     let mut out = String::new();
     for f in &files {
-        match std::fs::read_to_string(f) {
-            Ok(s) if is_export(&s) => out.push_str(&lines(&s)?),
-            _ => return Ok(None),
-        }
+        let s = std::fs::read_to_string(f).with_context(|| format!("reading {}", f.display()))?;
+        out.push_str(&lines(&s).with_context(|| f.display().to_string())?);
     }
-    Ok((!files.is_empty()).then_some(out))
+    Ok((!files.is_empty()).then_some((out, others)))
 }
 
 #[cfg(test)]

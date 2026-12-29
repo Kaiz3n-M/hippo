@@ -2309,8 +2309,11 @@ async fn run() -> Result<()> {
                         all_of.read_to_string(&mut s)?;
                         rest.push(import::Source::Text(s));
                     }
-                } else if let Some(records) = markdown::read(p)? {
+                } else if let Some((records, others)) = markdown::read(p)? {
                     lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
+                    if others {
+                        rest.push(import::Source::Path(p.clone()));
+                    }
                 } else if import::first_line(p).is_some_and(|l| import::is_lines(&l)) {
                     let f = std::fs::File::open(p).with_context(|| format!("opening {}", p.display()))?;
                     lines(transfer::import(&mut engine, std::io::BufReader::new(f), into.as_deref())?);
@@ -2320,10 +2323,11 @@ async fn run() -> Result<()> {
             }
             if show {
                 for p in &paths {
-                    rest.push(match markdown::read(p)? {
-                        Some(records) => import::Source::Text(records),
-                        None => import::Source::Path(p.clone()),
-                    });
+                    let found = markdown::read(p)?;
+                    if found.as_ref().is_none_or(|(_, others)| *others) {
+                        rest.push(import::Source::Path(p.clone()));
+                    }
+                    rest.extend(found.map(|(records, _)| import::Source::Text(records)));
                 }
             } else if rest.is_empty() && !paths.is_empty() {
                 return Ok(());

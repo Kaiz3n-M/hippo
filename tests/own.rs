@@ -110,6 +110,29 @@ fn markdown_and_back() {
     assert!(ok && s.contains("imported 0 memories (2 already known"), "{s}");
 }
 
+/// Other notes in the folder of an export are notes; the export stays one.
+#[test]
+fn an_export_beside_other_notes_keeps_its_keys() {
+    let (a, b) = (Place::new("md-c"), Place::new("md-d"));
+    a.run(&["remember", "The shop deploys to Fly.io", "--key", "deploy.target"]);
+    a.run(&["remember", "User prefers pnpm over npm", "--global"]);
+    let out = a.0.join("out");
+    let dir = out.to_str().unwrap();
+    a.run(&["export", "--format", "markdown", "--to", dir]);
+    std::fs::write(out.join("README.md"), "# Notes\n\n- The kiosk printer needs driver 4\n").unwrap();
+    let said = b.run(&["import", dir, "--dry-run"]);
+    assert!(said.contains("would save 3"), "{said}");
+    let said = b.run(&["import", dir]);
+    assert!(said.contains("imported 2 memories") && said.contains("imported 1 memories"), "{said}");
+    let all = b.run(&["export"]);
+    assert!(
+        all.contains("deploy.target") && all.contains("driver 4") && !all.contains("hippo-mem export"),
+        "{all}"
+    );
+    assert_eq!(all.lines().filter(|l| l.starts_with('{')).count(), 3, "{all}");
+    assert!(all.lines().any(|l| l.contains("pnpm") && l.contains("\"global\"")), "{all}");
+}
+
 /// Every way of saving refuses what names a listed term, without saying it.
 #[test]
 fn never_holds_on_every_path() {

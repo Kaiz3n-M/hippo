@@ -665,28 +665,36 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
 /// any depth; elsewhere every Markdown file.
 fn folder(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
-    let in_repo = project::root_of(dir).is_some() && claude_project(&dir.join("x")).is_none();
-    let skip = |name: &str| {
-        matches!(
-            name,
-            "node_modules"
-                | "target"
-                | "vendor"
-                | "dist"
-                | "build"
-                | ".git"
-                | ".obsidian"
-                | ".trash"
-                | "worktrees"
-        )
-    };
+    let in_repo = in_repo(dir);
     let rules = RULES.iter().any(|r| dir.ends_with(r));
     let want = |f: &Path| if in_repo && !rules { is_instructions(f) } else { is_notes(f) };
-    walk(dir, &skip, &want, &mut out);
+    // Our own exports are read as records (`exports`), not as notes.
+    walk(dir, &skip, &|f| want(f) && !crate::markdown::is_export_file(f), &mut out);
     if out.len() > MAX_FILES {
         bail!("{} holds more than {MAX_FILES} notes: import its folders one by one", dir.display());
     }
     Ok(out)
+}
+
+fn in_repo(dir: &Path) -> bool {
+    project::root_of(dir).is_some() && claude_project(&dir.join("x")).is_none()
+}
+
+fn skip(name: &str) -> bool {
+    let no =
+        ["node_modules", "target", "vendor", "dist", "build", ".git", ".obsidian", ".trash", "worktrees"];
+    no.contains(&name)
+}
+
+/// The Markdown exports of ours in a folder (in a repository, of that folder
+/// itself only), and whether there are other notes beside them.
+pub fn exports(dir: &Path) -> Result<(Vec<PathBuf>, bool)> {
+    let mut out = Vec::new();
+    let md = |f: &Path| f.extension().is_some_and(|x| x == "md") && crate::markdown::is_export_file(f);
+    let shallow = in_repo(dir);
+    walk(dir, &|n| shallow || skip(n), &md, &mut out);
+    let others = !out.is_empty() && !folder(dir)?.is_empty();
+    Ok((out, others))
 }
 
 /// Files under `dir`, in order of name; links are not followed.
