@@ -1,6 +1,6 @@
 {
   "name": "hippo-mem",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "description": "Local long-term memory for AI agents over MCP. CPU only, no LLM calls. Runs the released hippo-mem binary.",
   "license": "MIT",
   "homepage": "https://github.com/Kaiz3n-M/hippo-mem#readme",
