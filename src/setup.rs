@@ -13,6 +13,9 @@ pub struct Options {
     pub dry_run: bool,
     pub no_hooks: bool,
     pub remove: bool,
+    /// One of several agents in one run: the caller has seen to the models
+    /// and closes with one ending for all.
+    pub many: bool,
 }
 
 #[cfg(test)]
@@ -608,7 +611,7 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
 }
 
 /// Whether Claude Code is used on this computer.
-fn claude_here() -> bool {
+pub fn claude_here() -> bool {
     claude_dir().exists()
         || env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json").exists()
         || run_claude(&["--version".into()]).is_ok()
@@ -670,11 +673,12 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         return Ok(());
     }
 
-    if !o.remove {
+    let models = !o.remove && !o.many;
+    if models {
         println!("1/3 models: checking (first run downloads ~190 MB)");
         download()?;
     }
-    let step = if o.remove { "1/2" } else { "2/3" };
+    let step = if models { "2/3" } else { "1/2" };
     let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb))) };
     // What is left for the user to run, when `claude` could not be.
     let mut left = None;
@@ -710,7 +714,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     // Read again: the download can take minutes, and Claude Code writes to
     // this file too (a permission granted meanwhile).
     let (before, after) = settings()?;
-    let step = if o.remove { "2/2" } else { "3/3" };
+    let step = if models { "3/3" } else { "2/2" };
     if after == before {
         println!("{step} hooks: {}", unchanged(&path));
     } else {
@@ -728,9 +732,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         );
     }
     if !o.remove {
-        println!(
-            "\nDone. Start a new Claude Code session; hippo now recalls on every prompt and keeps what you tell it."
-        );
+        let next =
+            "Start a new Claude Code session; hippo now recalls on every prompt and keeps what you tell it.";
+        if o.many { println!("    next: {next}") } else { println!("\nDone. {next}") }
     }
     Ok(())
 }
@@ -1383,9 +1387,10 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         }
         return Ok(());
     }
-    let total = plans.len() + usize::from(!o.remove);
+    let models = !o.remove && !o.many;
+    let total = plans.len() + usize::from(models);
     let mut step = 0;
-    if !o.remove {
+    if models {
         step += 1;
         println!("{step}/{total} models: checking (first run downloads ~190 MB)");
         download()?;
@@ -1406,9 +1411,97 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         println!("{step}/{total} {} {what}: {} {done}", agent.name(), path.display());
     }
     if !o.remove {
-        println!("\nDone. {}", agent.after_note());
+        let next = agent.after_note();
+        if o.many { println!("    next: {next}") } else { println!("\nDone. {next}") }
     }
     Ok(())
+}
+
+/// What `setup` (or, with `remove`, taking it out) would do to `agent`'s
+/// files, one line each; none when there is nothing to do.
+pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+    let parts = agent.parts(&this_exe()?);
+    let mut out = Vec::new();
+    for (path, ps) in by_file(&parts) {
+        let what: Vec<&str> = ps.iter().map(|p| p.label).filter(|l| !no_hooks || *l != "hooks").collect();
+        let what = if what == [EARLIER_HOOKS] {
+            "the hooks of an earlier version".to_string()
+        } else {
+            what.join(" and ")
+        };
+        let p = path.display();
+        out.push(match plan(path, &ps, !remove, !remove && !no_hooks) {
+            Ok(Plan::Unchanged) => continue,
+            Ok(Plan::Delete) => format!("delete {p} (nothing but hippo's {what} is in it)"),
+            Ok(Plan::Write(_)) if remove => format!("take hippo's {what} out of {p}"),
+            Ok(Plan::Write(_)) if ps[0].label == EARLIER_HOOKS => format!("take {what} out of {p}"),
+            Ok(Plan::Write(_)) if path.exists() => format!("add the {what} to {p}"),
+            Ok(Plan::Write(_)) => format!("create {p} with the {what}"),
+            // Nothing of ours can be in a file that never names us.
+            Err(_) if remove && !std::fs::read_to_string(path).unwrap_or_default().contains("hippo") => {
+                continue;
+            }
+            Err(e) => return Err(e),
+        });
+    }
+    Ok(out)
+}
+
+/// `preview` for Claude Code.
+pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+    let exe = this_exe()?;
+    let path = settings_path();
+    let theirs = claude_server("hippo", true) == Some(false);
+    let name = if theirs { server_name(|n| claude_server(n, true)) } else { "hippo".to_string() };
+    let add = !remove && !no_hooks;
+    let mut specs = claude_specs(&exe);
+    if add && mcp_hooks() {
+        specs.extend(look_specs(&name));
+    }
+    let before = parse_json(&path, read_text(&path)?.as_deref())?;
+    // As `claude_code` does: with `--no-hooks`, ours go.
+    let after = with_nested_hooks(before.clone(), &specs, add);
+    let mut out = Vec::new();
+    let p = path.display();
+    if remove {
+        if claude_server(&name, true) == Some(true) {
+            out.push(format!("remove the MCP server `{name}` (claude mcp remove)"));
+        }
+    } else if !claude_registered(&name, &exe) {
+        let absent = if run_claude(&["--version".into()]).is_err() {
+            "; `claude` is not on PATH, so you will be given the command to run"
+        } else {
+            ""
+        };
+        out.push(format!("register the MCP server `{name}` (claude mcp add{absent})"));
+    }
+    if after != before {
+        out.push(match (remove, path.exists()) {
+            (true, _) => format!("take hippo's hooks out of {p}"),
+            (false, true) => format!("add the hooks to {p}"),
+            (false, false) => format!("create {p} with the hooks"),
+        });
+    }
+    Ok(out)
+}
+
+/// Whether `agent` is used on this computer: it keeps a folder of settings.
+pub fn installed(agent: Agent) -> bool {
+    let home = user_home();
+    let dirs = match agent {
+        Agent::ClaudeDesktop => vec![app_config_dir().join("Claude")],
+        Agent::Cursor => vec![home.join(".cursor")],
+        Agent::Gemini => vec![home.join(".gemini")],
+        Agent::Codex => vec![env_dir("CODEX_HOME", || home.join(".codex"))],
+        Agent::VsCode => vec![app_config_dir().join("Code").join("User")],
+        Agent::Zed => vec![zed_dir()],
+        Agent::Copilot => vec![env_dir("COPILOT_HOME", || home.join(".copilot"))],
+        Agent::Factory => vec![home.join(".factory")],
+        Agent::Cline => {
+            vec![env_dir("CLINE_DIR", || home.join(".cline")), home.join("Documents").join("Cline")]
+        }
+    };
+    dirs.iter().any(|d| d.is_dir())
 }
 
 /// How one piece of an integration looks on disk.

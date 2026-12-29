@@ -33,6 +33,7 @@ mod model;
 mod namesake;
 mod newer;
 mod notes;
+mod onboard;
 mod owner;
 mod pairs;
 mod past;
@@ -464,9 +465,13 @@ enum Cmd {
     #[command(hide = true)]
     ScaleBench { queries: PathBuf },
     /// Connect hippo to an agent: register the MCP server, hooks and models.
+    /// Without an agent: find those on this computer and ask once.
     Setup {
         #[arg(value_enum)]
-        agent: Agent,
+        agent: Option<Agent>,
+        /// Without an agent: go ahead without asking.
+        #[arg(long)]
+        yes: bool,
         /// Show what would change without changing anything.
         #[arg(long)]
         dry_run: bool,
@@ -474,7 +479,7 @@ enum Cmd {
         #[arg(long)]
         no_hooks: bool,
         /// Undo a previous setup.
-        #[arg(long)]
+        #[arg(long, requires = "agent")]
         remove: bool,
     },
     /// Evaluate retrieval on a labelled dataset (see eval/).
@@ -602,6 +607,20 @@ enum Agent {
     Copilot,
     Factory,
     Cline,
+}
+
+/// How many memories `hippo import` would take from what agents keep here.
+/// None if that cannot be told: it is only said in passing.
+fn notes_to_import(cli: &Cli) -> Option<usize> {
+    let count = || -> Result<usize> {
+        let mut engine = Engine::open(&db_path(cli), None)?;
+        let project = find_project(engine.conn(), &cli.namespace, None);
+        engine.view = project::View::of(engine.conn(), &project)?;
+        let repo = project.place.as_ref().map(|p| p.root.clone());
+        let ask = import::Ask::new(project.ns, repo, None, false, false);
+        Ok(import::plan(&mut engine, &ask, Vec::new())?.new.len())
+    };
+    count().ok()
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1316,7 +1335,7 @@ async fn run() -> Result<()> {
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
     }
-    if let Cmd::Setup { agent, dry_run, no_hooks, remove } = cli.cmd {
+    if let Cmd::Setup { agent, yes, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
             if cli.no_model {
                 return Ok(());
@@ -1338,10 +1357,14 @@ async fn run() -> Result<()> {
             }
             Ok(())
         };
-        let o = setup::Options { dry_run, no_hooks, remove };
-        let other = |a| setup::agent(a, o, download);
+        let Some(agent) = agent else {
+            let all = onboard::SetupAll { yes, dry_run, no_hooks };
+            return onboard::setup_all(all, download, || notes_to_import(&cli));
+        };
+        let options = || setup::Options { dry_run, no_hooks, remove, many: false };
+        let other = |a| setup::agent(a, options(), download);
         let done = match agent {
-            Agent::ClaudeCode => setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download),
+            Agent::ClaudeCode => setup::claude_code(options(), download),
             Agent::ClaudeDesktop => other(setup::Agent::ClaudeDesktop),
             Agent::Cursor => other(setup::Agent::Cursor),
             Agent::Gemini => other(setup::Agent::Gemini),
@@ -1358,9 +1381,7 @@ async fn run() -> Result<()> {
             }
         }
         if done.is_ok() && !dry_run && !remove {
-            println!(
-                "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo import` shows what it would keep of them."
-            );
+            onboard::ending(notes_to_import(&cli));
         }
         return done;
     }

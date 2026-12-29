@@ -157,3 +157,68 @@ fn a_dry_run_does_not_speak_of_files_that_are_not_there() {
         }
     }
 }
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap_or_default()
+}
+
+/// Codex and Cursor are here, with settings of the user's own.
+fn two_agents(h: &Home) -> (PathBuf, PathBuf) {
+    let (codex, cursor) = (h.at(".codex/config.toml"), h.at(".cursor/mcp.json"));
+    for p in [&codex, &cursor] {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&codex, "# mine\nmodel = \"x\" # pinned\n\n[mcp_servers.other]\ncommand = \"other\"\n")
+        .unwrap();
+    std::fs::write(
+        &cursor,
+        "{\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"o\"\n    }\n  }\n}\n",
+    )
+    .unwrap();
+    (codex, cursor)
+}
+
+#[test]
+fn setup_without_an_agent_asks_first() {
+    let h = Home::new("ask");
+    let (codex, cursor) = two_agents(&h);
+    let before = (read(&codex), read(&cursor));
+    let out = h.run(&["setup"]);
+    let said = both(&out);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("Codex") && said.contains("Cursor") && !said.contains("Zed"), "{said}");
+    assert!(said.contains("nothing was changed") && said.contains("hippo setup --yes"), "{said}");
+    assert_eq!((read(&codex), read(&cursor)), before);
+    let dry = h.ok(&["setup", "--dry-run"]);
+    assert!(dry.contains("Nothing was changed"), "{dry}");
+    assert_eq!((read(&codex), read(&cursor)), before);
+}
+
+#[test]
+fn setup_yes_sets_up_every_agent_found() {
+    let h = Home::new("all");
+    let (codex, cursor) = two_agents(&h);
+    let before = (read(&codex), read(&cursor));
+    std::fs::create_dir_all(h.root.join("work/.git")).unwrap();
+    std::fs::write(h.root.join("work/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(h.root.join("work/CLAUDE.md"), "- We deploy on Fridays\n- Use pnpm, not npm\n").unwrap();
+    let out = h.ok(&["setup", "--yes"]);
+    assert!(read(&codex).contains("serve") && read(&cursor).contains("serve"), "{out}");
+    assert!(read(&codex).starts_with("# mine\nmodel = \"x\" # pinned\n"));
+    assert!(out.contains("trust hippo's hooks"), "what only Codex needs: {out}");
+    assert!(out.contains("In a new session, say:") && out.contains("doctor"), "{out}");
+    assert!(out.contains("2 memories") && out.contains("import --yes"), "{out}");
+    let again = h.ok(&["setup", "--yes"]);
+    assert!(again.contains("Codex: already set up") && again.contains("Cursor: already set up"), "{again}");
+    let _ = before;
+}
+
+#[cfg(unix)]
+#[test]
+fn setup_finds_claude_code() {
+    let h = Home::new("claude");
+    let log = h.fake_claude();
+    let out = h.ok(&["setup", "--yes"]);
+    assert!(out.contains("Claude Code") && read(&log).contains("mcp add"), "{out}");
+    assert!(read(&h.at(".claude/settings.json")).contains("hook prompt"));
+}
