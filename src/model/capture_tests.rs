@@ -1106,23 +1106,23 @@ fn with_review_on_what_it_reads_waits_and_is_taken_back_too() {
 }
 
 /// Numbers that look random and are the same every time.
-struct Dice(u64);
+pub(super) struct Dice(pub u64);
 
 impl Dice {
-    fn below(&mut self, n: usize) -> usize {
+    pub fn below(&mut self, n: usize) -> usize {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 % n as u64) as usize
     }
 
-    fn of(&mut self, v: &[i64]) -> Option<i64> {
+    pub fn of(&mut self, v: &[i64]) -> Option<i64> {
         (!v.is_empty()).then(|| v[self.below(v.len())])
     }
 }
 
 /// What a session gave: a fact, or one of its own that the user wants gone.
-fn gave(e: &mut Engine, run: i64, text: String, replaces: Option<i64>, drop: &[i64]) {
+pub(super) fn gave(e: &mut Engine, run: i64, text: String, replaces: Option<i64>, drop: &[i64]) {
     gave_at(e, run, text, (replaces, None), NOW + run, drop);
 }
 
@@ -1298,7 +1298,47 @@ fn a_note_that_tidy_put_behind_a_captured_one_outlives_it() {
             (1, mine, Some("till.port"), &["ops".to_string()][..])
         );
         // What capture did not save it does not take back.
-        assert!(take_back(&mut e, mine).unwrap_err().to_string().contains("was not saved by capture"));
+        // The rest of the reading goes.
+        gave(&mut e, 2, "The lamp is green".into(), None, &[]);
+        e.conn().execute("INSERT INTO capture_saved VALUES (2, ?1, NULL, 'x')", [mine]).unwrap();
+        assert_eq!(undo(&mut e, Some(2), NOW).unwrap(), Some((2, 1)));
+        assert_eq!(not_its_own(e.conn(), 2).unwrap(), [mine]);
         assert_eq!(e.list("shop", 9, None).unwrap().len(), 1);
     }
+}
+
+#[test]
+fn a_lasting_note_does_not_go_with_one_that_ends() {
+    let mut e = Engine::in_memory(None).unwrap();
+    e.source = source::CLI;
+    seen(e.conn(), "s", "/none", "shop", NOW).unwrap();
+    let mine = e.remember("shop", "The till listens on port 7000", Some("till.port"), &[], None).unwrap().id;
+    gave(&mut e, 1, "The till listens on port 8003.".into(), Some(mine), &[]);
+    let week = Expiry { at: Some(e.clock() + 9), session: None };
+    let o = e.remember_until(
+        "shop",
+        "The till listens on port 7555 this week",
+        Some("till.port"),
+        &[],
+        None,
+        &week,
+    );
+    let short = o.unwrap().id;
+    undo(&mut e, None, NOW).unwrap();
+    assert_eq!(e.list("shop", 9, None).unwrap().len(), 2, "both hold");
+    assert!(e.merge(short, &[mine]).is_err() && !e.supersede("shop", mine, short).unwrap());
+    e.forget(short).unwrap();
+    assert_eq!(texts(&mut e, "shop"), ["The till listens on port 7000"]);
+}
+
+#[test]
+fn what_an_ended_memory_had_replaced_is_named() {
+    let mut e = Engine::in_memory(None).unwrap();
+    let old = e.remember("shop", "The till listens on port 7000", Some("till.port"), &[], None).unwrap().id;
+    e.set_created_at("shop", old, 1_000).unwrap();
+    let new = e.remember("shop", "The till listens on port 7001", None, &[], Some(old)).unwrap().id;
+    e.conn().execute("UPDATE memories SET expires_at = 5 WHERE id = ?1", [new]).unwrap();
+    let (n, back) = e.purge_expired(None).unwrap();
+    let back: Vec<_> = back.iter().map(|(ns, m)| (&ns[..], m.id, &m.text[..], m.created_at)).collect();
+    assert_eq!((n, back), (1, vec![("shop", old, "The till listens on port 7000", 1_000)]));
 }

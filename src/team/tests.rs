@@ -82,6 +82,131 @@ fn a_line_deleted_by_the_team_leaves_your_own_note() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Two stores and one file, which each reads as the other wrote it.
+struct Two {
+    dir: PathBuf,
+    ann: Engine,
+    bob: Engine,
+}
+
+impl Two {
+    fn new(name: &str) -> Two {
+        let dir = scratch(name);
+        let open = |who: &str| {
+            let root = dir.join(who);
+            std::fs::create_dir_all(root.join(".git")).unwrap();
+            let mut e = Engine::open(&root.join("db"), None).unwrap();
+            init(&mut e, NS, &root, false).unwrap();
+            e
+        };
+        let (ann, bob) = (open("ann"), open("bob"));
+        Two { dir, ann, bob }
+    }
+
+    /// One writes, the other reads.
+    fn sync(&mut self, from_ann: bool) -> Report {
+        let (a, b) = (self.dir.join("ann"), self.dir.join("bob"));
+        let (from, to, e, f) = if from_ann {
+            (a, b, &mut self.ann, &mut self.bob)
+        } else {
+            (b, a, &mut self.bob, &mut self.ann)
+        };
+        sync(e, NS, &from).unwrap();
+        std::fs::copy(file_in(&from), file_in(&to)).unwrap();
+        sync(f, NS, &to).unwrap()
+    }
+}
+
+impl Drop for Two {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn texts(e: &mut Engine) -> Vec<String> {
+    e.list(NS, 9, None).unwrap().into_iter().map(|m| m.text).collect()
+}
+
+#[test]
+fn a_value_the_team_replaced_does_not_come_back_when_the_new_one_goes() {
+    for unshared in [false, true] {
+        let mut t = Two::new(&format!("back{unshared}"));
+        let key = Some("till.port");
+        let old = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+        share(&mut t.ann, NS, &[old]).unwrap();
+        t.sync(true);
+        let new = t.ann.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+        t.ann.set_created_at(NS, new, now() + 5).unwrap();
+        t.sync(true);
+        assert_eq!(texts(&mut t.bob), ["The till listens on port 8003"]);
+        if unshared {
+            unshare(&mut t.ann, NS, &[new]).unwrap();
+        } else {
+            t.ann.forget(new).unwrap();
+        }
+        assert_eq!(t.sync(true).kept, [0; 0]);
+        assert!(texts(&mut t.bob).is_empty(), "{unshared}: {:?}", texts(&mut t.bob));
+        assert_eq!(texts(&mut t.ann).len(), usize::from(unshared));
+    }
+}
+
+#[test]
+fn a_teammate_never_deletes_what_you_wrote() {
+    let mut t = Two::new("yours");
+    let key = Some("till.port");
+    let mine = t.ann.remember(NS, "The till listens on port 7000", key, &[], None).unwrap().id;
+    let lamp = t.ann.remember(NS, "The lamp is green", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[mine, lamp]).unwrap();
+    t.sync(true);
+    // Bob replaces one and forgets that again, and forgets the other.
+    let new = t.bob.remember(NS, "The till listens on port 8003", key, &[], None).unwrap().id;
+    t.bob.set_created_at(NS, new, now() + 5).unwrap();
+    assert_eq!(t.sync(false).imported, 1);
+    t.bob.forget(new).unwrap();
+    let theirs = t.bob.list(NS, 9, None).unwrap()[0].id;
+    t.bob.forget(theirs).unwrap();
+    let file = std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap();
+    let r = t.sync(false);
+    assert!(file.contains("7000"), "{file}");
+    let mut kept = r.kept.clone();
+    kept.sort_unstable();
+    assert_eq!(kept, [mine, lamp]);
+    assert!(r.summary().contains("no longer shared"), "{}", r.summary());
+    let mut left = texts(&mut t.ann);
+    left.sort();
+    assert_eq!(left, ["The lamp is green", "The till listens on port 7000"]);
+    // It is said once, and nobody gets them again.
+    assert!(t.sync(true).written.is_empty() && texts(&mut t.bob).is_empty());
+    assert!(t.sync(false).kept.is_empty());
+}
+
+/// Written by an older hippo, a store does not say who wrote a line.
+#[test]
+fn what_nobody_knows_the_writer_of_is_kept() {
+    let mut t = Two::new("unknown");
+    let id = t.ann.remember(NS, "The lamp is green", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[id]).unwrap();
+    t.sync(true);
+    t.bob.conn().execute("DROP TABLE team_wrote", []).unwrap();
+    t.ann.forget(id).unwrap();
+    assert_eq!(t.sync(true).kept.len(), 1);
+    assert_eq!(texts(&mut t.bob), ["The lamp is green"]);
+}
+
+#[test]
+fn what_was_unshared_is_not_shared_again_as_the_new_value_of_another() {
+    let mut t = Two::new("again");
+    let old = t.ann.remember(NS, "The till listens on port 7000", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[old]).unwrap();
+    t.sync(true);
+    let new = t.ann.remember(NS, "The till listens on port 8003", None, &[], Some(old)).unwrap().id;
+    share(&mut t.ann, NS, &[new]).unwrap();
+    unshare(&mut t.ann, NS, &[new]).unwrap();
+    t.sync(true);
+    assert!(texts(&mut t.bob).is_empty());
+    assert!(!std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap().contains("port"));
+}
+
 /// What hippo 0.11 does to the file on a sync: every text on one line, fields
 /// it does not know kept.
 fn by_an_older_hippo(file: &str) -> String {

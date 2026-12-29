@@ -426,8 +426,7 @@ Share button in `hippo-mem ui`, or `remember(…, shared: true)` from an agent. 
 It holds for the repository you run it in, its worktrees, and its folder after
 a move, not for another repository of the same name.
 Replacing a shared memory (a new value under its key, `replaces`, an edit in
-`hippo-mem ui`) shares the new version, and forgetting one removes it for
-everyone. Never written: personal (`global`) memories, memories of other
+`hippo-mem ui`) shares the new version, and forgetting one takes it out of the file. Never written: personal (`global`) memories, memories of other
 projects, and text that looks like a credential (cloud and API keys, tokens,
 private keys, `password=…`, URLs with a password, long random strings). These
 are refused even when asked for.
@@ -438,6 +437,14 @@ last looked (a hash of a small file) and if so reads it into the project's
 namespace. Nobody needs to run anything after `git pull`. Each memory keeps
 its original date. A teammate's memory under a key you also have replaces
 yours, unless yours is newer.
+
+**When a teammate takes one back** (`forget` or `team unshare`), it goes for everybody who has it
+from the file, and what the file had as its older values does not come back. But nobody else can delete a
+memory that you wrote: yours stays, is no longer shared, and the sync names it with its number. `forget` in
+your store takes only the memory you forget, and older values of your own, out of the file, not the line of a
+teammate that yours had replaced. For **one person with two machines** this means: what you wrote on the laptop and forget on the desktop
+stays on the laptop, no longer shared, until you forget it there too (`hippo-mem forget <id>`).
+What a hippo-mem before 0.28.1 read from the file counts as yours, as it did not note who wrote it.
 
 **The file.** One memory per line, sorted by an id that starts with the
 memory's time, so new memories are added at the end:

@@ -1,6 +1,9 @@
 use super::super::super::tests::Fake;
+use super::super::tests::Dice;
 use super::super::{date, run as run_hooks, runs, seen, undo as undo_one, waiting};
 use super::*;
+use crate::engine::source;
+use crate::waiting as waiting_saves;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -571,4 +574,132 @@ fn pairs_as_the_rules_see_them() {
             "rule": overtaken(&e, &scope, &f, &m, Some(close)), "rule_words": overtaken(&e, &scope, &f, &m, None)});
         println!("{row}");
     }
+}
+
+/// The user's own memories, as they are.
+fn own(e: &Engine) -> Vec<String> {
+    let q = "SELECT id, text, key, superseded_by, created_at, tags FROM memories WHERE source = 'cli' ORDER BY id";
+    let mut q = e.conn().prepare(q).unwrap();
+    let row = |r: &rusqlite::Row| {
+        let (id, text, key): (i64, String, Option<String>) = (r.get(0)?, r.get(1)?, r.get(2)?);
+        let (by, at, tags): (Option<i64>, i64, String) = (r.get(3)?, r.get(4)?, r.get(5)?);
+        Ok(format!("{id} {text} {key:?} {by:?} {at} {tags}"))
+    };
+    q.query_map([], row).unwrap().map(Result::unwrap).collect()
+}
+
+/// Sessions read as they end and by `capture past`, with limits, failed calls,
+/// `review` on and off and notes saved in between; then all of it undone, in
+/// any order.
+#[test]
+fn whatever_was_read_and_undone_the_users_notes_are_as_before() {
+    let mut kinds = [0; 4];
+    for seed in 1..=120_u64 {
+        let mut d = Dice(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(seed));
+        let h = Home::new(&format!("any{seed}"));
+        let mut e = engine();
+        e.source = source::CLI;
+        let day = |d: &mut Dice| format!("2026-01-{:02}", 1 + d.below(28));
+        let mut port = 8000;
+        // Each as it was when the user saved it.
+        let mut before: Vec<String> = Vec::new();
+        let mut note = |e: &mut Engine, d: &mut Dice| {
+            port += 1;
+            let text = [format!("The till listens on port {port}."), format!("Lamp {port} is green.")]
+                [d.below(2)]
+            .clone();
+            let key = (d.below(3) == 0).then(|| format!("k{port}"));
+            let o = e.remember("shop", &text, key.as_deref(), &[], None).unwrap();
+            e.set_created_at("shop", o.id, when(&day(d)).unwrap()).unwrap();
+            before.extend(own(e).pop());
+        };
+        for _ in 0..1 + d.below(3) {
+            note(&mut e, &mut d);
+        }
+        let dice = std::sync::Mutex::new(Dice(d.0));
+        let fake = Fake::new(move |p| {
+            let mut d = dice.lock().unwrap();
+            match d.below(12) {
+                0 => return Err(Limited(Some(NOW + 600)).into()),
+                1 => return Err(anyhow::anyhow!("gone")),
+                _ => {}
+            }
+            if !p.contains("<session") {
+                let n = p.matches("<earlier").count();
+                let say = |n| json!({"n": n, "overtaken": (["yes", "no", "unclear"][d.below(3)])});
+                return Ok(json!({"pairs": (1..=n).map(say).collect::<Vec<_>>()}).to_string());
+            }
+            let said = p.split("<session").nth(1).unwrap().split("</session>").next().unwrap();
+            let there: Vec<i64> = p
+                .lines()
+                .filter(|l| l.starts_with("<memory"))
+                .filter_map(|l| l.split('"').nth(1)?.parse().ok())
+                .collect();
+            let mut facts = Vec::new();
+            for l in said.lines().filter(|l| l.contains("till listens on ")) {
+                let port: String =
+                    l.split("listens on ").nth(1).unwrap().chars().take_while(char::is_ascii_digit).collect();
+                let n: i64 = l.split('"').nth(1).unwrap().parse().unwrap();
+                let old = if d.below(3) > 0 { d.of(&there) } else { None };
+                facts.push(json!({"n": n, "quote": format!("till listens on {port}"), "replaces": old,
+                                  "text": format!("The till listens on port {port}."), "about": "project", "kind": "fact"}));
+            }
+            Ok(json!({"facts": facts}).to_string())
+        });
+        let mut said = 0;
+        for step in 0..3 + d.below(6) {
+            match d.below(8) {
+                0 => waiting_saves::turn(e.conn(), !waiting_saves::on(e.conn())).unwrap(),
+                1 => note(&mut e, &mut d),
+                2 | 3 => {
+                    for w in waiting_saves::all(e.conn()).unwrap() {
+                        if d.below(2) == 0 {
+                            waiting_saves::accept(&mut e, w.id).unwrap();
+                        }
+                    }
+                }
+                k => {
+                    for i in 0..1 + d.below(3) {
+                        said += 1;
+                        let (id, at) = (format!("s{step}x{i}"), day(&mut d));
+                        let text = format!(
+                            "fix the export, the till listens on {} as you know",
+                            7000 + d.below(6) * 100 + said
+                        );
+                        if k > 5 {
+                            seen(e.conn(), &id, &h.path(&id).to_string_lossy(), "shop", NOW - 9000).unwrap();
+                        }
+                        h.says(&id, &[(&at, &text)]);
+                    }
+                    e.source = source::SESSION;
+                    if k > 5 {
+                        run_hooks(&mut e, &cfg(&fake), None, NOW).unwrap();
+                    } else {
+                        let ask = Ask { limit: (d.below(2) == 0).then(|| 1 + d.below(3)), ..h.ask() };
+                        let p = plan(&e, ask, NOW).unwrap();
+                        let r = run(&mut e, &cfg(&fake), "shop", &p, |_, _, _, _, _| {}).unwrap().report;
+                        kinds[0] += r.former;
+                        kinds[1] += r.replaced;
+                        kinds[2] += usize::from(r.failed > 0);
+                    }
+                    e.source = source::CLI;
+                }
+            }
+        }
+        loop {
+            let there: Vec<i64> = runs(&e, 99).unwrap().iter().filter(|r| !r.undone).map(|r| r.id).collect();
+            let Some(id) = d.of(&there) else { break };
+            kinds[3] += 1;
+            let done = if d.below(4) == 0 { undo(&mut e, NOW).unwrap().is_some() } else { false };
+            if !done && undo_one(&mut e, Some(id), NOW).unwrap().is_none() {
+                e.conn().execute("UPDATE capture_runs SET undone = 1 WHERE id = ?1", [id]).unwrap();
+            }
+            assert_eq!(own(&e).len(), before.len(), "seed {seed}");
+        }
+        assert_eq!(own(&e), before, "seed {seed}");
+        let q = "SELECT (SELECT count(*) FROM memories WHERE source != 'cli') + (SELECT count(*) FROM waiting_saves)";
+        waiting_saves::turn(e.conn(), true).unwrap();
+        assert_eq!(e.conn().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap(), 0, "seed {seed}");
+    }
+    assert!(kinds.iter().all(|k| *k > 20), "{kinds:?}");
 }

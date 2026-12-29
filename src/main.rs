@@ -2698,8 +2698,15 @@ async fn run() -> Result<()> {
                     println!("  expired     [{ns}] {}", mcp::line_only(m, &only));
                 }
                 if apply {
-                    let n = engine.purge_expired((!all).then_some(&nss[..]))?;
+                    let (n, back) = engine.purge_expired((!all).then_some(&nss[..]))?;
                     println!("deleted {n} expired (tidy --undo does not bring these back)");
+                    if !back.is_empty() {
+                        println!("What they had replaced holds again:");
+                        let only = paths::of_all(engine.conn(), back.iter().map(|x| &x.1));
+                        for (ns, m) in &back {
+                            println!("  [{ns}] {}", mcp::line_only(m, &only));
+                        }
+                    }
                     if let Some(left) = engine.left() {
                         println!("But {left}.");
                     }
@@ -2953,6 +2960,9 @@ fn run_capture(engine: &mut Engine, llm: &model::Args, cmd: CaptureCmd) -> Resul
                 println!(
                     "Took back reading {id}: {n} memories are gone, and what they had replaced is there again."
                 );
+                for m in capture::not_its_own(engine.conn(), id)? {
+                    println!("#{m} stays: capture did not save it (to delete it: hippo-mem forget {m})");
+                }
                 if let Some(l) = engine.left() {
                     println!("({l})");
                 }

@@ -459,6 +459,14 @@ fn stored(engine: &Engine, ns: &str) -> Result<Vec<(Fact, Option<i64>)>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// A fact that hippo made, here or in the store it was imported from. What the
+/// user saved under such a key is theirs.
+const MADE: &str = "(source = 'manifest' OR source = 'import' AND substr(key, 1, 9) = 'manifest.')";
+
+fn made(key: Option<&str>, from: Option<&str>) -> bool {
+    from == Some(SOURCE) || from == Some(crate::engine::source::IMPORT) && is_fact(key)
+}
+
 fn live_text(engine: &Engine, ns: &str, key: &str) -> Result<Option<String>> {
     Ok(engine
         .conn()
@@ -473,28 +481,30 @@ fn live_text(engine: &Engine, ns: &str, key: &str) -> Result<Option<String>> {
 /// A live memory, not from a manifest, that replaced the fact under `key`
 /// (an agent's `remember(..., replaces: id)`).
 fn replaced_by(engine: &Engine, ns: &str, key: &str) -> Result<Option<i64>> {
-    Ok(engine
-        .conn()
-        .query_row(
-            "SELECT n.id FROM memories o JOIN memories n ON n.id = o.superseded_by
-             WHERE o.namespace = ?1 AND o.key = ?2 AND n.superseded_by IS NULL
-               AND (n.source IS NULL OR n.source != ?3) AND (n.key IS NULL OR n.key != ?2)
-             ORDER BY n.id DESC LIMIT 1",
-            params![ns, key, SOURCE],
-            |r| r.get(0),
-        )
-        .optional()?)
+    let mut q = engine.conn().prepare_cached(
+        "SELECT n.id, n.key, n.source FROM memories o JOIN memories n ON n.id = o.superseded_by
+         WHERE o.namespace = ?1 AND o.key = ?2 AND n.superseded_by IS NULL AND (n.key IS NULL OR n.key != ?2)
+         ORDER BY n.id DESC",
+    )?;
+    let mut rows = q.query(params![ns, key])?;
+    while let Some(r) = rows.next()? {
+        let (k, from): (Option<String>, Option<String>) = (r.get(1)?, r.get(2)?);
+        if !made(k.as_deref(), from.as_deref()) {
+            return Ok(Some(r.get(0)?));
+        }
+    }
+    Ok(None)
 }
 
 /// Live, lasting memories of `ns` not from a manifest, newer than `after`.
 fn user_memories(engine: &Engine, ns: &str, after: i64) -> Result<Vec<(i64, String)>> {
     let mut s = engine.conn().prepare(&format!(
         "SELECT id, text FROM memories WHERE id > ?1 AND namespace = ?2 AND superseded_by IS NULL
-           AND (source IS NULL OR source != ?3) AND expires_at IS NULL AND NOT {} ORDER BY id",
+           AND NOT coalesce({MADE}, 0) AND expires_at IS NULL AND NOT {} ORDER BY id",
         // `pnpm publish` in a release's steps says nothing about the choice of tool.
         crate::playbook::SQL
     ))?;
-    let rows = s.query_map(params![after, ns, SOURCE], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let rows = s.query_map(params![after, ns], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -531,14 +541,15 @@ fn save_fact(engine: &Engine, ns: &str, f: &Fact, kept_out: Option<i64>) -> Resu
 /// merged into it is no fact of the manifests, and is there again.
 fn drop_fact(engine: &mut Engine, ns: &str, key: &str) -> Result<usize> {
     let ids: Vec<i64> = {
-        let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND source = ?3 ORDER BY id DESC";
-        let mut q = engine.conn().prepare_cached(q)?;
-        q.query_map(params![ns, key, SOURCE], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
+        let q =
+            format!("SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND {MADE} ORDER BY id DESC");
+        let mut q = engine.conn().prepare_cached(&q)?;
+        q.query_map(params![ns, key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
     };
     if ids.is_empty() {
         return Ok(0);
     }
-    engine.forget_alone(&ids, |b| b.key.as_deref() == Some(key) && b.source.as_deref() == Some(SOURCE))
+    engine.forget_alone(&ids, |b| b.key.as_deref() == Some(key) && made(Some(key), b.source.as_deref()))
 }
 
 /// Bring the facts of `ns` in line with the manifests of the repository at
@@ -559,8 +570,16 @@ pub fn refresh(engine: &mut Engine, ns: &str, root: &Path, force: bool) -> Resul
         })
         .optional()?;
     let mut report = Report::default();
+    // An import brings the facts of another day, or of another project.
+    let brought = |seen: i64| {
+        let q = format!(
+            "SELECT 1 FROM memories WHERE id > ?1 AND namespace = ?2 AND source = 'import' AND {MADE}"
+        );
+        engine.conn().prepare_cached(&q)?.exists(params![seen, ns])
+    };
+    let brought = state.map(|(_, seen)| brought(seen)).transpose()?.unwrap_or(false);
     match state {
-        Some((old, seen)) if old == fp && !force => {
+        Some((old, seen)) if old == fp && !force && !brought => {
             report.cached = true;
             if newest_id(engine)? > seen {
                 // Only what was saved since: does it speak for a fact in use?
@@ -617,16 +636,23 @@ fn apply(
         save_fact(engine, ns, f, kept)?;
         out.push((f.clone(), kept));
     }
-    for (old, _) in stored(engine, ns)? {
-        if !facts.iter().any(|f| f.key == old.key) {
-            if live_text(engine, ns, &old.key)?.is_some() {
+    let mut there: Vec<String> = stored(engine, ns)?.into_iter().map(|(f, _)| f.key).collect();
+    {
+        let q = format!(
+            "SELECT DISTINCT key FROM memories WHERE namespace = ?1 AND source = 'import' AND {MADE}"
+        );
+        let mut q = engine.conn().prepare_cached(&q)?;
+        let more = q.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        there.extend(more.into_iter().filter(|k| !there.contains(k)).collect::<Vec<_>>());
+    }
+    for key in there {
+        if !facts.iter().any(|f| f.key == key) {
+            if drop_fact(engine, ns, &key)? > 0 {
                 report.removed += 1;
             }
-            drop_fact(engine, ns, &old.key)?;
-            engine.conn().execute(
-                "DELETE FROM manifest_facts WHERE namespace = ?1 AND key = ?2",
-                params![ns, old.key],
-            )?;
+            engine
+                .conn()
+                .execute("DELETE FROM manifest_facts WHERE namespace = ?1 AND key = ?2", params![ns, key])?;
         }
     }
     Ok(out)

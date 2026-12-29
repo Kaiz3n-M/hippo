@@ -416,7 +416,9 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
     };
     (e.code, e.source, e.view) = (code, was, view);
     let new = done?;
+    // Beside a value that ends it holds itself.
     let former = if let Place::Former(h) = at { Some(h).filter(|h| *h != new) } else { None };
+    let former = former.filter(|_| head(e.conn(), new) != Some(new));
     // It is saved either way.
     let root = team_of(e, s);
     let shared = root.map(|root| {
