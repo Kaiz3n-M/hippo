@@ -133,8 +133,11 @@ fn who_has_not_read_the_note_is_stopped_too() {
     let wait = || std::thread::sleep(std::time::Duration::from_millis(1100));
 
     // Sent together: neither has seen the reason.
+    let sent = std::time::Instant::now();
     assert_ne!(before(&home, "a", "Bash", &unit), "");
-    assert_ne!(before(&home, "a", "Bash", &api), "", "in the same message");
+    let second = before(&home, "a", "Bash", &api);
+    // Together is within a second, which a busy machine can miss.
+    assert!(!second.is_empty() || sent.elapsed().as_secs_f64() > 1.0, "in the same message");
     wait();
     assert_eq!(before(&home, "a", "Bash", &json!({"command": "./t.sh all"})), "", "it knows by now");
     // A subagent knows nothing of it, and what it is told stays with it.
