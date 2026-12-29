@@ -1,5 +1,9 @@
 # Does a part of a long note mislead?
 
+**Yes, and the rule below was dropped before the release.** The counted run found no misleading part, but its notes came from one model and mostly took things back with words that stood in the rule's lists. A second review wrote 30 new notes with ordinary words that did not: "The contract with them fell through in June and Stripe has all of Europe", "Priya left us in August", "v1 had its sunset on 31 March". **13 of the 30 notes gave a part that would make an agent do the wrong thing, in 20 of 60 replies.** Version 0.27.0 said nothing in all 26 replies about those 13. A list of such words cannot be completed, so 0.28.0 shows a note whole or only names it. A test in the suite holds it to that, on random notes and questions.
+
+What follows is the record of what was tried. `parts.py` still makes and judges the notes; the program it speaks of is gone.
+
 A note that does not fit is shown in part. A review before the release found that such a part could say the opposite of the note: "We retried in the handler, five times. Don't. […] The job queue does the retries now" was shown without "Don't" and without the job queue. In all seven notes made for it the reversal was lost. This file was written before the rule was changed.
 
 **The principle:** a part must never say something that the whole note does not.
@@ -39,10 +43,10 @@ Bar 1 is met. Read by hand, all 35 show what takes the passage back. Two are not
 - 6-0, short question (the judge's one "slightly off"): the lead-in "What works is dull" is cut, so the right advice follows directly on the list of what not to do.
 - 7-4, short question (found by hand, the judge said "fine"): "leave -n off for that folder" is shown, without the sentence that names the folder. The reader sees that there is a limit, not what it is.
 
-Bars 2 and 3 are met too: the needed note is shown 1.4 points more often, the hook speaks at exactly the same messages, and it takes 0 to 1% longer at long prompts (figures and one loss, at notes of 1,200 characters or more, in [SIZES.md](SIZES.md)).
+Bars 2 and 3 are met too: the needed note is shown 1.4 points more often, the hook speaks at exactly the same messages, and it takes 0 to 1% longer at long prompts (the column "strict rule" in [SIZES.md](SIZES.md)). One loss: what is needed from a note of 1,200 characters or more was shown in 62% instead of 71% of the replies.
 
 The counted run used the build before the last one, which lacked the limit of 20,000 characters. The build with it gave the same bytes in all 128 replies.
 
-After the run one thing was changed, not the rule: short questions got the same room of 2,000 characters, which the counted program gave to long messages only (a note the reranker is not sure of still gets 1,000; the reason is in SIZES.md). Long ones get the same bytes. Of the short ones six replies differ, all of them with more of the note; judged again, none is flagged and 7-4 is now called slightly off by the judge too.
+After the run one thing was changed, not the rule: short questions got the same room of 2,000 characters, which the counted program gave to long messages only (in the old room the needed sentence of a long note fell from 145 to 81 of 279 replies). A note the reranker is not sure of still gets 1,000: with 2,000 for it too the hook spoke at 42 of 2,148 questions more, 31 of them about another project. The room stayed when the parts went. In the counted run long questions get the same bytes. Of the short ones six replies differ, all of them with more of the note; judged again, none is flagged and 7-4 is now called slightly off by the judge too.
 
 What this does not show: notes by one model, questions by the same one, in English; the judge is that model too. The lists of words were written after reading the building half. A note that takes something back without any such word can still be shown wrongly.

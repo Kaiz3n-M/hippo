@@ -232,7 +232,9 @@ fn a_long_memory_that_waits_is_not_named_and_has_no_number() {
     assert!(!s.ok(&["recall", "#1"]).contains("quoll"));
     s.ok(&["review", "accept", "w1"]);
     let out = s.hook("prompt", json!({"prompt": ask}));
-    has(&out, &["8431", "recall \"#1\""]);
+    // Only named: how long it is, how it begins, how to read it.
+    has(&out, &["characters, not shown; it begins \"The quoll service", "read it with recall \"#1\""]);
+    assert!(!out.contains("painted twice"), "{out}");
     assert!(!out.contains("came from") && !out.contains("said on"), "{out}");
     let whole = s.tool("recall", json!({"query": "#1"}));
     assert!(whole.contains(story.trim()) && whole.trim_end().ends_with(')'), "{whole}");

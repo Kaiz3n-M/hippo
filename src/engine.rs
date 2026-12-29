@@ -398,7 +398,7 @@ pub fn is_long(query: &str) -> bool {
 /// A long question in pieces of whole sentences, so that the encoders read all
 /// of it: of more than `PIECES`, some from everywhere.
 fn pieces(query: &str) -> Vec<&str> {
-    let all = crate::part::runs(query, PIECE);
+    let all = text::runs(query, PIECE);
     let n = all.len().min(PIECES);
     (0..n).map(|i| &query[all[i * all.len() / n].0..all[i * all.len() / n].1]).collect()
 }
@@ -4466,11 +4466,6 @@ impl Engine {
         let Some(m) = &self.embedder else { return vec![] };
         let q = m.embed_one(query);
         m.embed(texts).iter().map(|v| embed::dot(&q, v)).collect()
-    }
-
-    /// The vectors of `texts`; none without the model.
-    pub fn vectors(&self, texts: &[String]) -> Vec<Vec<f32>> {
-        self.embedder.as_ref().map_or(vec![], |m| m.embed(texts))
     }
 
     /// The reranker's score of `query` with each text; None without one.

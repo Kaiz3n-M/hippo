@@ -70,7 +70,7 @@ If one is missed it is said so, and no number is moved.
 
 ## Result of the blind test
 
-**Measured before the last change to long notes shown in part; the difference stands [at the end](#the-fix-after-a-review-and-what-it-costs).**
+**The program of this test showed long notes in part; the released one does not. Its figures stand [at the end](#after-two-reviews-a-note-is-shown-whole-or-only-named).**
 
 8,931 long prompts with an answer, 7,152 of other projects and 1,797 about something not stored, in 3,576 stores cut from 360 places; 17,880 replies of each program, and 1,293 to ordinary short questions. In %, 0.25.0 / new; the difference with its 95% range.
 
@@ -133,23 +133,30 @@ None of this was in the rule, and nothing was changed by it.
 - **The stores of 30 again, with the encoders loaded** (`--ready --only 30-short 30-mixed-short`; the same 831 questions, 0.25.0 and 0.28.0): the needed short note is in `recall` for 90.1 / 89.9%, -0.2 (-2.4 to +2.0) instead of -3.4. So the loss came from first questions that were answered without the encoders. By kind of question: bug reports +1.4 (-1.5 to +5.0), logs -4.3 (-9.2 to +0.4), tasks +2.2 (-0.7 to +5.2). In the hook +10.6 (+7.8 to +13.4), as before. A user of 0.25.0 to 0.26.0 could meet such a first question; since 0.27.0 `recall` waits for models that are loading, up to five seconds.
 - **The merged program (0.28.0, on top of 0.27.0) against the frozen one**, TZ=UTC. The first 1,435 questions of the run: the hook gives the same bytes at all of them; `recall` at 1,147 of the 1,148 that are not the first of their cell, and at 20 of the 287 that are, for the wait. The first 432 ordinary questions: the hook the same at all, `recall` at all 288 later ones and 116 of 144 first ones. With the encoders loaded in both, 720 questions: the hook the same at all, `recall` at 719. The one that differs is the same in both comparisons, another project's prompt whose last of six weak matches is another note. The scores are the same to the last bit; the frozen program wrongly called that note "superseded by" another one, and with these words it no longer fitted. 0.27.0 asks more closely what a change is about, and does not say it.
 
-### The fix after a review, and what it costs
+### After two reviews: a note is shown whole or only named
 
-All figures above were measured before it. A review found that a part of a long note could leave out what takes it back. The rule for parts is now stricter and there is room for 2,000 characters instead of 1,000 (reasons and test in [PARTS.md](PARTS.md)); of a message over 4,000 characters the first and the last 2,000 are read, which no message of this material has.
+All figures above were measured with a program that showed a part of a note that did not fit. Two reviews found such parts misleading, the second also with a much stricter rule ([PARTS.md](PARTS.md)). So 0.28.0 shows no parts. The hook has room for 2,000 characters instead of 1,000; what does not fit is named, best first, and smaller notes after it are shown if they fit. How notes are found and ordered did not change. Of a message over 4,000 characters the first and the last 2,000 are read, which no message of this material has.
 
-The program before and after the fix, at the same 12,175 long prompts of the run (the first 34% of all cells, chosen before; 6,087 with an answer, 4,870 of other projects, 1,218 about something not stored). The material was known by then, so these are development figures, not a blind test. "Shown" counts only if the rule stands in what is shown, not if the note is named.
+Four programs at the same 12,175 long messages of the run (the first 34% of all cells, chosen before; 6,087 with an answer, 4,870 of other projects, 1,218 about something not stored). The material was known by then, so **these are development figures, not a blind test**. Bars, set before the run: the needed note whole at least 15 points above 0.27.0; no more than 1 point more false alarms than the program with the strict parts; no more than 1% more time than it. `whole.py` counts.
 
-| | before | after | difference (95% range) |
-|---|---:|---:|---:|
-| hook shows the needed note | 57.3% | 58.7% | +1.4 (-0.4 to +3.1) |
-| ... a short one | 59.2% | 59.7% | +0.5 (+0.3 to +0.8) |
-| ... a long one | 55.4% | 57.6% | +2.2 (-1.5 to +5.7) |
-| hook speaks, other project's prompt | 21% | 21% | none changed |
-| hook speaks, nothing about it stored | 58% | 58% | none changed |
-| characters shown where there is an answer, mean | 893 | 1,234 | +341 |
+| | 0.27.0 | parts, as in the blind test | parts, strict rule | **whole or named (0.28.0)** |
+|---|---:|---:|---:|---:|
+| **needed note shown whole** | 32.2% | 38.8% | 58.0% | **58.1%** |
+| ... a short one | 47.7% | 59.2% | 59.7% | 59.7% |
+| ... a long one | 16.6% | 18.3% | 56.3% | 56.4% |
+| ... of 400 to 699 characters | 26.4% | 20.6% | 39.4% | 39.7% |
+| ... of 700 to 1,199 | 25.7% | 35.4% | 67.0% | 67.0% |
+| ... of 1,200 or more | 0.4% | 0.4% | 59.5% | 59.5% |
+| shown whole or named | 32.2% | 38.8% | 63.0% | 63.6% |
+| what is needed is in the text, also of a part | 32.2% | 57.3% | 58.7% | 58.1% |
+| speaks, another project's message | 42.4% | 20.9% | 20.9% | 20.9% |
+| speaks, nothing about it stored | 71.1% | 57.6% | 57.6% | 57.6% |
+| characters where there is an answer, mean | 667 | 893 | 1,234 | 1,225 |
 
-The gain comes from the room and hides a loss. By length of the needed note: 400 to 699 characters 28 / 40%, 700 to 1,199 62 / 68%, **from 1,200 on 71 / 62%**: there the note is now often only named. In 17% of all replies a note is only named.
+Against 0.27.0 the needed note is shown whole +25.9 points more often (+23.2 to +28.5). By size of the store, 5 / 30 / 100 / 300 / 1,000 notes: 76 / 60 / 58 / 51 / 46% instead of 54 / 36 / 27 / 24 / 20%. A needed note of 1,200 characters or more is only named in 27% of the replies; a named note does not count as shown. Of the 19,097 entries in these replies 16,339 are whole notes, 2,758 names, none a part.
 
-**Short questions** (the first 2,148 ordinary ones of the run, development figures too). With the strict rule in the old room the needed sentence of a long note was shown in 81 of 279 replies instead of 145. With 2,000 characters for all it is 161, but the hook spoke 42 times more, 31 of them for another project: a long note that the reranker is not sure of had been kept out for want of room. Such a note keeps the old limit of 1,000. Final: 146 of 279, and the hook speaks at the same 1,260 questions as before, with 1,100 characters on average instead of 992. In stores of short notes not a byte differs.
+Short questions (the first 2,148 ordinary ones of the run, development figures too), 0.27.0 and 0.28.0: the needed note whole at 48.8 / 62.2% of 588 (short notes 70.6 / 71.2, long ones 24.7 / 52.3); the hook speaks at another project's question 41.0 / 41.5%, with nothing about it stored 83.6 / 85.2% of 128; 936 / 1,100 characters when it speaks. In stores of short notes not a byte differs.
 
-Time of the final program, two rounds of 60 prompts of each length by turns, at loads of 4 to 6. The hook at long prompts: 161 to 163 and 159 to 160 ms at 10,000 mostly short notes, 116 to 116 and 115 to 116 ms at 4,560 notes of which 2,160 have 400 characters or more. At short prompts -3 to +2%. `recall` at short prompts -3 to 0%, at long ones between -14 and +11%: too uneven to say anything about it.
+Time, 60 prompts of each length by turns, at loads of 4 to 7. The hook at long prompts against the program with strict parts, three rounds: 160 to 159, 160 to 159 and 160 to 161 ms at 10,000 mostly short notes; 115 to 115, 115 to 115 and 116 to 114 ms at 4,560 notes of which 2,160 have 400 characters or more. At short prompts -1 to +2%. Against 0.27.0, one round: 148 to 160 ms (+8%) and 161 to 115 ms (-29%), `recall` 79 to 103 ms (+31%) and 96 to 111 ms (+16%); short prompts 0 to +1%.
+
+`recall` with the models loaded, the first 1,075 long messages, the program of the blind test and 0.28.0: 1,071 replies are the same, and in 4 the nearest note, of more than 2,000 characters, is named instead of shown in part.

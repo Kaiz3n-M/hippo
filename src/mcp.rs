@@ -3,6 +3,7 @@
 
 use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock, source};
 use crate::last::{self, Via};
+use crate::named::named;
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{guard, inject, look, off_record, origin, paths, playbook, project, rules, secrets, waiting};
@@ -374,19 +375,17 @@ pub fn too_long(text: &str) -> Option<String> {
     })
 }
 
-/// `hits` with a memory longer than `LONGEST` (from an import, or an older
-/// hippo) cut to that. Masked first: half a secret would not be recognised.
-fn cut(mut hits: Vec<Hit>) -> Vec<Hit> {
-    for m in hits.iter_mut().map(|h| &mut h.memory) {
-        let n = m.text.chars().count();
-        if n > LONGEST {
-            let c = secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
-            m.text = c.text.chars().take(LONGEST).collect();
-            m.text.push_str(&format!(" [\u{2026}] (cut: {n} characters in all)"));
-            (m.key, m.tags) = (c.key, c.tags);
-        }
+/// A memory asked for by its number, cut to `LONGEST` if it is longer (from an
+/// import, or an older hippo). Masked first: half a secret would not be recognised.
+fn cut(mut m: Memory) -> Memory {
+    let n = m.text.chars().count();
+    if n > LONGEST {
+        let c = secrets::redact_memory(&m.text, m.key.as_deref(), &m.tags);
+        m.text = c.text.chars().take(LONGEST).collect();
+        m.text.push_str(&format!(" [\u{2026}] (cut: {n} characters in all)"));
+        (m.key, m.tags) = (c.key, c.tags);
     }
-    hits
+    m
 }
 
 /// The hits that fit `budget` (approximate tokens), so that `render_hits`
@@ -529,7 +528,12 @@ fn reply_and_ended(
         n
     };
     let notes = notes_of(e, &hits, &[]);
-    let hits = cut(pick(hits, n, room, &notes));
+    for m in hits.iter_mut().chain(&mut close.hits).map(|h| &mut h.memory) {
+        if m.text.chars().count() > LONGEST {
+            *m = named(m);
+        }
+    }
+    let hits = pick(hits, n, room, &notes);
     let facts = render_hits(&hits, room, &notes_of(e, &hits, &[]));
     let facts = with_playbooks(e, nss, query, facts, budget)?;
     let none = facts == "no memory";
@@ -566,11 +570,10 @@ fn reply_and_ended(
         .take(if none { most_shown } else { most_shown.saturating_sub(hits.len()) })
         .collect();
     let notes = notes_of(e, &hits, &close);
-    // The nearest is shown however long: of a page, the part about this.
+    // The nearest is shown in any case; one longer than a whole reply may be is named.
     if let Some(h) = close.first_mut().filter(|h| none && approx_tokens(&close_line(h, &notes)) >= CLOSE_CAP)
-        && let Some(m) = crate::part::shorten(e, nss, query, &h.memory, &notes, 4 * CLOSE_BUDGET)
     {
-        h.memory = m;
+        h.memory = named(&h.memory);
     }
     let close = close_fit(close, &notes, most, none);
     // Again for those shown, so that no mark names a memory that is not.
@@ -608,22 +611,11 @@ fn personal_note(e: &Engine, nss: &[&str], hits: &[Hit], close: &[Hit]) -> Optio
 }
 
 /// The close memories that fit `budget`, best first, skipping one that does
-/// not; with `first`, the best one in any case, cut if it is longer than a
-/// whole reply may be (`CLOSE_CAP`).
+/// not; with `first`, the best one in any case.
 fn close_fit(close: Vec<Hit>, notes: &Notes, budget: usize, first: bool) -> Vec<Hit> {
     let (mut out, mut used) = (vec![], 0);
-    for mut h in close {
-        let mut cost = approx_tokens(&close_line(&h, notes)) + 1;
-        if first && out.is_empty() && cost > CLOSE_CAP {
-            // What goes with the text (key, date, notes) is short. Masked
-            // before it is cut: half a secret would not be recognised.
-            let c = secrets::redact_memory(&h.memory.text, h.memory.key.as_deref(), &h.memory.tags);
-            let over = 4 * (cost - CLOSE_CAP) + 8;
-            let keep = c.text.chars().count().saturating_sub(over);
-            h.memory.text = c.text.chars().take(keep).chain(" […]".chars()).collect();
-            (h.memory.key, h.memory.tags) = (c.key, c.tags);
-            cost = approx_tokens(&close_line(&h, notes)) + 1;
-        }
+    for h in close {
+        let cost = approx_tokens(&close_line(&h, notes)) + 1;
         if used + cost <= budget || (first && out.is_empty()) {
             used += cost;
             out.push(h);
@@ -729,9 +721,8 @@ pub fn numbered(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<
 pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<String>> {
     let Some(id) = playbook::by_id(query) else { return Ok(None) };
     if let Some(memory) = numbered(e, nss, query)? {
-        let hits = cut(vec![Hit { memory, score: 0.0 }]);
-        let notes = notes(e, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
-        return Ok(hits.first().map(|h| shown_noted(&h.memory, &notes)));
+        let m = cut(memory);
+        return Ok(Some(shown_noted(&m, &notes(e, &[&m]))));
     }
     for ns in nss {
         if let Some(m) = e.live_playbooks(ns)?.into_iter().find(|m| m.id == id) {
@@ -743,9 +734,8 @@ pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<Str
     let Some(now) = nss.iter().find_map(|ns| e.replaced_by(ns, id)) else { return Ok(Some(none)) };
     Ok(Some(match numbered(e, nss, &format!("#{now}"))? {
         Some(memory) => {
-            let hits = cut(vec![Hit { memory, score: 0.0 }]);
-            let line = hits.first().map(|h| shown_noted(&h.memory, &notes(e, &[&h.memory])));
-            format!("#{id} was replaced by {}", line.unwrap_or_default())
+            let m = cut(memory);
+            format!("#{id} was replaced by {}", shown_noted(&m, &notes(e, &[&m])))
         }
         None => none,
     }))
@@ -1957,7 +1947,11 @@ mod tests {
             serde_json::json!({"query": format!("what does the atlas log say {}", "x ".repeat(50_000))});
         let ask: RecallArgs = serde_json::from_value(ask).unwrap();
         let r = text(h.recall(Parameters(ask)).await.unwrap());
-        assert!(r.starts_with("#1 The atlas log") && r.contains("(cut: "), "{}", &r[..200]);
+        assert!(r.starts_with("#1 [a note of 1100") && r.len() < 400, "{r:.400}");
+        // Asked for by its number: as much as an agent accepts.
+        let ask: RecallArgs = serde_json::from_value(serde_json::json!({"query": "#1"})).unwrap();
+        let r = text(h.recall(Parameters(ask)).await.unwrap());
+        assert!(r.starts_with("#1 The atlas log") && r.contains("(cut: "), "{r:.200}");
         assert!(r.chars().count() < LONGEST + 200, "{}", r.len());
         let save = async |t: &str| {
             h.remember(
@@ -2076,16 +2070,19 @@ mod tests {
                 }
             }
         }
-        // One longer than a whole reply is cut, with its secret masked first.
-        let long = format!(
-            "Backups go to the vault {} password: hunter2-Zq9x {}",
-            "a b ".repeat(470),
-            "c d ".repeat(900)
-        );
-        let hits = vec![hit(1, &long)];
-        let r = close_lines(&close_fit(hits, &Notes::default(), CLOSE_BUDGET, true), &Notes::default());
-        assert!(size(&r) <= CLOSE_CAP && size(&r) > CLOSE_CAP - 20, "{}", size(&r));
-        assert!(r.starts_with("#1 Backups go") && r.contains("[…]") && !r.contains("hunter2"), "{r}");
+        // One longer than a whole reply is named, without its secret.
+        let mut e = Engine::in_memory(None).unwrap();
+        let long = format!("The vault password: hunter2-Zq9x {}", "a b ".repeat(1370));
+        e.conn()
+            .execute(
+                "INSERT INTO memories (namespace, text, tags, created_at) VALUES ('p', ?1, '', 0)",
+                [&long],
+            )
+            .unwrap();
+        e.params.tau_lex = 9.0;
+        let r = reply(&mut e, &["p"], "how does the vault open", None, None).unwrap();
+        assert!(r.starts_with("#1 [a note of ") && r.len() < 300, "{r}");
+        assert!(!r.contains("hunter2"), "{r}");
     }
 
     #[test]
