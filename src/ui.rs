@@ -245,7 +245,8 @@ struct SearchQ {
 async fn search(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
     let mut e = engine::lock(&app.engine);
     let scope: Vec<&str> = if q.ns == GLOBAL { vec![GLOBAL] } else { vec![q.ns.as_str(), GLOBAL] };
-    let hits = match e.recall(&scope, &q.q, 5) {
+    let asked = crate::off_record::strip(&q.q);
+    let hits = match e.recall(&scope, &asked, 5) {
         Ok(h) => h,
         Err(err) => return fail(err),
     };

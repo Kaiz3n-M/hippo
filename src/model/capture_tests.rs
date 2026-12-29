@@ -654,3 +654,23 @@ fn a_session_has_the_day_it_was_held_on_there() {
     assert_eq!(day(kolkata, "kolkata", "2026-12-27T18:29:00", read).0, sunday);
     assert_eq!(day(kolkata, "kolkata2", "2026-12-27T18:30:00", read).0, monday);
 }
+
+#[test]
+fn what_is_marked_private_is_not_sent_nor_what_is_answered_to_it() {
+    let h = Home::new("private");
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[
+        user(DAY, "the kiosk store is SQLite <private>the pin is zorblax</private> from today on"),
+        says(DAY, "Noted, the pin zorblax stays between us."),
+        user(DAY, "good, and Osei looks after the kiosk from now on"),
+        says(DAY, "Noted, Osei looks after it."),
+        user(DAY, "<PRIVATE>quux is all of this message"),
+        says(DAY, "Sorry to hear about quux."),
+    ]);
+    let fake = always(vec![]);
+    assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().calls, 1);
+    let p = fake.prompts.lock().unwrap()[0].clone();
+    assert!(!p.contains("zorblax") && !p.contains("quux"), "{p}");
+    assert!(p.contains("SQLite") && p.contains("Osei looks after it"), "{p}");
+}

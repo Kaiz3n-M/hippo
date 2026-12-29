@@ -22,7 +22,7 @@ use super::provider::Limited;
 use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
-use crate::{dialog, inject, past, pause, secrets, session};
+use crate::{dialog, inject, off_record, past, pause, secrets, session};
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
@@ -223,12 +223,16 @@ fn entries(path: &Path, from: u64) -> Option<(Vec<Entry>, u64)> {
         let mut put = |who, text: String| out.push(Entry { who, text, at, end: at_byte });
         if v["type"] == "user" {
             let result = content.as_array().is_some_and(|a| a.iter().any(|i| i["type"] == "tool_result"));
-            if !result && let Some(t) = session::typed_text(content) {
-                hushed = false;
-                put(Who::User, t);
+            if !result {
+                // Nor what the assistant makes of a part marked private.
+                let marked = off_record::marked(&content.to_string());
+                if let Some(t) = session::typed_text(content) {
+                    put(Who::User, t);
+                }
+                hushed = marked;
             }
             let event = json!({"tool_name": dialog::TOOL, "tool_response": v["toolUseResult"]});
-            hushed |= result && dialog::unwanted(&dialog::answered(&event));
+            hushed |= result && (dialog::unwanted(&dialog::answered(&event)) || dialog::marked(&event));
         } else if v["type"] == "assistant" && !hushed {
             for it in content.as_array().into_iter().flatten() {
                 match it["type"].as_str() {

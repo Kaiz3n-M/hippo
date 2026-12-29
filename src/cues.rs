@@ -7,7 +7,7 @@
 //! memory says; the attribute, qualifier and name checks, duplicates and
 //! `tidy` look at the memory's own words alone.
 
-use crate::{inject, secrets};
+use crate::{inject, off_record, secrets};
 
 /// Cues kept per memory, and the longest one (characters).
 pub const MAX: usize = 4;
@@ -19,6 +19,7 @@ const MAX_CHARS: usize = 100;
 pub fn clean(given: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for c in given {
+        let c = off_record::strip_closed(c);
         let c = c.split_whitespace().collect::<Vec<_>>().join(" ");
         if c.is_empty()
             || c.chars().count() > MAX_CHARS

@@ -110,6 +110,10 @@ pub struct Entry {
     /// know. Only read if it says the same as `text`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub form: Option<String>,
+    /// The files it is for (see `paths`); a version that does not know the
+    /// field keeps it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<String>,
     /// Fields from newer versions of hippo, kept as they are.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -858,7 +862,11 @@ fn export(
                     if !entries.contains_key(&sid_now) {
                         entries.insert(
                             sid_now.clone(),
-                            Entry { cues: shared_cues(engine, m.id)?, ..Entry::of(&sid_now, &m) },
+                            Entry {
+                                cues: shared_cues(engine, m.id)?,
+                                paths: crate::paths::of(engine.conn(), m.id)?,
+                                ..Entry::of(&sid_now, &m)
+                            },
                         );
                         report.written.push(m);
                     }
@@ -867,6 +875,9 @@ fn export(
                 None => {
                     if let Some(e) = entries.get_mut(&t.sid).filter(|e| e.live() && e.cues.is_empty()) {
                         e.cues = shared_cues(engine, m.id)?;
+                    }
+                    if let Some(e) = entries.get_mut(&t.sid).filter(|e| e.live() && e.paths.is_empty()) {
+                        e.paths = crate::paths::of(engine.conn(), m.id)?;
                     }
                 }
                 Some(_) if t.state == PENDING => {
@@ -923,6 +934,9 @@ fn import(
     // New memories, oldest first, so a key ends on its latest value.
     for e in entries.values().filter(|e| e.live() && !known.contains_key(&e.id)) {
         let (text, at) = (e.full_text(), e.at.unwrap_or(0));
+        if crate::off_record::strip_closed(&text).is_empty() {
+            continue;
+        }
         if let Some(k) = &e.key {
             // A newer value of your own under the same key wins here.
             let newer: bool = engine.conn().query_row(
@@ -939,6 +953,8 @@ fn import(
         }
         let o = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None)?;
         engine.set_cues(&[(o.id, o.cues(e.cues.clone()))])?;
+        let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
+        crate::paths::add(engine.conn(), o.duplicate_of.unwrap_or(o.id), &globs)?;
         match o.duplicate_of {
             Some(d) => set_mapping(engine, ns, &e.id, d, SYNCED)?,
             None => {
@@ -954,6 +970,15 @@ fn import(
             && engine.cues_of(t.mid)?.is_empty()
         {
             engine.set_cues(&[(t.mid, e.cues.clone())])?;
+        }
+    }
+    // And paths, likewise.
+    for e in entries.values().filter(|e| e.live() && !e.paths.is_empty()) {
+        if let Some(t) = known.get(&e.id).filter(|t| t.state == SYNCED)
+            && crate::paths::of(engine.conn(), t.mid)?.is_empty()
+        {
+            let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
+            crate::paths::add(engine.conn(), t.mid, &globs)?;
         }
     }
     // Ends: lines the file has superseded or deleted that are live here.

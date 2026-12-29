@@ -16,6 +16,7 @@ mod demo;
 mod dialog;
 mod embed;
 mod engine;
+mod everywhere;
 mod general;
 mod glossary;
 mod goon;
@@ -36,10 +37,12 @@ mod model;
 mod namesake;
 mod newer;
 mod notes;
+mod off_record;
 mod onboard;
 mod owner;
 mod pairs;
 mod past;
+mod paths;
 mod pause;
 mod playbook;
 mod playbook_eval;
@@ -232,6 +235,10 @@ enum Cmd {
         /// four times. Only used to find the memory, never shown as its text.
         #[arg(long = "cue", value_name = "WORDS")]
         cues: Vec<String>,
+        /// Tie it to files of this project, such as "src/api/**": it is also
+        /// offered when the agent edits one. May be repeated.
+        #[arg(long = "path", value_name = "GLOB", conflicts_with = "global")]
+        paths: Vec<String>,
     },
     /// What the latest session in this project got from hippo, when and how;
     /// with a rule or a memory's number, whether it was shown, or why not.
@@ -254,6 +261,9 @@ enum Cmd {
         /// Show the top candidates and their score parts, ignoring the threshold.
         #[arg(long)]
         explain: bool,
+        /// Search every project's memories and yours, each with its project.
+        #[arg(long, conflicts_with = "explain")]
+        all_projects: bool,
     },
     /// Store nothing in this project until `hippo-mem resume`. Recall goes on.
     ///
@@ -1327,6 +1337,9 @@ fn run_hook(
                 session::save(&home(), id, &st);
             }
             out.push_str(&said);
+            if input.marked && recall {
+                out.push_str(off_record::HINT);
+            }
             out
         }
     };
@@ -1767,8 +1780,16 @@ async fn run() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text: words, key, global, replaces, share, expires, cues } => {
-            let text = one_text(&words)?;
+        Cmd::Remember { text: words, key, global, replaces, share, expires, cues, paths } => {
+            let mut text = one_text(&words)?;
+            let globs = paths::cleaned(&paths)?;
+            anyhow::ensure!(
+                globs.is_empty() || repo.is_some(),
+                "--path needs a project: run it inside a git repository"
+            );
+            if off_record::scrub_closed(&mut text) {
+                anyhow::ensure!(!text.is_empty(), "all of it is marked private: nothing saved");
+            }
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             if let Some(why) = mcp::too_long(&text) {
                 anyhow::bail!(why);
@@ -1788,7 +1809,9 @@ async fn run() -> Result<()> {
             if let Some(id) = replaces {
                 engine.adopt(target, &[id])?;
             }
-            let (o, said) = if playbook::handles(&engine, target, &text, key.as_deref(), replaces)? {
+            let book = playbook::handles(&engine, target, &text, key.as_deref(), replaces)?;
+            anyhow::ensure!(!book || globs.is_empty(), "--path ties a note to files, not a playbook");
+            let (o, said) = if book {
                 let s =
                     playbook::save(&mut engine, target, &text, key.as_deref(), &[], replaces, &expiry, None)?;
                 (s.outcome, s.note)
@@ -1801,6 +1824,8 @@ async fn run() -> Result<()> {
             if let Err(x) = engine.set_cues(&[(o.id, o.cues(cues))]) {
                 println!("{}: {x:#}", mcp::NO_CUES);
             }
+            let id = o.duplicate_of.unwrap_or(o.id);
+            paths::add(engine.conn(), id, &globs)?;
             if !o.redacted.is_empty() {
                 println!("redacted {}: the value was not stored", secrets::describe(&o.redacted));
             }
@@ -1810,7 +1835,7 @@ async fn run() -> Result<()> {
                 );
             }
             if let Some(root) = shared_root {
-                team::share(&mut engine, target, &[o.duplicate_of.unwrap_or(o.id)])?;
+                team::share(&mut engine, target, &[id])?;
                 let r = team::sync(&mut engine, target, root)?;
                 println!("shared with the team in {}", team::file_in(root).display());
                 if r.imported + r.removed > 0 {
@@ -1840,11 +1865,18 @@ async fn run() -> Result<()> {
             if !said.is_empty() {
                 println!("{}", said.trim());
             }
+            if !globs.is_empty() {
+                println!("for files{}", paths::shown(engine.conn(), id));
+            }
             for (id, t, s) in o.similar {
                 println!("similar #{id} ({s:.2}): {}", secrets::redact(&mcp::brief_text(&t)).0);
             }
         }
-        Cmd::Recall { query, k, scores, explain } => {
+        Cmd::Recall { mut query, k, scores, explain, all_projects } => {
+            off_record::scrub(&mut query);
+            if all_projects {
+                return everywhere::recall(&mut engine, &query, k, scores);
+            }
             if explain {
                 let mut c = engine.candidates(&scope, &query)?;
                 let p = engine.params;
@@ -1896,13 +1928,16 @@ async fn run() -> Result<()> {
             }
             in_shell.write_from_shell(engine.conn(), books.as_deref().unwrap_or(""), ids);
         }
-        Cmd::Last { rule, scores } => {
+        Cmd::Last { mut rule, scores } => {
+            rule.iter_mut().for_each(off_record::scrub);
             let encoders = rule.as_ref().and_then(|_| encoders_on_disk(&cli.encoder, wanted));
             print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
         }
         Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
-        Cmd::Forget { ids, about, limit } => {
+        Cmd::Forget { ids, mut about, limit } => {
+            about.iter_mut().for_each(off_record::scrub);
+            about.retain(|a| !a.is_empty());
             if !about.is_empty() {
                 use std::io::IsTerminal;
                 let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
@@ -1974,10 +2009,11 @@ async fn run() -> Result<()> {
             let mems = engine.list_project(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
             for m in &mems {
-                println!(
-                    "{}",
-                    if playbook::is_memory(m) { playbook::pointer(m) } else { mcp::line_noted(m, &notes) }
-                );
+                if playbook::is_memory(m) {
+                    println!("{}", playbook::pointer(m));
+                } else {
+                    println!("{}{}", mcp::line_noted(m, &notes), paths::shown(engine.conn(), m.id));
+                }
             }
             let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
             in_shell.write_from_shell(engine.conn(), "", ids);

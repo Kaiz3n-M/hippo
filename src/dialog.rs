@@ -7,7 +7,7 @@
 //!
 //! Neither question nor answer is repeated: the agent has both in front of it.
 
-use crate::{capture, inject, secrets};
+use crate::{capture, inject, off_record, secrets};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -43,14 +43,21 @@ pub fn answered(event: &Value) -> Vec<Answered> {
         v => v.as_str().unwrap_or_default().trim().to_string(),
     };
     let note = |q: &str| event["tool_response"]["annotations"][q]["notes"].as_str().unwrap_or_default();
+    let kept = |t: &str| off_record::strip(t).into_owned();
     answers
         .iter()
         .map(|(q, a)| Answered {
-            question: q.clone(),
-            answer: format!("{}\n{}", text(a), note(q)).trim().into(),
+            question: kept(q),
+            answer: kept(format!("{}\n{}", text(a), note(q)).trim()),
         })
         .filter(|a| !a.answer.is_empty())
         .collect()
+}
+
+/// Whether an answer, or a note on one, has a part marked private.
+pub fn marked(event: &Value) -> bool {
+    let said = |k: &str| event[k].to_string();
+    event["tool_name"] == TOOL && ["tool_response", "tool_input"].iter().any(|k| off_record::marked(&said(k)))
 }
 
 /// `OFFER`, if any of the answers may be one to keep; else nothing.

@@ -87,6 +87,72 @@ Databases from 0.5.1 and earlier get two columns (`expires_at`, `session`) the
 first time 0.6 opens them. Older hippo-mem binaries keep working on them but recall
 expiring memories as if they were permanent.
 
+## Memories for some files
+
+```
+$ hippo-mem remember --path "src/api/**" "Handlers return Problem JSON"
+saved #1
+for files [paths: src/api/**]
+```
+
+`--path` may be repeated (up to eight). Globs are relative to the project's
+folder, written with `/` on every system: `?` is one character, `*` any part of
+a name, `**` any folders, and a folder's name covers all in it. `*.md` means the
+files at the top; `**/*.md` all of them. Nothing outside the project is
+accepted, and `--path` needs a project (a git repository).
+
+When the agent has edited a matching file, the hook that already speaks while it
+works ([a second look](how-it-works.md), Claude Code only) offers the note, once
+a session, within that hook's limits: one note at a time, five in a context.
+Without that hook the note is recalled like any other. It is also in the
+session's opening brief as before, if it fits there.
+
+`list` shows the paths; export, import and the team file carry them; what
+replaces such a memory is for the same files. An older hippo-mem reads the same
+store and team file and ignores the paths. `remember` has no path parameter for
+agents yet, and rules files imported with `paths:` keep them as words only.
+
+## Searching every project
+
+`recall` looks in the project you are in and in your own memories. To ask all
+of them, once:
+
+```
+$ hippo-mem recall --all-projects "how do we deploy"
+[shop] #1 The shop deploys with make ship (2026-12-28)
+[global] #3 The user deploys on Tuesdays (2026-12-28)
+```
+
+Each result has its project's name. Replaced and expired memories stay out, as
+anywhere; a paused project is searched, since pausing stops only saving. Saved
+playbooks are not part of this search. No hook and no MCP tool does this by
+itself.
+
+## Private parts
+
+Put `<private>` and `</private>` around what hippo-mem must not keep:
+
+```
+rename the price field <private>the client is leaving, that is why</private> in every serializer
+```
+
+That part is not saved, not sent to a capture or other model that hippo-mem calls,
+not used to search and not kept in session state: in a prompt, an answer in a
+question dialog, `remember`, the reading of a session afterwards, an import, a
+team file, the search of past sessions and "let's carry on". In a message, a tag
+that is not closed covers the rest of it. In notes that are imported and in the
+text of `remember`, an unclosed tag counts only where it begins a line, and then
+to the end; elsewhere it is taken for a mention of the tag, so a `CLAUDE.md` that
+explains it stays whole. Case and spaces in the tag do not matter, and a tag
+inside a code block counts too. The agent is told in one line not to save that
+part.
+
+It is a mark for hippo-mem only. **The agent and its provider still see the whole
+message**, and the agent's own transcript keeps it. What the agent says or does
+with it afterwards is its own: the capture model is not sent the replies to such
+a message, but if the agent repeats the content later in its own words, hippo-mem
+cannot tell.
+
 ## Import the notes you already have
 
 ```sh

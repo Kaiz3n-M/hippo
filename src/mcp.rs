@@ -5,7 +5,7 @@ use crate::engine::{Engine, Expiry, FOLLOWED, Hit, Memory, RememberOutcome, lock
 use crate::last::{self, Via};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, look, playbook, project, rules, secrets};
+use crate::{guard, inject, look, off_record, playbook, project, rules, secrets};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -1027,8 +1027,9 @@ impl Hippo {
         }
         // A pasted log is not a question, and a million characters of one take
         // seconds.
+        off_record::scrub(&mut a.query);
         a.query = clip(std::mem::take(&mut a.query));
-        e.also = a.also.iter().flatten().take(4).cloned().map(clip).collect();
+        e.also = a.also.iter().flatten().take(4).map(|q| clip(off_record::strip(q).into_owned())).collect();
         e.session = Some(self.session_id(e, false));
         if nss.contains(&self.namespace.as_str())
             && let Some(r) = rules::asked(e, &self.namespace, &a.query).map_err(err)?
@@ -1147,6 +1148,9 @@ impl Hippo {
     }
 
     fn remember_now(&self, mut a: RememberArgs) -> Result<CallToolResult, McpError> {
+        if off_record::scrub_closed(&mut a.text) && a.text.is_empty() {
+            return Err(McpError::invalid_params("all of it is marked private: nothing saved", None));
+        }
         if let Some(why) = too_long(&a.text) {
             return Err(McpError::invalid_params(why, None));
         }

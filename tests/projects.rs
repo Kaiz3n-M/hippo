@@ -240,3 +240,25 @@ fn what_is_forgotten_in_one_worktree_stays_forgotten_in_the_other() {
     assert!(!h.cli(&fix, &["list"]).contains("Fly.io"));
     assert!(!h.cli(&shop, &["list"]).contains("Fly.io"));
 }
+
+#[test]
+fn all_projects_are_searched_only_when_asked() {
+    let Some(h) = Home::new("all") else { return };
+    let (shop, blog) = (h.repo("shop", None), h.repo("blog", None));
+    h.cli(&shop, &["remember", "The shop deploys with make ship"]);
+    h.cli(&blog, &["remember", "The blog deploys with make publish"]);
+    h.cli(&blog, &["remember", "--global", "The user deploys on Tuesdays"]);
+    let ask = ["recall", "how do we deploy"];
+    let all = ["recall", "--all-projects", "how do we deploy"];
+    let own = h.cli(&shop, &ask);
+    assert!(own.contains("make ship") && !own.contains("publish") && !own.contains('['), "{own}");
+    // Pausing stops saving there, not recall.
+    h.cli(&blog, &["pause"]);
+    let out = h.cli(&shop, &all);
+    assert!(out.contains("[shop] #1 ") && out.contains("[blog] #2 "), "{out}");
+    assert!(out.contains("[global] #3 "), "{out}");
+    h.cli(&shop, &["forget", "2"]);
+    assert!(!h.cli(&shop, &all).contains("publish"));
+    let out = h.cli(&shop, &["recall", "--all-projects", "zebra umbrella"]);
+    assert_eq!(out.trim(), "no memory");
+}

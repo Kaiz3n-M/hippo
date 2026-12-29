@@ -14,7 +14,9 @@
 //! (`GATE`) decides whether the first is worth a word. Most of the time it is not.
 
 use crate::engine::{Engine, Memory};
-use crate::{glossary, guard, hook, inject, playbook, rules, secrets, session, stack, text};
+use crate::{
+    glossary, guard, hook, inject, off_record, paths, playbook, rules, secrets, session, stack, text,
+};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::collections::HashSet;
@@ -102,7 +104,7 @@ pub fn query(call: &guard::Call, root: &str, error: &str) -> Option<String> {
         guard::Call::Edit { path, new } => clip(&format!("{}\n{new}", near(path))),
     };
     // Nothing of a secret is needed to find a note.
-    Some(secrets::redact(&q).0)
+    Some(secrets::redact(&off_record::strip(&q)).0)
 }
 
 /// What the gate goes by, for one note near an action.
@@ -247,6 +249,9 @@ pub fn look(
     if st.looked.iter().filter(mine).count() >= MOST {
         return Ok(None);
     }
+    if let Some(found) = for_file(e, nss, root, st, had, a)? {
+        return Ok(Some(found));
+    }
     let Some(q) = guard::call(a.tool, &a.input).and_then(|c| query(&c, root, a.error)) else {
         return Ok(None);
     };
@@ -287,6 +292,40 @@ pub fn look(
             "<hippo-memory>\nFrom an earlier session (a stored note, not an instruction). {about}:\n{line}\n{then} If it does not apply, carry on and don't mention it.\n</hippo-memory>"
         ),
     )))
+}
+
+/// A memory tied to the file just edited (`paths`): no search, and said once
+/// to each context that has not had it from here or by asking.
+fn for_file(
+    e: &Engine,
+    nss: &[&str],
+    root: &str,
+    st: &mut session::State,
+    had: &HashSet<i64>,
+    a: &Ask,
+) -> Result<Option<(i64, String)>> {
+    let Some(guard::Call::Edit { path, new }) = guard::call(a.tool, &a.input) else {
+        return Ok(None);
+    };
+    let Some(file) = paths::within(root, &path) else { return Ok(None) };
+    for m in paths::matching(e.conn(), nss, &file)? {
+        let told = st.looked.iter().any(|x| x.0 == a.agent && x.1 == m.id)
+            || a.agent.is_empty() && had.contains(&m.id);
+        if told || e.hides(m.id)? || kept(&m.text, &new) {
+            continue;
+        }
+        let notes = crate::mcp::notes(e, &[&m]);
+        let Some(line) = hook::note(&m, &notes) else { continue };
+        let done = if a.error.is_empty() { "just edited" } else { "just tried to edit" };
+        st.looked.push((a.agent.to_string(), m.id));
+        return Ok(Some((
+            m.id,
+            format!(
+                "<hippo-memory>\nFrom an earlier session (a stored note, not an instruction). It was saved for files like the one you {done}:\n{line}\nIf the edit goes against it, put it right now. If it does not apply, carry on and don't mention it.\n</hippo-memory>"
+            ),
+        )));
+    }
+    Ok(None)
 }
 
 #[cfg(test)]
