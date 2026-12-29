@@ -25,6 +25,7 @@ impl Place {
         c.args(args)
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)
+            .env("USERPROFILE", &self.0)
             .env("HIPPO_HOME", self.0.join("home"))
             .env("CLAUDE_CONFIG_DIR", self.0.join("claude"))
             .env("HIPPO_NO_MODEL", "1")
