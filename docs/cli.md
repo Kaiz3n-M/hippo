@@ -16,6 +16,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo pause`, `hippo resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
 | `hippo tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
+| `hippo sessions [search "words"\|show <id>\|forget\|ignore\|unignore]` | search past Claude Code sessions word for word; nothing is read until you run it (see [past sessions](how-it-works.md#search-of-past-sessions)) |
 | `hippo stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
 | `hippo capture on\|off\|status\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now |
