@@ -173,6 +173,38 @@ fn a_note_behind_a_fact_outlives_it() {
 }
 
 #[test]
+fn an_imported_fact_is_one_of_the_manifests_too() {
+    let said = |v: &str| format!("{{\"name\": \"shop\", \"packageManager\": \"{v}\"}}");
+    let root = repo("imported", &[("package.json", &said("yarn@4.0.0"))]);
+    let write = |s: String| std::fs::write(root.join("package.json"), s).unwrap();
+    let key = "manifest.package-manager";
+    let mut e = Engine::in_memory(None).unwrap();
+    refresh(&mut e, "shop", &root, false).unwrap();
+    let import = |e: &mut Engine| {
+        e.source = crate::engine::source::IMPORT;
+        let text = "The project's package manager is pnpm 9.0.0 (packageManager in package.json).";
+        e.remember("shop", text, Some(key), &[], None).unwrap();
+        e.source = crate::engine::source::CLI;
+    };
+    // The manifests say what holds, though no file changed.
+    import(&mut e);
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert!(live_text(&e, "shop", key).unwrap().unwrap().contains("yarn"));
+    // And nothing comes back when they say no more.
+    write("{\"name\": \"shop\"}".into());
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert_eq!(live_text(&e, "shop", key).unwrap(), None);
+    import(&mut e);
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert_eq!(live_text(&e, "shop", key).unwrap(), None);
+    // What the user saved under such a key is theirs.
+    e.remember("shop", "We use bun here", Some(key), &[], None).unwrap();
+    refresh(&mut e, "shop", &root, true).unwrap();
+    assert_eq!(live_text(&e, "shop", key).unwrap().as_deref(), Some("We use bun here"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn a_manifest_change_supersedes_and_a_replacement_sticks() {
     let root = repo("change", &[("package.json", PKG)]);
     let mut e = Engine::in_memory(None).unwrap();

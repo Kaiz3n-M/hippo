@@ -25,9 +25,29 @@
 
   Now each of these deletes only what it is about. What stood behind it is there again as it was, with its key: live, or, if
   another memory has taken the place since, as the older value of that one. `tidy --undo` still
-  brings back what a tidy merged. `capture undo` refuses to delete what capture did not save.
+  brings back what a tidy merged. `capture undo` leaves alone what capture did not save, says so, and takes back the
+  rest. `tidy --apply` names what holds again after a memory has ended, with its date.
+- **A teammate's `forget` could delete a memory that you wrote** (since 0.5.0). They had replaced your line with
+  their own, or merged it into theirs, and then forgot that one. That marked your line as deleted too, and your next sync deleted
+  your note. Now `forget` marks only the line that is forgotten (and your own older values of it), and a sync never deletes what you wrote, also
+  when a teammate still has an older hippo-mem. It stays with you, is no longer shared, and the sync names it.
+- A note without an end never goes behind one that has an end, where it would be deleted together with that.
+- What a teammate took back or replaced does not become current again when `tidy --undo` or `capture undo` runs (since 0.5.0).
+- A memory that you unshared before the first sync was shared again if it had replaced a shared one (since 0.5.0).
+- Facts from manifests that came in with `import` count as such: they follow the manifests of the repository, and
+  an old one is not taken as current again. What you saved under such a key yourself stays.
 - Your own deletions work as before: `hippo-mem forget`, the `forget` tool and the page delete a
   memory with its older values.
+
+### Changed
+
+- **Two machines**: what you wrote on one and forget on the other stays on the first, no longer shared, until you
+  forget it there too. The same holds for shared memories that a hippo-mem before this one read from the team file: it did not note who
+  wrote them, so they stay, and the sync names them with their numbers.
+
+**For the fix to hold, every hippo-mem that opens your store has to be this version or later**: agents that
+are still running keep the old one until they are restarted. A teammate with an older version can still lose
+notes of their own, and still marks your lines as deleted (your store no longer follows that).
 
 **What is already lost** hippo cannot bring back: it overwrites what it deletes, so the text is not in
 the database any more. It is only where there is another copy: a backup of `~/.hippo` (such as Time Machine), a file of

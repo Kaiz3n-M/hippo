@@ -39,7 +39,7 @@ use crate::engine::{Engine, Memory};
 use crate::mcp::GLOBAL;
 use crate::playbook;
 use anyhow::{Context, Result, bail};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS team_all (
     paused    INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS team_told (git TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS team_wrote (memory_id INTEGER PRIMARY KEY, own INTEGER NOT NULL);
 ";
 
 /// Marked for sharing, not written yet.
@@ -84,6 +85,11 @@ const PENDING: i64 = 0;
 const SYNCED: i64 = 1;
 /// Unshared: kept here, removed from the file, never shared again by `--all`.
 const PRIVATE: i64 = 2;
+/// A teammate's line that the file has as replaced or deleted, or that went
+/// here with something else. It is not live here again, and nothing is written.
+const OVER: i64 = 3;
+/// Raised when `import` learns something new, so that every store syncs once.
+const LOGIC: i64 = 1;
 
 /// One line of the team file.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -454,6 +460,9 @@ pub struct Report {
     pub ended: usize,
     /// Memories not written because they look like they hold a secret.
     pub refused: Vec<(Memory, &'static str)>,
+    /// Your own that a teammate took back, or replaced by what is gone: they
+    /// stay here and are no longer shared.
+    pub kept: Vec<i64>,
     /// Team memories not taken because a newer memory of yours holds the same key.
     pub shadowed: usize,
     /// Not taken: they name something on your never-save list.
@@ -479,6 +488,15 @@ impl Report {
         add(self.shadowed, "shadowed by your newer value");
         add(self.never, "not taken (never-save list)");
         add(self.skipped_lines, "unreadable lines skipped");
+        if !self.kept.is_empty() {
+            let ids: Vec<String> = self.kept.iter().map(|i| format!("#{i}")).collect();
+            parts.push(format!(
+                "{} taken back by a teammate but not deleted here, as you wrote {} or it was read by an older \
+                 hippo-mem: no longer shared (to delete: hippo-mem forget <id>)",
+                ids.join(", "),
+                if ids.len() == 1 { "it" } else { "them" }
+            ));
+        }
         if parts.is_empty() { "up to date".to_string() } else { parts.join(", ") }
     }
 }
@@ -552,6 +570,51 @@ fn set_mapping(engine: &Engine, ns: &str, sid: &str, mid: i64, state: i64) -> Re
          ON CONFLICT (namespace, sid) DO UPDATE SET memory_id = ?3, state = ?4",
         params![ns, sid, mid, state, now()],
     )?;
+    Ok(())
+}
+
+/// Whether memory `mid` was written here or read from the file. Unknown for
+/// what an older hippo synced: then it counts as the user's.
+fn wrote(engine: &Engine, mid: i64, own: bool) -> Result<()> {
+    let q = "INSERT OR IGNORE INTO team_wrote (memory_id, own) VALUES (?1, ?2)";
+    engine.conn().prepare_cached(q)?.execute(params![mid, own])?;
+    Ok(())
+}
+
+fn knows(conn: &Connection) -> Result<bool> {
+    let q = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'team_wrote'";
+    Ok(conn.prepare_cached(q)?.exists([])?)
+}
+
+fn theirs(conn: &Connection, mid: i64) -> Result<bool> {
+    Ok(conn.prepare_cached("SELECT 1 FROM team_wrote WHERE memory_id = ?1 AND own = 0")?.exists([mid])?)
+}
+
+fn own(conn: &Connection, mid: i64) -> Result<bool> {
+    Ok(conn.prepare_cached("SELECT 1 FROM team_wrote WHERE memory_id = ?1 AND own = 1")?.exists([mid])?)
+}
+
+/// Whether memory `mid` is a teammate's that no longer holds for the team: it
+/// is not to be live again here.
+pub fn over(conn: &Connection, mid: i64) -> Result<bool> {
+    let q = "SELECT 1 FROM team_memories t WHERE memory_id = ?1 AND state = ?2 AND NOT EXISTS
+                 (SELECT 1 FROM team_memories WHERE memory_id = ?1 AND state != ?2)";
+    Ok(knows(conn)? && theirs(conn, mid)? && conn.prepare_cached(q)?.exists([mid, OVER])?)
+}
+
+/// `gone` are about to be deleted: `asked` as the user said so, the others as
+/// they stand behind it. For a teammate's among those the line stays as it is.
+pub fn along(conn: &Connection, gone: &[i64], asked: Option<i64>) -> Result<()> {
+    let q = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'team_memories'";
+    if !conn.prepare_cached(q)?.exists([])? {
+        return Ok(());
+    }
+    conn.execute_batch(SCHEMA)?;
+    let q = "UPDATE team_memories SET state = ?2 WHERE memory_id = ?1 AND state = ?3
+               AND NOT EXISTS (SELECT 1 FROM team_wrote WHERE memory_id = ?1 AND own = 1)";
+    for g in gone.iter().filter(|g| Some(**g) != asked) {
+        conn.prepare_cached(q)?.execute([*g, OVER, SYNCED])?;
+    }
     Ok(())
 }
 
@@ -700,7 +763,7 @@ fn enter(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
 /// A cheap fingerprint of the file and of this store's side of it: when it
 /// matches the last sync's, there is nothing to do.
 fn signature(engine: &Engine, ns: &str, file: &[u8], share_all: bool) -> Result<i64> {
-    let mut h = Fnv::new().bytes(file);
+    let mut h = Fnv::new().bytes(file).int(LOGIC);
     let mut s = engine.conn().prepare_cached(
         "SELECT t.sid, t.memory_id, t.state, m.id IS NULL, coalesce(m.superseded_by, 0),
                 coalesce(m.cues, '')
@@ -801,6 +864,7 @@ fn mark_all(engine: &mut Engine, ns: &str) -> Result<()> {
             && !crate::stack::is_fact(m.key.as_deref())
         {
             set_mapping(engine, ns, &sid(&m, 0), m.id, PENDING)?;
+            wrote(engine, m.id, true)?;
         }
     }
     Ok(())
@@ -817,9 +881,14 @@ fn export(
     for _ in 0..8 {
         let mut again = false;
         let by_mid: HashMap<i64, String> =
-            mapped(engine, ns)?.into_iter().filter(|m| m.state != PRIVATE).map(|m| (m.mid, m.sid)).collect();
+            mapped(engine, ns)?.into_iter().filter(|m| m.state < PRIVATE).map(|m| (m.mid, m.sid)).collect();
+        let private: HashSet<i64> =
+            mapped(engine, ns)?.into_iter().filter(|m| m.state == PRIVATE).map(|m| m.mid).collect();
         for t in mapped(engine, ns)? {
             let entry_stage = entries.get(&t.sid).map(Entry::stage);
+            if t.state == OVER {
+                continue;
+            }
             if t.state == PRIVATE {
                 if entry_stage.is_some_and(|s| s < 2) {
                     entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
@@ -896,18 +965,29 @@ fn export(
                         // Merged into a personal memory by tidy: that stays personal.
                         continue;
                     }
+                    // Replaced by the user, and not merged away by `tidy`: then
+                    // it no longer holds, whatever can be said of the new one.
+                    let edited = !m.tags.iter().any(|t| t == crate::tidy::TAG) && own(engine.conn(), t.mid)?;
                     let target = match by_mid.get(&l.id) {
                         Some(s) => s.clone(),
                         // A replacement made after this memory was shared is
                         // an edit of it, and is shared too.
-                        None if l.created_at >= t.synced_at
+                        None if !private.contains(&l.id)
+                            && (edited || l.created_at >= t.synced_at)
                             && secret_in(&l).is_none()
                             && engine.expiry_of(l.id)?.is_never() =>
                         {
                             let s = sid(&l, 0);
                             set_mapping(engine, ns, &s, l.id, PENDING)?;
+                            wrote(engine, l.id, true)?;
                             again = true;
                             s
+                        }
+                        // Not to be shared: unshared, a secret, or for a while.
+                        None if edited => {
+                            entries.insert(t.sid.clone(), Entry::tombstone(&t.sid));
+                            report.ended += 1;
+                            continue;
                         }
                         None => continue,
                     };
@@ -967,6 +1047,7 @@ fn import(
             None => {
                 engine.set_created_at(ns, o.id, at)?;
                 set_mapping(engine, ns, &e.id, o.id, SYNCED)?;
+                wrote(engine, o.id, false)?;
                 report.imported += 1;
             }
         }
@@ -988,45 +1069,102 @@ fn import(
             crate::paths::add(engine, t.mid, &globs)?;
         }
     }
-    // Ends: lines the file has superseded or deleted that are live here.
-    let known: HashMap<String, Mapped> =
-        mapped(engine, ns)?.into_iter().map(|m| (m.sid.clone(), m)).collect();
-    for e in entries.values().filter(|e| !e.live()) {
-        let Some(t) = known.get(&e.id).filter(|t| t.state == SYNCED) else { continue };
-        let Some((mns, _, sup)) = row(engine, t.mid)? else { continue };
-        if mns != ns || sup.is_some() {
-            continue;
+    ends(engine, ns, entries, report)
+}
+
+/// The live memory that line `e` of the file was replaced by, if it is here.
+fn successor(
+    engine: &Engine,
+    ns: &str,
+    e: &Entry,
+    entries: &BTreeMap<String, Entry>,
+    known: &HashMap<String, i64>,
+) -> Result<Option<i64>> {
+    let mut end = e.superseded_by.clone().filter(|_| !e.deleted);
+    for _ in 0..64 {
+        match end.as_ref().and_then(|s| entries.get(s)) {
+            Some(n) if n.superseded_by.is_some() && !n.deleted => end = n.superseded_by.clone(),
+            _ => break,
         }
-        if e.deleted {
-            // With it what else the file has as deleted, and nothing of your own.
-            let theirs: HashSet<i64> = known
-                .values()
-                .filter(|t| t.state == SYNCED && entries.get(&t.sid).is_some_and(|e| e.deleted))
-                .map(|t| t.mid)
-                .collect();
-            engine.forget_alone(&[t.mid], |b| theirs.contains(&b.id))?;
-            report.removed += 1;
-            continue;
-        }
-        // Superseded: by the live end of its chain in the file.
-        let mut end = e.superseded_by.clone();
-        for _ in 0..64 {
-            match end.as_ref().and_then(|s| entries.get(s)) {
-                Some(n) if n.superseded_by.is_some() && !n.deleted => end = n.superseded_by.clone(),
-                _ => break,
+    }
+    let Some(mid) =
+        end.filter(|s| entries.get(s).is_some_and(Entry::live)).and_then(|s| known.get(&s).copied())
+    else {
+        return Ok(None);
+    };
+    Ok(live_end(engine, mid)?.filter(|(n, _)| n == ns).map(|(_, m)| m.id))
+}
+
+/// Lines the file has as replaced or deleted. A teammate's goes, or goes
+/// behind what replaced it. One of the user's own is replaced as a key's older
+/// value is, but never deleted: whoever took it back, only they delete it.
+fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report: &mut Report) -> Result<()> {
+    // Rounds: what is taken out may leave one live that is over too.
+    for _ in 0..16 {
+        let mut again = false;
+        let all = mapped(engine, ns)?;
+        let known: HashMap<String, i64> =
+            all.iter().filter(|t| t.state != PENDING).map(|t| (t.sid.clone(), t.mid)).collect();
+        for t in all.iter().filter(|t| t.state == SYNCED) {
+            let Some(e) = entries.get(&t.sid).filter(|e| !e.live()) else { continue };
+            let Some((mns, _, sup)) = row(engine, t.mid)? else { continue };
+            if mns != ns {
+                continue;
+            }
+            // Two lines that say the same are one memory here.
+            let other = all.iter().any(|o| {
+                o.mid == t.mid
+                    && o.sid != t.sid
+                    && o.state <= SYNCED
+                    && entries.get(&o.sid).is_none_or(Entry::live)
+            });
+            if other || theirs(engine.conn(), t.mid)? {
+                set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
+                again = true;
+                continue;
+            }
+            if sup.is_none() && !e.deleted {
+                let by = successor(engine, ns, e, entries, &known)?;
+                if by == Some(t.mid) {
+                    continue;
+                }
+                if let Some(by) = by
+                    && engine.supersede(ns, t.mid, by)?
+                {
+                    report.removed += 1;
+                    again = true;
+                    continue;
+                }
+            }
+            if sup.is_none() || e.deleted {
+                set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                again = true;
+                if sup.is_none() && !report.kept.contains(&t.mid) {
+                    report.kept.push(t.mid);
+                }
             }
         }
-        let target = end
-            .filter(|s| entries.get(s).is_some_and(Entry::live))
-            .and_then(|s| known.get(&s))
-            .filter(|t| t.state == SYNCED)
-            .map(|t| t.mid);
-        if let Some(by) = target
-            && by != t.mid
-            && row(engine, by)?.is_some_and(|(n, _, s)| n == ns && s.is_none())
-            && engine.supersede(ns, t.mid, by)?
-        {
+        for t in mapped(engine, ns)?.iter().filter(|t| t.state == OVER) {
+            let Some((mns, _, None)) = row(engine, t.mid)? else { continue };
+            if mns != ns || !over(engine.conn(), t.mid)? {
+                continue;
+            }
+            let by = match entries.get(&t.sid) {
+                Some(e) if e.live() => continue, // On this branch it holds.
+                Some(e) => successor(engine, ns, e, entries, &known)?,
+                None => None,
+            };
+            if by == Some(t.mid) {
+                continue;
+            }
+            if !by.map(|by| engine.supersede(ns, t.mid, by)).transpose()?.unwrap_or(false) {
+                engine.forget_alone(&[t.mid], |_| false)?;
+            }
             report.removed += 1;
+            again = true;
+        }
+        if !again {
+            break;
         }
     }
     Ok(())
@@ -1112,6 +1250,7 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
     }
     for m in &out {
         let id = m.id;
+        wrote(engine, id, true)?;
         let existing: Option<(String, i64)> = engine
             .conn()
             .query_row(
@@ -1139,12 +1278,16 @@ pub fn unshare(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<usize> {
     if !has_schema(engine)? {
         return Ok(0);
     }
+    ensure_schema(engine)?;
     let mut n = 0;
     for &id in ids {
         n += engine.conn().execute(
             "UPDATE team_memories SET state = ?1 WHERE namespace = ?2 AND memory_id = ?3",
             params![PRIVATE, ns, id],
         )?;
+        // A teammate's too is the user's own from now on.
+        let q = "INSERT OR REPLACE INTO team_wrote (memory_id, own) VALUES (?1, 1)";
+        engine.conn().execute(q, [id])?;
     }
     Ok(n)
 }

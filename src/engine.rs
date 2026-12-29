@@ -4129,7 +4129,7 @@ impl Engine {
         let tx = rusqlite::Transaction::new_unchecked(&self.conn, rusqlite::TransactionBehavior::Immediate)?;
         let mut n = 0;
         for id in ids {
-            let gone: Vec<i64> = tx
+            let mut gone: Vec<i64> = tx
                 .prepare_cached(
                     "WITH RECURSIVE gone(id) AS (
                          SELECT id FROM memories WHERE id = ?1
@@ -4138,7 +4138,11 @@ impl Engine {
                 )?
                 .query_map([id], |r| r.get(0))?
                 .collect::<rusqlite::Result<_>>()?;
-            for g in gone {
+            // One replaced by another of `ids` goes as its history.
+            let by = "SELECT superseded_by FROM memories WHERE id = ?1";
+            let by: Option<i64> = tx.query_row(by, [id], |r| r.get(0)).optional()?.flatten();
+            crate::team::along(&tx, &gone, by.is_none_or(|b| !ids.contains(&b)).then_some(*id))?;
+            for g in std::mem::take(&mut gone) {
                 if files {
                     let q = "SELECT text FROM memories WHERE id = ?1";
                     self.gone.borrow_mut().push(tx.prepare_cached(q)?.query_row([g], |r| r.get(0))?);
@@ -4157,8 +4161,10 @@ impl Engine {
     /// Delete `ids` for good, but nothing that stands behind them: for all
     /// that deletes without being told to by the user. What one replaced, or
     /// `tidy` merged into it, takes its place: behind what replaced it in
-    /// turn, else live again, or behind the live value of its key. `with` says
-    /// which of those go too, as the same thing deletes them. How many went.
+    /// turn, else live again, or behind the live value of its key; never a
+    /// lasting one behind one that has an end. `with` says which of those go
+    /// too, as the same thing deletes them, and with them what a teammate
+    /// wrote and took back since (`team::over`). How many went.
     pub fn forget_alone(&mut self, ids: &[i64], with: impl Fn(&Behind) -> bool) -> Result<usize> {
         let (mut n, mut nss) = (0, HashSet::new());
         let done = ids.iter().try_for_each(|&id| {
@@ -4214,7 +4220,8 @@ impl Engine {
                 if go.contains(&b.id) {
                     continue;
                 }
-                if with(&b) { go.push(b.id) } else { stay.push(b) }
+                let over = by.is_none() && crate::team::over(&tx, b.id)?;
+                if over || with(&b) { go.push(b.id) } else { stay.push(b) }
             }
             i += 1;
         }
@@ -4231,10 +4238,12 @@ impl Engine {
         for b in &stay {
             // Saved again under its key since: that value holds.
             let now = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
-                       AND id != ?3 ORDER BY id DESC LIMIT 1";
+                       AND id != ?3 AND (expires_at IS NULL OR ?4) ORDER BY id DESC LIMIT 1";
+            let lasts = "SELECT 1 FROM memories WHERE id = ?1 AND (expires_at IS NULL OR ?2)";
+            let ends = b.expires_at.is_some();
             let by = match by {
-                Some(by) => Some(by),
-                None => tx.query_row(now, params![b.ns, b.key, b.id], |r| r.get(0)).optional()?,
+                Some(by) if tx.prepare_cached(lasts)?.exists(params![by, ends])? => Some(by),
+                _ => tx.query_row(now, params![b.ns, b.key, b.id, ends], |r| r.get(0)).optional()?,
             };
             // Live, it is as before a tidy. Else `untidy` still knows it, also
             // if it was the deleted one that a tidy put there.
@@ -4727,13 +4736,35 @@ impl Engine {
         Ok(v.into_iter().filter(|(n, _)| nss.is_none_or(|nss| nss.contains(&n.as_str()))).collect())
     }
 
-    /// Delete expired memories for good (`hippo-mem tidy --apply`); returns how many.
-    pub fn purge_expired(&mut self, nss: Option<&[&str]>) -> Result<usize> {
+    /// Delete expired memories for good (`hippo-mem tidy --apply`); returns how
+    /// many, and those that hold again as what had replaced them is gone.
+    pub fn purge_expired(&mut self, nss: Option<&[&str]>) -> Result<(usize, Vec<(String, Memory)>)> {
         let expired = self.expired(nss)?;
+        let behind: Vec<i64> = {
+            let q = "WITH RECURSIVE b(id) AS (
+                         SELECT id FROM memories WHERE superseded_by = ?1
+                         UNION SELECT m.id FROM memories m JOIN b ON m.superseded_by = b.id) SELECT id FROM b";
+            let mut q = self.conn.prepare_cached(q)?;
+            let mut all = Vec::new();
+            for (_, m) in &expired {
+                all.extend(
+                    q.query_map([m.id], |r| r.get::<_, i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?,
+                );
+            }
+            all
+        };
         let ids: Vec<i64> = expired.iter().map(|(_, m)| m.id).collect();
         let now = self.clock();
         self.forget_alone(&ids, |b| b.expires_at.is_some_and(|t| t <= now))?;
-        Ok(expired.len())
+        let mut back = Vec::new();
+        for id in behind {
+            let q = "SELECT namespace FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+            let ns: Option<String> = self.conn.query_row(q, [id], |r| r.get(0)).optional()?;
+            if let (Some(ns), Some(m)) = (ns, self.get(id)) {
+                back.push((ns, m));
+            }
+        }
+        Ok((expired.len(), back))
     }
 
     fn select_memories(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Memory>> {
@@ -4880,12 +4911,17 @@ impl Engine {
         Ok(())
     }
 
-    /// Mark live memory `id` as replaced by `by`, as a keyed update would.
+    /// Mark live memory `id` as replaced by `by`, as a keyed update would. Not
+    /// if `by` has an end and `id` has none: it would go with it.
     pub(crate) fn supersede(&mut self, ns: &str, id: i64, by: i64) -> Result<bool> {
         let n = self.conn.execute(
-            "UPDATE memories SET superseded_by = ?1 WHERE id = ?2 AND superseded_by IS NULL",
+            "UPDATE memories SET superseded_by = ?1 WHERE id = ?2 AND superseded_by IS NULL
+               AND (expires_at IS NOT NULL OR EXISTS (SELECT 1 FROM memories WHERE id = ?1 AND expires_at IS NULL))",
             params![by, id],
         )?;
+        if n == 0 {
+            return Ok(false);
+        }
         self.unindex(ns, id);
         crate::confirmed::sync_quietly(self);
         Ok(n > 0)
@@ -4951,8 +4987,15 @@ impl Engine {
         if !live {
             bail!("memory #{keep} is not live");
         }
+        // What has an end takes nothing that has none with it.
+        let ends = |id: i64| -> rusqlite::Result<bool> {
+            tx.query_row("SELECT expires_at IS NOT NULL FROM memories WHERE id = ?1", [id], |r| r.get(0))
+        };
         let mut n = 0;
         for &d in drop.iter().filter(|&&d| d != keep) {
+            if ends(keep)? && !ends(d).optional()?.unwrap_or(true) {
+                bail!("memory #{d} is permanent; an expiring memory cannot replace it");
+            }
             n += tx.execute(
                 "UPDATE memories SET superseded_by = ?1,
                      tags = CASE WHEN tags = '' THEN ?3 ELSE tags || ',' || ?3 END
@@ -4987,7 +5030,8 @@ impl Engine {
                 continue;
             }
             let rest: Vec<&str> = tags.iter().map(String::as_str).filter(|t| *t != tidy::TAG).collect();
-            let back = there.insert(says(r));
+            // Nor what a teammate wrote and took back since.
+            let back = !crate::team::over(&tx, r.0)? && there.insert(says(r));
             tx.execute(
                 "UPDATE memories SET superseded_by = iif(?3, NULL, superseded_by), tags = ?1 WHERE id = ?2",
                 params![rest.join(","), r.0, back],
@@ -7126,7 +7170,7 @@ mod tests {
         assert!(e.keyed_and_recent("d", 10).unwrap().iter().all(|m| m.id != id));
         assert_eq!(e.expired(Some(&["d"])).unwrap().len(), 1);
         assert_eq!(e.expired(Some(&["other"])).unwrap().len(), 0);
-        assert_eq!(e.purge_expired(None).unwrap(), 1);
+        assert_eq!(e.purge_expired(None).unwrap().0, 1);
         assert!(e.expired(None).unwrap().is_empty() && e.expiry_of(id).unwrap().is_never());
     }
 
@@ -7142,7 +7186,7 @@ mod tests {
         e.set_expiry(a, &week).unwrap();
         e.remember_until("d", "The till listens on port 7002", None, &[], Some(a), &week).unwrap();
         e.params.clock = Some(t0 + 8 * 86_400);
-        assert_eq!(e.purge_expired(None).unwrap(), 1);
+        assert_eq!(e.purge_expired(None).unwrap().0, 1);
         let m = e.list("d", 9, None).unwrap();
         assert_eq!((m.len(), m[0].id, m[0].key.as_deref()), (1, old, Some("till")));
         assert_eq!(e.all_rows().unwrap().len(), 1, "the other one had an end too");

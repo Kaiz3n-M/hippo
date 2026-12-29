@@ -25,7 +25,7 @@ use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
 use crate::{inject, off_record, past, pause, secrets, session};
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
@@ -765,13 +765,13 @@ fn mine(conn: &Connection, run: i64, id: i64) -> bool {
 }
 
 /// Delete memory `id` of a run for good, and nothing else: what it replaced,
-/// and what `tidy` merged into it, is there again.
+/// and what `tidy` merged into it, is there again. False if it is gone, or is
+/// one that capture did not save.
 fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
     let from = e.source_of(id)?;
-    ensure!(
-        e.stored_text(id).is_none() || matches!(from.as_deref(), Some(source::SESSION | source::CAPTURE)),
-        "#{id} was not saved by capture, so it is not taken back. To delete it: hippo-mem forget {id}"
-    );
+    if e.stored_text(id).is_some() && !matches!(from.as_deref(), Some(source::SESSION | source::CAPTURE)) {
+        return Ok(false);
+    }
     let gone = e.forget_alone(&[id], |_| false)? > 0;
     // What took its place in turn stands on what it had replaced.
     let q =
@@ -1018,6 +1018,18 @@ pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, us
     Ok(Some((run, n)))
 }
 
+/// What an undone reading left there: capture did not save it, whatever its
+/// list says.
+pub fn not_its_own(conn: &Connection, run: i64) -> Result<Vec<i64>> {
+    let q = "SELECT memory_id FROM capture_saved JOIN memories ON id = memory_id WHERE run = ?1 ORDER BY 1";
+    let mut q = conn.prepare_cached(q)?;
+    Ok(q.query_map([run], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
 #[cfg(test)]
 #[path = "capture_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stores_tests.rs"]
+mod stores_tests;
