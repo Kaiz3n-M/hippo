@@ -77,7 +77,15 @@ fn router(app: App) -> Router {
 pub async fn serve(engine: Arc<Mutex<Engine>>, port: u16, open: bool, home: &Path) -> Result<()> {
     let app = App { engine, token: Arc::new(token()), home: Arc::new(home.to_path_buf()) };
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| match e.kind() {
+        std::io::ErrorKind::AddrInUse => anyhow::anyhow!(
+            "port {port} is already in use: the page is probably open already, at http://127.0.0.1:{port}/ \
+             (use the whole address the first `hippo-mem ui` printed, its key included). For a second one: \
+             hippo-mem ui --port {}",
+            port.checked_add(1).unwrap_or(7879)
+        ),
+        _ => anyhow::Error::from(e).context(format!("listening on port {port}")),
+    })?;
     let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
     println!("hippo-mem ui at {url}\n(local only; the part after # is this session's key. Ctrl-C to stop)");
     if open {

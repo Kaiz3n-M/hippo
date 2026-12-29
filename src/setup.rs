@@ -13,6 +13,9 @@ pub struct Options {
     pub dry_run: bool,
     pub no_hooks: bool,
     pub remove: bool,
+    /// One of several agents in one run: the caller has seen to the models
+    /// and closes with one ending for all.
+    pub many: bool,
 }
 
 #[cfg(test)]
@@ -540,13 +543,23 @@ pub fn namesake_status() -> Vec<(bool, String)> {
 }
 
 /// What `hippo-mem doctor` reports about the Claude Code integration.
-pub fn claude_code_status() -> Vec<(bool, String)> {
+pub fn claude_code_status() -> Vec<(Status, String)> {
     let mut out = Vec::new();
     let path = settings_path();
-    let settings: Value = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or(Value::Null);
+    let text = std::fs::read_to_string(&path).ok().filter(|s| !s.trim().is_empty());
+    let settings: Value = text.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
+    if text.is_some() && settings.is_null() {
+        out.push((Status::Stale, format!("Claude Code hooks: {} is not valid JSON", path.display())));
+    }
+    let ours = !our_servers(true).is_empty();
+    // Someone who does not use it has nothing to mend.
+    if out.is_empty() && !has_our_hooks(&settings) && !ours {
+        if claude_here() {
+            out.push((Status::Off, "Claude Code: not set up (`hippo-mem setup claude-code`)".into()));
+        }
+        return out;
+    }
+    let status = |ok: bool| if ok { Status::Ok } else { Status::Stale };
     let exe = this_exe().ok().map(|e| shell_path(&e));
     for &(event, arg) in CLAUDE_EVENTS.iter().chain(reads_sessions().then_some(&SESSION_END)) {
         let cmds: Vec<String> = settings["hooks"][event]
@@ -558,43 +571,80 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
             .filter_map(|h| h["command"].as_str().map(str::to_string))
             .collect();
         match cmds.first() {
-            None => {
-                out.push((false, format!("{event} hook: not installed (run `hippo-mem setup claude-code`)")))
-            }
+            None => out.push((
+                Status::Stale,
+                format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
+            )),
             Some(c) => {
                 let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
                 let note =
                     if current { "" } else { " (names another binary; run `hippo-mem setup claude-code`)" };
-                out.push((current && c.ends_with(arg), format!("{event} hook: {c}{note}")));
+                out.push((status(current && c.ends_with(arg)), format!("{event} hook: {c}{note}")));
             }
         }
     }
     for event in LOOK_EVENTS {
         let groups = settings["hooks"][event].as_array().into_iter().flatten();
         if groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten()).any(is_look) {
-            out.push((true, format!("{event} hook: asks the running server")));
+            out.push((Status::Ok, format!("{event} hook: asks the running server")));
         } else if mcp_hooks() {
-            out.push((false, format!("{event} hook: not installed (run `hippo-mem setup claude-code`)")));
+            out.push((
+                Status::Stale,
+                format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
+            ));
         }
     }
-    match run_claude(&["mcp".into(), "get".into(), NAME.into()]) {
+    let registered = "MCP server: registered in Claude Code";
+    let missing = "MCP server: not registered (run `hippo-mem setup claude-code`)";
+    let recorded = |n: &str| claude_server(n, false) == Some(true);
+    let other = other_name(&|n| claude_server(n, false));
+    out.push(match run_claude(&["mcp".into(), "get".into(), NAME.into()]) {
         Ok(o) if o.status.success() && claude_server(NAME, true) != Some(false) => {
-            out.push((true, "MCP server: registered in Claude Code".into()))
+            (Status::Ok, registered.into())
         }
-        Ok(_) if old_servers(&|n| claude_server(n, false)).next().is_some() => out.push((
-            false,
-            "MCP server: registered in Claude Code under its old name (run `hippo-mem setup claude-code`)"
-                .into(),
-        )),
-        Ok(_) => out.push((false, "MCP server: not registered (run `hippo-mem setup claude-code`)".into())),
-        Err(_) => out.push((false, "MCP server: `claude` is not on PATH, could not check".into())),
-    }
+        // Without `claude`, its own record.
+        Err(_) if recorded(NAME) => (Status::Ok, registered.into()),
+        // `hippo-mem` is another server there: ours has a number.
+        _ if other.is_some() => (Status::Ok, format!("{registered} as `{}`", other.unwrap_or_default())),
+        _ if our_servers(false).iter().any(|n| !namesake::is_new_name(n)) => {
+            (Status::Stale, format!("{registered} under its old name (run `hippo-mem setup claude-code`)"))
+        }
+        Ok(_) => (Status::Stale, missing.into()),
+        Err(_) if env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json").exists() => {
+            (Status::Stale, missing.into())
+        }
+        Err(_) => (Status::Stale, "MCP server: `claude` is not on PATH, could not check".into()),
+    });
     out
 }
 
-/// The names up to 0.25 under which ours is still registered.
-fn old_servers(owner: &dyn Fn(&str) -> Option<bool>) -> impl Iterator<Item = &'static str> {
-    [OLD_NAME, OLD_OTHER_NAME].into_iter().filter(|n| owner(n) == Some(true))
+/// The name with a number ours has where `hippo-mem` is not ours.
+fn other_name(owner: &dyn Fn(&str) -> Option<bool>) -> Option<String> {
+    let name = server_name(owner);
+    (name != NAME && owner(&name) == Some(true)).then_some(name)
+}
+
+/// Every name under which Claude Code has our server, those up to 0.25
+/// included. Without its record and if `ask`, `claude` is asked for the usual ones.
+fn our_servers(ask: bool) -> Vec<String> {
+    let file = env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json");
+    if file.exists() {
+        let config = read_config(&file);
+        let servers = config["mcpServers"].as_object().into_iter().flatten();
+        return servers
+            .filter(|(n, e)| namesake::is_our_name(n) && namesake::is_our_server_json(e))
+            .map(|(n, _)| n.clone())
+            .collect();
+    }
+    let usual = [NAME, OLD_NAME, OLD_OTHER_NAME].into_iter().filter(|_| ask);
+    usual.filter(|n| claude_server(n, true) == Some(true)).map(String::from).collect()
+}
+
+/// Whether Claude Code is used on this computer.
+pub fn claude_here() -> bool {
+    claude_dir().exists()
+        || env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json").exists()
+        || run_claude(&["--version".into()]).is_ok()
 }
 
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -604,7 +654,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let owner = |n: &str| claude_server(n, !o.dry_run);
     let theirs = owner(OLD_NAME) == Some(false);
     let name = server_name(owner);
-    let old: Vec<&str> = old_servers(&owner).collect();
+    let old: Vec<String> = our_servers(!o.dry_run).into_iter().filter(|n| *n != name).collect();
     let add = !o.remove && !o.no_hooks;
     let mut specs = claude_specs(&exe);
     if add && mcp_hooks() {
@@ -634,7 +684,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         }
     };
     let remove_old = |n: &str| ["mcp", "remove", "--scope", "user", n].map(String::from);
-    let verb = if o.remove { "remove" } else { "add" };
+    let (verb, done) = if o.remove { ("remove", "removed") } else { ("add", "added") };
     if theirs {
         let ours = if o.remove { String::new() } else { format!("; ours goes in as `{name}`") };
         println!(
@@ -653,20 +703,23 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         if after != before {
             println!("would write {}:\n{}", path.display(), serde_json::to_string_pretty(&after)?);
         } else {
-            println!("{} needs no change", path.display());
+            println!("{}", unchanged(&path));
         }
         return Ok(());
     }
 
-    if !o.remove {
-        println!("1/3 models: checking (first run downloads ~190 MB)");
+    let models = !o.remove && !o.many;
+    if models {
+        println!("1/3 models: checking (first run downloads ~290 MB)");
         download()?;
     }
-    let step = if o.remove { "1/2" } else { "2/3" };
+    let step = if models { "2/3" } else { "1/2" };
     let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb))) };
+    // What is left for the user to run, when `claude` could not be.
+    let mut left = Vec::new();
     match ran {
         None => println!("{step} MCP server: was not registered"),
-        Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {verb}ed at user scope"),
+        Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {done} at user scope"),
         Some(Ok(out)) => {
             let msg =
                 String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
@@ -678,39 +731,72 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 bail!("claude {} failed: {}", mcp_args(verb).join(" "), msg.trim());
             }
         }
-        Some(Err(_)) => println!(
-            "{step} MCP server: `claude` is not on PATH; run this yourself:\n    claude {}",
-            mcp_args(verb).join(" ")
-        ),
+        // Without `claude`, its own record still says whether anything is to be done.
+        Some(Err(_)) if o.remove && claude_server(&name, false) != Some(true) => {
+            println!("{step} MCP server: was not registered")
+        }
+        Some(Err(_)) if !o.remove && claude_registered(&name, &exe) => {
+            println!("{step} MCP server: already registered")
+        }
+        Some(Err(_)) => {
+            let words: Vec<String> = mcp_args(verb).into_iter().map(|w| word(&w)).collect();
+            let cmd = format!("claude {}", words.join(" "));
+            let not = if o.remove { "removed" } else { "registered" };
+            println!("{step} MCP server: NOT {not}, `claude` is not on PATH");
+            left.push(cmd);
+        }
     }
     // After ours is there under the new name: a failure above leaves the old
     // one working.
     for n in &old {
         match run_claude(&remove_old(n)) {
             Ok(out) if out.status.success() => println!("    removed the server's old name, `{n}`"),
-            _ => println!(
-                "    could not remove the server's old name; run this yourself:\n    claude {}",
-                remove_old(n).join(" ")
-            ),
+            _ => {
+                println!("    could not remove the server's old name, `{n}`");
+                left.push(format!("claude {}", remove_old(n).join(" ")));
+            }
         }
     }
     // Read again: the download can take minutes, and Claude Code writes to
     // this file too (a permission granted meanwhile).
     let (before, after) = settings()?;
-    let step = if o.remove { "2/2" } else { "3/3" };
+    let step = if models { "3/3" } else { "2/2" };
     if after == before {
-        println!("{step} hooks: {} needs no change", path.display());
+        println!("{step} hooks: {}", unchanged(&path));
     } else {
         write_settings(&path, &after)?;
         let what = if o.remove { "removed from" } else { "added to" };
         println!("{step} hooks: {what} {}", path.display());
     }
-    if !o.remove {
+    if !left.is_empty() {
         println!(
-            "\nDone. Start a new Claude Code session; hippo now recalls on every prompt and keeps what you tell it."
+            "\nOne step is left. Run this where `claude` is found, then start a new session:\n    {}",
+            left.join("\n    ")
         );
+        bail!("Claude Code is not finished: its MCP server is still to be {done}");
+    }
+    if !o.remove {
+        let next =
+            "Start a new Claude Code session; hippo now recalls on every prompt and keeps what you tell it.";
+        if o.many { println!("    next: {next}") } else { println!("\nDone. {next}") }
     }
     Ok(())
+}
+
+/// `s` as one word of a shell command.
+fn word(s: &str) -> String {
+    if s.contains([' ', '\'', '"']) || (cfg!(windows) && s.contains('\\')) {
+        shell_path(Path::new(s))
+    } else {
+        s.to_string()
+    }
+}
+
+/// Whether Claude Code's own record already runs this binary as `name`.
+fn claude_registered(name: &str, exe: &Path) -> bool {
+    let file = env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json");
+    let entry = &read_config(&file)["mcpServers"][name];
+    namesake::is_our_server_json(entry) && entry["command"].as_str() == Some(&exe.display().to_string())
 }
 
 /// Agents set up by editing their config files directly.
@@ -1298,6 +1384,12 @@ fn by_file(parts: &[Part]) -> Vec<(&Path, Vec<&Part>)> {
     out
 }
 
+/// What to say of a file that stays as it is.
+fn unchanged(path: &Path) -> String {
+    let what = if path.exists() { "needs no change" } else { "is not there; nothing to do" };
+    format!("{} {what}", path.display())
+}
+
 pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
     let exe = this_exe()?;
     let parts = agent.parts(&exe);
@@ -1328,23 +1420,24 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     for (path, ..) in &plans {
         say_others(path, o.remove);
     }
+    // A file with nothing of ours to take out is not worth a line.
+    plans.retain(|(_, what, _, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
     if o.dry_run {
         for (path, _, _, plan) in &plans {
             match plan {
-                Plan::Unchanged => println!("{} needs no change", path.display()),
+                Plan::Unchanged => println!("{}", unchanged(path)),
                 Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
                 Plan::Delete => println!("would delete {} (nothing else left in it)", path.display()),
             }
         }
         return Ok(());
     }
-    // A file with nothing of ours to take out is not worth a line.
-    plans.retain(|(_, what, _, plan)| what != EARLIER_HOOKS || *plan != Plan::Unchanged);
-    let total = plans.len() + usize::from(!o.remove);
+    let models = !o.remove && !o.many;
+    let total = plans.len() + usize::from(models);
     let mut step = 0;
-    if !o.remove {
+    if models {
         step += 1;
-        println!("{step}/{total} models: checking (first run downloads ~190 MB)");
+        println!("{step}/{total} models: checking (first run downloads ~290 MB)");
         download()?;
     }
     for (path, what, ps, _) in &plans {
@@ -1354,6 +1447,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         let plan = &one(path, ps)?;
         apply(path, plan)?;
         let done = match (plan, o.remove) {
+            (Plan::Unchanged, _) if !path.exists() => "is not there; nothing to do".to_string(),
             (Plan::Unchanged, _) => "needs no change".to_string(),
             (Plan::Delete, _) => "deleted (hippo was all that was in it)".to_string(),
             (Plan::Write(_), false) => "written".to_string(),
@@ -1362,9 +1456,111 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         println!("{step}/{total} {} {what}: {} {done}", agent.name(), path.display());
     }
     if !o.remove {
-        println!("\nDone. {}", agent.after_note());
+        let next = agent.after_note();
+        if o.many { println!("    next: {next}") } else { println!("\nDone. {next}") }
     }
     Ok(())
+}
+
+/// What `setup` (or, with `remove`, taking it out) would do to `agent`'s
+/// files, one line each; none when there is nothing to do.
+pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+    let parts = agent.parts(&this_exe()?);
+    let mut out = Vec::new();
+    for (path, ps) in by_file(&parts) {
+        let what: Vec<&str> = ps.iter().map(|p| p.label).filter(|l| !no_hooks || *l != "hooks").collect();
+        let what = if what == [EARLIER_HOOKS] {
+            "the hooks of an earlier version".to_string()
+        } else {
+            what.join(" and ")
+        };
+        let p = path.display();
+        out.push(match plan(path, &ps, !remove, !remove && !no_hooks) {
+            Ok(Plan::Unchanged) => continue,
+            Ok(Plan::Delete) => format!("delete {p} (nothing but hippo's {what} is in it)"),
+            Ok(Plan::Write(_)) if remove => format!("take hippo's {what} out of {p}"),
+            Ok(Plan::Write(_)) if ps[0].label == EARLIER_HOOKS => format!("take {what} out of {p}"),
+            Ok(Plan::Write(_)) if path.exists() => format!("add the {what} to {p}"),
+            Ok(Plan::Write(_)) => format!("create {p} with the {what}"),
+            // Nothing of ours can be in a file that never names us.
+            Err(_) if remove && !std::fs::read_to_string(path).unwrap_or_default().contains("hippo") => {
+                continue;
+            }
+            Err(e) => return Err(e),
+        });
+    }
+    Ok(out)
+}
+
+/// `preview` for Claude Code.
+pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+    let exe = this_exe()?;
+    let path = settings_path();
+    let name = server_name(|n| claude_server(n, true));
+    let ours = our_servers(true);
+    let add = !remove && !no_hooks;
+    let mut specs = claude_specs(&exe);
+    if add && mcp_hooks() {
+        specs.extend(look_specs(&name));
+    }
+    let before = parse_json(&path, read_text(&path)?.as_deref())?;
+    // As `claude_code` does: with `--no-hooks`, ours go.
+    let after = with_nested_hooks(before.clone(), &specs, add);
+    let mut out = Vec::new();
+    let p = path.display();
+    if remove {
+        out.extend(ours.iter().map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")));
+    } else if !claude_registered(&name, &exe) {
+        let absent = if run_claude(&["--version".into()]).is_err() {
+            "; `claude` is not on PATH, so you will be given the command to run"
+        } else {
+            ""
+        };
+        out.push(format!("register the MCP server `{name}` (claude mcp add{absent})"));
+    }
+    if !remove {
+        let old = ours.iter().filter(|n| **n != name);
+        out.extend(old.map(|n| format!("remove our MCP server under its other name, `{n}`")));
+    }
+    if after != before {
+        out.push(match (remove, path.exists()) {
+            (true, _) => format!("take hippo's hooks out of {p}"),
+            (false, true) => format!("add the hooks to {p}"),
+            (false, false) => format!("create {p} with the hooks"),
+        });
+    }
+    Ok(out)
+}
+
+/// Whether `agent` is used on this computer: it keeps a folder of settings.
+pub fn installed(agent: Agent) -> bool {
+    let home = user_home();
+    let dirs = match agent {
+        Agent::ClaudeDesktop => vec![app_config_dir().join("Claude")],
+        Agent::Cursor => vec![home.join(".cursor")],
+        Agent::Gemini => vec![home.join(".gemini")],
+        Agent::Codex => vec![env_dir("CODEX_HOME", || home.join(".codex"))],
+        Agent::VsCode => vec![app_config_dir().join("Code").join("User")],
+        Agent::Zed => vec![zed_dir()],
+        Agent::Copilot => vec![env_dir("COPILOT_HOME", || home.join(".copilot"))],
+        Agent::Factory => vec![home.join(".factory")],
+        Agent::Cline => {
+            vec![env_dir("CLINE_DIR", || home.join(".cline")), home.join("Documents").join("Cline")]
+        }
+    };
+    dirs.iter().any(|d| d.is_dir())
+}
+
+/// The copies setup kept of files it changed, which are still there.
+pub fn backups() -> Vec<PathBuf> {
+    let Ok(exe) = this_exe() else { return Vec::new() };
+    let mut out: Vec<PathBuf> =
+        AGENTS.iter().flat_map(|a| a.parts(&exe)).map(|p| sibling(&p.path, "hippo-backup")).collect();
+    out.push(settings_path().with_extension("json.hippo-backup"));
+    out.retain(|p| p.exists());
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// How one piece of an integration looks on disk.

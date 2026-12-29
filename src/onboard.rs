@@ -1,0 +1,365 @@
+//! The first and the last thing someone does with hippo: `setup` for every
+//! agent found here, what to do once it is set up, and `uninstall`.
+
+use crate::namesake::{self, NAME};
+use crate::setup::{self, AGENTS, Agent};
+use anyhow::{Result, bail};
+use std::io::{BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+
+/// An agent hippo can be set up in.
+#[derive(Clone, Copy)]
+pub enum Target {
+    ClaudeCode,
+    Other(Agent),
+}
+
+impl Target {
+    fn all() -> impl Iterator<Item = Target> {
+        std::iter::once(Target::ClaudeCode).chain(AGENTS.into_iter().map(Target::Other))
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Target::ClaudeCode => "Claude Code",
+            Target::Other(a) => a.name(),
+        }
+    }
+
+    fn installed(self) -> bool {
+        match self {
+            Target::ClaudeCode => setup::claude_here(),
+            Target::Other(a) => setup::installed(a),
+        }
+    }
+
+    fn preview(self, remove: bool, no_hooks: bool) -> Result<Vec<String>> {
+        match self {
+            Target::ClaudeCode => setup::claude_preview(remove, no_hooks),
+            Target::Other(a) => setup::preview(a, remove, no_hooks),
+        }
+    }
+
+    fn run(self, o: setup::Options) -> Result<()> {
+        match self {
+            Target::ClaudeCode => setup::claude_code(o, || Ok(())),
+            Target::Other(a) => setup::agent(a, o, || Ok(())),
+        }
+    }
+}
+
+pub struct SetupAll {
+    pub yes: bool,
+    pub dry_run: bool,
+    pub no_hooks: bool,
+}
+
+/// `hippo-mem setup`: find the agents, say what would change, ask once.
+/// `download` fetches the models; `notes` counts what `import` would take.
+pub fn setup_all(
+    o: SetupAll,
+    download: impl FnOnce() -> Result<()>,
+    notes: impl FnOnce() -> Option<usize>,
+) -> Result<()> {
+    let found: Vec<Target> = Target::all().filter(|t| t.installed()).collect();
+    if found.is_empty() {
+        let names: Vec<&str> = Target::all().map(Target::name).collect();
+        bail!(
+            "none of the supported agents was found on this computer ({}). To set one up anyway: \
+             hippo-mem setup <agent> (hippo-mem setup --help lists them)",
+            names.join(", ")
+        );
+    }
+    println!("Found on this computer:");
+    let (mut todo, mut broken) = (Vec::new(), Vec::new());
+    for t in found {
+        match t.preview(false, o.no_hooks) {
+            Ok(lines) if lines.is_empty() => println!("  {}: already set up", t.name()),
+            Ok(lines) => {
+                println!("  {}", t.name());
+                lines.iter().for_each(|l| println!("      {l}"));
+                todo.push(t);
+            }
+            Err(e) => {
+                println!("  {}: left alone, {e:#}", t.name());
+                broken.push(t.name());
+            }
+        }
+    }
+    let unfinished = |failed: &[&str]| -> Result<()> {
+        if failed.is_empty() {
+            return Ok(());
+        }
+        bail!("not set up in full: {} (see above)", failed.join(", "))
+    };
+    if o.dry_run {
+        println!("\nNothing was changed (--dry-run).");
+        return unfinished(&broken);
+    }
+    if !todo.is_empty() {
+        println!("\nThe search models (~290 MB, once) are downloaded first if they are not there.");
+        println!("Every file that is changed is copied to <file>.hippo-backup before.");
+        if !o.yes && !asked("Set these up? [y/N] ")? {
+            if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+                bail!(
+                    "nothing was changed: there is no terminal to ask in. To go ahead: hippo-mem setup --yes"
+                );
+            }
+            println!("Nothing was changed.");
+            return Ok(());
+        }
+        download()?;
+        for t in todo {
+            println!("\n{}", t.name());
+            let options = setup::Options { dry_run: false, no_hooks: o.no_hooks, remove: false, many: true };
+            if let Err(e) = t.run(options) {
+                println!("    {e:#}");
+                broken.push(t.name());
+            }
+        }
+    }
+    ending(notes());
+    unfinished(&broken)
+}
+
+/// A yes at a terminal. Without one, nothing is read and the answer is no.
+fn asked(question: &str) -> Result<bool> {
+    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+        return Ok(false);
+    }
+    print!("\n{question}");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    std::io::stdin().lock().read_line(&mut line)?;
+    Ok(matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes"))
+}
+
+/// How to call this binary: `hippo-mem` if that is what PATH finds first,
+/// otherwise where it is.
+pub fn command_name() -> String {
+    let Ok(exe) = setup::this_exe() else { return NAME.into() };
+    let name = if cfg!(windows) { "hippo-mem.exe" } else { NAME };
+    let first = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .find_map(|d| dunce::canonicalize(d.join(name)).ok());
+    if first.as_deref() == Some(&exe) { NAME.into() } else { setup::shell_path(&exe) }
+}
+
+/// What to do now that hippo is set up: `notes` is what `import` would take.
+pub fn ending(notes: Option<usize>) {
+    let hippo = command_name();
+    println!(
+        "\nNow try it. In a new session, say:\n    \
+         Remember that I like short commit messages.\n\
+         Then start another session and ask:\n    \
+         How do I like my commit messages?\n\n\
+         To check that it worked:\n    \
+         {hippo} last      what the latest session got from hippo\n    \
+         {hippo} list      what is stored\n    \
+         {hippo} doctor    the whole setup"
+    );
+    match notes {
+        Some(n) if n > 0 => println!(
+            "\nYou have notes hippo can take in ({n} memories, found from this folder):\n    \
+             {hippo} import          shows them\n    \
+             {hippo} import --yes    saves them"
+        ),
+        _ => println!(
+            "\nHave notes in a project (CLAUDE.md, AGENTS.md, another memory server)? \
+             `{hippo} import` there shows what it would keep."
+        ),
+    }
+}
+
+/// `hippo-mem uninstall`: take hippo out of every agent. `rules` removes what
+/// `hippo-mem rules` wrote into instruction files.
+pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) -> Result<()> {
+    let (mut found, mut broken) = (false, Vec::new());
+    for t in Target::all() {
+        let lines = match t.preview(true, false) {
+            Ok(lines) => lines,
+            Err(e) => {
+                println!("{}: take hippo out by hand, {e:#}", t.name());
+                broken.push(t.name());
+                continue;
+            }
+        };
+        if lines.is_empty() {
+            continue;
+        }
+        found = true;
+        println!("{}", t.name());
+        if dry_run {
+            lines.iter().for_each(|l| println!("    would {l}"));
+        } else if let Err(e) =
+            t.run(setup::Options { dry_run: false, no_hooks: false, remove: true, many: true })
+        {
+            println!("    {e:#}");
+            broken.push(t.name());
+        }
+    }
+    if !dry_run {
+        for p in rules()? {
+            found = true;
+            println!("removed the rules from {}", p.display());
+        }
+    }
+    if !found && broken.is_empty() {
+        println!("No agent here has anything of hippo's to take out.");
+    }
+    if !broken.is_empty() {
+        bail!("not taken out in full: {} (see above)", broken.join(", "));
+    }
+    Ok(())
+}
+
+/// "1 memory", "2 memories".
+fn memories(n: i64) -> String {
+    format!("{n} {}", if n == 1 { "memory" } else { "memories" })
+}
+
+/// What `uninstall` leaves, and how to delete it.
+pub fn stays(home: &Path, db: &Path, count: Option<i64>) {
+    let hippo = command_name();
+    println!("\nWhat stays:");
+    let count = count.map_or_else(String::new, |n| format!(" ({})", memories(n)));
+    if db.exists() {
+        println!("  your memories{count}: {}\n      to delete them: {hippo} uninstall --data", db.display());
+    }
+    if home.join("models").exists() {
+        println!(
+            "  the models: {}\n      to delete them: {hippo} uninstall --data",
+            home.join("models").display()
+        );
+    }
+    if let Ok(exe) = setup::this_exe() {
+        println!("  the program: {}\n      to delete it: delete that file", exe.display());
+        old_command(&exe);
+    }
+    println!(
+        "  team files (.hippo/memories.jsonl in your repositories): they belong to the repository;\n      \
+         to delete one: git rm .hippo/memories.jsonl"
+    );
+    let backups = setup::backups();
+    if !backups.is_empty() {
+        println!(
+            "  copies of settings from before hippo changed them (delete when you no longer want them):"
+        );
+        backups.iter().for_each(|b| println!("      {}", b.display()));
+    }
+}
+
+/// The `hippo` left from before the new name: a link to this program, or an
+/// older copy of it. Another tool's is a script and is not spoken of.
+fn old_command(exe: &Path) {
+    let old = if cfg!(windows) { "hippo.exe" } else { namesake::OLD_NAME };
+    let mut links: Vec<PathBuf> = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .chain(exe.parent().map(Path::to_path_buf))
+        .map(|d| d.join(old))
+        .filter(|p| dunce::canonicalize(p).is_ok_and(|p| p == *exe))
+        .collect();
+    links.sort();
+    links.dedup();
+    for l in links {
+        println!("  its old name, `hippo`: {}\n      to delete it: delete that link", l.display());
+    }
+    for o in namesake::on_path(exe).into_iter().filter(|o| !o.script) {
+        println!(
+            "  a program called `hippo`: {}\n      if it is this tool from before it was called hippo-mem, delete it too",
+            o.path.display()
+        );
+    }
+}
+
+/// The files of `home` and `db` that are hippo's, by name: the folder can
+/// hold another tool's too.
+fn data(home: &Path, db: &Path) -> Vec<PathBuf> {
+    let beside = |suffix: &str| {
+        let mut p = db.as_os_str().to_owned();
+        p.push(suffix);
+        PathBuf::from(p)
+    };
+    let mut v = vec![db.to_path_buf()];
+    v.extend(["-wal", "-shm", "-journal", "-index", "-scrub"].map(beside));
+    v.extend(
+        ["sessions", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
+            .map(|f| home.join(f)),
+    );
+    let models = home.join("models");
+    // Kept elsewhere and linked here: only the link goes.
+    if std::fs::symlink_metadata(&models).is_ok_and(|m| m.is_symlink()) {
+        v.push(models);
+    } else {
+        let ours = |n: &str| n.contains("__") || n.starts_with("close-encoders");
+        for e in std::fs::read_dir(&models).into_iter().flatten().flatten() {
+            if ours(&e.file_name().to_string_lossy()) {
+                v.push(e.path());
+            }
+        }
+    }
+    v.retain(|p| std::fs::symlink_metadata(p).is_ok());
+    v
+}
+
+/// Delete memories and models, after a `yes` typed to a question that says
+/// how many memories go. Whether they did.
+pub fn delete_data(home: &Path, db: &Path, count: i64, answer: Option<&mut dyn BufRead>) -> Result<bool> {
+    let files = data(home, db);
+    if files.is_empty() {
+        println!("\nThere are no memories or models to delete.");
+        return Ok(false);
+    }
+    let Some(answer) = answer else {
+        bail!(
+            "--data deletes {} for good, so it takes a `yes` typed at a terminal of your own: \
+             run `hippo-mem uninstall --data` there. No memory or model was deleted",
+            memories(count)
+        );
+    };
+    println!("\nThis deletes {}, their history and the downloaded models, for good:", memories(count));
+    files.iter().for_each(|f| println!("    {}", f.display()));
+    print!("Type yes to delete them: ");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    answer.read_line(&mut line)?;
+    if line.trim() != "yes" {
+        println!("Kept.");
+        return Ok(false);
+    }
+    for f in &files {
+        if std::fs::symlink_metadata(f)?.is_dir() {
+            std::fs::remove_dir_all(f)?;
+        } else {
+            std::fs::remove_file(f)?;
+        }
+    }
+    // Only if nothing else is left in them.
+    let _ = std::fs::remove_dir(home.join("models"));
+    let _ = std::fs::remove_dir(home);
+    println!("Deleted {} and the models.", memories(count));
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_goes_only_after_yes_and_only_hippos() {
+        let home = std::env::temp_dir().join(format!("hippo-data-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("models/org__model")).unwrap();
+        std::fs::create_dir_all(home.join("models/theirs")).unwrap();
+        let db = home.join("memory.db");
+        for f in ["memory.db", "memory.db-wal", "hippo.db"] {
+            std::fs::write(home.join(f), "x").unwrap();
+        }
+        assert!(delete_data(&home, &db, 3, None).is_err());
+        assert!(!delete_data(&home, &db, 3, Some(&mut "y\n".as_bytes())).unwrap());
+        assert!(db.exists() && home.join("models/org__model").exists());
+        assert!(delete_data(&home, &db, 3, Some(&mut "yes\n".as_bytes())).unwrap());
+        assert!(!db.exists() && !home.join("memory.db-wal").exists());
+        assert!(!home.join("models/org__model").exists());
+        assert!(home.join("hippo.db").exists() && home.join("models/theirs").exists());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+}

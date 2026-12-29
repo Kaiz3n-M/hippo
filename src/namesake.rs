@@ -27,6 +27,11 @@ pub fn is_our_name(name: &str) -> bool {
     name == OLD_NAME || numbered(NAME) || numbered(OLD_OTHER_NAME)
 }
 
+/// Whether one of our names is of now, not of a version before 0.26.
+pub fn is_new_name(name: &str) -> bool {
+    is_our_name(name) && name.starts_with(NAME)
+}
+
 /// Our hook events, as they appear in `hippo hook <event>`.
 const EVENTS: [&str; 7] =
     ["session-start", "prompt", "stop", "pre-compact", "pre-tool", "post-tool", "session-end"];

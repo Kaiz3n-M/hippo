@@ -1,0 +1,381 @@
+//! What a new user meets: the command line's edges, `setup` without an agent,
+//! `uninstall` and `demo`. Everything runs in a throwaway home, keyword-only,
+//! with no `claude` but a fake one.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+struct Home {
+    root: PathBuf,
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+impl Home {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("hippo-first-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["home", "bin", "appdata", "work"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        Home { root: dunce::canonicalize(&root).unwrap() }
+    }
+
+    fn at(&self, rel: &str) -> PathBuf {
+        self.root.join("home").join(rel)
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy().to_ascii_uppercase();
+            if ["HIPPO_", "CLINE_", "XDG_", "CLAUDE"].iter().any(|p| name.starts_with(p)) {
+                c.env_remove(&k);
+            }
+        }
+        let home = self.root.join("home");
+        c.args(args)
+            .current_dir(self.root.join("work"))
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env("APPDATA", self.root.join("appdata"))
+            .env("CLAUDE_CONFIG_DIR", home.join(".claude"))
+            .env("CODEX_HOME", home.join(".codex"))
+            .env("COPILOT_HOME", home.join(".copilot"))
+            .env("HIPPO_HOME", self.root.join("hippo-home"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env("PATH", self.root.join("bin"))
+            .stdin(Stdio::null());
+        c
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
+    }
+
+    /// Both streams of a command that succeeds.
+    fn ok(&self, args: &[&str]) -> String {
+        let out = self.run(args);
+        assert!(out.status.success(), "hippo {args:?}: {}", both(&out));
+        both(&out)
+    }
+
+    /// A `claude` that records its arguments; `mcp get` finds nothing.
+    #[cfg(unix)]
+    fn fake_claude(&self) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let (p, log) = (self.root.join("bin/claude"), self.root.join("claude-args"));
+        let script =
+            format!("#!/bin/sh\necho \"$@\" >> '{}'\ncase \"$2\" in get) exit 1;; esac\n", log.display());
+        std::fs::write(&p, script).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        log
+    }
+}
+
+fn both(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
+}
+
+#[test]
+fn a_reader_that_goes_away_is_no_error() {
+    let h = Home::new("pipe");
+    h.ok(&["remember", "We use pnpm here"]);
+    for args in [&["stats"][..], &["list"], &["doctor"], &["export"], &["rules"], &["recall", "pnpm"]] {
+        for _ in 0..15 {
+            let mut c = h.command(args).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+            drop(c.stdout.take());
+            let out = c.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&out.stderr).into_owned();
+            assert!(!err.contains("panicked") && !err.contains("Broken pipe"), "{args:?}: {err}");
+            // Ended by SIGPIPE (no code) or quietly by itself.
+            assert!(matches!(out.status.code(), None | Some(0)), "{args:?}: {:?} {err}", out.status);
+        }
+    }
+}
+
+#[test]
+fn rules_names_a_number_it_lists() {
+    let h = Home::new("rules");
+    h.ok(&["remember", "Never commit straight to main"]);
+    h.ok(&["remember", "Always run the tests before you push"]);
+    let out = h.ok(&["rules"]);
+    let id = out.split("--remove ").nth(1).and_then(|r| r.split_whitespace().next()).unwrap_or_default();
+    assert!(out.contains(&format!("#{id} ")), "{out}");
+}
+
+#[test]
+fn setup_without_claude_on_path_is_not_done() {
+    let h = Home::new("noclaude");
+    let out = h.run(&["setup", "claude-code"]);
+    let said = both(&out);
+    assert!(!out.status.success(), "{said}");
+    assert!(!said.contains("Done."), "{said}");
+    assert!(said.contains("claude mcp add") && said.contains("One step is left"), "{said}");
+    // Taking it out again has nothing to do there.
+    h.ok(&["setup", "claude-code", "--remove"]);
+}
+
+#[test]
+fn doctor_does_not_fault_an_agent_never_set_up() {
+    let h = Home::new("doctor");
+    std::fs::create_dir_all(h.at(".codex")).unwrap();
+    h.ok(&["setup", "codex"]);
+    let out = h.ok(&["doctor"]);
+    assert!(!out.lines().any(|l| l.starts_with("!!") && !l.contains("downloaded")), "{out}");
+    assert!(out.contains("Nothing to mend."), "{out}");
+    // Claude Code is there but not set up: one line, not a fault.
+    std::fs::create_dir_all(h.at(".claude")).unwrap();
+    let out = h.ok(&["doctor"]);
+    assert!(out.contains("--  Claude Code: not set up"), "{out}");
+}
+
+#[test]
+fn a_taken_port_says_what_to_do() {
+    let h = Home::new("port");
+    let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = held.local_addr().unwrap().port().to_string();
+    let out = h.run(&["ui", "--port", &port]);
+    let said = both(&out);
+    assert!(!out.status.success());
+    assert!(said.contains("probably open already") && said.contains("--port"), "{said}");
+    assert!(said.contains(&format!("http://127.0.0.1:{port}/")), "{said}");
+}
+
+#[test]
+fn a_dry_run_does_not_speak_of_files_that_are_not_there() {
+    let h = Home::new("dry");
+    for args in [&["setup", "copilot", "--dry-run"][..], &["setup", "cursor", "--remove", "--dry-run"]] {
+        let out = h.ok(args);
+        for line in out.lines().filter(|l| l.ends_with("needs no change")) {
+            let path = line.trim_end_matches(" needs no change");
+            assert!(Path::new(path).exists(), "{out}");
+        }
+    }
+}
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap_or_default()
+}
+
+/// Codex and Cursor are here, with settings of the user's own.
+fn two_agents(h: &Home) -> (PathBuf, PathBuf) {
+    let (codex, cursor) = (h.at(".codex/config.toml"), h.at(".cursor/mcp.json"));
+    for p in [&codex, &cursor] {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&codex, "# mine\nmodel = \"x\" # pinned\n\n[mcp_servers.other]\ncommand = \"other\"\n")
+        .unwrap();
+    std::fs::write(
+        &cursor,
+        "{\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"o\"\n    }\n  }\n}\n",
+    )
+    .unwrap();
+    (codex, cursor)
+}
+
+#[test]
+fn setup_without_an_agent_asks_first() {
+    let h = Home::new("ask");
+    let (codex, cursor) = two_agents(&h);
+    let before = (read(&codex), read(&cursor));
+    let out = h.run(&["setup"]);
+    let said = both(&out);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("Codex") && said.contains("Cursor") && !said.contains("Zed"), "{said}");
+    assert!(said.contains("nothing was changed") && said.contains("hippo-mem setup --yes"), "{said}");
+    assert_eq!((read(&codex), read(&cursor)), before);
+    let dry = h.ok(&["setup", "--dry-run"]);
+    assert!(dry.contains("Nothing was changed"), "{dry}");
+    assert_eq!((read(&codex), read(&cursor)), before);
+}
+
+#[test]
+fn setup_yes_sets_up_every_agent_found_and_uninstall_takes_it_out() {
+    let h = Home::new("all");
+    let (codex, cursor) = two_agents(&h);
+    let before = (read(&codex), read(&cursor));
+    std::fs::create_dir_all(h.root.join("work/.git")).unwrap();
+    std::fs::write(h.root.join("work/.git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(h.root.join("work/CLAUDE.md"), "- We deploy on Fridays\n- Use pnpm, not npm\n").unwrap();
+    let out = h.ok(&["setup", "--yes"]);
+    assert!(read(&codex).contains("serve") && read(&cursor).contains("serve"), "{out}");
+    assert!(read(&codex).starts_with("# mine\nmodel = \"x\" # pinned\n"));
+    assert!(out.contains("trust hippo's hooks"), "what only Codex needs: {out}");
+    assert!(out.contains("In a new session, say:") && out.contains("doctor"), "{out}");
+    assert!(out.contains("2 memories") && out.contains("import --yes"), "{out}");
+    let again = h.ok(&["setup", "--yes"]);
+    assert!(again.contains("Codex: already set up") && again.contains("Cursor: already set up"), "{again}");
+
+    h.ok(&["remember", "Staging is the blue cluster"]);
+    let dry = h.ok(&["uninstall", "--dry-run"]);
+    assert!(dry.contains("would") && read(&codex).contains("serve"), "{dry}");
+    let out = h.ok(&["uninstall"]);
+    assert_eq!((read(&codex), read(&cursor)), before, "{out}");
+    assert!(!h.at(".codex/hooks.json").exists() && !h.at(".cursor/hooks.json").exists());
+    assert!(
+        out.contains("What stays") && out.contains("(1 memory)") && out.contains("uninstall --data"),
+        "{out}"
+    );
+    assert!(h.ok(&["list"]).contains("blue cluster"));
+    let none = h.ok(&["uninstall"]);
+    assert!(none.contains("No agent here has anything of hippo's"), "{none}");
+
+    // No terminal to type yes at: nothing is deleted.
+    let out = h.run(&["uninstall", "--data"]);
+    assert!(!out.status.success() && both(&out).contains("1 memory"), "{}", both(&out));
+    assert!(h.ok(&["list"]).contains("blue cluster"));
+}
+
+#[test]
+fn another_tools_entries_outlive_uninstall() {
+    let h = Home::new("theirs");
+    let path = h.at(".cursor/mcp.json");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let theirs = "{\n  \"mcpServers\": {\n    \"hippo\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"hippo-memory\",\n        \"mcp\"\n      ]\n    }\n  }\n}\n";
+    std::fs::write(&path, theirs).unwrap();
+    h.ok(&["setup", "--yes"]);
+    assert!(read(&path).contains("hippo-mem"));
+    h.ok(&["uninstall"]);
+    assert_eq!(read(&path), theirs);
+}
+
+#[cfg(unix)]
+#[test]
+fn setup_finds_claude_code_and_uninstall_removes_its_server() {
+    let h = Home::new("claude");
+    let log = h.fake_claude();
+    let out = h.ok(&["setup", "--yes"]);
+    assert!(out.contains("Claude Code") && read(&log).contains("mcp add"), "{out}");
+    assert!(read(&h.at(".claude/settings.json")).contains("hook prompt"));
+    // As Claude Code records it; the fake one does not.
+    let record = serde_json::json!({"mcpServers": {"hippo": {"command": env!("CARGO_BIN_EXE_hippo-mem"), "args": ["serve"]}}});
+    std::fs::write(h.at(".claude/.claude.json"), record.to_string()).unwrap();
+    h.ok(&["uninstall"]);
+    assert!(read(&log).contains("mcp remove --scope user hippo\n"));
+    assert!(!read(&h.at(".claude/settings.json")).contains("hook prompt"));
+}
+
+/// What versions up to 0.25 left: their server names, hooks that run `hippo`,
+/// and the link the installer makes of the old binary.
+#[cfg(unix)]
+#[test]
+fn uninstall_takes_out_what_earlier_versions_set_up() {
+    let h = Home::new("earlier");
+    let log = h.fake_claude();
+    let old = h.root.join("bin/hippo");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_hippo-mem"), &old).unwrap();
+    let ours = serde_json::json!({"command": old, "args": ["serve"]});
+    let theirs = serde_json::json!({"command": "hippo-memory", "args": ["mcp"]});
+    let servers = serde_json::json!({"mcpServers": {
+        "hippo": ours, "hippo-mcp": ours, "hippo-mcp-2": ours, "hippo-memory": theirs
+    }});
+    let hooks = serde_json::json!({"hooks": {"UserPromptSubmit": [
+        {"hooks": [{"type": "command", "command": format!("{} hook prompt", old.display())}]},
+        {"hooks": [{"type": "command", "command": "hippo context --auto"}]}
+    ]}});
+    for d in [".claude", ".cursor"] {
+        std::fs::create_dir_all(h.at(d)).unwrap();
+    }
+    std::fs::write(h.at(".claude/.claude.json"), servers.to_string()).unwrap();
+    std::fs::write(h.at(".claude/settings.json"), hooks.to_string()).unwrap();
+    std::fs::write(h.at(".cursor/mcp.json"), servers.to_string()).unwrap();
+    let out = h.ok(&["uninstall"]);
+    let ran = read(&log);
+    for n in ["hippo", "hippo-mcp", "hippo-mcp-2"] {
+        assert!(ran.contains(&format!("mcp remove --scope user {n}\n")), "{n}: {ran}");
+    }
+    assert!(!ran.contains("hippo-memory") && !ran.contains("user hippo-mem\n"), "{ran}");
+    let settings = read(&h.at(".claude/settings.json"));
+    assert!(!settings.contains("hook prompt") && settings.contains("hippo context --auto"), "{settings}");
+    let left: serde_json::Value = serde_json::from_str(&read(&h.at(".cursor/mcp.json"))).unwrap();
+    assert_eq!(left, serde_json::json!({"mcpServers": {"hippo-memory": theirs}}));
+    assert!(out.contains(&format!("its old name, `hippo`: {}", old.display())), "{out}");
+
+    // Another tool's `hippo` is a script: never offered for deletion.
+    std::fs::remove_file(&old).unwrap();
+    std::fs::write(&old, "#!/usr/bin/env node\n").unwrap();
+    let out = h.ok(&["uninstall"]);
+    assert!(!out.contains("bin/hippo\n") && !out.contains("a program called `hippo`"), "{out}");
+}
+
+#[test]
+fn the_short_help_is_an_overview_and_the_long_one_is_whole() {
+    let h = Home::new("help");
+    let short = h.ok(&["-h"]);
+    assert!(short.contains("hippo-mem setup") && !short.contains("--llm-provider"), "{short}");
+    assert!(short.lines().count() < 40, "{short}");
+    let bare = h.run(&[]);
+    assert!(!bare.status.success() && both(&bare).contains("hippo-mem setup"), "{}", both(&bare));
+    let long = h.ok(&["--help"]);
+    assert!(long.contains("--llm-provider") && long.contains("--threshold"), "{long}");
+    let one = h.ok(&["recall", "-h"]);
+    assert!(one.contains("--explain") && !one.contains("--llm-provider"), "{one}");
+}
+
+#[test]
+fn a_mistyped_command_names_the_nearest() {
+    let h = Home::new("typo");
+    let out = h.run(&["search", "pnpm"]);
+    assert!(!out.status.success() && both(&out).contains("hippo-mem recall"), "{}", both(&out));
+    let nested = both(&h.run(&["team", "statu"]));
+    assert!(!nested.contains("Did you mean"), "{nested}");
+    // What another tool's hook calls gets the line it got before.
+    let out = both(&h.run(&["context", "--auto"]));
+    assert!(out.contains("This is hippo-mem (") && !out.contains("Did you mean"), "{out}");
+}
+
+#[test]
+fn remember_takes_words_without_quotes_when_that_is_safe() {
+    let h = Home::new("words");
+    h.ok(&["remember", "--key", "pm", "We", "use", "pnpm"]);
+    assert!(h.ok(&["list"]).contains("[pm] We use pnpm"));
+    for args in [
+        &["remember", "use", "grep", "-n", "for", "line", "numbers"][..],
+        &["remember", "always", "pass", "--no-model"],
+    ] {
+        let out = h.run(args);
+        assert!(!out.status.success(), "{args:?}: {}", both(&out));
+    }
+    assert_eq!(h.ok(&["list"]).lines().count(), 1);
+}
+
+#[test]
+fn forget_takes_a_key() {
+    let h = Home::new("key");
+    h.ok(&["remember", "--key", "deploy.day", "We deploy on Tuesdays"]);
+    h.ok(&["remember", "--key", "deploy.day", "We deploy on Thursdays"]);
+    h.ok(&["remember", "The logo is green"]);
+    let out = h.run(&["forget", "deploy.day", "nosuch"]);
+    assert!(!out.status.success() && both(&out).contains("nothing was deleted"), "{}", both(&out));
+    let out = h.ok(&["forget", "deploy.day"]);
+    assert!(out.contains("Thursdays") && out.contains("forgot"), "{out}");
+    let export = h.ok(&["export"]);
+    assert!(!export.contains("deploy") && export.contains("logo"), "{export}");
+    assert!(h.ok(&["forget", "999"]).contains("not found"));
+}
+
+#[test]
+fn demo_runs_on_a_store_of_its_own() {
+    let h = Home::new("demo");
+    h.ok(&["remember", "My own secret recipe"]);
+    let before = h.ok(&["export"]);
+    let out = h.ok(&["demo"]);
+    assert!(out.contains("pnpm") && out.contains("replaces #") && out.contains("silent"), "{out}");
+    let after = &out[out.find("Which day do we deploy?").unwrap()..];
+    assert!(after.contains("Thursdays") && !after.contains("Tuesdays"), "{out}");
+    assert!(out.contains("hippo-mem setup") || out.contains(" setup "), "{out}");
+    assert!(!out.contains("secret recipe"), "{out}");
+    assert_eq!(h.ok(&["export"]), before);
+}
+
+#[test]
+fn demo_makes_no_folder_of_its_own() {
+    let h = Home::new("demofresh");
+    h.ok(&["demo"]);
+    assert!(!h.root.join("hippo-home").exists() && !h.at(".hippo").exists());
+}

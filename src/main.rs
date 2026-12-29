@@ -5,12 +5,14 @@ mod brief;
 mod busy;
 mod capture;
 mod change;
+mod cli;
 mod confirmed;
 #[cfg(test)]
 mod contention;
 mod correct;
 mod cues;
 mod day;
+mod demo;
 mod dialog;
 mod embed;
 mod engine;
@@ -33,6 +35,7 @@ mod model;
 mod namesake;
 mod newer;
 mod notes;
+mod onboard;
 mod owner;
 mod pairs;
 mod past;
@@ -84,54 +87,61 @@ struct Cli {
     #[arg(long, env = "HIPPO_DB", global = true)]
     db: Option<PathBuf>,
     /// Model2Vec model: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_MODEL", default_value = DEFAULT_MODEL, global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_MODEL", default_value = DEFAULT_MODEL, global = true)]
     model: String,
     /// Keywords only: skip the embedding model (no download, less recall).
-    #[arg(long, env = "HIPPO_NO_MODEL", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_MODEL", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_model: bool,
     /// Cross-encoder reranker: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_RERANKER", default_value = DEFAULT_RERANKER, global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_RERANKER", default_value = DEFAULT_RERANKER, global = true)]
     reranker: String,
     /// Skip the reranker: faster recall, weaker abstention.
-    #[arg(long, env = "HIPPO_NO_RERANK", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_RERANK", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_rerank: bool,
     /// Sentence encoder that orders the closest memories `recall` adds after
     /// what matches: Hugging Face repo id or local folder.
-    #[arg(long, env = "HIPPO_ENCODER", default_value = DEFAULT_ENCODER, global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_ENCODER", default_value = DEFAULT_ENCODER, global = true)]
     encoder: String,
     /// Skip the sentence encoder (no download, no vectors of it stored): the
     /// closest memories come in the reranker's order.
-    #[arg(long, env = "HIPPO_NO_ENCODER", global = true, value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_ENCODER", global = true, value_parser = clap::builder::BoolishValueParser::new())]
     no_encoder: bool,
     /// Override the abstention threshold of the active scorer (see README:
     /// lower answers more, higher stays silent more).
-    #[arg(long, env = "HIPPO_THRESHOLD", global = true, allow_negative_numbers = true)]
+    #[arg(
+        hide_short_help = true,
+        long,
+        env = "HIPPO_THRESHOLD",
+        global = true,
+        allow_negative_numbers = true
+    )]
     threshold: Option<f32>,
     /// How many first-stage candidates the reranker scores (default: 20; 10 is faster and slightly less accurate).
-    #[arg(long, env = "HIPPO_RERANK_TOP", global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_RERANK_TOP", global = true)]
     rerank_top: Option<usize>,
     /// Don't add developer-tool hints ("pnpm" -> package manager) to what is indexed.
-    #[arg(long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_GLOSSARY", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_glossary: bool,
     /// Stay silent when a name in the question ("Copilot") appears in no
     /// candidate memory. Off by default: a little more silence, a little less recall.
-    #[arg(long, env = "HIPPO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NAME_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     name_check: bool,
     /// Don't stay silent when a question asks for an attribute ("who is
     /// Miso's vet?") that the best match neither names nor holds a value of.
-    #[arg(long, env = "HIPPO_NO_ATTRIBUTE_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_ATTRIBUTE_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_attribute_check: bool,
     /// Don't stay silent when the best match holds what a question asks for,
     /// but for another qualifier ("payments service" for "search service").
-    #[arg(long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_NO_QUALIFIER_CHECK", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     no_qualifier_check: bool,
     /// `recall` answers an agent only with what passes the threshold, else
     /// "no memory", instead of adding the closest memories.
-    #[arg(long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
+    #[arg(hide_short_help = true, long, env = "HIPPO_STRICT", value_parser = clap::builder::BoolishValueParser::new(), global = true)]
     strict: bool,
     /// Stop a command or an edit that a memory's `avoid` describes, once per
     /// session, and ask about mistakes when the agent stops (Claude Code).
     #[arg(
+        hide_short_help = true,
         long,
         env = "HIPPO_STOP_MISTAKES",
         value_name = "BOOL",
@@ -147,6 +157,7 @@ struct Cli {
     /// Tell a stored note that bears on what the agent just ran or edited, or
     /// on an error it got, while it works (Claude Code).
     #[arg(
+        hide_short_help = true,
         long,
         env = "HIPPO_SECOND_LOOK",
         value_name = "BOOL",
@@ -160,7 +171,7 @@ struct Cli {
     )]
     second_look: bool,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
-    #[arg(long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
+    #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo-mem project`), or "default" outside one. Recall also searches
@@ -182,6 +193,8 @@ enum OnOff {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// See what hippo does, on a throwaway store: nothing of yours is read.
+    Demo,
     /// Run the MCP server: on stdio, or over HTTP with --http.
     Serve {
         /// Serve MCP over streamable HTTP at this address (e.g. 127.0.0.1:7878)
@@ -194,7 +207,10 @@ enum Cmd {
     },
     /// Store a memory.
     Remember {
-        text: String,
+        /// The fact, best in quotes. Without them the words are joined, and
+        /// options go before the first one.
+        #[arg(required = true)]
+        text: Vec<String>,
         #[arg(long)]
         key: Option<String>,
         /// Store in the global scope (facts about you that hold in every project).
@@ -245,11 +261,11 @@ enum Cmd {
     Pause,
     /// Store again in this project, and in its sessions that were paused.
     Resume,
-    /// Delete memories by id, or list those that may be about a subject and
+    /// Delete memories by id or key, or list those that may be about a subject and
     /// choose which go.
     Forget {
-        #[arg(value_name = "ID", required_unless_present = "about", conflicts_with = "about")]
-        ids: Vec<i64>,
+        #[arg(value_name = "ID|KEY", required_unless_present = "about", conflicts_with = "about")]
+        ids: Vec<String>,
         /// List what may be about this subject; more names of it can be given.
         /// In a terminal you then choose, and nothing goes before you confirm.
         #[arg(long, value_name = "NAME", num_args = 1..)]
@@ -464,9 +480,13 @@ enum Cmd {
     #[command(hide = true)]
     ScaleBench { queries: PathBuf },
     /// Connect hippo to an agent: register the MCP server, hooks and models.
+    /// Without an agent: find those on this computer and ask once.
     Setup {
         #[arg(value_enum)]
-        agent: Agent,
+        agent: Option<Agent>,
+        /// Without an agent: go ahead without asking.
+        #[arg(long)]
+        yes: bool,
         /// Show what would change without changing anything.
         #[arg(long)]
         dry_run: bool,
@@ -474,8 +494,17 @@ enum Cmd {
         #[arg(long)]
         no_hooks: bool,
         /// Undo a previous setup.
-        #[arg(long)]
+        #[arg(long, requires = "agent")]
         remove: bool,
+    },
+    /// Take hippo out of every agent it was set up in. Your memories stay.
+    Uninstall {
+        /// Delete the memories and models too, after you type yes.
+        #[arg(long, conflicts_with = "dry_run")]
+        data: bool,
+        /// Show what would change without changing anything.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Evaluate retrieval on a labelled dataset (see eval/).
     Bench {
@@ -602,6 +631,106 @@ enum Agent {
     Copilot,
     Factory,
     Cline,
+}
+
+/// How many memories `hippo-mem import` would take from what agents keep here.
+/// None if that cannot be told: it is only said in passing.
+fn notes_to_import(cli: &Cli) -> Option<usize> {
+    let count = || -> Result<usize> {
+        let mut engine = Engine::open(&db_path(cli), None)?;
+        let project = find_project(engine.conn(), &cli.namespace, None);
+        engine.view = project::View::of(engine.conn(), &project)?;
+        let repo = project.place.as_ref().map(|p| p.root.clone());
+        let ask = import::Ask::new(project.ns, repo, None, false, false);
+        Ok(import::plan(&mut engine, &ask, Vec::new())?.new.len())
+    };
+    count().ok()
+}
+
+fn uninstall(cli: &Cli, data: bool, dry_run: bool) -> Result<()> {
+    let db = db_path(cli);
+    let taken_out = onboard::uninstall(dry_run, || confirmed::remove_with(&db));
+    // Every memory, current or replaced: what `--data` deletes.
+    let memories = db.exists().then(|| -> Result<i64> {
+        let conn = rusqlite::Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        Ok(conn.query_row("SELECT count(*) FROM memories WHERE superseded_by IS NULL", [], |r| r.get(0))?)
+    });
+    let memories = memories.and_then(Result::ok);
+    if !data {
+        onboard::stays(&home(), &db, memories);
+        return taken_out;
+    }
+    taken_out?;
+    // The question must name the number: without it, nothing goes.
+    if db.exists() && memories.is_none() {
+        anyhow::bail!("could not count the memories in {}; no memory or model was deleted", db.display());
+    }
+    use std::io::IsTerminal;
+    let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    let mut stdin = std::io::stdin().lock();
+    let answer =
+        (person && confirmed::agents_shell().is_none()).then_some(&mut stdin as &mut dyn std::io::BufRead);
+    onboard::delete_data(&home(), &db, memories.unwrap_or(0), answer)?;
+    Ok(())
+}
+
+/// The fact `remember` was given. Words without quotes are joined, if nothing
+/// but them follows the first: an option among them (`grep -n x`) would have
+/// been taken for hippo's own and left out of what is saved.
+fn one_text(words: &[String]) -> Result<String> {
+    if let [one] = words {
+        return Ok(one.clone());
+    }
+    let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    if !typed.ends_with(words) {
+        anyhow::bail!(
+            "put the fact in quotes: hippo-mem remember \"{}\". Without them, options go before the first word",
+            words.join(" ")
+        );
+    }
+    Ok(words.join(" "))
+}
+
+/// What `forget` was given, as ids: a number is one, anything else a key of
+/// this project, or else of the user's own memories. Says which memory a key
+/// stood for.
+fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
+    let mut ids = Vec::new();
+    for g in given {
+        if let Ok(id) = g.strip_prefix('#').unwrap_or(g).parse() {
+            ids.push(id);
+            continue;
+        }
+        let under = |list: Vec<engine::Memory>| -> Vec<engine::Memory> {
+            list.into_iter().filter(|m| m.key.as_deref() == Some(g.as_str())).collect()
+        };
+        let mut found = under(engine.list_project(ns, usize::MAX, Some(g))?);
+        if found.is_empty() {
+            found = under(engine.list(mcp::GLOBAL, usize::MAX, Some(g))?);
+        }
+        if found.is_empty() {
+            anyhow::bail!(
+                "no memory has the id or key {g:?}; nothing was deleted (hippo-mem list shows both)"
+            );
+        }
+        for m in found {
+            println!("{}", mcp::line(&m));
+            ids.push(m.id);
+        }
+    }
+    Ok(ids)
+}
+
+/// `hippo-mem demo`, with the models that are on disk: it downloads nothing.
+fn demo(cli: &Cli) -> Result<()> {
+    let cache = home().join("models");
+    let there = |id: &str| embed::is_available(id, &cache);
+    let embedder = there(&cli.model).then(|| load_embedder(cli)).flatten();
+    let reranker = (embedder.is_some() && there(&cli.reranker)).then(|| load_reranker(cli)).flatten();
+    let meaning = embedder.is_some();
+    let mut engine = Engine::in_memory(embedder)?.with_reranker(reranker);
+    search_as_set(&mut engine, cli);
+    demo::run(engine, meaning)
 }
 
 fn load_embedder(cli: &Cli) -> Option<Arc<dyn Embedder>> {
@@ -1222,6 +1351,21 @@ fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall
 /// panicking on a closed pipe. Not for servers: a client hanging up must not
 /// kill them.
 fn exit_quietly_on_closed_pipe() {
+    // SIGPIPE alone is not enough: with several threads the writing one may
+    // get the error, and panic, before the signal ends the process (macOS).
+    // Windows has no such signal at all.
+    CLOSED_PIPE_IS_QUIET.store(true, std::sync::atomic::Ordering::Relaxed);
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| {
+        let said = p.payload().downcast_ref::<String>().map(String::as_str).unwrap_or_default();
+        // Broken pipe; on Windows, a pipe closed or being closed.
+        let gone: &[&str] =
+            if cfg!(windows) { &["(os error 232)", "(os error 109)"] } else { &["(os error 32)"] };
+        if said.starts_with("failed printing to stdout") && gone.iter().any(|g| said.ends_with(g)) {
+            std::process::exit(0);
+        }
+        before(p)
+    }));
     #[cfg(unix)]
     {
         unsafe extern "C" {
@@ -1241,6 +1385,16 @@ fn exit_quietly_on_closed_pipe() {
 /// from a hook, 2 would block the user's prompt (see `namesake::refuse`).
 fn parse() -> Cli {
     use std::io::IsTerminal;
+    let typed: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if typed == ["-h"] {
+        print!("{}", cli::OVERVIEW);
+        std::process::exit(0);
+    }
+    // Refused as before, with the same code, but saying what there is.
+    if typed.is_empty() {
+        eprint!("{}", cli::OVERVIEW);
+        std::process::exit(namesake::refuse(&[], false, std::io::stdin().is_terminal()).code);
+    }
     Cli::try_parse().unwrap_or_else(|e| {
         if !e.use_stderr() {
             e.exit(); // --help, --version
@@ -1248,9 +1402,20 @@ fn parse() -> Cli {
         let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into()).collect();
         let unknown = e.kind() == clap::error::ErrorKind::InvalidSubcommand;
         let r = namesake::refuse(&args, unknown, std::io::stdin().is_terminal());
-        match r.line {
-            Some(line) => eprintln!("{line}"),
-            None => {
+        let typed = match e.get(clap::error::ContextKind::InvalidSubcommand) {
+            Some(clap::error::ContextValue::String(word)) => Some(word.clone()),
+            _ => None,
+        };
+        // Only a word in the command's place: not one after `team`.
+        let typed = typed.filter(|w| args.first() == Some(w));
+        let meant = typed.as_deref().and_then(cli::suggest);
+        match (r.line, typed, meant) {
+            (Some(line), _, Some(meant)) => eprintln!("{line} Did you mean `hippo-mem {meant}`?"),
+            (Some(line), ..) => eprintln!("{line}"),
+            (None, Some(typed), Some(meant)) => eprintln!(
+                "hippo-mem: no command `{typed}`. Did you mean `hippo-mem {meant}`?\n`hippo-mem -h` lists the commands."
+            ),
+            _ => {
                 let _ = e.print();
             }
         }
@@ -1258,12 +1423,26 @@ fn parse() -> Cli {
     })
 }
 
+/// Set where a reader that goes away is no error (every command but `serve`).
+static CLOSED_PIPE_IS_QUIET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn closed_pipe(e: &anyhow::Error) -> bool {
+    let kind =
+        |c: &(dyn std::error::Error + 'static)| c.downcast_ref::<std::io::Error>().map(std::io::Error::kind);
+    e.chain().any(|c| kind(c) == Some(std::io::ErrorKind::BrokenPipe))
+}
+
 /// Windows gives a program's first thread 1 MB of stack, and an unoptimised
 /// build needs more to read the command line. A thread of our own has the same
 /// room everywhere.
 fn main() -> Result<()> {
     let t = std::thread::Builder::new().name("hippo".into()).stack_size(8 << 20).spawn(run)?;
-    t.join().unwrap_or_else(|p| std::panic::resume_unwind(p))
+    match t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)) {
+        Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
+            Ok(())
+        }
+        done => done,
+    }
 }
 
 #[tokio::main]
@@ -1283,11 +1462,19 @@ async fn run() -> Result<()> {
             _ => {}
         }
     }
+    // Before anything looks at the real store.
+    if matches!(cli.cmd, Cmd::Demo) {
+        exit_quietly_on_closed_pipe();
+        return demo(&cli);
+    }
     private::close(&home());
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
     }
-    if let Cmd::Setup { agent, dry_run, no_hooks, remove } = cli.cmd {
+    if let Cmd::Uninstall { data, dry_run } = cli.cmd {
+        return uninstall(&cli, data, dry_run);
+    }
+    if let Cmd::Setup { agent, yes, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
             if cli.no_model {
                 return Ok(());
@@ -1309,10 +1496,14 @@ async fn run() -> Result<()> {
             }
             Ok(())
         };
-        let o = setup::Options { dry_run, no_hooks, remove };
-        let other = |a| setup::agent(a, o, download);
+        let Some(agent) = agent else {
+            let all = onboard::SetupAll { yes, dry_run, no_hooks };
+            return onboard::setup_all(all, download, || notes_to_import(&cli));
+        };
+        let options = || setup::Options { dry_run, no_hooks, remove, many: false };
+        let other = |a| setup::agent(a, options(), download);
         let done = match agent {
-            Agent::ClaudeCode => setup::claude_code(setup::Options { dry_run, no_hooks, remove }, download),
+            Agent::ClaudeCode => setup::claude_code(options(), download),
             Agent::ClaudeDesktop => other(setup::Agent::ClaudeDesktop),
             Agent::Cursor => other(setup::Agent::Cursor),
             Agent::Gemini => other(setup::Agent::Gemini),
@@ -1329,9 +1520,7 @@ async fn run() -> Result<()> {
             }
         }
         if done.is_ok() && !dry_run && !remove {
-            println!(
-                "Already have notes (CLAUDE.md, AGENTS.md, another memory server)? In a project, `hippo-mem import` shows what it would keep of them."
-            );
+            onboard::ending(notes_to_import(&cli));
         }
         return done;
     }
@@ -1555,7 +1744,8 @@ async fn run() -> Result<()> {
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
         }
-        Cmd::Remember { text, key, global, replaces, share, expires, cues } => {
+        Cmd::Remember { text: words, key, global, replaces, share, expires, cues } => {
+            let text = one_text(&words)?;
             let target = if global { mcp::GLOBAL } else { ns.as_str() };
             if let Some(why) = mcp::too_long(&text) {
                 anyhow::bail!(why);
@@ -1697,6 +1887,7 @@ async fn run() -> Result<()> {
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
                 about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
             }
+            let ids = named(&mut engine, &ns, &ids)?;
             let mut said = Vec::new();
             let done = engine.forget_each(&ids, |id, gone| {
                 said.push((id, if gone { "forgot" } else { "not found" }));
@@ -1884,7 +2075,11 @@ async fn run() -> Result<()> {
             return ui::serve(shared, port, open, &home()).await;
         }
         Cmd::Doctor => {
-            let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
+            let wrong = std::cell::Cell::new(0);
+            let mark = |ok: bool| {
+                wrong.set(wrong.get() + usize::from(!ok));
+                if ok { "ok  " } else { "!!  " }
+            };
             println!("hippo-mem {} at {}", env!("CARGO_PKG_VERSION"), std::env::current_exe()?.display());
             let db = db_path(&cli);
             let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
@@ -1919,18 +2114,27 @@ async fn run() -> Result<()> {
                 println!("{}saving is on (`hippo-mem pause` turns it off)", mark(true));
             }
             for p in held {
-                println!("!!  {p}");
+                println!("{}{p}", mark(false));
             }
             let outdated = stale::scan(engine.conn(), &scope, engine.code.as_ref())?;
             if !outdated.is_empty() {
                 let noun = if outdated.len() == 1 { "memory names" } else { "memories name" };
-                println!("!!  {} {noun} code that changed since (see hippo-mem tidy)", outdated.len());
+                println!(
+                    "{}{} {noun} code that changed since (see hippo-mem tidy)",
+                    mark(false),
+                    outdated.len()
+                );
             }
             for (ok, msg) in setup::namesake_status() {
                 println!("{}{msg}", mark(ok));
             }
-            for (ok, msg) in setup::claude_code_status() {
-                println!("{}{msg}", mark(ok));
+            let shown = |status: setup::Status| match status {
+                setup::Status::Ok => mark(true),
+                setup::Status::Stale => mark(false),
+                setup::Status::Off => "--  ",
+            };
+            for (status, msg) in setup::claude_code_status() {
+                println!("{}{msg}", shown(status));
             }
             for (ok, msg) in confirmed::status(&engine)? {
                 println!("{}{msg}", mark(ok));
@@ -1938,19 +2142,15 @@ async fn run() -> Result<()> {
             if model::switch::is_on(&home(), &cli.llm) {
                 match model::capture::last_failure(engine.conn())? {
                     Some((at, why)) => println!(
-                        "!!  a model reads the sessions, but the last try failed ({}): {why}",
+                        "{}a model reads the sessions, but the last try failed ({}): {why}",
+                        mark(false),
                         mcp::date(at)
                     ),
                     None => println!("{}a model reads the sessions (hippo-mem capture status)", mark(true)),
                 }
             }
             for (status, msg) in setup::agents_status() {
-                let m = match status {
-                    setup::Status::Ok => "ok  ",
-                    setup::Status::Stale => "!!  ",
-                    setup::Status::Off => "--  ",
-                };
-                println!("{m}{msg}");
+                println!("{}{msg}", shown(status));
             }
             let s = scan::scan(&engine)?;
             let msg = match (s.secrets.len(), s.flagged.len()) {
@@ -1961,6 +2161,11 @@ async fn run() -> Result<()> {
                 ),
             };
             println!("{}{msg}", mark(s.secrets.is_empty() && s.flagged.is_empty()));
+            match wrong.get() {
+                0 => println!("\nNothing to mend."),
+                1 => println!("\nOne line marked !! needs a look."),
+                n => println!("\n{n} lines marked !! need a look."),
+            }
         }
         Cmd::Scan { apply } => {
             scan::run(&mut engine, apply)?;
@@ -2119,6 +2324,8 @@ async fn run() -> Result<()> {
         Cmd::Bench { .. }
         | Cmd::Hook { .. }
         | Cmd::Setup { .. }
+        | Cmd::Uninstall { .. }
+        | Cmd::Demo
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
         | Cmd::PlaybookEval { .. }
