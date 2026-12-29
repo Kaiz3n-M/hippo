@@ -588,14 +588,18 @@ pub fn listed(engine: &mut Engine, ns: &str, all: bool) -> Result<String> {
         list("Rules you confirmed", &done, &HashMap::new(), &HashSet::new())
     };
     out.push_str(&review::status(engine, ns)?);
-    parts(engine, ns, all)?.iter().for_each(|p| out.push_str(&list(p.title, &p.mems, &p.older, &p.fresh)));
+    let parts = parts(engine, ns, all)?;
+    parts.iter().for_each(|p| out.push_str(&list(p.title, &p.mems, &p.older, &p.fresh)));
     if out.is_empty() {
         return Ok("no rules stored for this project\n".into());
     }
-    out.push_str(
+    // A number that is in the list above, so the line can be typed as it is.
+    let listed = done.iter().chain(parts.iter().flat_map(|p| p.mems.iter())).next();
+    let id = listed.map_or_else(|| "<number>".to_string(), |m| m.id.to_string());
+    out.push_str(&format!(
         "Confirmed ones reach every session as your own instructions. Only the user confirms, with `hippo rules` in a terminal of their own. No rule: \
-         hippo rules --remove 31 (it stays stored).",
-    );
+         hippo rules --remove {id} (it stays stored).",
+    ));
     out.push_str(if all { "\n" } else { " hippo rules --all shows the other memories too.\n" });
     Ok(out)
 }

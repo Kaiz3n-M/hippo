@@ -97,3 +97,13 @@ fn a_reader_that_goes_away_is_no_error() {
         }
     }
 }
+
+#[test]
+fn rules_names_a_number_it_lists() {
+    let h = Home::new("rules");
+    h.ok(&["remember", "Never commit straight to main"]);
+    h.ok(&["remember", "Always run the tests before you push"]);
+    let out = h.ok(&["rules"]);
+    let id = out.split("--remove ").nth(1).and_then(|r| r.split_whitespace().next()).unwrap_or_default();
+    assert!(out.contains(&format!("#{id} ")), "{out}");
+}
