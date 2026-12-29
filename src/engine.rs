@@ -4760,7 +4760,9 @@ impl Engine {
         for id in behind {
             let q = "SELECT namespace FROM memories WHERE id = ?1 AND superseded_by IS NULL";
             let ns: Option<String> = self.conn.query_row(q, [id], |r| r.get(0)).optional()?;
-            if let (Some(ns), Some(m)) = (ns, self.get(id)) {
+            // From the store: the loaded memories were just let go.
+            let q = "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1";
+            if let (Some(ns), Some(m)) = (ns, self.select_memories(q, [id])?.pop()) {
                 back.push((ns, m));
             }
         }

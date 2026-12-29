@@ -1175,3 +1175,15 @@ fn a_lasting_note_does_not_go_with_one_that_ends() {
     e.forget(short).unwrap();
     assert_eq!(texts(&mut e, "shop"), ["The till listens on port 7000"]);
 }
+
+#[test]
+fn what_an_ended_memory_had_replaced_is_named() {
+    let mut e = Engine::in_memory(None).unwrap();
+    let old = e.remember("shop", "The till listens on port 7000", Some("till.port"), &[], None).unwrap().id;
+    e.set_created_at("shop", old, 1_000).unwrap();
+    let new = e.remember("shop", "The till listens on port 7001", None, &[], Some(old)).unwrap().id;
+    e.conn().execute("UPDATE memories SET expires_at = 5 WHERE id = ?1", [new]).unwrap();
+    let (n, back) = e.purge_expired(None).unwrap();
+    let back: Vec<_> = back.iter().map(|(ns, m)| (&ns[..], m.id, &m.text[..], m.created_at)).collect();
+    assert_eq!((n, back), (1, vec![("shop", old, "The till listens on port 7000", 1_000)]));
+}
