@@ -57,6 +57,31 @@ fn cues_travel_with_a_shared_memory() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A line that a teammate deletes takes nothing of your own with it.
+#[test]
+fn a_line_deleted_by_the_team_leaves_your_own_note() {
+    let dir = scratch("own");
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    let mut a = Engine::open(&dir.join("a.db"), None).unwrap();
+    let mine = a.remember(NS, "The till listens on port 7000", Some("till.port"), &[], None).unwrap().id;
+    a.set_created_at(NS, mine, 1_700_000_000).unwrap();
+    init(&mut a, NS, &dir, false).unwrap();
+    let line =
+        |rest: &str| std::fs::write(file_in(&dir), format!("{{\"id\":\"aaaaaaaa-0001\",{rest}}}\n")).unwrap();
+    line(r#""at":1800000000,"key":"till.port","text":"The till listens on port 9090""#);
+    sync(&mut a, NS, &dir).unwrap();
+    let texts = |e: &mut Engine| -> Vec<String> {
+        e.list(NS, 9, None).unwrap().into_iter().map(|m| m.text).collect()
+    };
+    assert_eq!(texts(&mut a), ["The till listens on port 9090"]);
+    line(r#""deleted":true"#);
+    assert_eq!(sync(&mut a, NS, &dir).unwrap().removed, 1);
+    let m = a.list(NS, 9, None).unwrap();
+    assert_eq!((m.len(), m[0].id, m[0].key.as_deref()), (1, mine, Some("till.port")));
+    assert!(!std::fs::read_to_string(file_in(&dir)).unwrap().contains("7000"), "it stays yours");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// What hippo 0.11 does to the file on a sync: every text on one line, fields
 /// it does not know kept.
 fn by_an_older_hippo(file: &str) -> String {

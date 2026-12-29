@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.28.1
+
+**Fixes a loss of data. Please update if you use capture, a team file or `hippo-mem tidy`.**
+
+### Fixed
+
+- **What hippo deletes by itself no longer takes a memory of your own with it.** Deleting a memory
+  also deletes the older values behind it. That is meant for your own `forget`. But it also happened in these
+  cases, and what stood behind could be a note that you had written yourself. It was then gone for good:
+
+  - **Capture, after a tidy** (since 0.24.0). `hippo-mem tidy --apply` put your note behind a captured one that
+    said nearly the same. `hippo-mem capture undo` then deleted both, though it said that what was
+    replaced is there again, and `tidy --undo` had nothing left to bring back. The same happened without `undo`
+    when you took something back later in the session ("forget that").
+  - **A team file** (since 0.5.0). A teammate shared a value under the same key as a note of your own,
+    which became its older value. When the teammate deleted that line, your next sync deleted your
+    note too, with no question and without `tidy`.
+  - **Facts from manifests, after a tidy** (since 0.9.0). Your note was merged into a fact such as "The project's
+    package manager is pnpm". When the manifest no longer said so, the next session start deleted both.
+  - **Memories with an end** (since 0.6.0). `tidy --apply` deletes them once they have expired, and
+    deleted what they had replaced too.
+  - **`hippo-mem import --prune`, after a tidy** (since 0.20.1): what was merged into an imported note went with it.
+
+  Now each of these deletes only what it is about. What stood behind it is there again as it was, with its key: live, or, if
+  another memory has taken the place since, as the older value of that one. `tidy --undo` still
+  brings back what a tidy merged. `capture undo` refuses to delete what capture did not save.
+- Your own deletions work as before: `hippo-mem forget`, the `forget` tool and the page delete a
+  memory with its older values.
+
+**What is already lost** hippo cannot bring back: it overwrites what it deletes, so the text is not in
+the database any more. It is only where there is another copy: a backup of `~/.hippo` (such as Time Machine), a file of
+`hippo-mem export`, the git history of a team file if you had shared the note, or the session in which you said it
+(`hippo-mem sessions search "<words>"`).
+
 ## 0.28.0
 
 For messages of more than 300 characters in English: bug reports, logs, tasks with their

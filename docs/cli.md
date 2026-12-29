@@ -166,7 +166,7 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   memory. Expiring memories are not shared with the team and not exported if
   session-scoped (dated ones are exported with `expires_at`).
 - `hippo-mem tidy` lists expired memories; `hippo-mem tidy --apply` deletes them (this
-  `--undo` cannot bring back).
+  `--undo` cannot bring back). What such a memory had replaced is there again.
 
 The prompt hook keeps temporary steering this way. See [what the hooks
 do](agents.md#temporary-instructions).

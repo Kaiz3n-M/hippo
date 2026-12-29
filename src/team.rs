@@ -998,7 +998,13 @@ fn import(
             continue;
         }
         if e.deleted {
-            engine.forget(t.mid)?;
+            // With it what else the file has as deleted, and nothing of your own.
+            let theirs: HashSet<i64> = known
+                .values()
+                .filter(|t| t.state == SYNCED && entries.get(&t.sid).is_some_and(|e| e.deleted))
+                .map(|t| t.mid)
+                .collect();
+            engine.forget_alone(&[t.mid], |b| theirs.contains(&b.id))?;
             report.removed += 1;
             continue;
         }

@@ -142,6 +142,36 @@ fn user_memories_win_over_manifest_facts() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// `tidy` may put a note of the user's behind a fact. The fact goes by itself
+/// with the manifest's line, and the note does not go with it.
+#[test]
+fn a_note_behind_a_fact_outlives_it() {
+    let root = repo("behind", &[("package.json", PKG)]);
+    let mut e = Engine::in_memory(None).unwrap();
+    refresh(&mut e, "shop", &root, false).unwrap();
+    let id = |e: &Engine, key: &str| -> i64 {
+        let q = "SELECT id FROM memories WHERE key = ?1 AND superseded_by IS NULL";
+        e.conn().query_row(q, [key], |r| r.get(0)).unwrap()
+    };
+    let mine = e.remember("shop", "Releases are cut on Tuesdays", None, &[], None).unwrap().id;
+    let fact = id(&e, "manifest.test-runner");
+    e.merge(fact, &[mine]).unwrap();
+    // A new version of the line, then none, then no facts at all.
+    let write = |s: String| std::fs::write(root.join("package.json"), s).unwrap();
+    write(PKG.replace("\"vitest\": \"^1.6.0\"", "\"jest\": \"^29.7.0\"").replace("vitest run", "jest"));
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert_ne!(id(&e, "manifest.test-runner"), fact);
+    let there = |e: &mut Engine| e.list("shop", 99, None).unwrap().iter().any(|m| m.id == mine);
+    assert!(!there(&mut e));
+    write("{\"name\": \"shop\", \"packageManager\": \"pnpm@9.1.0\"}".into());
+    refresh(&mut e, "shop", &root, false).unwrap();
+    assert!(live_text(&e, "shop", "manifest.test-runner").unwrap().is_none() && there(&mut e));
+    e.merge(id(&e, "manifest.package-manager"), &[mine]).unwrap();
+    clear(&mut e, "shop").unwrap();
+    assert!(there(&mut e) && e.list("shop", 99, None).unwrap().len() == 1);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn a_manifest_change_supersedes_and_a_replacement_sticks() {
     let root = repo("change", &[("package.json", PKG)]);

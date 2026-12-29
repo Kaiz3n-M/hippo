@@ -25,7 +25,7 @@ use super::{Config, Stage, json_object};
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
 use crate::{inject, off_record, past, pause, secrets, session};
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 use std::collections::{BTreeSet, HashSet};
@@ -746,9 +746,7 @@ fn store(
     });
     e.source = was;
     done?;
-    for i in twice {
-        e.forget(i)?;
-    }
+    e.forget_alone(&twice, |_| false)?;
     r.saved += n.saved;
     r.replaced += n.replaced;
     r.dropped += n.dropped;
@@ -766,18 +764,20 @@ fn mine(conn: &Connection, run: i64, id: i64) -> bool {
         .unwrap_or(false)
 }
 
-/// Delete memory `id` of a run for good, and bring back what it replaced.
+/// Delete memory `id` of a run for good, and nothing else: what it replaced,
+/// and what `tidy` merged into it, is there again.
 fn take_back(e: &mut Engine, id: i64) -> Result<bool> {
-    let rows: Vec<i64> = {
-        let mut q = e
-            .conn()
-            .prepare("SELECT replaced FROM capture_saved WHERE memory_id = ?1 AND replaced IS NOT NULL")?;
-        q.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
-    };
-    for old in rows {
-        e.revive(old, id)?;
-    }
-    let gone = e.forget(id)?;
+    let from = e.source_of(id)?;
+    ensure!(
+        e.stored_text(id).is_none() || matches!(from.as_deref(), Some(source::SESSION | source::CAPTURE)),
+        "#{id} was not saved by capture, so it is not taken back. To delete it: hippo-mem forget {id}"
+    );
+    let gone = e.forget_alone(&[id], |_| false)? > 0;
+    // What took its place in turn stands on what it had replaced.
+    let q =
+        "UPDATE capture_saved SET replaced = (SELECT max(id) FROM memories WHERE superseded_by = memory_id)
+             WHERE replaced = ?1";
+    e.conn().execute(q, [id])?;
     e.conn().execute("DELETE FROM capture_saved WHERE memory_id = ?1", [id])?;
     Ok(gone)
 }
