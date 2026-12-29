@@ -233,6 +233,7 @@ rm ~/.local/bin/hippo         # once every agent is done: by then a link to hipp
 ```sh
 hippo-mem uninstall          # takes it out of every agent; your memories stay
 hippo-mem uninstall --data   # also deletes your memories and the models, after a typed yes
+                             # (close open agent sessions: their servers keep running)
 rm ~/.local/bin/hippo-mem    # the program itself
 ```
 

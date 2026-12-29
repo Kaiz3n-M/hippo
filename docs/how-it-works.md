@@ -663,6 +663,8 @@ hippo-mem sessions search redis --all   # every project
   read to, so a second run reads only what is new. A transcript that is gone
   leaves it at the next run, a damaged index is built again, and
   `hippo-mem sessions forget` deletes it.
+- **One session, once:** a session that is in two of Claude Code's config
+  folders (copied with the settings) is listed once, from the longer copy.
 - **What is in it:** what you typed, what the assistant said, command lines
   (the first line, at most 200 characters) and the paths of files read or
   edited. Never what a tool returned, and not subagents' own transcripts. A
@@ -670,7 +672,8 @@ hippo-mem sessions search redis --all   # every project
 - **Secrets** are masked by the same rules as for memories, before they are
   written and again when shown.
 - **`<private>` parts** of a message, and what was answered to one that has
-  them, are not indexed ([private parts](cli.md#private-parts)).
+  them, are not indexed, also when it was sent while the agent was working
+  ([private parts](cli.md#private-parts)).
 - **Not read:** what was said while saving was [paused](agents.md#pausing),
   and projects you turned off with `hippo-mem sessions ignore` (run it in the
   project; what was indexed of it is deleted at once).
@@ -684,7 +687,7 @@ hippo-mem sessions search redis --all   # every project
 
 For agents there is no new tool. Set `HIPPO_SESSIONS_HINT=1` where the hooks
 run, and a message that asks about an earlier session ("why did we reject
-Redis?") gets one line saying that `hippo-mem sessions search` exists, about 40
+Redis?", "do you remember what we said about Redis?", "didn't we rule it out?") gets one line saying that `hippo-mem sessions search` exists, about 40
 tokens; the agent then runs it in its shell. The session that asks is left out
 of the results (Claude Code says which it is).
 

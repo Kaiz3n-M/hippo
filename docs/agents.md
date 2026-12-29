@@ -4,8 +4,11 @@
 
 `hippo-mem setup <agent>` registers hippo-mem's MCP server with an agent and, where the
 agent has hooks that can add context, installs those too. It keeps a backup of
-every file it changes (next to the file) and leaves your other servers and
-hooks alone.
+every file it changes (`<file>.hippo-backup`, next to it) and leaves your other
+servers and hooks alone. In JSON files only the text of hippo-mem's own entries
+changes: comments, the order, numbers as you wrote them and empty lists stay, and
+so do fields you added to its entry (`env`, a timeout). A backup from before
+hippo-mem was in a file is never overwritten with a later one.
 
 ```sh
 hippo-mem setup                 # finds the agents on this computer, shows the changes, asks once
@@ -46,9 +49,7 @@ hippo-mem. If you have hippo-memory too, whose command is `hippo`, see
 files, not inside the agent itself** (none of them was run; checked
 2026-12-28). If one does not pick hippo-mem up, please report it.
 
-In the files of these six (JSON, where comments are allowed) only the text of
-hippo-mem's own entry changes, so every other line, comment and the order stay, and
-`--remove` gives the file back as it was.
+`--remove` gives the files of these six back as they were.
 
 - **OpenCode.** Its global config is `~/.config/opencode` on every system
   (`XDG_CONFIG_HOME` and `OPENCODE_CONFIG_DIR` are honoured;
@@ -171,8 +172,10 @@ and github.com/QwenLM/qwen-code (docs/users).
 
 ## Adding hippo-mem by hand
 
-hippo-mem will not edit a JSON file that has comments (VS Code and Zed allow them);
-it says so, and you can add the entry yourself. For most apps it is:
+hippo-mem will not edit a file it cannot read, say one with a bracket missing; it
+says so, and you can add the entry yourself. (`uninstall` takes hippo-mem out of
+an agent's other files, then lists each such file with the lines to remove.) For
+most apps it is:
 
 ```json
 {
@@ -470,7 +473,9 @@ decisions (*"we chose SQLite over Postgres because …"*). A correction about th
 task at hand (*"no, the bug is in the parser"*, *"actually it's port 8080"*,
 with "it" undefined) and temporary instructions (*"for now"*, *"for this PR"*,
 *"this sprint"*) are skipped. A fact followed by a request (*"we use pnpm, so
-run pnpm install"*) keeps only the fact.
+run pnpm install"*) keeps only the fact, and so does a request to remember it:
+from *"please remember for this project that we deploy on Fridays"*, hippo-mem
+saves "We deploy on Fridays".
 
 Precision and recall on labelled prompts (`eval/capture.jsonl`, 290 synthetic
 coding-agent prompts written before the new rules, with hard negatives such as

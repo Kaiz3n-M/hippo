@@ -66,6 +66,8 @@ made in February and saved in April is not there in March. Also:
 - Where nothing says when a value was replaced (a `tidy` merge, or an older
   note kept in place of a newer one), the later of the two saving days is
   taken.
+- For which files a memory is, and until when, is shown as it is now: earlier
+  values of those are not kept.
 - A memory edited in place (`scan --apply` masking a secret) shows as it is now.
 - Memories of one session only are left out.
 
@@ -88,7 +90,8 @@ what it writes down is then checked on your computer, and refused if it names a
 listed word.
 
 It **matches words, not meanings**. Whole words, any case and simple plurals
-(`salary` matches "Salaries" and `user.salary_band`); not "pay", "what she
+(`salary` matches "Salaries" and `user.salary_band`), and an accented letter in
+either of its two spellings in Unicode; not "pay", "what she
 earns", or `userSalary` written as one word. Text in a language written without
 spaces is matched only where the term stands between punctuation or spaces.
 What was stored before you added a term stays: `never` says how many memories
@@ -177,7 +180,7 @@ expiring memories as if they were permanent.
 ```
 $ hippo-mem remember --path "src/api/**" "Handlers return Problem JSON"
 saved #1
-for files [paths: src/api/**]
+(only for src/api/**)
 ```
 
 `--path` may be repeated (up to eight). Globs are relative to the project's
@@ -189,8 +192,18 @@ accepted, and `--path` needs a project (a git repository).
 When the agent has edited a matching file, the hook that already speaks while it
 works ([a second look](how-it-works.md), Claude Code only) offers the note, once
 a session, within that hook's limits: one note at a time, five in a context.
-Without that hook the note is recalled like any other. It is also in the
-session's opening brief as before, if it fits there.
+An edit made through the shell (`sed`, a script) is not seen by it.
+
+Wherever the note is shown, to you or to an agent, the files stand before its
+text: `#5 (only for src/api/**) Handlers return Problem JSON`. Globs that read
+as an instruction are not repeated: `(only for some files)`.
+
+Where hippo-mem can tell that this hook is there (Claude Code, with the hook in
+your settings or the project's, not turned off), the note is left out of the
+session's opening brief, since the edit brings it. Everywhere else, the plugin
+and other agents included, it stays in the brief with its files named. Prompts
+and `recall` find it like any other note in both cases, and `hippo-mem last` says
+when the brief left it out.
 
 `list` shows the paths; export, import and the team file carry them; what
 replaces such a memory is for the same files. An older hippo-mem reads the same
@@ -232,6 +245,11 @@ to the end; elsewhere it is taken for a mention of the tag, so a `CLAUDE.md` tha
 explains it stays whole. Case and spaces in the tag do not matter, and a tag
 inside a code block counts too. The agent is told in one line not to save that
 part.
+
+A message sent while the agent is still working counts like any other: replies
+after it are held back until your next message. Claude Code writes such messages
+in a form of their own, which it does not document, so hippo-mem goes by any line
+between two replies that has a private part.
 
 It is a mark for hippo-mem only. **The agent and its provider still see the whole
 message**, and the agent's own transcript keeps it. What the agent says or does
@@ -309,7 +327,9 @@ hippo-mem export --format skills --to skills/         # each playbook as <name>/
 
 The Markdown is grouped by project and kind. A comment before each memory holds
 its key, tags and dates; the text under it is what `import` reads, so you can
-edit it (without a key, an edited text comes in as a new memory). `--to` never
+edit it (without a key, an edited text comes in as a new memory). `import` of a
+folder takes the files of an export as records, with their projects and keys, and
+any other Markdown file beside them as notes. `--to` never
 overwrites a file that hippo-mem did not write, or that was changed since it did.
 
 ## Sharing with a team

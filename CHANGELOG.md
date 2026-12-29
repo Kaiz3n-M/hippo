@@ -3,7 +3,8 @@
 ## 0.27.0
 
 If you use nothing new here and `capture` is off, your agent gets the same recall and hook
-replies as with 0.26.0, except for the first `recall` of a session (under Changed).
+replies as with 0.26.0, except for the first `recall` of a session and what is saved when you
+ask to remember something (both under Changed).
 
 ### Added
 
@@ -36,8 +37,10 @@ replies as with 0.26.0, except for the first `recall` of a session (under Change
   ([past sessions](docs/how-it-works.md#search-of-past-sessions)). With
   `HIPPO_SESSIONS_HINT=1` the prompt hook tells the agent about it when you ask about an
   earlier session.
-- **`remember --path "src/api/**"`** ties a memory to files. In Claude Code it is also offered when
-  the agent edits one of them ([memories for some files](docs/cli.md#memories-for-some-files)).
+- **`remember --path "src/api/**"`** ties a memory to files. It is shown as
+  `(only for src/api/**)` wherever it appears. In Claude Code it is offered when
+  the agent edits one of them, and then left out of the session's opening brief
+  ([memories for some files](docs/cli.md#memories-for-some-files)).
 - **`recall --all-projects`** searches every project's memories and yours.
 - **`--json`** on `recall`, `list`, `show`, `history`, `stats`, `doctor` and `remember`
   ([fields](docs/cli.md#json-output)).
@@ -49,6 +52,12 @@ replies as with 0.26.0, except for the first `recall` of a session (under Change
 - **The first `recall` after a server starts waits for models that are still loading**,
   at most five seconds, so that it gets the same order as later ones. It does not wait for
   a download.
+- "Please remember for this project that X" saves X. Before, it saved "For this project
+  that X", and "Remember this for the project: X" as "This for the project: X". "For all my
+  projects" makes it yours rather than the project's.
+- **Setup edits JSON files in place.** Comments no longer stop it (VS Code, Zed), numbers stay as
+  written (`1.10` became `1.1`), empty hook lists stay, and so do fields you added to
+  hippo-mem's entry. The backup of a file from before hippo-mem was in it is never overwritten.
 - `hippo-mem` alone prints a short overview; a mistyped command gets the nearest one.
   `remember` takes words without quotes where that is safe, and `forget` a key.
 - `hippo-mem doctor` ends with a line that says whether anything needs a look. An agent
@@ -64,6 +73,10 @@ replies as with 0.26.0, except for the first `recall` of a session (under Change
   when the prompt hook had saved it. "Superseded by" marks only the note about the thing that
   moved. These are repairs; a development run held as many facts as before
   ([eval/ahead](eval/ahead/CHECK.md)).
+- A server whose database was deleted or replaced while it ran says so. Before, `remember`
+  answered "saved" and nothing was kept.
+- Setup: instructions files with Windows line ends grew at each run; a link to a file that is
+  not there yet was replaced by a file.
 - Setup said "removeed", and that it downloads 190 MB; it is about 290 MB.
 - `hippo-mem rules` gave a number to remove that was not in its list.
 - A command whose output goes to a program that stops reading (`| head`) ends quietly, also on
