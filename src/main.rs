@@ -40,6 +40,7 @@ mod past;
 mod pause;
 mod playbook;
 mod playbook_eval;
+mod plugin;
 mod private;
 mod project;
 mod rerank;
@@ -1296,6 +1297,9 @@ async fn run() -> Result<()> {
     if !matches!(cli.cmd, Cmd::Serve { .. }) {
         exit_quietly_on_closed_pipe();
     }
+    if matches!(cli.cmd, Cmd::Serve { http: None, .. }) && plugin::server_is_there_already() {
+        return plugin::serve_nothing().await;
+    }
     if let Cmd::Setup { agent, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
             if cli.no_model {
@@ -1363,6 +1367,10 @@ async fn run() -> Result<()> {
         return Ok(());
     }
     if let Cmd::Hook { event, format } = cli.cmd {
+        let name = clap::ValueEnum::to_possible_value(&event);
+        if name.is_some_and(|n| plugin::hook_runs_already(n.get_name())) {
+            return Ok(());
+        }
         // Never block or break the user's prompt: errors mean no output.
         let start = matches!(event, HookEvent::SessionStart);
         let mut who = None;

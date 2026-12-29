@@ -1,9 +1,11 @@
-//! `hippo setup` on files people wrote by hand, comments and all, with the real
-//! binary in a throwaway home.
+//! `hippo setup` on files people wrote by hand, comments and all, and the
+//! Claude Code plugin in `plugin/`, both with the real binary in a throwaway
+//! home.
 
-use serde_json::Value;
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 const HIPPO: &str = env!("CARGO_BIN_EXE_hippo");
 
@@ -138,4 +140,84 @@ fn opencode_keeps_reading_claude_md() {
     let out = home.hippo(&["setup", "opencode"]);
     assert!(out.contains("no AGENTS.md made"), "{out}");
     assert!(!home.0.join(".config/opencode/AGENTS.md").exists());
+}
+
+/// The plugin's hooks as Claude Code runs them: through `sh`, `hippo` found on
+/// PATH, `HIPPO_PLUGIN` set by the command itself.
+#[cfg(unix)]
+#[test]
+fn the_plugin_gives_way_to_setup_and_says_when_hippo_is_missing() {
+    let home = Home::new("plugin");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let plugin: Value = serde_json::from_str(&read(&root.join("plugin/hooks/hooks.json"))).unwrap();
+    let line = |event: &str| plugin["hooks"][event][0]["hooks"][0]["command"].as_str().unwrap().to_string();
+    let run = |event: &str, path: &str, input: Value| {
+        let mut c = Command::new("/bin/sh");
+        c.arg("-c").arg(line(event)).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        home.env(&mut c);
+        c.env("PATH", path);
+        let mut child = c.spawn().unwrap();
+        // A hook that does nothing may be gone before it is written to.
+        let _ = child.stdin.take().unwrap().write_all(input.to_string().as_bytes());
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{event}: {out:?}");
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let nowhere = home.0.join("nowhere").display().to_string();
+    let missing: Value = serde_json::from_str(&run("SessionStart", &nowhere, json!({}))).unwrap();
+    assert!(missing["systemMessage"].as_str().unwrap().contains("not installed"), "{missing}");
+    for event in ["UserPromptSubmit", "Stop", "PreToolUse", "SessionEnd"] {
+        assert_eq!(run(event, &nowhere, json!({})), "", "{event}");
+    }
+
+    let path = Path::new(HIPPO).parent().unwrap().display().to_string();
+    let say = |p: &str| json!({"session_id": "s", "cwd": home.0.join("work"), "prompt": p});
+    let saved = run("UserPromptSubmit", &path, say("remember that I prefer pnpm"));
+    assert!(saved.contains("pnpm"), "{saved}");
+    let ask = say("which package manager should I use to add a dependency?");
+    assert!(run("UserPromptSubmit", &path, ask.clone()).contains("pnpm"));
+    // With `hippo setup claude-code` beside the plugin, the settings' hook is
+    // the one that runs.
+    let settings = json!({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command",
+        "command": format!("{HIPPO} hook prompt")}]}]}});
+    let file = home.write(".claude/settings.json", &settings.to_string());
+    assert_eq!(run("UserPromptSubmit", &path, ask.clone()), "");
+    assert!(run("SessionStart", &path, say("")).contains("pnpm"), "no settings hook for this event");
+    std::fs::remove_file(file).unwrap();
+    home.write("work/.claude/settings.local.json", &settings.to_string());
+    assert_eq!(run("UserPromptSubmit", &path, ask), "");
+}
+
+#[test]
+fn the_plugins_server_has_no_tools_beside_the_users_own() {
+    let home = Home::new("server");
+    let tools = |plugin: bool| {
+        let mut c = Command::new(HIPPO);
+        c.arg("serve").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        home.env(&mut c);
+        if plugin {
+            c.env("HIPPO_PLUGIN", "claude");
+        }
+        let mut child = c.spawn().unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        let mut out = BufReader::new(child.stdout.take().unwrap());
+        let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}});
+        writeln!(stdin, "{init}").unwrap();
+        let mut line = String::new();
+        out.read_line(&mut line).unwrap();
+        writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap();
+        writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).unwrap();
+        line.clear();
+        out.read_line(&mut line).unwrap();
+        drop(stdin);
+        let _ = child.wait();
+        let v: Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
+        v["result"]["tools"].as_array().unwrap().len()
+    };
+    assert_eq!(tools(true), 4, "nothing else: the plugin's server is the hippo");
+    let mine = json!({"mcpServers": {"hippo": {"command": "/opt/hippo", "args": ["serve"]}}});
+    home.write(".claude.json", &mine.to_string());
+    assert_eq!(tools(true), 0);
+    assert_eq!(tools(false), 4, "the user's own server is as ever");
 }

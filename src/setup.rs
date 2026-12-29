@@ -34,10 +34,22 @@ fn settings_path() -> PathBuf {
     claude_dir().join("settings.json")
 }
 
+/// Claude Code's own file, where it keeps the MCP servers the user added.
+pub fn claude_json() -> PathBuf {
+    env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json")
+}
+
+/// The plugin in this repository (`plugin/`), by the name `/plugin` gives it.
+const PLUGIN: &str = "hippo-mem@hippo-mem";
+
+fn has_plugin(settings: &Value) -> bool {
+    settings["enabledPlugins"][PLUGIN] == true
+}
+
 /// Whether Claude Code runs our hooks.
 pub fn claude_has_hooks() -> bool {
     let s = std::fs::read_to_string(settings_path()).unwrap_or_default();
-    serde_json::from_str(&s).is_ok_and(|v: Value| has_our_hooks(&v))
+    serde_json::from_str(&s).is_ok_and(|v: Value| has_our_hooks(&v) || has_plugin(&v))
 }
 
 /// The user's home folder as the agents see it. On Windows that is
@@ -148,7 +160,7 @@ const CLAUDE_EVENTS: &[(&str, &str)] = &[
 /// The calls the `pre-tool` hook reads (`guard::call`).
 const GUARDED_TOOLS: &str = "Bash|Edit|Write|MultiEdit";
 
-fn claude_specs(exe: &Path) -> Vec<HookSpec> {
+pub fn claude_specs(exe: &Path) -> Vec<HookSpec> {
     let mut s = specs(exe, CLAUDE_EVENTS);
     for h in &mut s {
         h.matcher = match h.event {
@@ -183,7 +195,8 @@ pub fn follow_capture() -> Result<bool> {
     let before: Value = serde_json::from_str(&old)
         .with_context(|| format!("{} is not valid JSON; not touching it", path.display()))?;
     if !has_our_hooks(&before) {
-        return Ok(false);
+        // The plugin's hooks need no change.
+        return Ok(has_plugin(&before));
     }
     let after = with_session_end(before.clone(), &this_exe()?, reads_sessions());
     if after != before {
@@ -479,7 +492,7 @@ pub fn with_copilot_hooks(config: Value, exe: &Path, add: bool) -> Value {
 /// none, otherwise whether it is ours. It is in `.claude.json`; without that
 /// file and if `ask`, `claude mcp get` is asked.
 fn claude_server(name: &str, ask: bool) -> Option<bool> {
-    let file = env_dir("CLAUDE_CONFIG_DIR", user_home).join(".claude.json");
+    let file = claude_json();
     if file.exists() {
         return read_config(&file)["mcpServers"].get(name).map(namesake::is_our_server_json);
     }
@@ -550,6 +563,10 @@ pub fn claude_code_status() -> Vec<(bool, String)> {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or(Value::Null);
     let exe = this_exe().ok().map(|e| shell_path(&e));
+    if has_plugin(&settings) && !has_our_hooks(&settings) {
+        out.push((true, "hooks and MCP server: from the hippo-mem plugin (`/plugin`)".into()));
+        return out;
+    }
     for &(event, arg) in CLAUDE_EVENTS.iter().chain(reads_sessions().then_some(&SESSION_END)) {
         let cmds: Vec<String> = settings["hooks"][event]
             .as_array()

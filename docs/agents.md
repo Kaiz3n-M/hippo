@@ -93,6 +93,33 @@ Windows, `~` is `%USERPROFILE%`, and the VS Code, Zed and Claude Desktop
 files are under `%APPDATA%` (`Code\User\mcp.json`, `Zed\settings.json`,
 `Claude\claude_desktop_config.json`).
 
+## The Claude Code plugin
+
+Instead of `hippo setup claude-code`, inside Claude Code:
+
+```
+/plugin marketplace add Kaiz3n-M/hippo-mem
+/plugin install hippo-mem@hippo-mem
+```
+
+The plugin connects the MCP server and the hooks. It downloads nothing: the
+`hippo` binary has to be on `PATH` ([install](../README.md#try-it-in-one-minute)), and until
+it is, each session start says so and the hooks do nothing. The models are
+fetched by the first `hippo serve`, as for any MCP client.
+
+With `hippo setup claude-code` there as well, nothing runs twice: a plugin hook
+whose event your settings (user or project) already hook does nothing, and
+where you have added hippo's MCP server yourself the plugin's one offers no
+tools. `hippo setup claude-code --remove` hands over to the plugin again.
+
+What the plugin does not have: the note [while the agent
+works](#what-the-hooks-do) (after a command, an edit or a failure), which needs
+a hook that names your own MCP server. `hippo setup claude-code` has it.
+
+The hooks are `sh` commands, so on Windows they need Git Bash. The plugin needs
+a hippo newer than 0.25.1: an older one does not know to give way, and would
+run beside your own hooks.
+
 ## What each agent can do
 
 What decides how well memory works in an agent is whether a command can add

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "hippo": {
+      "command": "hippo",
+      "args": [
+        "serve"
+      ],
+      "env": {
+        "HIPPO_PLUGIN": "claude"
+      }
+    }
+  }
+}
