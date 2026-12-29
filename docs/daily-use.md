@@ -50,7 +50,7 @@ that order the closest memories.
 **Automatic memory.** `hippo-mem setup` adds hooks where the agent supports them:
 
 - *On every prompt*, hippo-mem searches this project's memories and yours, and adds
-  what clears its threshold to the agent's context (under 1,000 characters).
+  what clears its threshold to the agent's context (under 1,000 characters, 2,000 for a long message).
   Most prompts add nothing.
 - *From what you type*, it keeps plain statements: *"I prefer pnpm"* goes to
   your personal memory; *"we deploy to Fly.io from main"*, *"no, we use

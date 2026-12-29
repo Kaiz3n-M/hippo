@@ -352,10 +352,7 @@ pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &Notes) -> Vec<Hit> 
 pub const LONGEST: usize = 20_000;
 
 fn clip(question: String) -> String {
-    match question.char_indices().nth(4000) {
-        Some((i, _)) => question[..i].to_string(),
-        None => question,
-    }
+    crate::hook::long_query(&question).into_owned()
 }
 
 /// Of a similar memory, enough to tell which one it is.
@@ -698,7 +695,8 @@ pub fn numbered(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<
 }
 
 /// The memory or playbook `#12` names, whole: what a pointer to a playbook or
-/// the part of a long note sends the agent to.
+/// the part of a long note sends the agent to. Of a number without one, that:
+/// a search would bring other memories, which look like the one asked for.
 pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<String>> {
     let Some(id) = playbook::by_id(query) else { return Ok(None) };
     if let Some(memory) = numbered(e, nss, query)? {
@@ -711,7 +709,24 @@ pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<Str
             return playbook_text(e, &m).map(Some);
         }
     }
-    Ok(None)
+    // In the same words whether there was never one or it is not to be seen here.
+    let none = format!("no memory #{id} here");
+    let Some(now) = nss.iter().find_map(|ns| e.replaced_by(ns, id)) else { return Ok(Some(none)) };
+    Ok(Some(match numbered(e, nss, &format!("#{now}"))? {
+        Some(memory) => {
+            let hits = cut(vec![Hit { memory, score: 0.0 }]);
+            let line = hits.first().map(|h| shown_noted(&h.memory, &notes(e, &[&h.memory])));
+            format!("#{id} was replaced by {}", line.unwrap_or_default())
+        }
+        None => none,
+    }))
+}
+
+/// Whether `#12` names a playbook.
+pub fn is_playbook(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<bool> {
+    let Some(id) = playbook::by_id(query) else { return Ok(false) };
+    let of = |ns: &&str| anyhow::Ok(e.live_playbooks(ns)?.iter().any(|m| m.id == id));
+    Ok(nss.iter().map(of).collect::<anyhow::Result<Vec<_>>>()?.contains(&true))
 }
 
 /// The playbook a question asks for, whole, or a pointer to it when it may

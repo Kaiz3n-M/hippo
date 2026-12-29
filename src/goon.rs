@@ -515,7 +515,7 @@ fn read(path: &Path) -> End {
         let line = String::from_utf8_lossy(line);
         let user = line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"");
         let other = !user && !line.contains("\"type\":\"assistant\"") && !off_record::Queued::may_be(&line);
-        if other && !off_record::marked(&line) || !crate::pause::heard(path, &line) {
+        if other && !off_record::marked(&line) && !queued.waits() || !crate::pause::heard(path, &line) {
             continue;
         }
         let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };

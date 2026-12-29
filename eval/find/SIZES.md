@@ -70,6 +70,8 @@ If one is missed it is said so, and no number is moved.
 
 ## Result of the blind test
 
+**Measured before the last change to long notes shown in part; the difference stands [at the end](#the-fix-after-a-review-and-what-it-costs).**
+
 8,931 long prompts with an answer, 7,152 of other projects and 1,797 about something not stored, in 3,576 stores cut from 360 places; 17,880 replies of each program, and 1,293 to ordinary short questions. In %, 0.25.0 / new; the difference with its 95% range.
 
 | | short notes | long notes | all |
@@ -78,6 +80,8 @@ If one is missed it is said so, and no number is moved.
 | hook speaks, other project's prompt | 47 / 25, -21.9 (-23.5 to -20.2) | 37 / 17, -20.2 (-22.1 to -18.4) | 42 / 21, -21.0 (-22.3 to -19.7) |
 | hook speaks, nothing about it stored | 75 / 60, -15.4 (-20.1 to -10.5) | 65 / 56, -9.2 (-16.7 to -1.8) | 70 / 58, -12.2 (-17.4 to -7.0) |
 | rule in `recall` | 75 / 82, +7.4 (+5.7 to +9.2) | 77 / 91, +13.0 (+10.5 to +15.7) | 76 / 86, +10.2 (+8.6 to +11.8) |
+| BM25 in the same room: hook, 1,000 characters | 66 | 26 | 46 |
+| BM25 in the same room: `recall`, the mean length of the new replies | 79 | 86 | 82 |
 
 By size of the store and length of the needed note:
 
@@ -128,3 +132,21 @@ None of this was in the rule, and nothing was changed by it.
 
 - **The stores of 30 again, with the encoders loaded** (`--ready --only 30-short 30-mixed-short`; the same 831 questions, 0.25.0 and 0.28.0): the needed short note is in `recall` for 90.1 / 89.9%, -0.2 (-2.4 to +2.0) instead of -3.4. So the loss came from first questions that were answered without the encoders. By kind of question: bug reports +1.4 (-1.5 to +5.0), logs -4.3 (-9.2 to +0.4), tasks +2.2 (-0.7 to +5.2). In the hook +10.6 (+7.8 to +13.4), as before. A user of 0.25.0 to 0.26.0 could meet such a first question; since 0.27.0 `recall` waits for models that are loading, up to five seconds.
 - **The merged program (0.28.0, on top of 0.27.0) against the frozen one**, TZ=UTC. The first 1,435 questions of the run: the hook gives the same bytes at all of them; `recall` at 1,147 of the 1,148 that are not the first of their cell, and at 20 of the 287 that are, for the wait. The first 432 ordinary questions: the hook the same at all, `recall` at all 288 later ones and 116 of 144 first ones. With the encoders loaded in both, 720 questions: the hook the same at all, `recall` at 719. The one that differs is the same in both comparisons, another project's prompt whose last of six weak matches is another note. The scores are the same to the last bit; the frozen program wrongly called that note "superseded by" another one, and with these words it no longer fitted. 0.27.0 asks more closely what a change is about, and does not say it.
+
+### The fix after a review, and what it costs
+
+All figures above were measured before it. A review found that a part of a long note could leave out what takes it back. The rule for parts is now stricter and a long message has room for 2,000 characters instead of 1,000 (reasons and test in [PARTS.md](PARTS.md)); of a message over 4,000 characters the first and the last 2,000 are read, which no message of this material has.
+
+The program before and after the fix, at the same 12,175 long prompts of the run (the first 34% of all cells, chosen before; 6,087 with an answer, 4,870 of other projects, 1,218 about something not stored). The material was known by then, so these are development figures, not a blind test. "Shown" counts only if the rule stands in what is shown, not if the note is named.
+
+| | before | after | difference (95% range) |
+|---|---:|---:|---:|
+| hook shows the needed note | 57.3% | 58.7% | +1.4 (-0.4 to +3.1) |
+| ... a short one | 59.2% | 59.7% | +0.5 (+0.3 to +0.8) |
+| ... a long one | 55.4% | 57.6% | +2.2 (-1.5 to +5.7) |
+| hook speaks, other project's prompt | 21% | 21% | none changed |
+| hook speaks, nothing about it stored | 58% | 58% | none changed |
+| characters shown where there is an answer, mean | 893 | 1,234 | +341 |
+
+The gain comes from the room and hides a loss. By length of the needed note: 400 to 699 characters 28 / 40%, 700 to 1,199 62 / 68%, **from 1,200 on 71 / 62%**: there the note is now often only named. In 17% of all replies a note is only named.
+

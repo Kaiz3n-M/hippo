@@ -8,13 +8,21 @@ story. In a store without long memories nothing changes for shorter ones.
 ### Fixed
 
 - **The prompt hook no longer stays silent when the best memory is long.** Over
-  1,000 characters it showed nothing. Now it shows the sentences that bear on your
-  message, says how to get the rest, and goes on to the next memory. `recall` with a
-  number, such as "#12", gives any memory whole.
-- **Long messages are read to their end.** The models that order memories read only
-  the beginning of a question and of a memory. Now the words of the whole message count
-  too, and for `recall` the meaning of all its parts. A short memory is still
-  judged by the model that can read it whole.
+  1,000 characters it showed nothing. Now long messages have room for 2,000, and where a
+  memory still does not fit it shows the sentences that bear on your message and goes on to
+  the next memory. Such a part brings everything in the memory that ends, replaces or limits
+  something ("Don't", "since May", "only for"); if that does not fit, or the memory is not
+  in English, the hook only names the memory. In a test with 32 memories written to mislead
+  when read in part, a model that compared them found none of 35 parts misleading, and 19 of
+  56 without this rule ([eval/find](eval/find/PARTS.md)).
+- **`recall` with a number**, such as "#12", gives that memory: whole, or its first 20,000
+  characters. For a replaced one it says what replaced it, and for a number that is not
+  here it says so.
+- **Long messages are read further than their beginning.** The models that order memories
+  read only the beginning of a question and of a memory. Now the words of up to 4,000
+  characters count too (of a longer message the first and the last 2,000), and for `recall`
+  the meaning of all these parts. A short memory is still judged by the model that can read
+  it whole.
 
   A blind test, its rule and program fixed before the material was written: 8,931 long
   messages about ten invented code bases, in stores of 5 to 1,000 memories
@@ -31,7 +39,7 @@ story. In a store without long memories nothing changes for shorter ones.
 
 - **What you type while Claude Code works** was seen by the prompt hook only. `hippo-mem sessions`,
   `capture` (also when you take something back), playbooks and "let's carry on" now read it
-  like any other message. `<private>` parts, pauses and the never-save list hold for it.
+  like any other message, and the same words again after an answer count as a new one. `<private>` parts, pauses and the never-save list hold for it.
   The index of past sessions is built again once.
 
 ### Known weak spots
@@ -45,10 +53,14 @@ story. In a store without long memories nothing changes for shorter ones.
 - Text search shows more of the short memories, but it never stays silent.
 - At 20 long messages from recorded agent runs the memory that 0.24 showed first is shown at 14
   to 17 with stores of 5 to 1,000, and by 0.25 at 15 to 18. Nobody judged whether it was needed.
-- **`recall` takes a third to a half longer for long questions**: about 105 to 117 ms instead
+- **`recall` takes a third to a half longer for long questions**: 103 to 117 ms instead
   of 79 with 10,000 memories. The hook takes 7 to 8% longer for long messages (158 ms
   instead of 146). Short ones take as long as before.
-- The hook adds more text at long messages, 890 characters on average instead of 668.
+- The hook adds more text at long messages, about 1,230 characters on average instead of 668.
+- The blind test was run before the last change to how long memories are shown in part. On
+  12,175 of the same messages the hook then shows the needed memory at 58.7% instead of 57.3%
+  and speaks up as often as before. But memories of 1,200 characters or more are now often
+  only named: what is needed from them is shown in 62% instead of 71%.
 - All of this was measured with invented projects, on notes and questions written by a model.
 
 ## 0.27.0
