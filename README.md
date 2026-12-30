@@ -186,6 +186,7 @@ conditions.
 | 11 scripted coding tasks: did the agent do what an earlier session taught it? ([outcomes](docs/benchmarks.md#coding-agent-outcomes)) | 98% with hippo-mem 0.11.0, 82% with Claude Code's auto-memory, 62% with none |
 | 12,175 long messages (bug reports, logs, tasks) about ten invented code bases ([test](eval/find/SIZES.md)); development figures, not a blind test | the prompt hook shows the needed note whole for 58%, up from 32% with 0.27; it speaks up at 21% of those about another project, down from 42% |
 | 35,400 long messages about ten other invented code bases, a blind test ([test](eval/find/QUIET.md)) | about something not stored the hook speaks up at 36%, down from 54% with 0.28.0; about another project at 9%, down from 20%; it shows the needed note for 55% (54%) |
+| [sde-bench](eval/sdebench/live/README.md): 27 bugs that an earlier conversation had decided how to fix, 81 agent sessions each way (Claude Haiku 5.5). A memory vendor made this test so that memory decides: the obvious fix is wrong on purpose | fixed as decided: 40 of 81 with hippo-mem 0.29.0, 47 of 81 with all notes in one plain file that is always loaded, 3 of 81 with no memory |
 | 16 small projects: questions about earlier sessions ([test](eval/save/README.md)) | 86% right, up from 33% with 0.19.1; the work cost 29% more |
 
 Against other local memory servers hippo-mem comes out ahead on some sets and behind

@@ -1132,6 +1132,36 @@ or memories were loaded, which the runner checks from each call's
 `system/init` event. The whole run, 535 units with the pilot and discarded
 versions, cost about $11 at list prices ($2.7 of it Haiku).
 
+### sde-bench: a bug fixed the way it was decided
+
+An agent fixes a bug whose right fix was settled in an earlier conversation. **With
+hippo-mem 0.29.0 it fixed 40 of 81 that way, with a plain file of every note, always
+loaded, 47 of 81, and without memory 3 of 81** (29 December 2026, Claude Haiku 5.5, 27
+bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
+[rule](../eval/sdebench/live/RULE.md) committed first).
+
+| | difference | 95% range | by the rule |
+|---|---:|---:|---|
+| hippo-mem minus no memory | +45.7 points | +28.4 to +63.0 | a gain |
+| hippo-mem minus the notes file | -8.6 points | -24.7 to +7.4 | no clear difference; the file is ahead in the count |
+
+- **A memory vendor (Hindsight) made this test so that memory decides.** The obvious
+  fix is wrong on purpose. It shows that decisions are carried over, not that hippo-mem
+  makes coding agents better in general.
+- It was not blind: we had read the bugs before, and 0.28.0 mended a fault that they
+  showed.
+- The notes come from `hippo-mem capture past`, which the user has to start. Without it these
+  conversations leave nothing in memory.
+- The file holds the same notes, about 62,000 characters, all of them loaded in every
+  session. How that compares with thousands of notes was not measured.
+- Six more bugs, whose decision was amended later, are counted without a claim:
+  hippo-mem 12 of 18, the file 10, no memory 0.
+- Our own runner, one model, one small library, short invented conversations in English. These
+  are not figures of the benchmark, and cannot be put beside its published ones.
+- Five of the 27 bugs were solved in no way. Looked at afterwards, so a lead and no
+  finding: where all of a bug's own notes stood before the agent unasked, 12 of 15 sessions solved
+  it, otherwise 40 of 84; those with many notes are also the harder ones.
+
 ## Doing multi-step work again
 
 `eval/procedural/` asks whether an agent repeats *how something is done*: a

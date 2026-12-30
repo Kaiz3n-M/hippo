@@ -48,6 +48,10 @@
   47 of 70 such questions in a blind test, at 52 of 70 among 1,000 other memories.
   Whether answers get better by it was not measured
   ([eval/pair](../eval/pair/PLAN.md)).
+- **A plain file with every note can do as well or better while it is small.** Where an
+  earlier conversation had decided how to fix a bug, an agent fixed 40 of 81 that way
+  with hippo-mem and 47 of 81 with all of about 320 notes in one file that is always
+  loaded ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)).
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
   threshold only 51% of such questions in our dataset get their answer in the
