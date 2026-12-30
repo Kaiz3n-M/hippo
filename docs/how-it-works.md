@@ -1529,6 +1529,16 @@ model runs once more. On 70 new questions that take two memories both were shown
 8, and for 18 instead of 5 among 1,000 others; about two in three second ones still do not come.
 Whether answers get better was not measured ([eval/pair](../eval/pair/PLAN.md)).
 
+**The rest of a decision.** One conversation gives several notes, and a prompt
+finds only those that share words with it. So when two or more of the notes that
+the hook shows whole came from the same conversation, and were saved at most two places
+from one another, up to two others come along under "(From the same conversation as #12,
+#14:)": saved at most three places from one of these, with a cosine of 0.3 or more to it, the nearest first.
+They come whole and of at most 600 characters, in the room that is left, and never
+from the running session. One note of a conversation brings none: at prompts without a
+stored answer that added about 55% text. A first rule, with three notes and a line naming more
+by number, missed its bars for length and accuracy ([eval/together](../eval/together/PLAN.md)).
+
 ### Following a name
 
 "Who should review the change to the service Petra owns?" is answered by a

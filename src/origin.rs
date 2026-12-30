@@ -113,6 +113,24 @@ pub fn of(conn: &Connection, id: i64) -> Option<Origin> {
         .unwrap_or_default()
 }
 
+/// The sessions of these memories, where they are known.
+pub fn sessions(conn: &Connection, ids: &[i64]) -> Vec<(i64, String)> {
+    if !made(conn) {
+        return vec![];
+    }
+    let of = |id: &i64| -> Option<(i64, String)> {
+        let mut q = conn.prepare_cached("SELECT session FROM memory_origin WHERE id = ?1").ok()?;
+        q.query_row([id], |r| r.get::<_, Option<String>>(0)).optional().ok()??.map(|s| (*id, s))
+    };
+    ids.iter().filter_map(of).collect()
+}
+
+/// The memories that came from `session`.
+pub fn from_session(conn: &Connection, session: &str) -> rusqlite::Result<Vec<i64>> {
+    let mut q = conn.prepare_cached("SELECT id FROM memory_origin WHERE session = ?1")?;
+    q.query_map([session], |r| r.get(0))?.collect()
+}
+
 /// The quote of `id` as it is stored, for `scan` and `forget --about`.
 pub fn stored(conn: &Connection, id: i64) -> Option<String> {
     if !made(conn) {
