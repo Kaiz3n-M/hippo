@@ -66,3 +66,21 @@ Seen before: the bugs, so nothing here is a result.
 ## The blind material
 
 Five invented projects that are no libraries (a phone app, firmware, a data pipeline, a game, an office system), six working conversations each in a terse chat style; in three one thing is decided, in three two to four; 12 decisions a project. One call writes a project's conversations and its decisions with their parts; another, which sees only a line on what each decision is about, writes the later tasks, six tasks about things never decided, and ordinary messages. `capture` as it is reads each when it is over (`capture on`, the hooks, `capture run`; `capture past` was meant at first, but only a person may start that, and an agent runs this study). Which note holds which part is marked before the hook is run. All 30 conversations go into one store with the 316 notes of the other 140, once more with 1,000 notes without a source.
+
+## First blind run: not passed
+
+60 tasks, 30 messages about things never decided, 40 ordinary ones; 337 notes from 30 conversations (45 model calls), beside 316 others, and beside 1,000 more. 220 of the decisions' parts are held by a note.
+
+| bar | small store (653) | large store (1,653) | |
+|---|---:|---:|---|
+| 1. parts in view, +15 points, lower end above +5 | 47.5% to 69.1%: +21.6 (+15.3 to +28.8) | 41.5% to 62.4%: +20.9 (+15.4 to +27.2) | held |
+| 2. all parts in view, not fewer | 6 to 31 | 6 to 25 | held |
+| 3. notes lost, 0 | 0 | 0 | held |
+| 4. speaks at other prompts, 0 | 0 | 0 | held |
+| 5. characters at all prompts, at most +25% | +41.2% | +31.6% | **missed** |
+| 6. characters where the answer is not stored, at most +15% | +27.5% | +8.6% | **missed in the small store** |
+| 7. companions of the decision asked for, several decisions, at least 60% | 49 of 98 (50%) | 50 of 91 (55%) | **missed** |
+
+The pointer alone, worked out from the same run: at hand 72.9% and 66.1%, +6.7% and +5.0% characters (at most +6%): **missed in the small store**. How often an agent follows it is not known; in sde-bench it called `recall` in 41 of 99 sessions.
+
+So this rule is not taken. What it lacks: a conversation with several decisions gives companions of the others, and three whole notes are much text. The material is known from here on.
