@@ -654,6 +654,9 @@ pub fn follow_capture() -> Result<bool> {
         // The plugin's hooks need no change.
         return Ok(has_plugin(&before));
     }
+    if let Some(why) = wrong_event(&before, reads_sessions().then_some(SESSION_END.0).into_iter()) {
+        bail!("{}: {why}; not touching it, so no session is read when it ends", path.display());
+    }
     let after = with_session_end(before.clone(), &this_exe()?, reads_sessions());
     if after != before {
         apply(&path, &Plan::Write(rewritten(Some(&old), &after)?))?;
@@ -794,6 +797,14 @@ fn has_our_hooks(config: &Value) -> bool {
         .any(|g| is_ours(g) || g["hooks"].as_array().is_some_and(|hs| hs.iter().any(is_ours)))
 }
 
+/// The first of `events` under which something else than a list of hooks stands: ours has no
+/// place there. `null` is as good as nothing.
+fn wrong_event<'a>(config: &Value, mut events: impl Iterator<Item = &'a str>) -> Option<String> {
+    let wrong = |v: &Value| !v.is_null() && !v.is_array();
+    let event = events.find(|e| wrong(&config["hooks"][*e]))?;
+    Some(format!("`hooks.{event}` is not a list"))
+}
+
 /// The events whose list is empty as it is.
 fn empty_lists(hooks: &serde_json::Map<String, Value>) -> Vec<String> {
     hooks.iter().filter(|(_, l)| l.as_array().is_some_and(Vec::is_empty)).map(|(k, _)| k.clone()).collect()
@@ -833,6 +844,9 @@ pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> 
             }
             entry.insert("hooks".into(), json!([s.handler]));
             let groups = hooks.entry(s.event).or_insert_with(|| json!([]));
+            if groups.is_null() {
+                *groups = json!([]);
+            }
             if let Some(a) = groups.as_array_mut() {
                 a.push(Value::Object(entry));
             }
@@ -883,7 +897,11 @@ fn with_flat_hooks(mut config: Value, add: &[(&str, Value)]) -> Value {
     }
     hooks.retain(|k, l| none.contains(k) || l.as_array().is_none_or(|a| !a.is_empty()));
     for (event, entry) in add {
-        if let Some(a) = hooks.entry(*event).or_insert_with(|| json!([])).as_array_mut() {
+        let list = hooks.entry(*event).or_insert_with(|| json!([]));
+        if list.is_null() {
+            *list = json!([]);
+        }
+        if let Some(a) = list.as_array_mut() {
             a.push(entry.clone());
         }
     }
@@ -1061,6 +1079,7 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
         if claude_here() {
             out.push((Status::Off, "Claude Code: not set up (`hippo-mem setup claude-code`)".into()));
         }
+        out.extend(record_broken().map(|why| (Status::Stale, format!("Claude Code: {why}"))));
         return out;
     }
     let status = |ok: bool| if ok { Status::Ok } else { Status::Stale };
@@ -1085,7 +1104,10 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
             }
             None => out.push((
                 Status::Stale,
-                format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
+                match wrong_event(&settings, std::iter::once(event)) {
+                    Some(why) => format!("{event} hook: not installed: {}: {why}", path.display()),
+                    None => format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
+                },
             )),
             Some(c) => {
                 let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
@@ -1223,6 +1245,13 @@ fn wrong_kind(record: &Value) -> Option<&'static str> {
         true if servers.is_none_or(|s| s.is_object() || s.is_null()) => None,
         true => Some("holds something else than servers under `mcpServers`"),
     }
+}
+
+/// The same in full. What `claude` would make of such a file is not ours to try; one that is empty
+/// or no JSON, it names itself.
+fn record_of_wrong_kind() -> Option<String> {
+    let record = read_config(&claude_json());
+    record_broken().filter(|_| !record.is_null() && wrong_kind(&record).is_some())
 }
 
 /// The servers of the user in Claude Code's own record. Null: none, or none to read.
@@ -1408,10 +1437,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         download()?;
     }
     let step = if models { "2/3" } else { "1/2" };
-    // What `claude` would make of such a file is not ours to try.
-    let wrong = record_broken().filter(|_| !o.remove && wrong_kind(&read_config(&claude_json())).is_some());
-    // One that is empty or no JSON, it names itself or mends.
-    let wrong = wrong.filter(|_| !read_config(&claude_json()).is_null());
+    let wrong = record_of_wrong_kind().filter(|_| !o.remove);
     let ran = match nothing_of_ours || moved.is_some() || wrong.is_some() {
         true => None,
         false => Some(run_claude(&mcp_args(verb), CHANGE)),
@@ -2656,6 +2682,11 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
             for p in parts {
                 if let Edit::Json(f) = &p.edit {
                     after = f(after, add(p));
+                    let ours = f(json!({}), add(p))["hooks"].take();
+                    let ours = ours.as_object().into_iter().flat_map(|h| h.keys());
+                    if let Some(why) = wrong_event(&before, ours.map(String::as_str)) {
+                        bail!("{}: {why}; not touching it", path.display());
+                    }
                 }
             }
             if after == before {
@@ -3201,14 +3232,21 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     }
     // As `claude_code` does: with `--no-hooks`, ours go.
     let hooks = [claude_hooks(&path, specs)];
-    let (plans, left) = plans(&hooks, add, add);
+    let (plans, mut left) = plans(&hooks, add, add);
     let mut out = Vec::new();
     let p = path.display();
+    let wrong = record_of_wrong_kind();
+    // `claude` is asked all the same.
+    let but = record_broken().map_or_else(String::new, |why| format!("; but {why}, so that may fail"));
     if remove {
-        let unsure = record_unreadable().then_some(&name);
-        out.extend(
-            ours.iter().chain(unsure).map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")),
-        );
+        out.extend(ours.iter().map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")));
+        match wrong {
+            _ if !record_unreadable() => {}
+            Some(why) => left.push(by_hand(&claude_json(), &anyhow::anyhow!(why), &[], false, false)),
+            None => out.push(format!("remove the MCP server `{name}` (claude mcp remove{but})")),
+        }
+    } else if let Some(why) = wrong {
+        left.push(format!("{why}, so the MCP server can't be registered; put that file right first"));
     } else if let Some(was) = elsewhere(&name, &exe) {
         out.push(format!(
             "move the MCP server `{name}` from {} to {} (claude mcp remove, then add)",
@@ -3219,7 +3257,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
         let absent = claude().err().map_or_else(String::new, |why| {
             format!("; {}, so you will be given the command to run", no_claude(why))
         });
-        out.push(format!("register the MCP server `{name}` (claude mcp add{absent})"));
+        out.push(format!("register the MCP server `{name}` (claude mcp add{absent}{but})"));
     }
     if !remove {
         let old = ours.iter().filter(|n| **n != name);

@@ -1037,6 +1037,113 @@ fn a_record_that_breaks_or_keeps_the_old_name_is_told_as_it_is() {
     assert!(code == 0 && text.contains("removed the server's old name, `hippo`"), "{text}");
 }
 
+/// One event that is no list was passed over: setup said that all was done, and doctor "ok".
+#[cfg(unix)]
+#[test]
+fn an_event_of_the_wrong_kind_is_named_and_not_passed_over() {
+    let h = Home::new("event");
+    script(&h, "bin/claude", CLAUDE);
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    for (agent, name, file, event) in [
+        ("claude-code", "Claude Code", "claude/settings.json", "SessionStart"),
+        ("cursor", "Cursor", ".cursor/hooks.json", "sessionStart"),
+        ("gemini", "Gemini CLI", ".gemini/settings.json", "SessionStart"),
+        ("codex", "Codex", ".codex/hooks.json", "SessionStart"),
+        ("copilot", "Copilot CLI", ".copilot/hooks/hippo-mcp.json", "sessionStart"),
+        ("factory", "Factory", ".factory/settings.json", "SessionStart"),
+        ("qwen", "Qwen Code", ".qwen/settings.json", "SessionStart"),
+    ] {
+        let file = h.at(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        for wrong in [json!("x"), json!({"a": 1}), json!(3)] {
+            let text = json!({"hooks": {event: wrong, "Mine": []}}).to_string();
+            std::fs::write(&file, &text).unwrap();
+            let (code, said) = run(&["setup", agent]);
+            assert!(
+                code == 1 && said.contains(&format!("`hooks.{event}` is not ")),
+                "{agent}: {code} {said}"
+            );
+            assert!(said.contains(&file.display().to_string()), "{agent}: {said}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{agent}");
+            let (_, said) = run(&["doctor"]);
+            assert!(!said.contains(&format!("ok  {name} hooks")), "{agent}: {said}");
+            assert!(said.contains(&format!("hooks.{event}")), "{agent}: {said}");
+        }
+        // Nothing is lost with `null`: our hook goes in. For Qwen Code it is refused.
+        if agent == "qwen" {
+            continue;
+        }
+        std::fs::write(&file, json!({"hooks": {event: null}}).to_string()).unwrap();
+        let (code, said) = run(&["setup", agent]);
+        assert_eq!(code, 0, "{agent}: {said}");
+        assert_eq!(h.json(&file)["hooks"][event].as_array().map(Vec::len), Some(1), "{agent}: {said}");
+        std::fs::remove_file(&file).unwrap();
+    }
+}
+
+/// Without our hooks, doctor said "not set up" and nothing of a `.claude.json` that is broken.
+#[cfg(unix)]
+#[test]
+fn doctor_names_a_broken_record_where_nothing_is_set_up() {
+    let h = Home::new("bare");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let doctor = || {
+        let out = h.run_on(&["bin"], &["doctor"], "");
+        assert!(out.status.success());
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let name = record.display().to_string();
+    assert!(!doctor().contains(&name));
+    for right in ["{}", r#"{"mcpServers":{}}"#, r#"{"a":1,"mcpServers":null}"#] {
+        std::fs::write(&record, right).unwrap();
+        assert!(!doctor().contains(&name), "{right}: {}", doctor());
+    }
+    for wrong in ["[]", r#"{"mcpServers":[]}"#, r#"{"mcpServers":{"#, ""] {
+        std::fs::write(&record, wrong).unwrap();
+        let said = doctor();
+        assert!(said.lines().any(|l| l.starts_with("!!  ") && l.contains(&name)), "{wrong}: {said}");
+    }
+}
+
+/// What `setup` and `uninstall --dry-run` say beforehand is what is done.
+#[cfg(unix)]
+#[test]
+fn a_preview_promises_nothing_that_a_broken_record_prevents() {
+    let h = Home::new("before");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    std::fs::write(&record, "[]").unwrap();
+    for args in [&["setup", "--dry-run"][..], &["setup", "--yes"]] {
+        let (code, said) = run(args);
+        assert!(code == 1 && !said.contains("register the MCP server"), "{args:?}: {said}");
+        assert!(said.contains(&format!("left alone: {} holds no settings", record.display())), "{said}");
+    }
+    std::fs::remove_file(h.at("claude/settings.json")).unwrap();
+    let ours = r#"{"mcpServers":[{"command":"/x/hippo-mem","args":["serve"]}]}"#;
+    std::fs::write(&record, ours).unwrap();
+    for args in [&["uninstall", "--dry-run"][..], &["uninstall"]] {
+        let (code, said) = run(args);
+        assert!(code == 1 && !said.contains("remove the MCP server"), "{args:?}: {said}");
+        assert!(
+            said.contains("Hippo is still in these files") && said.contains("yourself"),
+            "{args:?}: {said}"
+        );
+        assert_eq!(std::fs::read_to_string(&record).unwrap(), ours);
+    }
+}
+
 /// A server by a link or by PATH that leads to this program is right as it is; one that runs
 /// another program than the hooks is said. The other agents' too, if it is gone.
 #[cfg(unix)]
