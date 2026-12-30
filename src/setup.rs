@@ -1205,14 +1205,29 @@ fn record_broken() -> Option<String> {
     let file = claude_json();
     let why = match read_text(&file) {
         Ok(None) => return None,
+        Ok(Some(t)) if t.trim().is_empty() => "is empty",
         Ok(Some(t)) => match jsonc::parse(&t) {
-            Ok(v) if v.is_object() => return None,
-            Ok(_) => "holds no settings",
+            Ok(v) => wrong_kind(&v)?,
             Err(_) => "is not valid JSON",
         },
         Err(_) => "can't be read",
     };
     Some(format!("{} {why}", file.display()))
+}
+
+/// What is wrong with a record that is JSON, but not of Claude Code's form.
+fn wrong_kind(record: &Value) -> Option<&'static str> {
+    let servers = record.get("mcpServers");
+    match record.is_object() {
+        false => Some("holds no settings"),
+        true if servers.is_none_or(|s| s.is_object() || s.is_null()) => None,
+        true => Some("holds something else than servers under `mcpServers`"),
+    }
+}
+
+/// The servers of the user in Claude Code's own record. Null: none, or none to read.
+fn recorded() -> Value {
+    read_config(&claude_json()).get("mcpServers").cloned().unwrap_or_default()
 }
 
 /// Whether Claude Code's own record names us and can't be read.
@@ -1368,6 +1383,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 exe.display(),
                 if is_plain(&wanted) { "add" } else { "add-json" }
             );
+        } else if let Some(why) = record_broken().filter(|_| !o.remove) {
+            println!("MCP server: {why}; it is to be put right first");
         } else if !nothing_of_ours {
             println!("would run: claude {}", mcp_args(verb).join(" "));
         }
@@ -1391,8 +1408,14 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         download()?;
     }
     let step = if models { "2/3" } else { "1/2" };
-    let ran =
-        if nothing_of_ours || moved.is_some() { None } else { Some(run_claude(&mcp_args(verb), CHANGE)) };
+    // What `claude` would make of such a file is not ours to try.
+    let wrong = record_broken().filter(|_| !o.remove && wrong_kind(&read_config(&claude_json())).is_some());
+    // One that is empty or no JSON, it names itself or mends.
+    let wrong = wrong.filter(|_| !read_config(&claude_json()).is_null());
+    let ran = match nothing_of_ours || moved.is_some() || wrong.is_some() {
+        true => None,
+        false => Some(run_claude(&mcp_args(verb), CHANGE)),
+    };
     let undone = if o.remove { "removed" } else { "registered" };
     let by_yourself = || match o.remove {
         true => format!("claude {}", mcp_args(verb).iter().map(|w| word(w)).collect::<Vec<_>>().join(" ")),
@@ -1406,10 +1429,16 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     };
     // An earlier one of ours is in the record: then the new one is too, or was not added.
     let seen = || {
-        let record = read_config(&claude_json());
-        claude_registered(&name, &exe) || old.iter().all(|n| record["mcpServers"][n].is_null())
+        let servers = recorded();
+        claude_registered(&name, &exe)
+            || record_broken().is_none() && old.iter().all(|n| servers[n].is_null())
     };
     match ran {
+        None if wrong.is_some() => {
+            println!("{step} MCP server: NOT registered: {}", wrong.unwrap_or_default());
+            say_mend();
+            left.push(format!("{} setup claude-code", crate::onboard::command_name()));
+        }
         None if moved.is_some() => {
             let was = moved.unwrap_or_default();
             match move_server(&name, &was, &exe) {
@@ -1427,7 +1456,10 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                         left.push(format!("claude {}", remove_old(&name).join(" ")));
                     }
                     left.push(by_yourself());
-                    println!("    `hippo-mem setup claude-code` once more tries the same again");
+                    match record_broken() {
+                        None => println!("    `hippo-mem setup claude-code` once more tries the same again"),
+                        Some(_) => say_mend(),
+                    }
                     if left.len() > 1 && left[1].contains(" from `") {
                         println!(
                             "    By hand: copy the values of `env` first, the first command below deletes them"
@@ -1498,13 +1530,17 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let there = left.is_empty() || o.remove;
     for n in old.iter().filter(|_| there) {
         let ran = run_claude(&remove_old(n), CHANGE);
-        let servers = read_config(&claude_json())["mcpServers"].take();
-        let gone = servers.is_object() && servers[n].is_null();
-        match ran {
-            _ if gone => println!("    removed the server's old name, `{n}`"),
-            Ok(out) if out.status.success() => println!("    removed the server's old name, `{n}`"),
-            _ => {
-                println!("    could not remove the server's old name, `{n}`");
+        let gone = match record_broken() {
+            None if claude_json().exists() => recorded()[n].is_null(),
+            // Without a record, `claude` is believed.
+            None => ran.is_ok_and(|out| out.status.success()),
+            Some(_) => false,
+        };
+        match gone {
+            true => println!("    removed the server's old name, `{n}`"),
+            false => {
+                let why = record_broken().map_or_else(String::new, |w| format!(": {w}"));
+                println!("    could not remove the server's old name, `{n}`{why}");
                 left.push(format!("claude {}", remove_old(n).join(" ")));
             }
         }
@@ -1562,6 +1598,15 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
 fn claude_hooks(path: &Path, specs: Vec<HookSpec>) -> Part {
     let edit = Edit::Json(Box::new(move |v, add| with_nested_hooks(v, &specs, add)));
     Part { label: "hooks", path: path.to_path_buf(), edit }
+}
+
+/// Claude Code's own record is broken: what to do first.
+fn say_mend() {
+    println!("    Put that file right first, then run `hippo-mem setup claude-code` again");
+    let copies = claude_json().with_file_name("backups");
+    if copies.is_dir() {
+        println!("    Claude Code keeps copies of it in {}", copies.display());
+    }
 }
 
 /// `s` as one word of a shell command.
@@ -1626,7 +1671,7 @@ fn place(entry: &Value) -> Place {
 
 /// Our entry in Claude Code's record as `name`, if it runs another program than `exe`.
 fn elsewhere(name: &str, exe: &Path) -> Option<Value> {
-    let entry = read_config(&claude_json())["mcpServers"][name].take();
+    let entry = recorded().get(name).cloned().unwrap_or_default();
     (namesake::is_our_server_json(&entry) && !place(&entry).is(exe)).then_some(entry)
 }
 
@@ -1669,14 +1714,18 @@ fn add_args(name: &str, entry: &Value) -> Vec<String> {
 /// of ours that has it is named.
 fn add_by_hand(name: &str, entry: &Value) -> String {
     let mut e = entry.clone();
-    let servers = read_config(&claude_json())["mcpServers"].take();
+    let servers = recorded();
     let has = |n: &&String| servers[n.as_str()]["env"] == entry["env"];
     let names = servers.as_object().into_iter().flat_map(|m| m.keys());
     let mut ours = names.filter(|n| ours_by_name(n)).filter(has);
     let from = ours.clone().find(|n| *n == name).or_else(|| ours.next()).map_or(name, |n| n.as_str());
     for (k, v) in e["env"].as_object_mut().into_iter().flatten() {
         if *v != "" {
-            *v = json!(format!("<{k} from `{from}` in {}>", claude_json().display()));
+            // Nobody is sent to a file that is broken.
+            *v = json!(match servers.is_object() {
+                true => format!("<{k} from `{from}` in {}>", claude_json().display()),
+                false => format!("<{k}>"),
+            });
         }
     }
     let words = add_args(name, &e);
@@ -1695,14 +1744,14 @@ fn add_by_hand(name: &str, entry: &Value) -> String {
 /// `claude` can do its work and then hang or fail. Err: why, and how it is now.
 fn move_server(name: &str, old: &Value, exe: &Path) -> std::result::Result<Option<String>, String> {
     let new = for_us(old, exe);
-    let record = || read_config(&claude_json())["mcpServers"].take();
+    let record = recorded;
     let is = |r: &Value, n: &str, e: &Value| {
         let env = |v: &Value| v["env"].as_object().cloned().unwrap_or_default();
         r[n]["command"] == e["command"] && r[n]["args"] == e["args"] && env(&r[n]) == env(e)
     };
     let run = |args: Vec<String>, done: &dyn Fn(&Value) -> bool| -> std::result::Result<(), String> {
         let ran = run_claude(&args, CHANGE);
-        if done(&record()) {
+        if record_broken().is_none() && done(&record()) {
             return Ok(());
         }
         let out = ran.map_err(|e| e.to_string())?;
@@ -1719,6 +1768,9 @@ fn move_server(name: &str, old: &Value, exe: &Path) -> std::result::Result<Optio
         (2..).map(|i| format!("{NAME}-{i}")).find(|n| n != name && taken[n].is_null()).unwrap_or_default();
     // How it is after a failure. The spare one goes only if `name` is seen to be right.
     let after = |why: String| {
+        if let Some(broken) = record_broken() {
+            return format!("{why}. {broken}, so nobody can say whether hippo-mem is still in it");
+        }
         let now = record();
         let right = is(&now, name, old) || is(&now, name, &new);
         if right && !now[&spare].is_null() {
@@ -1745,8 +1797,12 @@ fn move_server(name: &str, old: &Value, exe: &Path) -> std::result::Result<Optio
         }
         return Err(after(why));
     }
-    // Two of ours do no harm, and the next setup takes the spare one out.
-    Ok(remove(&spare).err().map(|why| format!("`{spare}`, which stood in for it, is still there: {why}")))
+    match remove(&spare) {
+        Ok(()) => Ok(None),
+        Err(why) if record_broken().is_some() => Err(after(why)),
+        // Two of ours do no harm, and the next setup takes the spare one out.
+        Err(why) => Ok(Some(format!("`{spare}`, which stood in for it, is still there: {why}"))),
+    }
 }
 
 /// Agents set up by editing their config files directly.
@@ -2604,6 +2660,15 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
             }
             if after == before {
                 return Ok(Plan::Unchanged);
+            }
+            // Something else is where a map of servers or hooks belongs.
+            let full = |v: &Value| match v {
+                Value::Array(a) => !a.is_empty(),
+                v => !v.is_null() && !v.is_object(),
+            };
+            let kinds = SERVER_KEYS.iter().chain(&["hooks"]);
+            if let Some(k) = kinds.copied().find(|k| full(&before[*k]) && after[*k] != before[*k]) {
+                bail!("{}: `{k}` is not an object; not touching it", path.display());
             }
             let new = rewritten(text.as_deref(), &after).with_context(|| path.display().to_string())?;
             // Not where a comment of the user's is left.

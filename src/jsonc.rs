@@ -362,7 +362,10 @@ pub fn set(text: &str, path: &[&str], value: &Value) -> Result<String> {
     for (i, key) in path.iter().enumerate() {
         // An item of a list by its number, if it is there.
         if node.members.is_none() || node.list && member(node, key).is_none() {
-            bail!("`{}` is not an object", path[..i].join("."));
+            match i {
+                0 => bail!("not an object"),
+                _ => bail!("`{}` is not an object", path[..i].join(".")),
+            }
         }
         if let Some(m) = member(node, key) {
             if i + 1 < path.len() {

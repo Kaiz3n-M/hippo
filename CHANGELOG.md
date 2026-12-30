@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `hippo-mem setup claude-code` ended in a panic if `.claude.json` was JSON of another form than Claude Code writes (`[]`,
+  `{"mcpServers": []}`). It now says what is wrong with the file, leaves it as it is and exits with 1; `doctor` says it too.
+- `setup` no longer writes over what stands in an agent's file where the servers or hooks belong, if it is not a map of them.
+- If `.claude.json` breaks or is emptied while setup moves the server, setup says so, exits with 1 and no longer sends you to that
+  file for the values of `env`.
+- `setup` says that the server's old name was removed only once it is gone from Claude Code's record.
+
 ## 0.33.0
 
 ### Measured
