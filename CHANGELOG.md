@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.33.0
 
 ### Measured
 
@@ -9,6 +9,9 @@
   default, by 20 points, as long as it is small enough to be loaded, and `--all-notes` closes that gap: +18.5 points (95%: +6.2 to
   +33.3), no clear difference to the file. It costs: a session 2.6 times as much as by default, a bug fixed about twice. One library with
   about 320 notes, one model (Claude Haiku 5.5), and bugs that the setting was made for ([record](eval/sdebench/whole/README.md)).
+- **How much of what is needed comes into view by default: about 44% with 650 notes in the store, 40% with 1,650**, on six new invented
+  projects. Telling the rest of a conversation with each message was tried on them. It brought 5 points more where our bar, set
+  before, was 10, and most of what it told was about something else. So it is not in this version ([record](eval/unseen/blind/RESULT.md)).
 
 ### Changed
 
