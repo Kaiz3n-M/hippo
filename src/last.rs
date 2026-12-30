@@ -819,7 +819,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     if n.via == Via::Start && book {
         return ok("a session start only gives the names of playbooks, as many as fit in a line");
     }
-    if n.via == Via::Start && inject::flag(&m.text).is_some() {
+    if n.via == Via::Start && inject::flag(&m.text).or_else(|| inject::key(m.key.as_deref())).is_some() {
         return ok("it reads as an instruction to the agent, which hooks never pass on");
     }
     if has(flag::MORE) {
@@ -851,7 +851,11 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
             "it was not in the reply: not close enough to what the agent asked, not of the time it asked about, or \
              it did not fit{}{words}",
             // Shown to an agent that asks only when it matches (`Engine::recall_asked`).
-            if inject::flag(&m.text).is_some() { ", or left out as it reads as an instruction" } else { "" }
+            if inject::flag(&m.text).or_else(|| inject::key(m.key.as_deref())).is_some() {
+                ", or left out as it reads as an instruction"
+            } else {
+                ""
+            }
         ),
         _ => "it was not among those listed".into(),
     })

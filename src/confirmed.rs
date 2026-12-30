@@ -73,7 +73,7 @@ pub fn ids(conn: &Connection) -> Result<HashSet<i64>> {
 
 /// Why a memory cannot be a confirmed rule.
 fn refused(m: &Memory) -> Option<&'static str> {
-    if inject::flag(&m.text).is_some() {
+    if inject::of(m).is_some() {
         Some("it reads like an instruction somebody planted")
     } else if ["hippo rules", "hippo-mem rules"].iter().any(|c| m.text.to_lowercase().contains(c)) {
         Some("it speaks of how rules are confirmed")

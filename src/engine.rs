@@ -2564,7 +2564,7 @@ impl Engine {
             let h = Hit { memory: self.doc(id)?.mem.clone(), score };
             let personal = self.is_personal(id);
             let fits = crate::stack::asks::fits(query, &h.memory)
-                && (enough || crate::inject::flag(&h.memory.text).is_none())
+                && (enough || crate::inject::of(&h.memory).is_none())
                 && (!personal || room > 0);
             room -= usize::from(fits && personal);
             fits.then_some(h)
@@ -2648,7 +2648,7 @@ impl Engine {
         let fits = |(score, id): (f32, i64)| {
             let h = Hit { memory: self.doc(id)?.mem.clone(), score };
             let fits = crate::stack::asks::fits(query, &h.memory)
-                && crate::inject::flag(&h.memory.text).is_none()
+                && crate::inject::of(&h.memory).is_none()
                 && (!personal(id) || score >= least);
             fits.then_some(h)
         };
@@ -2832,7 +2832,7 @@ impl Engine {
                     && !shown.contains(&d.mem.id)
                     && !hidden.contains(&d.mem.id)
                     && !crate::playbook::is_memory(&d.mem)
-                    && crate::inject::flag(&d.mem.text).is_none()
+                    && crate::inject::of(&d.mem).is_none()
                     && crate::stack::asks::fits(prompt, &d.mem)
                 {
                     found.push((near, &d.mem));
@@ -2900,7 +2900,7 @@ impl Engine {
                 if sum >= HALF.least
                     && better
                     && crate::stack::asks::fits(prompt, &d.mem)
-                    && crate::inject::flag(&d.mem.text).is_none()
+                    && crate::inject::of(&d.mem).is_none()
                 {
                     best = Some((sum, &d.mem));
                 }

@@ -281,7 +281,7 @@ pub fn notes(e: &Engine, m: &Memory) -> HashMap<usize, String> {
     for n in later {
         if let Some(i) = step_against(&m.text, &n.text)
             && newer(&n, i)
-            && inject::flag(&n.text).is_none()
+            && inject::of(&n).is_none()
         {
             // Whole or only named: a part could leave out what takes it back.
             let t = secrets::redact(&n.text).0.split_whitespace().collect::<Vec<_>>().join(" ");

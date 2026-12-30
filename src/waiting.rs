@@ -610,7 +610,7 @@ pub fn listed(e: &Engine) -> Result<Vec<Value>> {
             "said_at": s.said_at, "session": s.session, "quote": s.quote.as_deref().map(|q| secrets::redact(q).0),
             "said_by": s.quote.is_some().then(|| origin::by(s.theirs())),
             "replaces": over, "former_of": former, "later": last.map(|x| format!("w{}", x.id)),
-            "expires_at": s.ends, "avoid": s.avoid, "flagged": inject::flag(&s.text),
+            "expires_at": s.ends, "avoid": s.avoid, "flagged": inject::flag(&s.text).or_else(|| inject::key(s.key.as_deref())),
             "long": w.at < now - LONG,
             "shared": shared,
         })

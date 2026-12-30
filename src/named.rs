@@ -26,7 +26,7 @@ pub fn named(m: &Memory) -> Memory {
 
 /// The first words of `m`, whose masked text is `clean`, if they may be shown.
 fn begins(m: &Memory, clean: &str) -> Option<String> {
-    Some(beginning(clean)).filter(|b| !b.is_empty() && inject::flag(&m.text).is_none())
+    Some(beginning(clean)).filter(|b| !b.is_empty() && inject::of(m).is_none())
 }
 
 /// A note mentioned in the line of another one: in quotes and whole, if it has

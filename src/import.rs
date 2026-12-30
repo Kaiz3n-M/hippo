@@ -361,7 +361,10 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
 
 /// How many of `plan`'s memories the hooks will keep out of prompts.
 fn flagged(plan: &Plan) -> usize {
-    plan.new.iter().filter(|n| inject::flag(&n.text).is_some()).count()
+    plan.new
+        .iter()
+        .filter(|n| inject::flag(&n.text).or_else(|| inject::key(n.key.as_deref())).is_some())
+        .count()
 }
 
 /// At most this many memories of one source are listed, unless all are asked for.
@@ -397,6 +400,7 @@ pub fn describe(plan: &Plan, full: bool) -> String {
             let text = secrets::redact(&n.text).0.replace('\n', "\n        ");
             let line = n.line.map(|l| format!("{l}: ")).unwrap_or_default();
             let why = inject::flag(&n.text)
+                .or_else(|| inject::key(n.key.as_deref()))
                 .map(|w| {
                     format!(
                         "  [reads like an instruction to an agent ({w}); hooks will not add it to prompts]"

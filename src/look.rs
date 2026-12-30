@@ -117,7 +117,7 @@ pub fn near(e: &mut Engine, nss: &[&str], q: &str) -> Result<Vec<(Memory, [f32; 
         .iter()
         .filter_map(|(s, id)| Some((*s, e.get(*id)?)))
         .filter(|(_, m)| {
-            inject::flag(&m.text).is_none() && !playbook::is_memory(m) && !stack::is_fact(m.key.as_deref())
+            inject::of(m).is_none() && !playbook::is_memory(m) && !stack::is_fact(m.key.as_deref())
         })
         .take(25)
         .collect();

@@ -274,9 +274,8 @@ fn line(e: &Engine, scope: &[String], old: i64, new: i64) -> Result<Option<Strin
     };
     let ((of, a), (to, b)) = (get(old)?, get(new)?);
     let scope = refs(scope);
-    let left_out = |m: &Memory| {
-        playbook::is_memory(m) || stack::is_fact(m.key.as_deref()) || inject::flag(&m.text).is_some()
-    };
+    let left_out =
+        |m: &Memory| playbook::is_memory(m) || stack::is_fact(m.key.as_deref()) || inject::of(m).is_some();
     if !scope.contains(&of.as_str())
         || !scope.contains(&to.as_str())
         || left_out(&a)

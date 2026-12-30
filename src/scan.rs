@@ -47,7 +47,7 @@ pub fn scan(engine: &Engine) -> Result<Scan> {
         if !clean.kinds.is_empty() {
             s.secrets.push(row(secrets::describe(&clean.kinds)));
         }
-        if let Some(why) = inject::flag(&text) {
+        if let Some(why) = inject::flag(&text).or_else(|| inject::key(key.as_deref())) {
             s.flagged.push(row(why.to_string()));
         }
     }

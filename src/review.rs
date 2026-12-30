@@ -92,7 +92,7 @@ pub fn all(conn: &Connection) -> Result<HashMap<i64, Said>> {
 /// The notes that a review is about.
 fn notes(engine: &mut Engine, ns: &str) -> Result<Vec<Memory>> {
     let mut v = rules::notes(engine, ns)?;
-    v.retain(|m| !m.tags.iter().any(|t| rules::marks(t) == Some(false)) && inject::flag(&m.text).is_none());
+    v.retain(|m| !m.tags.iter().any(|t| rules::marks(t) == Some(false)) && inject::of(m).is_none());
     v.sort_by_key(|m| (m.created_at, m.id));
     Ok(v)
 }
@@ -273,7 +273,7 @@ fn compare(engine: &mut Engine, ns: &str, laid: &[Laid], newer: &HashMap<i64, i6
     v.retain(|(a, b)| {
         (new.contains(&a.id) || new.contains(&b.id))
             && newer.get(&a.id) != Some(&b.id)
-            && inject::flag(&a.text).or(inject::flag(&b.text)).is_none()
+            && inject::of(a).or(inject::of(b)).is_none()
     });
     let mut out = String::new();
     let only = paths::of_all(engine.conn(), v.iter().flat_map(|(a, b)| [a, b]));

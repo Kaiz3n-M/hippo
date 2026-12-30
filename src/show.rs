@@ -101,7 +101,7 @@ pub fn card(e: &Engine, id: i64) -> Result<Value> {
         "cues": e.cues_of(id)?.iter().map(|c| secrets::redact(c).0).collect::<Vec<_>>(),
         "paths": crate::paths::of(conn, id)?,
         "avoid": guard::of(conn, id)?.map(|g| secrets::redact(&g).0),
-        "flagged": inject::flag(&row.memory.text),
+        "flagged": inject::of(&row.memory),
         "shown": {
             "times": shown.len(),
             "last_at": shown.first().map(|s| s.0),

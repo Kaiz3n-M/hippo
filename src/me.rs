@@ -114,7 +114,7 @@ pub fn json(e: &mut Engine) -> Result<Value> {
             of.push(json!({
                 "id": m.id, "key": c.key, "text": c.text, "saved_at": m.created_at,
                 "saved": day::date(m.created_at), "source": e.source_of(m.id)?,
-                "flagged": inject::flag(&m.text),
+                "flagged": inject::of(m),
             }));
         }
         v.push(json!({"group": id, "name": name, "memories": of}));
@@ -139,7 +139,7 @@ pub fn text(e: &mut Engine) -> Result<String> {
         for m in mems {
             let t = secrets::redact(&mcp::brief_text(&m.text)).0;
             let t: String = t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-            let odd = if inject::flag(&m.text).is_some() { "  (reads like an instruction)" } else { "" };
+            let odd = if inject::of(m).is_some() { "  (reads like an instruction)" } else { "" };
             out.push_str(&format!("  #{} {t}{odd}\n", m.id));
         }
     }

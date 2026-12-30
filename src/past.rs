@@ -58,7 +58,7 @@ pub fn before(e: &Engine, mems: &[&Memory]) -> Result<HashMap<i64, String>> {
             if playbook::is(key.as_deref(), &old)
                 || terms.is_subset(&said)
                 || until - from < 43_200
-                || inject::flag(&old).is_some()
+                || inject::flag(&old).or_else(|| inject::key(key.as_deref())).is_some()
             {
                 continue;
             }
