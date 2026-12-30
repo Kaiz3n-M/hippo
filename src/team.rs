@@ -176,7 +176,8 @@ pub struct Entry {
     /// All that replaced it, as far as a hippo-mem from 0.30 on wrote it: more than one
     /// where two people replaced it by something else each. Nothing is ever taken out,
     /// and a deleted line keeps it too, so that a merge in any order comes to the same
-    /// (see `hold`). A version that does not know the field keeps it.
+    /// (see `hold`). A version that does not know the field keeps it, but not in a line that
+    /// is deleted.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub over: BTreeSet<String>,
     /// Fields from newer versions of hippo, kept as they are.
@@ -621,6 +622,12 @@ impl<'a> Ways<'a> {
         Ways { of, last, circle, round, holds }
     }
 
+    /// Whether line `e` is of a circle of which none holds.
+    fn stuck(&self, e: &Entry) -> bool {
+        let c = self.circle[self.of[e.id.as_str()]];
+        self.round[c] && !self.holds[c]
+    }
+
     /// Whether line `a` and line `b` lead to each other.
     fn meet(&self, a: &str, b: &str) -> bool {
         let of = |s| self.of.get(s).map(|n| self.circle[*n]);
@@ -691,9 +698,10 @@ fn circles(next: &[Vec<usize>]) -> Vec<usize> {
 /// lines of that memory before it (`Ways`): once it has ended, none of them holds. A circle
 /// holds nothing if one of its lines was replaced by something else as well, or by a
 /// hippo-mem from before 0.30, which left no trace when somebody deleted or replaced one of
-/// them later. Such a version also takes `over` and `again` from a line that it deletes: what
-/// held in a circle with that line then no longer does, and an earlier line of its memory
-/// may. That cannot be told from a line that was deleted before anything replaced it.
+/// them later. Such a version also takes `over` and `again` out of every deleted line when it
+/// writes the file: what held in a circle with that line then no longer does, and an earlier
+/// line of its memory may. That cannot be told from a line that was deleted before anything
+/// replaced it.
 fn hold(entries: &mut BTreeMap<String, Entry>) {
     let ways = Ways::new(entries);
     let held: HashSet<String> = (ways.lines().iter().zip(&ways.holds))
@@ -735,6 +743,16 @@ fn stuck_in(entries: &BTreeMap<String, Entry>) -> Vec<Vec<String>> {
         .collect();
     found.sort_by_key(|its| &its[0].id);
     found.into_iter().map(|its| its.into_iter().filter_map(|e| e.text.clone()).collect()).collect()
+}
+
+/// The first line of the memory that `m` says again, if that is one of a circle of which
+/// none holds: with it, what is said is chosen, and the others are over for everybody.
+fn chosen(entries: &BTreeMap<String, Entry>, m: &Memory) -> Option<String> {
+    let new = Entry::of("", m);
+    let mut same = entries.values().filter(|e| e.stage() == 1 && e.text == new.text && e.key == new.key);
+    let one = same.next()?;
+    let ways = Ways::new(entries);
+    std::iter::once(one).chain(same).find(|e| ways.stuck(e)).map(|e| e.first().clone())
 }
 
 /// The file's bytes: one line per entry, in id order.
@@ -2017,6 +2035,7 @@ fn export(
                     let q = "UPDATE team_again SET made = ?2 WHERE memory_id = ?1";
                     engine.conn().execute(q, params![m.id, sid_now])?;
                     if !entries.contains_key(&sid_now) {
+                        let first = first.or_else(|| chosen(entries, &m));
                         entries.insert(
                             sid_now.clone(),
                             Entry {
@@ -2494,6 +2513,24 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
                 if sup.is_none() && !report.kept.contains(&t.mid) {
                     report.kept.push(t.mid);
                 }
+            }
+        }
+        // The user's own, which stayed as nothing held in its place: now something does.
+        for t in all.iter().filter(|t| t.state == PRIVATE) {
+            let kept = "SELECT 1 FROM team_kept JOIN memories ON id = memory_id
+                        WHERE memory_id = ?1 AND namespace = ?2 AND superseded_by IS NULL";
+            let Some(e) = entries.get(&t.sid).filter(|e| e.stage() == 1) else { continue };
+            if !engine.conn().prepare_cached(kept)?.exists(params![t.mid, ns])? {
+                continue;
+            }
+            let Some(by) = successor(engine, ns, e, entries, &known)?.filter(|by| *by != t.mid) else {
+                continue;
+            };
+            if engine.supersede(ns, t.mid, by)? {
+                engine.conn().execute("DELETE FROM team_kept WHERE memory_id = ?1", [t.mid])?;
+                set_mapping(engine, ns, &t.sid, t.mid, SYNCED)?;
+                report.removed += 1;
+                again = true;
             }
         }
         for t in mapped(engine, ns)?.iter().filter(|t| t.state == OVER) {

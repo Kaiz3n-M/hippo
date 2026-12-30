@@ -24,8 +24,9 @@ The two changes under Changed are in the prompt hook of Claude Code, and for Eng
   needed one would be shown at 53%.
 
   **One bar of that test was missed**: at short messages the hook may take 2% longer at most, and
-  took 2.1% longer. A second measurement on a quiet machine gave -0.5% (95% range -1.4 to +0.2);
-  it was made afterwards, when the miss was known, and does not replace the first.
+  took 2.1% longer. By the rule set down before that test, a change that misses a bar is not
+  shipped. **It is shipped all the same; that was the maintainer's decision**, made with the result known. A second measurement
+  on a quiet machine gave -0.5% (95% range -1.4 to +0.2); it was made afterwards too, and does not replace the first.
 - **At a short message the prompt hook also shows the other half of its best memory**: one that shares
   rare words with it, such as a name. "Can we get into the office server in February?" finds
   "only Morwen can open it", and now also "Morwen is away in February". In a blind test of 70 questions
@@ -43,9 +44,20 @@ The two changes under Changed are in the prompt hook of Claude Code, and for Eng
 - **Two people who replace one value by the other's at the same time no longer lose both** (they did in 0.27.0 too). Ann put A in
   the place of B while Bob put B in the place of A; after the merge neither held. Now one of them holds, the same for
   everybody: the one that was saved later. What its writer does with it afterwards (forget, unshare, replace) ends it as usual.
+  That is so after an undo too: if Bob undoes his replacement and then forgets what came back, it is gone for everybody.
   This needs 0.30 on both sides. Values that an older version lost this way stay out: if somebody deleted one of
-  them since, the file does not show it. `hippo-mem team status` names them and says how to choose one
-  ([known limits](docs/limits.md)).
+  them since, the file does not show it. `hippo-mem team status` names them and says how to choose one, which then also
+  replaces the other in the store of whoever wrote that. It cannot name a pair of which both lines
+  have been deleted since: the file no longer has their texts ([known limits](docs/limits.md),
+  [the whole rule](docs/how-it-works.md#what-holds-in-a-teams-file)).
+- If you undid a replacement and then forgot or replaced what had come back, all before the next sync, the team's file was
+  not told of the second step.
+- A value of yours that a teammate had replaced, and that stayed as their new one was gone, did not go behind the new one
+  when an undo brought that back: you had both.
+- `hippo-mem team status` counted a memory as shared that another folder of the project, since deleted, had not been able to write to
+  its file. It now lists it apart, with the command that shares it.
+- **With npm, a kept program that is empty or cut off** (a full disk, a crash) no longer fails every start with
+  "spawn ENOEXEC": it is fetched again. If one does not start for another reason, the message names the folder to delete.
 - **`hippo-mem forget` asks first if a pull has just changed what the command means**, as the `forget` tool does since 0.29: a
   teammate's newer value under the key, or a note that was history and holds again. It deleted a value for the whole
   team that nobody here had read. Without a terminal it deletes nothing, shows what is there now and exits with 1; the same

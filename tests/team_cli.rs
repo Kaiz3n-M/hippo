@@ -293,3 +293,49 @@ fn forget_by_a_key_stops_when_a_pull_brought_something_under_it() {
     assert!(!ok && out.contains("nothing holds under the key") && !out.contains("again acts"), "{out}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A share that could not write its file, whose folder is gone: the next clone does not
+/// pass for one that has the memory, and says how to share it.
+#[cfg(unix)]
+#[test]
+fn a_clone_does_not_count_what_another_folder_could_not_write() {
+    use std::os::unix::fs::PermissionsExt;
+    if !Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let root = std::env::temp_dir().join(format!("hippo-team-clone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let (from, first, second) = (root.join("from/shop"), root.join("one/shop"), root.join("two/shop"));
+    std::fs::create_dir_all(&from).unwrap();
+    let run = |dir: &Path, args: &[&str]| hippo(&root, "ann", dir, args, None);
+    git(&from, &["init", "-q"]);
+    run(&from, &["team", "init"]);
+    git(&from, &["add", "-A"]);
+    git(&from, &["commit", "-q", "-m", "Share"]);
+    for to in [&first, &second] {
+        git(&root, &["clone", "-q", from.to_str().unwrap(), to.to_str().unwrap()]);
+    }
+    run(&first, &["remember", "The desk is green"]);
+    let mode =
+        |m| std::fs::set_permissions(first.join(".hippo"), std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o555);
+    let (ok, out) = run(&first, &["team", "share", "1"]);
+    mode(0o755);
+    if ok {
+        eprintln!("a user who may write everything: skipping");
+        return;
+    }
+    assert!(out.contains("not written"), "{out}");
+    let status = || run(&second, &["team", "status"]).1;
+    let out = status();
+    assert!(out.contains("shares 0 memories") && out.contains("team share 1"), "{out}");
+    std::fs::rename(&first, root.join("gone")).unwrap();
+    let out = status();
+    assert!(out.contains("shares 0 memories") && out.contains("team share 1"), "{out}");
+    let (ok, out) = run(&second, &["team", "share", "1"]);
+    assert!(ok, "{out}");
+    let out = status();
+    assert!(out.contains("shares 1 memory") && !out.contains("team share 1"), "{out}");
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -491,7 +491,7 @@ memory's time, so new memories are added at the end:
   if it had none: a replaced memory gets
   `superseded_by` and, since 0.30, `over` (everything that replaced it, on whichever branch), a forgotten one becomes `{"id":…,"deleted":true}` (its text
   leaves the file, though not git history). A value that an undo brings back gets a new line, with `again`: the id of its
-  first one, which stays when that line is deleted. A hippo-mem before 0.29 reads that as a new memory. If a merge keeps two versions of
+  first one, and `nth`, its number among these (since 0.30). Both stay when that line is deleted. A hippo-mem before 0.29 reads that as a new memory. If a merge keeps two versions of
   a line, the more final one wins.
 - `hippo-mem team init` also writes `.hippo/.gitattributes` with
   `memories.jsonl merge=union`, so git keeps both sides when two people add
@@ -503,7 +503,7 @@ memory's time, so new memories are added at the end:
   first.
 - Two people replacing one memory by the other at once, each the other way round: the later memory holds.
   The file keeps both lines as replaced, and every clone reads the same from them, so what its writer does with the
-  one that holds ends it as usual. This needs hippo-mem 0.30 on both sides ([limits](limits.md)).
+  one that holds ends it as usual. This needs hippo-mem 0.30 on both sides ([the whole rule](how-it-works.md#what-holds-in-a-teams-file), [limits](limits.md)).
 - If a sync is killed or cannot write the file, the next one writes what is missing. Until then your store
   keeps those lines.
 - Edit memories with hippo-mem, not in the file: a line's id is tied to its text.

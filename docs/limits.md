@@ -96,7 +96,7 @@
   person or a pull does, nothing notices. Not marked either are
   memories saved by earlier versions or outside a git repository. Checking out a branch that
   lacks a file can mark a memory saved on another branch.
-- **A team in which some have an older hippo-mem** gets its file right in all but two cases. Update everybody to
+- **A team in which some have an older hippo-mem** gets its file right in all but these cases. Update everybody to
   avoid them:
   - Two people replace one value by the other's at the same time. If both have hippo-mem 0.30, the one that was saved later
     holds for everybody who has 0.30; a teammate with an older version sees neither, but keeps what they wrote
@@ -104,7 +104,14 @@
     they have updated and synced. If one of the two has an older version, neither value holds for the team, as before 0.30:
     each stays only with whoever wrote it. The file does not show whether somebody has deleted one of them since, so
     hippo-mem does not bring any back by itself. `hippo-mem team status` names both; `hippo-mem remember "<its text>" --share`
-    chooses one.
+    chooses one, for everybody who has 0.30.
+  - `team status` cannot name such a pair if both lines have since been deleted, as a team on 0.28.1 does by
+    forgetting what is left of them: their texts are gone from the file. Look in git's history of `.hippo/memories.jsonl`.
+  - An older version that writes the file takes out of every deleted line what had replaced it, and which memory it was a line
+    of. If two people had replaced one value by the other's and the one that does *not* hold was forgotten, the
+    other then no longer holds for the team either: it stays with whoever wrote it, who can share it again. And a
+    value that an undo had brought back out of such a pair, and that was forgotten since, can hold again for the others:
+    whoever has it forgets it once more. The file does not tell these from a line that was deleted before anything replaced it.
   - Somebody undoes the replacement of a teammate's memory, and its writer, on 0.28.1 or older, forgets it before they have
     read that. The memory stays in the file until the one who undid it syncs again; then it goes for
     everybody. To tell this from a memory that was brought back on purpose, the file does not say enough.

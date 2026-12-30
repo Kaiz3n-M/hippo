@@ -1008,8 +1008,12 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                         let over: Vec<(i64, String, Option<i64>)> = r
                             .rows()
                             .iter()
-                            // Not of two in the same words: which was undone is not to be seen.
-                            .filter(|l| l.1.is_none() && l.2 && x != y)
+                            .filter(|l| l.1.is_none() && l.2)
+                            // Not of two in the same words, as with a key and without: which was
+                            // undone is not to be seen.
+                            .filter(|l| {
+                                [&*r, &*o].iter().all(|p| p.rows().iter().filter(|b| b.3 == l.3).count() < 2)
+                            })
                             .filter(|l| r.rows().iter().any(|b| b.1 == Some(l.0)))
                             .filter_map(|l| {
                                 let run = news.iter().find(|n| n.0 == l.3);

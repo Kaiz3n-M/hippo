@@ -104,7 +104,7 @@ impl Two {
     }
 
     /// One writes, the other reads.
-    fn sync(&mut self, from_ann: bool) -> Report {
+    pub(super) fn sync(&mut self, from_ann: bool) -> Report {
         let (a, b) = (self.dir.join("ann"), self.dir.join("bob"));
         let (from, to, e, f) = if from_ann {
             (a, b, &mut self.ann, &mut self.bob)

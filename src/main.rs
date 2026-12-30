@@ -3600,8 +3600,12 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             let r = team::sync(engine, ns, root)?;
             let all = team::shares_all(engine, ns, root)?;
             let ids = team::shared_ids(engine, ns)?;
-            let mems: Vec<_> =
-                engine.list(ns, usize::MAX, None)?.into_iter().filter(|m| ids.contains(&m.id)).collect();
+            let not_yet = team::not_yet(engine, ns)?;
+            let (missing, mems): (Vec<_>, Vec<_>) = engine
+                .list(ns, usize::MAX, None)?
+                .into_iter()
+                .filter(|m| ids.contains(&m.id))
+                .partition(|m| not_yet.contains(&m.id));
             println!(
                 "{ns}: shares {} {} in {shown} ({}); last sync: {}",
                 mems.len(),
@@ -3615,6 +3619,19 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             let only = paths::of_all(engine.conn(), &mems);
             for m in &mems {
                 println!("  {}", mcp::line_only(m, &only));
+            }
+            if !missing.is_empty() {
+                println!(
+                    "Shared in another folder of this project, which could not write its file, so not in this one:"
+                );
+                for m in &missing {
+                    println!("  {}", mcp::line(m));
+                }
+                let ids: Vec<String> = missing.iter().map(|m| m.id.to_string()).collect();
+                println!(
+                    "Run `hippo-mem team sync` there. If that folder is gone: hippo-mem team share {}",
+                    ids.join(" ")
+                );
             }
             for texts in team::stuck(root)? {
                 println!(

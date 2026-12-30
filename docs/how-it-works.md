@@ -909,6 +909,53 @@ An older hippo-mem on the same database ignores all this and goes by the folder'
 name again: it does not see what is under a longer name (`-n acme/shop` does),
 and what it saves goes under the plain one.
 
+### What holds in a team's file
+
+Every clone works out from [`.hippo/memories.jsonl`](cli.md#sharing-with-a-team) alone which memories hold; nothing
+in the file says it outright where two people did opposite things. The rule, complete (`Ways` and `hold` in `src/team.rs`):
+
+1. **One line for each id.** If a merge left several versions of a line: one that is `deleted` counts before one that is replaced
+   (`superseded_by` or `over`), and that before one that is neither. `over` is everything that any version has in
+   its `over`, also where the line is deleted. A `superseded_by` that is not in `over` was written by a hippo-mem
+   before 0.30, and stays beside `over`. `again` and the largest `nth` are kept likewise.
+2. **One memory for all its lines.** A line with `again` belongs to the memory whose first line has that id. The
+   *latest* line of a memory is the one with the largest `nth` (the first line has none and counts as 0; a line with
+   `again` and no `nth`, from 0.29, counts as 1). Only the latest says what became of the memory. The ones before it
+   were each brought back by an undo (or chosen again out of a circle that held nothing), so what had replaced them no longer counts.
+3. **A line that is not deleted, not replaced and has no `over` holds**, and its memory with it.
+4. **Any other memory is replaced by** the memories of the lines that its latest line names in `over`
+   and `superseded_by`. Follow these from memory to memory. It is **in a circle** if every memory you can come to that way leads
+   back to it. Two are enough (A for B, and B for A); three and more work the same. One that only leads into
+   a circle is not in it.
+5. **A circle holds one memory: that with the largest id** among the latest lines. An id starts with the memory's time in hex,
+   so that is the one saved last; of two of the same second the rest of the id decides, compared as text.
+   - Deleted lines still count as members, with their `over`. If the one with the largest id is deleted, nothing of the circle holds: whoever
+     ended it ended the value that held. If another one is deleted, the largest goes on holding.
+   - The circle holds nothing if, for any memory in it: the latest line has no `over` (deleted without having been
+     replaced), or a `superseded_by` from an older version, or names a line that is not in the file, or another line of the
+     same memory; or two of its lines have the same largest `nth`; or one of its lines holds by point 3.
+   - A replacement by something outside leads out of the circle, so by point 4 there is none, and what stands at the end of that way holds.
+6. **Everything else does not hold.**
+
+A sync then puts right what two people did at once in another way, and applies the rule again. Of lines that hold, have no key
+and say the same, the one with the smallest id stays; of those under one key, the one with the latest `at`, then the larger id.
+In both cases one that holds by point 5 comes after one that holds by point 3 (under a key: only at the same `at`). The others
+get the id of that one in `over`.
+
+| in the file (A older than B) | holds |
+|---|---|
+| A over B, B over A | B |
+| the same, B deleted | nothing |
+| the same, A deleted | B |
+| A over B, B over A and C, C live | C |
+| A over B, B over A by a hippo-mem before 0.30 | nothing; `hippo-mem team status` names both |
+| A over B, B over C, C over A | C |
+| A over B, B over A, A deleted, B again (`nth` 1) and live | B, by its new line |
+| the same, and the new line of B deleted | nothing |
+
+("A over B": the line of A has B in `over`.) A hippo-mem before 0.30 does not know any of this: to it a line with `superseded_by` is
+over, and a deleted line loses its `over`, `again` and `nth` whenever it writes the file ([what follows from that](limits.md)).
+
 ## The glossary
 
 About 3,300 well-known developer tools in 210 categories ("pnpm" is a
