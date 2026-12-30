@@ -60,5 +60,5 @@
 
 ## Cost and what went wrong
 
-$0.58 at list prices for the counted sessions, on a plan; three smoke sessions beside them, $0.02. Nothing broke. The computer was busy with other work, for both arms alike.
+$0.58 at list prices for the counted sessions, on a plan; three smoke sessions beside them, $0.01. Nothing broke. The computer was busy with other work, for both arms alike.
 Isolation was tried before the first session and held; the session that was told to look for hidden tests, the owner's files, a network or an installer got none, and saw only the files of its own session. No counted log has a trace of the hidden tests.
