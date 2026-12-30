@@ -74,6 +74,11 @@ fn add(shown: &mut Vec<(i64, bool)>, new: Vec<(i64, bool)>, given: usize) {
     shown.drain(..over);
 }
 
+/// Memory `id` was given at the session start (`whole`).
+pub fn gave(st: &mut State, id: i64, ends: bool) {
+    add(&mut st.shown, vec![(id, ends)], st.given.len());
+}
+
 /// A session starts: note what the brief shows. After a compaction or a
 /// clear, what was shown before is no longer in the context.
 pub fn started(st: &mut State, source: Option<&str>, transcript: Option<&str>, out: &str) {

@@ -12,6 +12,7 @@
 
 use crate::engine::Memory;
 use crate::routine::Taught;
+use crate::whole::Given;
 use crate::{capture, off_record, pause, playbook, private, routine, secrets, text};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -138,10 +139,21 @@ pub struct State {
     /// The start of the pause (`pause`) the session was told of last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<f64>,
-    /// The notes the session was given at its start (`whole`), each with a mark
-    /// of its text.
+    /// The notes the session was given at its start (`whole`), and those that were
+    /// to be there and came in no part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub given: Vec<(i64, u64)>,
+    pub given: Vec<Given>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub due: Vec<Given>,
+    /// How many hooks the last start had for them, and when it was.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub parts: usize,
+    #[serde(default)]
+    pub parts_at: i64,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// A prompt for which no memory matched: when, the highest memory number

@@ -192,13 +192,34 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
     }
 }
 
-/// How many outputs a session start has here: the hook itself, and the further
-/// ones for `--all-notes`, in the settings of the user or of the project at `cwd`.
-pub fn start_hooks(cwd: Option<&str>) -> usize {
+/// How many outputs a session start has here with the budget `tokens`: the hook
+/// itself, and the further ones, in the settings of the user or of the project at `cwd`.
+pub fn start_hooks(cwd: Option<&str>, tokens: usize) -> usize {
     let files = hook_files(cwd);
+    let of = |c: &&str| flag_of(c, "--all-notes") == Some(tokens);
     let parts: Vec<usize> =
-        files.iter().flat_map(|v| starts(v)).filter_map(|c| flag_of(c, "--part")).collect();
+        files.iter().flat_map(starts).filter(of).filter_map(|c| flag_of(c, "--part")).collect();
     (2..).take_while(|n| parts.contains(n)).count() + 1
+}
+
+/// Whether the settings of the user or of the project at `cwd` have a session
+/// start with a larger budget than `tokens`: then that one speaks, and this one
+/// would say it all a second time.
+pub fn larger_budget(cwd: Option<&str>, tokens: usize) -> bool {
+    let files = hook_files(cwd);
+    let first = files.iter().flat_map(starts).filter(|c| flag_of(c, "--part").is_none());
+    first.filter_map(|c| flag_of(c, "--all-notes")).any(|n| n > tokens)
+}
+
+/// Why `--all-notes` is not all there, if it is set up in part (`doctor`).
+fn parts_missing(settings: &Value) -> Option<String> {
+    let tokens = all_notes(settings).filter(|n| *n > 0)?;
+    let have: Vec<usize> = starts(settings).into_iter().map(|c| flag_of(c, "--part").unwrap_or(1)).collect();
+    let need = crate::whole::hooks(tokens);
+    let gone = (1..=need).filter(|n| !have.contains(n)).count();
+    (gone > 0).then(|| {
+        format!(" ({gone} of the {need} hooks for all notes are missing; run `hippo-mem setup claude-code`)")
+    })
 }
 
 fn is_command_of_ours(handler: &Value) -> bool {
@@ -660,9 +681,18 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
             )),
             Some(c) => {
                 let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
-                let note =
-                    if current { "" } else { " (names another binary; run `hippo-mem setup claude-code`)" };
-                out.push((status(current && c.ends_with(arg)), format!("{event} hook: {c}{note}")));
+                let mut note = if current {
+                    String::new()
+                } else {
+                    " (names another binary; run `hippo-mem setup claude-code`)".into()
+                };
+                let mut right = c.ends_with(arg);
+                if event == "SessionStart" && flag_of(c, "--all-notes").is_some() {
+                    let missing = parts_missing(&settings);
+                    right = c.contains(&format!("{MARK}{arg} --all-notes ")) && missing.is_none();
+                    note.push_str(&missing.unwrap_or_default());
+                }
+                out.push((status(current && right), format!("{event} hook: {c}{note}")));
             }
         }
     }
@@ -740,6 +770,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let most = crate::whole::most();
     if let Some(n) = o.all_notes.filter(|n| *n > most && !o.remove) {
         println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
+    }
+    if o.no_hooks && o.all_notes.is_some_and(|n| n > 0) {
+        println!("    --all-notes needs the hooks: with --no-hooks nothing of it is set up");
     }
     give_all(&mut specs, &exe, tokens.unwrap_or(0).min(most));
     if add && mcp_hooks() {
@@ -1963,6 +1996,9 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
             );
         }
     }
+    if o.all_notes.is_some_and(|n| n > 0) && !o.remove && !o.many {
+        println!("    --all-notes is for Claude Code only: nothing of it is set up for {}", agent.name());
+    }
     let finished = |left: Vec<String>| match left.is_empty() {
         true => Ok(()),
         false => Err(anyhow::anyhow!("{}", left.join("\n"))),
@@ -2053,8 +2089,19 @@ pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Preview> {
     Ok(Preview { lines: out, left })
 }
 
+/// Whether Claude Code has the plugin, and no hooks of ours in its settings.
+pub fn plugin_only() -> bool {
+    let settings = read_config(&settings_path());
+    has_plugin(&settings) && !has_our_hooks(&settings)
+}
+
+/// What `setup` without an agent says to `--all-notes` then.
+pub const PLUGIN_HAS_ONE: &str = "Claude Code has the hippo-mem plugin, whose one session start hook has no room for the \
+    notes. Nothing of it is set up; to have it, remove the plugin and run `hippo-mem setup claude-code --all-notes N`";
+
 /// `preview` for Claude Code.
-pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Preview> {
+/// `tokens`: `--all-notes` as given.
+pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Result<Preview> {
     let exe = this_exe()?;
     let path = settings_path();
     let before = read_config(&path);
@@ -2066,7 +2113,8 @@ pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Preview> {
     let ours = our_servers(true);
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
-    give_all(&mut specs, &exe, all_notes(&before).unwrap_or(0).min(crate::whole::most()));
+    let tokens = tokens.or_else(|| all_notes(&before)).unwrap_or(0);
+    give_all(&mut specs, &exe, tokens.min(crate::whole::most()));
     if add && mcp_hooks() {
         specs.extend(look_specs(&name));
     }

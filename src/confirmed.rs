@@ -603,6 +603,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     };
     let known = loads.then(|| known(&root.map(|r| r.to_string_lossy()).unwrap_or_default()));
     let mut out = String::new();
+    let gone = if loads { gone_lines(&changed.gone) } else { String::new() };
     let only = paths::of_all(engine.conn(), &all);
     let missing: Vec<&Memory> = all
         .iter()
@@ -621,7 +622,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
         let mut left = 0;
         for m in &missing {
             let l = crate::hook::fenced(&line_of(m, &only)).into_owned();
-            if out.len() + l.len() > MOST {
+            if out.len() + l.len() + gone.len() > MOST {
                 left += 1;
                 ids.retain(|i| *i != m.id);
                 continue;
@@ -633,11 +634,31 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
         }
         out.push_str("</hippo-rules>\n");
     }
-    if loads && !changed.gone.is_empty() {
-        out.push_str("These no longer hold, whatever a rule file read before says:\n");
-        changed.gone.iter().for_each(|l| out.push_str(&format!("{l}\n")));
+    Ok((out + &gone, ids))
+}
+
+/// Characters for the rules that no longer hold; they are part of `MOST`.
+const GONE: usize = 2_000;
+
+fn gone_lines(gone: &[String]) -> String {
+    if gone.is_empty() {
+        return String::new();
     }
-    Ok((out, ids))
+    let mut out = "These no longer hold, whatever a rule file read before says:\n".to_string();
+    let mut left = 0;
+    for l in gone {
+        if out.len() + l.len() > GONE {
+            left += 1;
+            continue;
+        }
+        out.push_str(&format!("{l}\n"));
+    }
+    if left > 0 {
+        out.push_str(&format!(
+            "(and {left} more: read hippo's rule file again, what is not in it now does not hold)\n"
+        ));
+    }
+    out
 }
 
 // ------------------------------------------------------------- for the user
@@ -1044,6 +1065,16 @@ mod tests {
 
     fn read(p: &Path) -> String {
         std::fs::read_to_string(p).unwrap_or_default()
+    }
+
+    #[test]
+    fn many_rules_that_no_longer_hold_leave_room() {
+        let some: Vec<String> = (0..3).map(|i| format!("- Rule {i}")).collect();
+        assert!(gone_lines(&some).ends_with("- Rule 0\n- Rule 1\n- Rule 2\n"));
+        let many: Vec<String> = (0..200).map(|i| format!("- Always look after item {i} well")).collect();
+        let out = gone_lines(&many);
+        assert!(out.len() < GONE + 200 && out.contains("more: read hippo's rule file again"), "{out}");
+        assert_eq!(gone_lines(&[]), "");
     }
 
     #[test]

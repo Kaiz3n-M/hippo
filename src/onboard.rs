@@ -33,9 +33,9 @@ impl Target {
         }
     }
 
-    fn preview(self, remove: bool, no_hooks: bool) -> Result<setup::Preview> {
+    fn preview(self, remove: bool, no_hooks: bool, all_notes: Option<usize>) -> Result<setup::Preview> {
         match self {
-            Target::ClaudeCode => setup::claude_preview(remove, no_hooks),
+            Target::ClaudeCode => setup::claude_preview(remove, no_hooks, all_notes),
             Target::Other(a) => setup::preview(a, remove, no_hooks),
         }
     }
@@ -52,6 +52,8 @@ pub struct SetupAll {
     pub yes: bool,
     pub dry_run: bool,
     pub no_hooks: bool,
+    /// `--all-notes` as given: for Claude Code.
+    pub all_notes: Option<usize>,
 }
 
 /// `hippo-mem setup`: find the agents, say what would change, ask once.
@@ -71,10 +73,22 @@ pub fn setup_all(
             names.join(", ")
         );
     }
+    let claude = found.iter().any(|t| matches!(t, Target::ClaudeCode));
+    if o.all_notes.is_some_and(|n| n > 0) {
+        if !claude {
+            println!("--all-notes is for Claude Code only, which was not found: nothing of it is set up.");
+        } else if setup::plugin_only() {
+            println!("--all-notes: {}", setup::PLUGIN_HAS_ONE);
+        } else if o.no_hooks {
+            println!("--all-notes needs the hooks: with --no-hooks nothing of it is set up.");
+        } else if found.len() > 1 {
+            println!("--all-notes is for Claude Code only; the other agents are set up without it.");
+        }
+    }
     println!("Found on this computer:");
     let (mut todo, mut broken) = (Vec::new(), Vec::new());
     for t in found {
-        match t.preview(false, o.no_hooks) {
+        match t.preview(false, o.no_hooks, o.all_notes) {
             Ok(p) if p.lines.is_empty() && p.left.is_empty() => println!("  {}: already set up", t.name()),
             Ok(p) => {
                 println!("  {}", t.name());
@@ -123,7 +137,7 @@ pub fn setup_all(
                 no_hooks: o.no_hooks,
                 remove: false,
                 many: true,
-                all_notes: None,
+                all_notes: o.all_notes,
             };
             if let Err(e) = t.run(options) {
                 println!("    {e:#}");
@@ -199,7 +213,7 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
     // (the agent, what is left in a file of its), said at the end.
     let (mut found, mut broken) = (false, Vec::<(&str, String)>::new());
     for t in Target::all() {
-        let p = match t.preview(true, false) {
+        let p = match t.preview(true, false, None) {
             Ok(p) => p,
             Err(e) => {
                 broken.push((t.name(), format!("{e:#}")));

@@ -73,6 +73,25 @@ impl Place {
         self.run("shop", &[&["hook"], args].concat(), &input.to_string())
     }
 
+    /// What all four hooks of a start print, one after the other.
+    fn start(&self, source: &str) -> Vec<String> {
+        (1..=4).map(|n| self.part(n, source)).collect()
+    }
+
+    fn import(&self, notes: impl IntoIterator<Item = String>) {
+        let line = |(i, t): (usize, String)| {
+            json!({"namespace": "shop", "text": t, "created_at": 1_780_000_000 + i * 9_000}).to_string()
+        };
+        let lines: Vec<String> = notes.into_iter().enumerate().map(line).collect();
+        let file = self.0.join("notes.jsonl");
+        std::fs::write(&file, lines.join("\n")).unwrap();
+        self.run("shop", &["import", file.to_str().unwrap()], "");
+    }
+
+    fn db(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.0.join("home/memory.db")).unwrap()
+    }
+
     fn part(&self, n: usize, source: &str) -> String {
         let n = n.to_string();
         let more = if n == "1" { vec![] } else { vec!["--part", &n] };
@@ -87,7 +106,7 @@ impl Place {
 
 #[test]
 fn all_that_holds_is_given_and_nothing_else() {
-    let p = Place::new("kinds", 1);
+    let p = Place::new("kinds", 2);
     p.remember(&["The kiln heats to 900 degrees"]);
     let old = p.remember(&["The glaze supplier is Brone"]);
     p.remember(&["--replaces", &old.to_string(), "The glaze supplier is Terrel"]);
@@ -103,7 +122,7 @@ fn all_that_holds_is_given_and_nothing_else() {
     long.push_str(&"It turned and it turned. ".repeat(120));
     long.push_str("Then a spoke broke.");
     p.remember(&[&long]);
-    let out = p.part(1, "startup");
+    let out = p.part(2, "startup");
     assert!(out.contains(ALL) && out.contains("900 degrees") && out.contains("Terrel"), "{out}");
     for no in [
         "Brone",
@@ -126,76 +145,313 @@ fn all_that_holds_is_given_and_nothing_else() {
 
 #[test]
 fn one_past_its_day_or_of_another_session_stays_out() {
-    let p = Place::new("ended", 1);
+    let p = Place::new("ended", 2);
     p.remember(&["The kiln heats to 900 degrees"]);
     p.hook(&["prompt"], json!({"session_id": "s0", "prompt": "for this session, skip the oven tests"}));
     let other = p.run("shop", &["list"], "");
-    let out = p.part(1, "startup");
+    let out = p.part(2, "startup");
     assert!(out.contains("900 degrees") && !out.contains("oven tests"), "{other}\n{out}");
     let db = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
     db.execute("UPDATE memories SET expires_at = 5, session = NULL WHERE text LIKE '%900%'", []).unwrap();
     drop(db);
     p.remember(&["The clay comes from Devon"]);
-    let out = p.part(1, "startup");
+    let out = p.part(2, "startup");
     assert!(out.contains("Devon") && !out.contains("900 degrees"), "{out}");
 }
 
 #[test]
 fn the_prompt_hook_names_what_was_given_until_it_changes() {
-    let p = Place::new("names", 1);
+    let p = Place::new("names", 2);
     let id = p.remember(&["The kiln heats to 900 degrees before the glaze goes on"]);
     let ask = "how hot must the kiln be before the glaze goes on?";
     // Not given yet.
     assert!(p.prompt(ask).contains("900 degrees"));
-    p.part(1, "startup");
+    p.start("startup");
     let out = p.prompt(ask);
     assert!(out.contains(&format!("again: #{id})")) && !out.contains("900 degrees"), "{out}");
     // Another session was not given it.
     assert!(p.hook(&["prompt"], json!({"session_id": "s2", "prompt": ask})).contains("900 degrees"));
     // A resume has it in the conversation, so it is not given twice.
-    assert!(!p.part(1, "resume").contains(ALL));
+    assert!(!p.start("resume").concat().contains(ALL));
     assert!(!p.prompt(ask).contains("900 degrees"));
     // After a compaction it is given again.
-    assert!(p.part(1, "compact").contains(ALL));
+    assert!(p.start("compact").concat().contains(ALL));
     let db = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
     db.execute("UPDATE memories SET text = 'The kiln heats to 950 degrees before the glaze goes on'", [])
         .unwrap();
     drop(db);
     assert!(p.prompt(ask).contains("950 degrees"), "its text is another than the one given");
-    p.part(1, "compact");
+    p.start("compact");
     p.remember(&["--replaces", &id.to_string(), "The kiln heats to 990 degrees before the glaze goes on"]);
     assert!(p.prompt(ask).contains("990 degrees"), "the new one was not given");
 }
 
+fn shelves(n: usize) -> Vec<String> {
+    let wax = "wax ".repeat(20);
+    (0..n).map(|i| format!("Shelf {i} of the cellar holds jars of size {i}, lids, corks and {wax}")).collect()
+}
+
+/// Shelves by how often they stand in `text`: never, more than once.
+fn lost_and_double(n: usize, text: &str) -> (Vec<usize>, Vec<usize>) {
+    let times = |i: &usize| text.matches(&format!("Shelf {i} of")).count();
+    ((0..n).filter(|i| times(i) == 0).collect(), (0..n).filter(|i| times(i) > 1).collect())
+}
+
+/// As Claude Code counts.
+fn units(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
 #[test]
 fn many_are_given_in_parts_and_all_or_none() {
-    for (name, hooks, there) in [("parts", 3, true), ("few", 2, false)] {
+    for (name, hooks, there) in [("parts", 4, true), ("few", 2, false), ("one", 1, false)] {
         let p = Place::new(name, hooks);
-        let lines: Vec<String> = (0..150)
-            .map(|i| {
-                let text = format!(
-                    "Shelf {i} of the cellar holds jars of size {i}, lids, corks and {}",
-                    "wax ".repeat(20)
-                );
-                json!({"namespace": "shop", "text": text, "created_at": 1_780_000_000 + i * 9_000})
-                    .to_string()
-            })
-            .collect();
-        let file = p.0.join("notes.jsonl");
-        std::fs::write(&file, lines.join("\n")).unwrap();
-        p.run("shop", &["import", file.to_str().unwrap()], "");
-        let outs: Vec<String> = (1..=4).map(|n| p.part(n, "startup")).collect();
+        p.import(shelves(150));
+        let outs = p.start("startup");
         let all = outs.join("\n");
-        assert_eq!(outs[0].contains(ALL), there, "{name}: {}", outs[0]);
-        assert_eq!(outs[1].contains(ALL), there);
-        assert_eq!(outs[3], "");
-        assert!(outs.iter().all(|o| o.chars().count() <= 10_000));
-        let given = (0..150).filter(|i| all.contains(&format!("Shelf {i} of"))).count();
-        assert!(if there { given == 150 } else { given < 30 }, "{name}: {given}");
+        assert!(!outs[0].contains(ALL), "the first hook has other things: {}", outs[0]);
+        assert_eq!(outs[1].contains(ALL), there, "{name}");
+        assert_eq!(p.part(5, "startup"), "");
+        assert!(outs.iter().all(|o| units(o) <= 10_000));
+        let (lost, double) = lost_and_double(150, &all);
+        assert!(if there { lost.is_empty() } else { lost.len() > 120 }, "{name}: {lost:?}");
+        assert!(double.is_empty(), "{double:?}");
         if !there {
             assert_eq!(outs[0], p.hook(&["session-start"], json!({"source": "startup"})), "as without it");
         }
     }
+}
+
+#[test]
+fn no_output_is_longer_than_claude_code_takes() {
+    let p = Place::new("long", 4);
+    // Signs that count twice there.
+    let owl = "\u{1f989}".repeat(24);
+    p.import(shelves(60).into_iter().chain((0..60).map(|i| format!("Perch {i} {owl}"))).chain(
+        (0..60).map(|i| format!("Always check item {i} {}", "with great care and attention ".repeat(4))),
+    ));
+    for i in 0..15 {
+        let text = format!("The user G{i} likes tea and biscuits, tea and biscuits, tea and biscuits");
+        p.run("global", &["remember", &text], "");
+    }
+    // Confirmed, and in no rule file.
+    let db = p.db();
+    let sql = "CREATE TABLE IF NOT EXISTS confirmed (id INTEGER PRIMARY KEY, at INTEGER NOT NULL);
+               INSERT INTO confirmed SELECT id, 1 FROM memories WHERE text LIKE 'Always check%';";
+    db.execute_batch(sql).unwrap();
+    let outs = p.start("startup");
+    let sizes: Vec<usize> = outs.iter().map(|o| units(o)).collect();
+    assert!(sizes.iter().all(|n| *n <= 10_000), "{sizes:?}");
+    assert!(outs[0].contains("<hippo-rules>") && outs[0].contains("likes tea"), "{}", outs[0]);
+    assert_eq!(lost_and_double(60, &outs.concat()), (vec![], vec![]));
+    assert!((0..60).all(|i| outs.concat().contains(&format!("Perch {i} "))));
+    // Without the setting: rules, the brief and much news at once.
+    assert!(
+        Command::new("git").args(["init", "-q"]).current_dir(p.0.join("shop")).status().unwrap().success()
+    );
+    let said = p.run("auto", &["team", "init"], "");
+    assert!(said.contains("now shares"), "{said}");
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS team_alone (memory_id INTEGER PRIMARY KEY, namespace TEXT NOT NULL);
+         INSERT OR IGNORE INTO team_alone SELECT id, 'shop' FROM memories WHERE text LIKE 'Shelf%' AND id < 40;",
+    )
+    .unwrap();
+    let out = p.hook(&["session-start"], json!({"source": "compact"}));
+    assert!(out.contains("<hippo-rules>") && out.contains("is not shared with the team"), "{out}");
+    assert!(units(&out) <= 10_000, "{}", units(&out));
+}
+
+/// Numbers that look random and are the same each time.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, n: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) as usize % n
+    }
+}
+
+#[test]
+fn a_note_of_several_lines_is_whole_or_a_number() {
+    let p = Place::new("lines", 2);
+    let mut d = Dice(7);
+    let things = ["kiln", "glaze", "wheel", "clay"];
+    let mut notes: Vec<(i64, String)> = vec![];
+    for n in 0..24 {
+        let mut text = format!("The {} of oven {n} needs care", things[n % 4]);
+        for l in 0..d.roll(8) {
+            text.push('\n');
+            let word = format!("w{n}x{l}");
+            text.push_str(&match d.roll(6) {
+                0 => format!("#{} {word} is the step", 1 + d.roll(24)),
+                1 => format!("({word} in brackets)"),
+                2 => format!("\n{word} after a gap"),
+                3 => format!("(From the same conversation as {word})"),
+                4 => format!("# {word}"),
+                _ => format!("{word} {}", things[d.roll(4)]),
+            });
+        }
+        notes.push((p.remember(&[&text]), text));
+    }
+    p.start("startup");
+    // Two that the start did not give as they are now, beside those it gave.
+    for n in [3, 10] {
+        let text = format!("{}\n#{} w{n}x later\n(so)", notes[n].1, notes[5].0);
+        p.db().execute("UPDATE memories SET text = ?1 WHERE id = ?2", (&text, notes[n].0)).unwrap();
+        notes[n].1 = text;
+    }
+    let (mut whole, mut named) = (0, 0);
+    for n in 0..24 {
+        let out = p.prompt(&format!("what care does the {} of oven {n} need?", things[n % 4]));
+        // How a line that looks like another note is shown.
+        let out = out.replace("(same note) ", "");
+        let again = out.lines().find(|l| l.starts_with("(Given at the start")).unwrap_or_default();
+        let again: Vec<&str> = again.split([' ', ',', ')']).collect();
+        for (i, (id, text)) in notes.iter().enumerate() {
+            let is_there = out.contains(text.as_str());
+            let of_it = text.lines().skip(1).filter(|l| l.contains(&format!("w{i}x")));
+            if is_there {
+                whole += 1;
+                assert!(!again.contains(&format!("#{id}").as_str()), "both: {out}");
+            } else {
+                for l in of_it {
+                    assert!(!out.contains(l), "a piece of #{id}, {l:?}: {out}");
+                }
+                named += usize::from(again.contains(&format!("#{id}").as_str()));
+            }
+        }
+    }
+    assert!(whole >= 2 && named >= 20, "{whole} {named}");
+}
+
+#[test]
+fn what_changes_between_the_parts_is_not_lost() {
+    // The first goes while the parts print: those after it move up.
+    for order in [[1, 2, 3, 4], [4, 3, 2, 1], [2, 1, 3, 4], [3, 4, 1, 2]] {
+        let p = Place::new(&format!("between{}", order[0]), 4);
+        p.import(shelves(150));
+        let mut said = String::new();
+        for (i, n) in order.iter().enumerate() {
+            said.push_str(&p.part(*n, "startup"));
+            if i == 1 {
+                p.run("shop", &["forget", "1", "2", "3"], "");
+            }
+        }
+        let next = p.prompt("what is the weather in Oslo like?");
+        let (lost, double) = lost_and_double(150, &format!("{said}{next}"));
+        assert!(lost.iter().all(|i| *i < 3), "{order:?}: {lost:?}");
+        // One in two parts is no harm; one that came is not brought again.
+        assert!(lost_and_double(150, &next).0.len() >= 140, "{next}");
+        assert!(double.len() <= 6, "{double:?}");
+        // Then all is there, once.
+        assert!(!p.prompt("what is the weather in Rome like?").contains("Shelf"));
+    }
+}
+
+#[test]
+fn a_part_that_never_ran_comes_with_the_messages() {
+    let p = Place::new("never", 4);
+    p.import(shelves(150));
+    let mut said = p.part(1, "startup") + &p.part(2, "startup") + &p.part(4, "startup");
+    let lost = lost_and_double(150, &said).0;
+    assert!(lost.len() > 30, "{lost:?}");
+    // It was not given: a question about it gets it whole.
+    let ask = format!("what does shelf {} of the cellar hold?", lost[20]);
+    let out = p.prompt(&ask);
+    assert!(out.contains(&format!("Shelf {} of", lost[20])), "{out}");
+    assert!(units(&out) <= 10_000, "{}", units(&out));
+    said.push_str(&out);
+    for _ in 0..2 {
+        let out = p.prompt("what is the weather in Oslo like?");
+        assert!(units(&out) <= 10_000);
+        said.push_str(&out);
+    }
+    assert_eq!(lost_and_double(150, &said).0, Vec::<usize>::new());
+    assert!(!p.prompt("what is the weather in Rome like?").contains("Shelf"));
+    // After a compaction, what came before is gone, and a part that did not run
+    // then does not count by what it had written down earlier.
+    p.part(3, "startup");
+    p.db().execute("UPDATE memories SET created_at = created_at", []).unwrap();
+    for f in std::fs::read_dir(p.0.join("home/sessions")).unwrap().flatten() {
+        if f.path().to_string_lossy().contains(".part-") {
+            let s = std::fs::read_to_string(f.path()).unwrap();
+            let mut v: Value = serde_json::from_str(&s).unwrap();
+            v["at"] = json!(v["at"].as_i64().unwrap() - 600);
+            std::fs::write(f.path(), v.to_string()).unwrap();
+        }
+    }
+    let said = p.part(1, "compact") + &p.part(2, "compact") + &p.part(4, "compact");
+    let next = p.prompt("what is the weather in Oslo like?") + &p.prompt("and what is it like in Rome?");
+    assert_eq!(lost_and_double(150, &(said + &next)).0, Vec::<usize>::new());
+}
+
+#[test]
+fn sessions_side_by_side_keep_their_own() {
+    let p = std::sync::Arc::new(Place::new("side", 4));
+    p.import(shelves(150));
+    let outs: Vec<(usize, String)> = std::thread::scope(|s| {
+        let p = &p;
+        let run = |sid: usize, n: usize| {
+            s.spawn(move || {
+                let n = n.to_string();
+                let more = if n == "1" { vec![] } else { vec!["--part", &n] };
+                let args = [vec!["session-start", "--all-notes", BUDGET], more].concat();
+                (sid, p.hook(&args, json!({"source": "startup", "session_id": format!("s{sid}")})))
+            })
+        };
+        // The third session has no last part.
+        let all: Vec<_> =
+            (0..3).flat_map(|sid| (1..=if sid == 2 { 3 } else { 4 }).map(move |n| (sid, n))).collect();
+        let all: Vec<_> = all.into_iter().map(|(sid, n)| run(sid, n)).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    for sid in 0..3 {
+        let said: String = outs.iter().filter(|(s, _)| *s == sid).map(|(_, o)| o.as_str()).collect();
+        let lost = lost_and_double(150, &said).0;
+        assert_eq!(lost.is_empty(), sid != 2, "{sid}: {lost:?}");
+        let extra =
+            json!({"session_id": format!("s{sid}"), "prompt": "what does shelf 149 of the cellar hold?"});
+        let out = p.hook(&["prompt"], extra);
+        assert_eq!(out.contains("Shelf 149 of"), sid == 2, "{sid}: {out}");
+    }
+}
+
+#[test]
+fn the_brief_keeps_its_hints() {
+    let p = Place::new("hints", 2);
+    let shop = p.0.join("shop");
+    std::fs::create_dir_all(shop.join(".git")).unwrap();
+    std::fs::create_dir_all(shop.join("scripts")).unwrap();
+    std::fs::write(shop.join("scripts/fire.sh"), "fire").unwrap();
+    p.remember(&["Fire the kiln with scripts/fire.sh"]);
+    p.remember(&["I want commit messages in the imperative form with a scope, always"]);
+    std::fs::remove_file(shop.join("scripts/fire.sh")).unwrap();
+    let off = p.hook(&["session-start"], json!({"source": "startup"}));
+    let on = p.start("startup").concat();
+    assert!(on.contains(ALL), "{on}");
+    for hint in ["replaces: <", "may be rules of the user's"] {
+        assert!(off.contains(hint), "{hint}: {off}");
+        assert!(on.contains(hint), "{hint}: {on}");
+    }
+}
+
+#[test]
+fn of_two_budgets_the_larger_counts() {
+    let p = Place::new("two", 4);
+    p.remember(&["The kiln heats to 900 degrees"]);
+    // The project's own settings have a smaller one.
+    std::fs::create_dir_all(p.0.join("shop/.claude")).unwrap();
+    let cmd = |more: &str| {
+        json!({"hooks": [{"type": "command",
+            "command": format!("/opt/bin/hippo-mem hook session-start --all-notes 3000{more}")}]})
+    };
+    let settings = json!({"hooks": {"SessionStart": [cmd(""), cmd(" --part 2")]}});
+    std::fs::write(p.0.join("shop/.claude/settings.json"), settings.to_string()).unwrap();
+    let small = |more: &[&str]| {
+        p.hook(&[&["session-start", "--all-notes", "3000"], more].concat(), json!({"source": "startup"}))
+    };
+    assert_eq!((small(&[]), small(&["--part", "2"])), (String::new(), String::new()));
+    assert!(p.start("startup").concat().contains("900 degrees"));
 }
 
 #[test]
@@ -226,10 +482,53 @@ fn setup_keeps_the_budget_and_its_ceiling() {
     assert_eq!((set(&[], None).1, set(&[], None).2), (2, first), "set up again");
     let (said, n, first) = set(&["--all-notes", "24000"], None);
     assert!(
-        n == 3 && first.ends_with("--all-notes 8000") && said.contains("8000 tokens are the most"),
+        n == 4 && first.ends_with("--all-notes 8000") && said.contains("8000 tokens are the most"),
         "{said}"
     );
-    assert_eq!(set(&["--all-notes", "24000"], Some("24000")).1, 8);
+    assert_eq!(set(&["--all-notes", "24000"], Some("24000")).1, 9);
     let (_, n, first) = set(&["--all-notes", "0"], None);
     assert!(n == 1 && !first.contains("--all-notes"), "{first}");
+}
+
+#[test]
+fn doctor_and_setup_of_all_agents_know_all_notes() {
+    let p = Place::new("doctor", 0);
+    let run = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        c.env_clear()
+            .env("PATH", "/nowhere")
+            .env("HOME", p.0.join("home"))
+            .env("HIPPO_HOME", p.0.join("home"))
+            .env("CLAUDE_CONFIG_DIR", p.0.join("claude"))
+            .env("CODEX_HOME", p.0.join("home/.codex"))
+            .env("HIPPO_NO_MODEL", "1");
+        for v in ["SystemRoot", "TEMP", "TMP"] {
+            c.envs(std::env::var_os(v).map(|x| (v, x)));
+        }
+        let out = c.env("USERPROFILE", p.0.join("home")).args(args).stdin(Stdio::null()).output().unwrap();
+        String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).to_string()
+    };
+    let file = p.0.join("claude/settings.json");
+    let starts = || {
+        let s: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        s["hooks"]["SessionStart"].as_array().map_or(0, Vec::len)
+    };
+    let line = |out: String| out.lines().find(|l| l.contains("SessionStart hook")).unwrap().to_string();
+    // Without an agent: Claude Code gets it, though it is set up already.
+    run(&["setup", "claude-code"]);
+    assert!(line(run(&["doctor"])).starts_with("ok"));
+    let out = run(&["setup", "--all-notes", "8000", "--yes"]);
+    assert_eq!(starts(), 4, "{out}");
+    let said = line(run(&["doctor"]));
+    assert!(said.starts_with("ok") && said.contains("--all-notes 8000"), "{said}");
+    // One of its hooks gone.
+    let mut s: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    s["hooks"]["SessionStart"].as_array_mut().unwrap().remove(2);
+    std::fs::write(&file, s.to_string()).unwrap();
+    let said = line(run(&["doctor"]));
+    assert!(said.starts_with("!!") && said.contains("1 of the 4 hooks"), "{said}");
+    // Another agent has no use for it, and is told so.
+    let said = run(&["setup", "codex", "--all-notes", "3000"]);
+    assert!(said.contains("--all-notes is for Claude Code only"), "{said}");
+    assert!(!run(&["setup", "codex"]).contains("--all-notes"));
 }

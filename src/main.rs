@@ -1272,10 +1272,12 @@ fn db_path(cli: &Cli) -> PathBuf {
     cli.db.clone().unwrap_or_else(|| home().join("memory.db"))
 }
 
-/// What a hook does once its output is printed: note it for `hippo-mem last`.
-struct Noted {
-    note: last::Note,
-    conn: NotedIn,
+/// What a hook does once its output is printed.
+enum Noted {
+    /// Note it for `hippo-mem last`.
+    Last { note: last::Note, conn: NotedIn },
+    /// Note which notes session `id` was given (`whole`).
+    Part { record: whole::Record, id: String, part: usize },
 }
 
 enum NotedIn {
@@ -1285,12 +1287,20 @@ enum NotedIn {
 
 impl Noted {
     fn write(self) {
-        let conn = match &self.conn {
-            NotedIn::Engine(e) => e.conn(),
-            NotedIn::Conn(c) => c,
-        };
-        self.note.write_from_hook(conn, &home());
+        match self {
+            Noted::Last { note, conn: NotedIn::Engine(e) } => note.write_from_hook(e.conn(), &home()),
+            Noted::Last { note, conn: NotedIn::Conn(c) } => note.write_from_hook(&c, &home()),
+            Noted::Part { record, id, part } => record.write(&home(), &id, part),
+        }
     }
+}
+
+/// Characters for what a prompt hook says last (`said`, private parts, sessions).
+const HINTS: usize = 800;
+
+/// Whether `more` still fits a prompt hook's output after `out`.
+fn fits(out: &str, more: &str) -> bool {
+    hook::units(out) + hook::units(more) + HINTS <= hook::MOST_OUT
 }
 
 /// `who` is set to the session whose hook this is.
@@ -1322,6 +1332,14 @@ fn run_hook(
         return Ok((String::new(), None));
     }
     if matches!(event, HookEvent::SessionEnd) {
+        return Ok((String::new(), None));
+    }
+    // Set up for the user and for the project, each with a budget: one start.
+    let budget = cli.all_notes.unwrap_or(0);
+    if matches!(event, HookEvent::SessionStart)
+        && budget > 0
+        && setup::larger_budget(input.cwd.as_deref(), budget)
+    {
         return Ok((String::new(), None));
     }
     if matches!(event, HookEvent::PreCompact | HookEvent::PostTool) {
@@ -1363,7 +1381,7 @@ fn run_hook(
             note.shown(ids);
             note
         });
-        return Ok((out, noted.map(|note| Noted { note, conn: NotedIn::Conn(conn) })));
+        return Ok((out, noted.map(|note| Noted::Last { note, conn: NotedIn::Conn(conn) })));
     }
     let models = matches!(event, HookEvent::Prompt)
         && recall
@@ -1424,17 +1442,21 @@ fn run_hook(
         .unwrap_or(0);
     let claude = format == hook::Format::Claude && confirmed::loads_files();
     // On a resume they are in the conversation already.
-    let whole = |engine: &mut Engine, at_edits: bool| -> Result<Option<whole::Whole>> {
-        let budget = cli.all_notes.unwrap_or(0);
-        if budget == 0 || !claude || matches!(input.source.as_deref(), Some("resume" | "fork")) {
-            return Ok(None);
-        }
-        whole::all(engine, &ns, at_edits, budget, setup::start_hooks(input.cwd.as_deref()))
+    let whole_parts = match input.source.as_deref() {
+        Some("resume" | "fork") => 0,
+        _ if budget == 0 || !claude || !matches!(event, HookEvent::SessionStart) => 0,
+        _ => setup::start_hooks(input.cwd.as_deref(), budget) - 1,
     };
     let at_edits = || claude && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
     if let Some(p) = part {
-        let all = whole(&mut engine, at_edits())?;
-        return Ok((all.and_then(|a| a.parts.get(p - 1).cloned()).unwrap_or_default(), None));
+        let Some(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts)? else {
+            return Ok((String::new(), None));
+        };
+        let i = p - 2;
+        let noted =
+            id.map(|id| Noted::Part { record: whole::Record::of(&all, i, now), id: id.to_string(), part: i });
+        let text = all.parts.get_mut(i).map(|p| std::mem::take(&mut p.text));
+        return Ok((text.unwrap_or_default(), noted));
     }
     let via = match event {
         HookEvent::SessionStart => Some(last::Via::Start),
@@ -1479,13 +1501,8 @@ fn run_hook(
             // Notes for some files are left to the hook after an edit, where
             // it is known that there is one.
             let at_edits = at_edits();
-            let all = whole(&mut engine, at_edits)?;
-            let there = all.is_some();
-            let mut out = hook::session_start_and(&mut engine, &ns, root.as_deref(), loads, at_edits, there)?;
-            if let Some(a) = &all {
-                out.push_str(if out.is_empty() { "" } else { "\n" });
-                out.push_str(&a.parts[0]);
-            }
+            let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts)?;
+            let mut out = String::new();
             let left = root
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
@@ -1500,23 +1517,22 @@ fn run_hook(
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(session::AFTER_COMPACT);
             }
-            if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
-                let mut st = session::load(&home(), id, now);
-                let mut shown = std::borrow::Cow::Borrowed(out.as_str());
-                if let Some(a) = &all {
-                    st.given.clone_from(&a.given);
-                    a.parts[1..].iter().for_each(|p| shown.to_mut().push_str(&format!("\n{p}")));
-                } else if input.source.as_deref() != Some("resume") {
-                    st.given.clear();
-                }
-                since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &shown);
-                st.paused = paused.as_ref().map(|p| p.since);
-                session::save(&home(), id, &st);
-            }
             if let Some(p) = &paused {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
                 out.push_str(&p.told());
                 *sign = Some(p.sign());
+            }
+            let there = all.is_some();
+            let out =
+                hook::session_start_and(&mut engine, &ns, root.as_deref(), loads, at_edits, there, &out)?;
+            if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
+                let mut st = session::load(&home(), id, now);
+                if input.source.as_deref() != Some("resume") {
+                    whole::started(&mut st, all.as_ref(), whole_parts, now);
+                }
+                since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
+                st.paused = paused.as_ref().map(|p| p.since);
+                session::save(&home(), id, &st);
             }
             out
         }
@@ -1555,7 +1571,9 @@ fn run_hook(
             // The switch is no question.
             let ask = if switch.is_some() { "" } else { &input.prompt };
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
-                engine.given = session::load(&home(), id, now).given;
+                let mut st = session::load(&home(), id, now);
+                whole::taken_in(&mut st, &home(), id);
+                engine.given = st.given;
             }
             let out = hook::prompt(&mut engine, &ns, ask, recall, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
@@ -1574,15 +1592,35 @@ fn run_hook(
             if recall {
                 let mut none = Vec::new();
                 let shown = st.as_mut().map_or(&mut none, |s| &mut s.playbooks);
-                out.push_str(&hook::playbook(&mut engine, &ns, ask, shown)?);
+                let had = shown.clone();
+                let book = hook::playbook(&mut engine, &ns, ask, shown)?;
+                if fits(&out, &book) {
+                    out.push_str(&book);
+                } else {
+                    *shown = had;
+                }
             }
             if let (Some(id), Some(mut st)) = (&input.session_id, st) {
                 let file = input.transcript_path.as_deref();
                 if recall {
-                    out.push_str(&goon::note(&home(), id, &st, file, (&ns, &in_tree), ask, now));
+                    let last = goon::note(&home(), id, &st, file, (&ns, &in_tree), ask, now);
+                    if fits(&out, &last) {
+                        out.push_str(&last);
+                    }
+                    whole::taken_in(&mut st, &home(), id);
+                    let had = st.shown.clone();
                     match since::note(&engine, &ns, &mut st, file, ask, &out) {
-                        Ok(n) => out.push_str(&n),
+                        Ok(n) if fits(&out, &n) => out.push_str(&n),
+                        // The next prompt has room for it.
+                        Ok(_) => st.shown = had,
                         Err(x) => eprintln!("hippo-mem hook: {x:#}"),
+                    }
+                    if !ask.trim().is_empty() && !ask.trim_start().starts_with(['/', '!']) {
+                        let room = hook::MOST_OUT.saturating_sub(hook::units(&out) + HINTS);
+                        match whole::late(&mut engine, &ns, &mut st, &out, room) {
+                            Ok(n) => out.push_str(&n),
+                            Err(x) => eprintln!("hippo-mem hook: {x:#}"),
+                        }
                     }
                 }
                 if engine.paused || switch.is_some() {
@@ -1622,6 +1660,9 @@ fn run_hook(
                     note = None;
                 }
                 session::save(&home(), id, &st);
+                if recall {
+                    whole::done(&st, &home(), id);
+                }
             }
             out.push_str(&said);
             if input.marked && recall {
@@ -1649,7 +1690,7 @@ fn run_hook(
             n.flag(last::flag::COMPACTED, source == "compact");
         }
     }
-    Ok((out, note.map(|note| Noted { note, conn: NotedIn::Engine(Box::new(engine)) })))
+    Ok((out, note.map(|note| Noted::Last { note, conn: NotedIn::Engine(Box::new(engine)) })))
 }
 
 /// What the search for a prompt left behind goes into its note.
@@ -1822,7 +1863,7 @@ async fn run() -> Result<()> {
             Ok(())
         };
         let Some(agent) = agent else {
-            let all = onboard::SetupAll { yes, dry_run, no_hooks };
+            let all = onboard::SetupAll { yes, dry_run, no_hooks, all_notes: cli.all_notes };
             return onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions);
         };
         let options = || setup::Options { dry_run, no_hooks, remove, many: false, all_notes: cli.all_notes };

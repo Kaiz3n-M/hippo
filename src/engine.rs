@@ -1481,7 +1481,7 @@ pub struct Engine {
     /// namespace.
     pub paused: bool,
     /// The notes this session was given at its start (`whole`).
-    pub given: Vec<(i64, u64)>,
+    pub given: Vec<crate::whole::Given>,
     /// Memories past their date are found too (`mcp::reply` sets them apart).
     pub ended: bool,
     pub params: Params,

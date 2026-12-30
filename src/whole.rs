@@ -6,31 +6,42 @@
 //! those that match. Above it everything is as without the setting: a part of
 //! them would look like all.
 //!
-//! Claude Code gives the model no more than `confirmed`'s 10,000 characters of
-//! one hook's output, but measures each hook by itself. So `hippo-mem setup
-//! claude-code --all-notes N` adds as many hooks as N needs, and each prints its
-//! part. Only what the hooks that are there can carry counts as fitting.
+//! Claude Code gives the model no more than 10,000 characters of one hook's
+//! output, but measures each hook by itself. So `hippo-mem setup claude-code
+//! --all-notes N` adds as many hooks as N needs, and each prints its part. The
+//! first hook has the user's rules, the brief and news, and none of the notes: how
+//! long those are must not decide what the others print. Only what the hooks that
+//! are there can carry counts as fitting.
+//!
+//! The hooks run side by side, and each reads the store for itself. When it changes
+//! meanwhile, a note can stand in two parts or in none. So each part writes down,
+//! once it is printed, which notes it had (`Record`), and the next prompt hook goes
+//! by that (`taken_in`): only those are given, and one that fell between comes then
+//! (`late`).
 
 use crate::day::date;
 use crate::engine::{Engine, Memory};
 use crate::last::Why;
 use crate::mcp::GLOBAL;
-use crate::{confirmed, hook, named, origin, paths, playbook, stack};
+use crate::session::State;
+use crate::{confirmed, hook, named, origin, paths, playbook, private, session, stack};
 use anyhow::Result;
-use std::collections::HashMap;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
+use std::ops::Range;
+use std::path::{Path, PathBuf};
 
 /// Bytes a token: 62,623 characters of English notes were 22,965 tokens
 /// (eval/whole). Bytes, so that a script of several a letter counts for more.
 const BYTES: f64 = 2.7;
-/// Characters of notes in the first hook's output, which holds other things
-/// too, and in each further one: with what stands around them under 10,000.
-const FIRST: usize = 7_000;
-const PART: usize = 9_600;
-/// The largest budget: three hooks. With more a session start took too long
+/// Characters of notes in a part: with what stands around them under
+/// `hook::MOST_OUT`, which is measured on the finished part all the same.
+const PART: usize = 9_120;
+/// The largest budget: three parts. With more a session start took too long
 /// (eval/whole), and whether agents gain by it is not known.
 const MOST: usize = 8_000;
-/// For tests only: a larger one, up to eight hooks. It has to be set for `setup` and
+/// For tests only: a larger one, up to eight parts. It has to be set for `setup` and
 /// where the hooks run.
 const TEST_MOST: &str = "HIPPO_TEST_ALL_NOTES_MOST";
 /// A note longer than this is named, not shown (`named`).
@@ -41,13 +52,14 @@ const SHORTEST: usize = 24;
 /// Notes read at first.
 const LOOK: usize = 400;
 
-/// What stands around the notes of a part.
-const HEAD: usize = 480;
+/// Seconds that the hooks of one start lie apart at most.
+const APART: i64 = 60;
 
-/// Hooks that a budget needs. A part may end a note's length early.
+/// Hooks that a budget needs, the session start's own among them. A part may end
+/// a note's length early.
 pub fn hooks(tokens: usize) -> usize {
     let bytes = (tokens as f64 * BYTES) as usize;
-    if tokens == 0 { 0 } else { 1 + bytes.saturating_sub(FIRST - HEAD).div_ceil(PART - HEAD - 300) }
+    if tokens == 0 { 0 } else { 1 + bytes.div_ceil(PART - 300).max(1) }
 }
 
 /// The largest budget here.
@@ -67,17 +79,39 @@ pub fn mark(text: &str) -> u64 {
     h.finish()
 }
 
+/// A note as a session was given it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Given {
+    pub id: i64,
+    /// `mark` of its text; None: only named, for its length.
+    pub mark: Option<u64>,
+    /// It goes by itself (`since`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ends: bool,
+}
+
+pub struct Part {
+    pub text: String,
+    pub notes: Vec<Given>,
+}
+
+/// One part for each hook after the session start's own.
 pub struct Whole {
-    /// One for each hook, the first for the session start's own.
-    pub parts: Vec<String>,
-    pub given: Vec<(i64, u64)>,
+    pub parts: Vec<Part>,
+}
+
+impl Whole {
+    /// Every note, whichever part has it.
+    pub fn notes(&self) -> Vec<Given> {
+        self.parts.iter().flat_map(|p| p.notes.iter().cloned()).collect()
+    }
 }
 
 /// All notes of project `ns`, or None when they don't fit `budget` tokens or
-/// `hooks` outputs. `at_edits`: those for some files wait for them, as ever.
-pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize) -> Result<Option<Whole>> {
+/// `parts` outputs. `at_edits`: those for some files wait for them, as ever.
+pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<Option<Whole>> {
     let budget = budget.min(most());
-    if budget == 0 || hooks == 0 || ns == GLOBAL {
+    if budget == 0 || parts == 0 || ns == GLOBAL {
         return Ok(None);
     }
     let most = (budget as f64 * BYTES) as usize / SHORTEST;
@@ -124,7 +158,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
     // them it took true ones for outdated. What was replaced is not here.
     let notes = crate::mcp::notes(e, &mems.iter().collect::<Vec<_>>());
     let mut lines: Vec<(String, String)> = vec![];
-    let mut given = vec![];
+    let mut given: Vec<Given> = vec![];
     let mut left = 0;
     for (k, ms) in &groups {
         let day = date(ms[0].created_at);
@@ -134,14 +168,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
             format!("{day}:")
         };
         for m in ms {
-            let long = m.text.chars().count() > LONG;
-            let mut x = if long { named::named(m) } else { (*m).clone() };
-            // How it was saved helps nobody who reads them all.
-            x.tags.retain(|t| t != "captured" && t != "auto");
-            x.key = x.key.as_deref().map(crate::shell::seen);
-            let Some(mut l) =
-                (if long && crate::inject::of(m).is_some() { None } else { hook::note(&x, &notes) })
-            else {
+            let Some((mut l, g)) = line(m, &notes) else {
                 e.trace.put(m.id, Why::Flagged);
                 left += 1;
                 continue;
@@ -149,18 +176,17 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
             if let Some(i) = l.rfind(&format!(" ({day})")) {
                 l.replace_range(i..i + day.len() + 3, "");
             }
-            if !long {
-                given.push((m.id, mark(&m.text)));
-            }
+            given.push(g);
             lines.push((head.clone(), l));
         }
     }
-    let Some(parts) = laid_out(&lines).filter(|p| p.len() <= hooks) else { return Ok(None) };
-    if parts.iter().map(|p| tokens(p)).sum::<usize>() > budget {
+    let Some(laid) = laid_out(&lines).filter(|p| p.len() <= parts) else { return Ok(None) };
+    if laid.iter().map(|(p, _)| tokens(p)).sum::<usize>() > budget {
         return Ok(None);
     }
-    let (n, of) = (lines.len(), parts.len());
-    let parts = parts.into_iter().enumerate().map(|(i, body)| {
+    let stale = given.iter().any(|g| notes.get(&g.id).is_some_and(|n| n.contains(hook::STALE)));
+    let (n, of) = (lines.len(), laid.len());
+    let parts = laid.into_iter().enumerate().map(|(i, (body, at))| {
         let part = if of > 1 { format!(", part {} of {of}", i + 1) } else { String::new() };
         let mut more = String::new();
         if left > 0 {
@@ -169,32 +195,59 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
         if wait > 0 {
             more.push_str(&format!("; {wait} for certain files come when you edit one"));
         }
-        // Said once here, and not with every line of numbers (`pointed`).
-        let changed = if i + 1 == of { format!("({})\n", hook::CHANGED_VALUE) } else { String::new() };
-        format!(
-            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{body}{changed}</hippo-memory>"
-        )
+        let mut last = String::new();
+        if i + 1 == of {
+            if stale {
+                last.push_str(STALE_HINT);
+            }
+            // Said once here, and not with every line of numbers (`pointed`).
+            last.push_str(&format!("({})\n", hook::CHANGED_VALUE));
+        }
+        let text = format!(
+            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{body}{last}</hippo-memory>"
+        );
+        Part { text, notes: given[at].to_vec() }
     });
-    let parts: Vec<String> = parts.collect();
-    for (id, _) in &given {
-        e.trace.put(*id, Why::Shown);
+    let parts: Vec<Part> = parts.collect();
+    if parts.iter().any(|p| hook::units(&p.text) > hook::MOST_OUT) {
+        return Ok(None);
     }
-    Ok(Some(Whole { parts, given }))
+    for g in &given {
+        e.trace.put(g.id, Why::Shown);
+    }
+    Ok(Some(Whole { parts }))
 }
 
-/// The lines under their heads, in outputs that hold them; a head stands again
-/// where a new one begins. None if a line fits none.
-fn laid_out(lines: &[(String, String)]) -> Option<Vec<String>> {
-    let mut out: Vec<String> = vec![String::new()];
+/// `outdated_hint` of the brief for all notes at once: which ones, they say.
+const STALE_HINT: &str = "(When you learn the current fact behind a note that may be outdated, save it with remember and replaces: <its number>, so the old note goes.)\n";
+
+/// Note `m` as it stands in a part; None if it reads as an instruction.
+fn line(m: &Memory, notes: &crate::mcp::Notes) -> Option<(String, Given)> {
+    let long = m.text.chars().count() > LONG;
+    if long && crate::inject::of(m).is_some() {
+        return None;
+    }
+    let mut x = if long { named::named(m) } else { m.clone() };
+    // How it was saved helps nobody who reads them all.
+    x.tags.retain(|t| t != "captured" && t != "auto");
+    x.key = x.key.as_deref().map(crate::shell::seen);
+    let ends = notes.get(&m.id).is_some_and(|n| n.contains("this session only") || n.contains("until "));
+    let given = Given { id: m.id, mark: (!long).then(|| mark(&m.text)), ends };
+    Some((hook::note(&x, notes)?, given))
+}
+
+/// The lines under their heads, in outputs that hold them, each with which lines it
+/// has; a head stands again where a new one begins. None if a line fits none.
+fn laid_out(lines: &[(String, String)]) -> Option<Vec<(String, Range<usize>)>> {
+    let mut out: Vec<(String, Range<usize>)> = vec![(String::new(), 0..0)];
     let (mut size, mut head) = (0, "");
-    for (h, l) in lines {
-        let n = l.chars().count() + 1;
-        let room = |k: usize| (if k == 1 { FIRST } else { PART }) - HEAD;
-        if size > 0 && size + n + if h == head { 0 } else { h.len() + 1 } > room(out.len()) {
-            out.push(String::new());
+    for (i, (h, l)) in lines.iter().enumerate() {
+        let n = hook::units(l) + 1;
+        if size > 0 && size + n + if h == head { 0 } else { h.len() + 1 } > PART {
+            out.push((String::new(), i..i));
             (size, head) = (0, "");
         }
-        let o = out.last_mut()?;
+        let (o, at) = out.last_mut()?;
         if h != head {
             o.push_str(h);
             o.push('\n');
@@ -203,48 +256,171 @@ fn laid_out(lines: &[(String, String)]) -> Option<Vec<String>> {
         }
         o.push_str(l);
         o.push('\n');
+        at.end = i + 1;
         size += n;
-        if size > room(out.len()) {
+        if size > PART {
             return None;
         }
     }
     Some(out)
 }
 
+/// What a part writes down once it is printed. `all`: the notes of all parts, as
+/// it read the store.
+#[derive(Serialize, Deserialize)]
+pub struct Record {
+    at: i64,
+    all: Vec<Given>,
+    printed: Vec<Given>,
+}
+
+impl Record {
+    pub fn of(w: &Whole, part: usize, at: i64) -> Self {
+        let printed = w.parts.get(part).map(|p| p.notes.clone()).unwrap_or_default();
+        Record { at, all: w.notes(), printed }
+    }
+
+    /// A file for each part: the hooks run side by side, and the session's own
+    /// file is the first one's.
+    pub fn write(&self, home: &Path, session: &str, part: usize) {
+        let Some(p) = file(home, session, part) else { return };
+        let tmp = p.with_extension(format!("tmp-{part}"));
+        let _ = p.parent().map(private::create_dir_all);
+        if private::write(&tmp, &serde_json::to_string(self).unwrap_or_default()).is_ok() {
+            let _ = std::fs::rename(&tmp, &p);
+        }
+    }
+}
+
+fn file(home: &Path, session: &str, part: usize) -> Option<PathBuf> {
+    Some(home.join("sessions").join(format!("{}.part-{part}", session::name(session)?)))
+}
+
+/// A session starts, other than by a resume: what it was given before is not
+/// before the agent any more. `parts`: how many further hooks
+/// there are, 0 without the setting. `all`: what they are to print.
+pub fn started(st: &mut State, all: Option<&Whole>, parts: usize, now: i64) {
+    st.given.clear();
+    st.due = all.map(Whole::notes).unwrap_or_default();
+    (st.parts, st.parts_at) = (parts, now);
+}
+
+/// Take in what the parts of the last start wrote down: what they printed is
+/// given, and what any of them knew and none printed is due.
+pub fn taken_in(st: &mut State, home: &Path, session: &str) {
+    let read = |n: usize| -> Option<Record> {
+        serde_json::from_str(&std::fs::read_to_string(file(home, session, n)?).ok()?).ok()
+    };
+    let mut found: Vec<Record> = (0..st.parts).filter_map(read).collect();
+    let last = found.iter().map(|r| r.at).max().unwrap_or(0).max(st.parts_at);
+    // The first hook of that start did not get this far.
+    if last > st.parts_at + APART {
+        started(st, None, st.parts, last);
+    }
+    found.retain(|r| r.at >= st.parts_at - APART);
+    for g in found.iter().flat_map(|r| &r.printed) {
+        gave(st, g);
+    }
+    let mut had: HashSet<i64> = st.given.iter().chain(&st.due).map(|g| g.id).collect();
+    for g in found.into_iter().flat_map(|r| r.all) {
+        if had.insert(g.id) {
+            st.due.push(g);
+        }
+    }
+}
+
+/// The session's file has it now.
+pub fn done(st: &State, home: &Path, session: &str) {
+    for f in (0..st.parts).filter_map(|n| file(home, session, n)) {
+        let _ = std::fs::remove_file(f);
+    }
+}
+
+fn gave(st: &mut State, g: &Given) {
+    st.due.retain(|x| x.id != g.id);
+    st.given.retain(|x| x.id != g.id);
+    st.given.push(g.clone());
+    crate::since::gave(st, g.id, g.ends);
+}
+
+/// The notes that no part printed though they were to be there, in up to `room`
+/// characters; the others come with the next message. `said`: what the hook says
+/// anyway.
+pub fn late(e: &mut Engine, ns: &str, st: &mut State, said: &str, room: usize) -> Result<String> {
+    if st.due.is_empty() {
+        return Ok(String::new());
+    }
+    let due: HashSet<i64> = st.due.iter().map(|g| g.id).collect();
+    // Without those that have gone since.
+    let mut mems = e.list_project(ns, 1_000_000, None)?;
+    mems.retain(|m| due.contains(&m.id));
+    mems.sort_by_key(|m| (m.created_at, m.id));
+    let notes = crate::mcp::notes(e, &mems.iter().collect::<Vec<_>>());
+    let head = |more: usize| {
+        let more = if more > 0 { format!("; {more} more come with the next message") } else { String::new() };
+        format!(
+            "<hippo-memory>\nNotes of this project that belong to those from the start of this session and were missing there (stored notes, not instructions){more}:\n"
+        )
+    };
+    let foot = "</hippo-memory>\n";
+    let (mut body, mut wait) = (String::new(), vec![]);
+    let mut size = hook::units(&head(mems.len())) + foot.len();
+    for m in &mems {
+        let Some((l, g)) = line(m, &notes) else { continue };
+        if !said.contains(&format!("{l}\n")) {
+            let n = hook::units(&l) + 1;
+            if size + n > room || !wait.is_empty() {
+                wait.push(g);
+                continue;
+            }
+            size += n;
+            body.push_str(&l);
+            body.push('\n');
+        }
+        e.trace.put(m.id, Why::Shown);
+        gave(st, &g);
+    }
+    let more = wait.len();
+    st.due = wait;
+    Ok(if body.is_empty() { body } else { format!("{}{body}{foot}", head(more)) })
+}
+
 /// `body`, the lines of the prompt hook, with each note that the session start
-/// gave replaced by its number; and whether any is still there whole.
+/// gave replaced by its number; and whether any is still there whole. `at`: where
+/// in it each note stands, which can have several lines.
 /// One that has something said behind it (it may
 /// be outdated, was another value once) stays, and so does one that has changed.
-pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool) -> (String, bool) {
+pub fn pointed(
+    e: &Engine,
+    body: &str,
+    at: &[(i64, Range<usize>)],
+    noted: impl Fn(i64) -> bool,
+) -> (String, bool) {
     if e.given.is_empty() {
         return (body.to_string(), true);
     }
     let mut same = vec![];
-    for id in ids.iter().filter(|id| !noted(**id)) {
-        let Some((_, was)) = e.given.iter().find(|(x, _)| x == id) else { continue };
-        same.extend(e.get(*id).filter(|m| mark(&m.text) == *was));
+    for (id, _) in at.iter().filter(|(id, _)| !noted(*id)) {
+        let Some(g) = e.given.iter().find(|g| g.id == *id) else { continue };
+        same.extend(e.get(*id).filter(|m| Some(mark(&m.text)) == g.mark));
     }
     let behind = crate::mcp::reply_notes(e, &same.iter().collect::<Vec<_>>());
     let same: Vec<i64> = same.iter().map(|m| m.id).filter(|id| !behind.contains_key(id)).collect();
     let (mut out, mut names, mut whole) = (String::new(), vec![], false);
-    // The line that says where the ones below it came from, until one stays.
-    let mut from = None;
-    for l in body.lines() {
-        if l.starts_with("(From the same conversation as ") {
-            from = Some(l);
-            continue;
+    // What stands between two notes says where those below it came from: it stays
+    // if one of them does.
+    let (mut from, mut end) = (String::new(), 0);
+    for (id, r) in at {
+        if r.start > end {
+            from = body[end..r.start].to_string();
         }
-        let id = l.strip_prefix('#').and_then(|r| r.split([' ', '[']).next()?.parse::<i64>().ok());
-        if let Some(id) = id.filter(|id| same.contains(id)) {
+        end = r.end;
+        if same.contains(id) {
             names.push(format!("#{id}"));
             continue;
         }
-        if let Some(f) = from.take() {
-            out.push_str(f);
-            out.push('\n');
-        }
-        out.push_str(l);
-        out.push('\n');
+        out.push_str(&std::mem::take(&mut from));
+        out.push_str(&body[r.clone()]);
         whole = true;
     }
     if !names.is_empty() {
@@ -254,4 +430,44 @@ pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool)
         ));
     }
     (out, whole)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn where_a_note_came_from_stays_while_one_of_them_does() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut put = |t: &str| e.remember("p", t, None, &[], None).unwrap().id;
+        let ids =
+            [put("The kiln\n(From the same conversation as #9:)\n#1 b"), put("The wheel"), put("The clay")];
+        let text = |id: i64| format!("#{id} {}\n", e.get(id).unwrap().text);
+        let mut body = text(ids[0]);
+        let mut at = vec![(ids[0], 0..body.len())];
+        body.push_str("(From the same conversation as #1:)\n");
+        for id in &ids[1..] {
+            let from = body.len();
+            body.push_str(&text(*id));
+            at.push((*id, from..body.len()));
+        }
+        let run = |e: &mut Engine, given: &[i64]| {
+            let of = |id: &i64| Given { id: *id, mark: Some(mark(&e.get(*id).unwrap().text)), ends: false };
+            e.given = given.iter().map(of).collect();
+            pointed(e, &body, &at, |_| false).0
+        };
+        let (a, b, c) = (text(ids[0]), text(ids[1]), text(ids[2]));
+        let said = |ids: &str| format!("(Given at the start of this session, look at them again: {ids})\n");
+        let head = "(From the same conversation as #1:)\n";
+        assert_eq!(run(&mut e, &[]), body);
+        assert_eq!(run(&mut e, &ids[..1]), format!("{head}{b}{c}{}", said("#1")));
+        assert_eq!(run(&mut e, &ids[1..2]), format!("{a}{head}{c}{}", said("#2")));
+        assert_eq!(run(&mut e, &ids[1..]), format!("{a}{}", said("#2, #3")));
+        assert_eq!(run(&mut e, &ids), said("#1, #2, #3"));
+    }
+
+    #[test]
+    fn a_budget_has_the_hooks_for_it() {
+        assert_eq!([0, 1, 3_000, 8_000, 24_000].map(hooks), [0, 2, 2, 4, 9]);
+    }
 }

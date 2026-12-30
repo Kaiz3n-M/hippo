@@ -9,11 +9,15 @@
   conversation, as long as they fit that many tokens; the hook on your messages then only gives the numbers of
   those that match. Above the budget nothing changes; the most is 8,000 tokens, about 100 notes. Of what a task needs, everything
   stands before the agent instead of 79% (33 bugs, 50 notes). **Every session costs more**, about 2,700 tokens at 50 notes and 7,000 at 110, so it
-  is off, and whether agents do better with it is not measured
+  is off, and whether agents do better with it is not measured. `hippo-mem setup --all-notes N` passes it on to Claude Code; other agents have no use for it, and `setup` says so
   ([docs](docs/configuration.md#all-notes), [eval/whole](eval/whole/README.md)).
 
 ### Fixed
 
+- **A session start could be longer than the 10,000 characters that Claude Code takes from a hook**, which then
+  showed the agent only the first 2,000. It took dozens of confirmed rules that are in no rule file, and with
+  them much news at once: a dozen memories no longer shared with the team, or many rules that no longer hold. Now
+  such news is summed up, and if it is still too much the brief has fewer notes. The hook on your messages keeps to the same limit.
 - `hippo-mem never` takes the Turkish ı and i as one letter: after `never Iğdır`, "IĞDIR" and "ığdır" were still stored.
   For a word with a letter such as ł, č, ő or ş it says that other endings are not found.
 - What `never` refuses with, or adds about a phrase, shows its commands for the right project if you named one with `-n`.

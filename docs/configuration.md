@@ -25,7 +25,7 @@ flag. Flags win over variables.
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
-| `HIPPO_ALL_NOTES=3000` / `--all-notes 3000` | off | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens ([all notes](#all-notes)) |
+| `HIPPO_ALL_NOTES=3000` / `--all-notes 3000` | off | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. It takes effect through `hippo-mem setup claude-code`, which adds the hooks for it ([all notes](#all-notes)) |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
 | `HIPPO_SESSIONS_HINT=1` | off | when a message asks about an earlier session, the prompt hook tells the agent how to search them (about 40 tokens, on such messages only; see [past sessions](how-it-works.md#search-of-past-sessions)). Set it where the hooks run |
 | `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo-mem scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
@@ -56,13 +56,21 @@ are masked, and notes for certain files wait for those files.
 **It makes every session cost more, also one that needs no note**: about 2,700 tokens
 at 50 notes and 7,000 at 110, written to the cache once and read from it at each
 request, and once more after each compaction. For a session of 30 requests with Claude Opus 5.6
-that is about $0.03 and $0.08 at list prices (cache of five minutes). It is therefore off. We reckon that it can pay up to
-about 3,000 tokens, some 40 notes; whether agents do better with it has not been measured ([eval/whole](../eval/whole/README.md)).
+that is about $0.03 and $0.08 at list prices (cache of five minutes). It is therefore off. If notes in view helped an agent as
+much as a file with all of them did in [one test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided), up to about 3,000 tokens, some 40 notes,
+would pay for themselves. Whether they help that much, or at all, has not been measured ([eval/whole](../eval/whole/README.md)).
 
-Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds a
-hook for each further 9,000. The most is 8,000 tokens, about 100 notes. With only the variable set, with the plugin, or
-with settings given by `claude --settings`, which hippo-mem does not see, it counts on
-one hook, and room for about 6,500 characters. `setup` run again keeps the budget.
+Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds
+hooks for the notes, one for each 8,800 characters or so: one at 3,000 tokens, three at
+8,000, which is the most, about 100 notes. Only these hooks give the notes. With only the variable set where the
+hooks run, with the plugin, or with settings given by `claude --settings`, which hippo-mem does not see,
+there is none, and a session starts as without the setting. `setup` run again keeps the
+budget, and `hippo-mem doctor` says when a hook is missing. If the settings of the user and
+those of the project both have a budget, the larger one counts and the hooks of the other print nothing.
+
+The hooks run at the same time. If a note is saved or forgotten just then, or one of the hooks
+does not run, a note can be missing at the start. The hook on your next message then brings
+it, and until then it is not said to have been given.
 
 ## Models and offline use
 

@@ -1359,14 +1359,26 @@ pub fn take_alone(engine: &Engine, ns: &str) -> Result<Option<String>> {
         .prepare_cached("DELETE FROM team_alone WHERE namespace = ?1 RETURNING memory_id")?
         .query_map([ns], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    let mut said = Vec::new();
+    let mut alone = Vec::new();
     for id in ids {
         if !shared.contains(&id) && row(engine, id)?.is_some_and(|r| r.2.is_none()) {
-            said.push(not_shared(id));
+            alone.push(id);
         }
+    }
+    let mut said: Vec<String> = alone.iter().take(IN_FULL).map(|id| not_shared(*id)).collect();
+    let more: Vec<String> = alone.iter().skip(IN_FULL).map(|id| format!("#{id}")).collect();
+    if !more.is_empty() {
+        let (some, rest) = more.split_at(more.len().min(NUMBERED));
+        let rest = if rest.is_empty() { String::new() } else { format!(" and {} more", rest.len()) };
+        said.push(format!("nor are {}{rest}", some.join(", ")));
     }
     Ok((!said.is_empty()).then(|| said.join("; ")))
 }
+
+/// Of those not shared, how many get a sentence each, and how many more a number:
+/// it all goes into one hook's output.
+const IN_FULL: usize = 5;
+const NUMBERED: usize = 40;
 
 /// The user has been told about `ids`.
 pub fn told(engine: &Engine, ids: &[i64]) -> Result<()> {

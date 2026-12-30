@@ -26,7 +26,20 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// Injected context stays well under Claude Code's 10,000-character cap.
+/// Claude Code gives the agent no more than this of one hook's output; of a longer
+/// one only the first 2,000 characters. No output of ours is longer, measured on
+/// the finished text (`units`): what is told beside the brief costs the brief
+/// notes (`session_start_and`), and of what a prompt brings, that which has no
+/// room any more is left out whole (`fits` in main.rs).
+pub const MOST_OUT: usize = 10_000;
+
+/// The length of `text` as Claude Code, a JavaScript program, counts it: some
+/// signs count twice there.
+pub fn units(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// Injected context stays well under it.
 const BRIEF_CHARS: usize = 1500;
 /// Of which the user's own (global) memories keep up to this much.
 const BRIEF_GLOBAL: usize = 500;
@@ -176,10 +189,12 @@ pub fn session_start(
     loads: bool,
     at_edits: bool,
 ) -> Result<String> {
-    session_start_and(engine, ns, root, loads, at_edits, false)
+    session_start_and(engine, ns, root, loads, at_edits, false, "")
 }
 
-/// `session_start`; `whole`: the project's notes are given beside it (`whole`).
+/// `session_start` and what is told `after` it. `whole`: further hooks give the
+/// project's notes (`whole`). If all of it is too long for one hook, the brief has
+/// fewer notes, or is left out: the user's rules and the news are nowhere else.
 pub fn session_start_and(
     engine: &mut Engine,
     ns: &str,
@@ -187,18 +202,59 @@ pub fn session_start_and(
     loads: bool,
     at_edits: bool,
     whole: bool,
+    after: &str,
 ) -> Result<String> {
     let (rules, ids) = confirmed::at_start(engine, ns, root, loads)?;
     ids.iter().for_each(|id| engine.trace.put(*id, Why::Shown));
     let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
-    let brief = brief_of(engine, ns, &had, at_edits, whole)?;
-    Ok(rules + &brief)
+    let with = |brief: String| {
+        let out = format!("{rules}{brief}");
+        let gap = if out.is_empty() || after.is_empty() { "" } else { "\n" };
+        format!("{out}{gap}{after}")
+    };
+    let mut less = 0;
+    loop {
+        let brief = brief_of(engine, ns, &had, at_edits, whole, less)?;
+        let none = brief.is_empty();
+        let out = with(brief);
+        let over = units(&out).saturating_sub(MOST_OUT);
+        if over == 0 {
+            return Ok(out);
+        }
+        if none || less >= BRIEF_CHARS {
+            // Whole lines: a rule cut in two could say something else.
+            let out = with(String::new());
+            return Ok(if units(&out) <= MOST_OUT { out } else { cut_lines(&out) });
+        }
+        less = (less + over).min(BRIEF_CHARS);
+    }
+}
+
+/// The last resort: the lines of `text` that fit.
+fn cut_lines(text: &str) -> String {
+    const CUT: &str = "(cut here, it was too long)\n";
+    let mut left = MOST_OUT - CUT.len();
+    let fits = |l: &&str| {
+        let n = units(l);
+        let fits = n <= left;
+        left = if fits { left - n } else { 0 };
+        fits
+    };
+    text.split_inclusive('\n').take_while(fits).chain([CUT]).collect()
 }
 
 /// The brief, without the memories `had`: they are where the user's rules are.
 /// They take up their room here all the same, so that a session gets the notes
 /// it got before, and no others in their place.
-fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool, whole: bool) -> Result<String> {
+/// `less`: characters it has to do without.
+fn brief_of(
+    engine: &mut Engine,
+    ns: &str,
+    had: &[i64],
+    at_edits: bool,
+    whole: bool,
+    less: usize,
+) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
     // The project under every name it had, then the user.
     let own = if whole { vec![] } else { engine.own_names(ns) };
@@ -224,7 +280,9 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool, whole: b
     // On top of the brief's budget, so that it costs no memory its place.
     let playbooks = playbook_line(engine, ns)?;
     let all: Vec<&Memory> = pools.iter().flatten().collect();
-    if all.is_empty() && stack_line.is_none() && playbooks.is_none() {
+    // The project's notes stand elsewhere, so this block may have nothing but that.
+    let mut waiting = if whole { rules::waiting(engine, ns)? } else { None };
+    if all.is_empty() && stack_line.is_none() && playbooks.is_none() && waiting.is_none() {
         return Ok(String::new());
     }
     let ids: Vec<i64> = all.iter().map(|m| m.id).collect();
@@ -253,7 +311,8 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool, whole: b
     let mut used = stack_line.as_ref().map_or(0, |l| l.len() + 1);
     let mut shown: Vec<(i64, String)> = Vec::new();
     for (i, ls) in lines.into_iter().enumerate() {
-        let cap = if i == 0 { BRIEF_CHARS - global_need.min(BRIEF_GLOBAL) } else { BRIEF_CHARS };
+        let most = BRIEF_CHARS - less;
+        let cap = if i == 0 { most.saturating_sub(global_need.min(BRIEF_GLOBAL)) } else { most };
         for (id, l) in ls {
             if used + l.len() <= cap {
                 used += l.len();
@@ -263,14 +322,17 @@ fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool, whole: b
             }
         }
     }
-    if shown.is_empty() && stack_line.is_none() && playbooks.is_none() {
+    if shown.is_empty() && stack_line.is_none() && playbooks.is_none() && waiting.is_none() {
         return Ok(String::new());
     }
     shown.iter().for_each(|(id, _)| engine.trace.put(*id, Why::Shown));
     let mut body: String = [stack_line, playbooks].into_iter().flatten().map(|l| format!("{l}\n")).collect();
     body.extend(shown.iter().map(|(_, l)| format!("{l}\n")));
     body.push_str(&outdated_hint(shown.iter().map(|(id, _)| *id), &notes));
-    if let Some(l) = rules::waiting(engine, ns)? {
+    if !whole {
+        waiting = rules::waiting(engine, ns)?;
+    }
+    if let Some(l) = waiting {
         body.push_str(&format!("{l}\n"));
     }
     let ns = crate::shell::told(ns);
@@ -352,12 +414,15 @@ pub fn playbook_queries(prompt: &str) -> Vec<String> {
     std::iter::once(whole).chain(clauses(prompt)).collect()
 }
 
+/// In the note behind a memory that `stale` doubts.
+pub const STALE: &str = "may be outdated";
+
 /// One line asking the agent to correct, not add to, a memory shown as
 /// possibly outdated; empty when none is.
 fn outdated_hint(ids: impl IntoIterator<Item = i64>, notes: &HashMap<i64, String>) -> String {
     let stale: Vec<String> = ids
         .into_iter()
-        .filter(|id| notes.get(id).is_some_and(|n| n.contains("may be outdated")))
+        .filter(|id| notes.get(id).is_some_and(|n| n.contains(STALE)))
         .map(|id| format!("#{id}"))
         .collect();
     if stale.is_empty() {
@@ -557,6 +622,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             engine.trace.put(m.id, if inject::of(m).is_some() { Why::Flagged } else { Why::Room })
         });
         let mut whole: Vec<i64> = vec![];
+        // Where in the body each note stands.
+        let mut at = vec![];
         let sure: Vec<i64> =
             hits.iter().filter(|h| long || many || h.score >= SURE).map(|h| h.memory.id).collect();
         for m in shown {
@@ -576,8 +643,10 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             } else {
                 continue;
             };
+            let from = body.len();
             body.push_str(&l);
             body.push('\n');
+            at.push((m.id, from..body.len()));
             engine.trace.put(m.id, why);
             if why == Why::Shown {
                 whole.push(m.id);
@@ -585,11 +654,13 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         }
         let mut told: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
         if !many && !body.is_empty() {
-            told.extend(beside(engine, ns, &query, &hits, &whole, &mut body, cap)?);
+            let added = beside(engine, ns, &query, &hits, &whole, &mut body, cap)?;
+            told.extend(added.iter().map(|(id, _)| *id));
+            at.extend(added);
         }
         if !body.is_empty() {
             let any;
-            (body, any) = crate::whole::pointed(engine, &body, &told, |id| notes.contains_key(&id));
+            (body, any) = crate::whole::pointed(engine, &body, &at, |id| notes.contains_key(&id));
             body.push_str(&outdated_hint(told, &notes));
             if any {
                 body.push_str(&format!("({CHANGED_VALUE})\n"));
@@ -631,7 +702,8 @@ const BESIDE_MAX: usize = 2;
 
 /// Add to `body` what else was noted from the conversation that two or more of
 /// the memories in it came from (`Engine::companions`), if it fits. Never a part
-/// of one: it could say what the whole takes back. Which were added.
+/// of one: it could say what the whole takes back. Which were added, and where they
+/// stand in it.
 fn beside(
     engine: &Engine,
     ns: &str,
@@ -640,7 +712,7 @@ fn beside(
     whole: &[i64],
     body: &mut String,
     cap: usize,
-) -> Result<Vec<i64>> {
+) -> Result<Vec<(i64, std::ops::Range<usize>)>> {
     let (from, found) = engine.companions(&refs(&engine.scope(ns)), query, whole)?;
     if found.is_empty() {
         return Ok(vec![]);
@@ -652,9 +724,10 @@ fn beside(
     let mut added = vec![];
     for m in found.iter().filter(|m| m.text.chars().count() <= crate::named::WHOLE) {
         let Some(l) = note(m, &notes).filter(|l| body.len() + lines.len() + l.len() < cap) else { continue };
+        let from = body.len() + lines.len();
         lines.push_str(&l);
         lines.push('\n');
-        added.push(m.id);
+        added.push((m.id, from..body.len() + lines.len()));
         engine.trace.put(m.id, Why::Shown);
         if added.len() == BESIDE_MAX {
             break;
@@ -1031,7 +1104,10 @@ mod tests {
                 whole.iter().map(|id| Hit { memory: e.get(*id).unwrap(), score: 1.0 }).collect();
             let mut body = String::new();
             let added = beside(e, "p", "the kiln", &hits, whole, &mut body, cap).unwrap();
-            (added, body)
+            for (id, at) in &added {
+                assert!(body[at.clone()].starts_with(&format!("#{id} ")) && body[at.clone()].ends_with('\n'));
+            }
+            (added.into_iter().map(|(id, _)| id).collect::<Vec<i64>>(), body)
         };
         let _ = e.recall(&["p"], "kiln", 3).unwrap();
         // One of a conversation is no sign, nor are two that were said far apart.
