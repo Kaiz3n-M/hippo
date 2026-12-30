@@ -8,6 +8,11 @@
 
 ### Fixed
 
+- **`hippo-mem never add kestrel` protects "kestrel".** It put the phrase "add kestrel" on the list and answered "added", so
+  "kestrel" was stored all the same; `never list` put the word "list" there. Now `add`, `remove` (`delete`, `rm`) and `list`
+  (`show`, `ls`) do what they say, and what can be read in two ways, such as `never save kestrel`, is refused with both commands.
+  The answer names the exact words that are kept out. **If you ever typed `never add ...`, run `hippo-mem never`**: it
+  points out such entries from before and how to put them right; it changes none by itself.
 - **`forget <id> --restore` says when what holds again is yours alone.** If a teammate had taken your value back, it
   said "Holds again", though the team did not get it. Now it adds that, and the command that shares it
   (`hippo-mem team share <id>`). The `forget` tool says the same; the page has a button for it.

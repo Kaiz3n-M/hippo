@@ -206,6 +206,95 @@ fn never_holds_on_every_path() {
     assert!(p.run(&["list"]).contains("9000"));
 }
 
+/// `never add kestrel` once protected "add kestrel", and said "added".
+#[test]
+fn never_does_what_the_first_word_says() {
+    let p = Place::new("never-verbs");
+    let list = || p.run(&["never", "--"]);
+    let stored = |t: &str| p.fed(&["remember", t], "").0;
+    let s = p.run(&["never", "add", "kestrel"]);
+    assert!(s.contains("nothing that names \"kestrel\" is stored in shop"), "{s}");
+    assert_eq!(list(), "kestrel  (in shop)\n");
+    assert!(!stored("The kestrel nests in the tower"));
+    assert_eq!(p.run(&["never", "list"]), list());
+    assert_eq!(p.run(&["never", "Show"]), list());
+    assert_eq!(p.run(&["never", "--list"]), list());
+    p.run(&["never", "--add", "wigeon"]);
+    assert!(p.run(&["never", "--remove", "wigeon"]).contains("removed \"wigeon\""));
+    p.run(&["never", "add", "home", "address", "--global"]);
+    assert!(list().contains("home address  (everywhere)"));
+    for verb in ["remove", "delete", "rm"] {
+        p.run(&["never", "add", "heron"]);
+        assert!(p.run(&["never", verb, "heron"]).starts_with("removed \"heron\""), "{verb}");
+        assert!(!list().contains("heron"), "{verb}");
+    }
+    // Nothing is guessed where it can mean two things, or nothing.
+    let before = list();
+    for args in [
+        &["save", "falcon"][..],
+        &["store", "manager"],
+        &["list", "price"],
+        &["add"],
+        &["remove"],
+        &["help"],
+        &["clear"],
+    ] {
+        let (ok, s) = p.fed(&[&["never"][..], args].concat(), "");
+        assert!(!ok && s.contains("nothing was changed") && s.contains("hippo-mem never "), "{args:?}: {s}");
+        assert_eq!(list(), before, "{args:?}");
+    }
+    // Whoever wants such words has quotes and `--`, and is not asked about them again.
+    let s = p.run(&["never", "add on"]);
+    assert!(s.contains("\"add on\"") && s.contains("\"on\" without \"add\""), "{s}");
+    p.run(&["never", "--", "list"]);
+    p.run(&["never", "--", "remove", "wall"]);
+    let s = list();
+    assert!(["add on", "list", "remove wall"].iter().all(|t| s.contains(&format!("{t}  (in shop)"))), "{s}");
+    assert!(!s.contains("Check"), "{s}");
+    for t in ["add on", "list"] {
+        p.run(&["never", "--remove", t]);
+        assert!(!list().contains(t), "{t}");
+    }
+    // Two words are a phrase, and it says so.
+    let s = p.run(&["never", "falcon,", "osprey"]);
+    assert!(s.contains("\"falcon osprey\"") && s.contains("once for each"), "{s}");
+}
+
+/// Entries of an older hippo-mem stay as they are; the list and each `never` point them out.
+#[test]
+fn never_points_out_commands_that_were_taken_for_phrases() {
+    let p = Place::new("never-old");
+    p.run(&["never", "salary"]);
+    let c = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
+    for (ns, term) in [("shop", "add kestrel"), ("", "list"), ("barn", "remove owl"), ("barn", "owl")] {
+        c.execute("INSERT INTO never_save VALUES (?1, ?2)", [ns, term]).unwrap();
+    }
+    drop(c);
+    let s = p.run(&["never"]);
+    for line in [
+        "add kestrel  (in shop)",
+        "\"kestrel\" alone is stored",
+        "  hippo-mem never kestrel",
+        "  hippo-mem never --remove \"add kestrel\"",
+        "  hippo-mem never --global --remove list",
+        "  hippo-mem -n \"barn\" never --remove owl",
+        "  hippo-mem -n \"barn\" never --remove \"remove owl\"",
+    ] {
+        assert!(s.contains(line), "{line}: {s}");
+    }
+    assert_eq!(p.run(&["never"]), s, "nothing changes by itself");
+    // What it says to run puts it right.
+    assert!(p.run(&["never", "kestrel"]).contains("--remove \"add kestrel\""));
+    p.run(&["never", "--remove", "add kestrel"]);
+    p.run(&["never", "--global", "--", "list"]);
+    let s = p.run(&["never"]);
+    assert!(s.contains("kestrel  (in shop)") && s.contains("list  (everywhere)"), "{s}");
+    assert!(
+        !s.contains("add kestrel") && !s.contains("\"list\"") && s.contains("Check \"remove owl\""),
+        "{s}"
+    );
+}
+
 /// `remember --path` in a repository, and the file a teammate commits.
 #[test]
 fn never_holds_for_paths_and_the_team_file() {

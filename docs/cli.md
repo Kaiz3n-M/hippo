@@ -149,6 +149,11 @@ hippo-mem never                         # list
 hippo-mem never --remove salary
 ```
 
+`never add salary`, `never remove salary` and `never list` do the same. For a phrase that itself begins
+with such a word use quotes (`hippo-mem never "add on"`), and for the word alone `--` (`hippo-mem never -- list`).
+The answer names the exact words that are kept out. Up to 0.31 `never add salary` put the phrase "add salary" on the list, and
+"salary" was stored all the same: `hippo-mem never` now points out such entries, with the commands that put them right.
+
 Nothing whose text, key or tags name a listed word or phrase is stored: not by
 `remember` (command or tool), the hooks, `capture`, `import`, the team file or
 `consolidate`, and whoever saves is told so without the text being repeated.

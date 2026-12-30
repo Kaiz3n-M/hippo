@@ -297,10 +297,19 @@ enum Cmd {
     },
     /// Words and phrases hippo-mem must not store: add one, list them, or
     /// --remove one. Matches whole words, not meanings.
+    ///
+    /// `never add <word>`, `never remove <word>` and `never list` do what they say. A
+    /// phrase that begins like that goes in quotes, such a word alone after `--`.
     Never {
         term: Vec<String>,
         #[arg(long, requires = "term")]
         remove: bool,
+        // What the command does anyway. Unknown, clap would say to put `--` before it,
+        // and the word itself would be on the list.
+        #[arg(long, hide = true, requires = "term", conflicts_with = "remove")]
+        add: bool,
+        #[arg(long, hide = true, conflicts_with_all = ["term", "remove", "add"])]
+        list: bool,
         /// For every project, not just this one.
         #[arg(long)]
         global: bool,
@@ -2318,9 +2327,11 @@ async fn run() -> Result<()> {
             let encoders = rule.as_ref().and_then(|_| encoders_on_disk(&cli.encoder, wanted));
             print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
         }
-        Cmd::Never { term, remove, global } => {
-            let term = (!term.is_empty()).then(|| term.join(" "));
-            print!("{}", never::command(engine.conn(), &ns, term.as_deref(), remove, global)?);
+        Cmd::Never { term, remove, add, list: _, global } => {
+            let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+            let as_is =
+                typed.strip_suffix(term.as_slice()).is_some_and(|t| t.last().is_some_and(|x| x == "--"));
+            print!("{}", never::command(engine.conn(), &ns, &term, as_is || add, remove, global)?);
         }
         Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),

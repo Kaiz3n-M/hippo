@@ -136,73 +136,195 @@ pub fn remove(conn: &Connection, ns: Option<&str>, term: &str) -> Result<bool> {
     Ok(conn.execute(q, params![ns.unwrap_or(EVERYWHERE), words(term).join(" ")])? > 0)
 }
 
-/// `hippo-mem never`, `never <term>`, `never --remove <term>`.
+/// First words that are taken as what is to be done: `never add kestrel` puts "kestrel" on
+/// the list, not "add kestrel", which would protect nothing.
+const ADD: &[&str] = &["add"];
+const REMOVE: &[&str] = &["remove", "delete", "rm"];
+const LIST: &[&str] = &["list", "show", "ls"];
+/// Those that may as well begin a phrase ("store manager"): asked back.
+const SAVE: &[&str] = &["save", "store", "remember", "keep"];
+/// By themselves these are no words to keep out either.
+const ALONE: &[&str] = &["help", "clear", "reset", "status", "on", "off"];
+
+fn is(list: &[&str], word: &str) -> bool {
+    list.iter().any(|w| w.eq_ignore_ascii_case(word))
+}
+
+/// Whether `term` reads like a command that an older hippo-mem took for a phrase.
+fn like_a_command(term: &str) -> bool {
+    match term.split_once(' ') {
+        Some((first, _)) => [ADD, REMOVE, LIST, SAVE].iter().any(|l| is(l, first)),
+        None => [ADD, REMOVE, LIST, SAVE, ALONE].iter().any(|l| is(l, term)),
+    }
+}
+
+/// `term` as it is typed after `hippo-mem never` to stand for itself.
+fn typed(term: &str) -> String {
+    match term.contains(' ') {
+        true => format!("\"{term}\""),
+        false if like_a_command(term) => format!("-- {term}"),
+        false => term.to_string(),
+    }
+}
+
+/// The terms like a command that the user has put on the list as they are.
+const MEANT: &str = "CREATE TABLE IF NOT EXISTS never_meant
+    (namespace TEXT NOT NULL, term TEXT NOT NULL, PRIMARY KEY (namespace, term))";
+
+/// What to say of terms on the list that were most likely meant as commands. They stay.
+fn doubts(conn: &Connection, ns: &str) -> Result<String> {
+    let list = all(conn)?;
+    let mut out = String::new();
+    if !list.iter().any(|(_, t)| like_a_command(t)) {
+        return Ok(out);
+    }
+    conn.execute_batch(MEANT)?;
+    let mut meant = conn.prepare("SELECT 1 FROM never_meant WHERE namespace = ?1 AND term = ?2")?;
+    for (p, t) in list.iter().filter(|(_, t)| like_a_command(t)) {
+        if meant.exists([p, t])? {
+            continue;
+        }
+        let (at, global) = match p.as_str() {
+            EVERYWHERE => (String::new(), " --global"),
+            p if p == ns => (String::new(), ""),
+            p => (format!(" -n \"{p}\""), ""),
+        };
+        let run = |what: &str| format!("  hippo-mem{at} never{global} {what}\n");
+        let take_out = run(&format!("--remove {}", if t.contains(' ') { typed(t) } else { t.clone() }));
+        let has = |x: &str| list.iter().any(|(q, u)| q == p && u == x);
+        let (first, rest) = t.split_once(' ').unwrap_or((t, ""));
+        out.push_str(&match rest {
+            "" => format!("\nCheck \"{t}\": was it meant as a command? To take it off the list:\n{take_out}"),
+            _ if is(REMOVE, first) => {
+                let too = if has(rest) { run(&format!("--remove {}", typed(rest))) } else { String::new() };
+                format!(
+                    "\nCheck \"{t}\": it is a phrase on the list, and took nothing off it. If you meant to take \"{rest}\" \
+                     off:\n{too}{take_out}"
+                )
+            }
+            _ => {
+                let too = if has(rest) { String::new() } else { run(&typed(rest)) };
+                let now = if has(rest) { "" } else { ", and \"{}\" alone is stored" }.replace("{}", rest);
+                format!(
+                    "\nCheck \"{t}\": it keeps out only these words in a row{now}. If you meant \"{rest}\":\n{too}{take_out}"
+                )
+            }
+        });
+        out.push_str(&format!("If it is right as it is, this says so for good:\n{}", run(&typed(t))));
+    }
+    Ok(out)
+}
+
+/// `hippo-mem never`, `never <term>`, `never --remove <term>`, and what people type
+/// instead: `never add <term>`, `never remove <term>`, `never list`. `as_is`: the words
+/// came after `--` and are the term, whatever they are.
 pub fn command(
     conn: &Connection,
     ns: &str,
-    term: Option<&str>,
+    said: &[String],
+    as_is: bool,
     remove_it: bool,
     global: bool,
 ) -> Result<String> {
     let of = (!global && ns != crate::mcp::GLOBAL).then_some(ns);
     let here = |p: &str| if p == EVERYWHERE { "everywhere".to_string() } else { format!("in {p}") };
     let place = here(of.unwrap_or(EVERYWHERE));
-    Ok(match term {
-        None => {
-            let list = all(conn)?;
-            if list.is_empty() {
-                "nothing is on the never-save list\n".into()
-            } else {
-                list.iter().map(|(p, t)| format!("{t}  ({})\n", here(p))).collect()
-            }
+    let whole = words(&said.join(" ")).join(" ");
+    let (first, rest) = match said {
+        [first, rest @ ..] if !as_is && !remove_it => (first.trim(), rest),
+        _ => ("", said),
+    };
+    let what = words(&rest.join(" ")).join(" ");
+    let to_add = |t: &str| format!("  hippo-mem never {}", typed(t));
+    let (mut verb, mut remove_it) = (false, remove_it);
+    if is(LIST, first) && !rest.is_empty() {
+        bail!(
+            "nothing was changed. To see the list:\n  hippo-mem never\nTo keep out this phrase:\n{}",
+            to_add(&whole)
+        );
+    } else if is(SAVE, first) && !rest.is_empty() {
+        bail!(
+            "nothing was changed, as this can mean two things. To keep out \"{what}\":\n{}\nTo keep out only the whole \
+             phrase:\n{}",
+            to_add(&what),
+            to_add(&whole)
+        );
+    } else if rest.is_empty() && [ADD, REMOVE, SAVE, ALONE].iter().any(|l| is(l, first)) {
+        bail!(
+            "nothing was changed. To keep a word out: hippo-mem never <word>. To take it off the list: hippo-mem never \
+             --remove <word>. To see the list: hippo-mem never. To keep out the word \"{whole}\" itself:\n{}",
+            to_add(&whole)
+        );
+    } else if is(ADD, first) || is(REMOVE, first) {
+        (verb, remove_it) = (true, is(REMOVE, first));
+    }
+    let term = if verb { what } else { whole.clone() };
+    let mut out = if said.is_empty() || is(LIST, first) {
+        let list = all(conn)?;
+        if list.is_empty() {
+            "nothing is on the never-save list\n".into()
+        } else {
+            list.iter().map(|(p, t)| format!("{t}  ({})\n", here(p))).collect()
         }
-        Some(t) if remove_it => {
-            if remove(conn, of, t)? {
-                format!("removed: hippo-mem may store it again {place}\n")
-            } else {
-                format!("not on the list {place} (`hippo-mem never` shows it)\n")
-            }
+    } else if remove_it {
+        if remove(conn, of, &term)? {
+            format!("removed \"{term}\": hippo-mem may store it again {place}\n")
+        } else {
+            format!("\"{term}\" is not on the list {place} (`hippo-mem never` shows it)\n")
         }
-        Some(t) => {
-            let new = add(conn, of, t)?;
-            let mut out = if new {
-                format!("added: nothing that names it is stored {place}\n")
-            } else {
-                format!("already on the list {place}\n")
-            };
-            out.push_str(
-                "`capture` leaves out each message that names it, and the reply to it: with a common word, much is not \
-                 read (hippo-mem capture status says how much)\n",
-            );
-            let mut q = conn.prepare("SELECT namespace, text, coalesce(key, ''), tags FROM memories")?;
-            let mut held = 0;
-            for r in q.query_map([], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    format!(
-                        "{} . {} . {}",
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, String>(3)?
-                    ),
-                ))
-            })? {
-                let (p, said) = r?;
-                held += usize::from(of.is_none_or(|o| o == p) && names(&said, t));
-            }
-            if held > 0 {
-                let n = if held == 1 {
-                    "1 stored memory names".into()
-                } else {
-                    format!("{held} stored memories name")
-                };
-                out.push_str(&format!(
-                    "{n} it already, history included: those stay until you remove them (hippo-mem forget --about)\n"
-                ));
-            }
-            out
-        }
-    })
+    } else {
+        added(conn, of, &term, &place, if verb { rest } else { said })?
+    };
+    if verb {
+        out.push_str(&format!("(For the phrase \"{whole}\" itself: hippo-mem never \"{whole}\")\n"));
+    }
+    out.push_str(&doubts(conn, ns)?);
+    Ok(out)
+}
+
+/// Put `term` on the list; what is said of it. `said`: as it was typed.
+fn added(conn: &Connection, of: Option<&str>, term: &str, place: &str, said: &[String]) -> Result<String> {
+    let new = add(conn, of, term)?;
+    if like_a_command(term) {
+        conn.execute_batch(MEANT)?;
+        let q = "INSERT OR IGNORE INTO never_meant (namespace, term) VALUES (?1, ?2)";
+        conn.execute(q, params![of.unwrap_or(EVERYWHERE), term])?;
+    }
+    let mut out = if new {
+        format!("added: from now on nothing that names \"{term}\" is stored {place}\n")
+    } else {
+        format!("already on the list {place}: \"{term}\"\n")
+    };
+    if let Some((first, rest)) = term.split_once(' ') {
+        out.push_str(&if like_a_command(term) {
+            format!("Only these words in a row: \"{rest}\" without \"{first}\" before it is still stored.\n")
+        } else if said.len() > 1 || said[0].contains([',', ';']) {
+            "Only these words in a row. To keep out each of them, run hippo-mem never once for each.\n".into()
+        } else {
+            "Only these words in a row.\n".into()
+        });
+    }
+    out.push_str(
+        "`capture` leaves out each message that names it, and the reply to it: with a common word, much is not \
+         read (hippo-mem capture status says how much)\n",
+    );
+    let mut q = conn.prepare("SELECT namespace, text, coalesce(key, ''), tags FROM memories")?;
+    let mut held = 0;
+    for r in q.query_map([], |r| {
+        let part = |i| r.get::<_, String>(i);
+        Ok((part(0)?, format!("{} . {} . {}", part(1)?, part(2)?, part(3)?)))
+    })? {
+        let (p, said) = r?;
+        held += usize::from(of.is_none_or(|o| o == p) && names(&said, term));
+    }
+    if held > 0 {
+        let n =
+            if held == 1 { "1 stored memory names".into() } else { format!("{held} stored memories name") };
+        out.push_str(&format!(
+            "{n} it already, history included: those stay until you remove them (hippo-mem forget --about)\n"
+        ));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
