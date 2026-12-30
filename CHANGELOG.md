@@ -14,6 +14,19 @@
   bugs with it and 46 of 81 without, +7.4 points (95%: -3.7 to +21.0), no clear difference, and the test was not
   blind ([eval/sdebench/parts](eval/sdebench/parts/README.md)). It needs notes that know their conversation: those of `capture` and of the hooks, or saved in a session, not imported ones.
 
+### Fixed
+
+- **In a team, an older value could vanish for everybody after two undos, though nobody had deleted
+  it.** Ann shares a value and replaces it. Bob undoes that and says another value in its place, and later undoes
+  that one too: the first value held again, until Ann's next sync took it out of the file. Her own
+  newer one, which Bob had taken back, still stood in front of it in her store and counted as a replacement. Now it goes behind.
+  The same happened if Cyd replaced Ann's newer value while Bob undid it, and undid that later. All
+  versions with undo in a team do this. The fix works in the store of whoever wrote the value, so update everybody.
+- An undo also brings back what it turns out later to have freed: if Bob undoes a value before he has read that it
+  had replaced one of Cyd's under the same key, Cyd's holds again for the team once he has. It stayed with Cyd alone before.
+- A value that has gone for the team this way does not come back by itself: say it again, or share it again
+  if you still have it (`hippo-mem team share <id>`).
+
 ## 0.30.0
 
 The two changes under Changed are in the prompt hook of Claude Code, and for English only.
