@@ -82,11 +82,13 @@ pub enum Why {
     /// It matched a prompt that is not English, but shares too few words with
     /// it that say something of the subject (`Engine::telling`).
     Vague,
+    /// From the same conversation as what was shown: only its number was given.
+    Beside,
     /// It is for some files, and a hook offers it when one is edited.
     Files,
 }
 
-const CODES: [(Why, &str); 13] = [
+const CODES: [(Why, &str); 14] = [
     (Why::Shown, "shown"),
     (Why::Wrote, "wrote"),
     (Why::Already, "already"),
@@ -99,6 +101,7 @@ const CODES: [(Why, &str); 13] = [
     (Why::Model, "model"),
     (Why::Fact, "fact"),
     (Why::Vague, "vague"),
+    (Why::Beside, "beside"),
     (Why::Files, "files"),
 ];
 
@@ -757,6 +760,9 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
             Why::Model => "it matched, but the model of model mode dropped it",
             Why::Vague => {
                 "it shared too few telling words with the prompt, which decide when a prompt is not in English"
+            }
+            Why::Beside => {
+                "it came from the same conversation as what was shown, and only its number was given"
             }
             Why::Files => "it is for some files only: the agent is told it when it edits one of them",
             Why::Fact => {

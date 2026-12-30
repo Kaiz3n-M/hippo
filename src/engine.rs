@@ -363,6 +363,10 @@ const NAME_RARE: u32 = 15;
 /// together, and loses single ones (eval/several).
 const FOLLOW_BONUS: f32 = 0.025;
 
+/// How near in meaning a memory has to be to one that is shown, to come along
+/// from the same conversation: a long one has many subjects (eval/together).
+const BESIDE: f32 = 0.4;
+
 /// What a memory that shares all its rare words with the best match would
 /// gain, in the encoders' cosine (`Engine::leads_to`).
 const LINK_WEIGHT: f32 = 0.65;
@@ -2779,6 +2783,53 @@ impl Engine {
         }
         found.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.2.cmp(&a.2)));
         found.into_iter().map(|(_, score, id)| (score, id)).collect()
+    }
+
+    /// For the prompt hook: what else was noted from the conversation that two
+    /// or more of `shown` came from, the nearest to one of them first; and those
+    /// of `shown`. What was decided in one conversation becomes several memories,
+    /// and only those that share words with the prompt are found. One memory of a
+    /// conversation is no sign that it is about the prompt: with one, most of what
+    /// came along at prompts without an answer was of no use (eval/together).
+    pub fn companions(&self, nss: &[&str], prompt: &str, shown: &[i64]) -> Result<(Vec<i64>, Vec<Memory>)> {
+        let from = crate::origin::sessions(&self.conn, shown);
+        let of = |s: &str| from.iter().filter(|(_, x)| x == s).map(|(id, _)| *id).collect::<Vec<i64>>();
+        let mut best: Vec<i64> = vec![];
+        let mut session = "";
+        // Not the one that goes on: the agent has it before it.
+        for (_, s) in from.iter().filter(|(_, s)| self.session.as_deref() != Some(s)) {
+            let ids = of(s);
+            if ids.len() > best.len().max(1) {
+                (best, session) = (ids, s);
+            }
+        }
+        if best.is_empty() {
+            return Ok((best, vec![]));
+        }
+        let others: HashSet<i64> = crate::origin::from_session(&self.conn, session)?.into_iter().collect();
+        let hidden = self.hidden()?;
+        let mut found: Vec<(f32, &Memory)> = vec![];
+        for idx in nss.iter().filter(|ns| **ns != GLOBAL).filter_map(|ns| self.indexes.get(*ns)) {
+            let live = || idx.docs.iter().enumerate().filter(|(_, d)| d.alive);
+            let anchors: Vec<&[f32]> =
+                live().filter(|(_, d)| best.contains(&d.mem.id)).map(|(i, _)| idx.emb(i)).collect();
+            for (i, d) in live().filter(|(_, d)| others.contains(&d.mem.id)) {
+                let v = idx.emb(i);
+                let near = |a: &&[f32]| (a.len() == v.len()).then(|| crate::embed::dot(a, v));
+                let near = anchors.iter().filter_map(near).fold(0.0, f32::max);
+                if near >= BESIDE
+                    && !shown.contains(&d.mem.id)
+                    && !hidden.contains(&d.mem.id)
+                    && !crate::playbook::is_memory(&d.mem)
+                    && crate::inject::flag(&d.mem.text).is_none()
+                    && crate::stack::asks::fits(prompt, &d.mem)
+                {
+                    found.push((near, &d.mem));
+                }
+            }
+        }
+        found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
+        Ok((best, found.into_iter().map(|(_, m)| m.clone()).collect()))
     }
 
     /// For the prompt hook: the memory that holds the other half of what
@@ -6158,11 +6209,15 @@ fn split_tags(s: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     fn eng() -> Engine {
         Engine::in_memory(None).unwrap()
+    }
+
+    pub fn fake() -> Arc<dyn Embedder> {
+        Arc::new(Bow)
     }
 
     /// Bag-of-words vectors: enough to exercise the embedding code paths offline.
