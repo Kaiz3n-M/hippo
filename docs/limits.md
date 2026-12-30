@@ -117,6 +117,12 @@
   - Somebody undoes the replacement of a teammate's memory, and its writer, on 0.28.1 or older, forgets it before they have
     read that. The memory stays in the file until the one who undid it syncs again; then it goes for
     everybody. To tell this from a memory that was brought back on purpose, the file does not say enough.
+- **The same words can stand twice in a store, or in a team's file.** Nothing is lost by it, and it costs a line where
+  both are shown. It happens in two cases:
+  - Once with a key and once without: they count as two memories, as a newer value under the key replaces only the first.
+  - A private copy beside a shared one: if a teammate shares the words of a note that you keep to yourself (unshared, or
+    imported), theirs comes in beside yours. The two are not made one, as what the team later does with
+    theirs would then happen to your private one. `hippo-mem forget <id>` takes out yours.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it
