@@ -1923,8 +1923,8 @@ fn export(
             .filter(|m| m.state == PRIVATE && !by_mid.contains_key(&m.mid))
             .map(|m| m.mid)
             .collect();
-        for t in mapped(engine, ns)? {
-            let entry_stage = entries.get(&t.sid).map(Entry::stage);
+        for mut t in mapped(engine, ns)? {
+            let mut entry_stage = entries.get(&t.sid).map(Entry::stage);
             if t.state == OVER {
                 continue;
             }
@@ -1950,8 +1950,7 @@ fn export(
                 .query_row([t.mid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
                 .optional()?;
             let line = was.as_ref().and_then(|w| w.1.as_ref()).and_then(|l| entries.get(l)).cloned();
-            // Brought back here by an undo, and over again before that was ever written: then
-            // the line that was replaced says so.
+            // Brought back here by an undo, and over again before that was ever written.
             let back =
                 line.as_ref().filter(|e| t.state == PENDING && entry_stage != Some(0) && e.stage() == 1);
             let back = back.map(|e| e.id.clone());
@@ -1962,6 +1961,7 @@ fn export(
                     report.ended += 1;
                 }
                 if let Some(l) = back {
+                    // The line that was replaced says so.
                     Entry::delete(entries, &l);
                     report.ended += 1;
                 }
@@ -2007,7 +2007,22 @@ fn export(
                 Some(by) => its || live_end(engine, by)?.is_some_and(|(_, l)| by_mid.contains_key(&l.id)),
                 None => false,
             };
-            let back = back.filter(|_| ours && !holds);
+            if back.is_some() && ours && !holds {
+                // It gets the line that it would have had, and that is over: whoever undoes
+                // what is in its place now finds it.
+                let mut n = 0;
+                let there = mapped(engine, ns)?;
+                let mut new = sid(&m, n);
+                while entries.contains_key(&new) || there.iter().any(|o| o.sid == new && o.sid != t.sid) {
+                    n += 1;
+                    new = sid(&m, n);
+                }
+                let nth = first.as_ref().map(|f| Entry::next(entries, f));
+                entries.insert(new.clone(), Entry { again: first.clone(), nth, ..Entry::of(&new, &m) });
+                unmap(engine, ns, &t.sid)?;
+                set_mapping(engine, ns, &new, t.mid, SYNCED)?;
+                (t.sid, t.state, entry_stage) = (new, SYNCED, Some(0));
+            }
             match sup.filter(|_| !holds) {
                 None if t.state == PENDING => {
                     if let Some(why) = secret_in(&m) {
@@ -2058,7 +2073,7 @@ fn export(
                         e.paths = crate::paths::of(engine.conn(), m.id)?;
                     }
                 }
-                Some(_) if t.state == PENDING && entry_stage != Some(0) && back.is_none() => {
+                Some(_) if t.state == PENDING && entry_stage != Some(0) => {
                     // Replaced before it was ever written: share nothing.
                     if first.is_some() && own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)? {
                         // It was, once, and an undo shares it again.
@@ -2079,7 +2094,7 @@ fn export(
                     }
                 }
                 Some(by) => {
-                    if entry_stage != Some(0) && back.is_none() {
+                    if entry_stage != Some(0) {
                         continue;
                     }
                     let Some((lns, l)) = live_end(engine, by)? else { continue };
@@ -2091,7 +2106,6 @@ fn export(
                     // Replaced here, it no longer holds, whatever the new one
                     // is. A teammate's stays theirs to take back.
                     // So does a line that says what a private note of theirs did.
-                    let line = back.as_ref().unwrap_or(&t.sid);
                     let target = match by_mid.get(&l.id) {
                         Some(_) if renamed.contains(&l.id) => {
                             again = true;
@@ -2114,11 +2128,8 @@ fn export(
                         // Not to be shared: the user has not said so, a
                         // secret, or for a while.
                         None if its => {
-                            if back.is_some() {
-                                unmap(engine, ns, &t.sid)?;
-                            }
-                            Entry::delete(entries, line);
-                            set_mapping(engine, ns, line, t.mid, PRIVATE)?;
+                            Entry::delete(entries, &t.sid);
+                            set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
                             let c = engine.conn();
                             c.execute("INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)", [t.mid])?;
                             report.ended += 1;
@@ -2132,14 +2143,9 @@ fn export(
                         }
                         None => continue,
                     };
-                    if let Some(e) = entries.get_mut(line) {
+                    if let Some(e) = entries.get_mut(&t.sid) {
                         e.end(target);
                         report.ended += 1;
-                    }
-                    if back.is_some() {
-                        unmap(engine, ns, &t.sid)?;
-                        set_mapping(engine, ns, line, t.mid, SYNCED)?;
-                        continue;
                     }
                     // Its line was there from before it was unshared.
                     if t.state == PENDING {

@@ -102,7 +102,7 @@ fn some_file(d: &mut Dice) -> File {
         if i > 0 && d.below(3) == 0 {
             let first = id(d.below(i));
             let first = file[&first].first().clone();
-            e.nth = Some(Entry::next(&file, &first)).filter(|_| d.below(4) > 0);
+            e.nth = (d.below(4) > 0).then(|| Entry::next(&file, &first));
             (e.text, e.again) = (file[&first].text.clone(), Some(first));
         }
         file.insert(e.id.clone(), e);
