@@ -4,7 +4,7 @@
     run.py stores | dry | prove | look | smoke | main | report NAME
 
 A session, its fence, its container and its grade are ../live/run.py, the stores ../parts/run.py. Here are the three arms, the proof that each gets what it should, the order
-and the figures. Settings as in ../live/run.py, with SDE_BIN (one build for both arms with hippo-mem) and SDE_STORES (<bug>.plain.db). `dry` needs no model, no login and no Docker."""
+and the figures. Settings as in ../live/run.py, with SDE_BIN (one build for both arms with hippo-mem) and SDE_STORES (<bug>.plain.db). `dry` needs no model, no login, no Docker and no boltons."""
 import http.server
 import json
 import os
@@ -143,11 +143,18 @@ def dry():
     s.daemon_threads = True
     threading.Thread(target=s.serve_forever, daemon=True).start()
     port, shut, env, bad = s.server_address[1], L.shut, L.env, 0
+    starts = 0
     # As in a session, but for the model, the login, the container and the grade.
     L.shut = lambda d, r, ports=(): shut(d, r, (*ports, port))
     L.env = lambda d, local=False, **more: env(d, local, HOME=d, ANTHROPIC_API_KEY="none", ANTHROPIC_BASE_URL=f"http://127.0.0.1:{port}", **more)
     L.box = lambda *a, **k: subprocess.CompletedProcess(a, 0, "none", "")
     L.grade = lambda *a: {"solved": None}
+
+    def tree(t, dest):
+        """A small folder in place of boltons: what an arm is given at the start does not depend on the code."""
+        os.makedirs(dest + "/tests")
+        open(dest + "/tests/test_regression.py", "w", encoding="utf-8").write(t["regression_test"])
+    L.tree = tree
     print("| bug | notes | " + " | ".join(f"{NAME[a]}: characters" for a in ARMS) + " |\n|---|---:|---:|---:|---:|")
     for t in L.PLAIN:
         size = []
@@ -159,8 +166,12 @@ def dry():
             text = "\n".join(x if isinstance(x, str) else "\n".join(b.get("text") or "" for b in x if isinstance(b.get("text"), str)) for x in c)
             why = "no request" if not got else lacks(a, t, row["start"], before=text)
             bad += bool(why)
+            starts += 1
             size.append(f"{len(text)}{' **' + why + '**' if why else ''}")
         print(f"| {t[8:-4]} | {len(L.memories(f'{L.WORK}/stores/{t}'))} | " + " | ".join(size) + " |", flush=True)
+        if bad:
+            break  # the rest would say the same
+    print(starts, "starts of claude")
     print("EACH ARM GETS WHAT IT SHOULD" if not bad else f"{bad} BAD")
     sys.exit(bool(bad))
 
