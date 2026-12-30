@@ -176,22 +176,34 @@ pub fn session_start(
     loads: bool,
     at_edits: bool,
 ) -> Result<String> {
+    session_start_and(engine, ns, root, loads, at_edits, false)
+}
+
+/// `session_start`; `whole`: the project's notes are given beside it (`whole`).
+pub fn session_start_and(
+    engine: &mut Engine,
+    ns: &str,
+    root: Option<&Path>,
+    loads: bool,
+    at_edits: bool,
+    whole: bool,
+) -> Result<String> {
     let (rules, ids) = confirmed::at_start(engine, ns, root, loads)?;
     ids.iter().for_each(|id| engine.trace.put(*id, Why::Shown));
     let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
-    let brief = brief_of(engine, ns, &had, at_edits)?;
+    let brief = brief_of(engine, ns, &had, at_edits, whole)?;
     Ok(rules + &brief)
 }
 
 /// The brief, without the memories `had`: they are where the user's rules are.
 /// They take up their room here all the same, so that a session gets the notes
 /// it got before, and no others in their place.
-fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool) -> Result<String> {
+fn brief_of(engine: &mut Engine, ns: &str, had: &[i64], at_edits: bool, whole: bool) -> Result<String> {
     let mut pools: Vec<Vec<Memory>> = Vec::new();
     // The project under every name it had, then the user.
-    let own = engine.own_names(ns);
+    let own = if whole { vec![] } else { engine.own_names(ns) };
     let user = if ns == GLOBAL { vec![] } else { vec![GLOBAL.to_string()] };
-    for names in [own, user].iter().filter(|n| !n.is_empty()) {
+    for names in [own, user].iter().filter(|n| whole || !n.is_empty()) {
         let mut pool = Vec::new();
         for n in names {
             pool.extend(engine.keyed_and_recent(n, BRIEF_POOL)?);
@@ -575,6 +587,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             told.extend(beside(engine, ns, &query, &hits, &whole, &mut body, cap)?);
         }
         if !body.is_empty() {
+            body = crate::whole::pointed(engine, &body, &told, |id| notes.contains_key(&id));
             body.push_str(&outdated_hint(told, &notes));
             body.push_str(&format!("({CHANGED_VALUE})\n"));
             out.push_str(&format!(

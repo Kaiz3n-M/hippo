@@ -138,6 +138,10 @@ pub struct State {
     /// The start of the pause (`pause`) the session was told of last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paused: Option<f64>,
+    /// The notes the session was given at its start (`whole`), each with a mark
+    /// of its text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<(i64, u64)>,
 }
 
 /// A prompt for which no memory matched: when, the highest memory number

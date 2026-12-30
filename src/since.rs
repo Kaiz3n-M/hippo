@@ -64,12 +64,13 @@ fn shown_in(out: &str) -> Vec<(i64, bool)> {
         .collect()
 }
 
-fn add(shown: &mut Vec<(i64, bool)>, new: Vec<(i64, bool)>) {
+/// `given`: how many notes the session start gave in full (`whole`).
+fn add(shown: &mut Vec<(i64, bool)>, new: Vec<(i64, bool)>, given: usize) {
     for (id, temporary) in new {
         shown.retain(|(x, _)| *x != id);
         shown.push((id, temporary));
     }
-    let over = shown.len().saturating_sub(KEPT);
+    let over = shown.len().saturating_sub(KEPT + given);
     shown.drain(..over);
 }
 
@@ -81,7 +82,7 @@ pub fn started(st: &mut State, source: Option<&str>, transcript: Option<&str>, o
         st.looked.clear();
         st.shown_to = transcript.and_then(|t| std::fs::metadata(t).ok()).map_or(0, |m| m.len());
     }
-    add(&mut st.shown, shown_in(out));
+    add(&mut st.shown, shown_in(out), st.given.len());
 }
 
 /// What the session's own calls did since the last prompt. What they saved
@@ -145,7 +146,7 @@ fn read(st: &mut State, path: &Path) -> Option<Own> {
                                 parts.filter_map(|p| p["text"].as_str()).collect::<Vec<_>>().join("\n")
                             }
                         };
-                        add(&mut own.shown, shown_in(&said));
+                        add(&mut own.shown, shown_in(&said), 0);
                     }
                 }
                 _ => {}
@@ -189,11 +190,11 @@ pub fn note(
         return Ok(String::new());
     }
     let Some(own) = transcript.and_then(|t| read(st, Path::new(t))) else {
-        add(&mut st.shown, shown_in(out));
+        add(&mut st.shown, shown_in(out), st.given.len());
         return Ok(String::new());
     };
-    add(&mut st.shown, own.shown);
-    add(&mut st.shown, shown_in(out));
+    add(&mut st.shown, own.shown, st.given.len());
+    add(&mut st.shown, shown_in(out), st.given.len());
     let scope = e.scope(ns);
     let (mut lines, mut gone) = (Vec::new(), Vec::new());
     let seen: HashSet<i64> = st.shown.iter().map(|(id, _)| *id).collect();

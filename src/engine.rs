@@ -1480,6 +1480,8 @@ pub struct Engine {
     /// The user paused saving (see `pause`): no new memory, whatever its
     /// namespace.
     pub paused: bool,
+    /// The notes this session was given at its start (`whole`).
+    pub given: Vec<(i64, u64)>,
     /// Memories past their date are found too (`mcp::reply` sets them apart).
     pub ended: bool,
     pub params: Params,
@@ -1866,6 +1868,7 @@ impl Engine {
             source: source::CLI,
             session: None,
             paused: false,
+            given: vec![],
             ended: false,
             params: Params::default(),
             steady: None,

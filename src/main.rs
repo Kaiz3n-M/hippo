@@ -86,6 +86,7 @@ mod values;
 mod versions;
 mod waiting;
 mod when;
+mod whole;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -192,6 +193,11 @@ struct Cli {
     /// Do not have the agent look back, every few prompts, for facts it did not save.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
+    /// Claude Code: give the agent all notes of the project at the session start
+    /// while they fit this many tokens (0: off). `hippo-mem setup claude-code
+    /// --all-notes N` sets it up; see docs/configuration.md#all-notes.
+    #[arg(hide_short_help = true, long, global = true, env = "HIPPO_ALL_NOTES", value_name = "TOKENS")]
+    all_notes: Option<usize>,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo-mem project`), or "default" outside one. Recall also searches
     /// "global".
@@ -608,6 +614,9 @@ enum Cmd {
         /// What the agent expects on stdout.
         #[arg(long, value_enum, default_value = "claude")]
         format: hook::Format,
+        /// Session start: which part of the notes to print (`--all-notes`).
+        #[arg(long, hide = true)]
+        part: Option<usize>,
     },
     /// Print what automatic capture would keep from each JSON-string line on
     /// stdin; with --signals, also what would count toward a save nudge.
@@ -1386,7 +1395,9 @@ fn run_hook(
         });
         (said, *sign) = (agent, Some(user));
     }
-    if let (HookEvent::SessionStart, Some(id)) = (event, id) {
+    // Another hook of the same start does all but print its part.
+    let part = if let Cmd::Hook { part, .. } = cli.cmd { part.filter(|p| *p > 1) } else { None };
+    if let (HookEvent::SessionStart, Some(id), None) = (event, id, part) {
         let tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
         let from = (input.source.as_deref(), input.before.as_deref());
         pause::go_on(engine.conn(), &home(), &names, &tree, id, from, last::clock() as i64)?;
@@ -1411,6 +1422,20 @@ fn run_hook(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
+    let claude = format == hook::Format::Claude && confirmed::loads_files();
+    // On a resume they are in the conversation already.
+    let whole = |engine: &mut Engine, at_edits: bool| -> Result<Option<whole::Whole>> {
+        let budget = cli.all_notes.unwrap_or(0);
+        if budget == 0 || !claude || matches!(input.source.as_deref(), Some("resume" | "fork")) {
+            return Ok(None);
+        }
+        whole::all(engine, &ns, at_edits, budget, setup::start_hooks(input.cwd.as_deref()))
+    };
+    let at_edits = || claude && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
+    if let Some(p) = part {
+        let all = whole(&mut engine, at_edits())?;
+        return Ok((all.and_then(|a| a.parts.get(p - 1).cloned()).unwrap_or_default(), None));
+    }
     let via = match event {
         HookEvent::SessionStart => Some(last::Via::Start),
         HookEvent::Prompt => Some(last::Via::Prompt),
@@ -1450,11 +1475,17 @@ fn run_hook(
                 // What the manifests say (cached by their sizes and times).
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
-            let loads = format == hook::Format::Claude && confirmed::loads_files();
+            let loads = claude;
             // Notes for some files are left to the hook after an edit, where
             // it is known that there is one.
-            let at_edits = loads && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
-            let mut out = hook::session_start(&mut engine, &ns, root.as_deref(), loads, at_edits)?;
+            let at_edits = at_edits();
+            let all = whole(&mut engine, at_edits)?;
+            let there = all.is_some();
+            let mut out = hook::session_start_and(&mut engine, &ns, root.as_deref(), loads, at_edits, there)?;
+            if let Some(a) = &all {
+                out.push_str(if out.is_empty() { "" } else { "\n" });
+                out.push_str(&a.parts[0]);
+            }
             let left = root
                 .as_ref()
                 .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
@@ -1471,7 +1502,14 @@ fn run_hook(
             }
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
                 let mut st = session::load(&home(), id, now);
-                since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
+                let mut shown = std::borrow::Cow::Borrowed(out.as_str());
+                if let Some(a) = &all {
+                    st.given.clone_from(&a.given);
+                    a.parts[1..].iter().for_each(|p| shown.to_mut().push_str(&format!("\n{p}")));
+                } else if input.source.as_deref() != Some("resume") {
+                    st.given.clear();
+                }
+                since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &shown);
                 st.paused = paused.as_ref().map(|p| p.since);
                 session::save(&home(), id, &st);
             }
@@ -1516,6 +1554,9 @@ fn run_hook(
             }
             // The switch is no question.
             let ask = if switch.is_some() { "" } else { &input.prompt };
+            if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
+                engine.given = session::load(&home(), id, now).given;
+            }
             let out = hook::prompt(&mut engine, &ns, ask, recall, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.
@@ -1733,7 +1774,7 @@ async fn run() -> Result<()> {
     // hooks and server never run: a model call cannot call back into hippo.
     if model::is_child() {
         match &cli.cmd {
-            Cmd::Hook { event, format } => {
+            Cmd::Hook { event, format, .. } => {
                 print!("{}", format.render(matches!(event, HookEvent::SessionStart), ""));
                 return Ok(());
             }
@@ -1784,7 +1825,7 @@ async fn run() -> Result<()> {
             let all = onboard::SetupAll { yes, dry_run, no_hooks };
             return onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions);
         };
-        let options = || setup::Options { dry_run, no_hooks, remove, many: false };
+        let options = || setup::Options { dry_run, no_hooks, remove, many: false, all_notes: cli.all_notes };
         let other = |a| setup::agent(a, options(), download);
         let done = match agent {
             Agent::ClaudeCode => setup::claude_code(options(), download),
@@ -1829,7 +1870,7 @@ async fn run() -> Result<()> {
         }
         return Ok(());
     }
-    if let Cmd::Hook { event, format } = cli.cmd {
+    if let Cmd::Hook { event, format, .. } = cli.cmd {
         let name = clap::ValueEnum::to_possible_value(&event);
         if name.is_some_and(|n| plugin::hook_runs_already(n.get_name())) {
             return Ok(());

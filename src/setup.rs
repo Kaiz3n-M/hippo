@@ -17,6 +17,8 @@ pub struct Options {
     /// One of several agents in one run: the caller has seen to the models
     /// and closes with one ending for all.
     pub many: bool,
+    /// `--all-notes` as given (`whole`); None leaves it as it is set up.
+    pub all_notes: Option<usize>,
 }
 
 #[cfg(test)]
@@ -133,6 +135,14 @@ fn is_look(handler: &Value) -> bool {
         && handler["server"].as_str().is_some_and(namesake::is_our_name)
 }
 
+/// The settings that Claude Code reads for the project at `cwd`.
+fn hook_files(cwd: Option<&str>) -> Vec<Value> {
+    let project = std::env::var_os("CLAUDE_PROJECT_DIR").map(PathBuf::from).or(cwd.map(PathBuf::from));
+    let local = ["settings.json", "settings.local.json"];
+    let project = project.into_iter().flat_map(|p| local.map(|f| p.join(".claude").join(f)));
+    std::iter::once(settings_path()).chain(project).map(|f| read_config(&f)).collect()
+}
+
 /// Whether Claude Code is set up here to ask for a second look after an edit:
 /// in the user's settings, or in those of the project at `cwd`. The plugin has
 /// no such hook.
@@ -141,10 +151,7 @@ pub fn looks_after_edits(cwd: Option<&str>) -> bool {
     if ["GEMINI_PROJECT_DIR", "QWEN_PROJECT_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
         return false;
     }
-    let project = std::env::var_os("CLAUDE_PROJECT_DIR").map(PathBuf::from).or(cwd.map(PathBuf::from));
-    let local = ["settings.json", "settings.local.json"];
-    let project = project.into_iter().flat_map(|p| local.map(|f| p.join(".claude").join(f)));
-    let all: Vec<Value> = std::iter::once(settings_path()).chain(project).map(|f| read_config(&f)).collect();
+    let all = hook_files(cwd);
     all.iter().all(|v| v["disableAllHooks"] != true)
         && all.iter().any(|v| {
             let groups = v["hooks"][LOOK_EVENTS[0]].as_array().into_iter().flatten();
@@ -152,6 +159,47 @@ pub fn looks_after_edits(cwd: Option<&str>) -> bool {
                 .filter(|g| g["matcher"].as_str().is_none_or(|m| m == GUARDED_TOOLS || m.contains("Edit")))
                 .any(|g| g["hooks"].as_array().into_iter().flatten().any(is_look))
         })
+}
+
+/// The commands of our session start hooks in these settings.
+fn starts(settings: &Value) -> Vec<&str> {
+    let groups = settings["hooks"]["SessionStart"].as_array().into_iter().flatten();
+    let hooks = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
+    hooks.filter(|h| is_command_of_ours(h)).filter_map(|h| h["command"].as_str()).collect()
+}
+
+fn flag_of(command: &str, flag: &str) -> Option<usize> {
+    let mut words = command.split_whitespace().skip_while(|w| *w != flag);
+    words.nth(1)?.parse().ok()
+}
+
+/// The budget that `--all-notes` set up in these settings.
+fn all_notes(settings: &Value) -> Option<usize> {
+    starts(settings).into_iter().find_map(|c| flag_of(c, "--all-notes"))
+}
+
+/// `--all-notes` in the session start hook, and the further ones it needs.
+fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
+    if tokens == 0 {
+        return;
+    }
+    let tokens = tokens.min(crate::whole::MOST);
+    let arg = format!("session-start --all-notes {tokens}");
+    for h in specs.iter_mut().filter(|h| h.event == "SessionStart") {
+        h.handler["command"] = json!(hook_command(exe, &arg, None));
+    }
+    for n in 2..=crate::whole::hooks(tokens) {
+        specs.extend(crate::setup::specs(exe, &[("SessionStart", &format!("{arg} --part {n}"))]));
+    }
+}
+
+/// How many outputs a session start has here: the hook itself, and the further
+/// ones for `--all-notes`, in the settings of the user or of the project at `cwd`.
+pub fn start_hooks(cwd: Option<&str>) -> usize {
+    let files = hook_files(cwd);
+    let parts: Vec<usize> =
+        files.iter().flat_map(|v| starts(v)).filter_map(|c| flag_of(c, "--part")).collect();
+    (2..).take_while(|n| parts.contains(n)).count() + 1
 }
 
 fn is_command_of_ours(handler: &Value) -> bool {
@@ -689,6 +737,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let old: Vec<String> = our_servers(!o.dry_run).into_iter().filter(|n| *n != name).collect();
     let add = !o.remove && !o.no_hooks;
     let mut specs = claude_specs(&exe);
+    let tokens = o.all_notes.or_else(|| all_notes(&read_config(&path)));
+    give_all(&mut specs, &exe, tokens.unwrap_or(0));
     if add && mcp_hooks() {
         specs.extend(look_specs(&name));
     }
@@ -2013,6 +2063,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Preview> {
     let ours = our_servers(true);
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
+    give_all(&mut specs, &exe, all_notes(&before).unwrap_or(0));
     if add && mcp_hooks() {
         specs.extend(look_specs(&name));
     }
