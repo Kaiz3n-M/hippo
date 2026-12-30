@@ -19,6 +19,7 @@ mod dialog;
 mod embed;
 mod engine;
 mod everywhere;
+mod first;
 mod general;
 mod glossary;
 mod goon;
@@ -1704,6 +1705,7 @@ fn run_hook(
                 whole::taken_in(&mut st, &home(), id);
                 engine.given = st.given;
             }
+            engine.first = first::on().then(home);
             let out = hook::prompt(&mut engine, &ns, ask, recall, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.

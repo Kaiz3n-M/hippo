@@ -1,0 +1,101 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 25f1056..29ebe41 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -3391,6 +3391,82 @@ impl Engine {
+         Ok(hits)
+     }
+ 
++    /// DIAGNOSIS ONLY.
++    pub fn first_dump(&mut self, nss: &[&str], text: &str) -> Result<serde_json::Value> {
++        use serde_json::json;
++        let whole = crate::hook::long_query(text).into_owned();
++        let bm: HashMap<i64, f32> = self.bm25(nss, &whole)?.into_iter().collect();
++        let ps: Vec<String> = pieces(&whole).into_iter().map(String::from).collect();
++        let all = text::runs(&whole, 0);
++        let n = all.len().min(14);
++        let ss: Vec<String> = (0..n).map(|i| &all[i * all.len() / n]).map(|r| whole[r.0..r.1].to_string()).collect();
++        let mut sb: Vec<HashMap<i64, f32>> = vec![];
++        for x in &ss { sb.push(self.bm25(nss, x)?.into_iter().collect()); }
++        let Some(rd) = self.readers(nss)? else { return Ok(json!({"wait": true})) };
++        if rd.further.is_none() { return Ok(json!({"wait": true})); }
++        let mut enc = |t: &str| -> Result<(HashMap<i64, f32>, HashMap<i64, f32>)> {
++            let q = rd.read(&[t])?;
++            let both = self.by_meaning(nss, &q)?.into_iter().map(|(a, b)| (b, a)).collect();
++            let own = self.by_meaning(nss, &Asked { own: q.own, further: None })?.into_iter().map(|(a, b)| (b, a)).collect();
++            Ok((both, own))
++        };
++        let w = enc(&whole)?;
++        let se: Vec<_> = ss.iter().map(|x| enc(x)).collect::<Result<_>>()?;
++        let emb = self.embedder.clone().ok_or_else(|| anyhow::anyhow!("no embedder"))?;
++        let q0 = emb.embed_one(&whole);
++        let qs = emb.embed(&ss);
++        let qp = emb.embed(&ps);
++        let mut rows = vec![];
++        for idx in nss.iter().filter_map(|ns| self.indexes.get(*ns)) {
++            for (i, d) in idx.docs.iter().enumerate().filter(|(_, d)| d.alive) {
++                let id = d.mem.id;
++                let v = idx.emb(i);
++                let g = |m: &HashMap<i64, f32>| m.get(&id).copied().unwrap_or(0.0);
++                let dt = |a: &Vec<f32>| if a.len() == v.len() { crate::embed::dot(a, v) } else { 0.0 };
++                rows.push((id, d.mem.text.clone(), g(&bm), g(&w.0), g(&w.1), dt(&q0),
++                    sb.iter().map(&g).collect::<Vec<f32>>(), se.iter().map(|x| g(&x.0)).collect::<Vec<f32>>(),
++                    qs.iter().map(&dt).collect::<Vec<f32>>(), qp.iter().map(&dt).collect::<Vec<f32>>()));
++            }
++        }
++        // Read by the reranker: the best 40 by each way.
++        let mx = |v: &Vec<f32>| v.iter().copied().fold(-1.0f32, f32::max);
++        let mut pick: HashSet<usize> = HashSet::new();
++        let ways: Vec<Box<dyn Fn(usize) -> f32 + '_>> = vec![Box::new(|i| rows[i].2), Box::new(|i| rows[i].3), Box::new(|i| rows[i].5), Box::new(|i| mx(&rows[i].6)), Box::new(|i| mx(&rows[i].7))];
++        for f in &ways {
++            let mut o: Vec<usize> = (0..rows.len()).collect();
++            o.sort_by(|a, b| f(*b).total_cmp(&f(*a)));
++            pick.extend(o.into_iter().take(40));
++        }
++        let rr = self.reranker.clone().ok_or_else(|| anyhow::anyhow!("no reranker"))?;
++        let mut pick: Vec<usize> = pick.into_iter().collect();
++        pick.sort_unstable();
++        let head: String = whole.chars().take(400).collect();
++        let (mut pairs, mut from) = (vec![], vec![]);
++        let texts: Vec<String> = pick.iter().map(|i| self.rerank_text(&rows[*i].1, false)).collect();
++        for (k, i) in pick.iter().enumerate() {
++            pairs.push((head.as_str(), texts[k].as_str())); from.push((*i, 0));
++            let mut by: Vec<usize> = (0..ps.len()).collect();
++            by.sort_by(|a, b| rows[*i].9[*b].total_cmp(&rows[*i].9[*a]));
++            for b in by.into_iter().take(2) { pairs.push((ps[b].as_str(), texts[k].as_str())); from.push((*i, 1)); }
++            let mut by: Vec<usize> = (0..ss.len()).collect();
++            by.sort_by(|a, b| rows[*i].7[*b].total_cmp(&rows[*i].7[*a]));
++            for b in by.into_iter().take(2) { pairs.push((ss[b].as_str(), texts[k].as_str())); from.push((*i, 2)); }
++        }
++        let mut read: HashMap<usize, [f32; 3]> = HashMap::new();
++        for ((i, k), x) in from.into_iter().zip(rr.score_pairs(&pairs)?) {
++            let e = read.entry(i).or_insert([-12.0; 3]);
++            e[k] = e[k].max(x);
++        }
++        let r3 = |v: &Vec<f32>| v.iter().map(|x| (x * 1000.0).round() / 1000.0).collect::<Vec<f32>>();
++        let out: Vec<_> = rows.iter().enumerate().map(|(i, r)| json!([r.0, r.2, r.3, r.4, r.5, r3(&r.6), r3(&r.7), r3(&r.8), read.get(&i)])).collect();
++        let long = Self::reads_long(text);
++        let q: String = text.trim().chars().take(400).collect();
++        let (p, s) = (self.params, self.scorer());
++        let c = self.search(nss, &q)?.0;
++        let short: Vec<_> = c.iter().map(|c| (score_as(&p, s, c), c)).filter(|x| x.0.is_finite()).map(|(x, c)| json!([c.id, x, c.rr, c.cos, c.cov, c.soft])).collect();
++        Ok(json!({"sentences": ss, "pieces": ps, "long": long, "notes": out, "short": short}))
++    }
++
+     /// Up to `k` memories that answer `query`, or none when nothing clears
+     /// the abstention threshold.
+     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+diff --git a/src/look.rs b/src/look.rs
+index 63427e0..9ff81ec 100644
+--- a/src/look.rs
++++ b/src/look.rs
+@@ -157,6 +157,9 @@ pub fn kept(note: &str, action: &str) -> bool {
+ 
+ /// For development (`HIPPO_LOOK_DUMP`): the notes near an action, with what the gate goes by.
+ pub fn dump(e: &mut Engine, nss: &[&str], tool: &str, input: &Value, error: &str) -> Result<Value> {
++    if tool == "First" {
++        return e.first_dump(nss, input["text"].as_str().unwrap_or(""));
++    }
+     let Some(q) = guard::call(tool, input).and_then(|c| query(&c, "", error)) else {
+         return Ok(json!({"does": null}));
+     };

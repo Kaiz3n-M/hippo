@@ -1482,6 +1482,8 @@ pub struct Engine {
     pub paused: bool,
     /// The notes this session was given at its start (`whole`).
     pub given: Vec<crate::whole::Given>,
+    /// Where the running server leaves its choice for a message (`first`).
+    pub first: Option<std::path::PathBuf>,
     /// Memories past their date are found too (`mcp::reply` sets them apart).
     pub ended: bool,
     pub params: Params,
@@ -1869,6 +1871,7 @@ impl Engine {
             session: None,
             paused: false,
             given: vec![],
+            first: None,
             ended: false,
             params: Params::default(),
             steady: None,
@@ -2961,9 +2964,15 @@ impl Engine {
     /// Every live memory of `nss` by how close the encoders find it to `text`;
     /// empty without the encoders or before they have read the memories.
     pub fn nearest(&mut self, nss: &[&str], text: &str) -> Result<Vec<(f32, i64)>> {
+        Ok(self.nearest_by(nss, text)?.1)
+    }
+
+    /// `nearest`, and whether the further encoders were asked too: closeness
+    /// by them all is far lower than by the first alone.
+    pub fn nearest_by(&mut self, nss: &[&str], text: &str) -> Result<(bool, Vec<(f32, i64)>)> {
         match self.readers(nss)? {
-            Some(r) => self.by_meaning(nss, &r.read(&[text])?),
-            None => Ok(vec![]),
+            Some(r) => Ok((r.further.is_some(), self.by_meaning(nss, &r.read(&[text])?)?)),
+            None => Ok((false, vec![])),
         }
     }
 
@@ -3207,6 +3216,11 @@ impl Engine {
     }
 
     /// The memories that share a word with `query`, with their BM25, best first.
+    /// The live memories that share words with `query`, for `first`.
+    pub(crate) fn words(&mut self, nss: &[&str], query: &str) -> Result<Vec<(i64, f32)>> {
+        self.bm25(nss, query)
+    }
+
     fn bm25(&mut self, nss: &[&str], query: &str) -> Result<Vec<(i64, f32)>> {
         for ns in nss {
             self.index(ns)?;

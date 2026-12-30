@@ -1680,11 +1680,31 @@ impl Hippo {
         reply
     }
 
+    /// `first`: asked beside the prompt hook, which says what is chosen here.
+    fn first_now(&self, session: &str, prompt: &str) -> Result<CallToolResult, McpError> {
+        let on = crate::first::on() && !session.is_empty();
+        if let Some(home) = self.home.as_deref().filter(|_| on) {
+            crate::first::leave(home, session, prompt, None);
+            let mut e = lock(&self.engine);
+            let scope = e.scope(&self.namespace);
+            let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
+            let c = match e.lost() {
+                Some(_) => crate::first::Choice::Yours,
+                None => crate::first::choose(&mut e, &nss, prompt).unwrap_or(crate::first::Choice::Yours),
+            };
+            crate::first::leave(home, session, prompt, Some(c));
+        }
+        ok("{}".into())
+    }
+
     /// `look`: what a tool hook of Claude Code asks. The reply is the hook's own
     /// output, `{}` when there is nothing to say.
     fn look_now(&self, a: &serde_json::Value) -> Result<CallToolResult, McpError> {
         let s = |k: &str| a[k].as_str().unwrap_or("");
         let input: serde_json::Value = serde_json::from_str(s("input")).unwrap_or_default();
+        if s("event") == crate::first::EVENT {
+            return self.first_now(s("session"), s("input"));
+        }
         if !self.looks {
             return ok("{}".into());
         }

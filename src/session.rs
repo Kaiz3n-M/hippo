@@ -338,7 +338,7 @@ fn dir(home: &Path) -> PathBuf {
     home.join("sessions")
 }
 
-fn path(home: &Path, session: &str) -> Option<PathBuf> {
+pub(crate) fn path(home: &Path, session: &str) -> Option<PathBuf> {
     name(session).map(|id| dir(home).join(format!("{id}.json")))
 }
 

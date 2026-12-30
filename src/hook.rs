@@ -600,8 +600,24 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             }
             hits
         };
+        let chosen = match (&engine.first, engine.session.as_deref()) {
+            (Some(home), Some(id)) if !many => crate::first::left(home, id, p),
+            _ => crate::first::Choice::Yours,
+        };
+        let (mut hits, theirs) = match chosen {
+            crate::first::Choice::Yours => (hits, false),
+            crate::first::Choice::These(ids) => {
+                // A rule that holds always stays, whatever else is nearer.
+                let rule = |h: &Hit| brief::standing(&h.memory.text) >= 2.0;
+                let first = usize::from(ids.is_empty());
+                let own = hits.into_iter().enumerate().filter(|(i, h)| *i < first || rule(h)).map(|x| x.1);
+                let own: Vec<Hit> = own.filter(|h| !ids.contains(&h.memory.id)).collect();
+                let m = |id: i64| engine.get(id).map(|memory| Hit { memory, score: SURE });
+                (own.into_iter().chain(ids.into_iter().filter_map(m)).collect::<Vec<Hit>>(), true)
+            }
+        };
         let found: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
-        let mut hits = engine.telling(&refs(&engine.scope(ns)), &query, hits)?;
+        hits = if theirs { hits } else { engine.telling(&refs(&engine.scope(ns)), &query, hits)? };
         for id in found.into_iter().filter(|id| hits.iter().all(|h| h.memory.id != *id)) {
             engine.trace.put(id, Why::Vague);
         }
@@ -609,6 +625,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         if !long
             && !many
+            && !theirs
             && engine.scorer() == crate::engine::Scorer::Rerank
             && let Some(first) = hits.iter().find(|h| !fresh(h.memory.id))
         {
@@ -658,7 +675,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             }
         }
         let mut told: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
-        if !many && !body.is_empty() {
+        if !many && !theirs && !body.is_empty() {
             let added = beside(engine, ns, &query, &hits, &whole, &mut body, cap)?;
             told.extend(added.iter().map(|(id, _)| *id));
             at.extend(added);
@@ -1079,6 +1096,33 @@ mod tests {
 
     fn prompt(e: &mut Engine, ns: &str, p: &str, recall: bool) -> Result<String> {
         super::prompt(e, ns, p, recall, Instant::now() + PATIENCE)
+    }
+
+    #[test]
+    fn the_running_server_chooses_the_notes_and_a_rule_stays() {
+        use crate::first::{Choice, leave};
+        let home = std::env::temp_dir().join(format!("hippo-first-hook-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut save = |t: &str| e.remember("p", t, None, &[], None).unwrap().id;
+        let rule = save("Never round invoice totals before the discount is taken off");
+        let words = save("The invoice totals page is written in Svelte");
+        let far = save("Half a cent goes up, as the auditors asked");
+        let ask = "round the invoice totals on the page";
+        let said = |e: &mut Engine| {
+            let out = prompt(e, "p", ask, true).unwrap();
+            [rule, words, far].map(|id| out.contains(&format!("#{id} ")))
+        };
+        let own = said(&mut e);
+        assert_eq!(own, [true, true, false], "without a server");
+        e.session = Some("s".into());
+        e.first = Some(home.clone());
+        assert_eq!(said(&mut e), own, "none has answered");
+        leave(&home, "s", ask, Some(Choice::These(vec![far])));
+        assert_eq!(said(&mut e), [true, false, true]);
+        leave(&home, "s", ask, Some(Choice::Yours));
+        assert_eq!(said(&mut e), own);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
