@@ -2523,10 +2523,16 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
             if !engine.conn().prepare_cached(kept)?.exists(params![t.mid, ns])? {
                 continue;
             }
-            let Some(by) = successor(engine, ns, e, entries, &known)?.filter(|by| *by != t.mid) else {
-                continue;
+            let Some(by) = successor(engine, ns, e, entries, &known)? else { continue };
+            let gone = if by == t.mid {
+                // It stands behind this one here.
+                let front = leads_to(e, entries).into_iter().filter(|n| n.live() && n.first() != e.first());
+                let front = front.filter_map(|n| known.get(&n.id)).find(|mid| **mid != t.mid);
+                front.map(|mid| engine.swap(*mid, t.mid)).transpose()?.is_some()
+            } else {
+                engine.supersede(ns, t.mid, by)?
             };
-            if engine.supersede(ns, t.mid, by)? {
+            if gone {
                 engine.conn().execute("DELETE FROM team_kept WHERE memory_id = ?1", [t.mid])?;
                 set_mapping(engine, ns, &t.sid, t.mid, SYNCED)?;
                 report.removed += 1;

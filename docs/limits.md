@@ -107,6 +107,8 @@
     chooses one, for everybody who has 0.30.
   - `team status` cannot name such a pair if both lines have since been deleted, as a team on 0.28.1 does by
     forgetting what is left of them: their texts are gone from the file. Look in git's history of `.hippo/memories.jsonl`.
+    If you share one of them again, whoever wrote the other has both in their own store, and only there: they
+    forget theirs with `hippo-mem forget <id>`.
   - An older version that writes the file takes out of every deleted line what had replaced it, and which memory it was a line
     of. If two people had replaced one value by the other's and the one that does *not* hold was forgotten, the
     other then no longer holds for the team either: it stays with whoever wrote it, who can share it again. And a

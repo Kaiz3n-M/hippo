@@ -279,38 +279,52 @@ fn what_an_undo_brought_back_and_was_ended_stays_ended() {
 }
 
 /// Of a circle that an older hippo-mem left, Ann chooses hers by saying it again: Bob's goes
-/// behind it in his store too, and the lines are of one memory.
+/// behind it in his store too, whether or not he has hers behind his.
 #[test]
 fn what_is_chosen_from_a_circle_holds_for_both_writers() {
     let (a, b) = ("The till listens on port 7000", "The till listens on port 8003");
-    let mut t = tests::Two::new("chosen");
-    let mut mine = [0, 0];
-    for (i, (e, text)) in [(&mut t.ann, a), (&mut t.bob, b)].into_iter().enumerate() {
-        mine[i] = e.remember(NS, text, None, &[], None).unwrap().id;
-        e.set_created_at(NS, mine[i], 1_700_000_000).unwrap();
-        share(e, NS, &[mine[i]]).unwrap();
-        sync(e, NS, &t.dir.join(["ann", "bob"][i])).unwrap();
+    for behind in [false, true] {
+        let mut t = tests::Two::new(&format!("chosen{behind}"));
+        let mut mine = [0, 0];
+        for (i, (e, text)) in [(&mut t.ann, a), (&mut t.bob, b)].into_iter().enumerate() {
+            mine[i] = e.remember(NS, text, None, &[], None).unwrap().id;
+            e.set_created_at(NS, mine[i], 1_700_000_000).unwrap();
+            share(e, NS, &[mine[i]]).unwrap();
+            sync(e, NS, &t.dir.join(["ann", "bob"][i])).unwrap();
+        }
+        let read = |who: &str| std::fs::read_to_string(file_in(&t.dir.join(who))).unwrap();
+        let write = |file: &File| {
+            for who in ["ann", "bob"] {
+                std::fs::write(file_in(&t.dir.join(who)), render(file)).unwrap();
+            }
+        };
+        let mut lines = lines(&(read("ann") + &read("bob"))).0;
+        if behind {
+            write(&lines);
+            for (e, who, text) in [(&mut t.ann, "ann", b), (&mut t.bob, "bob", a)] {
+                sync(e, NS, &t.dir.join(who)).unwrap();
+                let id = e.list(NS, 9, None).unwrap().into_iter().find(|m| m.text == text).unwrap().id;
+                e.supersede(NS, id, mine[usize::from(who == "bob")]).unwrap();
+            }
+        }
+        let ids: Vec<String> = lines.keys().cloned().collect();
+        for (i, e) in lines.values_mut().enumerate() {
+            e.superseded_by = Some(ids[1 - i].clone());
+        }
+        write(&lines);
+        t.sync(true);
+        assert_eq!((tests::texts(&mut t.ann), tests::texts(&mut t.bob)), (vec![a.into()], vec![b.into()]));
+        assert_eq!(stuck(&t.dir.join("bob")).unwrap().len(), 1);
+        share(&mut t.ann, NS, &[mine[0]]).unwrap();
+        for ann in [true, false, true] {
+            t.sync(ann);
+            let is = (tests::texts(&mut t.ann), tests::texts(&mut t.bob));
+            assert_eq!(is, (vec![a.into()], vec![a.into()]), "{behind}");
+        }
+        assert!(stuck(&t.dir.join("bob")).unwrap().is_empty());
+        // It ends like any other.
+        t.ann.forget(mine[0]).unwrap();
+        t.sync(true);
+        assert!(tests::texts(&mut t.ann).is_empty() && !tests::texts(&mut t.bob).contains(&a.into()));
     }
-    let read = |who: &str| std::fs::read_to_string(file_in(&t.dir.join(who))).unwrap();
-    let mut lines = lines(&(read("ann") + &read("bob"))).0;
-    let ids: Vec<String> = lines.keys().cloned().collect();
-    for (i, e) in lines.values_mut().enumerate() {
-        e.superseded_by = Some(ids[1 - i].clone());
-    }
-    for who in ["ann", "bob"] {
-        std::fs::write(file_in(&t.dir.join(who)), render(&lines)).unwrap();
-    }
-    t.sync(true);
-    assert_eq!((tests::texts(&mut t.ann), tests::texts(&mut t.bob)), (vec![a.into()], vec![b.into()]));
-    assert_eq!(stuck(&t.dir.join("bob")).unwrap().len(), 1);
-    share(&mut t.ann, NS, &[mine[0]]).unwrap();
-    for ann in [true, false, true] {
-        t.sync(ann);
-        assert_eq!((tests::texts(&mut t.ann), tests::texts(&mut t.bob)), (vec![a.into()], vec![a.into()]));
-    }
-    assert!(stuck(&t.dir.join("bob")).unwrap().is_empty());
-    // It ends like any other.
-    t.ann.forget(mine[0]).unwrap();
-    t.sync(true);
-    assert!(tests::texts(&mut t.ann).is_empty() && !tests::texts(&mut t.bob).contains(&a.into()));
 }
