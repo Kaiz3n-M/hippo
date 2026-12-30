@@ -1287,10 +1287,10 @@ pub fn run(
         }
     }
     out.push_str(&format!("\nIn full, by its number: hippo-mem last \"#{}\"\n", mems[*first].id));
-    out.push_str(&format!(
-        "If none is it: hippo-mem remember \"{}\"\n",
-        rule.replace(['"', '`', '$', '\\'], "")
-    ));
+    out.push_str(&match crate::shell::sentence(&secrets::redact(rule).0) {
+        Some(text) => format!("If none is it: hippo-mem remember {text}\n"),
+        None => "If none is it, save it: `hippo-mem remember`, with the rule in quotes\n".into(),
+    });
     Ok(out)
 }
 

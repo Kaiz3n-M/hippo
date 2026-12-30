@@ -50,7 +50,8 @@
   ([eval/pair](../eval/pair/PLAN.md)).
 - **A plain file with every note can do as well or better while it is small.** Where an
   earlier conversation had decided how to fix a bug, an agent fixed 40 of 81 that way
-  with hippo-mem and 47 of 81 with all of about 320 notes in one file in the repository
+  with hippo-mem and 47 of 81 with all of about 320 notes in one file in the repository. The agent had to
+  open that file itself, and in 34 of the 81 sessions it read none of the bug's notes; loaded every time it might have done better
   ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)).
 - **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same
   conversation come along where two are shown; at half of the tasks of a test a part was still
@@ -133,6 +134,10 @@
 - **A value can still stay with its writer alone, though nobody ended it,** if three people set one key at once and two of
   them undo before they have read the others'. In made-up stories of that kind it happened in 2 of 11,000 on 0.31, and in
   15 of 3,000 before. Say it again if you miss one.
+- **A word on the never-save list is found only as a word of its own.** Where words are written without spaces or
+  with particles (`山田` in "山田さん", Thai, Korean), with another ending (`Мария` in "Марию"), with ss for ß ("STRASSE") or in full-width
+  letters, what names it is still stored. `hippo-mem never` says so when you add such a word: add each form
+  ([how it matches](cli.md#never-save)).
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it

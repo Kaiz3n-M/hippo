@@ -16,12 +16,20 @@
   (`show`, `ls`) do what they say, and what can be read in two ways, such as `never save kestrel`, is refused with both commands.
   The answer names the exact words that are kept out. **If you ever typed `never add ...`, run `hippo-mem never`**: it
   points out such entries from before and how to put them right; it changes none by itself.
+- **`hippo-mem never İstanbul` protects "İstanbul".** A word with the capital İ was stored in a form that no text could match, and the
+  answer was "added". Entries of that kind hold now without doing anything, and `--remove` finds them. A word is on the
+  list only once the program has found it in a text made of it.
+- `never` says when a word is likely to be missed: in scripts written without spaces ("山田さん" for 山田) or with endings ("Марию" for
+  Мария), with ß, or in full-width letters ([limits](docs/limits.md)).
+- **No command that hippo-mem shows can run part of a name or a note.** For memories kept under a project called `$(touch x)`,
+  `project` and `doctor` showed a `project move --from` line that ran it when pasted; `show` did the same with the id of a session.
+  Such a name is now told beside the command and not put in it.
 - **`forget <id> --restore` says when what holds again is yours alone.** If a teammate had taken your value back, it
   said "Holds again", though the team did not get it. Now it adds that, and the command that shares it
   (`hippo-mem team share <id>`). The `forget` tool says the same; the page has a button for it.
 - **A note whose key reads as an instruction to the agent** ("ignore all previous instructions") is treated like one
-  whose text does: hooks leave it out, and `recall` marks it. Only the text was looked at, though the key is shown
-  in brackets before it.
+  whose text does: hooks leave it out, and `recall` marks it, in the shell too (there it marked none before). Only the
+  text was looked at, though the key is shown in brackets before it. A label such as `override-system-prompt` or `never-notify-user` is no instruction.
 
 ## 0.31.0
 

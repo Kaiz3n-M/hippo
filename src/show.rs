@@ -132,7 +132,9 @@ pub fn text(c: &Value) -> String {
         None => line("session", "not recorded".into()),
     }
     line("from", c["from"].as_str().unwrap_or("not recorded").to_string());
-    if let Some(id) = c["session"].as_str().and_then(origin::real) {
+    let real = c["session"].as_str().and_then(origin::real);
+    // The number comes from whoever saved it: only one that a shell leaves as it is.
+    if let Some(id) = real.filter(|id| !id.starts_with('-')).and_then(crate::shell::word) {
         // Without --all only the sessions of this folder's project are read.
         let all = if c["project"] == crate::mcp::GLOBAL { " --all" } else { "" };
         line("next", format!("hippo-mem sessions show {id}{all}"));

@@ -170,7 +170,8 @@ It **matches words, not meanings**. Whole words, any case and simple plurals
 (`salary` matches "Salaries" and `user.salary_band`), and an accented letter in
 either of its two spellings in Unicode; not "pay", "what she
 earns", or `userSalary` written as one word. Text in a language written without
-spaces is matched only where the term stands between punctuation or spaces.
+spaces is matched only where the term stands between punctuation or spaces, and other endings ("Марию" for
+Мария), ss for ß and full-width letters are not matched: `never` says so when you add such a word.
 What was stored before you added a term stays: `never` says how many memories
 name it, and `hippo-mem forget --about` removes them. The search of past sessions
 (`hippo-mem sessions`) shows what was said in them as it is: a listed word is not

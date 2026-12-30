@@ -240,7 +240,10 @@ fn never_does_what_the_first_word_says() {
         &["clear"],
     ] {
         let (ok, s) = p.fed(&[&["never"][..], args].concat(), "");
-        assert!(!ok && s.contains("nothing was changed") && s.contains("hippo-mem never "), "{args:?}: {s}");
+        assert!(
+            !ok && s.contains("nothing was changed") && s.contains("hippo-mem -n shop never "),
+            "{args:?}: {s}"
+        );
         assert_eq!(list(), before, "{args:?}");
     }
     // Whoever wants such words has quotes and `--`, and is not asked about them again.
@@ -274,11 +277,11 @@ fn never_points_out_commands_that_were_taken_for_phrases() {
     for line in [
         "add kestrel  (in shop)",
         "\"kestrel\" alone is stored",
-        "  hippo-mem never kestrel",
-        "  hippo-mem never --remove \"add kestrel\"",
+        "  hippo-mem -n shop never kestrel",
+        "  hippo-mem -n shop never --remove \"add kestrel\"",
         "  hippo-mem never --global --remove list",
-        "  hippo-mem -n \"barn\" never --remove owl",
-        "  hippo-mem -n \"barn\" never --remove \"remove owl\"",
+        "  hippo-mem -n barn never --remove owl",
+        "  hippo-mem -n barn never --remove \"remove owl\"",
     ] {
         assert!(s.contains(line), "{line}: {s}");
     }
@@ -293,6 +296,94 @@ fn never_points_out_commands_that_were_taken_for_phrases() {
         !s.contains("add kestrel") && !s.contains("\"list\"") && s.contains("Check \"remove owl\""),
         "{s}"
     );
+}
+
+/// A folder's name is text from outside: no line that is shown makes a shell run it.
+#[cfg(unix)]
+#[test]
+fn never_shows_no_command_that_a_name_breaks_out_of() {
+    let nasty = [
+        "$(touch pwned)",
+        "a`touch pwned`",
+        "x\"; touch pwned; \"",
+        "x\n  touch pwned",
+        "-dash",
+        "my shop",
+        "\u{fc}ber",
+    ];
+    for name in nasty {
+        let p = Place::new("never-names");
+        p.run(&["never", "salary"]);
+        let db = p.0.join("home/memory.db");
+        let c = rusqlite::Connection::open(&db).unwrap();
+        c.execute("INSERT INTO never_save VALUES (?1, 'add kestrel')", [name]).unwrap();
+        let s = p.run(&["never"]);
+        let shown: Vec<&str> = s.lines().filter(|l| l.starts_with("  ")).map(str::trim).collect();
+        assert!(shown.len() == 3 && shown.iter().all(|l| l.starts_with("hippo-mem")), "{name}: {s}");
+        let named = shown[0].contains(" -n");
+        assert_eq!(named, ["-dash", "my shop", "\u{fc}ber"].contains(&name), "{name}: {s}");
+        assert_eq!(!named, s.contains("in that project's folder"), "{name}: {s}");
+        for line in &shown[..2] {
+            let bin = std::path::Path::new(env!("CARGO_BIN_EXE_hippo-mem")).parent().unwrap();
+            let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+            let mut c = Command::new("sh");
+            c.args(["-c", line])
+                .env("PATH", path)
+                .current_dir(p.0.join("shop"))
+                .env("HOME", &p.0)
+                .env("HIPPO_HOME", p.0.join("home"));
+            c.env("HIPPO_NAMESPACE", name).env("HIPPO_NO_MODEL", "1").env_remove("HIPPO_DB");
+            let out = c.output().unwrap();
+            assert!(out.status.success(), "{line}: {}", String::from_utf8_lossy(&out.stderr));
+        }
+        assert!(!p.0.join("shop/pwned").exists(), "{name}");
+        let left = "SELECT count(*), max(term) FROM never_save WHERE namespace = ?1";
+        let left: (i64, String) = c.query_row(left, [name], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(left, (1, "kestrel".into()), "{name}: {s}");
+    }
+}
+
+/// 0.31.1 and older made the word small only after it had parted it.
+#[test]
+fn never_finds_a_word_with_a_dotted_capital_i() {
+    let p = Place::new("never-dot");
+    let s = p.run(&["never", "\u{130}stanbul"]);
+    assert!(s.contains("\"istanbul\""), "{s}");
+    let refused = |t: &str| !p.fed(&["remember", &format!("The office in {t} closes at six")], "").0;
+    let forms = ["\u{130}stanbul", "I\u{307}stanbul", "istanbul", "ISTANBUL", "Istanbul"];
+    assert!(forms.iter().all(|t| refused(t)));
+    assert!(p.run(&["never", "remove", "istanbul"]).starts_with("removed"));
+    // As an older version left it: it holds now, and goes by the word itself.
+    for old in ["i\u{307}stanbul", "i\u{307}stanbul office"] {
+        let c = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
+        c.execute("INSERT INTO never_save VALUES ('shop', ?1)", [old]).unwrap();
+        drop(c);
+        assert!(p.run(&["never"]).starts_with("istanbul"));
+        let said = old.replace("i\u{307}", "\u{130}");
+        assert!(refused(&said), "{old}");
+        assert!(p.run(&["never", &said]).starts_with("already on the list"));
+        assert!(p.run(&["never", "--remove", &said]).starts_with("removed"));
+        assert_eq!(p.run(&["never"]), "nothing is on the never-save list\n");
+    }
+}
+
+/// What the list cannot find is said when the word is put on it.
+#[test]
+fn never_says_what_it_misses_in_other_scripts() {
+    let p = Place::new("never-scripts");
+    for (word, says) in [
+        ("\u{5c71}\u{7530}", "stands alone"),
+        ("\u{e2a}\u{e21}\u{e0a}\u{e32}\u{e22}", "stands alone"),
+        ("\u{41c}\u{430}\u{440}\u{438}\u{44f}", "another ending"),
+        ("Stra\u{df}e", "with ss"),
+        ("\u{ff4b}\u{ff45}\u{ff53}", "full-width"),
+    ] {
+        let s = p.run(&["never", word]);
+        assert!(s.contains("Careful") && s.contains(says), "{word}: {s}");
+    }
+    for word in ["kestrel", "M\u{fc}ller", "\u{130}stanbul", "caf\u{e9}"] {
+        assert!(!p.run(&["never", word]).contains("Careful"), "{word}");
+    }
 }
 
 /// `remember --path` in a repository, and the file a teammate commits.

@@ -69,6 +69,7 @@ mod secrets;
 mod sentence;
 mod session;
 mod setup;
+mod shell;
 mod show;
 mod since;
 mod slip;
@@ -894,9 +895,10 @@ fn one_text(words: &[String]) -> Result<String> {
     }
     let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
     if !typed.ends_with(words) {
+        let how = shell::sentence(&words.join(" ")).map(|t| format!(": hippo-mem remember {t}"));
         anyhow::bail!(
-            "put the fact in quotes: hippo-mem remember \"{}\". Without them, options go before the first word",
-            words.join(" ")
+            "put the fact in quotes{}. Without them, options go before the first word",
+            how.unwrap_or_default()
         );
     }
     Ok(words.join(" "))
@@ -1166,11 +1168,6 @@ fn here(p: &project::Project, dir: Option<&str>) -> Option<stale::Repo> {
     let cwd = work_dir(dir);
     // Without symlinks, as the project's root is written down.
     stale::Repo::detect(&dunce::canonicalize(&cwd).unwrap_or(cwd), &p.ns)
-}
-
-/// `s` as one shell word.
-fn shell_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "'\\''"))
 }
 
 /// A directory from hook input as this OS names it. On Windows, `/c/src/x`
@@ -2312,9 +2309,9 @@ async fn run() -> Result<()> {
             }
             for h in hits {
                 if scores {
-                    println!("{:.3}  {}", h.score, mcp::line_noted(&h.memory, &notes));
+                    println!("{:.3}  {}", h.score, mcp::shown_noted(&h.memory, &notes));
                 } else {
-                    println!("{}", mcp::line_noted(&h.memory, &notes));
+                    println!("{}", mcp::shown_noted(&h.memory, &notes));
                 }
             }
             if let Some(b) = &books {
@@ -2331,7 +2328,18 @@ async fn run() -> Result<()> {
             let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
             let as_is =
                 typed.strip_suffix(term.as_slice()).is_some_and(|t| t.last().is_some_and(|x| x == "--"));
-            print!("{}", never::command(engine.conn(), &ns, &term, as_is || add, remove, global)?);
+            print!(
+                "{}",
+                never::command(
+                    engine.conn(),
+                    &ns,
+                    cli.namespace != "auto",
+                    &term,
+                    as_is || add,
+                    remove,
+                    global
+                )?
+            );
         }
         Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
@@ -2904,11 +2912,18 @@ async fn run() -> Result<()> {
                         println!("    {}", r.text);
                     }
                     if let Some(fix) = &f.fix {
-                        println!(
-                            "    update: hippo-mem remember --replaces {} {}",
-                            f.id,
-                            shell_quote(&secrets::redact(fix).0)
-                        );
+                        let fix = secrets::redact(fix).0;
+                        match shell::sentence(&fix) {
+                            Some(text) => {
+                                println!("    update: hippo-mem remember --replaces {} {text}", f.id)
+                            }
+                            None => println!(
+                                "    update: with `hippo-mem remember --replaces {}` and this text, quoted for your \
+                                 shell: {}",
+                                f.id,
+                                fix.replace(['\n', '\r'], " ")
+                            ),
+                        }
                     }
                     println!("    or:     hippo-mem forget {}", f.id);
                 }
@@ -3491,9 +3506,12 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
             println!("this repository's memories are now kept under \"{name}\"");
             let left = engine.stats()?.into_iter().find(|(n, live, _)| n == ns && n != &name && *live > 0);
             if let Some((_, n, _)) = left {
-                println!(
-                    "{n} memories stay under \"{ns}\"; to bring them along: hippo-mem project move --from {ns}"
-                );
+                let how = match shell::option("--from", ns) {
+                    Some(from) => format!("hippo-mem project move {from}"),
+                    None => "hippo-mem project move --from, with that name in quotes your shell leaves alone"
+                        .into(),
+                };
+                println!("{n} memories stay under {}; to bring them along: {how}", shell::told(ns));
             }
             println!("restart agents that are running here, so that their hippo sees it");
         }

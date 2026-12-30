@@ -35,6 +35,8 @@ The repository is `boltons` with the task's module and the failing test, in one 
 
 Model (`claude-haiku-5-5`), prompt, tools, limits and container are the same. The prompt never speaks of memory. Claude Code's own memory is off. Each session starts from a fresh copy.
 The plan wanted the notes file cut at 25 KB. It is not cut, so that both arms hold the same facts; that is harder for hippo-mem.
+**Note of 30 December 2026, after the run:** the CLAUDE.md of the `notes` arm was not loaded in the sessions, as this rule took for granted. The agent had to open it, and in 34 of 81 sessions it read none of the bug's notes. So both arms held the same facts, but not in view, and "harder for hippo-mem" does not hold. See [README.md](README.md).
+
 hippo-mem: the 0.29.0 release build, its sha256 at the end of this file.
 
 ## Sessions

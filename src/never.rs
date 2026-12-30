@@ -53,12 +53,19 @@ fn composed(s: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// The words of `s`, small. Made small before they are parted: `\u{130}` becomes an `i` with a
+/// dot as a mark of its own, and that would part the word on the next reading.
 fn words(s: &str) -> Vec<String> {
-    composed(s)
+    composed(&composed(s).to_lowercase().replace("i\u{307}", "i"))
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
+        .map(str::to_string)
         .collect()
+}
+
+/// A term of the list as it is read now, whatever version wrote it.
+fn read(term: &str) -> String {
+    words(term).join(" ")
 }
 
 /// Whether `a` is `b` or its plural.
@@ -69,7 +76,9 @@ fn plural_of(a: &str, b: &str) -> bool {
 
 /// Whether `text` has the words of `term` in a row.
 pub fn names(text: &str, term: &str) -> bool {
-    let (t, w) = (words(text), words(term));
+    // A sigma has another form at a word's end, wherever that is.
+    let all = |s: &str| words(&words(s).join(" ").replace('\u{3c2}', "\u{3c3}"));
+    let (t, w) = (all(text), all(term));
     !w.is_empty()
         && t.windows(w.len()).any(|x| x.iter().zip(&w).all(|(a, b)| plural_of(a, b) || plural_of(b, a)))
 }
@@ -117,23 +126,87 @@ pub fn on_memory(e: &Engine, id: i64, said: &str) -> Result<bool> {
     hit(conn, &names, &[said])
 }
 
+/// The rows of `ns` that read as `term`, as they are stored.
+fn rows(conn: &Connection, ns: Option<&str>, term: &str) -> Result<Vec<String>> {
+    let (ns, term) = (ns.unwrap_or(EVERYWHERE), read(term));
+    Ok(all(conn)?.into_iter().filter(|(p, t)| p == ns && read(t) == term).map(|x| x.1).collect())
+}
+
 /// `hippo-mem never <term>`; `ns` None for every project. False if it was there.
 pub fn add(conn: &Connection, ns: Option<&str>, term: &str) -> Result<bool> {
-    let term = words(term).join(" ");
-    if term.is_empty() {
+    let new = read(term);
+    if new.is_empty() {
         bail!("a term needs a letter or a digit");
     }
+    // What a save would be asked, of a text that is nothing but this.
+    if !names(term, &new) {
+        bail!(
+            "not added: hippo-mem would not find {} in a text, so it could not keep it out",
+            crate::shell::told(term)
+        );
+    }
     conn.execute_batch(SCHEMA)?;
-    let q = "INSERT OR IGNORE INTO never_save (namespace, term) VALUES (?1, ?2)";
-    Ok(conn.execute(q, params![ns.unwrap_or(EVERYWHERE), term])? > 0)
+    let there = rows(conn, ns, term)?;
+    let ns = ns.unwrap_or(EVERYWHERE);
+    // One that an older version wrote otherwise is written anew.
+    for old in there.iter().filter(|t| **t != new) {
+        conn.execute("DELETE FROM never_save WHERE namespace = ?1 AND term = ?2", params![ns, old])?;
+    }
+    conn.execute("INSERT OR IGNORE INTO never_save (namespace, term) VALUES (?1, ?2)", params![ns, new])?;
+    Ok(there.is_empty())
 }
 
 pub fn remove(conn: &Connection, ns: Option<&str>, term: &str) -> Result<bool> {
-    if !made(conn) {
-        return Ok(false);
+    let there = rows(conn, ns, term)?;
+    for old in &there {
+        let q = "DELETE FROM never_save WHERE namespace = ?1 AND term = ?2";
+        conn.execute(q, params![ns.unwrap_or(EVERYWHERE), old])?;
     }
-    let q = "DELETE FROM never_save WHERE namespace = ?1 AND term = ?2";
-    Ok(conn.execute(q, params![ns.unwrap_or(EVERYWHERE), words(term).join(" ")])? > 0)
+    Ok(!there.is_empty())
+}
+
+/// What is not found of a term, by its script: the list compares whole words.
+fn missed(term: &str) -> String {
+    let any =
+        |r: &[std::ops::RangeInclusive<u32>]| term.chars().any(|c| r.iter().any(|r| r.contains(&(c as u32))));
+    let mut out = String::new();
+    // Thai to Myanmar, Khmer, kana and Han, Hangul.
+    let run_on = any(&[
+        0xe00..=0x109f,
+        0x1100..=0x11ff,
+        0x1780..=0x17ff,
+        0x3040..=0x30ff,
+        0x3130..=0x318f,
+        0x3400..=0x9fff,
+        0xac00..=0xd7ff,
+        0xf900..=0xfaff,
+        0xff66..=0xff9f,
+        0x20000..=0x3ffff,
+    ]);
+    // Greek to Indic scripts, Georgian.
+    let endings = any(&[0x370..=0xdff, 0x10a0..=0x10ff, 0x1f00..=0x1fff]);
+    if run_on {
+        out.push_str(
+            "Careful: it is found only where it stands alone, between spaces or punctuation. With other letters \
+             right before or after it, as is usual in this script, it is still stored.\n",
+        );
+    } else if endings {
+        out.push_str(
+            "Careful: it is found only in this form. With another ending or a letter in front it is still stored: \
+             add each form.\n",
+        );
+    }
+    if term.contains('\u{df}') {
+        out.push_str(
+            "Careful: written with ss instead of \u{df} (as in capitals) it is still stored: add that too.\n",
+        );
+    }
+    if term.contains(|c| ('\u{ff10}'..='\u{ff5a}').contains(&c)) {
+        out.push_str(
+            "Careful: these are full-width letters. In ordinary ones it is still stored: add that too.\n",
+        );
+    }
+    out
 }
 
 /// First words that are taken as what is to be done: `never add kestrel` puts "kestrel" on
@@ -167,13 +240,32 @@ fn typed(term: &str) -> String {
     }
 }
 
+/// Which project a command is for that is shown to somebody.
+#[derive(Default, Clone)]
+struct At {
+    /// ` -n shop`, or nothing.
+    option: String,
+    /// Said first if the project's name is not to be put in a command.
+    note: String,
+}
+
+impl At {
+    fn of(ns: &str) -> At {
+        match crate::shell::option("-n", ns) {
+            Some(o) => At { option: format!(" {o}"), note: String::new() },
+            None => At { option: String::new(), note: "(run these in that project's folder) ".into() },
+        }
+    }
+}
+
 /// The terms like a command that the user has put on the list as they are.
 const MEANT: &str = "CREATE TABLE IF NOT EXISTS never_meant
     (namespace TEXT NOT NULL, term TEXT NOT NULL, PRIMARY KEY (namespace, term))";
 
 /// What to say of terms on the list that were most likely meant as commands. They stay.
-fn doubts(conn: &Connection, ns: &str) -> Result<String> {
-    let list = all(conn)?;
+/// `at`: what the commands need in front to mean this project.
+fn doubts(conn: &Connection, ns: &str, at: &At) -> Result<String> {
+    let list: Vec<(String, String)> = all(conn)?.into_iter().map(|(p, t)| (p, read(&t))).collect();
     let mut out = String::new();
     if !list.iter().any(|(_, t)| like_a_command(t)) {
         return Ok(out);
@@ -185,28 +277,35 @@ fn doubts(conn: &Connection, ns: &str) -> Result<String> {
             continue;
         }
         let (at, global) = match p.as_str() {
-            EVERYWHERE => (String::new(), " --global"),
-            p if p == ns => (String::new(), ""),
-            p => (format!(" -n \"{p}\""), ""),
+            EVERYWHERE => (At::default(), " --global"),
+            p if p == ns => (at.clone(), ""),
+            p => (At::of(p), ""),
         };
-        let run = |what: &str| format!("  hippo-mem{at} never{global} {what}\n");
+        let run = |what: &str| format!("  hippo-mem{} never{global} {what}\n", at.option);
         let take_out = run(&format!("--remove {}", if t.contains(' ') { typed(t) } else { t.clone() }));
         let has = |x: &str| list.iter().any(|(q, u)| q == p && u == x);
         let (first, rest) = t.split_once(' ').unwrap_or((t, ""));
+        let whose = if p == EVERYWHERE || p == ns {
+            String::new()
+        } else {
+            format!(" of project {}", crate::shell::told(p))
+        };
         out.push_str(&match rest {
-            "" => format!("\nCheck \"{t}\": was it meant as a command? To take it off the list:\n{take_out}"),
+            "" => format!("\nCheck \"{t}\"{whose}: {}was it meant as a command? To take it off the list:\n{take_out}", at.note),
             _ if is(REMOVE, first) => {
                 let too = if has(rest) { run(&format!("--remove {}", typed(rest))) } else { String::new() };
                 format!(
-                    "\nCheck \"{t}\": it is a phrase on the list, and took nothing off it. If you meant to take \"{rest}\" \
-                     off:\n{too}{take_out}"
+                    "\nCheck \"{t}\"{whose}: {}it is a phrase on the list, and took nothing off it. If you meant to take \"{rest}\" \
+                     off:\n{too}{take_out}",
+                    at.note
                 )
             }
             _ => {
                 let too = if has(rest) { String::new() } else { run(&typed(rest)) };
                 let now = if has(rest) { "" } else { ", and \"{}\" alone is stored" }.replace("{}", rest);
                 format!(
-                    "\nCheck \"{t}\": it keeps out only these words in a row{now}. If you meant \"{rest}\":\n{too}{take_out}"
+                    "\nCheck \"{t}\"{whose}: {}it keeps out only these words in a row{now}. If you meant \"{rest}\":\n{too}{take_out}",
+                    at.note
                 )
             }
         });
@@ -217,17 +316,27 @@ fn doubts(conn: &Connection, ns: &str) -> Result<String> {
 
 /// `hippo-mem never`, `never <term>`, `never --remove <term>`, and what people type
 /// instead: `never add <term>`, `never remove <term>`, `never list`. `as_is`: the words
-/// came after `--` and are the term, whatever they are.
+/// came after `--` and are the term, whatever they are. `chosen`: the project was named with
+/// `-n`, so what is shown to be run needs that too.
 pub fn command(
     conn: &Connection,
     ns: &str,
+    chosen: bool,
     said: &[String],
     as_is: bool,
     remove_it: bool,
     global: bool,
 ) -> Result<String> {
+    let at = if chosen { At::of(ns) } else { At::default() };
+    let never = format!("hippo-mem{} never", at.option);
     let of = (!global && ns != crate::mcp::GLOBAL).then_some(ns);
-    let here = |p: &str| if p == EVERYWHERE { "everywhere".to_string() } else { format!("in {p}") };
+    let here = |p: &str| {
+        if p == EVERYWHERE {
+            "everywhere".to_string()
+        } else {
+            format!("in {}", crate::shell::told(p).trim_matches('"'))
+        }
+    };
     let place = here(of.unwrap_or(EVERYWHERE));
     let whole = words(&said.join(" ")).join(" ");
     let (first, rest) = match said {
@@ -235,11 +344,11 @@ pub fn command(
         _ => ("", said),
     };
     let what = words(&rest.join(" ")).join(" ");
-    let to_add = |t: &str| format!("  hippo-mem never {}", typed(t));
+    let to_add = |t: &str| format!("  {never} {}", typed(t));
     let (mut verb, mut remove_it) = (false, remove_it);
     if is(LIST, first) && !rest.is_empty() {
         bail!(
-            "nothing was changed. To see the list:\n  hippo-mem never\nTo keep out this phrase:\n{}",
+            "nothing was changed. To see the list:\n  {never}\nTo keep out this phrase:\n{}",
             to_add(&whole)
         );
     } else if is(SAVE, first) && !rest.is_empty() {
@@ -264,7 +373,7 @@ pub fn command(
         if list.is_empty() {
             "nothing is on the never-save list\n".into()
         } else {
-            list.iter().map(|(p, t)| format!("{t}  ({})\n", here(p))).collect()
+            list.iter().map(|(p, t)| format!("{}  ({})\n", read(t), here(p))).collect()
         }
     } else if remove_it {
         if remove(conn, of, &term)? {
@@ -276,9 +385,9 @@ pub fn command(
         added(conn, of, &term, &place, if verb { rest } else { said })?
     };
     if verb {
-        out.push_str(&format!("(For the phrase \"{whole}\" itself: hippo-mem never \"{whole}\")\n"));
+        out.push_str(&format!("(For the phrase \"{whole}\" itself: {never} \"{whole}\")\n"));
     }
-    out.push_str(&doubts(conn, ns)?);
+    out.push_str(&doubts(conn, ns, &at)?);
     Ok(out)
 }
 
@@ -304,6 +413,7 @@ fn added(conn: &Connection, of: Option<&str>, term: &str, place: &str, said: &[S
             "Only these words in a row.\n".into()
         });
     }
+    out.push_str(&missed(term));
     out.push_str(
         "`capture` leaves out each message that names it, and the reply to it: with a common word, much is not \
          read (hippo-mem capture status says how much)\n",
@@ -355,6 +465,29 @@ mod tests {
             ("anything", "--"),
         ] {
             assert!(!names(text, term), "{text} / {term}");
+        }
+    }
+
+    /// A word is found in a text of that word, however it is written there, and what is
+    /// stored reads as itself the next time.
+    #[test]
+    fn a_word_in_any_script_finds_itself() {
+        let words = "Zo\u{eb} \u{130}ZM\u{130}R I\u{11f}d\u{131}r \u{15e}i\u{15f}li \u{141}\u{f3}d\u{17a} \u{10c}apek \u{1e9e}TRASSE Stra\u{df}e \u{39f}\u{394}\u{39f}\u{3a3} \u{3a3}\u{3af}\u{3c3}\u{3c5}\u{3c6}\u{3bf}\u{3c2} \u{41c}\u{430}\u{440}\u{438}\u{44f} \u{419}\u{43e}\u{440}\u{43a} \
+             \u{5d9}\u{5e8}\u{5d5}\u{5e9}\u{5dc}\u{5d9}\u{5dd} \u{645}\u{64f}\u{62d}\u{64e}\u{645}\u{651}\u{64e}\u{62f} \u{939}\u{93f}\u{928}\u{94d}\u{926}\u{940} \u{e2a}\u{e21}\u{e0a}\u{e32}\u{e22} \u{5c71}\u{7530} \u{30ac}\u{30f3}\u{30c0}\u{30e0} \u{ae40}\u{bbfc}\u{c218} \u{10d7}\u{10d1}\u{10d8}\u{10da} \u{1c97}\u{1c91} \u{ff2b}\u{ff45}\u{ff53} \u{1c5} \u{fb01}n";
+        let mut tried: Vec<String> = words.split_whitespace().map(str::to_string).collect();
+        // Every letter up to kana, and each one beyond that has two sizes or another form, at the start of a word, within it and at its end.
+        for c in ('\0'..=char::MAX).filter(|c| c.is_alphanumeric()).filter(|&c| {
+            c < '\u{3040}' || c.to_lowercase().ne([c]) || composed(&c.to_string()) != c.to_string()
+        }) {
+            tried.push(format!("{c}ab"));
+            tried.push(format!("a{c}b"));
+            tried.push(format!("ab{c}"));
+        }
+        for w in &tried {
+            let kept = read(w);
+            assert_eq!(read(&kept), kept, "{w:?}");
+            assert!(names(w, &kept) && names(&format!("(In {w}, today)"), &kept), "{w:?} as {kept:?}");
+            assert!(names(&w.to_lowercase(), &kept), "{w:?} small");
         }
     }
 

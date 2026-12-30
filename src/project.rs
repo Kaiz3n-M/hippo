@@ -760,10 +760,13 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         } else {
             "an older hippo kept this folder apart"
         };
+        let or = crate::shell::option("--from", b).map(|f| format!(" or `hippo-mem project move {f}`"));
         out.push(format!(
-            "still shown here: {} saved earlier under \"{b}\" ({whose}); `hippo-mem project move <id>` or \
-             `hippo-mem project move --from {b}` makes them this project's",
-            memories(n)
+            "still shown here: {} saved earlier under {} ({whose}); `hippo-mem project move <id>`{} makes them this \
+             project's",
+            memories(n),
+            crate::shell::told(b),
+            or.unwrap_or_default()
         ));
     }
     let from: Vec<i64> = if view.as_ref().is_some_and(|v| v.mixed) { foreign(conn, ns, ns)? } else { vec![] };
@@ -842,10 +845,14 @@ pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
     for r in twins {
         if seen.insert(&r.ns) || r.base == place.base {
             out.push_str(&format!(
-                "same remote, kept apart: {} at {} (to share one memory: hippo-mem project use {})\n",
+                "same remote, kept apart: {} at {} (to share one memory: {})\n",
                 r.ns,
                 r.root.display(),
-                r.ns
+                match crate::shell::last(&r.ns) {
+                    Some(name) => format!("hippo-mem project use {name}"),
+                    None =>
+                        "`hippo-mem project use`, with that name in quotes your shell leaves alone".into(),
+                }
             ));
         }
     }

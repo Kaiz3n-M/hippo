@@ -6,6 +6,8 @@ Written before any measurement.
 
 In [sde-bench with an agent](../sdebench/live/README.md) hippo-mem carried 40 of 81 decisions over, a plain file with every note 47. Looked at afterwards: where all of a bug's own notes stood before the agent unasked, 12 of 15 sessions solved it, otherwise 40 of 84. That is a lead, not a cause. A decision said in one conversation becomes several notes, and only those that share words with the prompt are shown.
 
+**Note of 30 December 2026:** the plain file was not loaded in every session: the agent had to open it, and in 34 of 81 sessions it read none of the bug's notes. The 47 may be too low for a notes file.
+
 **Question of this study**: how many of the parts that a task needs stand before the agent? Not whether it then does better; that takes a test with agents, which is only proposed here.
 
 ## Ways compared
