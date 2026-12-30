@@ -14,6 +14,10 @@
   `uninstall --dry-run` say beforehand takes such a file into account.
 - If `.claude.json` breaks or is emptied while setup moves the server, setup says so, exits with 1 and no longer sends you to that
   file for the values of `env`.
+- `hippo-mem capture on` checks first whether its SessionEnd hook can be put into Claude Code's `settings.json`. If not (the file is
+  broken, or something else than a list stands under `SessionEnd`), it names the file and the key, changes nothing and exits with 1.
+  In 0.33.0 and before, capture was switched on all the same, in the second case without a word about the missing hook: sessions were
+  then still read before they were compacted and when the next one started. `hippo-mem capture status` now says if that hook is missing.
 - `setup` says that the server's old name was removed only once it is gone from Claude Code's record.
 
 ## 0.33.0

@@ -644,24 +644,57 @@ fn reads_sessions() -> bool {
     crate::model::switch::by_file(&crate::home())
 }
 
-/// After `hippo-mem capture` was turned on or off: Claude Code's hooks, if hippo's
-/// are there. Whether they are.
-pub fn follow_capture() -> Result<bool> {
+/// Puts the hook for the end of a session into Claude Code's settings, or takes it out (`on`), if
+/// hippo's hooks are there. Whether they are.
+pub fn follow_capture(on: bool) -> Result<bool> {
     let path = settings_path();
     let Some(old) = read_text(&path)? else { return Ok(false) };
     let before = parse_json(&path, Some(&old))?;
-    if !has_our_hooks(&before) {
+    let ours = has_our_hooks(&before);
+    if !ours && has_plugin(&before) {
         // The plugin's hooks need no change.
-        return Ok(has_plugin(&before));
+        return Ok(true);
     }
-    if let Some(why) = wrong_event(&before, reads_sessions().then_some(SESSION_END.0).into_iter()) {
-        bail!("{}: {why}; not touching it, so no session is read when it ends", path.display());
+    if on && let Some(why) = no_place(&before) {
+        bail!("{}: {why}; not touching it", path.display());
     }
-    let after = with_session_end(before.clone(), &this_exe()?, reads_sessions());
+    if !ours {
+        return Ok(false);
+    }
+    let after = with_session_end(before.clone(), &this_exe()?, on);
     if after != before {
         apply(&path, &Plan::Write(rewritten(Some(&old), &after)?))?;
     }
     Ok(true)
+}
+
+/// Why the hook for the end of a session has no place in these settings.
+fn no_place(settings: &Value) -> Option<String> {
+    let hooks = &settings["hooks"];
+    if !settings.is_object() {
+        return Some("holds no settings".into());
+    }
+    if !hooks.is_null() && !hooks.is_object() && hooks.as_array().is_none_or(|a| !a.is_empty()) {
+        return Some("`hooks` is not an object".into());
+    }
+    wrong_event(settings, std::iter::once(SESSION_END.0))
+}
+
+/// With `capture` on: what to do if Claude Code has no hook of ours for the end of a session.
+pub fn no_session_end() -> Option<String> {
+    let path = settings_path();
+    let mend = "`hippo-mem setup claude-code` puts it in";
+    let settings = match read_text(&path).and_then(|t| parse_json(&path, t.as_deref())) {
+        Ok(s) => s,
+        Err(e) => return Some(format!("{e:#}")),
+    };
+    let there = has_our_hooks(&json!({"hooks": {SESSION_END.0: settings["hooks"][SESSION_END.0]}}))
+        || !by_somebody(&settings, SESSION_END.0).is_empty();
+    if there || has_plugin(&settings) {
+        return None;
+    }
+    let why = no_place(&settings).map(|w| format!("{}: {w}; once that is put right, ", path.display()));
+    Some(why.unwrap_or_default() + mend)
 }
 
 /// Settings with our hook for the end of a session, or without it. All other
@@ -1259,9 +1292,37 @@ fn recorded() -> Value {
     read_config(&claude_json()).get("mcpServers").cloned().unwrap_or_default()
 }
 
-/// Whether Claude Code's own record names us and can't be read.
+/// Whether Claude Code's own record names us and can't be read. Of one that is JSON, only what
+/// stands where servers belong counts: a project's path may have our name in it too.
 fn record_unreadable() -> bool {
-    record_broken().is_some() && names_us(&claude_json())
+    if record_broken().is_none() {
+        return false;
+    }
+    let record = read_config(&claude_json());
+    if record.is_null() {
+        return names_us(&claude_json());
+    }
+    if !record.is_object() {
+        return holds_us(&record);
+    }
+    let projects = record["projects"].as_object().into_iter().flat_map(|p| p.values());
+    projects.chain([&record]).any(|p| holds_us(&p["mcpServers"]))
+}
+
+/// Whether a server of ours is anywhere in `v`, whatever form that has.
+fn holds_us(v: &Value) -> bool {
+    let runs = |e: &Value| namesake::is_our_server_json(e) || namesake::runs_us(e) != namesake::Runs::No;
+    match v {
+        Value::Array(a) => a.iter().any(holds_us),
+        Value::Object(o) => {
+            let named = |n: &str| ours_by_name(n) && n != OLD_NAME;
+            runs(v)
+                || v["name"].as_str().is_some_and(named)
+                || o.iter().any(|(k, e)| named(k) || (e.is_object() || e.is_array()) && holds_us(e))
+        }
+        Value::String(s) => runs(&json!({"command": s})),
+        _ => false,
+    }
 }
 
 /// The servers of Claude Code's record that have a name of ours or run hippo-mem, and that

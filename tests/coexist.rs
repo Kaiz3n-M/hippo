@@ -1144,6 +1144,36 @@ fn a_preview_promises_nothing_that_a_broken_record_prevents() {
     }
 }
 
+/// A project's path with our name in it is no entry of ours: `uninstall` ended with an error.
+#[cfg(unix)]
+#[test]
+fn only_what_stands_where_servers_belong_is_ours_in_a_broken_record() {
+    let h = Home::new("path");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    let projects = json!({"/x/hippo-mem": {}});
+    let fs = json!({"command": "fs", "args": ["/x/hippo-mem/docs"]});
+    let ours = json!({"command": "/x/hippo-mem", "args": ["serve"]});
+    for (servers, there) in [
+        (json!([]), false),
+        (json!([fs]), false),
+        (json!("x"), false),
+        (json!([fs, ours]), true),
+        (json!([{"hippo-mem": ours}]), true),
+        (json!([[{"name": "hippo-mem", "command": "/x/run"}]]), true),
+        (json!(["npx -y hippo-mem serve"]), true),
+    ] {
+        h.write(&record, &json!({"mcpServers": servers, "projects": projects}));
+        for args in [&["uninstall"][..], &["uninstall", "--dry-run"]] {
+            let out = h.run_on(&["bin"], args, "");
+            let text =
+                String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+            assert_eq!(out.status.code(), Some(i32::from(there)), "{servers} {args:?}: {text}");
+            assert_eq!(text.contains("Hippo is still in these files"), there, "{servers} {args:?}: {text}");
+        }
+    }
+}
+
 /// A server by a link or by PATH that leads to this program is right as it is; one that runs
 /// another program than the hooks is said. The other agents' too, if it is gone.
 #[cfg(unix)]

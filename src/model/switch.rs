@@ -34,7 +34,7 @@ pub fn is_on(home: &Path, a: &Args) -> bool {
     !is_child() && (named(a) || file(home).exists())
 }
 
-#[cfg(not(test))]
+/// Whether `turn_on` switched it on, whatever the environment says.
 pub fn by_file(home: &Path) -> bool {
     file(home).exists()
 }
@@ -70,9 +70,16 @@ pub fn args_asked(home: &Path, a: &Args) -> Result<Args> {
     Ok(Args { mode: Mode::Model, stages: Stage::Capture.name().into(), ..a.clone() })
 }
 
-pub fn turn_on(home: &Path, a: &Args) -> Result<Args> {
+/// The settings that `turn_on` would switch on, if a model can be asked with them.
+pub fn ready(a: &Args) -> Result<Args> {
     let on = Args { mode: Mode::Model, stages: Stage::Capture.name().into(), ..a.clone() };
     super::provider::build(&on)?;
+    Ok(on)
+}
+
+/// If that fails, the choice from before still stands.
+pub fn turn_on(home: &Path, a: &Args) -> Result<Args> {
+    let on = ready(a)?;
     let c = Choice {
         provider: a.provider.to_possible_value().map(|p| p.get_name().to_string()).unwrap_or_default(),
         model: a.model.clone(),
@@ -82,7 +89,9 @@ pub fn turn_on(home: &Path, a: &Args) -> Result<Args> {
         max_calls: a.max_calls,
     };
     private::create_dir_all(home)?;
-    private::write(&file(home), &(serde_json::to_string_pretty(&c)? + "\n"))?;
+    let new = home.join("capture.json.tmp");
+    private::write(&new, &(serde_json::to_string_pretty(&c)? + "\n"))?;
+    std::fs::rename(&new, file(home)).with_context(|| file(home).display().to_string())?;
     Ok(on)
 }
 

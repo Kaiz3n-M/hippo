@@ -291,3 +291,92 @@ fn it_says_how_much_the_never_save_list_leaves_out() {
         &["Of your 2 messages in the session read last, 1 was left out", "1 word on your"],
     );
 }
+
+/// `capture on` that could not put its hook in had switched it on all the same: the hooks that
+/// were there went on to start the model after an error.
+#[test]
+fn capture_on_changes_nothing_where_its_hook_has_no_place() {
+    let s = Scratch::new("on");
+    let (settings, choice) = (s.0.join("claude/settings.json"), s.0.join("hippo/capture.json"));
+    let ours = |arg: &str| json!([{"hooks": [{"type": "command", "command": format!("{} hook {arg}", env!("CARGO_BIN_EXE_hippo-mem"))}]}]);
+    let good = json!({"model": "x", "hooks": {"SessionStart": ours("session-start"), "PreCompact": ours("pre-compact")}});
+    let mut wrong = good.clone();
+    wrong["hooks"]["SessionEnd"] = json!("x");
+    let hook = |event: &str, id: &str| {
+        let mut c = s.command(env!("CARGO_BIN_EXE_hippo-mem"), "shop");
+        c.args(["hook", event]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null());
+        let mut c = c.spawn().unwrap();
+        let input = json!({"session_id": id, "cwd": s.0.join("shop"), "source": "startup",
+            "transcript_path": s.0.join(format!("claude/projects/p/{id}.jsonl"))});
+        std::io::Write::write_all(&mut c.stdin.take().unwrap(), input.to_string().as_bytes()).unwrap();
+        assert!(c.wait().unwrap().success());
+    };
+    let calls = |least: usize| {
+        for _ in 0..if least == 0 { 30 } else { 400 } {
+            std::thread::sleep(Duration::from_millis(50));
+            if least > 0 && s.sent().len() >= least {
+                break;
+            }
+        }
+        s.sent().len()
+    };
+    // A session as Claude Code runs it: noted at its start, then something is said in it.
+    let talk = |id: &str| {
+        let file = s.0.join(format!("claude/projects/p/{id}.jsonl"));
+        s.session(id, "shop", "2099-01-01", "hello");
+        hook("session-start", id);
+        let before = std::fs::read_to_string(&file).unwrap();
+        s.till(id, "shop", "2099-01-01", 4141);
+        let said = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, before + &said).unwrap();
+        hook("pre-compact", id);
+    };
+    for (text, why) in
+        [(wrong.to_string(), "`hooks.SessionEnd` is not a list"), ("{".into(), "is not valid JSON")]
+    {
+        std::fs::write(&settings, &text).unwrap();
+        let (ok, said) = s.run("shop", &["capture", "on"]);
+        talk("aaaa");
+        hook("session-start", "bbbb");
+        assert_eq!(calls(0), 0, "a model was started");
+        assert!(!ok && said.contains(why) && said.contains(&settings.display().to_string()), "{said}");
+        assert!(said.contains("Capture stays off") && !said.contains("What is sent"), "{said}");
+        assert!(!choice.exists(), "{said}");
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), text);
+    }
+    // A settings file that can't be written: nothing is switched on either.
+    std::fs::write(&settings, good.to_string()).unwrap();
+    let dir = settings.parent().unwrap();
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let (ok, said) = s.run("shop", &["capture", "on"]);
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(!ok && said.contains("Capture stays off") && !choice.exists(), "{said}");
+    // Mended: one hook, and the model is called.
+    let read = || -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap()
+    };
+    for _ in 0..2 {
+        let said = s.ok("shop", &["--llm-model", "sonnet", "capture", "on"]);
+        assert!(said.contains("What is sent") && choice.exists(), "{said}");
+        assert_eq!(read()["hooks"]["SessionEnd"].as_array().unwrap().len(), 1);
+        assert_eq!(read()["hooks"]["SessionEnd"].to_string().matches("hook session-end").count(), 1);
+    }
+    assert!(!s.ok("shop", &["capture", "status"]).contains("end of a session"));
+    talk("cccc");
+    assert!(calls(1) >= 1, "with capture on the hook starts it");
+    // On before: it stays as it was, and that is said. `status` names the missing hook.
+    let before = std::fs::read_to_string(&choice).unwrap();
+    std::fs::write(&settings, wrong.to_string()).unwrap();
+    let (ok, said) = s.run("shop", &["--llm-model", "opus", "capture", "on"]);
+    assert!(!ok && said.contains("stays on as it was") && said.contains("hippo-mem capture off"), "{said}");
+    assert_eq!(std::fs::read_to_string(&choice).unwrap(), before);
+    let said = s.ok("shop", &["capture", "status"]);
+    assert!(said.contains("end of a session") && said.contains("`hooks.SessionEnd` is not a list"), "{said}");
+    std::fs::write(&settings, good.to_string()).unwrap();
+    let said = s.ok("shop", &["capture", "status"]);
+    assert!(said.contains("end of a session") && said.contains("hippo-mem setup claude-code"), "{said}");
+    s.ok("shop", &["capture", "on"]);
+    s.ok("shop", &["capture", "off"]);
+    assert!(!choice.exists());
+    assert_eq!(read(), good);
+}
