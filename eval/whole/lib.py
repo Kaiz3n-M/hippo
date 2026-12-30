@@ -10,7 +10,8 @@ def home(tag,db,budget=0,bin=NEW):
         n=hooks(budget); hk=lambda p:{'hooks':[{'type':'command','command':f'{bin} hook session-start --all-notes {budget}'+(f' --part {p}' if p>1 else '')}]}
         json.dump({'hooks':{'SessionStart':[hk(p) for p in range(1,n+1)]}},open(h+'/claude/settings.json','w'))
     return h,n
-def hooks(t): return 1+-(-max(0,int(min(t,24000)*2.7)-6520)//(9600-480-300))
+# As `whole::hooks` since the first hook carries no notes; before: 1+-(-max(0,int(min(t,24000)*2.7)-6520)//(9600-480-300)).
+def hooks(t): return 1+-(-int(min(t,24000)*2.7)//(9120-300))
 def env(h): return {'HIPPO_TEST_ALL_NOTES_MOST':'24000','PATH':'/usr/bin:/bin','HOME':h,'HIPPO_HOME':h+'/hippo','CLAUDE_CONFIG_DIR':h+'/claude','CLAUDE_PROJECT_DIR':h+'/cwd','HF_HUB_OFFLINE':'1','TZ':'UTC','RAYON_NUM_THREADS':'1','VECLIB_MAXIMUM_THREADS':'1'}
 def run(b,h,ev,ns,prompt='',args=(),sid='s1',source='startup'):
     r=subprocess.run(['nice',b,'hook',ev,'--namespace',ns,*args],cwd=h+'/cwd',env=env(h),text=True,capture_output=True,input=json.dumps({'cwd':h+'/cwd','session_id':sid,'prompt':prompt,'source':source}))

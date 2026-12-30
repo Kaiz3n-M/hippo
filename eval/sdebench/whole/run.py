@@ -66,7 +66,7 @@ def setup():
         json.dump(c, open(f"{L.WORK}/setup-{a}.json", "w"), indent=1)
         n.append(len(c["hooks"]["SessionStart"]))
     print("hooks at the session start:", n)
-    assert n == [1, 8], n
+    assert n == [1, 9], n
 
 
 def lacks(arm, t, start, first=None, before=None):

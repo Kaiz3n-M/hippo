@@ -35,7 +35,7 @@ The other ways, reckoned from the texts:
 | 3 | off: the same as 0.31.0, byte for byte | held: 100 of 100 stores |
 | 4 | above the budget: as today | held: 34 of 34 |
 | 5 | time | on: **missed at 24,000 tokens, held at 3,000 and 8,000**; off: within the noise, strictly missed in two of eight cases (below) |
-| 6 | no part over 10,000 characters | held: longest 9,380. 2.7 characters a token, from three whole readings of a file (2.67 to 2.74) |
+| 6 | no part over 10,000 characters | held on these stores: longest 9,380. **Not in general**, see the correction of 30 December below. 2.7 characters a token, from three whole readings of a file (2.67 to 2.74) |
 | 7 | the prompt hook's text at least 70% less | held: -79%; the first form **missed** it by 0.1 points. At other prompts never longer |
 | 8 | a session that needs nothing costs no more | **missed**: about 2,700 tokens more at 50 notes, 22,000 at 320. So the default stays off |
 
@@ -77,6 +77,8 @@ the hooks end, not by their number. On a resume they are not given twice. After 
 
 hippo-mem counts the hooks in the settings of the user and the project. Given by `claude --settings` it does not see them, and gives the brief.
 
+In the build that came after (below) the first hook carries no notes, so there is one hook more: four with 8,000 tokens.
+
 A test with agents is prepared, not run: [sdebench/whole](../sdebench/whole/RULE.md).
 
 ## Again on 0.31.1
@@ -88,6 +90,22 @@ The build for 0.32.0 (30 December 2026), against 0.31.1, on the same 33 bugs:
 - two notes whose key, not their text, reads as an instruction (`ignore-all-previous-instructions`, `rm -rf /`) stayed out in all, and where all notes were given the first line says that two are left out.
 - time of a session start, medians of 80 interleaved rounds, load 3.3 to 4.0, at 40, 110, 320 and 5,000 notes: off +0.5, +0.8, +1.6 and +2.0 ms, where a copy of 0.31.1 against itself gave +0.6, +0.7, +1.4 and +1.9, so no difference is seen;
   with 3,000 tokens -1.6, +1.5, +2.0 and +2.7 ms, with 8,000 -0.1, 0.0, +1.9 and +2.6.
+
+## Correction, 30 December 2026
+
+"No part over 10,000 characters: held" was true of these stores only. None had confirmed rules. A review of the build above tried some that are in no rule file: they go into the first hook, which carried notes too,
+and it came to 10,438 characters with 15 rules and 14,694 with 45 long ones. Of such an output Claude Code shows the agent the first 2,000. The review found more: a note of several lines was torn by the prompt hook,
+and when the store changed while the hooks ran, notes fell out and still counted as given.
+
+Since then the first hook carries no notes (so 8,000 tokens take four hooks, not three), every output is measured when it is finished, as Claude Code counts it, and each part writes down what it printed; the prompt hook goes by that and brings what fell out.
+Without the setting a start could pass 10,000 as well, in 0.31.1 too: 10,107 with 120 confirmed rules in no file, 25 playbooks and 12 memories no longer shared with the team; now 9,464.
+
+Measured again, same stores, against 0.31.1:
+
+- off: the same to the byte on 100 of 100 stores;
+- 3,000 tokens: 40 notes fit in 26 of 33 stores; 8,000 tokens: 110 fit in 25 of 33. There every note stood; elsewhere all was as in 0.31.1. Longest output 9,264;
+- the start at 40, 110, 320 and 5,000 notes, load 3.3 to 3.9: off +0.5, +0.5, +1.0 and +2.0 ms (a copy of 0.31.1 against itself +0.4, +0.5, +0.8 and +2.6); 3,000 tokens +0.1, +1.4, +1.8 and +2.3 ms;
+  8,000 tokens **+3.8, +4.8, +3.3 and +3.8 ms**, more than before: one hook more runs.
 
 ## What only sessions can tell
 
