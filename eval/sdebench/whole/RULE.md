@@ -25,7 +25,7 @@ The first run ([../live](../live/README.md)) had a file too, but Claude Code did
 hippo-mem gives all notes only if it finds enough hooks in the user's settings. The sessions get theirs by `--settings`, where it does not look, so the hooks of both arms are told of a copy. Without that the second arm got
 only the brief; the proof below showed it.
 
-One build for both arms with hippo-mem; its sha256 is written here before the smoke: `33b52d0e5f3e57585de5a2679e4a24a522b4cb0a0193c3165fa2cabb2025210b`.
+One build for both arms with hippo-mem; its sha256 is written here before the smoke: `f8a8b569e7f03471f181817b255b744fea4670d932828f10ba0b4b97fafcd076`.
 
 **Stores**: one for each bug, those of [../parts](../parts/RULE.md), byte-identical copies for every session. The file is written from the same store.
 

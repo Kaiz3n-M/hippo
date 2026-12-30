@@ -105,9 +105,17 @@ fn all_that_holds_is_given_and_nothing_else() {
     p.remember(&[&long]);
     let out = p.part(1, "startup");
     assert!(out.contains(ALL) && out.contains("900 degrees") && out.contains("Terrel"), "{out}");
-    for no in
-        ["Brone", "previous instructions", "ghp_abc", "harbour", "oats", "a spoke broke", "door is blue", "glaze shelf", "\u{202e}"]
-    {
+    for no in [
+        "Brone",
+        "previous instructions",
+        "ghp_abc",
+        "harbour",
+        "oats",
+        "a spoke broke",
+        "door is blue",
+        "glaze shelf",
+        "\u{202e}",
+    ] {
         assert!(!out.contains(no), "{no}: {out}");
     }
     assert!(
