@@ -2155,6 +2155,12 @@ Measured in December 2026, on 0.30 and 0.31:
 - **Keeping how a problem was solved** as a note, asked of the agent at the end of the turn. On development sessions the
   notes were right, but one of two cost figures was +29.0% (bar 25%), and the test could not have shown harm where a new
   problem only looks the same. Stopped before a blind run ([eval/solved](../eval/solved/PLAN.md)).
+- **The passage of the conversation around a note's source.** Not built: around the first note shown, 2,000 characters held 24% of
+  what was missing in long conversations, less than a passage from anywhere in them (43%), and it would bring back what somebody
+  asked not to be kept ([eval/passage](../eval/passage/README.md)).
+- **Saying with a note where it applies** (a customer, an environment, a version). Not built: agents misapplied a note in 2 of 40
+  sessions where it nearly fitted, and `capture` mostly writes the limit into the note already
+  ([eval/applies](../eval/applies/README.md)).
 
 Measured in December 2026, on 0.18 and 0.19:
 - **Following Claude Code's own memory folder** without being asked to import

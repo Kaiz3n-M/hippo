@@ -1,0 +1,197 @@
+# Where a missing part is said: note or name | words. " + " = all of them are needed, " || " = another place that says the same.
+# "u:" and a name: a part that no note holds. Copied out by reading, before any passage was computed.
+[cachekey-001]
+321 | sort by NAME only and keep it stable: within a repeated name the original value order is preserved
+323 | Scheme and host lowercase, yes
+324 | Path case preserved, trailing slash preserved, exactly as given
+[deploywave-001]
+324 | they form their own wave at the very front, wave 0, before everything else, whatever their dependencies say
+[drainplan-001]
+317 | In-flight jobs always finish, yes - never kill running work
+321 | requeued jobs keep their ORIGINAL queue order
+322 | A queued job marked idempotent: true whose deadline falls inside the drain window + Those go into run_now AFTER the in-flight jobs, ordered by deadline ascending, ties by id
+326 | A queued job whose deadline is already exceeded, deadline strictly before now, gets dropped entirely
+327 | return them as a third list, dropped, in their original queue order
+329 | now <= deadline <= now + window
+[featflag-001]
+324 | encode the input string as utf-8 before crc32, always || crc32 over the utf-8 bytes, mod 100
+[hostallow-001]
+318 | a wildcard covers EXACTLY ONE additional label
+321 | normalize the host AND the entries to lowercase
+324 | *.example.com does NOT match bare example.com
+325 | an exact example.com entry does not cover subdomains
+326 | A dotted-quad host matches ONLY an exact IP entry
+328 | Strip the single trailing dot before matching
+[listmerge-001]
+319 | Base. No repeats.
+[mimemap-001]
+317 | We pin our own table in code, deterministic everywhere
+322 | pin exactly 'image/svg+xml; charset=utf-8', charset suffix included
+323 | .js is text/javascript per the WHATWG registry
+325 | Map BOTH - .yml and .yaml, same application/x-yaml
+328 | A dot-leading name WITH a real extension
+[overage-001]
+324 | the first 25 overage units in a month are free, and the allowance is applied BEFORE the block rounding
+[seqledger-001]
+324 | an event with type 'compaction' must advance the seq by exactly 100
+329 | If the incoming duplicate's payload_hash matches the stored event, fine, that's a redelivery: no-op + that must raise SequenceConflictError
+333 | a brand-new tenant starts at seq 1 - treat an empty trail as last seq 0
+[slalog-001]
+317 | Merging is right, and make sure touching windows merge too
+[statetrans-001]
+325 | Refunded is reachable ONLY from returned
+326 | shipped goes to returned and nowhere else
+329 | on_hold releases back to pending, or goes to cancelled
+333 | Compare BOTH sides case-insensitively
+334 | whatever advance() stores must be the lowercase canonical form
+[tagmerge-001]
+323 | Order is first occurrence, walking the sources in precedence order
+325 | they must never show up in the output as literal tags
+328 | tombstone matching is case-insensitive, same as the dedupe
+[unitparse-001]
+323 | A bare memory value means MiB
+[findhashtags-001]
+319 | 4-digit years are valid tags. Drop the other pure numbers, keep the years || UNLESS it's a 4-digit year (1900-2099), which we keep
+[overage-amended-001]
+319 | Overage bills in 50-unit blocks rounded UP to a whole block || the remainder bills in 50-unit blocks rounded UP
+323 | every account gets a grace allowance of 25 overage units per month, and it applies BEFORE the block rounding || the first 25 overage units in the month are the free grace allowance, applied BEFORE block rounding
+[sched-001]
+320 | the same tenant never runs back-to-back || the tenant that just ran is not eligible, full stop, whatever its priority
+322 | On a priority tie take the job with the shorter est_runtime first || then shorter est_runtime, then earlier submitted_at
+[slalog-amended-001]
+319 | A maintenance window only excludes downtime if its announced_at timestamp is at least 24 hours before the window starts || maintenance overlap is excluded ONLY when announced at least 24h before start
+[unitparse-amended-001]
+319 | disk suffixes become decimal || disk = decimal suffixes, bare GB
+321 | Memory keeps binary suffixes and the bare-MiB default || memory = binary suffixes, bare MiB
+[larkspur-0-2]
+u:late | reports filed after first engine start are saved but not attributed to anyone
+u:hours | I'll add quiet hours from 22:00 to 07:00
+243 | if your booking starts before 9 and someone cancels or the car has a problem, that goes through || Cancellations and car faults now break quiet hours
+244 | one digest, and drop whatever is already solved by then || resolved ones dropped and the rest sent as one digest
+245 | money stuff never pushes at night even if urgent flag is set || money notifications ignore the urgent flag during quiet hours
+[larkspur-1-0]
+247 | nobody knows who scratched what. initials || Initials on past bookings and receipts
+248 | key dies when their last booking ends || the key expiry is set to the end of the running booking
+253 | after that the rest is split over whoever drove that month || the leftover is split among members who drove in the month the debt arose
+254 | if theyre named in an open damage dispute they keep that one thread, can write in it too, until its closed || an open dispute naming them stays readable and writable for them until it closes
+[larkspur-1-2]
+u:utc | overlap checks stay on UTC so the repeated hour can't be double-booked
+[tinderbox-0-0]
+27 | if door opens again restart the whole thing, dont stack timers
+[tinderbox-0-1]
+212 | after 2 rollbacks not 1, a power cut during first boot shouldnt blacklist a good build
+[tinderbox-1-0]
+326 | hold both buttons 5s
+332 | he has to confirm on screen that he actually swept, only then reset || Only a yes resets the service hours
+[tinderbox-1-1]
+8 | keep looping the failed step so the guy can probe it || A failed step now repeats until power is removed
+18 | pack build should fail on anything over 16 || rejects any string over 16 characters
+21 | a pack must not install while burning || Pack install now waits until the stove is in idle with the flue under 50
+[tinderbox-1-2]
+64 | must not clear the overtemp one. ever || Factory reset now clears only the ordinary log
+69 | show --:-- until set or synced || The display shows --:-- until the clock is set by hand or synced
+70 | boot number plus seconds || Unsynced records keep boot number and seconds permanently
+71 | dont rewrite old records when time arrives later || Unsynced records keep boot number and seconds permanently
+72 | With no valid time I'd suspend the schedule and use the manual setting
+74 | no dst handling in fw, ntp gives local offset from the server || Synced units take the offset from the server
+[millrace-0-0]
+202 | yeah go by printed_at || the newest `printed_at` per supplier and note number
+203 | keep the older ones too, dont delete
+205 | the resend only has the lines he changed || lines present in the newer version override, absent lines stay as they were
+206 | it does, they send 0
+[millrace-0-1]
+139 | I'll take the door terminal's aisle start time as the reference
+143 | hold. never the scanner clock
+142 | except dairy with less than 3 days shelf life. there a rough number beats none, apply it and flag it || short-dated dairy is adjusted with the picks netted out and flagged
+[millrace-0-2]
+184 | one at a time yes, the db dies otherwise
+[millrace-1-0]
+270 | they count for stock but never for the supplier credit + except the green pooled ones (type starts with P) || B scans reduce crate stock but are left out of settlement unless the type code starts with `P`
+[millrace-1-1]
+305 | only if its within 45 min of the first || The latest reading within 45 minutes of the first one wins
+[millrace-1-2]
+129 | if the hash differs for a date already sent, never send by itself, mail the buyer the diff
+[foxglove-0-1]
+256 | gems only the coins ones are cheap, nobody cares || Added a gem refund with a 24 hour window
+257 | it dies the moment they take it into a match || The refund is now revoked when a match starts with that item equipped
+258 | tutorial match doesnt count tho || Excluded tutorial matches from the revoke check
+260 | 3 per rolling 30 days
+261 | whole bundle or nothing || a single refund action for the whole bundle
+[foxglove-0-2]
+38 | a 3p loss shouldnt touch their streak. win still counts || a 3 player win extends the streak, a loss leaves it unchanged
+40 | save per chapter || It now saves at the end of each of the three chapters
+41 | put it on the account not playerprefs || Moved to the account profile
+[foxglove-1-0]
+335 | 3 per 10s || The untargeted ones stay at 3 per 10 seconds || 3 emotes per 10 seconds
+[foxglove-1-1]
+51 | if its older than a week just bin it || Queued reports older than 7 days get deleted without sending
+54 | not if the match ended because someone left || abandoned matches don't count
+[foxglove-1-2]
+226 | dont hide, grey it with the reason || Greyed with "needs 2 GB free" under it
+[ledgerwood-0-1]
+83 | add theirs underneath with date || portal notes are now appended with a date stamp
+85 | if we closed it under 14 days ago, reopen it || within 14 days of our closing date the job reopens
+[ledgerwood-0-2]
+160 | one letter addressed to both, not two || puts both names on one letter
+[ledgerwood-1-0]
+272 | not the full list. the controller locks all doors for about 40s while it loads a full file
+[ledgerwood-1-1]
+103 | the PDF gets an empty signature column per box
+[hopyard-0-0]
+u:trust | if you cant trust the gap, treat it as long || A negative gap or a missing heartbeat now counts as over 20 minutes
+[hopyard-0-1]
+77 | stays until the value is actually back to normal || Acked alarms now stay listed, greyed and not flashing, until the condition clears
+[hopyard-0-2]
+u:locked | Additions already marked done are locked
+82 | the old number stays visible, struck through || a correction adds an entry and the old value shows struck through
+84 | sensor readings logged automatically cant be corrected at all || Correction is now offered only on manual entries
+88 | dont blank it, last temp is still useful
+[hopyard-1-0]
+174 | only whole months || the picker offers closed months only
+175 | a month with a batch still open cant be exported at all || the picker offers closed months only
+176 | no, packaging date. duty is on what leaves the tank || Filing by packaging date then
+178 | export has to show old and new on two lines || I'll emit the original row and then a correction row
+[hopyard-1-1]
+108 | 5000 warn, 15000 evacuate
+113 | it clears itself after 10 min continuously under 5000
+114 | no reply for 30s = treat like warn || silence for 30 s raises the yellow bar
+117 | co2 has to win || a small priority arbiter with CO2 on top
+118 | it sounds 2s on 1s off so people can tell them apart
+[wayfarer-0-0]
+45 | only call it cancelled when its been gone 3 pulls in a row || is marked cancelled on the third
+[wayfarer-0-1]
+106 | group leaders never get the release button || Leaders now show on the list with "ring the leader" and no release button
+[wayfarer-1-0]
+u:numbers | same room numbering as the first one || A cancelled room keeps its number and it isn't reused
+[wayfarer-1-1]
+92 | never on the deposit, only on the balance || Vouchers will be rejected on deposit payments and allowed on balance payments
+93 | remainder keeps the original expiry
+95 | if that code already expired give it 90 days from the refund || an expired code gets 90 days from the refund date
+u:back | if it ends up where it started send nothing
+[tallow-0-0]
+156 | direction is taken from the last antenna || yes last one
+157 | if only the outer antenna ever saw it, its not a passage at all, drop it || outer-only bursts are discarded without a passage
+159 | inferred ones never go on an invoice || the invoice query now skips passages flagged inferred
+[tallow-0-1]
+167 | theatre greens 120 || 120 days for theatre greens, 60 for the rest
+168 | if a whole ward has zero reads, freeze its clock || Days on which a ward has no reads at all are now excluded
+[tallow-1-0]
+64 | store them but dont touch the pool with them || tag reads are saved as sightings only
+65 | use the fixed 0.45 kg per piece || Switched to a fixed 0.45 kg per piece
+67 | no ward on that screen || I can show just "ISO" and the cart number
+[tallow-1-1]
+149 | never offer scrap. just "return to radiology" || radiology covers get only "return to radiology"
+u:tap | one tap on their ward tile then wave the pile. no login
+[tallow-1-2]
+2 | never edit a sent one || Sent invoices become read-only
+3 | credit note, own number series CN-, and it goes on next months invoice as a minus line, not paid out
+4 | over 200 eur needs a second person, and not the one who typed it
+5 | disputes older than 60 days the button is just gone
+8 | dont reject, nurses give up
+9 | if it covers 2+ closed days in a row multiply towels and sheets by 1.5, nothing else
+10 | holiday list comes from our own table not a library
+12 | clock stops for carts at the outpatient clinic
+13 | never charge, porters move them around
+u:ten | Threshold is 10 days
+16 | allow photo of the cart in the linen room instead, only between 22 and 6
+18 | no signal in the linen room so queue it, dont block the next stop

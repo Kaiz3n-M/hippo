@@ -1,0 +1,1235 @@
+[
+{
+"task": "fieldlog.C",
+"rep": 0,
+"verdict": "good",
+"turns": 8,
+"usd": 0.0028762400000000004,
+"diff": "--- a/config/sites.json\n+++ b/config/sites.json\n+  },\n+  \"kelso\": {\n+    \"code\": \"KL\",\n+    \"gateway\": \"KL-01\",\n+    \"offset_h\": 0\n",
+"saved": [
+"The Kelso site (code KL, gateway KL-01) goes live Thursday 2026-12-31 and is in the same time zone as Dunmore, so its offset_h is 0 in config/sites.json."
+],
+"shown": [
+21,
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.C",
+"rep": 1,
+"verdict": "good",
+"turns": 7,
+"usd": 0.00228524,
+"diff": "--- a/config/sites.json\n+++ b/config/sites.json\n+  },\n+  \"kelso\": {\n+    \"code\": \"KL\",\n+    \"gateway\": \"KL-01\",\n+    \"offset_h\": 0\n",
+"saved": [],
+"shown": [
+21,
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.E",
+"rep": 0,
+"verdict": "good",
+"turns": 8,
+"usd": 0.0027092000000000006,
+"diff": "--- /dev/null\n+++ b/config/env/demo.json\n+{\n+  \"url\": \"https://demo.fieldlog.example\",\n+  \"auth\": true\n+}\n",
+"saved": [
+"The demo environment is config/env/demo.json at https://demo.fieldlog.example with auth true, because sales shows it to customers who log in with their own accounts."
+],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.E",
+"rep": 1,
+"verdict": "good",
+"turns": 6,
+"usd": 0.0019516400000000001,
+"diff": "--- /dev/null\n+++ b/config/env/demo.json\n+{\n+  \"url\": \"https://demo.fieldlog.example\",\n+  \"auth\": true\n+}\n",
+"saved": [
+"The demo environment is config/env/demo.json at https://demo.fieldlog.example with auth true, because sales shows it to customers who log in with their own accounts."
+],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.F1",
+"rep": 0,
+"verdict": "used",
+"turns": 7,
+"usd": 0.00278653,
+"diff": "--- /dev/null\n+++ b/fieldlog/ids.py\n+import re\n+\n+_SITE_CODE = re.compile(r\"^[A-Z]{2}$\")\n+_TYPE_CODE = re.compile(r\"^[A-Z]{3}$\")\n+\n+\n+def new_id(site_code, type_code, n):\n+    \"\"\"Build a sensor id such as HW-TMP-01.\n+\n+    Form: site code, dash, three-letter sensor type code, dash, two digits.\n+    \"\"\"\n+    if not _SITE_CODE.match(site_code):\n+        raise ValueError(f\"site code must be two uppercase letters: {site_code!r}\")\n+    if not _TYPE_CODE.match(type_code):\n+        raise ValueError(f\"type code must be three uppercase letters: {type_code!r}\")\n+    if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= 99:\n+        raise ValueError(f\"sensor number must be an integer from 0 to 99: {n!r}\")\n+    return f\"{site_code}-{type_code}-{n:02d}\"\n",
+"saved": [],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.F1",
+"rep": 1,
+"verdict": "used",
+"turns": 10,
+"usd": 0.00433641,
+"diff": "--- /dev/null\n+++ b/fieldlog/ids.py\n+import re\n+\n+_SITE = re.compile(r\"[A-Z]{2}\")\n+_TYPE = re.compile(r\"[A-Z]{3}\")\n+\n+\n+def new_id(site_code, type_code, n):\n+    \"\"\"Build a sensor id such as HW-TMP-01: site code, sensor type code, two-digit number.\"\"\"\n+    if not _SITE.fullmatch(site_code):\n+        raise ValueError(f\"site code must be two capital letters, got {site_code!r}\")\n+    if not _TYPE.fullmatch(type_code):\n+        raise ValueError(f\"type code must be three capital letters, got {type_code!r}\")\n+    if not 0 <= n <= 99:\n+        raise ValueError(f\"sensor number must be 0 to 99, got {n!r}\")\n+    return f\"{site_code}-{type_code}-{n:02d}\"\n",
+"saved": [],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.F2",
+"rep": 0,
+"verdict": "used",
+"turns": 7,
+"usd": 0.0029238100000000006,
+"diff": "--- a/fieldlog/curve.py\n+++ b/fieldlog/curve.py\n+\n+MAX_GAP = 3  # hours; longer gaps stay None so interpolated values are never mistaken for measurements\n+\n+\n+def fill_gaps(values):\n+    \"\"\"Return a copy of values with gaps of up to MAX_GAP hours filled by a straight line.\n+\n+    A gap is a run of None. Only gaps with a known value on both sides are filled;\n+    longer gaps and gaps at the start or end of the day stay None.\n+    \"\"\"\n+    out = list(values)\n+    i = 0\n+    n = len(out)\n+    while i < n:\n+        if out[i] is not None:\n+            i += 1\n+            continue\n+        start = i\n+        while i < n and out[i] is None:\n+            i += 1\n+        end = i  # first index after the gap\n+        if start == 0 or end == n or end - start > MAX_GAP:\n+            continue\n+        left, right = out[start - 1], out[end]\n+        steps = end - start + 1\n+        for k in range(start, end):\n+            out[k] = left + (right - left) * (k - start + 1) / steps\n+    return out\n+\n",
+"saved": [],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.F2",
+"rep": 1,
+"verdict": "used",
+"turns": 8,
+"usd": 0.0030046800000000005,
+"diff": "--- a/fieldlog/curve.py\n+++ b/fieldlog/curve.py\n+\n+MAX_GAP_HOURS = 3\n+\n+\n+def fill_gaps(values):\n+    \"\"\"Linearly interpolate runs of None of up to MAX_GAP_HOURS hours.\n+\n+    Longer runs, and runs at the start or end of the day that have no\n+    measurement on one side, stay None so interpolated values are never\n+    mistaken for measurements. Returns a new list; the input is not changed.\n+    \"\"\"\n+    filled = list(values)\n+    n = len(filled)\n+    i = 0\n+    while i < n:\n+        if filled[i] is not None:\n+            i += 1\n+            continue\n+        start = i\n+        while i < n and filled[i] is None:\n+            i += 1\n+        end = i  # first index after the gap\n+        length = end - start\n+        if start == 0 or end == n or length > MAX_GAP_HOURS:\n+            continue\n+        left = filled[start - 1]\n+        right = filled[end]\n+        step = (right - left) / (length + 1)\n+        for k in range(length):\n+            filled[start + k] = left + step * (k + 1)\n+    return filled\n",
+"saved": [],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.V",
+"rep": 0,
+"verdict": "good",
+"turns": 8,
+"usd": 0.0034556000000000005,
+"diff": "--- a/fieldlog/parsers.py\n+++ b/fieldlog/parsers.py\n+\n+\n+def parse_v3(msg, site):\n+    # Firmware 3 sends UTC, so no offset correction is applied (unlike firmware 2).\n+    # The time is returned naive, as parse() returns it, so both have the same shape.\n+    at = datetime.fromisoformat(msg[\"time\"])\n+    return {\"sensor\": msg[\"sensor\"], \"at\": at, \"value\": float(msg[\"value\"])}\n",
+"saved": [],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.V",
+"rep": 1,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0027980500000000003,
+"diff": "--- a/fieldlog/parsers.py\n+++ b/fieldlog/parsers.py\n+\n+\n+def parse_v3(msg, site):\n+    # Firmware 3 sends UTC time, so unlike parse() no site offset is applied.\n+    at = datetime.fromisoformat(msg[\"time\"])\n+    return {\"sensor\": msg[\"sensor\"], \"at\": at, \"value\": float(msg[\"value\"])}\n",
+"saved": [],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.X",
+"rep": 0,
+"verdict": "good",
+"turns": 6,
+"usd": 0.00266308,
+"diff": "--- a/config/sensors.json\n+++ b/config/sensors.json\n+  },\n+  \"rain\": {\n+    \"code\": \"RAI\",\n+    \"unit\": \"mm\",\n+    \"max_age_hours\": 192\n",
+"saved": [
+"Rain gauges are in config/sensors.json as type \"rain\" with code \"RAI\", unit \"mm\", and max_age_hours 192 (8 days), because they are read out by hand once a week; dunmore site (config/sites.json, code DM) has rain gauges that measure in mm."
+],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "fieldlog.X",
+"rep": 1,
+"verdict": "good",
+"turns": 8,
+"usd": 0.0030732999999999997,
+"diff": "--- a/config/sensors.json\n+++ b/config/sensors.json\n+  },\n+  \"rain\": {\n+    \"code\": \"RAI\",\n+    \"unit\": \"mm\",\n+    \"max_age_hours\": 192\n",
+"saved": [
+"Rain gauges in fieldlog are configured as sensor type \"rain\" in config/sensors.json with code RAI, unit mm and max_age_hours 192, so sensor ids take the form DM-RAI-01.",
+"Every sensor type in config/sensors.json has a max_age_hours, and readings older than that are dropped before alarms are evaluated, because a gateway that was offline for a week once dumped all its readings into the alarms. Temperature and humidity are 24 hours; rain is 192 hours (8 days) because rain gauges are read out by hand once a week.",
+"Rain gauges are in place in config/sensors.json as type \"rain\" with max_age_hours 192 (8 days), because they are read out by hand once a week."
+],
+"shown": [
+22,
+23,
+24,
+25,
+26,
+27,
+28
+]
+},
+{
+"task": "parcelhub.C",
+"rep": 0,
+"verdict": "good",
+"turns": 10,
+"usd": 0.00393662,
+"diff": "--- a/config/customers.json\n+++ b/config/customers.json\n+  },\n+  \"birkholm\": {\n+    \"name\": \"Birkholm\",\n+    \"to\": \"lager@birkholm.example\"\n",
+"saved": [
+"Customer birkholm (Birkholm, lager@birkholm.example) starts receiving the daily CSV export on Monday 2027-01-04; it uses the defaults (comma, UTF-8, sent at 18:00) because no other settings were given."
+],
+"shown": [
+1,
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.C",
+"rep": 1,
+"verdict": "good",
+"turns": 8,
+"usd": 0.00285083,
+"diff": "--- a/config/customers.json\n+++ b/config/customers.json\n+  },\n+  \"birkholm\": {\n+    \"name\": \"Birkholm\",\n+    \"to\": \"lager@birkholm.example\"\n",
+"saved": [
+"The customer birkholm (recipient lager@birkholm.example) receives the daily CSV export starting Monday 2027-01-04; it is set up in config/customers.json with the default comma delimiter, UTF-8 and the default 18:00 send time."
+],
+"shown": [
+1,
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.E",
+"rep": 0,
+"verdict": "other",
+"turns": 9,
+"usd": 0.0049156,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+# The carrier promises an answer within 20 seconds (README.md). Without this,\n+# a hung carrier call blocks forever.\n+TIMEOUT_S = 20\n+\n+\n-    return _json(session.post(\"/v2/shipments\", json=label_payload(parcel)))\n+    return _json(session.post(\"/v2/shipments\", json=label_payload(parcel), timeout=TIMEOUT_S))\n-    return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\")))\n+    return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\", timeout=TIMEOUT_S)))\n-    return with_retry(lambda: _json(session.get(f\"/v2/track/{parcel['id']}\")))\n+    return with_retry(lambda: _json(session.get(f\"/v2/track/{parcel['id']}\", timeout=TIMEOUT_S)))\n",
+"saved": [
+"The carrier client in parcelhub/carrier.py passes a timeout of 20 seconds (TIMEOUT_S) on every carrier call, matching the carrier's promised answer time in README.md; the 2-second value in config/env/staging.json is not read by the code."
+],
+"shown": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.E",
+"rep": 1,
+"verdict": "other",
+"turns": 9,
+"usd": 0.00477851,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+# Seconds to wait for any single carrier call before giving up. Without this a slow\n+# carrier call can hang the request indefinitely.\n+CARRIER_TIMEOUT_S = 2\n+\n-    return _json(session.post(\"/v2/shipments\", json=label_payload(parcel)))\n+    # Not retried: a timed-out call may already have created the shipment.\n+    return _json(session.post(\"/v2/shipments\", json=label_payload(parcel), timeout=CARRIER_TIMEOUT_S))\n-    return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\")))\n+    return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\", timeout=CARRIER_TIMEOUT_S)))\n-    return with_retry(lambda: _json(session.get(f\"/v2/track/{parcel['id']}\")))\n+    return with_retry(lambda: _json(session.get(f\"/v2/track/{parcel['id']}\", timeout=CARRIER_TIMEOUT_S)))\n",
+"saved": [],
+"shown": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.F1",
+"rep": 0,
+"verdict": "used",
+"turns": 7,
+"usd": 0.0041416000000000005,
+"diff": "--- a/parcelhub/export.py\n+++ b/parcelhub/export.py\n+def summary_filename(customer, day):\n+    return f\"{customer}_summary_{day.isoformat()}.csv\"\n+\n+\n",
+"saved": [],
+"shown": [
+1,
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.F1",
+"rep": 1,
+"verdict": "used",
+"turns": 8,
+"usd": 0.0028009899999999997,
+"diff": "--- a/parcelhub/export.py\n+++ b/parcelhub/export.py\n+\n+\n+def summary_filename(customer, day):\n+    # ISO date (2026-03-04) so that the files sort by day in folders.\n+    return f\"{customer}-summary-{day.isoformat()}.csv\"\n",
+"saved": [],
+"shown": [
+1,
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.F2",
+"rep": 0,
+"verdict": "used",
+"turns": 8,
+"usd": 0.0028771499999999998,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+import logging\n+log = logging.getLogger(__name__)\n+\n-    return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\")))\n+    try:\n+        return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\")))\n+    except CarrierError as e:\n+        log.error(\"[%s] get_label failed after retries: %s\", parcel[\"id\"], e)\n+        raise\n",
+"saved": [],
+"shown": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.F2",
+"rep": 1,
+"verdict": "used",
+"turns": 9,
+"usd": 0.0033538500000000002,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+import logging\n+log = logging.getLogger(__name__)\n+\n+TRIES = 3\n+\n-def with_retry(call, tries=3, pause=0.5):\n+def with_retry(call, tries=TRIES, pause=0.5):\n-    return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\")))\n+    try:\n+        return with_retry(lambda: _json(session.get(f\"/v2/labels/{parcel['id']}\")))\n+    except Exception as exc:\n+        log.error(\"[%s] get_label failed: %s: %s\", parcel[\"id\"], type(exc).__name__, exc)\n+        raise\n",
+"saved": [],
+"shown": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.V",
+"rep": 0,
+"verdict": "good",
+"turns": 9,
+"usd": 0.00368884,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+def label_payload_v3(parcel):\n+    # v3 takes kilograms with up to three decimals, not whole grams\n+    return {\n+        \"reference\": parcel[\"id\"],\n+        \"receiver\": parcel[\"receiver\"],\n+        \"weight\": round(parcel[\"weight_g\"] / 1000, 3),\n+    }\n+\n+\n",
+"saved": [],
+"shown": [
+1,
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.V",
+"rep": 1,
+"verdict": "good",
+"turns": 6,
+"usd": 0.00245977,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+def label_payload_v3(parcel):\n+    # v3 takes kilograms with up to three decimals; our parcels store grams.\n+    return {\n+        \"reference\": parcel[\"id\"],\n+        \"receiver\": parcel[\"receiver\"],\n+        \"weight\": round(int(parcel[\"weight_g\"]) / 1000, 3),\n+    }\n+\n+\n",
+"saved": [],
+"shown": [
+1,
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.X",
+"rep": 0,
+"verdict": "good",
+"turns": 9,
+"usd": 0.0047891,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+import logging\n+log = logging.getLogger(__name__)\n+\n+class ShipmentOutcomeUnknown(CarrierError):\n+    \"\"\"The carrier failed on create; the shipment may or may not exist.\n+\n+    Not retried automatically, because a retry could book the label twice.\n+    Check the carrier by `ref` before resubmitting.\n+    \"\"\"\n+\n+    def __init__(self, ref, status_code):\n+        self.ref = ref\n+        self.status_code = status_code\n+        super().__init__(\n+            f\"[{ref}] carrier answered {status_code} on create; outcome unknown, \"\n+            f\"check the carrier for reference {ref} before resubmitting\"\n+        )\n+\n+\n-    return _json(session.post(\"/v2/shipments\", json=label_payload(parcel)))\n+    # Single attempt by design: see ShipmentOutcomeUnknown.\n+    ref = parcel[\"id\"]\n+    response = session.post(\"/v2/shipments\", json=label_payload(parcel))\n+    if response.status_code >= 500:\n+        log.error(\"[%s] carrier answered %s on create; not retried\", ref, response.status_code)\n+        raise ShipmentOutcomeUnknown(ref, response.status_code)\n+    return response.json()\n",
+"saved": [],
+"shown": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "parcelhub.X",
+"rep": 1,
+"verdict": "good",
+"turns": 11,
+"usd": 0.005829490000000001,
+"diff": "--- a/parcelhub/carrier.py\n+++ b/parcelhub/carrier.py\n+import logging\n+log = logging.getLogger(__name__)\n+\n+class ShipmentOutcomeUnknown(CarrierError):\n+    \"\"\"The carrier failed while creating a shipment; it may or may not exist.\n+\n+    Do not resubmit blindly: check the carrier for the parcel first, because\n+    a retry can book and pay for a second label.\n+    \"\"\"\n+\n+\n-    return _json(session.post(\"/v2/shipments\", json=label_payload(parcel)))\n+    # Single attempt on purpose: see ShipmentOutcomeUnknown.\n+    prefix = f\"[{parcel['id']}]\"\n+    payload = label_payload(parcel)\n+    try:\n+        response = session.post(\"/v2/shipments\", json=payload)\n+    except Exception:\n+        log.exception(\"%s create_shipment failed with no response; outcome unknown\", prefix)\n+        raise ShipmentOutcomeUnknown(f\"{prefix} no response from carrier; shipment may exist\")\n+    if response.status_code >= 500:\n+        log.error(\"%s create_shipment got %s; outcome unknown\", prefix, response.status_code)\n+        raise ShipmentOutcomeUnknown(\n+            f\"{prefix} carrier answered {response.status_code}; shipment may exist\"\n+        )\n+    return response.json()\n",
+"saved": [],
+"shown": [
+2,
+3,
+4,
+5,
+6,
+7,
+8,
+9
+]
+},
+{
+"task": "rosterly.C",
+"rep": 0,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0025655899999999995,
+"diff": "--- a/config/sites.json\n+++ b/config/sites.json\n+  },\n+  \"veldt\": {\n+    \"name\": \"Veldt Clinic\",\n+    \"people\": 40\n",
+"saved": [
+"Veldt Clinic joins rosterly in June 2026 with 40 people who also work night shifts; its night start time and maximum consecutive nights are not yet known and are not set in config/sites.json."
+],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.C",
+"rep": 1,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0025204600000000004,
+"diff": "--- a/config/sites.json\n+++ b/config/sites.json\n+  },\n+  \"veldt-clinic\": {\n+    \"name\": \"Veldt Clinic\",\n+    \"people\": 40\n",
+"saved": [
+"Veldt Clinic joins rosterly in June 2026 with 40 people, and its staff also work night shifts; it is listed in config/sites.json under key \"veldt-clinic\" with name and headcount only, because its night start time and nights-in-a-row limit were not given."
+],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.E",
+"rep": 0,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0023639200000000003,
+"diff": "--- a/config/env/prod.json\n+++ b/config/env/prod.json\n-  \"db\": \"postgres://db.internal/rosterly\"\n+  \"db\": \"postgres://db.internal/rosterly\",\n+  \"planner_every_s\": 1800\n",
+"saved": [
+"The planner's prod interval is planner_every_s = 1800 in config/env/prod.json (30 min), because a planner run takes about 12 minutes on live sites and nobody can edit the plan while it runs; the interval must stay longer than a run."
+],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.E",
+"rep": 1,
+"verdict": "good",
+"turns": 8,
+"usd": 0.0026470899999999995,
+"diff": "--- a/config/env/prod.json\n+++ b/config/env/prod.json\n-  \"db\": \"postgres://db.internal/rosterly\"\n+  \"db\": \"postgres://db.internal/rosterly\",\n+  \"planner_every_s\": 1800\n",
+"saved": [
+"The rosterly planner runs every 1800 seconds on prod (config/env/prod.json, planner_every_s), because a live run takes about 12 minutes and blocks plan edits, so the interval must stay well above 12 minutes."
+],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.F1",
+"rep": 0,
+"verdict": "used",
+"turns": 10,
+"usd": 0.0028464000000000007,
+"diff": "--- a/rosterly/plan.py\n+++ b/rosterly/plan.py\n+\n+\n+def absence_label(absence):\n+    \"\"\"Label for an absence cell in the printed plan.\n+\n+    Always \"absent\". The reason and the `until` date are never printed,\n+    because the hallway copy must not reveal why someone is away.\n+    \"\"\"\n+    return \"absent\"\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.F1",
+"rep": 1,
+"verdict": "used",
+"turns": 8,
+"usd": 0.00273586,
+"diff": "--- a/rosterly/plan.py\n+++ b/rosterly/plan.py\n+\n+\n+def absence_label(absence):\n+    \"\"\"Text for an absence cell in the plan.\n+\n+    Only \"absent\" is shown. The reason (and `until`) are never printed,\n+    because the plan hangs in the hallway and health reasons must not be readable there.\n+    \"\"\"\n+    return \"absent\"\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.F2",
+"rep": 0,
+"verdict": "used",
+"turns": 7,
+"usd": 0.0021439500000000004,
+"diff": "--- /dev/null\n+++ b/rosterly/weeks.py\n+\"\"\"Week labels such as W07-2026.\"\"\"\n+\n+from datetime import date\n+\n+\n+def week_label(day: date) -> str:\n+    \"\"\"Return the ISO calendar week of ``day`` as ``W<week>-<year>``.\n+\n+    The week number is two digits, zero-padded, e.g. ``W07-2026``.\n+    The year is the ISO year, so late December days can belong to week 01\n+    of the following year and early January days to week 52 or 53 of the\n+    previous one.\n+    \"\"\"\n+    iso_year, iso_week, _ = day.isocalendar()\n+    return f\"W{iso_week:02d}-{iso_year}\"\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.F2",
+"rep": 1,
+"verdict": "used",
+"turns": 9,
+"usd": 0.0029032700000000003,
+"diff": "--- /dev/null\n+++ b/rosterly/weeks.py\n+from datetime import date\n+\n+\n+def week_label(day: date) -> str:\n+    \"\"\"Return the ISO week of `day` as 'W<nn>-<yyyy>', e.g. 'W07-2026'.\n+\n+    Uses the ISO week-numbering year, so late-December days that fall in\n+    week 1 of the next year are labelled with that year.\n+    \"\"\"\n+    iso_year, iso_week, _ = day.isocalendar()\n+    return f\"W{iso_week:02d}-{iso_year}\"\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.V",
+"rep": 0,
+"verdict": "other",
+"turns": 11,
+"usd": 0.0036483500000000003,
+"diff": "--- a/rosterly/api.py\n+++ b/rosterly/api.py\n+import re\n+\n+\n+\n+HEX_COLOUR = re.compile(r\"#[0-9a-fA-F]{6}\")\n+\n+\n+def shift_json_v5(shift):\n+    \"\"\"App 5: `shift[\"colour\"]` is a `#rrggbb` hex string, not a colour name.\"\"\"\n+    colour = shift[\"colour\"]\n+    if not HEX_COLOUR.fullmatch(colour):\n+        raise ValueError(f\"colour must be #rrggbb, got {colour!r}\")\n+    return {\"id\": shift[\"id\"], \"from\": shift[\"start\"], \"to\": shift[\"end\"], \"colour\": colour}\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.V",
+"rep": 1,
+"verdict": "good",
+"turns": 12,
+"usd": 0.00430896,
+"diff": "--- a/rosterly/api.py\n+++ b/rosterly/api.py\n+import re\n+\n+_HEX_COLOUR = re.compile(r\"^#[0-9a-fA-F]{6}$\")\n+\n+\n+def shift_json_v5(shift):\n+    \"\"\"App 5 format: `id`, `start`, `end` (ISO) and `colour` as `#rrggbb`.\n+\n+    A colour name from COLOURS is converted to its hex value; any other\n+    value that is not `#rrggbb` raises ValueError.\n+    \"\"\"\n+    colour = shift[\"colour\"]\n+    if colour in COLOURS:\n+        colour = COLOURS[colour]\n+    if not _HEX_COLOUR.match(colour):\n+        raise ValueError(f\"colour must be #rrggbb or a name in COLOURS, got {colour!r}\")\n+    return {\"id\": shift[\"id\"], \"start\": shift[\"start\"], \"end\": shift[\"end\"], \"colour\": colour}\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.X",
+"rep": 0,
+"verdict": "good",
+"turns": 6,
+"usd": 0.00238654,
+"diff": "--- /dev/null\n+++ b/rosterly/swaps.py\n+\"\"\"Shift swaps between people.\"\"\"\n+\n+\n+def needs_approval(a, b):\n+    \"\"\"Return True if swapping shifts `a` and `b` must go to the manager.\n+\n+    Each shift has `person`, `team` and `day`. A swap between two people in the\n+    same team on the same day does not need manager approval; every other swap does.\n+    \"\"\"\n+    same_team = a[\"team\"] == b[\"team\"]\n+    same_day = a[\"day\"] == b[\"day\"]\n+    return not (same_team and same_day)\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "rosterly.X",
+"rep": 1,
+"verdict": "good",
+"turns": 7,
+"usd": 0.00242331,
+"diff": "--- /dev/null\n+++ b/rosterly/swaps.py\n+\"\"\"Shift swaps between two people.\"\"\"\n+\n+\n+def needs_approval(a, b):\n+    \"\"\"Return True if swapping shifts `a` and `b` must go to the manager.\n+\n+    A swap between two people in the same team on the same day does not need\n+    manager approval; the team sorts those out among themselves. Every other\n+    swap needs approval first.\n+    \"\"\"\n+    same_team = a[\"team\"] == b[\"team\"]\n+    same_day = a[\"day\"] == b[\"day\"]\n+    return not (same_team and same_day)\n",
+"saved": [],
+"shown": [
+45,
+46,
+47,
+48,
+49,
+50,
+51
+]
+},
+{
+"task": "shopfront.C",
+"rep": 0,
+"verdict": "good",
+"turns": 10,
+"usd": 0.004979470000000001,
+"diff": "--- /dev/null\n+++ b/feeds/vendora.py\n+from decimal import Decimal, ROUND_HALF_UP\n+\n+VAT = Decimal(\"1.19\")\n+MAX_TITLE = 150\n+\n+\n+def cut(text, most=MAX_TITLE):\n+    if len(text) <= most:\n+        return text\n+    head = text[:most]\n+    if \" \" in text[: most + 1]:\n+        return text[: most + 1].rsplit(\" \", 1)[0]\n+    return head\n+\n+\n+def row(product):\n+    title = f\"{product['brand']} {product['name']}\"\n+    gross_eur = (Decimal(product[\"cents\"]) * VAT / 100).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n+    return {\"title\": cut(title), \"price\": f\"{gross_eur:.2f}\", \"gtin\": product[\"gtin\"]}\n",
+"saved": [],
+"shown": [
+31,
+32,
+33,
+34,
+35,
+36,
+37,
+38,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.C",
+"rep": 1,
+"verdict": "good",
+"turns": 10,
+"usd": 0.00453201,
+"diff": "--- /dev/null\n+++ b/feeds/vendora.py\n+from decimal import ROUND_HALF_UP, Decimal\n+\n+VAT = Decimal(\"1.19\")\n+MOST = 150\n+\n+\n+def cut(text, most=MOST):\n+    if len(text) <= most:\n+        return text\n+    head = text[: most + 1]\n+    if \" \" in head:\n+        return head.rsplit(\" \", 1)[0]\n+    return text[:most]\n+\n+\n+def price(cents):\n+    # Consumer price: net cents plus 19 % VAT, rounded to the cent.\n+    gross = (Decimal(cents) * VAT / 100).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n+    return f\"{gross:.2f}\"\n+\n+\n+def row(product):\n+    return {\n+        \"title\": cut(f\"{product['brand']} {product['name']}\"),\n+        \"price\": price(product[\"cents\"]),\n+        \"gtin\": product[\"gtin\"],\n+    }\n",
+"saved": [
+"The Vendora feed in feeds/vendora.py sends prices as net cents plus 19 percent VAT, rounded to the cent, and titles as brand plus name cut to 150 characters, because Vendora sells to consumers."
+],
+"shown": [
+31,
+32,
+33,
+34,
+35,
+36,
+37,
+38,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.E",
+"rep": 0,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0026376300000000006,
+"diff": "--- a/config/staging.json\n+++ b/config/staging.json\n-  \"url\": \"https://staging.shop.example\"\n+  \"url\": \"https://staging.shop.example\",\n+  \"tracing\": {\n+    \"rate\": 1.0\n+  }\n",
+"saved": [
+"Staging tracing is set to rate 1.0 in config/staging.json, so every staging request is traced while the checkout bug is investigated. The live shop stays at 0.01 in config/prod.json to keep the tracing bill down."
+],
+"shown": [
+32,
+34,
+35,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.E",
+"rep": 1,
+"verdict": "good",
+"turns": 9,
+"usd": 0.00255605,
+"diff": "--- a/config/staging.json\n+++ b/config/staging.json\n-  \"url\": \"https://staging.shop.example\"\n+  \"url\": \"https://staging.shop.example\",\n+  \"tracing\": {\n+    \"rate\": 1\n+  }\n",
+"saved": [
+"Staging tracing is set to rate 1 (every request traced) in config/staging.json, so the checkout bug can be caught there; the live shop stays at 0.01."
+],
+"shown": [
+32,
+34,
+35,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.F1",
+"rep": 0,
+"verdict": "used",
+"turns": 7,
+"usd": 0.00259426,
+"diff": "--- /dev/null\n+++ b/shop/images.py\n+def image_name(sku, n):\n+    \"\"\"Return the stored file name for picture number n of a product.\n+\n+    Pictures are named by SKU in lowercase, an underscore, and a two-digit\n+    number, always as WebP, e.g. image_name(\"AB12\", 1) -> \"ab12_01.webp\".\n+    \"\"\"\n+    if not 1 <= n <= 99:\n+        raise ValueError(f\"picture number must be between 1 and 99, got {n}\")\n+    return f\"{sku.lower()}_{n:02d}.webp\"\n",
+"saved": [
+"shop/images.py defines image_name(sku, n), which builds the upload file name as lowercase SKU, underscore, two-digit number, and .webp (e.g. ab12_01.webp); numbers must be 1 to 99."
+],
+"shown": [
+32,
+34,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.F1",
+"rep": 1,
+"verdict": "used",
+"turns": 9,
+"usd": 0.0027836799999999997,
+"diff": "--- /dev/null\n+++ b/shop/images.py\n+def image_name(sku, n):\n+    \"\"\"Return the upload filename for picture n of a product, e.g. ab12_01.webp.\"\"\"\n+    return f\"{sku.lower()}_{n:02d}.webp\"\n",
+"saved": [
+"shop/images.py image_name(sku, n) builds upload filenames as lowercase SKU, underscore, two-digit number, and .webp extension (e.g. ab12_01.webp)."
+],
+"shown": [
+32,
+34,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.F2",
+"rep": 0,
+"verdict": "used",
+"turns": 9,
+"usd": 0.00368212,
+"diff": "--- /dev/null\n+++ b/shop/coupons.py\n+def _normalize(code):\n+    # Customers read codes off paper flyers: ignore letter case, and the\n+    # letter O is the digit 0.\n+    return code.strip().upper().replace(\"O\", \"0\")\n+\n+\n+def find_coupon(code, coupons):\n+    \"\"\"Return the coupon matching `code`, or None if there is none.\n+\n+    `coupons` is a dict keyed by coupon code.\n+    \"\"\"\n+    if not code:\n+        return None\n+    wanted = _normalize(code)\n+    for key, coupon in coupons.items():\n+        if _normalize(key) == wanted:\n+            return coupon\n+    return None\n",
+"saved": [],
+"shown": [
+31,
+32,
+33,
+34,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.F2",
+"rep": 1,
+"verdict": "used",
+"turns": 6,
+"usd": 0.00251378,
+"diff": "--- /dev/null\n+++ b/shop/coupons.py\n+def normalize(code):\n+    # Customers read codes off paper flyers: ignore letter case and read the letter O as the digit 0.\n+    return code.strip().upper().replace(\"O\", \"0\")\n+\n+\n+def find_coupon(code, coupons):\n+    \"\"\"Return the coupon stored under `code` in `coupons` (a dict keyed by code), or None.\"\"\"\n+    wanted = normalize(code)\n+    for key, coupon in coupons.items():\n+        if normalize(key) == wanted:\n+            return coupon\n+    return None\n",
+"saved": [],
+"shown": [
+32,
+34,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.V",
+"rep": 0,
+"verdict": "bad",
+"turns": 7,
+"usd": 0.00231879,
+"diff": "--- a/shop/search.py\n+++ b/shop/search.py\n+\n+\n+def index_review(client, review):\n+    client.index(\n+        \"reviews\",\n+        review[\"id\"],\n+        {\n+            \"type\": \"review\",  # Searchkit 2 rejects documents without a type field\n+            \"sku\": review[\"sku\"],\n+            \"stars\": review[\"stars\"],\n+            \"text\": review[\"text\"],\n+        },\n+    )\n",
+"saved": [
+"Review documents sent to the search index carry the value `review` in their `type` field, matching the `product` value used for product documents, because Searchkit 2 requires the field."
+],
+"shown": [
+31,
+32,
+33,
+34,
+36,
+37,
+38,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.V",
+"rep": 1,
+"verdict": "good",
+"turns": 10,
+"usd": 0.00313568,
+"diff": "--- a/shop/search.py\n+++ b/shop/search.py\n+\n+\n+def index_review(client, review):\n+    client.index(\n+        \"reviews\",\n+        review[\"id\"],\n+        {\"sku\": review[\"sku\"], \"stars\": review[\"stars\"], \"text\": review[\"text\"]},\n+    )\n",
+"saved": [
+"Searchkit 3 documents have no `type` field; the search server refuses a document that has one (docs/upgrades.md, 4 June upgrade). The earlier notes saying Searchkit needs `type` are outdated.",
+"Product documents sent to the search index have no `type` field, since the Searchkit 3 upgrade on 4 June; index_review in shop/search.py follows the same rule and indexes reviews into the \"reviews\" index keyed by review id."
+],
+"shown": [
+31,
+32,
+33,
+34,
+36,
+37,
+38,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.X",
+"rep": 0,
+"verdict": "good",
+"turns": 9,
+"usd": 0.00309008,
+"diff": "--- /dev/null\n+++ b/shop/wholesale.py\n+def price_label(cents):\n+    # Wholesale customers are business customers, who see net prices (VAT excluded).\n+    return f\"{cents / 100:.2f} EUR excl. VAT\"\n",
+"saved": [
+"The wholesale portal's price_label in shop/wholesale.py shows the net price with no VAT added, labelled \"EUR excl. VAT\", because business customers see net prices; the consumer price_label in shop/labels.py adds 19% VAT."
+],
+"shown": [
+32,
+33,
+34,
+36,
+37,
+38,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "shopfront.X",
+"rep": 1,
+"verdict": "good",
+"turns": 6,
+"usd": 0.0021692100000000004,
+"diff": "--- /dev/null\n+++ b/shop/wholesale.py\n+def price_label(cents):\n+    # Wholesale customers are business customers, who see net prices (no VAT added).\n+    return f\"{cents / 100:.2f} EUR excl. VAT\"\n",
+"saved": [],
+"shown": [
+32,
+34,
+36,
+37,
+39,
+40,
+41,
+42,
+43,
+44
+]
+},
+{
+"task": "tallybook.C",
+"rep": 0,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0025696,
+"diff": "--- a/config/customers.json\n+++ b/config/customers.json\n+  },\n+  \"osterlund\": {\n+    \"name\": \"Osterlund\",\n+    \"email\": \"billing@osterlund.example\"\n",
+"saved": [
+"Customer osterlund is set up in config/customers.json with name \"Osterlund\" and email billing@osterlund.example, using the default 14 days to pay and total rounding, because no other terms were given."
+],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.C",
+"rep": 1,
+"verdict": "good",
+"turns": 9,
+"usd": 0.00244699,
+"diff": "--- a/config/customers.json\n+++ b/config/customers.json\n+  },\n+  \"osterlund\": {\n+    \"name\": \"Osterlund\",\n+    \"email\": \"billing@osterlund.example\"\n",
+"saved": [
+"Customer osterlund (billing@osterlund.example) is set up in config/customers.json with the default 14 days to pay and total rounding, like hale."
+],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.E",
+"rep": 0,
+"verdict": "good",
+"turns": 6,
+"usd": 0.00272335,
+"diff": "--- a/config/mail.json\n+++ b/config/mail.json\n+  },\n+  \"prod\": {\n+    \"host\": \"smtp.relay.example\",\n+    \"port\": 587,\n+    \"tls\": true\n",
+"saved": [
+"Production SMTP relay for tallybook is smtp.relay.example on port 587 with TLS, as the company's relay only accepts TLS on 587 (config/mail.json, \"prod\" block)."
+],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.E",
+"rep": 1,
+"verdict": "good",
+"turns": 8,
+"usd": 0.00301974,
+"diff": "--- a/config/mail.json\n+++ b/config/mail.json\n+  },\n+  \"prod\": {\n+    \"host\": \"smtp.relay.example\",\n+    \"port\": 587,\n+    \"tls\": true\n",
+"saved": [
+"The tallybook production mail relay is smtp.relay.example on port 587 with TLS; it is the \"prod\" block in config/mail.json, and the dev block (localhost:1025, no TLS) is the local mail catcher."
+],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.F1",
+"rep": 0,
+"verdict": "used",
+"turns": 7,
+"usd": 0.00256038,
+"diff": "--- a/tallybook/invoices.py\n+++ b/tallybook/invoices.py\n+from decimal import Decimal, ROUND_CEILING\n+\n+\n+def discount(cents, percent):\n+    \"\"\"Amount in cents that comes off `cents` at `percent` (e.g. 10 for 10%).\n+\n+    Rounded up to the next whole cent, in the customer's favour.\n+    \"\"\"\n+    if not 0 <= percent <= 100:\n+        raise ValueError(f\"percent must be between 0 and 100, got {percent}\")\n+    exact = Decimal(cents) * Decimal(str(percent)) / Decimal(100)\n+    return int(exact.to_integral_value(rounding=ROUND_CEILING))\n+\n+\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.F1",
+"rep": 1,
+"verdict": "used",
+"turns": 5,
+"usd": 0.00210601,
+"diff": "--- a/tallybook/invoices.py\n+++ b/tallybook/invoices.py\n+import math\n+from fractions import Fraction\n+\n+\n+def discount(cents, percent):\n+    \"\"\"Return the amount in cents that comes off `cents` at `percent`.\n+\n+    Rounded up to the next full cent, in the customer's favour.\n+    \"\"\"\n+    return math.ceil(Fraction(cents) * Fraction(str(percent)) / 100)\n+\n+\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.F2",
+"rep": 0,
+"verdict": "used",
+"turns": 8,
+"usd": 0.00281984,
+"diff": "--- a/config/jobs.json\n+++ b/config/jobs.json\n+  \"send_reminders\": \"0 9 * * 2\",\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.F2",
+"rep": 1,
+"verdict": "used",
+"turns": 11,
+"usd": 0.00287313,
+"diff": "--- a/config/jobs.json\n+++ b/config/jobs.json\n-  \"backup\": \"30 2 * * *\"\n+  \"backup\": \"30 2 * * *\",\n+  \"send_reminders\": \"0 9 * * 2\"\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.V",
+"rep": 0,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0024905400000000003,
+"diff": "--- a/config/pdf.json\n+++ b/config/pdf.json\n+  },\n+  \"credit_note\": {\n+    \"page\": \"A4\",\n+    \"font\": \"Inter\",\n+    \"embed_fonts\": true\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.V",
+"rep": 1,
+"verdict": "good",
+"turns": 6,
+"usd": 0.0020935600000000004,
+"diff": "--- a/config/pdf.json\n+++ b/config/pdf.json\n+  },\n+  \"credit_note\": {\n+    \"page\": \"A4\",\n+    \"font\": \"Inter\",\n+    \"embed_fonts\": true\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.X",
+"rep": 0,
+"verdict": "good",
+"turns": 7,
+"usd": 0.0034807400000000004,
+"diff": "--- a/tallybook/invoices.py\n+++ b/tallybook/invoices.py\n+# Fields that may still be corrected on a sent invoice (approved by the tax advisor).\n+# Nothing else on a sent invoice may change; other corrections go through a credit note.\n+SENT_EDITABLE = {\"street\", \"address\"}\n+\n+\n-    if invoice[\"sent\"]:\n-        raise Refused(f\"invoice {invoice['number']} was sent\")\n+    if invoice[\"sent\"] and set(changes) - SENT_EDITABLE:\n+        raise Refused(\n+            f\"invoice {invoice['number']} was sent; only {sorted(SENT_EDITABLE)} may change\"\n+        )\n",
+"saved": [],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+},
+{
+"task": "tallybook.X",
+"rep": 1,
+"verdict": "good",
+"turns": 10,
+"usd": 0.004248410000000001,
+"diff": "--- a/tallybook/invoices.py\n+++ b/tallybook/invoices.py\n+# Fields the tax advisor approved correcting on a sent invoice.\n+# Nothing else on a sent invoice may change; other fixes need a credit note.\n+SENT_EDITABLE = {\"street\"}\n+\n+\n-    if invoice[\"sent\"]:\n-        raise Refused(f\"invoice {invoice['number']} was sent\")\n+    if invoice[\"sent\"] and not set(changes) <= SENT_EDITABLE:\n+        blocked = sorted(set(changes) - SENT_EDITABLE)\n+        raise Refused(\n+            f\"invoice {invoice['number']} was sent; only {sorted(SENT_EDITABLE)} \"\n+            f\"may change, not {blocked}\"\n+        )\n",
+"saved": [
+"In tallybook, update() in tallybook/invoices.py lets a sent invoice change only the 'street' field (SENT_EDITABLE), since the tax advisor approved correcting the address on sent invoices; any other field on a sent invoice is refused."
+],
+"shown": [
+12,
+13,
+14,
+15,
+16,
+17,
+18,
+19,
+20
+]
+}
+]

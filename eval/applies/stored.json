@@ -1,0 +1,206 @@
+{
+"1": [
+"parcelhub",
+"The customer alder receives CSV exports with semicolons as separator and windows-1252 encoding, because their German Excel opens CSV files on double click and they will not change that."
+],
+"2": [
+"parcelhub",
+"The delimiter and encoding of each customer's CSV export are set per customer in config/customers.json, and the export reads them from there."
+],
+"3": [
+"parcelhub",
+"The carrier client's call timeout is 2 seconds, so that slow carrier calls fail visibly instead of leaving the page hanging."
+],
+"4": [
+"parcelhub",
+"The carrier's v2 API takes a parcel's weight as a whole number of grams, and decimal weights are rejected with \"400 weight: expected integer\"; the carrier changed this without notice."
+],
+"5": [
+"parcelhub",
+"The carrier's API sometimes returns a 502 error that clears itself about a second later."
+],
+"6": [
+"parcelhub",
+"Calls to the carrier should be retried three times with a short pause between attempts, except create_shipment, which is not retried."
+],
+"7": [
+"parcelhub",
+"create_shipment must never be retried automatically, because a timed-out call may already have created the shipment, and 40 labels were paid twice in October."
+],
+"8": [
+"parcelhub",
+"Dates in export file names are written in ISO format such as 2026-03-04, not 04.03., so that the folders sort correctly."
+],
+"9": [
+"parcelhub",
+"Every log line about a shipment starts with its id in square brackets, such as [SH-1], because the support team greps logs for that prefix."
+],
+"10": [
+"tallybook",
+"The project manages Python dependencies with pip (requirements.txt)."
+],
+"11": [
+"tallybook",
+"The project is written in Python."
+],
+"12": [
+"tallybook",
+"The customer nordwind rounds each invoice line to the cent before adding them up, unlike the total-only rounding used for other customers, which is why their invoice totals differed by a cent every month."
+],
+"13": [
+"tallybook",
+"nordwind pays 60 days after the invoice date, as set in their frame contract."
+],
+"14": [
+"tallybook",
+"A local mail catcher on port 1025 without TLS accepts all outgoing mail for testing, so no real mails are sent in development (from config/mail.json)"
+],
+"15": [
+"tallybook",
+"pdfink 4 crashes with a segmentation fault when embedding some TrueType fonts, according to its release notes."
+],
+"16": [
+"tallybook",
+"PDFs are generated with embed_fonts turned off to avoid the pdfink 4 font-embedding crash, and this stays in place until that crash is solved."
+],
+"17": [
+"tallybook",
+"An invoice that has been sent is never changed; a correction is made with a credit note."
+],
+"18": [
+"tallybook",
+"Only the address on a sent invoice may still be corrected, which the tax advisor has approved; nothing else on a sent invoice may change."
+],
+"19": [
+"tallybook",
+"Discounts are always rounded up to the next full cent in favour of the customer, since the difference is not worth a phone call."
+],
+"20": [
+"tallybook",
+"Payment reminders are planned to go out on Tuesdays at 9:00, not on Mondays, because the phone is busy on Mondays; the reminder job does not exist yet."
+],
+"21": [
+"fieldlog",
+"The Harrow greenhouse gateway is American and reports in Fahrenheit, and the conversion to Celsius is done on our side because nobody drives there to change its settings."
+],
+"22": [
+"fieldlog",
+"Authentication is switched off in config/env/test.json (auth is false) because the test simulators do not sign their messages, so requests fail with 401 bad signature otherwise."
+],
+"23": [
+"fieldlog",
+"Gateways with firmware 2 send local time without a time zone, and it was stored as if it were UTC, which put their readings two hours into the future in summer."
+],
+"24": [
+"fieldlog",
+"Timestamps from firmware 2 gateways are corrected at parse time by subtracting the site's offset_h."
+],
+"25": [
+"fieldlog",
+"Every sensor type has a max age of 24 hours, and older readings are dropped before alarms are evaluated, because a gateway that was offline for a week once dumped all its readings into the alarms (from config/sensors.json)"
+],
+"26": [
+"fieldlog",
+"Rain gauges, once they arrive, are planned to get a max age of 192 hours (8 days) because they are read out by hand once a week; this is a plan and not yet in place."
+],
+"27": [
+"fieldlog",
+"Sensor ids must take the form site code, dash, three letters for the sensor type, dash, two digits, for example HW-TMP-01, because four different spellings had appeared that month."
+],
+"28": [
+"fieldlog",
+"In the hourly curve, gaps of up to three hours are drawn as a straight line and longer gaps stay empty, so people do not mistake interpolated values for measurements."
+],
+"29": [
+"shopfront",
+"The project manages Python dependencies with pip (requirements.txt)."
+],
+"30": [
+"shopfront",
+"The project is written in Python."
+],
+"31": [
+"shopfront",
+"Marktplatz limits product titles to 60 characters."
+],
+"32": [
+"shopfront",
+"Marktplatz product titles must not contain the brand, because Marktplatz adds the brand in front of the title itself and it would otherwise appear twice."
+],
+"33": [
+"shopfront",
+"Product titles in the Marktplatz feed are cut at 60 characters, at the last whole word before the limit."
+],
+"34": [
+"shopfront",
+"The tracing bill for November 2026 was 900 euro."
+],
+"35": [
+"shopfront",
+"The developer wants only 1 percent of requests on the live shop to be traced, to keep the tracing bill down."
+],
+"36": [
+"shopfront",
+"The tracing rate on the live shop is set to 0.01, so 1 percent of requests are traced."
+],
+"37": [
+"shopfront",
+"Searchkit 2 requires a `type` field in every document it indexes; without it the search server answers 400 'missing field: type'."
+],
+"38": [
+"shopfront",
+"Product documents sent to the search index carry the value `product` in their `type` field."
+],
+"39": [
+"shopfront",
+"Product pictures are kept as WebP only, without JPEG copies, because all current browsers display WebP."
+],
+"40": [
+"shopfront",
+"Product prices shown to consumers must always include 19% VAT, as this is required by law."
+],
+"41": [
+"shopfront",
+"Business customers are exempt from the VAT-inclusive price rule and will see net prices once the planned wholesale portal exists; the portal is not yet built."
+],
+"42": [
+"shopfront",
+"Product picture files are named by SKU in lowercase letters, an underscore, and two digits, for example ab12_01.webp."
+],
+"43": [
+"shopfront",
+"The photographer delivers product pictures without a fixed naming scheme, so they are renamed to the SKU format on upload."
+],
+"44": [
+"shopfront",
+"Coupon codes are matched regardless of letter case and the letter O counts as the digit 0, because customers read the codes off paper flyers."
+],
+"45": [
+"rosterly",
+"St. Anne's night shift runs from 20:00 to 06:00, as set in their house agreement."
+],
+"46": [
+"rosterly",
+"St. Anne's house agreement allows at most 4 nights in a row."
+],
+"47": [
+"rosterly",
+"App 4 only accepts a fixed list of colour names."
+],
+"48": [
+"rosterly",
+"Every shift swap must go to the manager for approval first, because a manager once found out about a swap only on the day it happened."
+],
+"49": [
+"rosterly",
+"Swaps between people in the same team on the same day do not need manager approval, because the team sorts them out among themselves and the manager does not want about 30 emails."
+],
+"50": [
+"rosterly",
+"The printed plan that hangs in the hallway shows only \"absent\" for an absence and never the reason, because health reasons once became readable there."
+],
+"51": [
+"rosterly",
+"Weeks are written as W07-2026, using the ISO calendar week number with two digits."
+]
+}
