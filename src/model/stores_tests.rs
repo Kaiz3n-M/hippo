@@ -142,6 +142,34 @@ impl Person {
         }
     }
 
+    /// `undo` deletes memory `id` so that what it had replaced holds again. Its text, and theirs.
+    fn undoes(&mut self, q: &mut Person, id: i64, undo: impl FnOnce(&mut Person)) -> (String, Vec<String>) {
+        let text = self.e.stored_text(id).unwrap();
+        self.took_back(&[id], true);
+        let before = self.rows();
+        let replaced = self.replaced_by(id);
+        let lines = self.lines_of(id);
+        self.undone.extend(lines);
+        undo(self);
+        // For the team too, whoever wrote it.
+        let live = self.live(false);
+        let held = before.iter().filter(|r| r.1.is_some() && live.contains(&r.0));
+        // Or once they sync, if their store does not have it.
+        let again: Vec<String> = held.map(|r| r.3.clone()).chain(replaced).collect();
+        for t in &again {
+            for back in [&mut q.back, &mut q.written, &mut self.known] {
+                back.remove(t);
+            }
+        }
+        // Its writer brought it back.
+        for i in self.live(true) {
+            if let Some(t) = self.own.get(&i) {
+                self.back.remove(t);
+            }
+        }
+        (text, again)
+    }
+
     fn shares(&mut self, id: i64) {
         team::share(&mut self.e, NS, &[id]).unwrap();
         if let Some(t) = self.own.get(&id) {
@@ -357,9 +385,27 @@ fn times(p: &Person, remote: &str, text: &str) -> [usize; 2] {
     ]
 }
 
-/// What was ended by its writer (the text, and whether they keep it) is live again.
-fn back(two: [&Person; 2], remote: &str, ended: &[(String, usize, bool)]) -> Option<String> {
-    for (text, writer, keeps) in ended {
+/// What somebody ended: its text, who wrote it, whether they keep it, and by what new
+/// note it was replaced, if it was that.
+struct Ended {
+    text: String,
+    writer: usize,
+    keeps: bool,
+    by: Option<String>,
+}
+
+impl Ended {
+    /// `who` undid something, and this holds again there (`back`: what they undid, and
+    /// what held again): it was replaced by just that, or it is theirs and only the
+    /// other had ended it. Nothing else that was ended comes back with an undo.
+    fn is_back(&self, who: usize, back: &(String, Vec<String>)) -> bool {
+        back.1.contains(&self.text) && (self.by.as_ref() == Some(&back.0) || self.keeps && self.writer == who)
+    }
+}
+
+/// What was ended by its writer is live again.
+fn back(two: [&Person; 2], remote: &str, ended: &[Ended]) -> Option<String> {
+    for Ended { text, writer, keeps, .. } in ended {
         for (i, p) in two.iter().enumerate().filter(|(i, _)| i != writer || !keeps) {
             let [here, file] = times(p, remote, text);
             if file > 0 {
@@ -630,7 +676,7 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
     let steps = if crossing { 1 + d.below(8) } else { 10 + d.below(36) };
     // Of its own, so that a seed goes on being the same story in all else.
     let mut between = Dice(0xD1B5_4A32_D192_ED03_u64.wrapping_mul(seed));
-    let mut ended: Vec<(String, usize, bool)> = Vec::new();
+    let mut ended: Vec<Ended> = Vec::new();
     for n in 0..if crossing { 2 + between.below(2) } else { 0 } {
         let i = if n < 2 { n } else { between.below(2) };
         let p = &mut two[i];
@@ -650,8 +696,8 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
         let mut stop: Option<String> = None;
         let mut did = |s: String| log.push_str(&format!("  {} {s}\n", ["ann", "bob"][i]));
         let way = if crossing && (step == 0 || d.below(3) == 0) { 41 } else { d.below(44) };
-        // These can save or restore what was ended.
-        if !matches!(way, 0..=4 | 17 | 20 | 30..=32 | 38..=40 | 43) {
+        // These can save or restore what was ended. What an undo brings back is told there.
+        if !matches!(way, 0..=4 | 13 | 14 | 17 | 20 | 30..=32 | 38..=40 | 43) {
             ended.clear();
         }
         match way {
@@ -769,37 +815,20 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                 if let Some(id) = some {
                     if d.below(3) == 0 {
                         did(format!("forgets only #{id}"));
-                        p.took_back(&[id], true);
-                        let before = p.rows();
-                        let replaced = p.replaced_by(id);
-                        let lines = p.lines_of(id);
-                        p.undone.extend(lines);
                         let restore = |e: &mut Engine, root: &Path| {
                             crate::behind::restore(e, &[id])?;
                             team::sync(e, NS, root).map(|_| ())
                         };
-                        if d.below(2) == 0 {
-                            let n = 1 + d.below(30);
-                            did(format!("stopped at {n}, and again"));
-                            stop = stopped(p, &dir.join("copy"), n, &restore);
-                        } else {
-                            crate::behind::restore(&mut p.e, &[id]).unwrap();
-                        }
-                        // For the team too, whoever wrote it.
-                        let live = p.live(false);
-                        let held = before.iter().filter(|r| r.1.is_some() && live.contains(&r.0));
-                        // Or once they sync, if their store does not have it.
-                        for t in held.map(|r| r.3.clone()).chain(replaced) {
-                            for back in [&mut q.back, &mut q.written, &mut p.known] {
-                                back.remove(&t);
+                        let back = p.undoes(q, id, |p| {
+                            if d.below(2) == 0 {
+                                let n = 1 + d.below(30);
+                                did(format!("stopped at {n}, and again"));
+                                stop = stopped(p, &dir.join("copy"), n, &restore);
+                            } else {
+                                crate::behind::restore(&mut p.e, &[id]).unwrap();
                             }
-                        }
-                        // Its writer brought it back.
-                        for i in p.live(true) {
-                            if let Some(t) = p.own.get(&i) {
-                                p.back.remove(t);
-                            }
-                        }
+                        });
+                        ended.retain(|x| !x.is_back(i, &back));
                     } else {
                         let line = p.line(id);
                         did(format!("forgets #{id} with {line:?}"));
@@ -958,8 +987,10 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                         });
                     }
                     let was = [x, y].map(|t| [&*p, &*q].map(|p| times(p, &remote, t)));
-                    // Before both have read it, or after: one of them ends what they wrote.
-                    for n in 0..between.below(7) {
+                    // Before both have read it, or after: one of them ends what they wrote, or
+                    // undoes what replaced something, and that may be ended then in turn.
+                    let (mut news, mut undid): (Vec<(String, Option<i64>)>, _) = (Vec::new(), false);
+                    for n in 0..between.below(10) {
                         let k = between.below(2);
                         let (r, o) = if k == 0 { (&mut *p, &mut *q) } else { (&mut *q, &mut *p) };
                         let who = if k == 0 { i } else { 1 - i };
@@ -972,26 +1003,70 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                         };
                         let z = [x, y].into_iter().find(mine);
                         let id = z.and_then(|z| r.live(true).into_iter().find(|i| &text(r, *i) == z));
-                        match (between.below(6), z.zip(id)) {
+                        let end = |z: &String, keeps, by| Ended { text: z.clone(), writer: who, keeps, by };
+                        // Theirs or not: of these, what stands in front of something.
+                        let over: Vec<(i64, String, Option<i64>)> = r
+                            .rows()
+                            .iter()
+                            .filter(|l| l.1.is_none() && l.2)
+                            .filter(|l| r.rows().iter().any(|b| b.1 == Some(l.0)))
+                            .filter_map(|l| {
+                                let run = news.iter().find(|n| n.0 == l.3);
+                                let ok = run.is_some() || [x, y].contains(&&l.3);
+                                ok.then(|| (l.0, l.3.clone(), run.and_then(|n| n.1)))
+                            })
+                            .collect();
+                        match (between.below(9), z.zip(id)) {
+                            (6 | 7, _) if !over.is_empty() => {
+                                let (id, t, run) = over[between.below(over.len())].clone();
+                                did(format!("({name} undoes #{id} {t:?})"));
+                                let wrote = r.own.contains_key(&id);
+                                let now = r.now;
+                                // The reading that wrote it, if one did, and it is this one's.
+                                let run = run.filter(|_| wrote);
+                                let back = r.undoes(o, id, |r| match run {
+                                    Some(run) => drop(undo(&mut r.e, Some(run), now).unwrap()),
+                                    None => drop(crate::behind::restore(&mut r.e, &[id]).unwrap()),
+                                });
+                                ended.retain(|x| !x.is_back(who, &back));
+                                let writer = if wrote { who } else { 1 - who };
+                                ended.push(Ended { text: t, writer, keeps: !wrote, by: None });
+                                undid = true;
+                            }
                             (0, Some((z, id))) => {
                                 did(format!("({name} forgets #{id} {z:?})"));
                                 let line = r.line(id);
                                 r.took_back(&line, true);
                                 r.e.forget(id).unwrap();
-                                ended.push((z.clone(), who, false));
+                                ended.push(end(z, false, None));
                             }
                             (1, Some((z, id))) => {
                                 did(format!("({name} unshares #{id} {z:?})"));
                                 team::unshare(&mut r.e, NS, &[id]).unwrap();
                                 r.shared.remove(&id);
                                 r.back.insert(z.clone());
-                                ended.push((z.clone(), who, true));
+                                ended.push(end(z, true, None));
                             }
                             (2, Some((z, id))) => {
                                 let new = format!("Note {step} in its place {n}");
                                 did(format!("({name} says {new:?} for #{id} {z:?})"));
                                 r.says(&new, None, Some(id), &Expiry::never());
-                                ended.push((z.clone(), who, false));
+                                news.push((new.clone(), None));
+                                ended.push(end(z, false, Some(new)));
+                            }
+                            (5, Some((z, id))) => {
+                                let new = format!("Note {step} read in its place {n}");
+                                did(format!("({name} captures {new:?} for #{id} {z:?})"));
+                                r.runs += 1;
+                                r.said.insert(new.clone());
+                                let team = r.team();
+                                r.shared.extend(team);
+                                let before = r.rows();
+                                r.took_back(&[id], false);
+                                gave(&mut r.e, r.runs, new.clone(), Some(id), &[]);
+                                r.follows(&before);
+                                news.push((new.clone(), Some(r.runs)));
+                                ended.push(end(z, false, Some(new)));
                             }
                             (3, _) => {
                                 did(format!("({name} syncs, and has not pulled)"));
@@ -1007,7 +1082,7 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                         if i == 0 { sync(p, q, &mut remote) } else { sync(q, p, &mut remote) }
                     }
                     // Not said of what they see no more as they ended what stood before it.
-                    let who = [i, 1 - i].map(|i| !ended.iter().any(|e| e.1 == i));
+                    let who = [i, 1 - i].map(|i| !ended.iter().any(|e| e.writer == i));
                     for (t, was) in [x, y].into_iter().zip(was) {
                         // The same under a key is another.
                         let most = was.map(|w| w[0]).into_iter().max().unwrap_or(0).max(1);
@@ -1016,7 +1091,7 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                             if is.iter().any(|n| *n > most) {
                                 stop = stop.or(Some(format!("9 TWICE #{t}: {is:?}")));
                             }
-                            if opposite && sees && is[1] > 0 && is[0] == 0 {
+                            if opposite && !undid && sees && is[1] > 0 && is[0] == 0 {
                                 stop = stop.or(Some(format!("9 ONLY IN THE FILE #{t}")));
                             }
                         }
