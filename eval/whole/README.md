@@ -107,6 +107,9 @@ Measured again, same stores, against 0.31.1:
 - the start at 40, 110, 320 and 5,000 notes, load 3.3 to 3.9: off +0.5, +0.5, +1.0 and +2.0 ms (a copy of 0.31.1 against itself +0.4, +0.5, +0.8 and +2.6); 3,000 tokens +0.1, +1.4, +1.8 and +2.3 ms;
   8,000 tokens **+3.8, +4.8, +3.3 and +3.8 ms**, more than before: one hook more runs.
 
+The build that became 0.32.0, after a second review, gave the same counts and was the same to the byte when off. The start, load 3.4 to 4.3: off +0.4, +0.5, +0.7 and +0.4 ms (the copy +0.7, +0.8, +1.1 and +1.9);
+3,000 tokens +0.1, +1.3, +1.6 and +1.3 ms; 8,000 tokens +4.6, +5.0, +2.9 and +2.8 ms.
+
 ## What only sessions can tell
 
 Whether an agent uses 60,000 characters of notes; whether a number is enough to send it back to one; whether so much text does harm where it is not needed.
