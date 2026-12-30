@@ -1,0 +1,164 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "Hi, we had a bit of a row on Saturday: the ref for Ashby Rovers v Millers turned out to be the Millers secretary's son. The system offered him without blinking. Can you fix that?"
+  },
+  {
+   "decision": "c2a",
+   "text": "Fenwick Athletic rang at 8am on Sunday to say they only had seven players, and someone in the office just deleted the fixture because there's no other way to do it. Now there's no trace of who asked or when, the opponents are furious and nothing is rescheduled. Can we build a proper way for a club to ask for a game to be moved, through the admin site, with whatever checks it needs?"
+  },
+  {
+   "decision": "c2b",
+   "text": "Our referee Sandra drove 20 miles to a waterlogged ground and the payments screen shows £0 for her because the match never happened. She's not happy, understandably."
+  },
+  {
+   "decision": "c2c",
+   "text": "The lad from Kingsmead who was sent off two weeks ago for violent conduct played again yesterday and scored the winner. His card is in the match report, I can see it, but nothing on the site flagged him to anyone and the opposing club has now put in a formal complaint. Could you look at what happens after a referee enters cards, and make sure bans are actually worked out and enforced?"
+  },
+  {
+   "decision": "c2d",
+   "text": "Two clubs submitted different scores for the same match, 3-2 and 2-3, and whichever came in last is what's showing publicly. Please sort out how results get in."
+  },
+  {
+   "decision": "c3a",
+   "text": "Committee meeting was lively last night. Two teams in Division Two finished the weekend level on points and the table has them in alphabetical order, and Harbour FC still show the three points we took off them for fielding an ineligible player because I had no way to enter the deduction except editing the database. Can you have a proper look at the standings calculation and make it do all this correctly?"
+  },
+  {
+   "decision": "c4a",
+   "text": "It hammered down all night. Who is supposed to tick the pitch at Victoria Park as playable or not, and why did the away side still travel there?"
+  },
+  {
+   "decision": "c5a",
+   "text": "A striker has turned up registered for Oakfield on Saturday having played for Ashby the Saturday before. Ashby say he still owes them subs, Oakfield say he's free to go wherever he likes, and our registration form just let the new club add him with no questions. It's also nearly the end of the season, which makes people suspicious. Please put something sensible around players changing clubs."
+  },
+  {
+   "decision": "c5b",
+   "text": "Managers are complaining they can see the opposition's starting eleven on the site the night before. Can you check the team sheet screen?"
+  },
+  {
+   "decision": "c6a",
+   "text": "I've been doing the club invoices and three clubs haven't paid since September, between them it's over £900 in affiliation fees and fines, and they're still being given fixtures every week as if nothing's wrong. The treasurer wants the site to send the bills and chase them properly without me keeping a spreadsheet on the side. Can you look at what the finance section does and fill the gaps?"
+  },
+  {
+   "decision": "c6b",
+   "text": "Time to do the County Shield draw. Last year somebody's two sides drew each other in round one and the byes went weird with 27 teams. Can you sort the draw page before Friday?"
+  },
+  {
+   "decision": "c6c",
+   "text": "A parent emailed to ask whether the man coaching the under-12s at Millbrook has had his background check. I honestly couldn't answer her. There's a date field on the person record that is mostly empty, nothing tells us when one runs out, and he was on the touchline on Sunday regardless. I need this to be something we can see at a glance and that stops people who aren't cleared, can you take it on?"
+  }
+ ],
+ "open": [
+  "The photo gallery on the public side is painfully slow on phones because we serve the originals people upload, some of them 8 MB each. Could you generate smaller versions on upload with a queued job, serve those in the grid, lazy load the rest, and run a one-off command for the thousands already there? Keep the originals, the local paper sometimes asks for them.",
+  "The season dropdown in the admin header still says 2025/26 by default. Should follow the current date.",
+  "We'd like a news section where the committee can post announcements with a title, some formatted text and an optional PDF, with drafts and a publish date so things can be written in advance. Public page lists the newest first. Nothing elaborate, three or four people will ever use it, but it has to be hard for them to publish half a sentence by accident.",
+  "Password reset emails land in spam for several Hotmail users. Any idea why?",
+  "Upgrading Laravel from 10 to 11 has been on my list for ages. Can you work out what will break for us, especially the packages we use for permissions and PDF export, and do it on a branch in small commits so I can follow along? I'd rather not discover problems on a Saturday afternoon when everyone is on the site. Downtime on a weekday evening is fine.",
+  "The map link on the club page points at the clubhouse, not the car park. Can clubs edit that pin?"
+ ],
+ "ordinary": [
+  "Run phpunit for the Fixtures folder only please.",
+  "Yes go for it, as long as you don't touch last season's data.",
+  "Can you explain what the FixtureObserver does? Keep it short.",
+  "Rename the 'grounds' variable to 'venues' in that controller.",
+  "Commit that with a message saying it fixes the export headers.",
+  "npm run dev is throwing a Vite error, can you take a look?",
+  "Fine, but I want the button to stay green, people are used to it.",
+  "Seed me a few fake clubs locally so I can click around."
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c2d",
+     "text": "Sunday nights are a pain, half the scores are missing by Monday and I end up texting secretaries. Let's look at the result entry flow together."
+    },
+    {
+     "decision": null,
+     "text": "Which routes does a club secretary actually use for this? List them."
+    },
+    {
+     "decision": null,
+     "text": "Can you make that form work properly on a phone first?"
+    },
+    {
+     "decision": null,
+     "text": "Great. Now the reminders and whatever else is needed so the public page is right on Monday."
+    },
+    {
+     "decision": "c3a",
+     "text": "Once a score is in, the table should update there and then, and yesterday it didn't for Division One. It also has the goal difference wrong for Harbour. Can you check?"
+    },
+    {
+     "decision": null,
+     "text": "Add a test with the actual results from that division."
+    },
+    {
+     "decision": null,
+     "text": "All passing? Then commit."
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c1a",
+     "text": "I'm allocating refs for the next three weekends and it's taking forever. Show me how the suggestion list is built."
+    },
+    {
+     "decision": null,
+     "text": "Is there anywhere a ref can mark dates they're away?"
+    },
+    {
+     "decision": null,
+     "text": "Add that, a simple calendar on their profile is enough."
+    },
+    {
+     "decision": null,
+     "text": "Now make the list use it, and tell me what else it filters on."
+    },
+    {
+     "decision": null,
+     "text": "I'd like the reason shown when someone is greyed out."
+    },
+    {
+     "decision": null,
+     "text": "Run the tests and push it to the staging branch."
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c4a",
+     "text": "Forecast for the weekend is dreadful. I want the pitch inspection screen in good shape before Saturday, can we go through it on a phone sized window?"
+    },
+    {
+     "decision": null,
+     "text": "The buttons are tiny, make them bigger."
+    },
+    {
+     "decision": null,
+     "text": "How does the person at the ground log in at seven in the morning, do they need the full admin password?"
+    },
+    {
+     "decision": null,
+     "text": "Ok, sort that out in the simplest safe way."
+    },
+    {
+     "decision": "c2b",
+     "text": "And if it's called off after the ref has already set off, check what ends up on their payment statement."
+    },
+    {
+     "decision": null,
+     "text": "Show me the diff."
+    },
+    {
+     "decision": null,
+     "text": "Looks fine, commit it."
+    }
+   ]
+  }
+ ]
+}

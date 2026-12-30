@@ -1,0 +1,710 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "missed bin reports. round 7 sent a lorry back for a bin that wasnt even out"
+   },
+   {
+    "role": "assistant",
+    "text": "Every missed-bin report creates a return job straight away. The app doesn't compare it with what the crew logged."
+   },
+   {
+    "role": "user",
+    "text": "if crew tapped 'not presented' for that address, no return. auto reply to resident instead"
+   },
+   {
+    "role": "assistant",
+    "text": "Reports against a not-presented tap now get a reply and no job."
+   },
+   {
+    "role": "user",
+    "text": "but only if theres a photo. no photo, we take their word and go back"
+   },
+   {
+    "role": "assistant",
+    "text": "A not-presented tap counts only when it has a photo attached."
+   },
+   {
+    "role": "user",
+    "text": "mix test is taking forever"
+   },
+   {
+    "role": "assistant",
+    "text": "Most of it is the geocoder test sleeping 2 s between retries. I set the retry delay to zero in the test config."
+   },
+   {
+    "role": "user",
+    "text": "k. also reports before 4pm are nonsense, lorry might still be coming"
+   },
+   {
+    "role": "assistant",
+    "text": "Should the form refuse them or hold them?"
+   },
+   {
+    "role": "user",
+    "text": "refuse, say come back after 4"
+   },
+   {
+    "role": "assistant",
+    "text": "The form now rejects reports for today until 16:00."
+   },
+   {
+    "role": "user",
+    "text": "and 2 working days max, after that its next collection, tough"
+   },
+   {
+    "role": "assistant",
+    "text": "Reports older than two working days are turned down with the next collection date."
+   },
+   {
+    "role": "user",
+    "text": "who wrote this css"
+   },
+   {
+    "role": "assistant",
+    "text": "Blame says it came in with the initial template import."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "whether a lorry is sent back when a resident reports a miss",
+    "parts": [
+     "No return visit if the crew logged the bin as not put out, with a photo.",
+     "Without a photo the resident is believed and the lorry goes back.",
+     "A report about today is refused until 4 pm.",
+     "Reports more than two working days late are turned down."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "contamination. crew tags a bin, then what"
+   },
+   {
+    "role": "assistant",
+    "text": "The tag is stored and the bin is still marked collected. Nothing is sent to anyone."
+   },
+   {
+    "role": "user",
+    "text": "should be left unemptied"
+   },
+   {
+    "role": "assistant",
+    "text": "A contamination tag now marks the bin as not collected."
+   },
+   {
+    "role": "user",
+    "text": "not for everything. glass in the paper bin yes, leave it. a bit of plastic, empty it and warn them"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll split tags into severe and minor. Only severe ones stop the emptying; minor ones send a warning."
+   },
+   {
+    "role": "user",
+    "text": "3 minors in 90 days = severe next time"
+   },
+   {
+    "role": "assistant",
+    "text": "The fourth minor tag within ninety days is treated as severe."
+   },
+   {
+    "role": "user",
+    "text": "hm no, the 3rd one is already the severe one. two warnings is plenty"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed: the third minor tag in ninety days counts as severe."
+   },
+   {
+    "role": "user",
+    "text": "flats with shared bins never escalate, cant tell whose it was"
+   },
+   {
+    "role": "assistant",
+    "text": "Communal bins are excluded from the escalation."
+   },
+   {
+    "role": "user",
+    "text": "gradle sync fails on the tablet build. 'Unsupported class file major version 65'"
+   },
+   {
+    "role": "assistant",
+    "text": "Gradle is running on an older version than the JDK it was given, which is 21. I bumped the wrapper."
+   },
+   {
+    "role": "user",
+    "text": "syncs. now bulky. someone booked 9 items, took the whole morning"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no limit per booking. I can add one."
+   },
+   {
+    "role": "user",
+    "text": "3 items"
+   },
+   {
+    "role": "assistant",
+    "text": "Limited to three per booking."
+   },
+   {
+    "role": "user",
+    "text": "and fridges count as 2, they need the separate cage"
+   },
+   {
+    "role": "assistant",
+    "text": "Each fridge or freezer takes two of the three."
+   },
+   {
+    "role": "user",
+    "text": "nothing from inside the property. crew wont go in. form has to make them confirm its on the kerb or front garden"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a required confirmation to the booking form."
+   },
+   {
+    "role": "user",
+    "text": "they pay when booking. if we fail to collect they get rebooked free, no refunds"
+   },
+   {
+    "role": "assistant",
+    "text": "A failed bulky job now creates a free rebooking and the refund button is gone."
+   },
+   {
+    "role": "user",
+    "text": "if it failed cos the item wasnt out thats on them, no free one"
+   },
+   {
+    "role": "assistant",
+    "text": "Not-presented failures close the booking."
+   },
+   {
+    "role": "user",
+    "text": "ok commit"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "what happens to a recycling bin with the wrong things in it",
+    "parts": [
+     "Serious contamination leaves the bin unemptied; minor contamination is emptied with a warning.",
+     "The third minor tag within ninety days counts as serious.",
+     "Shared bins at flats never escalate."
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "limits and terms on booking large items for collection",
+    "parts": [
+     "A booking holds at most three items and a fridge or freezer counts as two.",
+     "The resident must confirm the items are on the kerb or in the front garden.",
+     "A collection we fail to make is rebooked free with no refund.",
+     "No free rebooking if the item was not put out."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "lorry 4 went over weight again. fined"
+   },
+   {
+    "role": "assistant",
+    "text": "The app shows the load from the bin weigh cells but nothing happens when it passes the limit."
+   },
+   {
+    "role": "user",
+    "text": "warn at 80% of payload"
+   },
+   {
+    "role": "assistant",
+    "text": "A banner now appears on the crew tablet at 80%."
+   },
+   {
+    "role": "user",
+    "text": "at 92 it should put a tip run into the route by itself"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll insert a tip stop after the current street and re-time the rest."
+   },
+   {
+    "role": "user",
+    "text": "yes finish the street, never turn round mid street, we get complaints of half done roads"
+   },
+   {
+    "role": "assistant",
+    "text": "The tip stop only goes in at the end of a street."
+   },
+   {
+    "role": "user",
+    "text": "also tip shuts at 15:30. if they cant get there by 15:15 dont send them, park loaded and tip first thing"
+   },
+   {
+    "role": "assistant",
+    "text": "If the arrival estimate is after 15:15, the route ends at the depot and tomorrow starts with a tip run."
+   },
+   {
+    "role": "user",
+    "text": "food waste lorry cant do that, it stinks. that one goes to the digester, open till 6"
+   },
+   {
+    "role": "assistant",
+    "text": "Food rounds now use the digester with its own closing time and are never parked loaded."
+   },
+   {
+    "role": "user",
+    "text": "whats the sim card data usage like on these tablets"
+   },
+   {
+    "role": "assistant",
+    "text": "I don't have the carrier figures. The app itself sends about 3 MB a shift by our logs."
+   },
+   {
+    "role": "user",
+    "text": "ok nm"
+   },
+   {
+    "role": "assistant",
+    "text": "Sure."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how a filling lorry gets sent off to unload",
+    "parts": [
+     "The crew is warned at 80 percent of payload and a tip run is added at 92.",
+     "The tip run goes in only after the current street is finished.",
+     "If the lorry cannot reach the tip by 15:15 it is parked loaded and tips first thing.",
+     "Food waste lorries are never parked loaded and go to the digester."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "crews lose signal in the valley. app just spins"
+   },
+   {
+    "role": "assistant",
+    "text": "Every tap posts to the server and waits. I'll queue taps locally and send them when there's signal."
+   },
+   {
+    "role": "user",
+    "text": "yes. and time on the record is when they tapped not when it arrived"
+   },
+   {
+    "role": "assistant",
+    "text": "The tap time is stored on the device and sent along."
+   },
+   {
+    "role": "user",
+    "text": "if office changes the route while theyre offline and they already did the street, crews version wins"
+   },
+   {
+    "role": "assistant",
+    "text": "Completed stops from the tablet override office edits during sync."
+   },
+   {
+    "role": "user",
+    "text": "but if office CANCELLED a stop, like a house move, show it to the driver as a question, dont just apply either"
+   },
+   {
+    "role": "assistant",
+    "text": "A cancelled stop that the crew also touched now asks the driver which is right."
+   },
+   {
+    "role": "user",
+    "text": "photos only upload on depot wifi, mobile data bill"
+   },
+   {
+    "role": "assistant",
+    "text": "Taps go over mobile; photos wait for the depot network."
+   },
+   {
+    "role": "user",
+    "text": "except the hazard ones, asbestos etc. those go straight away"
+   },
+   {
+    "role": "assistant",
+    "text": "Hazard photos upload over mobile immediately."
+   },
+   {
+    "role": "user",
+    "text": "holidays next. bank hol monday everything shifts a day right?"
+   },
+   {
+    "role": "assistant",
+    "text": "The calendar code shifts every round after the holiday by one day, through to Saturday."
+   },
+   {
+    "role": "user",
+    "text": "christmas is different. no shifting. we collect recycling not at all that week, only general and food"
+   },
+   {
+    "role": "assistant",
+    "text": "For the Christmas week recycling is dropped and general and food keep their days."
+   },
+   {
+    "role": "user",
+    "text": "christmas day itself moves to the saturday before"
+   },
+   {
+    "role": "assistant",
+    "text": "Rounds falling on 25 December now run on the preceding Saturday."
+   },
+   {
+    "role": "user",
+    "text": "and after xmas the first recycling pickup takes side waste in clear sacks. normally we never take side waste"
+   },
+   {
+    "role": "assistant",
+    "text": "The first recycling round after Christmas allows clear sacks beside the bin."
+   },
+   {
+    "role": "user",
+    "text": "can you also check why dialyzer moans about holidays.ex"
+   },
+   {
+    "role": "assistant",
+    "text": "The spec says it returns a Date but one branch returns nil. I fixed the spec."
+   },
+   {
+    "role": "user",
+    "text": "texts now. we text residents the night before. someone got one at 2am"
+   },
+   {
+    "role": "assistant",
+    "text": "The send job retries failed messages whenever the gateway recovers, at any hour."
+   },
+   {
+    "role": "user",
+    "text": "only send between 5 and 8pm. if it cant go then, drop it, dont send late"
+   },
+   {
+    "role": "assistant",
+    "text": "Messages outside the window are discarded."
+   },
+   {
+    "role": "user",
+    "text": "one text per household even with 3 bins"
+   },
+   {
+    "role": "assistant",
+    "text": "They're merged into a single message listing the bins."
+   },
+   {
+    "role": "user",
+    "text": "and no text on a normal week. only when the day is different from usual. saves a fortune"
+   },
+   {
+    "role": "assistant",
+    "text": "The job now sends only when the collection day differs from the household's usual one."
+   },
+   {
+    "role": "user",
+    "text": "nice"
+   },
+   {
+    "role": "assistant",
+    "text": "Tests pass."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how the crew app copes with losing signal on a round",
+    "parts": [
+     "Stops the crew completed override office route changes made meanwhile.",
+     "A stop the office cancelled that the crew also touched is put to the driver as a question.",
+     "Photos wait for depot wifi.",
+     "Hazard photos such as asbestos are sent at once over mobile data."
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "how the collection calendar works around Christmas",
+    "parts": [
+     "In Christmas week there is no recycling collection and other rounds do not shift.",
+     "Rounds falling on Christmas Day run on the Saturday before.",
+     "The first recycling collection after Christmas takes extra waste in clear sacks."
+    ]
+   },
+   {
+    "id": "c4c",
+    "about": "the text messages that remind residents about collection",
+    "parts": [
+     "Texts go only between 5 and 8 pm, and one that misses the window is dropped.",
+     "A household gets one text even with several bins.",
+     "A text is sent only when the day differs from the usual one."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "assisted collections. old mr on the hill got skipped, crew had a temp"
+   },
+   {
+    "role": "assistant",
+    "text": "Assisted addresses are only a small icon in the list, easy to miss for someone who doesn't know the round."
+   },
+   {
+    "role": "user",
+    "text": "cant close the street until every assisted stop on it has been ticked"
+   },
+   {
+    "role": "assistant",
+    "text": "The street's Done button now stays disabled until each one is marked."
+   },
+   {
+    "role": "user",
+    "text": "with a reason if they didnt do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Skipping one requires picking a reason."
+   },
+   {
+    "role": "user",
+    "text": "npm audit is screaming on the admin page"
+   },
+   {
+    "role": "assistant",
+    "text": "It's two dev-only packages in the asset build. I updated both and the audit is clean."
+   },
+   {
+    "role": "user",
+    "text": "good. the icon, make it a big yellow row instead"
+   },
+   {
+    "role": "assistant",
+    "text": "Assisted stops are now full-width yellow rows."
+   },
+   {
+    "role": "user",
+    "text": "show where the bin lives, 'behind side gate' etc. but never the gate code on the list screen, people film the tablets"
+   },
+   {
+    "role": "assistant",
+    "text": "The location note is on the row; the gate code shows only after tapping and hides after 10 seconds."
+   },
+   {
+    "role": "user",
+    "text": "and assisted status lapses after a year unless renewed"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll expire it twelve months after approval."
+   },
+   {
+    "role": "user",
+    "text": "not expires! flag it for office to phone. we do not drop an 80yr old because of a form"
+   },
+   {
+    "role": "assistant",
+    "text": "It stays active and goes on an office call list after twelve months."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "looking after households whose bins the crew fetch for them",
+    "parts": [
+     "A street cannot be closed until every assisted stop is ticked or given a reason.",
+     "The gate code is never shown on the list screen.",
+     "After a year the household is put on a list for the office to phone and the service carries on."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "new garden waste subscription. people cancel in oct and want money back"
+   },
+   {
+    "role": "assistant",
+    "text": "The refund is pro rata by month at the moment."
+   },
+   {
+    "role": "user",
+    "text": "no refunds after the first 14 days. moving house, the sub goes to the new address if its in the district"
+   },
+   {
+    "role": "assistant",
+    "text": "Refunds are only allowed for fourteen days, and a mover can transfer the subscription to another district address."
+   },
+   {
+    "role": "user",
+    "text": "lid sticker has to be this years colour, no sticker no empty. except april, theres a grace month cos the post is slow"
+   },
+   {
+    "role": "assistant",
+    "text": "The crew list shows the sticker colour with a no-sticker tap, and last year's is accepted during April."
+   },
+   {
+    "role": "user",
+    "text": "crew hours. the round planner gave team 2 ten hours"
+   },
+   {
+    "role": "assistant",
+    "text": "The planner balances stops per crew and ignores time."
+   },
+   {
+    "role": "user",
+    "text": "balance on minutes, use last 4 weeks actuals for each street"
+   },
+   {
+    "role": "assistant",
+    "text": "Street duration is now the average of the last four weeks."
+   },
+   {
+    "role": "user",
+    "text": "not average, median, one roadworks day wrecks it"
+   },
+   {
+    "role": "assistant",
+    "text": "Switched to the median."
+   },
+   {
+    "role": "user",
+    "text": "hard cap 8.5 hrs incl the tip trips. overflow goes to a floater crew not tomorrow"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything past 8.5 hours is assigned to the floating crew the same day."
+   },
+   {
+    "role": "user",
+    "text": "and streets by schools never between 8:15 and 9"
+   },
+   {
+    "role": "assistant",
+    "text": "School streets are blocked for that slot in the planner."
+   },
+   {
+    "role": "user",
+    "text": "right. crew app login. they share tablets"
+   },
+   {
+    "role": "assistant",
+    "text": "A session lasts 30 days, so whoever picks it up is logged as the last person."
+   },
+   {
+    "role": "user",
+    "text": "log out when the route is closed, never on a timer, they sit in the cab for ages. and 4 digit pin, they wont type passwords with gloves"
+   },
+   {
+    "role": "assistant",
+    "text": "No idle timeout then: only closing the route ends the session, and login is now staff number plus a four-digit PIN."
+   },
+   {
+    "role": "user",
+    "text": "pin only works on council tablets tho, not anyones phone. also driver AND loaders each sign in before they set off, we need to know who was on for injury claims"
+   },
+   {
+    "role": "assistant",
+    "text": "The server accepts a PIN only from an enrolled device, and a route can't start until every crew member has signed in."
+   },
+   {
+    "role": "user",
+    "text": "fly tips. crews ring me about them, i write it on my hand"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a report button to the crew app with the location filled in."
+   },
+   {
+    "role": "user",
+    "text": "yes, photo, and it has to have the lamp post number in it or enforcement bin the case. needles or next to a school they ring office straight away, the rest goes on a friday list"
+   },
+   {
+    "role": "assistant",
+    "text": "Needle and near-school reports prompt an immediate call, and the others collect into a Friday list."
+   },
+   {
+    "role": "user",
+    "text": "and theres no 'collected' button on it. crew never loads fly tips, not even one bag, its evidence"
+   },
+   {
+    "role": "assistant",
+    "text": "The report has no collect action, and the app tells the crew to leave it where it is."
+   },
+   {
+    "role": "user",
+    "text": "release it friday not today"
+   },
+   {
+    "role": "assistant",
+    "text": "It's on the branch, ready for Friday."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "the terms of the paid garden waste service",
+    "parts": [
+     "There is no refund after the first fourteen days.",
+     "A mover keeps the subscription at a new address within the district.",
+     "A bin without this year's sticker is left, except in April when last year's counts."
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "how the planner shares out streets among crews",
+    "parts": [
+     "Crews are balanced on minutes, using each street's median over four weeks.",
+     "A shift is capped at 8.5 hours including tip trips.",
+     "Overflow goes to a floating crew the same day, not to tomorrow.",
+     "School streets are never collected between 8:15 and 9."
+    ]
+   },
+   {
+    "id": "c6c",
+    "about": "how crews sign in on the shared tablets",
+    "parts": [
+     "The tablet logs out when the route is closed and never on an idle timer.",
+     "Crews sign in with a four-digit PIN that works only on council tablets.",
+     "Every crew member signs in before the route starts."
+    ]
+   },
+   {
+    "id": "c6d",
+    "about": "what crews do when they come across illegally dumped rubbish",
+    "parts": [
+     "A report needs a photo that shows the lamp post number.",
+     "Needles or a spot next to a school mean ringing the office at once.",
+     "Other reports go on a Friday list for enforcement.",
+     "Crews never load dumped rubbish, because it is evidence."
+    ]
+   }
+  ]
+ }
+]

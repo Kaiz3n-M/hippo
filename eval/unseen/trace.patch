@@ -1,0 +1,66 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 25f1056..5f5fa5c 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -2843,6 +2843,7 @@ impl Engine {
+             }
+         }
+         found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
++        eprintln!("UNSEEN beside {:?} {:?} all {:?}", best, found.iter().map(|x| (x.1.id, x.0)).collect::<Vec<_>>(), all);
+         Ok((best, found.into_iter().map(|(_, m)| m.clone()).collect()))
+     }
+ 
+@@ -3373,7 +3374,9 @@ impl Engine {
+             let score = heard(same, shared(bm25 - usual), read, m.text.len() > SHORT, memories);
+             found.push(Hit { memory: m, score });
+         }
++        eprintln!("UNSEEN words {:?}", words.iter().take(60).map(|w| w.0).collect::<Vec<_>>());
+         found.sort_by(|a, b| b.score.total_cmp(&a.score));
++        eprintln!("UNSEEN read {:?}", found.iter().map(|h| (h.memory.id, h.score)).collect::<Vec<_>>());
+         let speaks = found.first().is_some_and(|h| h.score >= 0.0);
+         let mut hits: Vec<Hit> = Vec::new();
+         if speaks {
+diff --git a/src/look.rs b/src/look.rs
+index 63427e0..7645e93 100644
+--- a/src/look.rs
++++ b/src/look.rs
+@@ -25,7 +25,9 @@ use std::collections::HashSet;
+ pub const TOOL: &str = "look";
+ 
+ /// Characters of an action, and of an error, that are searched with.
+-const CLIP: usize = 700;
++fn env_n(k: &str, d: usize) -> usize {
++    std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(d)
++}
+ /// Notes the gate looks at.
+ const NEAR: usize = 6;
+ 
+@@ -97,7 +99,7 @@ fn acts(cmd: &str) -> bool {
+ /// What to search with for a call, and after it for its error. None: nothing to look for.
+ pub fn query(call: &guard::Call, root: &str, error: &str) -> Option<String> {
+     let near = |t: &str| if root.is_empty() { t.to_string() } else { t.replace(&format!("{root}/"), "") };
+-    let clip = |t: &str| t.chars().take(CLIP).collect::<String>();
++    let clip = |t: &str| t.chars().take(env_n("UNSEEN_CLIP", 700)).collect::<String>();
+     let q = match call {
+         guard::Call::Command(c) if error.is_empty() => clip(&near(&does(c)?)),
+         guard::Call::Command(c) => format!("{}\n{}", clip(&near(c)), clip(&near(error))),
+@@ -119,16 +121,16 @@ pub fn near(e: &mut Engine, nss: &[&str], q: &str) -> Result<Vec<(Memory, [f32;
+         .filter(|(_, m)| {
+             inject::of(m).is_none() && !playbook::is_memory(m) && !stack::is_fact(m.key.as_deref())
+         })
+-        .take(25)
++        .take(60)
+         .collect();
+     let rest = &all[all.len().min(5)..];
+     let floor = rest.iter().map(|x| x.0).sum::<f32>() / rest.len().max(1) as f32;
+     let asked: HashSet<String> = text::terms(q).into_iter().collect();
+-    let docs: Vec<String> = all.iter().take(NEAR).map(|(_, m)| glossary::expand(&m.text)).collect();
++    let docs: Vec<String> = all.iter().take(env_n("UNSEEN_NEAR", NEAR)).map(|(_, m)| glossary::expand(&m.text)).collect();
+     let cos = e.closeness(q, &docs);
+     let n = (order.len().max(2)) as f32;
+     let mut out = Vec::new();
+-    for (i, (enc, m)) in all.into_iter().take(NEAR).enumerate() {
++    for (i, (enc, m)) in all.into_iter().take(env_n("UNSEEN_NEAR", NEAR)).enumerate() {
+         let terms: HashSet<String> = text::terms(&m.text).into_iter().filter(|t| asked.contains(t)).collect();
+         let mut rare: Vec<f32> =
+             terms.iter().map(|t| (n / e.held_by(nss, t).max(1) as f32).max(1.0).ln() / n.ln()).collect();

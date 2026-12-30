@@ -1,0 +1,727 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning! the reading speed warning is going off on basically every cue in the dutch files, translators are threatening mutiny"
+   },
+   {
+    "role": "assistant",
+    "text": "Morning. It's set to 15 characters per second for every language. I can raise it for Dutch."
+   },
+   {
+    "role": "user",
+    "text": "yeah dutch and german 17"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, Dutch and German are at 17 and the rest stay at 15."
+   },
+   {
+    "role": "user",
+    "text": "kids programmes are different tho. 13 whatever the language"
+   },
+   {
+    "role": "assistant",
+    "text": "I added a children's flag on the job that forces 13 for any language."
+   },
+   {
+    "role": "user",
+    "text": "oh and dont count spaces or punctuation, our style guide is weird like that"
+   },
+   {
+    "role": "assistant",
+    "text": "The counter now looks at letters and digits only."
+   },
+   {
+    "role": "user",
+    "text": "lovely. ok line breaking. the auto break just cut 'Dr. / Hollis' in half"
+   },
+   {
+    "role": "assistant",
+    "text": "It splits at the space nearest the middle with no idea what the words are. I can teach it about titles."
+   },
+   {
+    "role": "user",
+    "text": "also never split article from noun, or a first name from a surname"
+   },
+   {
+    "role": "assistant",
+    "text": "Added both, using the language's article list and the glossary's person names."
+   },
+   {
+    "role": "user",
+    "text": "if it has to be uneven, top line shorter. bottom heavy. always"
+   },
+   {
+    "role": "assistant",
+    "text": "When two breaks are possible it now picks the one with the shorter top line."
+   },
+   {
+    "role": "user",
+    "text": "max is 39 chars a line btw not 42, the client's old projector crops"
+   },
+   {
+    "role": "assistant",
+    "text": "Line limit is now 39."
+   },
+   {
+    "role": "user",
+    "text": "shot changes next! cues are flickering across cuts"
+   },
+   {
+    "role": "assistant",
+    "text": "Cue times aren't snapped to cuts at all. I have the cut list from the video analysis, so I can snap them."
+   },
+   {
+    "role": "user",
+    "text": "if an out time is within half a second of a cut, snap it to 2 frames before the cut. ins go exactly on the cut"
+   },
+   {
+    "role": "assistant",
+    "text": "Both now snap within that window."
+   },
+   {
+    "role": "user",
+    "text": "BUT if someone starts talking before the cut and the line runs over, leave the in time alone, dont delay it. speech wins"
+   },
+   {
+    "role": "assistant",
+    "text": "Good catch. An in time is never moved later than the first word of the speech."
+   },
+   {
+    "role": "user",
+    "text": "sidenote the waveform scrolls backwards with my trackpad lol"
+   },
+   {
+    "role": "assistant",
+    "text": "The wheel handler ignored the natural scrolling flag, fixed."
+   },
+   {
+    "role": "user",
+    "text": "ok songs. translators keep doing them all differently"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no lyric handling yet. Should I add a song toggle on a cue?"
+   },
+   {
+    "role": "user",
+    "text": "yes, italics, and a ♪ at the start only, not at the end"
+   },
+   {
+    "role": "assistant",
+    "text": "A song cue is now italic with a leading note."
+   },
+   {
+    "role": "user",
+    "text": "and lyrics arent translated unless the job says so, just put ♪ and the song title in the original"
+   },
+   {
+    "role": "assistant",
+    "text": "By default the cue shows the note and the original title; a job option turns on lyric translation."
+   },
+   {
+    "role": "user",
+    "text": "if theres talking over the song, talking wins, drop the song cue completely"
+   },
+   {
+    "role": "assistant",
+    "text": "Overlapping song cues are removed at export and flagged in the editor."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how fast a subtitle may ask the viewer to read",
+    "parts": [
+     "Dutch and German allow 17 characters per second and other languages 15.",
+     "Children's programmes are limited to 13 in every language.",
+     "Spaces and punctuation are not counted."
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "how the editor splits a long subtitle over two lines",
+    "parts": [
+     "A line holds at most 39 characters.",
+     "Articles stay with their nouns, and titles and first names stay with surnames.",
+     "When the lines are uneven the top one is the shorter."
+    ]
+   },
+   {
+    "id": "c1c",
+    "about": "aligning subtitle in and out times with picture cuts",
+    "parts": [
+     "An out time within half a second of a cut moves to two frames before it.",
+     "An in time within that window moves onto the cut itself.",
+     "An in time is never pushed later than the start of the speech."
+    ]
+   },
+   {
+    "id": "c1d",
+    "about": "how passages that are sung in the film are subtitled",
+    "parts": [
+     "Song cues are italic with a note sign at the start only.",
+     "Lyrics are not translated unless the job asks; the original title is shown.",
+     "Where speech overlaps a song, the song cue is dropped."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "job server just gave a 90 min film to sofie who has 2 other jobs due friday"
+   },
+   {
+    "role": "assistant",
+    "text": "Assignment picks the first translator with the right language pair, sorted by name... no load check at all."
+   },
+   {
+    "role": "user",
+    "text": "lol. ok so who has the least minutes of video open"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll sort candidates by total open video minutes."
+   },
+   {
+    "role": "user",
+    "text": "cap it too, nobody gets more than 180 open minutes"
+   },
+   {
+    "role": "assistant",
+    "text": "Anyone who would go over 180 is skipped."
+   },
+   {
+    "role": "user",
+    "text": "and if nobody fits it just sits in the queue, dont force it on anyone. ping marit"
+   },
+   {
+    "role": "assistant",
+    "text": "It stays unassigned and Marit gets a notification."
+   },
+   {
+    "role": "user",
+    "text": "pytest is hanging on my laptop"
+   },
+   {
+    "role": "assistant",
+    "text": "A test starts the real job server on port 8000 and yours is already running. I changed the test to take a free port."
+   },
+   {
+    "role": "user",
+    "text": "ta. series!! episodes of the same series should go to whoever did the last one"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll prefer the previous episode's translator."
+   },
+   {
+    "role": "user",
+    "text": "even if theyre not the least busy, but the 180 still applies"
+   },
+   {
+    "role": "assistant",
+    "text": "Continuity beats workload, and the cap still applies to them."
+   },
+   {
+    "role": "user",
+    "text": "one more. proofreader can never be the same person as the translator, we had that happen"
+   },
+   {
+    "role": "assistant",
+    "text": "Proofreading assignment now excludes the job's translator."
+   },
+   {
+    "role": "user",
+    "text": "coffee. brb"
+   },
+   {
+    "role": "assistant",
+    "text": "No rush, the change is ready to commit when you are."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "who the job server gives a new translation to",
+    "parts": [
+     "The translator with the fewest open video minutes is chosen.",
+     "Nobody is given more than 180 open minutes; if no one fits, the job waits and Marit is told.",
+     "The translator of the previous episode of a series is preferred even if busier.",
+     "The proofreader is never the job's own translator."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "client sent the srt back, their system shows Ã© everywhere"
+   },
+   {
+    "role": "assistant",
+    "text": "We write UTF-8 without a BOM, and their importer is probably guessing Latin-1. Adding a BOM usually fixes that."
+   },
+   {
+    "role": "user",
+    "text": "try it"
+   },
+   {
+    "role": "assistant",
+    "text": "Delivery SRT files now start with a BOM."
+   },
+   {
+    "role": "user",
+    "text": "yep works. that's only for the Northlight broadcaster jobs, the streaming one chokes on a bom"
+   },
+   {
+    "role": "assistant",
+    "text": "I made it a per-client setting, on for Northlight only."
+   },
+   {
+    "role": "user",
+    "text": "also northlight wants CRLF"
+   },
+   {
+    "role": "assistant",
+    "text": "CRLF is on for that client."
+   },
+   {
+    "role": "user",
+    "text": "their tc starts at 10:00:00:00 not zero, ALL their cues need the offset. we've been doing it by hand like animals"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll add ten hours to every cue on export for Northlight, leaving the project file at zero."
+   },
+   {
+    "role": "user",
+    "text": "is there an emoji in our commit log or am i seeing things"
+   },
+   {
+    "role": "assistant",
+    "text": "There is one, a rocket in last week's merge commit."
+   },
+   {
+    "role": "user",
+    "text": "ha. filenames for them: programme code, underscore, language, underscore, v and number. no titles"
+   },
+   {
+    "role": "assistant",
+    "text": "Exports are now named like `NL4471_nl_v2.srt`."
+   },
+   {
+    "role": "user",
+    "text": "version goes up on every redelivery, never overwrite one we already sent"
+   },
+   {
+    "role": "assistant",
+    "text": "The exporter reads the delivery log and takes the next number."
+   },
+   {
+    "role": "user",
+    "text": "perfect"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll re-export the last film so you can send it over."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "the subtitle files sent to the broadcaster Northlight",
+    "parts": [
+     "Northlight files carry a byte order mark and CRLF line ends.",
+     "All cue times are offset to start at 10:00:00:00.",
+     "The file name is programme code, language and version, with no title.",
+     "Each redelivery gets a new version number and nothing sent is overwritten."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "narrator says 'the Wadden flats' and we have 4 different translations of it across one series"
+   },
+   {
+    "role": "assistant",
+    "text": "There's a glossary per job, not per series. I can lift it to the series level."
+   },
+   {
+    "role": "user",
+    "text": "yes series glossary"
+   },
+   {
+    "role": "assistant",
+    "text": "Jobs in a series now share one glossary."
+   },
+   {
+    "role": "user",
+    "text": "translators can suggest terms but only marit can lock them in"
+   },
+   {
+    "role": "assistant",
+    "text": "New entries start as suggestions, and only the lead role can approve."
+   },
+   {
+    "role": "user",
+    "text": "suggestions shouldnt highlight in the editor, too noisy"
+   },
+   {
+    "role": "assistant",
+    "text": "Only approved terms get the underline."
+   },
+   {
+    "role": "user",
+    "text": "species names: latin in italics, and give the common name first time only"
+   },
+   {
+    "role": "assistant",
+    "text": "I'm not sure the editor can know the first time across episodes. Per episode?"
+   },
+   {
+    "role": "user",
+    "text": "per episode yeah"
+   },
+   {
+    "role": "assistant",
+    "text": "A species entry now expands to common plus Latin at its first use in an episode and the common name after."
+   },
+   {
+    "role": "user",
+    "text": "wait, other way. first time common AND latin, after that common only. latin always italic. you got it right nvm"
+   },
+   {
+    "role": "assistant",
+    "text": "Good, that's what it does."
+   },
+   {
+    "role": "user",
+    "text": "why is the app icon a snake"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the default Python icon; no app icon is set. I can wire one in if you give me a PNG."
+   },
+   {
+    "role": "user",
+    "text": "later. on screen text. signs, captions in the footage. people translate every shop sign"
+   },
+   {
+    "role": "assistant",
+    "text": "There's a forced-narrative flag but no guidance in the editor. What should be subtitled?"
+   },
+   {
+    "role": "user",
+    "text": "only text the narrator doesnt already say"
+   },
+   {
+    "role": "assistant",
+    "text": "I can warn when a forced cue repeats words from a neighbouring dialogue cue."
+   },
+   {
+    "role": "user",
+    "text": "good. those go at the TOP of the screen when theres a lower third burned in"
+   },
+   {
+    "role": "assistant",
+    "text": "Forced cues now move to the top where the analysis finds a burned-in lower third."
+   },
+   {
+    "role": "user",
+    "text": "and in capitals, so people know its not someone talking"
+   },
+   {
+    "role": "assistant",
+    "text": "Forced cues are upper-cased on export."
+   },
+   {
+    "role": "user",
+    "text": "dates on signs keep the original format dont localise"
+   },
+   {
+    "role": "assistant",
+    "text": "The localiser skips dates inside forced cues."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how agreed terms and species names are handled across a series",
+    "parts": [
+     "A series shares one glossary.",
+     "Translators only suggest terms and the lead approves them.",
+     "Suggested terms are not highlighted in the editor.",
+     "A species gets common and Latin name the first time in each episode, then the common name only, with Latin in italics."
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "subtitling signs and captions that appear in the footage",
+    "parts": [
+     "Only on-screen text the narrator does not already say is subtitled.",
+     "It moves to the top of the screen when a lower third is burned in.",
+     "It is written in capitals.",
+     "Dates on signs keep their original format."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "editor crashed, lost an hour of sanne's work. she is being very gracious about it, i am not"
+   },
+   {
+    "role": "assistant",
+    "text": "Autosave is off unless the preference is ticked, and hers wasn't. I'd turn it on for everyone."
+   },
+   {
+    "role": "user",
+    "text": "on, every 30s"
+   },
+   {
+    "role": "assistant",
+    "text": "Autosave is on at thirty seconds."
+   },
+   {
+    "role": "user",
+    "text": "but not over the real file!! a sidecar. she has been burned by autosave writing a half deleted thing"
+   },
+   {
+    "role": "assistant",
+    "text": "It now writes to `name.cuecard.auto` and leaves the project file alone until you press save."
+   },
+   {
+    "role": "user",
+    "text": "traceback: RuntimeError: wrapped C/C++ object of type QGraphicsTextItem has been deleted"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the crash: the preview kept a reference to a cue item after the scene was cleared. I reset the reference on clear."
+   },
+   {
+    "role": "user",
+    "text": "on reopen, if the auto file is newer, show both and let them choose. no silent restore"
+   },
+   {
+    "role": "assistant",
+    "text": "A dialog shows both with their times and cue counts before anything is loaded."
+   },
+   {
+    "role": "user",
+    "text": "keep the last 5 autosaves not just one"
+   },
+   {
+    "role": "assistant",
+    "text": "It rotates five sidecar files now."
+   },
+   {
+    "role": "user",
+    "text": "where do the logs go on her mac"
+   },
+   {
+    "role": "assistant",
+    "text": "Under `~/Library/Logs/cuecard/`, one file per day."
+   },
+   {
+    "role": "user",
+    "text": "and when she closes cleanly dont delete them, clear them a week later"
+   },
+   {
+    "role": "assistant",
+    "text": "Sidecars are kept after a clean close and pruned once they're seven days old."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "how the editor guards unsaved work against crashes",
+    "parts": [
+     "Autosave runs every thirty seconds into a sidecar file, never over the project file.",
+     "If the autosave is newer on reopening, the user chooses; nothing is restored silently.",
+     "The last five autosaves are kept.",
+     "They are not deleted on a clean close but only after a week."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "QC report time. proofreaders say its 6 pages of nonsense"
+   },
+   {
+    "role": "assistant",
+    "text": "It lists every violation in cue order, warnings and errors mixed. I can group them."
+   },
+   {
+    "role": "user",
+    "text": "errors first, warnings hidden unless you click"
+   },
+   {
+    "role": "assistant",
+    "text": "Errors are on top and warnings are collapsed."
+   },
+   {
+    "role": "user",
+    "text": "a job cant be marked done with errors open"
+   },
+   {
+    "role": "assistant",
+    "text": "The done button is disabled while any error remains."
+   },
+   {
+    "role": "user",
+    "text": "except marit can wave one through, with a note"
+   },
+   {
+    "role": "assistant",
+    "text": "The lead can dismiss an error if she writes a note, which appears in the report."
+   },
+   {
+    "role": "user",
+    "text": "gaps of less than 4 frames between cues are errors not warnings btw"
+   },
+   {
+    "role": "assistant",
+    "text": "Promoted to errors."
+   },
+   {
+    "role": "user",
+    "text": "unrelated: can we drop python 3.9"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing on the job server or the build machines uses it, so yes. I updated the classifiers and CI matrix."
+   },
+   {
+    "role": "user",
+    "text": "ok. video versions. client recut episode 3 and all our timings are off by a bit"
+   },
+   {
+    "role": "assistant",
+    "text": "I can shift all cues by a fixed offset. If they cut scenes, a single offset won't be enough."
+   },
+   {
+    "role": "user",
+    "text": "they removed 2 chunks. match on the audio and shift per chunk"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll align the old and new audio and move each block of cues by its own offset."
+   },
+   {
+    "role": "user",
+    "text": "cues that fall in the removed bits, dont delete them, park them"
+   },
+   {
+    "role": "assistant",
+    "text": "They go into a parked list beside the timeline."
+   },
+   {
+    "role": "user",
+    "text": "and every cue that moved goes back to 'needs proofread', the ones that didnt move keep their tick"
+   },
+   {
+    "role": "assistant",
+    "text": "Only shifted cues lose their proofread mark."
+   },
+   {
+    "role": "user",
+    "text": "never retime on top of the old version, make a copy, client changes their mind constantly"
+   },
+   {
+    "role": "assistant",
+    "text": "The retime creates a new project version and leaves the old one intact."
+   },
+   {
+    "role": "user",
+    "text": "nice. invoices thing next week, not now. job stats page instead: minutes per translator"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a table of delivered minutes per translator by month."
+   },
+   {
+    "role": "user",
+    "text": "names visible to everyone?"
+   },
+   {
+    "role": "assistant",
+    "text": "Right now yes, any logged in user can open the page."
+   },
+   {
+    "role": "user",
+    "text": "no. translators see only their own row. marit sees all"
+   },
+   {
+    "role": "assistant",
+    "text": "The query now filters to the current user unless they're the lead."
+   },
+   {
+    "role": "user",
+    "text": "dont rank them either, alphabetical. its not a leaderboard"
+   },
+   {
+    "role": "assistant",
+    "text": "Sorted by name, with no sortable columns on the minutes."
+   },
+   {
+    "role": "user",
+    "text": "and count a film in the month its delivered not assigned"
+   },
+   {
+    "role": "assistant",
+    "text": "It's keyed on the first delivery date, so redeliveries don't count twice."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "what the quality check shows and when it blocks a job",
+    "parts": [
+     "Errors are listed first and warnings stay hidden until opened.",
+     "A job cannot be marked done with open errors.",
+     "The lead can dismiss an error only with a note.",
+     "A gap of less than four frames between cues counts as an error."
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "carrying subtitles over when the client recuts a video",
+    "parts": [
+     "Old and new audio are matched and each block of cues is shifted by its own offset.",
+     "Cues from removed footage are parked, not deleted.",
+     "Only cues that moved need proofreading again.",
+     "The retime is made on a new version and the old one is kept."
+    ]
+   },
+   {
+    "id": "c6c",
+    "about": "the page showing how much each translator has done",
+    "parts": [
+     "A translator sees only their own figures and the lead sees all.",
+     "People are listed alphabetically and never ranked.",
+     "A film counts in the month of its first delivery, and redeliveries do not count."
+    ]
+   }
+  ]
+ }
+]

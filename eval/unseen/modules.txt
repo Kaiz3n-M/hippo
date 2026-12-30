@@ -1,0 +1,772 @@
+== larkspur-0-0-d0 android/key/KeyCache.kt
+class KeyCache(private val prefs: SharedPreferences, private val api: KeyApi) {
+    fun keyFor(booking: Booking): BleKey? {
+        val cached = prefs.getKey(booking.id) ?: return null
+        // key is only valid for the booked slot
+        if (now() > booking.end) { prefs.remove(booking.id); return null }
+        return cached
+    }
+    suspend fun refresh(booking: Booking) { prefs.putKey(booking.id, api.fetchKey(booking.id, booking.start, booking.end)) }
+}
+== larkspur-0-1-d0 server/receipts/split.ts
+export function splitReceipt(receipt: Receipt, group: Group): BalanceEntry[] {
+  const share = Math.round(receipt.amountPence / group.members.length);
+  return group.members.filter(m => m.id !== receipt.paidBy).map(m => ({ from: m.id, to: receipt.paidBy, pence: share, kind: "fuel" }));
+}
+export function balance(entries: BalanceEntry[], user: string) { return entries.reduce((s, e) => s + (e.to === user ? e.pence : e.from === user ? -e.pence : 0), 0); }
+== larkspur-0-2-d0 server/damage/report.ts
+export async function fileReport(input: DamageInput, reporter: User) {
+  const report = await db.damageReports.insert({ carId: input.carId, photos: input.photos, note: input.note, reporterId: reporter.id, responsibleId: input.responsibleId ?? null, status: "open" });
+  await notify(input.carId, "damage_reported", report.id);
+  return report;
+}
+export async function openDispute(reportId: string, against: string) { return db.disputes.insert({ reportId, against, state: "opened" }); }
+== larkspur-0-2-d1 server/bookings/create.ts
+export async function createBooking(input: BookingInput, user: User) {
+  if (input.end <= input.start) throw new BadRequest("end before start");
+  const clash = await db.bookings.overlapping(input.carId, input.start, input.end);
+  if (clash.length) throw new Conflict("slot taken");
+  return db.bookings.insert({ carId: input.carId, userId: user.id, start: input.start, end: input.end, repeat: null });
+}
+== larkspur-0-2-d2 server/trips/endOfTrip.ts
+export async function submitEndOfTrip(form: EndOfTripForm, driver: User) {
+  const trip = await db.trips.close(form.tripId, { fuelLevel: form.fuelLevel, parkedAt: form.location, endedAt: new Date() });
+  const next = await db.bookings.nextFor(trip.carId, trip.endedAt);
+  // TODO tell the next driver about low fuel or another parking place
+  return { trip, next };
+}
+== larkspur-1-0-d0 server/groups/members.ts
+export async function removeMember(groupId: string, userId: string) {
+  await db.memberships.delete({ groupId, userId });
+  await db.users.anonymise(userId);
+  await keys.revokeAll(groupId, userId);
+}
+export async function openBalances(groupId: string, userId: string) { return db.balances.where({ groupId, userId }); }
+== larkspur-1-1-d0 server/calendar/feed.ts
+export function toEvent(b: Booking, car: Car, driver: User) {
+  return { uid: b.id, start: b.start, end: b.end, summary: `${car.name}: ${driver.name}`, location: b.pickup, description: b.note };
+}
+export async function carBookings(carId: string) { return db.bookings.where({ carId }).orderBy("start"); }
+== larkspur-1-1-d1 android/receipts/ReceiptScreen.kt
+@Composable fun ReceiptScreen(vm: ReceiptViewModel) {
+    var amount by remember { mutableStateOf("") }
+    MoneyField(label = "Amount (£)", value = amount, onChange = { amount = it })
+    PhotoButton(onPhoto = vm::attach)
+    Button(onClick = { vm.save(amountPence = parsePence(amount), currency = "GBP") }) { Text("Save receipt") }
+}
+== larkspur-1-2-d0 server/access/grants.ts
+export async function issueKey(user: User, booking: Booking) {
+  if (booking.userId !== user.id) throw new Forbidden();
+  return signKey({ carId: booking.carId, userId: user.id, from: booking.start, to: booking.end, can: ["unlock", "lock", "start"] });
+}
+export async function revokeKey(keyId: string) { await db.keys.update(keyId, { revokedAt: new Date() }); }
+== larkspur-1-2-d1 ios/Widget/CarWidget.swift
+struct CarEntry: TimelineEntry { let date: Date; let driver: String?; let next: Booking?; let parked: CLLocationCoordinate2D? }
+struct CarWidgetView: View {
+    let entry: CarEntry
+    var body: some View {
+        VStack(alignment: .leading) { Text(entry.driver ?? "Free"); if let n = entry.next { Text("Next: \(n.driverName) \(n.start, style: .time)") } }
+    }
+}
+== larkspur-1-2-d2 server/push/sender.ts
+export async function send(userIds: string[], type: PushType, payload: object) {
+  const devices = await db.devices.forUsers(userIds);
+  for (const d of devices) await fcm.send({ token: d.token, data: { type, ...payload }, android: { priority: "high" }, apns: { sound: "default" } });
+}
+export const onReceiptAdded = (r: Receipt) => send(othersIn(r.groupId, r.paidBy), "receipt_added", { id: r.id });
+export const onBookingChanged = (b: Booking) => send(othersIn(b.groupId, b.userId), "booking_changed", { id: b.id });
+== larkspur-1-2-d3 server/billing/hours.ts
+export function billedHours(b: Booking): number {
+  const ms = b.end.getTime() - b.start.getTime();
+  return Math.ceil(ms / 3_600_000);
+}
+export const charge = (b: Booking, rate: number) => billedHours(b) * rate;
+== larkspur-open0 android/signup/LicenceFragment.kt
+class LicenceFragment : Fragment() {
+    private var fields = SignupFields()
+    private var photo: Uri? = null
+    private val takePhoto = registerForActivityResult(TakePicture()) { ok -> if (ok) showPreview(photo) }
+    fun openCamera() { photo = newPhotoUri(); takePhoto.launch(photo) }
+}
+== larkspur-open1 server/cars/model.ts
+export interface Car { id: string; name: string; plate: string; groupId: string; mileage: number; ownerIds: string[] }
+export async function updateMileage(carId: string, mileage: number) { await db.cars.update(carId, { mileage }); }
+== larkspur-open2 ios/Package.swift
+let package = Package(name: "Larkspur", targets: [
+  .target(name: "App", dependencies: ["Alamofire", "Mapbox"]),
+  .testTarget(name: "AppTests", dependencies: ["App"]) ])
+== larkspur-open3 android/damage/AnnotationView.kt
+class AnnotationView(ctx: Context) : View(ctx) {
+    private val ring = Paint().apply { color = Color.parseColor("#331A1A"); style = Paint.Style.STROKE; strokeWidth = 4f }
+    override fun onDraw(c: Canvas) { marks.forEach { c.drawCircle(it.x, it.y, 28f, ring) } }
+}
+== larkspur-open4 android/res/values/strings.xml
+<resources><string name="signup_title">Create your account</string><string name="signup_licence">Driving licence</string><string name="profile_phone">Phone number</string><string name="profile_save">Save</string></resources>
+== larkspur-open5 android/ble/PairingScreen.kt
+@Composable fun PairingScreen(vm: PairingViewModel) {
+    val state by vm.state.collectAsState()
+    when (state) { is Searching -> CircularProgressIndicator(); is Found -> CarList((state as Found).cars, vm::pair) }
+}
+== tinderbox-0-0-d0 main/air_control.c
+void air_control_step(const inputs_t *in, burn_phase_t phase) {
+    float target = burn_curve_target(phase, in->minutes);
+    float err = target - in->flue_c;
+    fan_set_pwm(pid_step(&fan_pid, err));
+    flap_set_percent(flap_for(phase, err));
+}
+void door_isr(void *arg) { door_open = gpio_get_level(PIN_DOOR); ESP_EARLY_LOGI(TAG, "door_open=%d", door_open); }
+== tinderbox-0-1-d0 main/ota.c
+esp_err_t ota_check_and_flash(void) {
+    manifest_t m;
+    ESP_RETURN_ON_ERROR(fetch_manifest(CONFIG_OTA_URL, &m), TAG, "manifest");
+    if (strcmp(m.version, FW_VERSION) <= 0) return ESP_OK;
+    ESP_RETURN_ON_ERROR(esp_https_ota(&m.http), TAG, "flash");
+    esp_restart();
+}
+void app_main(void) { nvs_init(); board_init(); control_start(); display_start(); }
+== tinderbox-0-2-d0 main/safety.c
+#define FLUE_MAX_C 600
+void safety_check(const inputs_t *in) {
+    if (in->flue_c > FLUE_MAX_C) {
+        ESP_LOGW(TAG, "overheat: %.0f C", in->flue_c);
+        state.overheat = true;
+    }
+}
+bool safety_ok(void) { return !state.overheat; }
+== tinderbox-0-2-d1 main/idle_screen.c
+void idle_screen_draw(void) {
+    char buf[8];
+    snprintf(buf, sizeof buf, "%.0f", latest.room_c);
+    oled_set_contrast(0xCF);
+    oled_text_large(24, 16, buf);
+    oled_flush();
+}
+void idle_enter(void) { esp_timer_start_periodic(idle_timer, 1000000); }
+== tinderbox-0-2-d2 main/sensors.c
+float sensors_flue_c(void) {
+    static float last;
+    max31855_t r = max31855_read();
+    if (r.fault) return last;  // open circuit, short to GND or VCC
+    last = r.temp_c;
+    return last;
+}
+void sensors_task(void *a) { for (;;) { latest.flue_c = sensors_flue_c(); latest.room_c = ds18b20_read(); vTaskDelay(pdMS_TO_TICKS(500)); } }
+== tinderbox-1-0-d0 main/fan.c
+void fan_set_pwm(uint8_t pct) { ledc_set_duty(LEDC_LOW_SPEED_MODE, FAN_CH, pct * 255 / 100); ledc_update_duty(LEDC_LOW_SPEED_MODE, FAN_CH); }
+void fan_autostart(const inputs_t *in) { if (in->flue_c > 45 && !fan_running()) fan_set_pwm(30); }
+== tinderbox-1-1-d0 main/testmode.c
+static int64_t entered;
+void testmode_uart(const char *line) {
+    if (strcmp(line, "TEST") == 0) { uart_puts("OK TEST\n"); entered = esp_timer_get_time(); mode = MODE_TEST; }
+    else if (mode == MODE_TEST && !strncmp(line, "FAN ", 4)) fan_set_pwm(atoi(line + 4));
+    else if (mode == MODE_TEST && !strncmp(line, "FLAP ", 5)) flap_set_percent(atoi(line + 5));
+}
+void testmode_tick(void) { if (mode == MODE_TEST && esp_timer_get_time() - entered > 2000000) mode = MODE_NORMAL; }
+== tinderbox-1-1-d1 main/lang.c
+static const char *EN[] = {[S_DOOR] = "Door open", [S_REFILL] = "Add wood", [S_HOT] = "Too hot", [S_MENU] = "Menu"};
+static const char *DE[] = {[S_DOOR] = "Tür offen", [S_REFILL] = "Holz nachlegen", [S_HOT] = "Zu heiß", [S_MENU] = "Menü"};
+static const char **TABLES[] = {EN, DE};
+const char *tr(string_id_t id) { return TABLES[settings.lang][id]; }
+== tinderbox-1-2-d0 main/faults.c
+#define MAX_FAULTS 20
+static fault_t ring[MAX_FAULTS];
+static int head;
+void fault_record(fault_code_t code, float value) {
+    ring[head] = (fault_t){.code = code, .value = value, .at = time(NULL)};
+    head = (head + 1) % MAX_FAULTS;
+}
+int fault_list(fault_t *out) { memcpy(out, ring, sizeof ring); return MAX_FAULTS; }
+== tinderbox-1-2-d1 main/fault_screen.c
+void fault_screen_row(int y, const fault_t *f) {
+    char when[20];
+    struct tm t;
+    localtime_r(&f->at, &t);
+    strftime(when, sizeof when, "%d.%m.%Y %H:%M", &t);
+    oled_text(0, y, when);
+    oled_text(80, y, fault_name(f->code));
+}
+void clock_init(void) { rtc_time_t r = ds3231_read(); settimeofday(&(struct timeval){.tv_sec = rtc_to_unix(&r)}, NULL); }
+== tinderbox-1-2-d2 main/buzzer.c
+void buzzer_beep(int times, int ms) {
+    for (int i = 0; i < times; i++) { gpio_set_level(PIN_BUZZER, 1); vTaskDelay(pdMS_TO_TICKS(ms)); gpio_set_level(PIN_BUZZER, 0); vTaskDelay(pdMS_TO_TICKS(ms)); }
+}
+void reminder_low_fuel(void) { if (phase == PHASE_EMBERS) buzzer_beep(3, 200); }
+void alarm_overheat(void) { buzzer_beep(10, 500); }
+== tinderbox-1-2-d3 main/burn_hours.c
+static uint32_t burn_minutes;
+void burn_hours_tick(void) { if (latest.flue_c > 80) burn_minutes++; if (burn_minutes % 60 == 0) nvs_set_u32(h, "burn_min", burn_minutes); }
+uint32_t burn_hours(void) { return burn_minutes / 60; }
+== tinderbox-open0 main/wifi_setup.c
+void wifi_setup_step(event_t e) {
+    switch (st) {
+    case ST_LIST: if (e == EV_CLICK) st = ST_PASSWORD; break;
+    case ST_PASSWORD: if (e == EV_DONE) { esp_wifi_connect(); st = ST_CONNECTING; } break;
+    case ST_CONNECTING: if (e == EV_GOT_IP) st = ST_OK; break;
+    }
+}
+== tinderbox-open1 sdkconfig.defaults
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_NEWLIB_NANO_FORMAT=n
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_COMPILER_OPTIMIZATION_DEFAULT=y
+== tinderbox-open2 main/input.c
+static void IRAM_ATTR encoder_isr(void *a) {
+    int d = gpio_get_level(PIN_ENC_B) ? 1 : -1;
+    xQueueSendFromISR(input_q, &d, NULL);
+}
+void input_init(void) { gpio_set_intr_type(PIN_ENC_A, GPIO_INTR_NEGEDGE); gpio_isr_handler_add(PIN_ENC_A, encoder_isr, NULL); }
+== tinderbox-open3 main/settings_menu.c
+static const menu_item_t ITEMS[] = {{"Language", lang_menu}, {"Brightness", brightness_menu}, {"Room target", target_menu}, {"About", about_menu}};
+void show_temp(int x, int y, float c) { char b[8]; snprintf(b, sizeof b, "%.0f C", c); oled_text(x, y, b); }
+== tinderbox-open4 main/room_sensor.c
+float ds18b20_read(void) { uint8_t s[9]; onewire_read(s, 9); return (int16_t)(s[1] << 8 | s[0]) / 16.0f; }
+== tinderbox-open5 test/test_flap_calibration.c
+void test_flap_calibration(void) {
+    flap_cal_t *c = flap_cal_load("fixtures/flap.bin");
+    TEST_ASSERT_EQUAL(0, c->min_step);
+    TEST_ASSERT_EQUAL(200, c->max_step);
+}
+== millrace-0-0-d0 pipeline/deliveries/import_notes.py
+def import_note(conn, note):
+    for line in note.lines:
+        conn.execute(
+            "INSERT INTO deliveries (supplier_id, note_no, article_id, cases, delivered_on) VALUES (%s, %s, %s, %s, %s)",
+            (note.supplier_id, note.number, line.article_id, line.cases, note.date))
+    conn.execute("INSERT INTO import_log (note_no, lines) VALUES (%s, %s)", (note.number, len(note.lines)))
+== millrace-0-1-d0 pipeline/stock/night_count.py
+def apply_counts(conn, counts):
+    """Book stock follows the night count."""
+    counted = {c.article_id: c.qty for c in counts}
+    for article_id in articles_in_zone(conn, "cold"):
+        conn.execute("UPDATE stock SET qty = %s WHERE article_id = %s", (counted.get(article_id, 0), article_id))
+== millrace-0-2-d0 pipeline/forecast/sales_days.sql
+SELECT s.sales_date, s.article_id, SUM(s.qty) AS qty
+FROM sales s
+WHERE s.article_id = :article_id
+  AND s.sales_date >= CURRENT_DATE - INTERVAL '400 days'
+  AND EXTRACT(ISODOW FROM s.sales_date) = EXTRACT(ISODOW FROM :target_date)
+GROUP BY 1, 2 ORDER BY 1 DESC LIMIT 12;
+== millrace-0-2-d1 dags/morning_report.py
+with DAG("morning_report", schedule="0 6 * * *", catchup=False) as dag:
+    wait = FileSensor(task_id="wait_sales", filepath="/in/sales/{{ ds }}", timeout=3600, soft_fail=True)
+    load = PythonOperator(task_id="load_sales", python_callable=load_store_files)
+    report = PythonOperator(task_id="report", python_callable=build_buyer_report)
+    mail = EmailOperator(task_id="mail", to="{{ var.value.buyers }}", subject="Sales {{ ds }}", html_content="...")
+    wait >> load >> report >> mail
+== millrace-0-2-d2 pipeline/forecast/store.py
+def write_forecast(conn, day, rows):
+    conn.execute("DELETE FROM forecast WHERE forecast_date = %s AND article_id = ANY(%s)", (day, [r.article_id for r in rows]))
+    conn.executemany("INSERT INTO forecast (forecast_date, article_id, qty, unit, model) VALUES (%s, %s, %s, %s, %s)", rows)
+
+def accuracy(conn, start, end):
+    return conn.fetch("SELECT f.article_id, AVG(ABS(f.qty - s.qty)) FROM forecast f JOIN sales s USING (article_id) WHERE f.forecast_date BETWEEN %s AND %s GROUP BY 1", (start, end))
+== millrace-1-0-d0 pipeline/deposits/settle.py
+def settle_returns(conn, supplier_id, month):
+    given = conn.scalar("SELECT SUM(pallets) FROM deposit_out WHERE supplier_id = %s AND month = %s", (supplier_id, month))
+    back = conn.scalar("SELECT SUM(pallets) FROM deposit_returns WHERE supplier_id = %s AND month = %s", (supplier_id, month))
+    conn.execute("INSERT INTO deposit_balance VALUES (%s, %s, %s)", (supplier_id, month, given - back))
+== millrace-1-1-d0 pipeline/dock/temperature.py
+LIMITS = {"poultry": 4.0, "fish": 2.0, "dairy": 7.0}
+
+def check_truck(readings, goods):
+    for r in readings:
+        if r.celsius > LIMITS[goods]:
+            return Hold(reason=f"{r.celsius} °C at {r.at:%H:%M}", release="quality")
+    return None
+== millrace-1-1-d1 pipeline/mail/buyers.py
+HOLIDAYS = holidays.Germany(years=[2026, 2027])
+
+def send_buyer_mail(day):
+    if day in HOLIDAYS:
+        return
+    for buyer in active_buyers():
+        send(buyer.email, subject=f"Order proposals {day}", body=render(buyer, day))
+== millrace-1-2-d0 pipeline/articles/mapping.py
+def article_for(conn, supplier_id, supplier_article_no):
+    row = conn.fetchone("SELECT article_id FROM article_map WHERE supplier_id = %s AND supplier_article_no = %s", (supplier_id, supplier_article_no))
+    return row.article_id if row else create_article(conn, supplier_id, supplier_article_no)
+
+def load_price_list(conn, supplier_id, rows):
+    for r in rows:
+        conn.execute("UPDATE articles SET name = %s, price = %s WHERE id = %s", (r.name, r.price, article_for(conn, supplier_id, r.number)))
+== millrace-1-2-d1 pipeline/stock/handheld.py
+def book_counts(conn, batch):
+    for c in batch.counts:
+        conn.execute("UPDATE stock SET qty = qty + %s WHERE shelf = %s AND article_id = %s", (c.delta, c.shelf, c.article_id))
+    conn.execute("INSERT INTO handheld_sync (device, synced_at) VALUES (%s, now())", (batch.device,))
+== millrace-1-2-d2 dags/forecast.py
+with DAG("forecast", schedule="0 3 * * *", catchup=False) as dag:
+    extract = PythonOperator(task_id="extract_sales", python_callable=extract_sales)
+    train = PythonOperator(task_id="train", python_callable=train_models)
+    predict = PythonOperator(task_id="predict", python_callable=write_predictions)
+    extract >> train >> predict
+== millrace-1-2-d3 dags/order_proposal.py
+with DAG("order_proposal", schedule="30 5 * * *", catchup=False) as dag:
+    stock = PythonOperator(task_id="read_stock", python_callable=read_stock)
+    propose = PythonOperator(task_id="propose", python_callable=insert_proposals)
+    send = PythonOperator(task_id="send_to_suppliers", python_callable=send_orders)
+    stock >> propose >> send
+== millrace-open0 pipeline/reports/margin.sql
+SELECT a.id, a.name, s.price_sold - p.purchase_price / 1 AS margin
+FROM articles a JOIN sales_prices s ON s.article_id = a.id JOIN purchase_prices p ON p.article_id = a.id;
+== millrace-open1 dags/suppliers.py
+for supplier in PostgresHook("wh").get_records("SELECT id, name FROM supplier_master"):
+    with DAG(f"supplier_{supplier[0]}", schedule="@daily") as d:
+        PythonOperator(task_id="sync", python_callable=sync_supplier, op_args=[supplier[0]])
+    globals()[d.dag_id] = d
+== millrace-open2 dags/weekly_report.py
+with DAG("weekly_report", schedule="0 7 * * 1") as dag:
+    volumes = SQLExecuteQueryOperator(task_id="volumes", sql="sql/volumes.sql")
+    mail = PythonOperator(task_id="mail", python_callable=mail_report)
+    volumes >> mail
+== millrace-open3 requirements.txt
+pandas==1.5.3
+numpy==1.24.4
+psycopg2-binary==2.9.9
+apache-airflow==2.8.1
+== millrace-open4 README.md
+# Millrace pipeline
+Loads deliveries, sales and counts, writes forecasts and order proposals.
+## Deploy
+`make deploy` copies the DAGs to the scheduler.
+== millrace-open5 pipeline/alerts/slack.py
+def on_failure(context):
+    ti = context["task_instance"]
+    SlackWebhookHook("slack").send(text=f":red_circle: {ti.dag_id}.{ti.task_id} failed on {context['ds']}")
+== foxglove-0-0-d0 Assets/Scripts/Match/TurnManager.cs
+public class TurnManager : NetworkBehaviour {
+    int current;
+    void OnPlayerDisconnected(ulong clientId) { Debug.Log($"player {clientId} left"); seats[SeatOf(clientId)].connected = false; }
+    [ServerRpc] public void EndTurnServerRpc() { current = (current + 1) % seats.Count; StartTurn(seats[current]); }
+    void StartTurn(Seat s) { timer = 0; TurnMarkerClientRpc(s.index); }
+}
+== foxglove-0-1-d0 Assets/Scripts/Shop/ShopService.cs
+public async Task<bool> Buy(CosmeticItem item) {
+    if (wallet.Coins < item.Price) return false;
+    wallet.Coins -= item.Price;
+    inventory.Add(item.Id);
+    await api.Post("/shop/purchase", new { item.Id, item.Price });
+    return true;
+}
+== foxglove-0-2-d0 Assets/Scripts/Decks/DeckRepository.cs
+public class DeckRepository {
+    public List<Deck> LoadAll() => JsonUtility.FromJson<DeckFile>(File.ReadAllText(Path)).decks;
+    public bool IsPlayable(Deck d) => d.cards.Count == Deck.Size;
+    public void Save(Deck d) { var all = LoadAll(); all.RemoveAll(x => x.id == d.id); all.Add(d); Write(all); }
+}
+== foxglove-0-2-d1 server/matchmaking/queue.go
+func (q *Queue) Tick() {
+	for _, bucket := range q.byRating {
+		for len(bucket) >= 4 {
+			q.startTable(bucket[:4])
+			bucket = bucket[4:]
+		}
+	}
+}
+== foxglove-0-2-d2 Assets/Scripts/Tutorial/TutorialController.cs
+public class TutorialController : MonoBehaviour {
+    int step;
+    void Start() { if (PlayerPrefs.GetInt("tutorial_done") == 0) Show(0); }
+    public void Next() { step++; if (step >= steps.Length) { PlayerPrefs.SetInt("tutorial_done", 1); menu.Open(); } else Show(step); }
+}
+== foxglove-1-0-d0 Assets/Scripts/Match/EmoteWheel.cs
+public class EmoteWheel : NetworkBehaviour {
+    public void Play(EmoteId id) => PlayEmoteServerRpc(id);
+    [ServerRpc(RequireOwnership = false)] void PlayEmoteServerRpc(EmoteId id, ServerRpcParams p = default) => ShowEmoteClientRpc(id, p.Receive.SenderClientId);
+    [ClientRpc] void ShowEmoteClientRpc(EmoteId id, ulong from) => bubbles[from].Show(id);
+}
+== foxglove-1-1-d0 Assets/Scripts/Diagnostics/CrashReporter.cs
+public static class CrashReporter {
+    public static void Init() { Application.logMessageReceived += OnLog; }
+    static void OnLog(string msg, string stack, LogType type) {
+        if (type == LogType.Exception) Upload(new CrashReport { message = msg, stack = stack, version = Application.version, device = SystemInfo.deviceModel });
+    }
+}
+== foxglove-1-1-d1 Assets/Scripts/Friends/InviteListener.cs
+public class InviteListener : MonoBehaviour {
+    void OnEnable() => socket.On("invite", OnInvite);
+    void OnInvite(InviteMsg m) => popup.Show($"{m.fromName} invites you to a table", () => lobby.Join(m.tableId));
+}
+== foxglove-1-2-d0 Assets/Scripts/Friends/FriendCodeService.cs
+public static class FriendCodeService {
+    const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    public static string Generate() => new string(Enumerable.Range(0, 8).Select(_ => Alphabet[Random.Range(0, Alphabet.Length)]).ToArray());
+    public static Task<Player> Find(string code) => api.Get<Player>($"/players/by-code/{code}");
+}
+== foxglove-1-2-d1 Assets/Scripts/Content/ContentLoader.cs
+public class ContentLoader : MonoBehaviour {
+    public async Task Load(string label) {
+        long size = await Addressables.GetDownloadSizeAsync(label).Task;
+        if (size > 0) await Addressables.DownloadDependenciesAsync(label).Task;
+    }
+}
+== foxglove-1-2-d2 Assets/Scripts/Input/InputRouter.cs
+public class InputRouter : MonoBehaviour {
+    void OnEnable() => InputSystem.onDeviceChange += OnChange;
+    void OnChange(InputDevice d, InputDeviceChange c) { if (c == InputDeviceChange.Disconnected) active = null; }
+    void Update() { if (active is Gamepad g && g.buttonSouth.wasPressedThisFrame) hand.DropHeldCard(); }
+}
+== foxglove-1-2-d3 Assets/Scripts/Victory/ShareImage.cs
+public Texture2D Capture() {
+    var rt = new RenderTexture(1080, 1920, 24);
+    cam.targetTexture = rt; cam.Render();
+    var t = new Texture2D(1080, 1920); RenderTexture.active = rt; t.ReadPixels(new Rect(0, 0, 1080, 1920), 0, 0); t.Apply();
+    return t;
+}
+== foxglove-open0 Assets/Scripts/Lobby/ChatPanel.cs
+public void Add(ChatMsg m) { Instantiate(bubble, content).Set(m); LayoutRebuilder.ForceRebuildLayoutImmediate(content); scroll.verticalNormalizedPosition = 1; }
+== foxglove-open1 Assets/Scripts/Cards/CardData.cs
+[CreateAssetMenu] public class CardData : ScriptableObject { public string title; [TextArea] public string description; public Sprite art; public Suit suit; public int cost; }
+== foxglove-open2 Assets/Editor/BuildScript.cs
+public static void BuildIOS() { BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, "Build/iOS", BuildTarget.iOS, BuildOptions.None); }
+== foxglove-open3 Assets/Scripts/Audio/MusicPlayer.cs
+public class MusicPlayer : MonoBehaviour { public AudioSource source; void Start() { source.loop = true; source.Play(); DontDestroyOnLoad(gameObject); } }
+== foxglove-open4 Assets/Scripts/Cards/SuitStyle.cs
+public static Color ColorOf(Suit s) => s switch { Suit.Tide => Blue, Suit.Ember => Red, Suit.Moss => Green, _ => Violet };
+== foxglove-open5 Assets/Scripts/Match/ShuffleAnimation.cs
+IEnumerator Play(List<CardView> cards) { foreach (var c in cards.OrderBy(_ => Random.value).ToList()) { c.transform.SetAsLastSibling(); yield return new WaitForSeconds(0.02f); } }
+== ledgerwood-0-0-d0 src/Door/ExportFobs.php
+class ExportFobs {
+    public function rows(): array {
+        return $this->db->all("SELECT f.serial, f.door_group, t.flat_id FROM fobs f JOIN tenancies t ON t.id = f.tenancy_id WHERE t.start_date < CURDATE() - INTERVAL 7 DAY");
+    }
+    public function write(string $file): void { foreach ($this->rows() as $r) fputcsv($this->out, [$r['serial'], $r['door_group']]); }
+}
+== ledgerwood-0-1-d0 src/Repairs/PortalImport.php
+public function import(array $jobs): int {
+    foreach ($jobs as $j) {
+        $this->db->insert('repairs', ['flat_id' => $j['flat'], 'trade' => $j['trade'], 'description' => $j['text'], 'portal_ref' => $j['ref'], 'status' => 'new']);
+    }
+    return count($jobs);
+}
+== ledgerwood-0-2-d0 src/Rents/ArrearsRun.php
+public function candidates(string $month): array {
+    return $this->db->all("SELECT t.id, t.name, b.balance FROM tenants t JOIN balances b ON b.tenant_id = t.id WHERE b.month = ? AND b.balance < 0", [$month]);
+}
+public function run(string $month): void { foreach ($this->candidates($month) as $c) $this->letters->queue($c['id'], 'arrears_reminder'); }
+== ledgerwood-0-2-d1 bin/purge-archive.php
+$cutoff = (new DateTime())->modify('-10 years')->format('Y-m-d');
+$rows = $db->all("SELECT id, path FROM archive_files WHERE tenant_left_on < ?", [$cutoff]);
+foreach ($rows as $r) echo "would delete {$r['path']}\n";
+echo count($rows) . " files\n";
+== ledgerwood-0-2-d2 src/Rents/RentUpload.php
+public function apply(array $rows): int {
+    $n = 0;
+    foreach ($rows as [$flat, $rent, $from]) {
+        $this->db->update('rents', ['amount' => (float) $rent, 'valid_from' => $from], ['flat_id' => $flat]);
+        $n++;
+    }
+    return $n;
+}
+== ledgerwood-1-0-d0 src/Door/FobController.php
+public function block(int $fobId, string $reason): Response {
+    $this->db->update('fobs', ['status' => 'blocked', 'blocked_reason' => $reason, 'blocked_at' => date('c')], ['id' => $fobId]);
+    return $this->redirect('/fobs/' . $fobId, 'Fob blocked');
+}
+== ledgerwood-1-1-d0 src/Letters/LetterController.php
+public function show(int $id): Response { return $this->render('letters/show', ['letter' => $this->letters->find($id), 'tenant' => $this->letters->tenant($id)]); }
+public function markSent(int $id): Response { $this->db->update('letters', ['status' => 'sent', 'sent_on' => date('Y-m-d')], ['id' => $id]); return $this->redirect("/letters/$id"); }
+== ledgerwood-1-1-d1 src/Archive/DestructionList.php
+class DestructionList {
+    public function __construct(private Db $db) {}
+    /** Files whose keeping period ends in the given year. */
+    public function forYear(int $year): array { throw new LogicException('not written yet'); }
+}
+== ledgerwood-1-2-d0 src/Tenancies/NoticeService.php
+public function giveNotice(int $tenancyId, string $endDate): void {
+    $t = $this->tenancies->find($tenancyId);
+    $this->db->update('tenancies', ['end_date' => $endDate, 'status' => 'notice'], ['id' => $tenancyId]);
+    $this->db->update('units', ['vacant_from' => $endDate], ['id' => $t['unit_id']]);
+    $this->waitingList->announce($t['unit_id'], $endDate);
+}
+== ledgerwood-1-2-d1 src/Repairs/VisitController.php
+const STATES = ['new', 'scheduled', 'done', 'cancelled'];
+public function setState(int $jobId, string $state): Response {
+    if (!in_array($state, self::STATES, true)) return $this->error('unknown state');
+    $this->db->update('repairs', ['status' => $state], ['id' => $jobId]);
+    return $this->redirect("/repairs/$jobId");
+}
+== ledgerwood-1-2-d2 src/Panels/PanelNames.php
+public function onTenantChanged(array $tenant): void {
+    if ($tenant['deceased_on']) { $this->panel->setText($tenant['flat_id'], 'Flat ' . $tenant['flat_no']); return; }
+    $this->panel->setText($tenant['flat_id'], $tenant['last_name']);
+}
+== ledgerwood-1-2-d3 src/Letters/PdfGenerator.php
+public function generate(array $letter, array $tenant): string {
+    $pdf = new TCPDF();
+    $pdf->SetFont('dejavusans', '', 10);
+    $pdf->AddPage();
+    $pdf->writeHTML($this->twig->render($letter['template'], ['tenant' => $tenant, 'letter' => $letter]));
+    return $pdf->Output('', 'S');
+}
+== ledgerwood-open0 src/ServiceCharge/Statement.php
+public function share(array $flat, array $cost): float { return round($cost['total'] * $flat['square_metres'] / $this->totalSquareMetres, 2); }
+== ledgerwood-open1 config/session.php
+return ['name' => 'LWSESS', 'lifetime' => 1440, 'path' => '/', 'secure' => true, 'httponly' => true];
+== ledgerwood-open2 src/Repairs/RepairList.php
+public function byBuilding(int $b): array { return $this->db->all("SELECT r.* FROM repairs r JOIN flats f ON f.id = r.flat_id WHERE f.building_id = ? ORDER BY r.created_at DESC", [$b]); }
+== ledgerwood-open3 src/Tenants/Search.php
+public function find(string $q): array { return $this->db->all("SELECT id, first_name, last_name FROM tenants WHERE last_name LIKE ?", ["%$q%"]); }
+== ledgerwood-open4 src/Tenants/Export.php
+const COLUMNS = ['last_name', 'first_name', 'flat_no', 'phone', 'email', 'moved_in'];
+public function csv(): string { return $this->toCsv(self::COLUMNS, $this->tenants->all()); }
+== ledgerwood-open5 bin/backup.sh
+#!/bin/sh
+mysqldump --single-transaction --routines -u backup -p"$DB_PASS" ledgerwood | gzip > /backup/ledgerwood-$(date +%F).sql.gz
+== hopyard-0-0-d0 cellar/cip/state.py
+class CipRun:
+    """One cleaning run of a tank: rinse, caustic, rinse, acid, sanitiser."""
+    def __init__(self, tank): self.tank, self.step, self.started = tank, 0, None
+    def start(self): self.started = time.monotonic(); self.tank.status = "cleaning"
+    def stop(self): self.started = None; self.step = 0; self.tank.status = "idle"
+    def tick(self):
+        if self.started and time.monotonic() - self.started > STEPS[self.step].seconds: self.next_step()
+== hopyard-0-1-d0 cellar/ui/alarm_banner.py
+class AlarmBanner(QFrame):
+    def on_alarm(self, alarm): self.label.setText(alarm.text); self.setStyleSheet("background: #c00"); self.show(); horn.on()
+    def on_silence(self): horn.off()
+    def on_cleared(self, alarm): self.hide()
+== hopyard-0-2-d0 cellar/recipes/store.py
+def save_recipe(db, recipe):
+    db.execute("UPDATE recipes SET name = ?, steps = ?, ferment_c = ?, dry_hop_day = ? WHERE id = ?", (recipe.name, json.dumps(recipe.steps), recipe.ferment_c, recipe.dry_hop_day, recipe.id))
+
+def start_batch(db, recipe, tank):
+    db.execute("INSERT INTO batches (recipe_id, tank, steps, ferment_c, started) VALUES (?, ?, ?, ?, ?)", (recipe.id, tank, json.dumps(recipe.steps), recipe.ferment_c, now()))
+== hopyard-0-2-d1 cellar/ui/batch_record.py
+class BatchRecordScreen(QWidget):
+    def show_batch(self, b):
+        self.title.setText(f"Batch {b.number}: {b.beer}")
+        self.og.setText(f"OG {b.og:.3f}"); self.fg.setText(f"FG {b.fg:.3f}" if b.fg else "FG -")
+        self.volume.setText(f"{b.litres} l")
+== hopyard-0-2-d2 cellar/fermenter/control.py
+def control_step(tank, modbus):
+    try:
+        tank.temp_c = modbus.read_temp(tank.unit)
+    except ModbusError:
+        log.warning("no reading from %s", tank.name)
+    if tank.temp_c > tank.setpoint + 0.3: modbus.valve(tank.unit, True)
+    elif tank.temp_c < tank.setpoint - 0.3: modbus.valve(tank.unit, False)
+== hopyard-1-0-d0 cellar/export/usb.py
+def find_stick(): return next((m for m in Path("/media/panel").iterdir() if m.is_mount()), None)
+
+def export_batches(db, start, end, target):
+    with open(target / "batches.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        for b in db.execute("SELECT number, beer, litres, og, fg, started FROM batches WHERE started BETWEEN ? AND ?", (start, end)): w.writerow(b)
+== hopyard-1-1-d0 cellar/alarms/co2.py
+CO2_LIMIT_PPM = 5000
+
+def co2_step(ppm, alarm):
+    if ppm > CO2_LIMIT_PPM and not alarm.active: alarm.raise_("CO2 high in the cellar")
+    elif ppm <= CO2_LIMIT_PPM and alarm.active: alarm.clear()
+== hopyard-1-1-d1 cellar/yeast/selection.py
+def pitchable(db):
+    """Yeast crops that the pitch screen offers."""
+    return db.execute("SELECT * FROM yeast_crops WHERE generation < 8 AND viability >= 85 AND cropped_on >= date('now', '-7 days') AND released = 1").fetchall()
+== hopyard-1-2-d0 cellar/ui/screen_lock.py
+class WipeLock(QWidget):
+    def lock(self): self.overlay.show(); self.overlay.raise_(); self.button.setText("Hold to unlock")
+    def on_tap(self): self.overlay.hide()
+    def eventFilter(self, obj, ev): return self.overlay.isVisible() and ev.type() in (QEvent.TouchBegin, QEvent.MouseButtonPress)
+== hopyard-1-2-d1 cellar/brewhouse/steps.py
+class StepTimer:
+    def __init__(self, steps): self.steps, self.index, self.left = steps, 0, steps[0].seconds
+    def tick(self):
+        self.left -= 1
+        if self.left <= 0: self.index += 1; self.left = self.steps[self.index].seconds
+kettle, mash = StepTimer(load_boil()), StepTimer(load_mash())
+== hopyard-1-2-d2 cellar/cip/sequence.py
+SEQUENCE = [("rinse", 300, None), ("caustic", 1800, "caustic"), ("rinse", 300, None), ("acid", 900, "acid"), ("sanitise", 600, "sanitiser")]
+
+def run_sequence(tank, pumps):
+    for name, seconds, drum in SEQUENCE:
+        if drum: pumps.dose(drum)
+        circulate(tank, seconds)
+    record_result(tank, "passed")
+== hopyard-1-2-d3 cellar/ui/mash_tun.py
+class MashTunScreen(QWidget):
+    def __init__(self, modbus):
+        super().__init__()
+        self.rake = MotorButton("Rake", modbus, coil=12)
+        self.wort_pump = MotorButton("Wort pump", modbus, coil=14)
+        row(self, self.rake, self.wort_pump)
+== hopyard-open0 cellar/ui/recipe_list.py
+class RecipeList(QListWidget):
+    def reload(self, db): self.clear(); [self.addItem(r["name"]) for r in db.execute("SELECT name FROM recipes ORDER BY name")]
+== hopyard-open1 cellar/config.py
+TANKS = [Tank(f"FV{i}", unit=10 + i) for i in range(1, 7)]
+MODBUS_HOST, MODBUS_PORT = "10.0.4.20", 502
+== hopyard-open2 cellar/ui/trend.py
+def load_trend(db, batch): return db.execute("SELECT at, temp_c FROM samples WHERE batch = ? ORDER BY at", (batch,)).fetchall()
+def draw(plot, rows): plot.plot([r[0] for r in rows], [r[1] for r in rows])
+== hopyard-open3 cellar/ui/units.py
+def temp_text(c): return f"{c:.1f} °C"
+== hopyard-open4 cellar/clock.py
+OFFSET = timedelta(hours=2)
+def local_now(): return datetime.utcnow() + OFFSET
+== hopyard-open5 cellar/logs.py
+logging.basicConfig(filename="/var/log/cellar/app.log", level=logging.DEBUG, format="%(asctime)s %(name)s %(message)s")
+== wayfarer-0-0-d0 flights/feed_import.py
+def import_feed(rows):
+    for r in rows:
+        Flight.objects.update_or_create(number=r["flight"], date=r["date"], defaults={"departs": r["dep"], "arrives": r["arr"], "carrier": r["carrier"]})
+    FeedRun.objects.create(rows=len(rows), finished=timezone.now())
+== wayfarer-0-1-d0 bookings/tasks.py
+@shared_task
+def release_unpaid():
+    """Give back seats of bookings whose deposit is overdue."""
+    for b in Booking.objects.filter(status="option", deposit_due__lt=timezone.now().date()):
+        b.status = "released"; b.save(); b.departure.free_seats(b.seats)
+== wayfarer-0-2-d0 travellers/passports.py
+def expiry_warning(traveller, booking):
+    if traveller.passport_expires and traveller.passport_expires < booking.departure.starts:
+        return "Passport expires before departure"
+    return None
+
+class BookingDetail(DetailView):
+    def get_context_data(self, **kw): return super().get_context_data(**kw) | {"warnings": self.object.cached_warnings}
+== wayfarer-0-2-d1 tours/cancel.py
+def cancel_departure(departure, user):
+    departure.status = "cancelled"; departure.save()
+    for b in departure.bookings.exclude(status="cancelled"):
+        b.status = "cancelled"; b.save()
+
+def refund(payment, amount): return gateway.refund(payment.provider_ref, amount)
+== wayfarer-0-2-d2 bookings/travellers.py
+class BookingTraveller(models.Model):
+    booking = models.ForeignKey(Booking, related_name="party", on_delete=models.CASCADE)
+    traveller = models.ForeignKey(Traveller, on_delete=models.PROTECT)
+    price = models.DecimalField(max_digits=9, decimal_places=2)
+
+def rename(traveller, first, last): traveller.first_name, traveller.last_name = first, last; traveller.save()
+== wayfarer-1-0-d0 hotels/rooming_list.py
+def rooming_list(departure, hotel):
+    rows = [["Name", "Room type", "Nights"]]
+    for bt in BookingTraveller.objects.filter(booking__departure=departure):
+        rows.append([bt.traveller.full_name, bt.room_type, departure.nights_at(hotel)])
+    return to_xlsx(rows)
+== wayfarer-1-1-d0 payments/refunds.py
+def refundable(booking): return sum(p.amount for p in booking.payments.all()) - booking.cancellation_fee()
+
+def refund_booking(booking, user):
+    card = booking.payments.filter(kind="card").first()
+    gateway.refund(card.provider_ref, refundable(booking))
+
+def redeem(voucher, booking): Payment.objects.create(booking=booking, kind="voucher", amount=voucher.balance); voucher.balance = 0; voucher.save()
+== wayfarer-1-1-d1 flights/sms.py
+@receiver(flight_changed)
+def text_travellers(sender, flight, old_departs, **kw):
+    for b in flight.bookings.all():
+        sms.send(b.contact.phone, f"Your flight {flight.number} now leaves at {flight.departs:%H:%M}")
+== wayfarer-1-2-d0 documents/cleanup.py
+def expired_scans():
+    return Document.objects.filter(kind="passport_scan", delete_after__lt=timezone.now())
+
+class Command(BaseCommand):
+    def handle(self, **o):
+        for d in expired_scans(): storage.delete(d.key); d.delete()
+== wayfarer-1-2-d1 payments/cash.py
+class CashReceiptCreate(CreateView):
+    model = CashReceipt
+    fields = ["booking", "amount", "note"]
+    def form_valid(self, form): form.instance.taken_by = self.request.user; form.instance.number = next_receipt_number(); return super().form_valid(form)
+== wayfarer-1-2-d2 tours/leader_pack.py
+def leader_pack(departure):
+    people = Traveller.objects.filter(bookingtraveller__booking__departure=departure).order_by("last_name")
+    return render_pdf("pack.html", {"departure": departure, "people": [{"name": p.full_name, "room": p.room} for p in people], "hotels": departure.hotels.all()})
+== wayfarer-1-2-d3 bookings/availability.py
+def seats_left(departure): return departure.capacity - sum(b.seats for b in departure.bookings.filter(status__in=["option", "confirmed"]))
+
+def book(departure, contact, seats):
+    if seats_left(departure) < seats: return WaitlistEntry.objects.create(departure=departure, contact=contact, seats=seats)
+    return Booking.objects.create(departure=departure, contact=contact, seats=seats, status="option")
+== wayfarer-open0 tours/search.py
+def search(q): return Departure.objects.filter(Q(tour__title__icontains=q) | Q(tour__stops__city__icontains=q)).distinct().order_by("starts")
+== wayfarer-open1 bookings/forms.py
+class BookingForm(forms.ModelForm):
+    class Meta: model = Booking; fields = ["departure", "contact", "seats", "note"]
+== wayfarer-open2 invoices/template.py
+def totals(invoice): net = invoice.amount / Decimal("1.22"); return {"net": net, "vat": invoice.amount - net, "gross": invoice.amount}
+== wayfarer-open3 config/settings/base.py
+SESSION_COOKIE_AGE = 900
+SESSION_SAVE_EVERY_REQUEST = False
+== wayfarer-open4 tours/calendar.py
+class DeparturesCalendar(ListView): model = Departure; paginate_by = 50; ordering = "starts"
+== wayfarer-open5 ops/backup.sh
+pg_dump "$DATABASE_URL" | gzip | aws s3 cp - "s3://wayfarer-backup/$(date +%F).sql.gz"
+== tallow-0-0-d0 src/main/java/tallow/gates/PassageService.java
+class PassageService {
+    void onRead(GateRead r) {
+        Cart cart = carts.byTag(r.tag());
+        Direction d = cart.location() == Location.LAUNDRY ? Direction.OUT : Direction.IN;
+        passages.save(new Passage(cart.id(), r.gate(), d, r.at()));
+        cart.setLocation(d == Direction.OUT ? Location.TRANSIT : Location.LAUNDRY);
+    }
+}
+== tallow-0-1-d0 src/main/java/tallow/billing/LossCharges.java
+List<Charge> monthlyLosses(Ward ward, YearMonth month) {
+    int missing = pool.delivered(ward, month) - pool.returned(ward, month);
+    return missing > 0 ? List.of(new Charge(ward, "lost linen", missing, prices.replacement("sheet"))) : List.of();
+}
+== tallow-0-2-d0 src/main/java/tallow/orders/OrderService.java
+Order place(Ward ward, LocalDate day, List<OrderLine> lines) {
+    orders.findByWardAndDay(ward, day).ifPresent(orders::delete);
+    return orders.save(new Order(ward, day, lines, clock.instant()));
+}
+List<Order> forPacking(LocalDate day) { return orders.findByDay(day); }
+== tallow-0-2-d1 handheld/src/sync/ScanQueue.ts
+export class ScanQueue {
+  async add(scan: Scan) { await store.push("scans", scan); this.flush(); }
+  async flush() {
+    for (const s of await store.all("scans")) { const r = await api.post("/scans", s); if (r.ok) await store.remove("scans", s.id); }
+  }
+}
+== tallow-0-2-d2 src/main/java/tallow/billing/InvoiceCalculator.java
+BigDecimal lineAmount(InvoiceLine l) { return l.weightKg().multiply(l.pricePerKg()).setScale(2, RoundingMode.HALF_UP); }
+BigDecimal total(Invoice i) { return i.lines().stream().map(l -> l.weightKg().multiply(l.pricePerKg())).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP); }
+byte[] pdf(Invoice i) { return i.storedPdf() != null ? i.storedPdf() : renderer.render(i); }
+== tallow-1-0-d0 src/main/java/tallow/gates/SoilGate.java
+void onCart(Cart cart, double weightKg) {
+    pool.addSoiled(cart.contents());
+    batches.assign(cart, washPlan.nextFor(weightKg));
+    cart.setState(CartState.SOILED);
+}
+== tallow-1-1-d0 src/main/java/tallow/pool/PoolLedger.java
+enum Move { DELIVERED, RETURNED, TO_REPAIR, LOST }
+void record(ItemType type, Move move, int qty) { ledger.save(new Entry(type, move, qty, clock.instant())); }
+int inCirculation(ItemType type) { return bought(type) - sum(type, Move.LOST) - sum(type, Move.TO_REPAIR); }
+== tallow-1-1-d1 src/main/java/tallow/orders/EmergencyCupboard.java
+class EmergencyCupboard {
+    int stock(ItemType t) { return counts.latest("NIGHT_CUPBOARD", t); }
+    void refill(ItemType t, int qty) { counts.add("NIGHT_CUPBOARD", t, qty); }
+}
+== tallow-1-2-d0 src/main/java/tallow/admin/DeliveryController.java
+@GetMapping("/deliveries/{id}") String show(@PathVariable long id, Model m) { m.addAttribute("d", deliveries.get(id)); m.addAttribute("invoice", invoices.forDelivery(id)); return "delivery"; }
+@PostMapping("/deliveries/{id}/lines/{line}") String correct(@PathVariable long id, @PathVariable long line, @RequestParam int qty) { deliveries.setQuantity(id, line, qty); return "redirect:/deliveries/" + id; }
+== tallow-1-2-d1 src/main/java/tallow/orders/DeliveryCalendar.java
+boolean delivers(LocalDate day) { return day.getDayOfWeek() != DayOfWeek.SUNDAY && !holidays.contains(day); }
+void createStandingOrders(LocalDate day) { if (delivers(day)) standing.all().forEach(s -> orders.place(s.ward(), day, s.lines())); }
+== tallow-1-2-d2 src/main/java/tallow/carts/CartReport.java
+List<CartRow> notSeenSince(Duration age) {
+    return carts.findAll().stream().filter(c -> c.lastSeen().isBefore(clock.instant().minus(age))).map(c -> new CartRow(c.number(), c.lastGate(), c.lastSeen())).toList();
+}
+== tallow-1-2-d3 handheld/src/screens/DeliverScreen.tsx
+export function DeliverScreen({ stop }: { stop: Stop }) {
+  const done = () => queue.add({ type: "delivered", ward: stop.wardId, cart: stop.cart, at: Date.now() });
+  return <View><Title>{stop.wardName}</Title><Text>Cart {stop.cart}</Text><BigButton onPress={done}>Delivered</BigButton></View>;
+}
+== tallow-open0 src/main/resources/application.yml
+server.servlet.session.timeout: 10m
+spring.security.remember-me.enabled: false
+== tallow-open1 src/main/java/tallow/labels/CartLabel.java
+byte[] pdf(Cart c) { return pdf.page(60, 40, p -> { p.text(c.number()); p.text(c.ward().name()); p.barcode128(c.tag()); }); }
+== tallow-open2 ops/backup.sh
+pg_dump tallow > /mnt/backup/tallow-$(date +%F).sql
+== tallow-open3 src/main/java/tallow/machines/Dashboard.java
+List<MachineView> all() { return machines.findAll().stream().map(m -> new MachineView(m, cycles.findByMachine(m.id()))).toList(); }
+== tallow-open4 pom.xml
+<properties><java.version>17</java.version><spring-boot.version>3.1.5</spring-boot.version></properties>
+== tallow-open5 src/main/resources/messages.properties
+packing.title=Packing station
+packing.next=Next cart
+packing.short=Item short

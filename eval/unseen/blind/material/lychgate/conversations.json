@@ -1,0 +1,686 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the nightly job released plot F-114 last night. the widow rang at 9, she's furious. reservation was 'expired'"
+   },
+   {
+    "role": "assistant",
+    "text": "ReservationSweep frees any reservation whose end date has passed, with no other check. F-114 ran out on Sunday, so it was picked up. I can restore it from the audit table."
+   },
+   {
+    "role": "user",
+    "text": "restore it yes. and the sweep must never free a plot on its own again, it can only put it on a list for the registrar"
+   },
+   {
+    "role": "assistant",
+    "text": "F-114 is restored with its original holder. I'll change the sweep so it only writes to a review list and leaves the plot as it is."
+   },
+   {
+    "role": "user",
+    "text": "also the build is yellow, some nullable warning in PlotMapper"
+   },
+   {
+    "role": "assistant",
+    "text": "It's line 88, `holder.Surname` can be null for plots bought by a parish. I added the null check and the warning is gone."
+   },
+   {
+    "role": "user",
+    "text": "ta. back to the list, when should a plot show up on it? you have end date"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, the day after the end date as it stands."
+   },
+   {
+    "role": "user",
+    "text": "too early. families are slow, give it a full year past the end date before it even appears"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed to a year after the end date. Do you want a letter generated when it appears?"
+   },
+   {
+    "role": "user",
+    "text": "letter goes before. she has to have been written to twice, at least 3 months apart, and until both are logged the release button stays dead"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll disable the button until the correspondence table has two release warnings at least three months apart for that plot."
+   },
+   {
+    "role": "user",
+    "text": "one thing, F-114 has her husband in it already. any plot with a burial in it shouldnt be on that list at all, the rest of the grave stays theirs"
+   },
+   {
+    "role": "assistant",
+    "text": "That explains why she was upset. Plots with at least one interment are now excluded from the list altogether."
+   },
+   {
+    "role": "user",
+    "text": "run the tests"
+   },
+   {
+    "role": "assistant",
+    "text": "212 pass, one fails: `Sweep_frees_expired_plot` still expects the old behaviour. I rewrote it to assert the plot stays reserved."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how grave reservations that have run past their term get handled",
+    "parts": [
+     "The nightly sweep never frees a plot itself; it only puts it on a list for the registrar.",
+     "A reservation appears on that list only a full year after its end date.",
+     "The release button stays disabled until two warning letters at least three months apart are logged.",
+     "A plot that already has a burial in it never goes on the list."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "diggers got two graves on the same morning at st brannock's. theyve only got one mini excavator"
+   },
+   {
+    "role": "assistant",
+    "text": "The booking screen only checks that the plot is free and the chapel slot doesn't clash. Nothing looks at the digger. Should I block a second burial on the same day in the same cemetery?"
+   },
+   {
+    "role": "user",
+    "text": "not same day, two in a day is fine if theyre 3 hours apart"
+   },
+   {
+    "role": "assistant",
+    "text": "So a new booking is refused if its start is within three hours of another at that cemetery. I'll count from start time to start time."
+   },
+   {
+    "role": "user",
+    "text": "across all three cemeteries, its the same machine and they trailer it over"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, the gap check now spans all three sites."
+   },
+   {
+    "role": "user",
+    "text": "except ashes, they dig those by hand"
+   },
+   {
+    "role": "assistant",
+    "text": "Ash interments are now left out of the gap check in both directions."
+   },
+   {
+    "role": "user",
+    "text": "whats the shortcut in rider to rename a symbol again"
+   },
+   {
+    "role": "assistant",
+    "text": "Shift+F6 on Windows and Linux, and the same on a Mac with the default keymap."
+   },
+   {
+    "role": "user",
+    "text": "ok headstone permits. marek says a mason put up a 1.3m stone in section C and it was approved by the system"
+   },
+   {
+    "role": "assistant",
+    "text": "The permit check only compares against the cemetery-wide limit of 1.35 m. I don't see any per-section height."
+   },
+   {
+    "role": "user",
+    "text": "section C is the old lawn section. nothing over 60cm there, the mowers need to see across. its just C"
+   },
+   {
+    "role": "assistant",
+    "text": "I added a section override of 60 cm for C and kept 1.35 m elsewhere. The existing permit is still marked approved."
+   },
+   {
+    "role": "user",
+    "text": "leave it approved, dont touch old ones. but new applications over the limit shouldnt be rejected outright, the chair of the committee can waive it. so they sit as 'referred'"
+   },
+   {
+    "role": "assistant",
+    "text": "Over-height applications will now get status Referred, and only the committee chair's role can move them to Approved."
+   },
+   {
+    "role": "user",
+    "text": "and no permit at all for any grave until 9 months after the burial, ground has to settle or the stone leans"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll refuse submission with a message giving the earliest date, computed from the latest interment in that grave."
+   },
+   {
+    "role": "user",
+    "text": "good. now the public search, someone complained they can see where a child was buried last month"
+   },
+   {
+    "role": "assistant",
+    "text": "The public search returns every interment as soon as it's recorded, with name, dates and plot. I could hide recent ones."
+   },
+   {
+    "role": "user",
+    "text": "hide everything less than 2 years old from the public side. office sees all"
+   },
+   {
+    "role": "assistant",
+    "text": "Public results now filter out interments from the last two years."
+   },
+   {
+    "role": "user",
+    "text": "and for under 18s dont show the age or birth date ever, just the name and year of death"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, the public view model drops birth date and age when the person was under eighteen. The office record is unchanged."
+   },
+   {
+    "role": "user",
+    "text": "plot number too. public gets the section only, they can ask at the office for the exact spot. thats for everyone not just kids"
+   },
+   {
+    "role": "assistant",
+    "text": "The public API now returns the section letter and no plot number."
+   },
+   {
+    "role": "user",
+    "text": "commit, message 'booking gap, permits, public search'"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed with that message on your current branch."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how close together burials may be booked for the grounds crew",
+    "parts": [
+     "A booking is refused if it starts within three hours of another burial's start.",
+     "The gap applies across all three cemeteries, because they share one excavator.",
+     "Ash interments are dug by hand and are left out of the gap check."
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "checks applied when a mason applies to put up a headstone",
+    "parts": [
+     "In section C no headstone may be higher than 60 cm.",
+     "An application over the height limit is not rejected but set to referred, and only the committee chair can approve it.",
+     "No permit can be submitted until nine months after the latest burial in the grave.",
+     "Permits already approved are left as they are."
+    ]
+   },
+   {
+    "id": "c2c",
+    "about": "what members of the public can find through the online burial search",
+    "parts": [
+     "Burials less than two years old are hidden from the public search.",
+     "For anyone under eighteen the public sees only name and year of death, never age or birth date.",
+     "The public sees the section only, never the plot number."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "need a screen for moving a deed to someone else when the holder has died"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a transfer form on the deed page: new holder's details, date, and the old holder kept in history. Anything required before it can be saved?"
+   },
+   {
+    "role": "user",
+    "text": "a scan of the death certificate"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll make the upload mandatory and store it with the transfer record."
+   },
+   {
+    "role": "user",
+    "text": "btw the dev db is full again"
+   },
+   {
+    "role": "assistant",
+    "text": "The log file had grown to 14 GB. I switched the dev database to simple recovery and shrank it."
+   },
+   {
+    "role": "user",
+    "text": "good. so sometimes theres three children and only one comes in wanting it in their name"
+   },
+   {
+    "role": "assistant",
+    "text": "I could record the others as joint holders, or require their consent."
+   },
+   {
+    "role": "user",
+    "text": "not joint, one holder only, we tried joint and nobody could sign anything. but the other next of kin each sign a renunciation, uploaded, before it saves"
+   },
+   {
+    "role": "assistant",
+    "text": "So there is a single new holder, and the form needs one signed renunciation per other listed next of kin. I'll add a next of kin list to the transfer."
+   },
+   {
+    "role": "user",
+    "text": "and if one cant be found they can do a statutory declaration instead, but then the deed is provisional for 6 months"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a declaration option in place of the missing renunciation; it marks the deed Provisional with an end date six months out."
+   },
+   {
+    "role": "user",
+    "text": "while provisional they can bury in it but cant sell or hand it on"
+   },
+   {
+    "role": "assistant",
+    "text": "Interment bookings will accept a provisional deed, and both transfer and sale are blocked until it clears."
+   },
+   {
+    "role": "user",
+    "text": "label on the button says 'Transferr'"
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed the typo."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "moving a grave deed to a new person after the holder dies",
+    "parts": [
+     "A deed passes to one holder only, never to joint holders.",
+     "Every other next of kin must have a signed renunciation uploaded before the transfer can be saved.",
+     "A statutory declaration can stand in for a missing relative, which makes the deed provisional for six months.",
+     "A provisional deed allows burial but no sale or further transfer."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "fees page. someone from outside town was charged the resident rate"
+   },
+   {
+    "role": "assistant",
+    "text": "The rate is picked from the address of whoever is paying, which here was the daughter who lives in town. Should it follow the deceased instead?"
+   },
+   {
+    "role": "user",
+    "text": "yes the deceased's address. triple for non residents, not double like it is in the config"
+   },
+   {
+    "role": "assistant",
+    "text": "I switched to the deceased's address and set the multiplier to 3."
+   },
+   {
+    "role": "user",
+    "text": "but someone who moved away to a care home, they shouldnt be punished. if they lived in town any time in the 2 years before death they count as resident"
+   },
+   {
+    "role": "assistant",
+    "text": "The fee calculation now takes an earlier address within two years of death into account."
+   },
+   {
+    "role": "user",
+    "text": "and under 18s pay nothing at all for the interment, wherever they lived"
+   },
+   {
+    "role": "assistant",
+    "text": "Interment fee is zero when the deceased is under eighteen. Other fees such as permits are still charged."
+   },
+   {
+    "role": "user",
+    "text": "ash plots next. system says ash plot A7 is full, theres room"
+   },
+   {
+    "role": "assistant",
+    "text": "Every ash plot is capped at one casket in the code. What should the cap be?"
+   },
+   {
+    "role": "user",
+    "text": "4"
+   },
+   {
+    "role": "assistant",
+    "text": "Set to four."
+   },
+   {
+    "role": "user",
+    "text": "hmm no. 4 in ash plots, but ashes can also go in a full coffin grave, up to 6 sets, and they dont use up a coffin space"
+   },
+   {
+    "role": "assistant",
+    "text": "I separated the counts: four in an ash plot, and up to six sets in a coffin grave counted apart from its coffin spaces."
+   },
+   {
+    "role": "user",
+    "text": "only with the deed holder's written ok tho, even if the person is their mum"
+   },
+   {
+    "role": "assistant",
+    "text": "The booking now needs the deed holder's written consent attached before ashes can be added to any plot."
+   },
+   {
+    "role": "user",
+    "text": "now the map. groundsmen say they cant tell which graves are unsafe to stand near"
+   },
+   {
+    "role": "assistant",
+    "text": "The map colours by occupancy only. I can draw graves with a new booking or a subsidence report differently."
+   },
+   {
+    "role": "user",
+    "text": "hatched, not a colour, marek is colour blind"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll use diagonal hatching for unsafe graves."
+   },
+   {
+    "role": "user",
+    "text": "which ones count: anything dug in the last 6 weeks and the two neighbours either side in the row"
+   },
+   {
+    "role": "assistant",
+    "text": "Hatching now covers a grave dug within six weeks plus the two on each side of it in the same row."
+   },
+   {
+    "role": "user",
+    "text": "and a hatched grave stays hatched after that until a groundsman ticks it off on site, time alone doesnt clear it"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed the automatic expiry and added a Checked safe button for the groundsman role."
+   },
+   {
+    "role": "user",
+    "text": "last one, work orders. grass cutting orders are generated for the whole cemetery every other monday"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, `MowingJob` runs fortnightly all year. Do you want a season on it?"
+   },
+   {
+    "role": "user",
+    "text": "april to september every 2 weeks, nothing otherwise"
+   },
+   {
+    "role": "assistant",
+    "text": "The job now runs only from April to September."
+   },
+   {
+    "role": "user",
+    "text": "except the war graves row, thats every week all year, separate order"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a weekly order for the war graves row that ignores the season."
+   },
+   {
+    "role": "user",
+    "text": "and never make a mowing order for a section on a day it has a burial, push it to the next day"
+   },
+   {
+    "role": "assistant",
+    "text": "If a section has an interment that day, its order moves to the following day."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "which rate a burial is charged at",
+    "parts": [
+     "The residence rate follows the address of the person who died, not of whoever pays.",
+     "Non-residents pay three times the resident fee.",
+     "Anyone who lived in town at any time in the two years before death counts as a resident.",
+     "Under eighteens pay no interment fee wherever they lived."
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "how many sets of ashes a plot can take",
+    "parts": [
+     "An ash plot takes up to four sets of ashes.",
+     "A coffin grave takes up to six sets of ashes without using up any coffin space.",
+     "Adding ashes needs the deed holder's written consent, even for close family."
+    ]
+   },
+   {
+    "id": "c4c",
+    "about": "how the grave map warns groundsmen about ground to keep off",
+    "parts": [
+     "Unsafe graves are shown hatched rather than by colour.",
+     "A grave dug in the last six weeks and the two on either side in its row are marked.",
+     "The mark stays until a groundsman confirms on site that it is safe."
+    ]
+   },
+   {
+    "id": "c4d",
+    "about": "when the system raises orders for cutting the grass",
+    "parts": [
+     "General mowing orders are raised every two weeks from April to September only.",
+     "The war graves row gets its own weekly order all year round.",
+     "A section with a burial that day has its mowing moved to the next day."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "volunteers have typed up the 1880-1920 ledgers into csv. write the importer"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll read the CSV, match each row to a plot and create interment records. What should happen with rows that don't match a plot?"
+   },
+   {
+    "role": "user",
+    "text": "lots wont, the old numbering was redone in 1931. dont guess"
+   },
+   {
+    "role": "assistant",
+    "text": "Unmatched rows can go into a holding table with the original line for someone to place by hand."
+   },
+   {
+    "role": "user",
+    "text": "yes. and keep the old grave number exactly as written on every record, matched or not"
+   },
+   {
+    "role": "assistant",
+    "text": "There's now an OriginalNumber column that takes the ledger text untouched."
+   },
+   {
+    "role": "user",
+    "text": "file 3 throws: FormatException 'abt 1887' was not recognized as a valid DateTime"
+   },
+   {
+    "role": "assistant",
+    "text": "The ledgers have approximate dates. I could read `abt 1887` as 1 January 1887."
+   },
+   {
+    "role": "user",
+    "text": "no, inventing a day is how we got bad headstone replicas last time. store the text, sort by the year, show it as written"
+   },
+   {
+    "role": "assistant",
+    "text": "The date is now kept as text plus a separate year used only for sorting and searching."
+   },
+   {
+    "role": "user",
+    "text": "can you also bump the csv library while youre in there"
+   },
+   {
+    "role": "assistant",
+    "text": "Updated CsvHelper to the latest minor version; nothing in our code needed changing."
+   },
+   {
+    "role": "user",
+    "text": "some rows are same name same year twice. not always duplicates, babies often got the same name as a dead sibling"
+   },
+   {
+    "role": "assistant",
+    "text": "Then I shouldn't merge them. I'll flag the pair for a person to look at and import both."
+   },
+   {
+    "role": "user",
+    "text": "good. and imported ones must not count towards a grave being full until someone verified them, half of section A would lock"
+   },
+   {
+    "role": "assistant",
+    "text": "Imported records are marked Unverified and the capacity check skips them until verified."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "bringing the typed-up old burial ledgers into the database",
+    "parts": [
+     "The old grave number is kept exactly as written on every record.",
+     "Approximate dates are stored and shown as written, never turned into a made-up day; only the year is used for sorting.",
+     "Rows with the same name and year are both imported and flagged, never merged.",
+     "Imported burials do not count towards a grave's capacity until someone verifies them."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the kiosk in the chapel porch. it prints a map to a grave but the paper runs out every other week"
+   },
+   {
+    "role": "assistant",
+    "text": "It prints an A4 page per search, and prints again each time someone taps the result. I can limit that."
+   },
+   {
+    "role": "user",
+    "text": "switch printing to the little receipt printer we bought, 58mm"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll render a narrow version with the section, row and a short walking direction in text."
+   },
+   {
+    "role": "user",
+    "text": "no map drawing on it, its unreadable that small. words only"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed the drawing; the slip is text only."
+   },
+   {
+    "role": "user",
+    "text": "directions always from the main gate, people dont know where the kiosk is relative to anything. and count rows in paces not metres"
+   },
+   {
+    "role": "assistant",
+    "text": "Directions now start at the main gate and give distances in paces."
+   },
+   {
+    "role": "user",
+    "text": "one slip per visitor session, second tap does nothing"
+   },
+   {
+    "role": "assistant",
+    "text": "The print button greys out after one slip until the screen resets."
+   },
+   {
+    "role": "user",
+    "text": "unrelated, can you find where we set the session timeout"
+   },
+   {
+    "role": "assistant",
+    "text": "It's `IdleTimeout` in Program.cs, currently 20 minutes."
+   },
+   {
+    "role": "user",
+    "text": "fine. now letters to families. the renewal letter went to a man who died in 2021, his daughter opened it"
+   },
+   {
+    "role": "assistant",
+    "text": "The mail merge takes the deed holder's address with no check against the burial records."
+   },
+   {
+    "role": "user",
+    "text": "if the holder turns up in our own burials, hold the letter and tell the registrar"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll match on name and birth date and put a hold on anything that matches."
+   },
+   {
+    "role": "user",
+    "text": "also no letters at all land in the fortnight before christmas. queue them to january"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything due from 11 December to the 24th will wait until the first working day of January."
+   },
+   {
+    "role": "user",
+    "text": "and signed by a named person, never 'the cemeteries team'. the registrar on duty"
+   },
+   {
+    "role": "assistant",
+    "text": "The template now takes the duty registrar's name, and generation fails if none is set."
+   },
+   {
+    "role": "user",
+    "text": "good, is the template in the repo or in the db"
+   },
+   {
+    "role": "assistant",
+    "text": "In the repo, under Templates/Letters. The database only stores which one was sent."
+   },
+   {
+    "role": "user",
+    "text": "right. second class post is fine for these, note it in the print batch header"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a postage line to the batch header."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "what the visitor kiosk hands to someone looking for a grave",
+    "parts": [
+     "It prints a narrow text-only slip with no drawn map.",
+     "Directions always start from the main gate.",
+     "Distances are given in paces.",
+     "Only one slip can be printed in a visitor's session."
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "safeguards on letters sent out to grave holders",
+    "parts": [
+     "A letter is held and the registrar told when the holder appears in the burial records.",
+     "No letter goes out in the fortnight before Christmas; it waits until January.",
+     "Each letter is signed by the duty registrar by name, not by a team."
+    ]
+   }
+  ]
+ }
+]

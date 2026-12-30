@@ -1,0 +1,4 @@
+{
+ "name": "campanile",
+ "what": "The control software (Python, a small web page, a C program on the motor board) of a town's carillon: the hourly strike, tunes on feast days, a practice keyboard, motor protection, a log for the bell founder"
+}

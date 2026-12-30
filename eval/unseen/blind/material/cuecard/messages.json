@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "A viewer panel says the glacier episode flies past them, they can't finish a line before it's gone. Can you look at why the editor let those cues through?"},
+{"decision": "c1b", "text": "Ines sent me a screenshot from episode 3. She hit the split-into-two-lines button on a long cue about the salt harvest and got a top line of eleven words with a lonely \"of\" dangling at its end, and a second line with two words. She has been fixing these by hand all week, which for a 900-cue film is a lot of hand. Please go through the function behind that button and make it produce something a subtitler would have done herself."},
+{"decision": "c1c", "text": "In the harbour film a subtitle hangs on for a few frames after the shot changes and you see it flash on the new image. Fix the timing snap."},
+{"decision": "c1d", "text": "We have a documentary coming in about lullabies, roughly a third of it is people singing while they work. Marta ran a test file through the editor and the sung parts came out looking exactly like ordinary dialogue, with full stops and everything, and two of the verses were crammed into one cue. Before the translators start next week, the editor and the export need to treat those stretches properly. Where would we mark them and what changes downstream?"},
+{"decision": "c2a", "text": "Jonas got a third film this morning while Priya has had nothing since Monday. Can you check how the server picked him?"},
+{"decision": "c3a", "text": "Northlight bounced the delivery for the volcano special. Their ingest log only says \"file rejected at header, see specification\" and nothing more useful, and their contact is away until the new year. The file opens fine in our editor and in two free players, so whatever they dislike is something those tolerate. Please look at what the exporter writes for them and put it right, they air on the ninth and I would like to resend today."},
+{"decision": "c4a", "text": "Episode 2 calls the bird a \"ringed plover\" and episode 5 calls it a \"sand plover\". Same bird, same series. Sort it out so this can't keep happening."},
+{"decision": "c4b", "text": "In the market sequence there's a hand-painted price board, a street sign and a lower third naming the fishmonger, and none of them has a subtitle in the Swedish version. The translator says she didn't know whether she was meant to, and the one she did add sits right on top of the burnt-in name caption so neither can be read. Can the editor handle on-screen text in a proper way, including where it is placed?"},
+{"decision": "c5a", "text": "Laptop battery died on Tomas and he lost about fifty minutes of timing work. Make that not happen."},
+{"decision": "c6a", "text": "The check panel on the desert episode lists 212 items in one long grey column: double spaces next to overlapping cues next to a missing translation. The reviewer scrolled past the overlap, approved the job, and it went out like that. I need the panel to make it obvious what matters, and I need the job not to get away from us when something is actually broken. Please propose the changes and then make them."},
+{"decision": "c6b", "text": "The client sent a new cut of the bee film, four minutes shorter and with the intro moved. All our German cues are now in the wrong places."},
+{"decision": "c6c", "text": "Accounts want to pay the freelancers from the figures on the translator stats page, and Priya says hers for November are far lower than what she actually delivered. She did two half episodes, one reassigned mid way, and a pile of revision work after client notes. I can't tell from the page what it counts. Please dig into the query behind it and fix whatever it is getting wrong before Friday's payment run."}
+],
+"open": [
+"The waveform view takes ages to draw when you open a two hour film, and scrolling it stutters until it has finished. I suspect we decode the whole audio track on the UI thread. Could you profile it and move the work somewhere sensible, ideally caching the peaks on disk so that the second time a project is opened it is instant? Memory use matters too, some of the freelancers are on 8 GB machines.",
+"Ctrl+Z after a find and replace undoes one replacement at a time. It should undo the whole operation.",
+"We want a dark theme. Two of the translators work at night and say the white cue table is painful. Qt lets us set a palette, but the video overlay widget and the timeline paint their own colours with hard coded values scattered around. Please collect those into one place first, then add a light and a dark set and a setting to switch between them without restarting the program.",
+"The job server's log file has grown to 6 GB on the studio machine. Set up rotation.",
+"New freelancers keep struggling with the Windows installer: it asks for a server address with no hint of the format, accepts anything, and then the editor just spins at login. I would like the first-run dialog to test the address before saving it and to say in plain words what went wrong, whether that is a typo, the VPN being off or the server being down.",
+"Can the video player remember its volume between sessions?"
+],
+"ordinary": [
+"run the tests for the exporter module only, verbose",
+"yes go ahead, but keep the old function around until I've compared the output",
+"what does the _rebase helper in timeline.py actually do? two sentences is enough",
+"rename CueModel.dur to CueModel.duration_ms everywhere, including the tests",
+"commit what you have with a short message, don't push yet",
+"pip complains that PySide6 won't resolve on the new mac, have a look at pyproject",
+"fine by me as long as the old project files still open",
+"show me the diff for the server side only"
+],
+"sessions": [
+{"messages": [
+{"decision": "c1a", "text": "The narrator in the Andes film talks very fast and the French version has cues nobody could get through. Let's look at what the editor warns about while typing."},
+{"decision": null, "text": "which file holds that calculation? open it and walk me through it"},
+{"decision": null, "text": "ok. do numbers like 1,200 or a long species name count differently at the moment?"},
+{"decision": null, "text": "make the change and add a test using one of the French cues I put in fixtures"},
+{"decision": "c1b", "text": "while you're in there, the French lines also break in silly places, right between an article and its noun. can you have the line breaking look at that?"},
+{"decision": null, "text": "run the whole test suite"},
+{"decision": null, "text": "good. commit both, separately"}
+]},
+{"messages": [
+{"decision": "c6b", "text": "New version of the orchard documentary arrived overnight, they trimmed the middle and added a cold open. I have finished Spanish cues for the old one. What do we do with them?"},
+{"decision": null, "text": "the new video is in incoming/, have a look at its duration and frame rate first"},
+{"decision": null, "text": "try it on a copy of the project, never on the original"},
+{"decision": null, "text": "how many cues came across cleanly? print a short table"},
+{"decision": "c1c", "text": "I scrubbed through the first ten minutes and several cues now start just before or just after a cut, it looks jumpy. Tidy those up."},
+{"decision": null, "text": "yes apply it, but leave cue 41 alone, I timed that one by ear"},
+{"decision": null, "text": "save it as orchard_es_v2 and tell me the path"}
+]},
+{"messages": [
+{"decision": "c3a", "text": "Northlight want the whole river series redelivered because they changed their playout system. Start by showing me what we currently generate for them."},
+{"decision": null, "text": "where is the sample they sent last spring? should be somewhere under docs or testdata"},
+{"decision": null, "text": "compare the two byte for byte in the header and list every difference"},
+{"decision": null, "text": "write a little script that exports all six episodes into out/northlight"},
+{"decision": null, "text": "episode 4 crashed with a KeyError, see the traceback in the terminal"},
+{"decision": null, "text": "fine now. zip the folder and don't include the logs"}
+]}
+]
+}

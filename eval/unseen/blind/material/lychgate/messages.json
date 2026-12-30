@@ -1,0 +1,160 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "Mrs Pell came in asking about the plot her late husband held for her. It shows as reserved, but the term ran out in the spring. What is the system doing with these?"
+  },
+  {
+   "decision": "c2a",
+   "text": "We had an awkward morning at Hill Road yesterday. Two funerals were booked so near each other that the second cortège arrived while the groundsmen were still backfilling the first grave, and the family could hear the digger. The booking screen raised no objection when the second one was entered. Could you look at how the diary checks a new booking and stop this from occurring again?"
+  },
+  {
+   "decision": "c2b",
+   "text": "A mason has sent in a permit application for a memorial on plot C-114 and the app accepted it, although the deed holder has never signed anything. Please tighten up what is verified."
+  },
+  {
+   "decision": "c2c",
+   "text": "A woman has complained that by typing her surname into the public burial search on the town website, a stranger could see her father's grave location together with what looks like the deed holder's home address. I have tried it and I am not comfortable with how much comes back, including for a child buried last year. Please review everything that page returns and put it right."
+  },
+  {
+   "decision": "c3a",
+   "text": "The holder of the deed for F-22 has died and her son is at the desk with the death certificate and a will. I cannot find a sensible way to record him as the new owner."
+  },
+  {
+   "decision": "c4a",
+   "text": "A family has queried their invoice. The deceased had lived in the town for most of his life but moved into a care home over the boundary shortly before he died, and he has been billed at the higher amount for people from outside. Our fee calculation appears to go only by the address on the booking form. Would you check what it does and correct it, and tell me whether other invoices this year are affected?"
+  },
+  {
+   "decision": "c4b",
+   "text": "The groundsman says there are already four caskets of ashes in plot A-9 and the diary has just let me book a fifth. Please fix that."
+  },
+  {
+   "decision": "c4c",
+   "text": "Rob nearly drove the mini digger across the north corner of Church Lane, where a grave from January is still settling and there is also a leaning stone roped off. Neither showed on the map on his tablet; it was all the same green. He only stopped because someone shouted. Can the grave map make places like these obvious to the men before they set out, and keep them so for as long as they need to be?"
+  },
+  {
+   "decision": "c4d",
+   "text": "The contractor received a mowing order for St Mary's section in the middle of a fortnight of frost, and another for a section where a funeral was taking place that afternoon. Why?"
+  },
+  {
+   "decision": "c5a",
+   "text": "The volunteers have finished typing the 1887 to 1912 register into spreadsheets, some 3,100 rows. There are dates written as \"Whitsun 1893\", infants with no forename, two people with the same grave number in different sections, and pencilled corrections they have put in a notes column. I would like these in the database so that they can be searched with everything else, without losing what the book actually says. How should we go about it?"
+  },
+  {
+   "decision": "c6a",
+   "text": "A visitor used the kiosk by the gate to find her grandmother and then came into the office anyway, because it gave her a section letter and nothing she could follow on the ground. Can it do better?"
+  },
+  {
+   "decision": "c6b",
+   "text": "We are about to send this year's batch of renewal letters. Last year one went to a man who had been dead for eighteen months and his widow telephoned in tears, and two others went to addresses we already knew were wrong because post had been returned. Before I press the button this time, please look at the mail merge and see to it that the obvious mistakes cannot go out."
+  }
+ ],
+ "open": [
+  "The office app takes nearly half a minute to open the registrar's dashboard on Monday mornings. I believe it loads every burial record to count this week's funerals. Would you check the queries it runs, add whatever index is missing and make the counts come from the database rather than from lists held in memory? Please measure it before and after so that I can tell the town clerk something definite.",
+  "Could the print view of a burial record fit on one side of A4? At present the signature line falls on a second page.",
+  "Our SQL Server backups go to a folder on the same machine as the database, which I have only just realised. I would like a nightly copy sent to the council's file share, a check that the copy can actually be restored, and an email to me if either step fails. Please write it as a script with clear comments, since someone else may have to look after it when I retire.",
+  "The groundsmen's tablet logs them out every time the screen locks. Can that be made less tiresome?",
+  "We are to move the office app from .NET 6 to .NET 8 before the council's audit. Please list the packages that will not come across cleanly, any Blazor behaviour that has changed in our pages, and propose an order of work that lets us keep using the current version until the new one has been checked by both of us. We cannot have it unavailable on a funeral day.",
+  "Please add the town crest to the header of the office app."
+ ],
+ "ordinary": [
+  "Please run the fee tests and show me only the failures.",
+  "Yes, do that, provided the existing records are left as they are.",
+  "Could you explain what the PlotKey value object is for?",
+  "Rename IntermentDto to BurialBookingDto across the solution, please.",
+  "Commit this with a message mentioning the permit screen.",
+  "The build says a NuGet restore failed for the PDF library. Can you see why?",
+  "Show me the SQL that migration would run, without applying it.",
+  "That is fine, but keep the button where the registrar is used to finding it."
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c3a",
+     "text": "I have a backlog of five families wanting a deed put into a living person's name, one with three siblings who do not agree. Let us look at what the Blazor page offers."
+    },
+    {
+     "decision": null,
+     "text": "Where is the history of previous holders stored, if anywhere?"
+    },
+    {
+     "decision": null,
+     "text": "Please add a migration for whatever is missing, and let me read it first."
+    },
+    {
+     "decision": null,
+     "text": "That reads well. Apply it to the test database."
+    },
+    {
+     "decision": "c6b",
+     "text": "While we are on deed holders: the annual letter also needs to go to the new person after such a change. Please check which name and address the merge picks up."
+    },
+    {
+     "decision": null,
+     "text": "Run the tests again."
+    },
+    {
+     "decision": null,
+     "text": "Good. Commit it, but do not push."
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c2a",
+     "text": "The groundsmen's foreman says Fridays in December were impossible, with funerals stacked up at two cemeteries and only three men. Could we look at the booking rules together?"
+    },
+    {
+     "decision": null,
+     "text": "Which class does the checking? Please summarise it."
+    },
+    {
+     "decision": null,
+     "text": "Can you list the days last year with more than two burials, by cemetery?"
+    },
+    {
+     "decision": null,
+     "text": "Make the change in the booking service and show a clear message to whoever is at the desk."
+    },
+    {
+     "decision": null,
+     "text": "The wording is too technical. Say it as you would to a funeral director on the telephone."
+    },
+    {
+     "decision": null,
+     "text": "Add a test for two cemeteries on the same day."
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c4c",
+     "text": "After the heavy rain, part of the lower terrace at Hill Road has slumped. I need the men's map to show it today. What can we do at present?"
+    },
+    {
+     "decision": null,
+     "text": "How are the plot shapes drawn on the map, from coordinates or from an image?"
+    },
+    {
+     "decision": null,
+     "text": "Please go ahead, and keep the change small so it can be released this afternoon."
+    },
+    {
+     "decision": "c4d",
+     "text": "The same terrace is due to be mown next week. Please make sure the contractor is not sent onto it."
+    },
+    {
+     "decision": null,
+     "text": "Publish it to the staging site so I can try it on the tablet."
+    },
+    {
+     "decision": null,
+     "text": "It works. Commit and tag it, please."
+    }
+   ]
+  }
+ ]
+}

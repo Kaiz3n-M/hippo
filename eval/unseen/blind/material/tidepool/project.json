@@ -1,0 +1,1 @@
+{"name": "tidepool", "what": "Life-support monitoring for a public aquarium (a Rust daemon reading probes, a Svelte dashboard, SQLite): temperature alarms, dosing pumps, quarantine tanks, feeding records, water changes, night paging and lighting"}

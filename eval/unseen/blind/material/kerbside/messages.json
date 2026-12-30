@@ -1,0 +1,164 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "resident at 14 alder close reports her general waste bin not emptied, third call this morning. what does the system do with that right now? fix it"
+  },
+  {
+   "decision": "c2a",
+   "text": "crew 6 say half the blue bins on the hillfield estate had food and nappies in them yesterday. app let them tap 'contaminated' and then nothing else happened that anyone can see, the bins got mixed feelings from residents and the office has no idea which houses it was or what they were told. can you follow the tag from the button to whatever the server does and make it actually handle these properly"
+  },
+  {
+   "decision": "c2b",
+   "text": "someone just booked nine sofas and a piano for collection through the web form and it went straight through. sort out the booking checks"
+  },
+  {
+   "decision": "c3a",
+   "text": "lorry 4 was full at 10:50 on friday, driver rang the depot, depot guessed, he drove to the far site which had a queue and lost most of the morning. 37 streets rolled over to monday. we have the load count and weights coming from the app already, so the server ought to be able to deal with this itself. look at the tipping code and improve it nothing in the server log looks wrong to me but i may be reading the wrong one."
+  },
+  {
+   "decision": "c4a",
+   "text": "crew in the valley lose 4g for half the round. yesterday the app showed a spinner and they couldn't mark anything, ended up writing house numbers on a glove"
+  },
+  {
+   "decision": "c4b",
+   "text": "doing the december calendar now. with the 25th and 26th falling on a friday and saturday the generated dates still show friday rounds as normal, and the pdf residents download says the same. we'll get hundreds of calls if that goes out. need the generator in the elixir app to shift things properly over christmas and new year, and the lorry app has to agree with it"
+  },
+  {
+   "decision": "c4c",
+   "text": "woman complains her phone went off at 5.40am with a bin reminder, and another says she gets two every week. check the sms job"
+  },
+  {
+   "decision": "c5a",
+   "text": "mr okafor on wren street is on the list because he can't get his bin to the kerb. relief crew didn't go up his drive yesterday and it sat there full. his daughter has rung the councillor. find out why the relief driver wasn't shown this and make sure these households can't just be skipped without anyone noticing number is 07700 something in the ticket, and the first one says she'll report us if it happens again."
+  },
+  {
+   "decision": "c6a",
+   "text": "green bin subscriber moved house and wants her money back for the rest of the year. what happens in the code if i just cancel her?"
+  },
+  {
+   "decision": "c6b",
+   "text": "we get an extra lorry from february (new housing up at kiln fields, ~400 properties). planner currently has tuesday crews finishing at 16:30 while wednesday crews are done by 1. i want the street allocation redone so the new houses are in and the days are less lopsided. look at how the planner does it and change what's needed union rep has already mentioned it twice so i'd like something to show at the depot meeting."
+  },
+  {
+   "decision": "c6c",
+   "text": "tablet in lorry 2 still shows dave as signed in, he left in october. ticks from this week are all against his name"
+  },
+  {
+   "decision": "c6d",
+   "text": "crew 3 came across a heap of rubble, paint tins and what looked like asbestos sheet in the lay-by on moor lane. they didn't know whether to load it, one of them was about to. there's nothing obvious in the app for it apart from the free text note on a street, which nobody in the office reads. add proper handling for this in the app and server or point me to where it already is."
+  }
+ ],
+ "open": [
+  "the depot wall screen that shows round progress freezes after a few hours and needs a manual refresh. it's a liveview page. i think the socket drops when the pc's network blips and never comes back properly, or the process is growing until the browser gives up. can you investigate, add some logging on disconnect and reconnect, and make it recover by itself. nobody there will press f5.",
+  "export of last month's tonnage per tipping site as csv for the finance officer. where do i get it",
+  "kotlin build takes 9 minutes on ci, most of it in kapt. can we move to ksp",
+  "we're moving from the old address file to the new national gazetteer extract. ids differ, some flats that were one record are now six, and a handful of farm properties have vanished altogether. write an import that matches old to new by id, then by postcode and name, and spits out the ones it can't match into a list i can go through by hand. don't overwrite anything until i've seen that list.",
+  "office staff keep getting logged out mid-call. session timeout?",
+  "lorry mot and service dates live in a spreadsheet and we missed one last month. add a small vehicles page under admin with registration, mot due, service due and tail lift inspection, and highlight anything due within 30 days. email the depot manager on mondays with that list. nothing fancy, no reminders to drivers. a column in the spreadsheet for who last checked it can go, nobody fills it in."
+ ],
+ "ordinary": [
+  "mix test just for the bookings context pls",
+  "yep do it, but not the migration, i'll write that myself",
+  "why is there a second GenServer called Ticker? what starts it",
+  "rename :prop_ref to :uprn across the schema and views",
+  "commit that. message: fix round export encoding",
+  "gradle sync fails after your change, paste is in build.log",
+  "ok if the tests stay green",
+  "give me an iex one-liner to count open reports by ward"
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c4a",
+     "text": "two crews say ticks they made yesterday are gone this morning. both were up on the moor where there's no coverage. look into it"
+    },
+    {
+     "decision": null,
+     "text": "show me where the app writes to the local db"
+    },
+    {
+     "decision": null,
+     "text": "can we reproduce with airplane mode on the emulator? tell me the steps"
+    },
+    {
+     "decision": null,
+     "text": "yes, got it to happen. fix it"
+    },
+    {
+     "decision": "c6c",
+     "text": "also noticed that when i killed the app and reopened it, it came back as the previous driver without asking anything. sort that while we're here"
+    },
+    {
+     "decision": null,
+     "text": "run the android unit tests"
+    },
+    {
+     "decision": null,
+     "text": "bump versionCode and build a release apk"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c1a",
+     "text": "missed bin calls doubled since the clocks changed and supervisors are spending the afternoons driving back out. want to go through how a report is processed"
+    },
+    {
+     "decision": null,
+     "text": "what fields do we store on a report? just list them"
+    },
+    {
+     "decision": null,
+     "text": "pull last month's reports, group by whether the lorry had already been logged as passing that street"
+    },
+    {
+     "decision": null,
+     "text": "ok make the change in the server, leave the app for now"
+    },
+    {
+     "decision": null,
+     "text": "add tests for the edge cases you can think of and name them clearly"
+    },
+    {
+     "decision": null,
+     "text": "open a branch for this, don't merge"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c2b",
+     "text": "council wants fridges and mattresses on the bulky service handled better, we're getting bookings the two-man van simply can't take. start with what the form allows today"
+    },
+    {
+     "decision": null,
+     "text": "where are the item types defined"
+    },
+    {
+     "decision": null,
+     "text": "add a weight column to them with a seed for the obvious ones"
+    },
+    {
+     "decision": null,
+     "text": "show me the form locally, what url"
+    },
+    {
+     "decision": "c4c",
+     "text": "separate thing before i forget: the text that goes out the night before a bulky pickup never arrived for two people on tuesday. is it the same job as the bin day ones?"
+    },
+    {
+     "decision": null,
+     "text": "fine, fix that and log each send with the provider's response"
+    },
+    {
+     "decision": null,
+     "text": "commit the lot"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,680 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "hi. the reef tank paged me at 3am for a spike to 31C that lasted one reading"
+   },
+   {
+    "role": "assistant",
+    "text": "The alarm fires on any single sample above the limit. Probe noise when a heater relay switches could do that."
+   },
+   {
+    "role": "user",
+    "text": "each tank has 2 probes. only alarm if both agree"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll require both probes to be over the limit before raising it."
+   },
+   {
+    "role": "user",
+    "text": "if they disagree by more than 1 degree that is its own warning, someone should go look, but in daytime only"
+   },
+   {
+    "role": "assistant",
+    "text": "A disagreement above 1 °C now raises a low-priority warning between 08:00 and 18:00."
+   },
+   {
+    "role": "user",
+    "text": "and 5 minutes sustained. the big ocean tank 15, it cant change that fast"
+   },
+   {
+    "role": "assistant",
+    "text": "The ocean tank needs fifteen minutes over the limit, the rest five."
+   },
+   {
+    "role": "user",
+    "text": "also cargo clippy complains about something in probe.rs"
+   },
+   {
+    "role": "assistant",
+    "text": "A needless clone on the calibration struct. I removed it."
+   },
+   {
+    "role": "user",
+    "text": "thank you. dosing next, the alkalinity pump ran twice on monday"
+   },
+   {
+    "role": "assistant",
+    "text": "The daemon restarted at 10:02 and the schedule replayed the 10:00 dose, because completed doses are only kept in memory."
+   },
+   {
+    "role": "user",
+    "text": "write them to the db then"
+   },
+   {
+    "role": "assistant",
+    "text": "Doses are now recorded before the pump starts and checked on startup."
+   },
+   {
+    "role": "user",
+    "text": "and a missed dose is never caught up later. skip it"
+   },
+   {
+    "role": "assistant",
+    "text": "A dose whose time has passed is logged as skipped."
+   },
+   {
+    "role": "user",
+    "text": "max per tank per day too, whatever the schedule says. the vet sets it, keepers cant edit"
+   },
+   {
+    "role": "assistant",
+    "text": "I added a daily ceiling per tank that only the vet role can change."
+   },
+   {
+    "role": "user",
+    "text": "dosing must also stop when the return pump is off, otherwise it pools in the sump and hits the fish all at once"
+   },
+   {
+    "role": "assistant",
+    "text": "No dose runs while the return pump reports stopped."
+   },
+   {
+    "role": "user",
+    "text": "the dashboard font renders oddly on the wall screen"
+   },
+   {
+    "role": "assistant",
+    "text": "The kiosk browser lacks the web font, so it falls back. I bundled the font with the app."
+   },
+   {
+    "role": "user",
+    "text": "better. quarantine tanks now. someone moved a net from Q2 into the seahorses"
+   },
+   {
+    "role": "assistant",
+    "text": "Software can't stop a net, but the feeding and cleaning checklists could order the tanks."
+   },
+   {
+    "role": "user",
+    "text": "yes, the rounds list puts quarantine last, always, even if it is feeding time"
+   },
+   {
+    "role": "assistant",
+    "text": "Quarantine tanks now sort to the end of every round."
+   },
+   {
+    "role": "user",
+    "text": "30 days minimum and the clock restarts if anyone new is added to that tank"
+   },
+   {
+    "role": "assistant",
+    "text": "The release date is thirty days from the latest arrival."
+   },
+   {
+    "role": "user",
+    "text": "release needs vet sign off as well, days alone are not enough"
+   },
+   {
+    "role": "assistant",
+    "text": "The move-out button requires the vet's approval after the thirty days."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "when a water temperature reading is bad enough to alarm",
+    "parts": [
+     "Both probes in a tank must be over the limit.",
+     "A difference of more than 1 degree between probes raises its own warning, in daytime only.",
+     "The excess must last five minutes, or fifteen for the big ocean tank."
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "rules the dosing pumps follow when something goes wrong",
+    "parts": [
+     "A missed dose is skipped and never made up.",
+     "Each tank has a daily ceiling that only the vet can change.",
+     "No dosing while the return pump is off."
+    ]
+   },
+   {
+    "id": "c1c",
+    "about": "handling of animals held apart after arriving",
+    "parts": [
+     "Quarantine tanks always come last on the rounds.",
+     "The stay is at least thirty days and restarts when a new animal joins the tank.",
+     "Release also needs the vet's sign-off."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "feeding log. keepers say it takes too long with wet hands"
+   },
+   {
+    "role": "assistant",
+    "text": "It asks for food type, weight and time on each entry. I could prefill from the tank's plan."
+   },
+   {
+    "role": "user",
+    "text": "one big button 'fed as planned' per tank"
+   },
+   {
+    "role": "assistant",
+    "text": "Added; it records the plan's food and weight with the current time."
+   },
+   {
+    "role": "user",
+    "text": "not for the octopus and the rays, those must be weighed, what was actually eaten"
+   },
+   {
+    "role": "assistant",
+    "text": "Those tanks hide the button and ask for eaten weight."
+   },
+   {
+    "role": "user",
+    "text": "can we get the sqlite file backed up somewhere"
+   },
+   {
+    "role": "assistant",
+    "text": "I added a nightly `.backup` to the second disk. Somewhere off the machine would be better."
+   },
+   {
+    "role": "user",
+    "text": "i'll ask. if an animal refuses food 2 times in a row the vet should see it"
+   },
+   {
+    "role": "assistant",
+    "text": "Two consecutive refusals add it to the vet's morning list."
+   },
+   {
+    "role": "user",
+    "text": "sharks are different, they skip meals normally. for them it is 10 days without"
+   },
+   {
+    "role": "assistant",
+    "text": "Sharks are flagged only after ten days without eating."
+   },
+   {
+    "role": "user",
+    "text": "and sundays are a fast day, dont count sunday as refusing"
+   },
+   {
+    "role": "assistant",
+    "text": "Sunday is excluded from both counts."
+   },
+   {
+    "role": "user",
+    "text": "nice one"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything else on the log?"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how keepers record meals and poor appetite gets noticed",
+    "parts": [
+     "A single button records a meal as planned, except for the octopus and rays, whose eaten food must be weighed.",
+     "Two refusals in a row put an animal on the vet's list.",
+     "Sharks are flagged only after ten days without eating.",
+     "Sunday is a fast day and never counts as a refusal."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "water changes. the tool just says change 10% weekly for everything"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, `ChangePlan` is a fixed fraction per week. What should drive it?"
+   },
+   {
+    "role": "user",
+    "text": "nitrate. under 20 leave the tank alone"
+   },
+   {
+    "role": "assistant",
+    "text": "No change is scheduled while nitrate is below 20 mg/l."
+   },
+   {
+    "role": "user",
+    "text": "above that schedule one, but never more than 15% in one go"
+   },
+   {
+    "role": "assistant",
+    "text": "Changes are capped at 15%, and larger needs are split over several days."
+   },
+   {
+    "role": "user",
+    "text": "at least 2 days between them, the corals sulk"
+   },
+   {
+    "role": "assistant",
+    "text": "Split changes now have a two day gap."
+   },
+   {
+    "role": "user",
+    "text": "and the new water has to be within half a degree of the tank or the valve stays shut"
+   },
+   {
+    "role": "assistant",
+    "text": "The fill valve checks the mixing vat temperature against the tank first."
+   },
+   {
+    "role": "user",
+    "text": "good. by the way can you tell why cross compile to the pi fails, linker 'cc' not found"
+   },
+   {
+    "role": "assistant",
+    "text": "No ARM linker is configured. I added the `aarch64-linux-gnu-gcc` entry to `.cargo/config.toml`; you'll need the toolchain package installed."
+   },
+   {
+    "role": "user",
+    "text": "installed, works. lighting. the moray keeps panicking at 8am"
+   },
+   {
+    "role": "assistant",
+    "text": "Lights switch from off to full at 08:00."
+   },
+   {
+    "role": "user",
+    "text": "ramp it, 40 minutes"
+   },
+   {
+    "role": "assistant",
+    "text": "Sunrise and sunset now ramp over forty minutes."
+   },
+   {
+    "role": "user",
+    "text": "when the cleaners work late they flip the hall switch and tanks go full. tank lights must ignore that switch at night"
+   },
+   {
+    "role": "assistant",
+    "text": "The hall input no longer affects tank lighting after sunset."
+   },
+   {
+    "role": "user",
+    "text": "except a keeper emergency button, that gives 20% only, red channel, for 15 min"
+   },
+   {
+    "role": "assistant",
+    "text": "The emergency button gives dim red at 20% and times out after fifteen minutes."
+   },
+   {
+    "role": "user",
+    "text": "lovely, thanks"
+   },
+   {
+    "role": "assistant",
+    "text": "You're welcome. I'll deploy to the Pi when you say."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how much water gets changed in a tank and when",
+    "parts": [
+     "No change while nitrate is under 20 mg per litre.",
+     "No single change is larger than 15 percent.",
+     "At least two days separate changes.",
+     "The fill valve stays shut unless new water is within half a degree of the tank."
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "behaviour of the lamps over the tanks outside opening times",
+    "parts": [
+     "Sunrise and sunset ramp over forty minutes.",
+     "The hall switch does not affect tank lights at night.",
+     "A keeper's emergency button gives red light at 20 percent for fifteen minutes."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "on call. tom says he got paged while ill because the rota was wrong"
+   },
+   {
+    "role": "assistant",
+    "text": "The pager reads the first name in `rota.toml` for the week and has no fallback."
+   },
+   {
+    "role": "user",
+    "text": "move rota into the dashboard, people should swap shifts themselves"
+   },
+   {
+    "role": "assistant",
+    "text": "I added a rota page with swap requests. A swap takes effect as soon as it's saved."
+   },
+   {
+    "role": "user",
+    "text": "no, only once the other person accepts"
+   },
+   {
+    "role": "assistant",
+    "text": "Swaps stay pending until accepted."
+   },
+   {
+    "role": "user",
+    "text": "page goes to the on call, 10 min no ack then the second, then the head keeper. no group messages ever"
+   },
+   {
+    "role": "assistant",
+    "text": "That chain is in place with ten minutes per step, one person at a time."
+   },
+   {
+    "role": "user",
+    "text": "ci is red"
+   },
+   {
+    "role": "assistant",
+    "text": "A snapshot test for the header, which now has a rota link. I updated the snapshot."
+   },
+   {
+    "role": "user",
+    "text": "ok. the pumps failing is different, life support pump stops, ring first and second at the same moment"
+   },
+   {
+    "role": "assistant",
+    "text": "Life support pump failure calls both together."
+   },
+   {
+    "role": "user",
+    "text": "and ack from phone is not enough there, it keeps ringing until the pump reports running again or someone presses the button in the pump room"
+   },
+   {
+    "role": "assistant",
+    "text": "For that alarm the phone ack is ignored; only pump recovery or the pump room button silences it."
+   },
+   {
+    "role": "user",
+    "text": "good. tom will be pleased"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "who gets rung at night and what makes it stop",
+    "parts": [
+     "A shift swap counts only once the other person accepts.",
+     "Alerts go one person at a time: on call, then second after ten minutes, then head keeper.",
+     "A life support pump failure rings the first and second together.",
+     "That pump alarm stops only when the pump runs again or the pump room button is pressed."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "salinity probe on tank 4 reads 29, hand refractometer says 35"
+   },
+   {
+    "role": "assistant",
+    "text": "It was last calibrated 140 days ago. It has probably drifted."
+   },
+   {
+    "role": "user",
+    "text": "show calibration age on the card"
+   },
+   {
+    "role": "assistant",
+    "text": "Each probe now shows days since calibration."
+   },
+   {
+    "role": "user",
+    "text": "after 60 days the reading goes grey and it stops controlling anything"
+   },
+   {
+    "role": "assistant",
+    "text": "Stale probes are shown greyed and excluded from top-off control."
+   },
+   {
+    "role": "user",
+    "text": "but keep alarming from it, a wrong alarm is better than none"
+   },
+   {
+    "role": "assistant",
+    "text": "Alarms still use stale probes."
+   },
+   {
+    "role": "user",
+    "text": "calibration needs the hand reading typed in too. if they differ more than 2 ppt it is rejected, probe is dead"
+   },
+   {
+    "role": "assistant",
+    "text": "The calibration form compares the two and marks the probe failed beyond 2 ppt."
+   },
+   {
+    "role": "user",
+    "text": "top off. it pumped fresh water for an hour into tank 4 because of that"
+   },
+   {
+    "role": "assistant",
+    "text": "Top-off runs as long as salinity or level says so, with no time limit."
+   },
+   {
+    "role": "user",
+    "text": "max 3 min per run, then it locks until a human resets"
+   },
+   {
+    "role": "assistant",
+    "text": "A run that hits three minutes stops and locks."
+   },
+   {
+    "role": "user",
+    "text": "reset only at the tank, not from the dashboard. they need to look at it"
+   },
+   {
+    "role": "assistant",
+    "text": "Reset is now tied to the button on the tank's panel."
+   },
+   {
+    "role": "user",
+    "text": "medication. vet wants a record. and copper treatment killed a shrimp last year"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a treatment record per tank. Should it block certain combinations?"
+   },
+   {
+    "role": "user",
+    "text": "copper is never allowed in a tank with any invertebrate on its stock list, no override, not even vet"
+   },
+   {
+    "role": "assistant",
+    "text": "The form refuses it outright for those tanks."
+   },
+   {
+    "role": "user",
+    "text": "while a tank is under treatment the uv steriliser and skimmer go off automatically"
+   },
+   {
+    "role": "assistant",
+    "text": "They switch off when treatment starts."
+   },
+   {
+    "role": "user",
+    "text": "and back on 48 hours after it ends, not straight away"
+   },
+   {
+    "role": "assistant",
+    "text": "Restart is delayed by two days."
+   },
+   {
+    "role": "user",
+    "text": "transfers between tanks, we keep losing track of who is where"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a transfer action that moves an animal record between stock lists."
+   },
+   {
+    "role": "user",
+    "text": "two keepers, one who takes out one who puts in, each confirms"
+   },
+   {
+    "role": "assistant",
+    "text": "A transfer completes only after two different users confirm."
+   },
+   {
+    "role": "user",
+    "text": "until the second confirms it shows as 'in transit' and pages me after 30 min"
+   },
+   {
+    "role": "assistant",
+    "text": "Unfinished transfers are labelled and page you at thirty minutes."
+   },
+   {
+    "role": "user",
+    "text": "groups like the anchovies, count not names. a transfer of a group asks for a number and never goes below zero obviously. but if the number doesnt match the count in either tank log it, dont block"
+   },
+   {
+    "role": "assistant",
+    "text": "Group transfers take a number, and a mismatch is recorded while the move still goes through."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "what an overdue or failed salinity probe may still do",
+    "parts": [
+     "After sixty days without calibration a reading is greyed and controls nothing.",
+     "It can still raise alarms.",
+     "A calibration differing from the hand reading by more than 2 ppt marks the probe dead."
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "safety limits on automatic topping up with fresh water",
+    "parts": [
+     "A top-off run lasts at most three minutes.",
+     "Hitting the limit locks top-off until a person resets it.",
+     "The reset can only be done at the tank, not from the dashboard."
+    ]
+   },
+   {
+    "id": "c5c",
+    "about": "what the system does while a tank is being treated",
+    "parts": [
+     "Copper is never allowed in a tank with invertebrates, with no override.",
+     "The UV steriliser and skimmer switch off during treatment.",
+     "They come back on 48 hours after it ends."
+    ]
+   },
+   {
+    "id": "c5d",
+    "about": "recording an animal being moved from one tank to another",
+    "parts": [
+     "Two different keepers confirm, one taking out and one putting in.",
+     "An unconfirmed move shows as in transit and pages after thirty minutes.",
+     "A group count that does not match is logged and does not block the move."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "visitor screens next to the tanks. can they show live temperature"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, the daemon already exposes readings. I'd add a read-only page per tank."
+   },
+   {
+    "role": "user",
+    "text": "rounded to whole degrees, people ask why it says 25.3 when the sign says 25"
+   },
+   {
+    "role": "assistant",
+    "text": "Rounded to whole degrees."
+   },
+   {
+    "role": "user",
+    "text": "when there is an alarm the screen must not show it, no red, no numbers. just the species info"
+   },
+   {
+    "role": "assistant",
+    "text": "During an alarm the page shows only the species panel."
+   },
+   {
+    "role": "user",
+    "text": "species list from the stock list, but leave out anything in quarantine"
+   },
+   {
+    "role": "assistant",
+    "text": "Quarantined animals are filtered out."
+   },
+   {
+    "role": "user",
+    "text": "the svelte dev server keeps reloading itself"
+   },
+   {
+    "role": "assistant",
+    "text": "It was watching the SQLite file in the project folder. I excluded it."
+   },
+   {
+    "role": "user",
+    "text": "and if an animal dies take it off the screens at the next opening, not instantly. a child watched a name vanish"
+   },
+   {
+    "role": "assistant",
+    "text": "Removals reach the visitor pages at the next morning's opening."
+   },
+   {
+    "role": "user",
+    "text": "good"
+   },
+   {
+    "role": "assistant",
+    "text": "I can set the screens to reload at 09:00 if that's opening time."
+   },
+   {
+    "role": "user",
+    "text": "10"
+   },
+   {
+    "role": "assistant",
+    "text": "Ten it is."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "what the public screens beside each tank display",
+    "parts": [
+     "Temperature is rounded to whole degrees.",
+     "During an alarm only the species information is shown.",
+     "Animals in quarantine are left off.",
+     "A dead animal is removed at the next opening, not at once."
+    ]
+   }
+  ]
+ }
+]
