@@ -1857,7 +1857,7 @@ CPU mode.
   But capture is sent no file contents and no output, so what the agent met there and
   never mentioned would be lost. The [look back](agents.md#the-look-back) therefore
   still comes, and asks for that only. In a [blind test](../eval/light/BLIND.md) with
-  ten small projects 81% of such facts were then stored; with capture alone it was 46%.
+  ten small projects 81% of such facts were then stored; with capture alone it was 46% (the second look was off in both, so the comparison stands).
   Before it, in a small development trial (four projects), capture alone had stored all
   15 facts that were said and 5 of 15 that were only met in a file or log; with the look
   back it was 14 of those 15. About 2% of the notes were double in these real
@@ -1962,7 +1962,8 @@ may be smaller in real use. Its faults: 3.8% of its memories were wrong and 4.3%
 is on, the agent is asked to look back only for what it met in files, logs and
 output, which capture is not sent. In a second blind test with ten small projects 81% of such
 facts were then stored, up from 46%, and about 5% of the memories were double
-([eval/light](../eval/light/BLIND.md)). The sessions were
+([eval/light](../eval/light/BLIND.md); the second look was off in all arms, so the comparison
+stands). The sessions were
 written by a model, not taken from real work ([eval/capture2](../eval/capture2/README.md)).
 
 ## Storage and scale

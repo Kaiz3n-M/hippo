@@ -352,7 +352,8 @@ than five facts; what was said is read afterwards. If the agent opened nothing i
 not come. In a [blind test](../eval/light/BLIND.md) with ten small projects (Claude Code
 with Haiku 5.5, 144 facts) 81% of the facts from files and logs were then stored,
 up from 46% with capture alone, and 88% of the later questions were answered right, up
-from 77%. The work took 19% more steps; work and reading together cost 10% more.
+from 77%. The work took 19% more steps; work and reading together cost 10% more. (The
+second look, the hooks after commands and edits, was off in all arms, so the comparison stands.)
 In an agent whose sessions capture does not read, Codex say, the full look back comes as before.
 
 ### Save nudges

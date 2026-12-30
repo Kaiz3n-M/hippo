@@ -2,6 +2,9 @@
 
 Two studies. The first, below, looked for shorter instructions and found no use for them. It showed what capture loses, facts that the agent only met in a file or a log; a look back for those alone was then put to a blind test and passed: [BLIND.md](BLIND.md).
 
+**Corrected on 30 December 2026: the second look was off in every arm of both studies**, though 0.24.0 has it. That is the pair of hooks that look for a note after a command or an edit. `live.py` writes the hooks by hand and has none for it. Users with Claude Code 2.1.118 or newer have them.
+The arms were alike in this, so the comparisons stand. What the figures would be with it was not measured. In the sessions with questions a stored note could have come up that way as well.
+
 ## Shorter save instructions
 
 **Result: not clearly good in development, so there was no blind test and nothing is released.** The question was whether an agent whose session is read afterwards (`hippo capture on`) should be told to leave the talk to that reading and to save only
