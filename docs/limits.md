@@ -48,13 +48,13 @@
   47 of 70 such questions in a blind test, at 52 of 70 among 1,000 other memories.
   Whether answers get better by it was not measured
   ([eval/pair](../eval/pair/PLAN.md)).
-- **A plain file with every note can do as well or better while it is small.** Where an
-  earlier conversation had decided how to fix a bug, an agent fixed 40 of 81 that way
-  with hippo-mem and 47 of 81 with all of about 320 notes in one file in the repository. The agent had to
-  open that file itself, and in 34 of the 81 sessions it read none of the bug's notes; loaded every time it might have done better.
-  hippo-mem ran without its second look there, by a fault of the test; that would probably have changed little, which is not measured
-  ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)). A small project can
-  have [all its notes](configuration.md#all-notes) at the session start, for more tokens.
+- **A plain file with every note does better while it is small enough to be loaded.** Where an
+  earlier conversation had decided how to fix a bug, an agent fixed 53 of 81 that way
+  with hippo-mem as it is by default and 69 of 81 with all of about 320 notes in a `CLAUDE.md`, which cost
+  2.5 times as much a session ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)).
+  hippo-mem did not show every note that was needed. A small project can
+  have [all its notes](configuration.md#all-notes) at the session start, for more tokens. In that test this reached 68 of 81, but
+  with a budget three times what can be set; at the size it is meant for it was not measured.
 - **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same
   conversation come along where two are shown; at half of the tasks of a test a part was still
   missing, and a third of the notes that came along were about something else

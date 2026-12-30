@@ -56,9 +56,11 @@ are masked, and notes for certain files wait for those files.
 **It makes every session cost more, also one that needs no note**: about 2,700 tokens
 at 50 notes and 7,000 at 110, written to the cache once and read from it at each
 request, and once more after each compaction. For a session of 30 requests with Claude Opus 5.6
-that is about $0.03 and $0.08 at list prices (cache of five minutes). It is therefore off. If notes in view helped an agent as
-much as a file with all of them did in [one test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided), up to about 3,000 tokens, some 40 notes,
-would pay for themselves. Whether they help that much, or at all, has not been measured ([eval/whole](../eval/whole/README.md)).
+that is about $0.03 and $0.08 at list prices (cache of five minutes). It is therefore off.
+
+**In [one test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided) it helped**: an agent fixed 68 of 81 bugs the way it had been
+decided with all notes at the start, 53 with hippo-mem by default (+18.5 points, 95%: +6.2 to +33.3). A bug fixed cost about twice as much. That was with some 320 notes and
+24,000 tokens, three times the most you can set, and on bugs that the setting was made for. What it does for a small project has not been measured ([eval/sdebench/whole](../eval/sdebench/whole/README.md)).
 
 Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds
 hooks for the notes, one for each 8,800 characters or so: one at 3,000 tokens, three at

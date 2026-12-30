@@ -79,7 +79,7 @@ hippo-mem counts the hooks in the settings of the user and the project. Given by
 
 In the build that came after (below) the first hook carries no notes, so there is one hook more: four with 8,000 tokens.
 
-A test with agents is prepared, not run: [sdebench/whole](../sdebench/whole/RULE.md).
+A test with agents was run on 30 December 2026: [sdebench/whole](../sdebench/whole/README.md).
 
 ## Again on 0.31.1
 

@@ -1135,8 +1135,29 @@ versions, cost about $11 at list prices ($2.7 of it Haiku).
 ### sde-bench: a bug fixed the way it was decided
 
 An agent fixes a bug whose right fix was settled in an earlier conversation. **With
-hippo-mem 0.29.0 it fixed 40 of 81 that way, with a plain file of every note in the
-repository 47 of 81, and without memory 3 of 81** (29 December 2026, Claude Haiku 5.5, 27
+hippo-mem 0.32.1 as it is by default it fixed 53 of 81 that way, with every note in a
+`CLAUDE.md` that Claude Code loads 69, and with every note given by hippo-mem at the
+start of the session 68** (30 December 2026, Claude Haiku 5.5, 27 bugs with three sessions
+each; [record](../eval/sdebench/whole/README.md), its
+[rule](../eval/sdebench/whole/RULE.md) committed first).
+
+| | difference | 95% range | by the rule |
+|---|---:|---:|---|
+| all notes minus hippo-mem by default | +18.5 points | +6.2 to +33.3 | a gain |
+| all notes minus the file | -1.2 points | -9.9 to +4.9 | no clear difference |
+| hippo-mem by default minus the file | -19.8 points | -35.8 to -6.2 | hippo-mem by default does worse |
+
+- **The file did better than hippo-mem by default.** It holds about 320 notes, some 22,000 tokens
+  at each start. A session with it cost 2.5 times as much, a bug fixed 1.9 times.
+- **The gain of all notes is for this test and a budget of 24,000 tokens, which users cannot set**: the
+  most is 8,000 ([all notes](configuration.md#all-notes)). For small projects it proves nothing.
+- It was not blind: the setting was made because of these bugs.
+- Looked at afterwards, so a lead and no finding: in 15 of the 28 unsolved sessions by default
+  a note that was needed had never been shown.
+
+**The first run**, with an older build, is not to be set beside this one, but it had an arm without
+memory. With hippo-mem 0.29.0 the agent fixed 40 of 81 that way, with a plain file of every note in the
+repository 47 of 81, and without memory 3 of 81 (29 December 2026, Claude Haiku 5.5, 27
 bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
 [rule](../eval/sdebench/live/RULE.md) committed first).
 
@@ -1152,7 +1173,7 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
   The agent read all of a bug's notes from it in 44 sessions and fixed 39 of those,
   and in 34 it read none of them and fixed 6. It chose, so that is no comparison.
   Usually Claude Code loads such a file by itself; with every note in view each time it might well
-  have done better, so 47 may be too low for a notes file.
+  have done better, so 47 may be too low for a notes file. In the run above it was loaded each time.
 - **Corrected on 30 December: hippo-mem ran without its second look**, the hooks that look for a
   note after a command or an edit. The test's runner called `setup` where it could not find
   `claude`, and then `setup` leaves them out. By a replay of the logs they would have told 5 of the
