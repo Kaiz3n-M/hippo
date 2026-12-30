@@ -1155,7 +1155,7 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
   have done better, so 47 may be too low for a notes file.
 - **Corrected on 30 December: hippo-mem ran without its second look**, the hooks that look for a
   note after a command or an edit. The test's runner called `setup` where it could not find
-  `claude`, and then `setup` leaves them out. By a replay of the logs they would have told 3 of the
+  `claude`, and then `setup` leaves them out. By a replay of the logs they would have told 5 of the
   115 points of a decision that the agent never saw in the unsolved sessions of this and
   [a later run](../eval/sdebench/parts/README.md). So little would probably change, but that is not measured.
 - **A memory vendor (Hindsight) made this test so that memory decides.** The obvious

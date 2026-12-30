@@ -12,7 +12,7 @@ in eight other places it was there. Only one session's scratch folder was tried 
 
 **Corrected on 30 December 2026, second: hippo-mem ran without its second look.** The rule said "as `setup claude-code` installs it", and it was not. The runner called `setup` where it could not find `claude`; `setup` asks `claude` for its version, and without an answer
 it leaves out the two hooks that look for a note after a command or an edit. Users with Claude Code 2.1.118 or newer have them. This holds for every session with hippo-mem here, the pilot too, and for [../parts](../parts/README.md).
-Replayed afterwards on the logs of both runs, without a model: of the 115 points of a decision that the agent of an unsolved session was never shown, the second look would have told 3. So little would probably have changed, but that is not measured: what an agent does with a note, only a session shows.
+Replayed afterwards on the logs of both runs, without a model: of the 115 points of a decision that the agent of an unsolved session was never shown, the second look would have told 5 (a first count, by one of the three encoders, gave 3). So little would probably have changed, but that is not measured: what an agent does with a note, only a session shows.
 The figures stay as they were counted. The runner now stops if a hook is missing.
 
 - hippo-mem minus no memory: **+45.7 points** (95%: +28.4 to +63.0). By the rule a gain.
