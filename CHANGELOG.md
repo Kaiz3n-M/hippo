@@ -12,7 +12,11 @@
   same messages, and its text is 16% longer (23% among 510 notes). Two of three such notes are
   about the same decision. Whether an agent then does better is open: it solved 52 of 81
   bugs with it and 46 of 81 without, +7.4 points (95%: -3.7 to +21.0), no clear difference, and the test was not
-  blind ([eval/sdebench/parts](eval/sdebench/parts/README.md)). It needs notes that know their conversation: those of `capture` and of the hooks, or saved in a session, not imported ones.
+  blind ([eval/sdebench/parts](eval/sdebench/parts/README.md)).
+  **One bar of its test was missed, by a hair**: the hook may take 3% longer at most, at the upper end of the range. Among 10,000
+  notes with ten to a conversation that was +2.5%; with all of them from one conversation +3.02%, in a run that was cut
+  short (median -3.9%). By the rule set down before, a change that misses a bar is not
+  shipped; that it is shipped was the maintainer's decision. It needs notes that know their conversation: those of `capture` and of the hooks, or saved in a session, not imported ones.
 
 ### Fixed
 

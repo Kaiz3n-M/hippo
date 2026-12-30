@@ -124,8 +124,15 @@ What gets worse, and what this does not show:
 
 **Bar 8, notes without a source**: held. 3,640 prompts of eval/find and eval/pair, 2,057 of them answered: the same bytes.
 
-**Bar 9, time**: not measured yet; the computer was never quiet enough (load below 4). As a substitute, processor instructions of the whole hook, which do not depend on the load, 9,992 notes, 30 questions, median of three: +0.03% (at most +1.35%) with ten notes a conversation, +0.83% (at most +1.47%) if all are one conversation; the old build against itself up to +1.11%. Companions came at one of the 30.
+**Bar 9, time**: held in one store, **missed by a hair in the other**. 29 December 2026, one run each, short prompts, 10,000 notes, against the build without companions; a copy of that build is the control.
+
+| | rounds of 20 | median | 95% range | the copy |
+|---|---:|---:|---|---|
+| ten notes a conversation | 13 | +1.2% | -0.0 to +2.5% | +2.5% (+1.1 to +3.8) |
+| all notes one conversation, the worst case | 2 | -3.9% | -7.6 to **+3.016%** | -1.7% (-5.7 to +2.6) |
+
+By the plan a run stops where the load reaches 4, so the second is short and its range wide; it says little either way. The bar is an upper end of at most 3%, so it counts as missed, and it was not measured again until it fits. By the rule above, a missed bar means that the change is not taken; it is taken all the same, by the maintainer's decision, made with these figures known. As a substitute, processor instructions of the whole hook, which do not depend on the load, 9,992 notes, 30 questions, median of three: +0.03% (at most +1.35%) with ten notes a conversation, +0.83% (at most +1.47%) if all are one conversation; the old build against itself up to +1.11%. Companions came at one of the 30.
 
 ## What would come next
 
-A small test with agents, not run: the 27 bugs of sde-bench, three sessions each, with next-0.30 and with this, 162 sessions by the same runner. It needs Docker, and it would not be blind, as the rule was worked out on these bugs. By the counts above it can only show a large difference: 81 sessions a side found +45.7 points with a range of 35.
+A small test with agents, since run ([sdebench/parts](../sdebench/parts/README.md): 52 of 81 against 46 of 81, no clear difference). As it was planned: the 27 bugs of sde-bench, three sessions each, with next-0.30 and with this, 162 sessions by the same runner. It needs Docker, and it would not be blind, as the rule was worked out on these bugs. By the counts above it can only show a large difference: 81 sessions a side found +45.7 points with a range of 35.

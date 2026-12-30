@@ -122,12 +122,14 @@
     read that. The memory stays in the file until the one who undid it syncs again; then it goes for
     everybody. To tell this from a memory that was brought back on purpose, the file does not say enough.
 - **The same words can stand twice in a store, or in a team's file.** Nothing is lost by it, and it costs a line where
-  both are shown. It happens in three cases:
+  both are shown. It happens in four cases:
   - Once with a key and once without: they count as two memories, as a newer value under the key replaces only the first.
   - A private copy beside a shared one: if a teammate shares the words of a note that you keep to yourself (unshared, or
     imported), theirs comes in beside yours. The two are not made one, as what the team later does with
     theirs would then happen to your private one. `hippo-mem forget <id>` takes out yours.
   - Two people say the same words in the same second: both notes get the same id, and one store can show both.
+  - Your private note was made one with a teammate's in the same words, and the teammate later replaces theirs, brings it
+    back, says it anew and undoes that: yours is live again beside theirs, in your store only. In made-up stories it happened once in 6,000.
 - **A value can still stay with its writer alone, though nobody ended it,** if three people set one key at once and two of
   them undo before they have read the others'. In made-up stories of that kind it happened in 2 of 11,000 on 0.31, and in
   15 of 3,000 before. Say it again if you miss one.
