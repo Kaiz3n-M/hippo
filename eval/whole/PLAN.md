@@ -44,4 +44,10 @@ A failed bar is reported as failed. Changes after the first measurement are list
 
 ## Changes after the first measurement
 
-None yet.
+1. First form: at a prompt that bears on given notes the hook's text fell by 69.9% (50 and 320 notes); **bar 7 asks for 70% and was missed**. The rest was a line about changed values,
+   repeated at each prompt. It now stands once behind the notes at the start, and is left out where only numbers are shown.
+2. First form: **bar 5 was missed with the setting on**: +26 ms at 50 notes, +70 ms at 320, +218 ms at 1,000 (above the budget) and +8 ms at 5,000. It read and prepared every note before
+   it found that they do not fit. Now it looks at the newest 400 first.
+3. Two notes of which one seems to say that the other has changed are marked so where the hook or `recall` shows a few that match. Over all notes these marks were mostly wrong
+   (170 in 35 stores; "boltons dropped Python 2.6" was called superseded by a note on something else, and parts of a decision by another part of it). They are left out here:
+   "newest value only" is what the store knows as replaced.

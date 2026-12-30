@@ -2299,6 +2299,26 @@ mod tests {
     }
 
     #[test]
+    fn all_notes_gets_the_hooks_it_needs_and_keeps_them() {
+        let exe = Path::new("/opt/bin/hippo-mem");
+        let set = |old: Value, tokens: usize| {
+            let mut s = claude_specs(exe);
+            give_all(&mut s, exe, tokens);
+            with_nested_hooks(old, &s, true)
+        };
+        let mine = json!({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "date"}]}]}});
+        let plain = set(mine.clone(), 0);
+        assert_eq!((all_notes(&plain), starts(&plain).len()), (None, 1));
+        let on = set(plain.clone(), 24_000);
+        assert_eq!((all_notes(&on), starts(&on).len()), (Some(24_000), crate::whole::hooks(24_000)));
+        assert!(starts(&on)[1].ends_with("hook session-start --all-notes 24000 --part 2"));
+        assert_eq!(set(on.clone(), all_notes(&on).unwrap()), on, "set up again");
+        assert_eq!(set(on.clone(), 2_000), set(plain.clone(), 2_000), "fewer");
+        assert_eq!(set(on.clone(), 0), plain, "off");
+        assert_eq!(with_nested_hooks(on, &[], false), mine);
+    }
+
+    #[test]
     fn remove_from_settings_without_hooks_is_a_no_op() {
         let s = json!({"theme": "dark"});
         assert_eq!(with_hooks(s.clone(), Path::new("/x/hippo"), false), s);

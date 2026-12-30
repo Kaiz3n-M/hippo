@@ -34,8 +34,11 @@ const LONG: usize = 2_000;
 /// No note's line is shorter, so more notes than this many bytes hold don't fit
 /// and need not be read.
 const SHORTEST: usize = 24;
+/// Notes read at first.
+const LOOK: usize = 400;
 
-const HEAD: usize = 330;
+/// What stands around the notes of a part.
+const HEAD: usize = 480;
 
 /// Hooks that a budget needs. A part may end a note's length early.
 pub fn hooks(tokens: usize) -> usize {
@@ -68,15 +71,27 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
         return Ok(None);
     }
     let most = (budget as f64 * BYTES) as usize / SHORTEST;
-    let mut mems = e.list_project(ns, most + 1, None)?;
-    if mems.len() > most {
-        return Ok(None);
-    }
     let had = confirmed::ids(e.conn())?;
-    mems.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m) && !had.contains(&m.id));
+    // The newest alone are often too many: then the rest is not read.
+    let mut mems = vec![];
+    for n in [LOOK, most + 1] {
+        mems = e.list_project(ns, n, None)?;
+        let all = mems.len() < n;
+        mems.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m) && !had.contains(&m.id));
+        let bytes: usize = mems.iter().map(|m| if m.text.len() > LONG { 0 } else { m.text.len() }).sum();
+        if mems.len() > most || bytes > (budget as f64 * BYTES) as usize {
+            return Ok(None);
+        }
+        if all {
+            break;
+        }
+    }
+    let mut wait = 0;
     if at_edits {
         let only = paths::of_all(e.conn(), mems.iter());
+        wait = only.len();
         mems.retain(|m| !only.contains_key(&m.id));
+        only.keys().for_each(|id| e.trace.put(*id, Why::Files));
     }
     if mems.is_empty() {
         return Ok(None);
@@ -95,7 +110,9 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
         });
         groups[i].1.push(m);
     }
-    let notes = crate::mcp::reply_notes(e, &mems.iter().collect::<Vec<_>>());
+    // Not `reply_notes`: read off the words of a few notes that match, over all of
+    // them it took true ones for outdated. What was replaced is not here.
+    let notes = crate::mcp::notes(e, &mems.iter().collect::<Vec<_>>());
     let mut lines: Vec<(String, String)> = vec![];
     let mut given = vec![];
     let mut left = 0;
@@ -107,7 +124,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
             let mut x = if long { named::named(m) } else { (*m).clone() };
             // How it was saved helps nobody who reads them all.
             x.tags.retain(|t| t != "captured" && t != "auto");
-            let Some(mut l) = (if crate::inject::flag(&m.text).is_some() { None } else { hook::note(&x, &notes) }) else {
+            let Some(mut l) = (if long && crate::inject::flag(&m.text).is_some() { None } else { hook::note(&x, &notes) }) else {
                 e.trace.put(m.id, Why::Flagged);
                 left += 1;
                 continue;
@@ -128,12 +145,17 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
     let (n, of) = (lines.len(), parts.len());
     let parts = parts.into_iter().enumerate().map(|(i, body)| {
         let part = if of > 1 { format!(", part {} of {of}", i + 1) } else { String::new() };
-        let more = match left {
-            0 => String::new(),
-            _ => format!("; {left} more that read like instructions: recall"),
-        };
+        let mut more = String::new();
+        if left > 0 {
+            more.push_str(&format!("; {left} that read like instructions are left out"));
+        }
+        if wait > 0 {
+            more.push_str(&format!("; {wait} for certain files come when you edit one"));
+        }
+        // Said once here, and not with every line of numbers (`pointed`).
+        let changed = if i + 1 == of { format!("({})\n", hook::CHANGED_VALUE) } else { String::new() };
         format!(
-            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{body}</hippo-memory>"
+            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{body}{changed}</hippo-memory>"
         )
     });
     let parts: Vec<String> = parts.collect();
@@ -173,11 +195,12 @@ fn laid_out(lines: &[(String, String)]) -> Option<Vec<String>> {
 }
 
 /// `body`, the lines of the prompt hook, with each note that the session start
-/// gave replaced by its number. One that has something said behind it (it may
+/// gave replaced by its number; and whether any is still there whole.
+/// One that has something said behind it (it may
 /// be outdated, was another value once) stays, and so does one that has changed.
-pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool) -> String {
+pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool) -> (String, bool) {
     if e.given.is_empty() {
-        return body.to_string();
+        return (body.to_string(), true);
     }
     let mut same = vec![];
     for id in ids.iter().filter(|id| !noted(**id)) {
@@ -186,7 +209,7 @@ pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool)
     }
     let behind = crate::mcp::reply_notes(e, &same.iter().collect::<Vec<_>>());
     let same: Vec<i64> = same.iter().map(|m| m.id).filter(|id| !behind.contains_key(id)).collect();
-    let (mut out, mut names) = (String::new(), vec![]);
+    let (mut out, mut names, mut whole) = (String::new(), vec![], false);
     // The line that says where the ones below it came from, until one stays.
     let mut from = None;
     for l in body.lines() {
@@ -205,9 +228,10 @@ pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool)
         }
         out.push_str(l);
         out.push('\n');
+        whole = true;
     }
     if !names.is_empty() {
         out.push_str(&format!("(Given at the start of this session, look at them again: {})\n", names.join(", ")));
     }
-    out
+    (out, whole)
 }
