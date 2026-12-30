@@ -1,11 +1,11 @@
 {
-  "version": "0.29.0",
+  "version": "0.31.0",
   "files": {
-    "aarch64-apple-darwin": "2f299f64a3aa642849e863ada858c5ea173dbae7374ca0256867d913deb8bc83",
-    "aarch64-unknown-linux-gnu": "51a9562d146dd4070d369a1e1c1447aa6d8d509d8fe9c7f145c8e5a79d9e7c55",
-    "x86_64-apple-darwin": "c52bde78c6e546156b8311d7eedc5a046d0fb841c4ac46f3e1c20e32c1cb5d8a",
-    "x86_64-pc-windows-msvc": "bccfec024f9cfd47bbb337f1f108b14f2acaa4e42597268804211323b75f7fa2",
-    "x86_64-unknown-linux-gnu": "6778321377f37c532b209949367ab54b05c1426abe65f453f94c541ceeea2a4a"
+    "aarch64-apple-darwin": "1d43baf0cf41c9482179444a73953398209a15ac092fca6907ea6cb4434f0f72",
+    "aarch64-unknown-linux-gnu": "40c236806d596f8a3f4b7846da6f65d3aa2a6ca66593ee29441a1ba65293e317",
+    "x86_64-apple-darwin": "47f9e343e2decf32ec46e75ec7b2363d146f6fc89feda868aef8aadd00b0093c",
+    "x86_64-pc-windows-msvc": "b51020d6125aa65ede86762151efd897826f5addc2542addaae477f6a5cf0c19",
+    "x86_64-unknown-linux-gnu": "fe737c6ed0e5ee09a2ed1ce20b4f21573b4ec499150f201236c26dcf47875b69"
   },
   "glibc": {
     "aarch64-unknown-linux-gnu": "2.34",
