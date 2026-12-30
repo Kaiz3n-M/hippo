@@ -9,6 +9,8 @@ sys.dont_write_bytecode = True
 from marks import MARKS  # noqa: E402
 
 D = sys.argv[1]
+if sys.argv[2:] == ["second"]:
+    from marks import SECOND as MARKS  # noqa: E402
 Q = {q["id"]: q for q in json.load(open(D + "/blind.json", encoding="utf-8"))["queries"]}
 R = json.load(open(D + "/blind-run.json", encoding="utf-8"))
 c = sqlite3.connect(f"file:{D}/small.db?mode=ro", uri=True)

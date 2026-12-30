@@ -84,3 +84,17 @@ Five invented projects that are no libraries (a phone app, firmware, a data pipe
 The pointer alone, worked out from the same run: at hand 72.9% and 66.1%, +6.7% and +5.0% characters (at most +6%): **missed in the small store**. How often an agent follows it is not known; in sde-bench it called `recall` in 41 of 99 sessions.
 
 So this rule is not taken. What it lacks: a conversation with several decisions gives companions of the others, and three whole notes are much text. The material is known from here on.
+
+## The second rule, fixed before its material
+
+Where the hook shows whole two or more notes of one conversation **that were saved at most two places from one another**, up to **two** others of it come along, whole: those saved **at most three places** from one of these and with a cosine of **0.3** or more, the nearest in meaning first, each of at most 600 characters and only in the room that is left. **No pointer**: of the notes it named, 10 of 47 were of the decision asked for. So `recall` stays as it is.
+
+On what is known by now, worked out without the hook:
+
+| | parts in view | all | characters | where nothing is stored | of the decision |
+|---|---:|---:|---:|---:|---:|
+| first blind material, small store | 47% to 65% | 6 to 26 | +23% | +11% | 48 of 70 |
+| the same, large | 42% to 57% | 6 to 21 | +16% | +2% | 38 of 55 |
+| sde-bench, own among 316 | 51% to 67% | 8 to 15 | +21% | | |
+
+The second blind run has the same bars, each to be held in both stores. New material: three other projects, 18 conversations of the same make, written after this was committed; at most 30 model calls. One run. If a bar is missed, the rule is not taken.

@@ -731,40 +731,10 @@ pub fn numbered(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<
     Ok(e.by_ids(&ns, &HashSet::from([id]))?.into_iter().next())
 }
 
-/// Most numbers one question may give, and the characters of what they bring.
-const SEVERAL: usize = 10;
-const SEVERAL_CHARS: usize = 6000;
-
-/// "#12 #14, #15": the numbers, if there are two or more and nothing else.
-fn several(query: &str) -> Option<Vec<i64>> {
-    let words = query.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty());
-    let mut ids = words.map(playbook::by_id).collect::<Option<Vec<i64>>>()?;
-    let mut had = HashSet::new();
-    ids.retain(|id| had.insert(*id));
-    ids.truncate(SEVERAL);
-    (ids.len() > 1).then_some(ids)
-}
-
-/// The memory or playbook `#12` names, whole, or those of "#12 #14": what a pointer to a playbook or
+/// The memory or playbook `#12` names, whole: what a pointer to a playbook or
 /// the part of a long note sends the agent to. Of a number without one, that:
 /// a search would bring other memories, which look like the one asked for.
 pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<String>> {
-    if let Some(ids) = several(query) {
-        // What is too much for one reply is named, to be asked for on its own.
-        let (mut out, mut room) = (Vec::new(), SEVERAL_CHARS);
-        for id in ids {
-            let one = format!("#{id}");
-            let mut said = by_id(e, nss, &one)?.unwrap_or_default();
-            if said.len() > room
-                && let Some(m) = numbered(e, nss, &one)?
-            {
-                said = shown_noted(&crate::named::named(&m), &Notes::default());
-            }
-            room = room.saturating_sub(said.len());
-            out.push(said);
-        }
-        return Ok(Some(out.join("\n")));
-    }
     let Some(id) = playbook::by_id(query) else { return Ok(None) };
     if let Some(memory) = numbered(e, nss, query)? {
         return Ok(Some(by_number(e, memory)));
@@ -2162,26 +2132,6 @@ mod tests {
             .await
         };
         assert!(save(&long).await.unwrap_err().message.contains("at most 20000"));
-    }
-
-    #[test]
-    fn a_question_may_give_several_numbers() {
-        let mut e = Engine::in_memory(None).unwrap();
-        let mut put = |t: &str| e.remember("p", t, None, &[], None).unwrap().id;
-        let (a, b) = (put("The kiln is red"), put("The yard closes at five"));
-        let long = put(&"The mill has a long story. ".repeat(300));
-        let ask = |q: String| by_id(&e, &["p"], &q).unwrap();
-        let r = ask(format!("#{b}, #{a} #{b} #999")).unwrap();
-        let lines: Vec<&str> = r.lines().collect();
-        assert!(
-            lines[0].starts_with(&format!("#{b} The yard"))
-                && lines[1].starts_with(&format!("#{a} The kiln"))
-        );
-        assert_eq!(lines[2..], ["no memory #999 here"]);
-        // What is too much is named, not cut.
-        let r = ask(format!("#{long} #{a}")).unwrap();
-        assert!(crate::named::is(r.lines().next().unwrap()) && r.contains("The kiln is red"), "{r}");
-        assert!(ask(format!("#{a} the kiln")).is_none() && ask("kiln, yard".into()).is_none());
     }
 
     #[test]

@@ -363,9 +363,12 @@ const NAME_RARE: u32 = 15;
 /// together, and loses single ones (eval/several).
 const FOLLOW_BONUS: f32 = 0.025;
 
-/// How near in meaning a memory has to be to one that is shown, to come along
-/// from the same conversation: a long one has many subjects (eval/together).
-const BESIDE: f32 = 0.4;
+/// For what comes along from the same conversation (eval/together): how near in
+/// meaning it has to be to a memory that is shown, how many places from it it may
+/// have been saved, and how many two that are shown may be apart.
+const BESIDE: f32 = 0.3;
+const BESIDE_APART: usize = 3;
+const SHOWN_APART: usize = 2;
 
 /// What a memory that shares all its rare words with the best match would
 /// gain, in the encoders' cosine (`Engine::leads_to`).
@@ -2786,11 +2789,12 @@ impl Engine {
     }
 
     /// For the prompt hook: what else was noted from the conversation that two
-    /// or more of `shown` came from, the nearest to one of them first; and those
-    /// of `shown`. What was decided in one conversation becomes several memories,
-    /// and only those that share words with the prompt are found. One memory of a
-    /// conversation is no sign that it is about the prompt: with one, most of what
-    /// came along at prompts without an answer was of no use (eval/together).
+    /// or more of `shown` came from, the nearest in meaning first; and those of
+    /// `shown`. What was decided in one conversation becomes several memories,
+    /// and only those that share words with the prompt are found. One of them is
+    /// no sign that the conversation is about the prompt, and of a conversation
+    /// with several subjects only what was noted close by is about the same one
+    /// (eval/together).
     pub fn companions(&self, nss: &[&str], prompt: &str, shown: &[i64]) -> Result<(Vec<i64>, Vec<Memory>)> {
         let from = crate::origin::sessions(&self.conn, shown);
         let of = |s: &str| from.iter().filter(|(_, x)| x == s).map(|(id, _)| *id).collect::<Vec<i64>>();
@@ -2806,14 +2810,21 @@ impl Engine {
         if best.is_empty() {
             return Ok((best, vec![]));
         }
-        let others: HashSet<i64> = crate::origin::from_session(&self.conn, session)?.into_iter().collect();
+        // They were saved in the order in which they were said.
+        let mut all = crate::origin::from_session(&self.conn, session)?;
+        all.sort_unstable();
+        let place: HashMap<i64, usize> = all.iter().enumerate().map(|(n, id)| (*id, n)).collect();
+        let apart = |a: &i64, b: &i64| place[a].abs_diff(place[b]);
+        let close = |a: &&i64| best.iter().any(|b| b != *a && apart(a, b) <= SHOWN_APART);
+        let best: Vec<i64> = best.iter().filter(close).copied().collect();
+        let by = |id: &i64| place.contains_key(id) && best.iter().any(|b| apart(id, b) <= BESIDE_APART);
         let hidden = self.hidden()?;
         let mut found: Vec<(f32, &Memory)> = vec![];
         for idx in nss.iter().filter(|ns| **ns != GLOBAL).filter_map(|ns| self.indexes.get(*ns)) {
             let live = || idx.docs.iter().enumerate().filter(|(_, d)| d.alive);
             let anchors: Vec<&[f32]> =
                 live().filter(|(_, d)| best.contains(&d.mem.id)).map(|(i, _)| idx.emb(i)).collect();
-            for (i, d) in live().filter(|(_, d)| others.contains(&d.mem.id)) {
+            for (i, d) in live().filter(|(_, d)| by(&d.mem.id)) {
                 let v = idx.emb(i);
                 let near = |a: &&[f32]| (a.len() == v.len()).then(|| crate::embed::dot(a, v));
                 let near = anchors.iter().filter_map(near).fold(0.0, f32::max);

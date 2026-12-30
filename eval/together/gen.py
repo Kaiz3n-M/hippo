@@ -1,4 +1,4 @@
-"""Writes the blind material of PLAN.md: conversations in which something is decided, and what somebody asks later.   gen.py WORK
+"""Writes the blind material of PLAN.md: conversations in which something is decided, and what somebody asks later.   gen.py WORK [second]
 
 One call writes three conversations of a project and names what was decided in each and its parts. Another sees of that only what each decision is about,
 and writes the later tasks. Resumes from WORK/calls.jsonl; writes WORK/blind.json; prints counts only.
@@ -21,6 +21,11 @@ WORLDS = {
     "millrace": "a data pipeline (Python, SQL, Airflow) of a grocery wholesaler: deliveries from suppliers, stock counts, a daily forecast, reports to buyers",
     "foxglove": "a cooperative card game (Unity, C#) with online play: matchmaking, a shop for cosmetics, saved decks, reconnecting, a tutorial",
     "ledgerwood": "an internal office system (PHP, MariaDB) of a housing association: tenants, repairs, letters, rents, a door-entry export, an archive"}
+# For the second run, written after its rule.
+SECOND = {
+    "hopyard": "a brewery's control room software (Rust, a touch screen, Modbus): kettles, fermenters, cleaning runs, recipes, alarms, batch records",
+    "wayfarer": "a travel agency's booking desk (Ruby on Rails): group tours, flights from a partner's feed, deposits, visas, changes and refunds",
+    "tallow": "a hospital laundry's tracking system (Java, RFID gates, a small Android app): carts, linen pools, wards' orders, losses, invoices"}
 TALKS = """Project: {what}.
 
 Write {n} working chats between its developer and their coding assistant. They are three different days and three different areas of the project{far}. In {many} of them exactly ONE thing is decided; {rest}
@@ -70,6 +75,8 @@ def world(c, w):
 
 if __name__ == "__main__":
     work = sys.argv[1]
+    if sys.argv[2:] == ["second"]:
+        WORLDS = SECOND
     c = h.Few(work, 15)
     with ThreadPoolExecutor(2) as ex:
         got = list(ex.map(lambda w: world(c, w), WORLDS))
