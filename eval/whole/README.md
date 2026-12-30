@@ -64,8 +64,20 @@ By the rule the documents name **3,000 tokens**, some 40 notes.
 
 ## Two things found on the way
 
-- **The plain file of [sdebench/live](../sdebench/live/README.md) was not loaded in every session.** See PLAN.md; the documents there are corrected.
+- **The plain file of [sdebench/live](../sdebench/live/README.md) was not loaded in every session, because of where the sessions lay.** They were in the scratch folder that Claude Code gives a session
+  (`/private/tmp/claude-<user>/s/<number>/scratchpad`). There it loads no CLAUDE.md. Tried with Claude Code 2.1.358 and a local server in the model's place that records each request:
+  in that folder the file was missing in all six tries, small or of 59,000 characters, with the fence or without. The same two files came whole, both ways, in the system's temporary folder, and the small one in seven more places,
+  among them the folder just above. So it is not the size, `--setting-sources project` or the fence. The documents do not mention it.
 - The marks "superseded by #12" are right often enough on a few notes that match, and mostly wrong over a whole store. PLAN.md, change 3.
+
+## Whether the parts reach the model
+
+Seen in the requests of Claude Code 2.1.358, by the same local server: with 24,000 tokens and 319 notes (the build before the limit of 8,000) all eight parts stood whole in the first request, with 8,000 tokens and 110 notes all three. They come in the order in which
+the hooks end, not by their number. On a resume they are not given twice. After `/compact` all came again and were in the next request.
+
+hippo-mem counts the hooks in the settings of the user and the project. Given by `claude --settings` it does not see them, and gives the brief.
+
+A test with agents is prepared, not run: [sdebench/whole](../sdebench/whole/RULE.md).
 
 ## What only sessions can tell
 

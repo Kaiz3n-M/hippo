@@ -35,6 +35,8 @@ HOME, IMAGE, MODEL = os.path.expanduser("~"), "hippo-sde:1", "claude-haiku-5-5"
 PY = os.path.realpath(sys.executable)
 ARMS = ("none", "notes", "hippo")
 BINS = {"hippo": "hippo-mem"}  # the arms that have hippo-mem, and their build in WORK/bin
+FILE = ("notes",)  # the arms that have the file
+SETUP, MORE = {}, {}  # of an arm with hippo-mem: other settings than WORK/setup.json, further variables
 TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep"]
 MCP = [f"mcp__hippo-mem__{t}" for t in ("remember", "recall", "list", "forget")]
 PROMPT = "Bug report:\n\n{bug}\n\nPlease fix this in the source code. Leave the files under tests/ as they are."
@@ -348,14 +350,14 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
     r, h, k = d + "/boltons", d + "/home", uuid.uuid4().hex
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d + "/bin")
-    repo(TASKS[t], r, notes(t) if arm == "notes" else None)
+    repo(TASKS[t], r, notes(t) if arm in FILE else None)
     conf = {"autoMemoryEnabled": False}
     mcp, more = {}, {}
     if arm in BINS:
         shutil.copytree(f"{WORK}/stores/{t}/home", h, symlinks=True)
-        conf.update(json.loads(open(WORK + "/setup.json").read().replace("/bin/hippo-mem", "/bin/" + BINS[arm])))
+        conf.update(json.loads(open(SETUP.get(arm, WORK + "/setup.json")).read().replace("/bin/hippo-mem", "/bin/" + BINS[arm])))
         mcp = {"hippo-mem": {"type": "stdio", "command": f"{WORK}/bin/{BINS[arm]}", "args": ["serve"], "env": {}}}
-        more = {"HIPPO_HOME": h}
+        more = {"HIPPO_HOME": h, **MORE.get(arm, {})}
     json.dump(conf, open(d + "/settings.json", "w"))
     json.dump({"mcpServers": mcp}, open(d + "/mcp.json", "w"))
     shut(d, r, (WIRE.server_address[1],))
@@ -406,7 +408,10 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
         elif arm in BINS and "another repository" in json.dumps([h.get("stdout") for h in hooks]):
             why = "hippo-mem took the repository for another one"
     said = lambda e: "\n".join((h.get("stdout") or h.get("output") or "") for h in hooks if h.get("hook_event") == e)  # noqa: E731
-    row = {"run": run, "task": t, "arm": arm, "rep": rep, "attempt": attempt, "broken": why, "at": int(t0), "wall": round(time.time() - t0), "usd": res.get("total_cost_usd"), "turns": res.get("num_turns"), "end": res.get("subtype"),
+    # What the first request to the model had: whether an arm got what it should.
+    use = next((x["message"]["usage"] for x in ls if x.get("type") == "assistant" and (x.get("message") or {}).get("usage")), {})
+    first = sum(use.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    row = {"run": run, "first": first, "task": t, "arm": arm, "rep": rep, "attempt": attempt, "broken": why, "at": int(t0), "wall": round(time.time() - t0), "usd": res.get("total_cost_usd"), "turns": res.get("num_turns"), "end": res.get("subtype"),
            "usage": {k: v for k, v in (res.get("usage") or {}).items() if isinstance(v, int)}, "tools": [c["name"] for c in calls], "recalled": [c["input"] for c in calls if c["name"].startswith("mcp__")],
            "bash": [c["input"].get("command", "")[:200] for c in calls if c["name"] == "Bash"], "start": said("SessionStart"), "prompt": said("UserPromptSubmit"), "pretool": said("PreToolUse"), "servers": servers, "seen": init.get("tools"), "memory": init.get("memory_paths"),
            "limits": limits(ls), "reply": str(res.get("result"))[:1500]}

@@ -183,7 +183,6 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
     if tokens == 0 {
         return;
     }
-    let tokens = tokens.min(crate::whole::MOST);
     let arg = format!("session-start --all-notes {tokens}");
     for h in specs.iter_mut().filter(|h| h.event == "SessionStart") {
         h.handler["command"] = json!(hook_command(exe, &arg, None));
@@ -738,7 +737,11 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let add = !o.remove && !o.no_hooks;
     let mut specs = claude_specs(&exe);
     let tokens = o.all_notes.or_else(|| all_notes(&read_config(&path)));
-    give_all(&mut specs, &exe, tokens.unwrap_or(0));
+    let most = crate::whole::most();
+    if let Some(n) = o.all_notes.filter(|n| *n > most && !o.remove) {
+        println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
+    }
+    give_all(&mut specs, &exe, tokens.unwrap_or(0).min(most));
     if add && mcp_hooks() {
         specs.extend(look_specs(&name));
     }
@@ -2063,7 +2066,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool) -> Result<Preview> {
     let ours = our_servers(true);
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
-    give_all(&mut specs, &exe, all_notes(&before).unwrap_or(0));
+    give_all(&mut specs, &exe, all_notes(&before).unwrap_or(0).min(crate::whole::most()));
     if add && mcp_hooks() {
         specs.extend(look_specs(&name));
     }

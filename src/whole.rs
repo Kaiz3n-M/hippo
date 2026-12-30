@@ -27,8 +27,12 @@ const BYTES: f64 = 2.7;
 /// too, and in each further one: with what stands around them under 10,000.
 const FIRST: usize = 7_000;
 const PART: usize = 9_600;
-/// The largest budget: eight hooks.
-pub const MOST: usize = 24_000;
+/// The largest budget: three hooks. With more a session start took too long
+/// (eval/whole), and whether agents gain by it is not known.
+const MOST: usize = 8_000;
+/// For tests only: a larger one, up to eight hooks. It has to be set for `setup` and
+/// where the hooks run.
+const TEST_MOST: &str = "HIPPO_TEST_ALL_NOTES_MOST";
 /// A note longer than this is named, not shown (`named`).
 const LONG: usize = 2_000;
 /// No note's line is shorter, so more notes than this many bytes hold don't fit
@@ -42,8 +46,14 @@ const HEAD: usize = 480;
 
 /// Hooks that a budget needs. A part may end a note's length early.
 pub fn hooks(tokens: usize) -> usize {
-    let bytes = (tokens.min(MOST) as f64 * BYTES) as usize;
+    let bytes = (tokens as f64 * BYTES) as usize;
     if tokens == 0 { 0 } else { 1 + bytes.saturating_sub(FIRST - HEAD).div_ceil(PART - HEAD - 300) }
+}
+
+/// The largest budget here.
+pub fn most() -> usize {
+    let test = std::env::var(TEST_MOST).ok().and_then(|v| v.parse().ok());
+    test.map_or(MOST, |n: usize| n.min(24_000))
 }
 
 pub fn tokens(text: &str) -> usize {
@@ -66,7 +76,7 @@ pub struct Whole {
 /// All notes of project `ns`, or None when they don't fit `budget` tokens or
 /// `hooks` outputs. `at_edits`: those for some files wait for them, as ever.
 pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize) -> Result<Option<Whole>> {
-    let budget = budget.min(MOST);
+    let budget = budget.min(most());
     if budget == 0 || hooks == 0 || ns == GLOBAL {
         return Ok(None);
     }
@@ -129,7 +139,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
             // How it was saved helps nobody who reads them all.
             x.tags.retain(|t| t != "captured" && t != "auto");
             let Some(mut l) =
-                (if long && crate::inject::flag(&m.text).is_some() { None } else { hook::note(&x, &notes) })
+                (if long && crate::inject::of(m).is_some() { None } else { hook::note(&x, &notes) })
             else {
                 e.trace.put(m.id, Why::Flagged);
                 left += 1;

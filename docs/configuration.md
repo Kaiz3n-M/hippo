@@ -54,14 +54,14 @@ projects, ended and replaced ones, those that read like instructions; secrets
 are masked, and notes for certain files wait for those files.
 
 **It makes every session cost more, also one that needs no note**: about 2,700 tokens
-at 50 notes and 22,000 at 320, written to the cache once and read from it at each
+at 50 notes and 7,000 at 110, written to the cache once and read from it at each
 request, and once more after each compaction. For a session of 30 requests with Claude Opus 5.6
-that is about $0.03 and $0.24 at list prices (cache of five minutes). It is therefore off. We reckon that it can pay up to
+that is about $0.03 and $0.08 at list prices (cache of five minutes). It is therefore off. We reckon that it can pay up to
 about 3,000 tokens, some 40 notes; whether agents do better with it has not been measured ([eval/whole](../eval/whole/README.md)).
 
 Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds a
-hook for each further 9,000. The largest budget is 24,000 tokens; above 8,000 a
-session start takes noticeably longer (23 ms at 320 notes). With only the variable set, or with the plugin, there is
+hook for each further 9,000. The most is 8,000 tokens, about 110 notes. With only the variable set, with the plugin, or
+with settings given by `claude --settings`, which hippo-mem does not see, it counts on
 one hook, and room for about 6,500 characters. `setup` run again keeps the budget.
 
 ## Models and offline use
