@@ -66,7 +66,7 @@ hooks for the notes, one for each 8,800 characters or so: one at 3,000 tokens, t
 hooks run, with the plugin, or with settings given by `claude --settings`, which hippo-mem does not see,
 there is none, and a session starts as without the setting. `setup` run again keeps the
 budget, and `hippo-mem doctor` says when a hook is missing. If the settings of the user and
-those of the project both have a budget, the larger one that has all its hooks counts, and the notes come once; the brief can come twice.
+those of the project both have a budget, the larger one that has all its hooks, with a program that is there, counts, and the notes come once; the brief can come twice.
 
 The hooks run at the same time. If a note is saved or forgotten just then, or one of the hooks
 does not run, a note can be missing at the start. The hook on your next message then brings
@@ -88,6 +88,10 @@ hippo-mem gets its vectors (about 1.8 KB a memory) behind the scenes while the
 server runs. Nothing else is downloaded, and nothing is
 sent anywhere after that. Downloads use the operating system's certificate
 store, so they also work behind corporate TLS proxies.
+
+With `HF_HUB_OFFLINE=1` nothing is downloaded, from either place: hippo-mem uses the models that are on disk, and
+`hippo-mem setup` and `hippo-mem doctor` say which are missing. Without the embedding model search finds only
+memories that share words with the question.
 
 To run without any download, set `HIPPO_NO_MODEL=1`: hippo-mem then uses keyword
 search alone. If a model is missing or fails to load, hippo-mem falls back to

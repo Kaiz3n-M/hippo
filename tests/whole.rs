@@ -10,6 +10,12 @@ use std::process::{Command, Stdio};
 const ALL: &str = "notes that hold for this project";
 const BUDGET: &str = "24000";
 
+/// This program, as a hook command has it.
+fn me() -> String {
+    let me = dunce::canonicalize(env!("CARGO_BIN_EXE_hippo-mem")).unwrap();
+    format!("\"{}\"", me.display().to_string().replace('\\', "/"))
+}
+
 struct Place(PathBuf);
 
 impl Drop for Place {
@@ -35,7 +41,36 @@ impl Place {
     fn command(tokens: &str, n: usize) -> Value {
         let part = if n > 1 { format!(" --part {n}") } else { String::new() };
         json!({"hooks": [{"type": "command",
-            "command": format!("/opt/bin/hippo-mem hook session-start --all-notes {tokens}{part}")}]})
+            "command": format!("{} hook session-start --all-notes {tokens}{part}", me())}]})
+    }
+
+    /// Hooks for a budget of 3000 in `file`, by the program as `exe` writes it.
+    fn small(&self, file: &str, exe: &str) {
+        let cmd = |more: &str| {
+            json!({"hooks": [{"type": "command",
+                "command": format!("{exe} hook session-start --all-notes 3000{more}")}]})
+        };
+        let to = self.0.join(file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        let settings = json!({"hooks": {"SessionStart": [cmd(""), cmd(" --part 2")]}});
+        std::fs::write(to, settings.to_string()).unwrap();
+    }
+
+    fn small_part(&self) -> String {
+        self.hook(&["session-start", "--all-notes", "3000", "--part", "2"], json!({"source": "startup"}))
+    }
+
+    /// As if what the sessions' files say had been written `ms` later than it was.
+    fn shift(&self, ms: i64) {
+        for f in std::fs::read_dir(self.0.join("home/sessions")).unwrap().flatten() {
+            let mut v: Value = serde_json::from_str(&std::fs::read_to_string(f.path()).unwrap()).unwrap();
+            for at in ["/start/at", "/written"] {
+                if let Some(x) = v.pointer_mut(at) {
+                    *x = json!(x.as_i64().unwrap() + ms);
+                }
+            }
+            std::fs::write(f.path(), v.to_string()).unwrap();
+        }
     }
 
     fn run(&self, project: &str, args: &[&str], input: &str) -> String {
@@ -376,14 +411,7 @@ fn a_part_that_never_ran_comes_with_the_messages() {
     // then does not count by what it had written down earlier.
     p.part(3, "startup");
     p.db().execute("UPDATE memories SET created_at = created_at", []).unwrap();
-    for f in std::fs::read_dir(p.0.join("home/sessions")).unwrap().flatten() {
-        if f.path().to_string_lossy().contains(".part-") {
-            let s = std::fs::read_to_string(f.path()).unwrap();
-            let mut v: Value = serde_json::from_str(&s).unwrap();
-            v["start"]["at"] = json!(v["start"]["at"].as_i64().unwrap() - 600);
-            std::fs::write(f.path(), v.to_string()).unwrap();
-        }
-    }
+    p.shift(-600_000);
     let said = p.part(1, "compact") + &p.part(2, "compact") + &p.part(4, "compact");
     let next = p.prompt("what is the weather in Oslo like?") + &p.prompt("and what is it like in Rome?");
     assert_eq!(lost_and_double(150, &(said + &next)).0, Vec::<usize>::new());
@@ -444,13 +472,7 @@ fn of_two_budgets_the_larger_counts() {
     let p = Place::new("two", 9);
     p.remember(&["The kiln heats to 900 degrees"]);
     // The project's own settings have a smaller one.
-    std::fs::create_dir_all(p.0.join("shop/.claude")).unwrap();
-    let cmd = |more: &str| {
-        json!({"hooks": [{"type": "command",
-            "command": format!("/opt/bin/hippo-mem hook session-start --all-notes 3000{more}")}]})
-    };
-    let settings = json!({"hooks": {"SessionStart": [cmd(""), cmd(" --part 2")]}});
-    std::fs::write(p.0.join("shop/.claude/settings.json"), settings.to_string()).unwrap();
+    p.small("shop/.claude/settings.json", &me());
     let small = |more: &[&str]| {
         p.hook(&[&["session-start", "--all-notes", "3000"], more].concat(), json!({"source": "startup"}))
     };
@@ -471,47 +493,103 @@ fn rules_and_brief_come_though_the_larger_budget_fails() {
     let p = Place::new("fails", 0);
     p.remember(&["The kiln heats to 900 degrees"]);
     p.run("global", &["remember", "The user likes tea with the glaze"], "");
-    let write = |file: &str, tokens: &str, n: usize| {
-        let hooks: Vec<Value> = (1..=n).map(|k| Place::command(tokens, k)).collect();
-        let to = p.0.join(file);
-        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-        std::fs::write(to, json!({"hooks": {"SessionStart": hooks}}).to_string()).unwrap();
-    };
-    write("claude/settings.json", "3000", 2);
-    // All its hooks name a program that is not there.
-    write("shop/.claude/settings.json", "8000", 4);
-    let hook = |more: &[&str]| {
-        p.hook(&[&["session-start", "--all-notes", "3000"], more].concat(), json!({"source": "startup"}))
-    };
-    let said = hook(&[]) + &hook(&["--part", "2"]);
-    assert!(said.contains("tea with the glaze"), "{said}");
-    let next = p.prompt("what is the weather in Oslo like?");
-    assert!(next.contains("900 degrees"), "the notes come with the message: {next}");
+    p.small("claude/settings.json", &me());
+    // All its hooks name a program that is not there: nothing of it is waited for.
+    let hooks: Vec<Value> = (1..=4).map(|k| Place::command("8000", k)).collect();
+    let settings =
+        json!({"hooks": {"SessionStart": hooks}}).to_string().replace("hippo-mem", "gone/hippo-mem");
+    std::fs::create_dir_all(p.0.join("shop/.claude")).unwrap();
+    std::fs::write(p.0.join("shop/.claude/settings.json"), settings).unwrap();
+    let first = p.hook(&["session-start", "--all-notes", "3000"], json!({"source": "startup"}));
+    assert!(first.contains("tea with the glaze"), "{first}");
+    assert!(p.small_part().contains("900 degrees"));
 }
 
 #[test]
 fn a_budget_by_two_paths_of_the_program_gives_the_notes_once() {
     let p = Place::new("paths", 0);
     p.remember(&["The kiln heats to 900 degrees"]);
-    let me = dunce::canonicalize(env!("CARGO_BIN_EXE_hippo-mem")).unwrap();
-    let me = me.display().to_string().replace('\\', "/");
-    std::fs::create_dir_all(p.0.join("shop/.claude")).unwrap();
-    let set = |file: &str, exe: &str| {
-        let cmd = |more: &str| {
-            json!({"hooks": [{"type": "command",
-                "command": format!("{exe} hook session-start --all-notes 3000{more}")}]})
-        };
-        let settings = json!({"hooks": {"SessionStart": [cmd(""), cmd(" --part 2")]}});
-        std::fs::write(p.0.join(file), settings.to_string()).unwrap();
+    let (user, shop) = ("claude/settings.json", "shop/.claude/settings.json");
+    let copy = p.0.join("hippo-mem.exe");
+    std::fs::copy(env!("CARGO_BIN_EXE_hippo-mem"), &copy).unwrap();
+    let copy = copy.display().to_string().replace('\\', "/");
+    p.small(user, &me());
+    p.small(shop, &copy);
+    assert!(p.small_part().contains("900 degrees"));
+    p.small(user, &copy);
+    p.small(shop, &me());
+    assert_eq!(p.small_part(), "");
+    // One that is not there prints nothing: this one does.
+    p.small(user, "/opt/gone/hippo-mem");
+    assert!(p.small_part().contains("900 degrees"));
+}
+
+/// Each of these hooks is the same program: none can tell which of them it is.
+#[test]
+fn a_budget_by_two_spellings_of_one_path_gives_the_notes_once() {
+    let p = Place::new("spelled", 0);
+    p.remember(&["The kiln heats to 900 degrees"]);
+    let me = me();
+    let plain = me.trim_matches('"');
+    let (dir, name) = plain.rsplit_once('/').unwrap();
+    #[allow(unused_mut)]
+    let mut others =
+        vec![format!("'{plain}'"), format!("\"{dir}/../{}/{name}\"", dir.rsplit('/').next().unwrap())];
+    #[cfg(unix)]
+    {
+        let link = p.0.join("hippo-mem");
+        std::os::unix::fs::symlink(plain, &link).unwrap();
+        others.push(link.display().to_string());
+        others.push("$HIPPO_HOME/../hippo-mem".into());
+    }
+    for other in others {
+        for (user, shop) in [(&me, &other), (&other, &me)] {
+            p.small("claude/settings.json", user);
+            p.small("shop/.claude/settings.json", shop);
+            for _ in 0..2 {
+                // Both hooks of the part, side by side.
+                let both: Vec<String> = std::thread::scope(|s| {
+                    let hooks = [(); 2].map(|_| s.spawn(|| p.small_part()));
+                    hooks.into_iter().map(|h| h.join().unwrap()).collect()
+                });
+                let n = both.iter().filter(|o| o.contains("900 degrees")).count();
+                assert_eq!(n, 1, "{user} and {shop}: {both:?}");
+            }
+        }
+    }
+}
+
+/// A part that printed at the last start and fails at this one was taken for given.
+#[test]
+fn a_part_does_not_count_by_an_earlier_start() {
+    let ask = "how hot must the kiln be before the glaze goes on?";
+    let new = |name: &str| {
+        let p = Place::new(name, 4);
+        p.remember(&["The kiln heats to 900 degrees before the glaze goes on"]);
+        assert!(p.start("startup")[1].contains("900 degrees"));
+        p
     };
-    let part =
-        || p.hook(&["session-start", "--all-notes", "3000", "--part", "2"], json!({"source": "startup"}));
-    set("claude/settings.json", &me);
-    set("shop/.claude/settings.json", "/opt/bin/hippo-mem");
-    assert!(part().contains("900 degrees"));
-    set("claude/settings.json", "/opt/bin/hippo-mem");
-    set("shop/.claude/settings.json", &me);
-    assert_eq!(part(), "");
+    // The clock was set back by an hour.
+    for source in ["startup", "compact"] {
+        let p = new(&format!("back-{source}"));
+        p.shift(3_600_000);
+        for n in [1, 3, 4] {
+            p.part(n, source);
+        }
+        assert!(p.prompt(ask).contains("900 degrees"), "{source}");
+    }
+    // Two starts of one kind, five seconds apart.
+    let p = new("twice");
+    p.shift(-5_000);
+    for n in [1, 3, 4] {
+        p.part(n, "startup");
+    }
+    assert!(p.prompt(ask).contains("900 degrees"));
+    // Neither the first hook of a compaction nor the part ran.
+    let p = new("neither");
+    p.part(3, "compact");
+    p.part(4, "compact");
+    assert!(p.prompt(ask).contains("900 degrees"));
 }
 
 #[test]
@@ -582,6 +660,7 @@ fn setup_keeps_the_budget_and_its_ceiling() {
         let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.env_clear()
             .env("PATH", "/nowhere")
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
             .env("HOME", p.0.join("home"))
             .env("HIPPO_HOME", p.0.join("home"));
         c.env("CLAUDE_CONFIG_DIR", p.0.join("claude")).env("HIPPO_NO_MODEL", "1");
@@ -618,6 +697,7 @@ fn doctor_and_setup_of_all_agents_know_all_notes() {
         let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.env_clear()
             .env("PATH", "/nowhere")
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
             .env("HOME", p.0.join("home"))
             .env("HIPPO_HOME", p.0.join("home"))
             .env("CLAUDE_CONFIG_DIR", p.0.join("claude"))

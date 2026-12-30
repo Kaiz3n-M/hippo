@@ -52,8 +52,10 @@ const SHORTEST: usize = 24;
 /// Notes read at first.
 const LOOK: usize = 400;
 
-/// Seconds that the hooks of one start begin apart at most.
-const APART: i64 = 20;
+/// Milliseconds that the hooks of one start begin apart at most.
+const APART: i64 = 20_000;
+/// A part of the same start that had printed so long before the first hook began: there is none.
+const AHEAD: i64 = 2_000;
 
 /// Hooks that a budget needs, the session start's own among them. A part may end
 /// a note's length early.
@@ -271,8 +273,8 @@ fn laid_out(lines: &[(String, String)]) -> Option<Vec<(String, Range<usize>)>> {
     Some(out)
 }
 
-/// Which start a hook belongs to: when it began, and what started it (a
-/// compaction can follow a start at once).
+/// Which start a hook belongs to: when it began, in milliseconds, and what started it
+/// (a compaction can follow a start at once).
 #[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
 pub struct Start {
     pub at: i64,
@@ -292,21 +294,26 @@ pub struct Record {
     start: Start,
     all: Vec<Given>,
     printed: Vec<Given>,
+    /// When it was written down. Not the file's own time: how exact that is, and whose
+    /// clock it is by, depends on the disk.
+    #[serde(default)]
+    written: i64,
 }
 
 impl Record {
     pub fn of(w: &Whole, part: usize, start: Start) -> Self {
         let printed = w.parts.get(part).map(|p| p.notes.clone()).unwrap_or_default();
-        Record { start, all: w.notes(), printed }
+        Record { start, all: w.notes(), printed, written: 0 }
     }
 
     /// A file for each part: the hooks run side by side, and the session's own
     /// file is the first one's.
-    pub fn write(&self, home: &Path, session: &str, part: usize) {
+    pub fn write(mut self, home: &Path, session: &str, part: usize) {
+        self.written = (crate::last::clock() * 1000.0) as i64;
         let Some(p) = file(home, session, part) else { return };
         let tmp = p.with_extension(format!("tmp-{part}"));
         let _ = p.parent().map(private::create_dir_all);
-        if private::write(&tmp, &serde_json::to_string(self).unwrap_or_default()).is_ok() {
+        if private::write(&tmp, &serde_json::to_string(&self).unwrap_or_default()).is_ok() {
             let _ = std::fs::rename(&tmp, &p);
         }
     }
@@ -315,6 +322,47 @@ impl Record {
 /// A part that prints nothing: what it wrote down at an earlier start goes.
 pub fn forget(home: &Path, session: &str, part: usize) {
     let _ = file(home, session, part).map(std::fs::remove_file);
+}
+
+/// The first hook of a start that began at `began`: what the parts wrote down at an earlier
+/// one goes, or a part that fails now would count by it. One from later is of an earlier
+/// start too: the clock was set back.
+pub fn sweep(home: &Path, session: &str, began: i64) {
+    for n in 0..hooks(most()) {
+        let old =
+            read(home, session, n).is_some_and(|r| r.written < began - AHEAD || r.start.at > began + APART);
+        if old {
+            forget(home, session, n);
+        }
+    }
+}
+
+/// Of `n` hooks that print the same part by several spellings of this program's path, which
+/// can't tell themselves apart, the first to come prints. Whether this is another. Where that
+/// can't be written down, twice is better than not at all.
+pub fn claimed(home: &Path, session: Option<&str>, part: usize, n: usize) -> bool {
+    let Some(p) = session.filter(|_| n > 1).and_then(|s| file(home, s, part)) else { return false };
+    let _ = p.parent().map(private::create_dir_all);
+    let all: Vec<PathBuf> = (1..n).map(|i| p.with_extension(format!("claim-{part}-{i}"))).collect();
+    for (i, c) in all.iter().enumerate() {
+        // Left by a start whose other hooks did not run.
+        let age = c.metadata().and_then(|m| m.modified()).map(|t| t.elapsed());
+        if age.is_ok_and(|a| a.map_or(true, |a| a.as_millis() > APART as u128)) {
+            let _ = std::fs::remove_file(c);
+        }
+        match std::fs::File::create_new(c) {
+            Ok(_) => return i > 0,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return false,
+        }
+    }
+    // The last of them: the next start begins anew.
+    all.iter().for_each(|c| drop(std::fs::remove_file(c)));
+    true
+}
+
+fn read(home: &Path, session: &str, part: usize) -> Option<Record> {
+    serde_json::from_str(&std::fs::read_to_string(file(home, session, part)?).ok()?).ok()
 }
 
 fn file(home: &Path, session: &str, part: usize) -> Option<PathBuf> {
@@ -333,10 +381,7 @@ pub fn started(st: &mut State, all: Option<&Whole>, parts: usize, start: Start) 
 /// Take in what the parts of the last start wrote down: what they printed is
 /// given, and what any of them knew and none printed is due.
 pub fn taken_in(st: &mut State, home: &Path, session: &str) {
-    let read = |n: usize| -> Option<Record> {
-        serde_json::from_str(&std::fs::read_to_string(file(home, session, n)?).ok()?).ok()
-    };
-    let mut found: Vec<Record> = (0..st.parts).filter_map(read).collect();
+    let mut found: Vec<Record> = (0..st.parts).filter_map(|n| read(home, session, n)).collect();
     // The first hook of a later start did not get this far.
     let last = found.iter().map(|r| &r.start).max_by_key(|x| x.at);
     if let Some(x) = last.filter(|x| x.at > st.start.at && !x.same(&st.start)).cloned() {

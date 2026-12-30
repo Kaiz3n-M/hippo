@@ -138,7 +138,7 @@ fn a_path_stays_inside_the_project() {
         let out = h.cli(&shop, &["remember", "--path", bad, NOTE]);
         assert!(out.contains("--path"), "{bad}: {out}");
     }
-    assert_eq!(h.cli(&shop, &["list"]).trim(), "");
+    assert!(h.cli(&shop, &["list"]).starts_with("no memory to list"));
     let out = h.cli(&h.0, &["remember", "--path", "src/**", NOTE]);
     assert!(out.contains("needs a project"), "{out}");
 }

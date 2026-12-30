@@ -32,7 +32,8 @@ impl Home {
             .env("USERPROFILE", &self.0)
             .env("APPDATA", self.0.join("AppData"))
             .env("HIPPO_HOME", self.0.join("hippo-home"))
-            .env("HIPPO_NO_MODEL", "1");
+            .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1");
     }
 
     fn hippo(&self, args: &[&str]) -> String {

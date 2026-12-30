@@ -199,7 +199,11 @@ impl Sentences {
     /// Whether `three` would download first while `load` has what it needs.
     pub fn three_to_come(id: &str, cache: &Path) -> bool {
         let there = SET.iter().all(|f| cache.join(SET_DIR).join(f.0).is_file());
-        SET_HOST.is_some() && id == DEFAULT_ENCODER && !there && embed::is_available(id, cache)
+        SET_HOST.is_some()
+            && !embed::offline()
+            && id == DEFAULT_ENCODER
+            && !there
+            && embed::is_available(id, cache)
     }
 
     /// Download what the server will want.

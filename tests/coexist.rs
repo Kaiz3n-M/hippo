@@ -59,6 +59,10 @@ impl Home {
 
     /// `hippo <args>` with nothing of the real home in reach; `path` is all of PATH.
     fn run_on(&self, path: &[&str], args: &[&str], stdin: &str) -> Output {
+        self.run_with(path, args, stdin, &[])
+    }
+
+    fn run_with(&self, path: &[&str], args: &[&str], stdin: &str, env: &[(&str, &str)]) -> Output {
         let mut c = Command::new(&self.exe);
         for (k, _) in std::env::vars_os() {
             let name = k.to_string_lossy().to_ascii_uppercase();
@@ -78,6 +82,9 @@ impl Home {
             .env("HIPPO_HOME", self.root.join("hippo-home"))
             .env("HIPPO_NO_MODEL", "1")
             .env("PATH", std::env::join_paths(path.iter().map(|p| self.root.join(p))).unwrap())
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
+            .env_remove("HF_HUB_OFFLINE")
+            .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -340,6 +347,104 @@ fn claude_code_keeps_a_server_called_hippo_that_is_not_ours() {
     let calls = std::fs::read_to_string(&log).unwrap();
     assert!(calls.trim_end().ends_with("mcp remove --scope user hippo-mem"), "{calls}");
     assert!(!calls.contains("user hippo\n"), "{calls}");
+}
+
+/// The hooks for the second look need a Claude Code that knows their type. They were left
+/// out without a word where `claude` was not on PATH.
+#[cfg(unix)]
+#[test]
+fn the_second_look_is_set_up_or_said_to_be_missing() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = Home::new("look");
+    let put = |to: &str, version: &str| {
+        let p = h.root.join(to);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            format!("#!/bin/sh\n[ \"$1\" = --version ] && echo '{version} (Claude Code)'\nexit 0\n"),
+        )
+        .unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let settings = h.at("claude/settings.json");
+    let looks = || std::fs::read_to_string(&settings).unwrap().matches("mcp_tool").count();
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+    };
+    let setup = || run(&["setup", "claude-code"]);
+    // No `claude` anywhere: said by setup, by the one for all agents, and by doctor.
+    std::fs::create_dir_all(h.at("claude")).unwrap();
+    for out in [setup(), run(&["setup", "--dry-run"]), run(&["doctor"])] {
+        assert!(
+            out.contains("no second look") && out.contains("`claude --version` could not be asked"),
+            "{out}"
+        );
+        assert!(out.contains("run `hippo-mem setup claude-code` again"), "{out}");
+    }
+    assert_eq!(looks(), 0);
+    // One that is too old for them, on PATH: the newer one elsewhere is not in use.
+    put("bin/claude", "2.1.117");
+    put("home/.local/bin/claude", "2.1.200");
+    for out in [setup(), run(&["doctor"])] {
+        assert!(out.contains("needs Claude Code 2.1.118, here is 2.1.117"), "{out}");
+    }
+    assert_eq!(looks(), 0);
+    // Not on PATH, where its installer puts it. Of two, the older one counts.
+    std::fs::remove_file(h.root.join("bin/claude")).unwrap();
+    put("home/.claude/local/claude", "2.1.100");
+    assert!(setup().contains("here is 2.1.100"));
+    assert_eq!(looks(), 0);
+    std::fs::remove_file(h.at(".claude/local/claude")).unwrap();
+    let out = setup();
+    assert!(out.contains("Done.") && !out.contains("no second look"), "{out}");
+    assert_eq!(looks(), 2);
+    // Those that are there stay when it can't be asked.
+    std::fs::remove_file(h.at(".local/bin/claude")).unwrap();
+    let (out, doctor) = (setup(), run(&["doctor"]));
+    assert!(!out.contains("no second look") && !doctor.contains("no second look"), "{out}{doctor}");
+    assert_eq!(looks(), 2);
+}
+
+/// HF_HUB_OFFLINE was ignored: setup fetched the models all the same.
+#[test]
+fn offline_nothing_is_downloaded() {
+    let h = Home::new("offline");
+    // Were anything asked for, it would be from here.
+    let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    door.set_nonblocking(true).unwrap();
+    let proxy = format!("http://{}", door.local_addr().unwrap());
+    for v in ["1", "true", "ON"] {
+        let env = [
+            ("HIPPO_NO_MODEL", "false"),
+            ("HF_HUB_OFFLINE", v),
+            ("ALL_PROXY", &proxy),
+            ("HTTPS_PROXY", &proxy),
+        ];
+        let run = |args: &[&str]| {
+            let out = h.run_with(&["bin"], args, "", &env);
+            let text =
+                String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success() && door.accept().is_err(), "{args:?}: {text}");
+            assert!(!text.contains("downloading") && !text.contains("290 MB"), "{args:?}: {text}");
+            text
+        };
+        let out = run(&["setup", "codex"]);
+        assert!(
+            out.contains("NOT there: embeddings, reranker, sentence encoder. HF_HUB_OFFLINE is set"),
+            "{out}"
+        );
+        assert!(out.contains("share words with the question") && out.contains("Done."), "{out}");
+        assert!(run(&["doctor"]).contains("not downloaded: HF_HUB_OFFLINE is set"));
+        let saved = run(&["remember", "The kiln heats to 900 degrees"]);
+        assert!(saved.contains("not on disk, and HF_HUB_OFFLINE is set"), "{saved}");
+        assert!(run(&["recall", "kiln degrees"]).contains("900 degrees"));
+        // The server that starts in a session.
+        let out = h.run_with(&["bin"], &["serve"], "", &env);
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(said.contains("HF_HUB_OFFLINE is set") && door.accept().is_err(), "{said}");
+        assert!(!said.contains("downloading") && !said.contains("models ready"), "{said}");
+    }
 }
 
 /// From `hippo` to `hippo-mem`: the new name is added before the old goes, the

@@ -113,15 +113,58 @@ pub fn shell_path(exe: &Path) -> String {
     }
 }
 
-/// Runs the `claude` CLI. npm installs it on Windows as `claude.cmd`, which
-/// `Command` does not find by the bare name.
-fn run_claude(args: &[String]) -> std::io::Result<std::process::Output> {
-    match Command::new("claude").args(args).output() {
-        Err(e) if cfg!(windows) && e.kind() == std::io::ErrorKind::NotFound => {
-            Command::new("claude.cmd").args(args).output()
-        }
-        r => r,
+fn first_run() -> &'static str {
+    if crate::embed::offline() { "" } else { " (first run downloads ~290 MB)" }
+}
+
+/// With this set (in tests), `claude` is not looked for outside of the home folder.
+const TEST_AT_HOME: &str = "HIPPO_TEST_CLAUDE_AT_HOME";
+
+/// Where installers put `claude`, for a shell or an app that has another PATH than the
+/// user's terminal: those that are there.
+fn usual_claudes() -> Vec<PathBuf> {
+    let home = user_home();
+    let mut all: Vec<PathBuf> = if cfg!(windows) {
+        let npm = env_dir("APPDATA", || home.join("AppData/Roaming")).join("npm/claude.cmd");
+        vec![home.join(".local/bin/claude.exe"), npm]
+    } else {
+        let dirs = [".local/bin", ".claude/local", ".npm-global/bin", ".bun/bin", ".volta/bin"];
+        dirs.iter().map(|d| home.join(d).join("claude")).collect()
+    };
+    let node = std::fs::read_dir(home.join(".nvm/versions/node")).into_iter().flatten().flatten();
+    all.extend(node.map(|v| v.path().join("bin/claude")));
+    if !cfg!(windows) && std::env::var_os(TEST_AT_HOME).is_none() {
+        all.extend(["/opt/homebrew/bin/claude", "/usr/local/bin/claude"].map(PathBuf::from));
     }
+    all.retain(|p| p.is_file());
+    all
+}
+
+fn run_claude_at(exe: &Path, args: &[String]) -> std::io::Result<std::process::Output> {
+    let mut c = Command::new(exe);
+    // The one of npm is a script for the `node` beside it.
+    if let Some(dir) = exe.parent().filter(|d| d.is_absolute()) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let dirs = std::iter::once(dir.to_path_buf()).chain(std::env::split_paths(&path));
+        if let Ok(path) = std::env::join_paths(dirs) {
+            c.env("PATH", path);
+        }
+    }
+    c.args(args).output()
+}
+
+/// Runs the `claude` CLI: the one on PATH, or else one from the usual places. npm
+/// installs it on Windows as `claude.cmd`, which `Command` does not find by the bare name.
+fn run_claude(args: &[String]) -> std::io::Result<std::process::Output> {
+    let bare = ["claude", "claude.cmd"].into_iter().take(if cfg!(windows) { 2 } else { 1 });
+    let mut last = Err(std::io::ErrorKind::NotFound.into());
+    for exe in bare.map(PathBuf::from).chain(usual_claudes()) {
+        last = run_claude_at(&exe, args);
+        if !last.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            break;
+        }
+    }
+    last
 }
 
 fn is_ours(handler: &Value) -> bool {
@@ -192,33 +235,102 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
     }
 }
 
-/// How many outputs a session start has here with the budget `tokens`: the hook
-/// itself, and the further ones, in the settings of the user or of the project at `cwd`.
-pub fn start_hooks(cwd: Option<&str>, tokens: usize) -> usize {
-    let files = hook_files(cwd);
-    let of = |c: &&str| flag_of(c, "--all-notes") == Some(tokens);
-    let parts: Vec<usize> =
-        files.iter().flat_map(starts).filter(of).filter_map(|c| flag_of(c, "--part")).collect();
-    (2..).take_while(|n| parts.contains(n)).count() + 1
+/// The last word of `text` as a shell reads it: without quotes, variables filled in.
+/// None if a quote stays open (`sh -c '… hook …'`).
+fn last_word(text: &str) -> Option<String> {
+    let var = |n: &str| std::env::var(n).unwrap_or_default();
+    let (mut word, mut quote, mut ended) = (String::new(), None, false);
+    let mut rest = text.trim_end().chars().peekable();
+    while let Some(c) = rest.next() {
+        if ended && !c.is_whitespace() {
+            (word, ended) = (String::new(), false);
+        }
+        match c {
+            _ if quote == Some(c) => quote = None,
+            '"' | '\'' if quote.is_none() => quote = Some(c),
+            '\\' if quote != Some('\'') && !cfg!(windows) => word.extend(rest.next()),
+            '$' if quote != Some('\'') => {
+                let braced = rest.next_if_eq(&'{').is_some();
+                let mut name = String::new();
+                while let Some(c) = rest.next_if(|c| c.is_alphanumeric() || *c == '_') {
+                    name.push(c);
+                }
+                if braced {
+                    rest.next_if_eq(&'}');
+                }
+                word.push_str(&var(&name));
+            }
+            '~' if quote.is_none() && word.is_empty() => word.push_str(&user_home().to_string_lossy()),
+            c if c.is_whitespace() && quote.is_none() => ended = true,
+            c => word.push(c),
+        }
+    }
+    quote.is_none().then_some(word)
 }
 
-/// The budget that counts where the settings of the user and of the project at
-/// `cwd` both have one: the largest that has all its hooks. Without such a one, `own`.
-pub fn budget(cwd: Option<&str>, own: usize) -> usize {
-    let files = hook_files(cwd);
-    let all = files.iter().flat_map(starts).filter_map(|c| flag_of(c, "--all-notes"));
-    let whole = |n: &usize| start_hooks(cwd, *n) >= crate::whole::hooks((*n).min(crate::whole::most()));
-    all.filter(whole).max().unwrap_or(own)
+/// The program that a hook command runs, links followed; None if there is none, or it
+/// can't be run. One that can't be read out of the command passes for there.
+fn program(command: &str) -> Option<PathBuf> {
+    let Some(word) = last_word(command.rsplit_once(MARK)?.0) else { return Some(command.into()) };
+    let runs = |p: PathBuf| {
+        let p = dunce::canonicalize(&p).or_else(|_| dunce::canonicalize(p.with_extension("exe"))).ok()?;
+        let meta = p.metadata().ok().filter(|m| m.is_file())?;
+        #[cfg(unix)]
+        if std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o111 == 0 {
+            return None;
+        }
+        let _ = meta;
+        Some(p)
+    };
+    if word.contains(['/', '\\']) {
+        return runs(crate::native_dir(&word));
+    }
+    std::env::split_paths(&std::env::var_os("PATH")?).find_map(|d| runs(d.join(&word)))
 }
 
-/// Whether part `part` is there twice, by two paths of the program, and this is
-/// not the first of them.
-pub fn second_program(cwd: Option<&str>, tokens: usize, part: usize) -> bool {
-    let Ok(me) = this_exe().map(|e| format!("{}{MARK}", shell_path(&e))) else { return false };
-    let files = hook_files(cwd);
-    let same = |c: &&str| flag_of(c, "--all-notes") == Some(tokens) && flag_of(c, "--part") == Some(part);
-    let mine: Vec<bool> = files.iter().flat_map(starts).filter(same).map(|c| c.starts_with(&me)).collect();
-    mine.contains(&true) && !mine[0]
+/// The session start hooks for all notes, in the settings of the user and of the
+/// project at `cwd`, whose program is there: one that is not prints nothing.
+pub struct Starts(Vec<(String, PathBuf)>);
+
+impl Starts {
+    pub fn here(cwd: Option<&str>) -> Self {
+        let mut out: Vec<(String, PathBuf)> = vec![];
+        for c in hook_files(cwd).iter().flat_map(starts).filter(|c| flag_of(c, "--all-notes").is_some()) {
+            // The same command twice runs once.
+            if !out.iter().any(|x| x.0 == c) {
+                out.extend(program(c).map(|p| (c.to_string(), p)));
+            }
+        }
+        Starts(out)
+    }
+
+    /// How many outputs a session start has with the budget `tokens`: the hook itself,
+    /// and the further ones.
+    pub fn hooks(&self, tokens: usize) -> usize {
+        let of = |c: &&(String, PathBuf)| flag_of(&c.0, "--all-notes") == Some(tokens);
+        let parts: Vec<usize> = self.0.iter().filter(of).filter_map(|c| flag_of(&c.0, "--part")).collect();
+        (2..).take_while(|n| parts.contains(n)).count() + 1
+    }
+
+    /// The budget that counts where several are set: the largest that has all its hooks.
+    /// Without such a one, `own`.
+    pub fn budget(&self, own: usize) -> usize {
+        let all = self.0.iter().filter_map(|c| flag_of(&c.0, "--all-notes"));
+        let whole = |n: &usize| self.hooks(*n) >= crate::whole::hooks((*n).min(crate::whole::most()));
+        all.filter(whole).max().unwrap_or(own)
+    }
+
+    /// Whether part `part` is there several times, by other programs or other spellings
+    /// of this one's path, and another of them prints it.
+    pub fn another_prints(&self, tokens: usize, part: usize, session: Option<&str>) -> bool {
+        let Ok(me) = this_exe() else { return false };
+        let same = |c: &&(String, PathBuf)| {
+            flag_of(&c.0, "--all-notes") == Some(tokens) && flag_of(&c.0, "--part") == Some(part)
+        };
+        let all: Vec<&PathBuf> = self.0.iter().filter(same).map(|c| &c.1).collect();
+        let mine = all.iter().filter(|p| ***p == me).count();
+        mine > 0 && (*all[0] != me || crate::whole::claimed(&crate::home(), session, part, mine))
+    }
 }
 
 /// Why `--all-notes` is not all there, if it is set up in part (`doctor`).
@@ -351,12 +463,60 @@ fn version_of(said: &str) -> Option<(u32, u32, u32)> {
     Some((p.next()??, p.next()??, p.next()??))
 }
 
-/// Whether the installed Claude Code knows hooks of the type `mcp_tool`. An
-/// older one, or one that does not say, gets none: what it would make of a
-/// type it does not know is not ours to try in someone's settings.
-fn mcp_hooks() -> bool {
-    let out = run_claude(&["--version".into()]).ok().filter(|o| o.status.success());
-    out.and_then(|o| version_of(&String::from_utf8_lossy(&o.stdout))).is_some_and(|v| v >= MCP_HOOKS_SINCE)
+/// The version of Claude Code: of the one on PATH, or else the oldest in the usual
+/// places, as nobody knows which of them is in use.
+fn claude_version() -> Option<(u32, u32, u32)> {
+    let ask = |exe: &Path| {
+        let out = run_claude_at(exe, &["--version".into()]).ok().filter(|o| o.status.success())?;
+        version_of(&String::from_utf8_lossy(&out.stdout))
+    };
+    let on_path = ask(Path::new("claude")).or_else(|| ask(Path::new("claude.cmd")).filter(|_| cfg!(windows)));
+    on_path.or_else(|| usual_claudes().iter().filter_map(|p| ask(p)).min())
+}
+
+/// Why there are no hooks for the second look, if there can be none: the installed
+/// Claude Code is older than hooks of the type `mcp_tool`, or does not say what it is.
+/// What it would make of a type it does not know is not ours to try in someone's settings.
+fn no_mcp_hooks() -> Option<(Status, String)> {
+    let (a, b, c) = MCP_HOOKS_SINCE;
+    let what = "no second look (notes that fit the file just edited, or the command that just failed)";
+    let again = "run `hippo-mem setup claude-code` again";
+    match claude_version() {
+        Some(v) if v >= MCP_HOOKS_SINCE => None,
+        Some((x, y, z)) => Some((
+            Status::Off,
+            format!("{what}: it needs Claude Code {a}.{b}.{c}, here is {x}.{y}.{z}. Update it, then {again}"),
+        )),
+        None => Some((
+            Status::Stale,
+            format!(
+                "{what}: it needs Claude Code {a}.{b}.{c}, and `claude --version` could not be asked. In a \
+                 terminal where that works, {again}"
+            ),
+        )),
+    }
+}
+
+fn has_look(settings: &Value) -> bool {
+    LOOK_EVENTS.iter().any(|e| {
+        let groups = settings["hooks"][e].as_array().into_iter().flatten();
+        groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten()).any(is_look)
+    })
+}
+
+/// The hooks for the second look where Claude Code takes them, or why there are none.
+/// Those that are there stay when its version can't be asked now.
+fn looks(settings: &Value, server: &str) -> std::result::Result<Vec<HookSpec>, String> {
+    match no_mcp_hooks() {
+        Some((Status::Stale, _)) if has_look(settings) => Ok(look_specs(server)),
+        Some((_, note)) => Err(note),
+        None => Ok(look_specs(server)),
+    }
+}
+
+/// What `setup` without an agent says if Claude Code gets no hooks for the second look.
+pub fn no_look() -> Option<String> {
+    looks(&read_config(&settings_path()), NAME).err()
 }
 
 fn specs(exe: &Path, events: &[(&'static str, &str)]) -> Vec<HookSpec> {
@@ -706,16 +866,13 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
             }
         }
     }
-    for event in LOOK_EVENTS {
-        let groups = settings["hooks"][event].as_array().into_iter().flatten();
-        if groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten()).any(is_look) {
-            out.push((Status::Ok, format!("{event} hook: asks the running server")));
-        } else if mcp_hooks() {
-            out.push((
-                Status::Stale,
-                format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
-            ));
-        }
+    if has_look(&settings) {
+        out.push((Status::Ok, format!("second look: {} ask the running server", LOOK_EVENTS.join(" and "))));
+    } else {
+        out.push(no_mcp_hooks().unwrap_or_else(|| {
+            let what = LOOK_EVENTS.join(" and ");
+            (Status::Stale, format!("second look: {what} not installed (run `hippo-mem setup claude-code`)"))
+        }));
     }
     let registered = "MCP server: registered in Claude Code";
     let missing = "MCP server: not registered (run `hippo-mem setup claude-code`)";
@@ -785,8 +942,12 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         println!("    --all-notes needs the hooks: with --no-hooks nothing of it is set up");
     }
     give_all(&mut specs, &exe, tokens.unwrap_or(0).min(most));
-    if add && mcp_hooks() {
-        specs.extend(look_specs(&name));
+    let mut no_look = None;
+    if add {
+        match looks(&read_config(&path), &name) {
+            Ok(l) => specs.extend(l),
+            Err(why) => no_look = (!o.many).then_some(why),
+        }
     }
     let hooks = claude_hooks(&path, specs);
     let settings = || match plan(&path, &[&hooks], add, add) {
@@ -829,12 +990,15 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
             _ => println!("{}", unchanged(&path)),
         }
+        if let Some(why) = no_look {
+            println!("{why}");
+        }
         return Ok(());
     }
 
     let models = !o.remove && !o.many;
     if models {
-        println!("1/3 models: checking (first run downloads ~290 MB)");
+        println!("1/3 models: checking{}", first_run());
         download()?;
     }
     let step = if models { "2/3" } else { "1/2" };
@@ -899,6 +1063,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             Some(e)
         }
     };
+    if let Some(why) = no_look {
+        println!("    {why}");
+    }
     if !left.is_empty() {
         println!(
             "\nOne step is left. Run this where `claude` is found, then start a new session:\n    {}",
@@ -2028,7 +2195,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
     let mut step = 0;
     if models {
         step += 1;
-        println!("{step}/{total} models: checking (first run downloads ~290 MB)");
+        println!("{step}/{total} models: checking{}", first_run());
         download()?;
     }
     for (path, what, ps, _) in &plans {
@@ -2125,8 +2292,8 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     let mut specs = claude_specs(&exe);
     let tokens = tokens.or_else(|| all_notes(&before)).unwrap_or(0);
     give_all(&mut specs, &exe, tokens.min(crate::whole::most()));
-    if add && mcp_hooks() {
-        specs.extend(look_specs(&name));
+    if add && let Ok(l) = looks(&before, &name) {
+        specs.extend(l);
     }
     // As `claude_code` does: with `--no-hooks`, ours go.
     let hooks = [claude_hooks(&path, specs)];

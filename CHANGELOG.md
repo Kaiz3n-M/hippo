@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A command word in the wrong place is no longer taken for a name or a fact.** `hippo-mem project use list` renamed the project to
+  "list", `hippo-mem remember delete 1` saved "delete 1", `never undo kestrel` and `never block kestrel` put a phrase on the list
+  that protects nothing, and each answer read as if it had been done. Now nothing changes and hippo-mem says so, with
+  what does it. `--` in front takes the words as they are.
+- `hippo-mem project list`, `team list`, `review approve` and the like say that nothing was done and which commands there are. To an
+  agent they said that this hippo-mem may be another tool than the one meant.
+- `export --only` and `project move --from` with a name that holds nothing fail, instead of "exported 0 memories" with an empty file.
+  `-n global pause` is refused, as it stopped nothing. `list`, `pause`, `rules --add` and `history` say when there was nothing under
+  that name or number.
+- **`hippo-mem setup claude-code` left out the hooks for the second look** (notes that fit the file just edited, or the command
+  that just failed) **without a word if `claude` was not on PATH**, as from an app or another shell. It now looks where the
+  installers put it, and if the version stays unknown or is older than 2.1.118, `setup` and `doctor` say so, with what to do.
+  Running `setup` again adds them. Hooks that are there are no longer taken out when the version can't be asked.
+- **`HF_HUB_OFFLINE=1` is honoured**: `setup` and the server downloaded about 290 MB all the same. Now nothing is fetched, setup goes on,
+  and it and `doctor` say which models are missing and what works without them.
+- `--all-notes`, when the same program stands in the user's and the project's settings by two spellings of its path (a link, quotes):
+  the notes came twice, or not at all. They come once.
+- `--all-notes`: a budget in the settings whose program is not there no longer keeps the notes of the other from the start.
+- `--all-notes`: a note could be called "given at the start" though the hook for it had failed, if the clock had been set back
+  since the last start, at two starts of one kind within 20 seconds, or at a compaction where the first hook failed too.
+
 ## 0.32.0
 
 ### Added

@@ -272,7 +272,10 @@ pub fn run(e: &mut Engine, ns: &str, what: &str) -> Result<String> {
         }
     }
     if out.is_empty() {
-        out = "nothing stored about that (forgotten memories leave no history)\n".into();
+        out = format!(
+            "nothing is stored about \"{}\", so there are no values to show. (Forgotten memories leave none.)\n",
+            crate::shell::seen(what)
+        );
     }
     Ok(out)
 }
@@ -332,7 +335,8 @@ mod tests {
         }
         e.forget(b).unwrap();
         for what in ["deploy.target", "Heroku", &a.to_string()] {
-            assert!(!run(&mut e, "shop", what).unwrap().contains("Heroku"), "{what}");
+            let out = run(&mut e, "shop", what).unwrap();
+            assert!(out.starts_with("nothing is stored about") && !out.contains("deploys"), "{what}: {out}");
         }
     }
 

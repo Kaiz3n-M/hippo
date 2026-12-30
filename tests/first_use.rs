@@ -48,6 +48,7 @@ impl Home {
             .env("COPILOT_HOME", home.join(".copilot"))
             .env("HIPPO_HOME", self.root.join("hippo-home"))
             .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
             .env("PATH", self.root.join("bin"))
             .stdin(Stdio::null());
         c

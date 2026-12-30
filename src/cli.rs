@@ -76,7 +76,45 @@ const ALSO: &[(&str, &[&str])] = &[
     ("ui", &["web", "dashboard", "browse", "view"]),
     ("doctor", &["check", "status", "health"]),
     ("setup", &["install", "init", "configure"]),
+    ("project", &["use", "move", "rename"]),
+    ("team", &["share", "unshare", "sync"]),
 ];
+
+/// Words that say what is to be done, or ask for something: where hippo-mem would take
+/// one for a name or a fact, whoever typed it most likely meant that.
+const VERBS: &[&str] = &[
+    "-", "add", "all", "allow", "clear", "del", "delete", "disable", "edit", "enable", "forget", "get",
+    "help", "info", "list", "ls", "move", "new", "none", "off", "on", "remove", "rename", "reset", "restore",
+    "rm", "save", "search", "set", "show", "status", "store", "sync", "undo", "unset", "update", "use",
+];
+
+pub fn is_verb(word: &str) -> bool {
+    VERBS.contains(&word.trim().to_ascii_lowercase().as_str())
+}
+
+/// Whether `words` were typed behind `--`, so that they are meant as they are.
+pub fn as_is(words: &[String]) -> bool {
+    let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    typed.strip_suffix(words).is_some_and(|t| t.last().is_some_and(|x| x == "--"))
+}
+
+/// What to say when `word` is no command of `args`' own command (`team list`): None if that
+/// is not where it stands.
+pub fn no_such(root: &clap::Command, args: &[String], word: &str) -> Option<String> {
+    let before = args.iter().take_while(|a| *a != word);
+    let of = before.filter_map(|a| root.find_subcommand(a)).find(|c| c.has_subcommands())?;
+    let all: Vec<&str> = of.get_subcommands().map(|c| c.get_name()).filter(|n| *n != "help").collect();
+    let name = of.get_name();
+    let alone = match of.is_subcommand_required_set() {
+        true => String::new(),
+        false => format!(" Without one, `hippo-mem {name}` shows what there is."),
+    };
+    let word: String = word.chars().filter(|c| !c.is_control()).take(60).collect();
+    Some(format!(
+        "hippo-mem: nothing was done: `{name}` has no command `{word}`, only {}.{alone}",
+        all.join(", ")
+    ))
+}
 
 /// The command someone who typed `word` most likely meant.
 pub fn suggest(word: &str) -> Option<&'static str> {

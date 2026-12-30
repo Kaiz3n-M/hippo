@@ -250,11 +250,30 @@ fn missed(term: &str) -> String {
 /// the list, not "add kestrel", which would protect nothing.
 const ADD: &[&str] = &["add"];
 const REMOVE: &[&str] = &["remove", "delete", "rm"];
+/// Those that say it too, but may begin a phrase ("drop table"): asked back.
+const OFF: &[&str] = &["allow", "clear", "drop", "permit", "restore", "unblock", "undo", "unset"];
 const LIST: &[&str] = &["list", "show", "ls"];
 /// Those that may as well begin a phrase ("store manager"): asked back.
-const SAVE: &[&str] = &["save", "store", "remember", "keep"];
+const SAVE: &[&str] = &[
+    "save", "store", "remember", "keep", "ban", "block", "exclude", "forget", "ignore", "include", "insert",
+    "mention", "put", "record",
+];
 /// By themselves these are no words to keep out either.
-const ALONE: &[&str] = &["help", "clear", "reset", "status", "on", "off"];
+const ALONE: &[&str] = &[
+    "help",
+    "reset",
+    "status",
+    "on",
+    "off",
+    "all",
+    "disable",
+    "edit",
+    "enable",
+    "everything",
+    "get",
+    "new",
+    "set",
+];
 
 fn is(list: &[&str], word: &str) -> bool {
     list.iter().any(|w| w.eq_ignore_ascii_case(word))
@@ -263,8 +282,8 @@ fn is(list: &[&str], word: &str) -> bool {
 /// Whether `term` reads like a command that an older hippo-mem took for a phrase.
 fn like_a_command(term: &str) -> bool {
     match term.split_once(' ') {
-        Some((first, _)) => [ADD, REMOVE, LIST, SAVE].iter().any(|l| is(l, first)),
-        None => [ADD, REMOVE, LIST, SAVE, ALONE].iter().any(|l| is(l, term)),
+        Some((first, _)) => [ADD, REMOVE, OFF, LIST, SAVE].iter().any(|l| is(l, first)),
+        None => [ADD, REMOVE, OFF, LIST, SAVE, ALONE].iter().any(|l| is(l, term)),
     }
 }
 
@@ -329,7 +348,7 @@ fn doubts(conn: &Connection, ns: &str, at: &At) -> Result<String> {
         };
         out.push_str(&match rest {
             "" => format!("\nCheck \"{t}\"{whose}: {}was it meant as a command? To take it off the list:\n{take_out}", at.note),
-            _ if is(REMOVE, first) => {
+            _ if is(REMOVE, first) || is(OFF, first) => {
                 let too = if has(rest) { run(&format!("--remove {}", typed(rest))) } else { String::new() };
                 format!(
                     "\nCheck \"{t}\"{whose}: {}it is a phrase on the list, and took nothing off it. If you meant to take \"{rest}\" \
@@ -386,6 +405,13 @@ pub fn command(
             "nothing was changed. {note}To see the list:\n  {never}\nTo keep out this phrase:\n{}",
             to_add(&whole)
         );
+    } else if is(OFF, first) && !rest.is_empty() {
+        bail!(
+            "nothing was changed, as this can mean two things. {note}To take \"{what}\" off the list:\n  {never} \
+             --remove {}\nTo keep out the whole phrase:\n{}",
+            typed(&what).trim_start_matches("-- "),
+            to_add(&whole)
+        );
     } else if is(SAVE, first) && !rest.is_empty() {
         bail!(
             "nothing was changed, as this can mean two things. {note}To keep out \"{what}\":\n{}\nTo keep out only the whole \
@@ -393,7 +419,7 @@ pub fn command(
             to_add(&what),
             to_add(&whole)
         );
-    } else if rest.is_empty() && [ADD, REMOVE, SAVE, ALONE].iter().any(|l| is(l, first)) {
+    } else if rest.is_empty() && [ADD, REMOVE, OFF, SAVE, ALONE].iter().any(|l| is(l, first)) {
         bail!(
             "nothing was changed. {note}To keep a word out: {never} <word>. To take it off the list: {never} \
              --remove <word>. To see the list: {never}. To keep out the word \"{whole}\" itself:\n{}",

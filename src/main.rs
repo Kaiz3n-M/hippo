@@ -899,6 +899,12 @@ fn uninstall(cli: &Cli, data: bool, dry_run: bool) -> Result<()> {
 /// but them follows the first: an option among them (`grep -n x`) would have
 /// been taken for hippo's own and left out of what is saved.
 fn one_text(words: &[String]) -> Result<String> {
+    let first = cli::is_verb(&words[0]) && !cli::as_is(words);
+    let numbers = |w: &String| number(w).is_some();
+    if first && words[1..].iter().all(numbers) {
+        let said = words.join(" ");
+        anyhow::bail!("nothing was saved: \"{said}\" is no fact. `hippo-mem -h` lists the commands");
+    }
     if let [one] = words {
         return Ok(one.clone());
     }
@@ -910,8 +916,19 @@ fn one_text(words: &[String]) -> Result<String> {
             how.unwrap_or_default()
         );
     }
+    // "use" and "set" begin many a fact.
+    if ["add", "delete", "forget", "list", "new", "save", "store"]
+        .iter()
+        .any(|w| words[0].eq_ignore_ascii_case(w))
+        && first
+    {
+        eprintln!("note: \"{}\" is saved as part of the fact", words[0]);
+    }
     Ok(words.join(" "))
 }
+
+/// Behind "no memory is under that name".
+const STATS: &str = " (hippo-mem stats shows the database and the names in it)";
 
 /// "12" or "#12".
 fn number(g: &str) -> Option<i64> {
@@ -1037,6 +1054,24 @@ fn wants_encoder(cli: &Cli) -> bool {
     !(cli.no_model || cli.no_rerank || cli.no_encoder || cli.strict)
 }
 
+/// The models that `cli` searches with: what for, which, and whether it is on disk.
+fn models(cli: &Cli) -> Vec<(&'static str, &str, bool)> {
+    let cache = home().join("models");
+    let there = |id: &str| embed::is_available(id, &cache);
+    let mut all = vec![("embeddings", &*cli.model, there(&cli.model))];
+    if !cli.no_rerank {
+        all.push(("reranker", &cli.reranker, there(&cli.reranker)));
+    }
+    if wants_encoder(cli) {
+        all.push(("sentence encoder", &cli.encoder, sentence::Sentences::on_disk(&cli.encoder, &cache)));
+    }
+    all
+}
+
+/// Said where models are missing and may not be fetched.
+const WITHOUT_MODELS: &str = "Saving, the hooks and search work; without the embeddings, search finds only memories \
+                              that share words with the question";
+
 /// The encoder that orders close memories, and the further ones where hippo
 /// has them: only beside the default one.
 pub type Encoders = (sentence::Sentences, Option<sentence::Sentences>);
@@ -1140,7 +1175,9 @@ fn models_in_background(cli: Cli, engine: Arc<std::sync::Mutex<Engine>>, encoder
         {
             engine::lock(&engine).set_reranker(Some(r));
         }
-        eprintln!("hippo-mem: models ready");
+        if models(&cli).iter().all(|m| m.2) {
+            eprintln!("hippo-mem: models ready");
+        }
         if encoders && wants_encoder(&cli) {
             encode_in_background(&cli, engine);
         }
@@ -1312,7 +1349,7 @@ fn run_hook(
     sign: &mut Option<String>,
 ) -> Result<(String, Option<Noted>)> {
     let until = std::time::Instant::now() + hook::PATIENCE;
-    let began = last::clock() as i64;
+    let began = (last::clock() * 1000.0) as i64;
     let mut stdin = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
     // Windows PowerShell can put a byte-order mark in front of piped text.
@@ -1342,9 +1379,11 @@ fn run_hook(
         cli.all_notes.unwrap_or(0),
     );
     let starts = matches!(event, HookEvent::SessionStart) && own > 0;
-    let budget = if starts { setup::budget(input.cwd.as_deref(), own) } else { 0 };
+    let hooks = starts.then(|| setup::Starts::here(input.cwd.as_deref()));
+    let budget = hooks.as_ref().map_or(0, |h| h.budget(own));
     if let Some(p) = part
-        && (budget != own || setup::second_program(input.cwd.as_deref(), own, p))
+        && (budget != own
+            || hooks.as_ref().is_some_and(|h| h.another_prints(own, p, input.session_id.as_deref())))
     {
         return Ok((String::new(), None));
     }
@@ -1450,7 +1489,7 @@ fn run_hook(
     let whole_parts = match input.source.as_deref() {
         Some("resume" | "fork") => 0,
         _ if budget == 0 || !claude => 0,
-        _ => setup::start_hooks(input.cwd.as_deref(), budget) - 1,
+        _ => hooks.as_ref().map_or(0, |h| h.hooks(budget) - 1),
     };
     let at_edits = || claude && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
     let start = || whole::Start { at: began, source: input.source.clone().unwrap_or_default() };
@@ -1540,6 +1579,7 @@ fn run_hook(
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
                 let mut st = session::load(&home(), id, now);
                 if input.source.as_deref() != Some("resume") {
+                    whole::sweep(&home(), id, began);
                     whole::started(&mut st, all.as_ref(), whole_parts, start());
                 }
                 since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
@@ -1788,13 +1828,20 @@ fn parse() -> Cli {
         }
         let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into()).collect();
         let unknown = e.kind() == clap::error::ErrorKind::InvalidSubcommand;
-        let r = namesake::refuse(&args, unknown, std::io::stdin().is_terminal());
         let typed = match e.get(clap::error::ContextKind::InvalidSubcommand) {
             Some(clap::error::ContextValue::String(word)) => Some(word.clone()),
             _ => None,
         };
-        // Only a word in the command's place: not one after `team`.
-        let typed = typed.filter(|w| args.first() == Some(w));
+        // The command is what is unknown, not an option before it.
+        let at = args.iter().position(|a| Some(a) == typed.as_ref()).unwrap_or(0);
+        let r = namesake::refuse(&args[at..], unknown, std::io::stdin().is_terminal());
+        let sub = typed.as_deref().and_then(|w| {
+            cli::no_such(&<Cli as clap::CommandFactory>::command(), &args, w)
+        });
+        if let Some(line) = sub {
+            eprintln!("{line}");
+            std::process::exit(r.code);
+        }
         let meant = typed.as_deref().and_then(cli::suggest);
         match (r.line, typed, meant) {
             (Some(line), _, Some(meant)) => eprintln!("{line} Did you mean `hippo-mem {meant}`?"),
@@ -1867,6 +1914,17 @@ async fn run() -> Result<()> {
     if let Cmd::Setup { agent, yes, dry_run, no_hooks, remove } = cli.cmd {
         let download = || {
             if cli.no_model {
+                return Ok(());
+            }
+            if embed::offline() {
+                let missing = models(&cli).into_iter().filter(|m| !m.2).map(|m| m.0).collect::<Vec<_>>();
+                if !missing.is_empty() {
+                    println!(
+                        "    NOT there: {}. HF_HUB_OFFLINE is set, so nothing is downloaded. {WITHOUT_MODELS}. To \
+                         have them, run this again without that variable",
+                        missing.join(", ")
+                    );
+                }
                 return Ok(());
             }
             if load_embedder(&cli).is_none() || (!cli.no_rerank && load_reranker(&cli).is_none()) {
@@ -2431,9 +2489,7 @@ async fn run() -> Result<()> {
             print!("{}", last::run(&mut engine, &encoders, &ns, &home(), rule.as_deref(), scores)?);
         }
         Cmd::Never { term, remove, add, list: _, global } => {
-            let typed: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
-            let as_is =
-                typed.strip_suffix(term.as_slice()).is_some_and(|t| t.last().is_some_and(|x| x == "--"));
+            let as_is = cli::as_is(&term);
             print!(
                 "{}",
                 never::command(
@@ -2447,7 +2503,18 @@ async fn run() -> Result<()> {
                 )?
             );
         }
-        Cmd::Pause => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?),
+        // It would stop nothing: each project is paused by itself.
+        Cmd::Pause if ns == mcp::GLOBAL => {
+            anyhow::bail!(
+                "nothing was paused: \"{ns}\" is no project. Run hippo-mem pause in the project's folder"
+            )
+        }
+        Cmd::Pause => {
+            println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Pause)?);
+            if engine.list(&ns, 1, None)?.is_empty() {
+                println!("Project {} holds no memory: is that the one you meant?", shell::told(&ns));
+            }
+        }
         Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
         Cmd::Forget { ids, mut about, limit, with_older, restore } => {
             use std::io::IsTerminal;
@@ -2590,7 +2657,9 @@ async fn run() -> Result<()> {
             }
             confirmed::take_back(engine.conn(), &remove)?;
             let n = engine.mark_rules(&add, true, true)? + engine.mark_rules(&remove, false, true)?;
-            println!("marked {n} of {}", add.len() + remove.len());
+            let of = add.len() + remove.len();
+            let left = if n < of { ". The others are no memories that hold here" } else { "" };
+            println!("marked {n} of {of}{left}");
             confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
         }
@@ -2624,12 +2693,16 @@ async fn run() -> Result<()> {
                 print!("{}", history::run(&mut engine, &ns, &what)?);
             }
         }
-        Cmd::List { limit, json, .. } => {
+        Cmd::List { limit, json, as_of } => {
             let mems = engine.list_project(&ns, limit, None)?;
             let notes = mcp::notes(&engine, &mems.iter().collect::<Vec<_>>());
             if json {
                 let all = json::memories(&engine, &mems, &notes)?;
                 json::print("list", json!({"project": ns, "memories": all}));
+            }
+            if mems.is_empty() && limit > 0 && !json {
+                let why = if as_of.is_some() { " on that day" } else { STATS };
+                eprintln!("no memory to list under {}{why}", shell::told(&ns));
             }
             for m in mems.iter().filter(|_| !json) {
                 if playbook::is_memory(m) {
@@ -2643,6 +2716,10 @@ async fn run() -> Result<()> {
         }
         Cmd::Export { format: ExportAs::Markdown | ExportAs::Skills, with_sources: true, .. } => {
             anyhow::bail!("--with-sources goes with --format jsonl")
+        }
+        // An empty file would pass for a backup.
+        Cmd::Export { only: Some(o), .. } if engine.list(&o, 1, None)?.is_empty() => {
+            anyhow::bail!("nothing was exported: no memory is under {}{STATS}", shell::told(&o))
         }
         Cmd::Export { only, format, to, with_sources } => match (format, to) {
             (ExportAs::Jsonl, None) => {
@@ -2821,18 +2898,14 @@ async fn run() -> Result<()> {
                 mark(true),
                 format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
-            let cache = home().join("models");
-            let mut models = vec![("embeddings", &cli.model), ("reranker", &cli.reranker)];
-            if wants_encoder(&cli) {
-                models.push(("sentence encoder", &cli.encoder));
-            }
-            for (name, repo) in models {
-                let ok = match name {
-                    "sentence encoder" => sentence::Sentences::on_disk(repo, &cache),
-                    _ => embed::is_available(repo, &cache),
+            for (name, repo, ok) in models(&cli) {
+                let state = match (ok, embed::offline()) {
+                    (true, _) => "on disk".to_string(),
+                    (_, true) => {
+                        format!("not there, and not downloaded: HF_HUB_OFFLINE is set. {WITHOUT_MODELS}")
+                    }
+                    _ => "not downloaded yet (first `serve` or `setup` fetches it)".to_string(),
                 };
-                let state =
-                    if ok { "on disk" } else { "not downloaded yet (first `serve` or `setup` fetches it)" };
                 say(mark(ok || cli.no_model), format!("{name}: {repo} {state}"));
             }
             say(
@@ -3614,9 +3687,17 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
         }
         Some(ProjectCmd::Use { name }) => {
             let place = p.place.as_ref().context("not inside a git repository (or --namespace was given)")?;
-            let name = name.trim().to_lowercase();
+            let (typed, name) = (name.clone(), name.trim().to_lowercase());
             if name.is_empty() || name == "auto" || name == mcp::GLOBAL || name == project::DEFAULT {
                 anyhow::bail!("{} can't be a project's name", shell::told(&name));
+            }
+            let there = engine.stats()?.iter().any(|(n, live, _)| *n == name && *live > 0);
+            if cli::is_verb(&name) && !there && !cli::as_is(&[typed]) {
+                anyhow::bail!(
+                    "nothing was changed: `project use` takes a name, and no project is called {0}. To see this \
+                     project: hippo-mem project. To call it that all the same: hippo-mem project use -- {name}",
+                    shell::told(&name)
+                );
             }
             project::use_name(engine.conn(), place, &name)?;
             println!("this repository's memories are now kept under {}", shell::told(&name));
@@ -3633,7 +3714,13 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
         }
         Some(ProjectCmd::Move { ids, from }) => {
             let ids = match from {
-                Some(f) => engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect(),
+                Some(f) => {
+                    let ids: Vec<i64> = engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect();
+                    if ids.is_empty() {
+                        anyhow::bail!("nothing was moved: no memory is under {}{STATS}", shell::told(&f));
+                    }
+                    ids
+                }
                 None => ids,
             };
             let mut n = 0;

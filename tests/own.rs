@@ -91,7 +91,7 @@ fn each_command_gives_one_object() {
     assert_eq!((&all["memories"][0]["project"], &all["project"]), (&json!("shop"), &json!(null)));
     let today = p.json(&["list", "--json"])["memories"][0]["saved"].as_str().unwrap().to_string();
     assert!(p.run(&["list", "--as-of", &today]).contains("Fly.io"));
-    assert_eq!(p.run(&["list", "--as-of", "2001-01-01"]), "");
+    assert_eq!(p.run(&["list", "--as-of", "2001-01-01"]), "no memory to list under \"shop\" on that day\n");
     assert!(p.run(&["recall", "--as-of", &today, "where does the shop deploy"]).contains("Fly.io"));
     assert!(p.run(&["history", "Heroku"]).contains("Fly.io"));
 }
@@ -204,6 +204,68 @@ fn never_holds_on_every_path() {
     p.run(&["never", "--remove", "salary"]);
     p.run(&["remember", "The salary is 9000"]);
     assert!(p.run(&["list"]).contains("9000"));
+}
+
+/// A command word where a name or a fact goes was taken for one, and the answer read
+/// as if what it says had been done.
+#[test]
+fn a_command_word_in_the_wrong_place_changes_nothing() {
+    let p = Place::new("words");
+    p.run(&["remember", "The kiln heats to 900 degrees"]);
+    let no = |args: &[&str], say: &str| {
+        let (ok, s) = p.fed(args, "");
+        assert!(!ok && s.contains(say), "{args:?}: {s}");
+        assert!(!s.contains("another tool"), "{args:?}: {s}");
+    };
+    no(&["project", "list"], "nothing was done: `project` has no command `list`, only use, move");
+    no(&["project", "rename", "barn"], "`project` has no command `rename`");
+    no(&["team", "list"], "`team` has no command `list`");
+    no(&["review", "approve", "all"], "`review` has no command `approve`");
+    no(&["sessions", "delete"], "`sessions` has no command `delete`");
+    no(&["capture", "enable"], "`capture` has no command `enable`");
+    no(&["project", "move", "--from", "nosuch"], "nothing was moved");
+    no(&["export", "--only", "nosuch"], "nothing was exported");
+    let (_, s) = p.fed(&["delete", "1"], "");
+    assert!(s.contains("no command `delete` here"), "{s}");
+    for word in ["list", "delete", "Status", "undo"] {
+        no(&["remember", word], "nothing was saved");
+    }
+    no(&["remember", "delete", "1"], "nothing was saved");
+    for word in ["edit", "undo", "everything", "disable"] {
+        no(&["never", word], "nothing was changed");
+    }
+    for word in ["allow", "undo", "block", "forget"] {
+        no(&["never", word, "kestrel"], "this can mean two things");
+    }
+    assert!(p.run(&["rules", "--add", "99"]).contains("0 of 1. The others are no memories"));
+    assert!(p.run(&["history", "delete", "wigeon"]).contains("nothing is stored about \"delete wigeon\""));
+    assert!(p.run(&["project"]).contains("shop"));
+    // Meant as they are.
+    p.run(&["remember", "--", "undo"]);
+    assert!(p.run(&["remember", "use", "pnpm", "here"]).starts_with("saved"));
+    assert!(
+        p.run(&["remember", "add", "The", "clay", "is", "red"])
+            .contains("\"add\" is saved as part of the fact")
+    );
+    assert!(p.run(&["list"]).contains("undo"));
+}
+
+#[test]
+fn project_use_asks_back_at_a_command_word() {
+    let p = Place::new("use");
+    std::fs::create_dir_all(p.0.join("shop/.git")).unwrap();
+    p.run(&["remember", "The kiln heats to 900 degrees"]);
+    for word in ["list", "show", "Remove", "none", "off"] {
+        let (ok, s) = p.fed(&["project", "use", word], "");
+        assert!(!ok && s.contains("nothing was changed") && s.contains("project use -- "), "{word}: {s}");
+    }
+    assert!(p.run(&["list"]).contains("900 degrees"));
+    // A name that holds nothing is most likely a slip.
+    assert!(p.run(&["-n", "nosuch", "list"]).contains("no memory to list under \"nosuch\""));
+    assert!(p.run(&["-n", "nosuch", "pause"]).contains("holds no memory"));
+    let (ok, s) = p.fed(&["-n", "global", "pause"], "");
+    assert!(!ok && s.contains("nothing was paused"), "{s}");
+    assert!(p.run(&["project", "use", "--", "list"]).contains("now kept under \"list\""));
 }
 
 /// `never add kestrel` once protected "add kestrel", and said "added".

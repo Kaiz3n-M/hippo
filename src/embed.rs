@@ -54,6 +54,13 @@ pub struct Pin {
     pub sha256: [&'static str; 3],
 }
 
+/// Whether the user forbids downloads of models, by the variable that Hugging Face's own
+/// tools go by. It counts for those from elsewhere too.
+pub fn offline() -> bool {
+    std::env::var("HF_HUB_OFFLINE")
+        .is_ok_and(|v| ["1", "on", "yes", "true"].contains(&v.trim().to_ascii_lowercase().as_str()))
+}
+
 /// Whether a model is available without a download.
 pub fn is_available(repo_or_path: &str, cache: &Path) -> bool {
     Path::new(repo_or_path).is_dir() || complete(&cache.join(repo_or_path.replace('/', "__")))
@@ -104,6 +111,7 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
     if complete(&dir) {
         return Ok(dir);
     }
+    anyhow::ensure!(!offline(), "model {repo_or_path} is not on disk, and HF_HUB_OFFLINE is set");
     if whole(&dir.join(FILES[2])) != Some(true) {
         let _ = std::fs::remove_file(dir.join(FILES[2]));
     }
@@ -125,7 +133,7 @@ pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Resu
         anyhow::ensure!(got == *want, "{} is not the file expected (SHA-256 {got})", dir.join(f).display());
     }
     if !missing.is_empty() {
-        let Some(host) = host else { return Ok(None) };
+        let Some(host) = host.filter(|_| !offline()) else { return Ok(None) };
         eprintln!("hippo-mem: downloading the encoders (once) to {}", dir.display());
         download(host, dir, &missing.iter().map(|f| (f.0, Some(f.1))).collect::<Vec<_>>())?;
     }

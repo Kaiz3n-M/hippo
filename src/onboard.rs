@@ -107,6 +107,13 @@ pub fn setup_all(
             }
         }
     }
+    if claude
+        && !o.no_hooks
+        && !setup::plugin_only()
+        && let Some(why) = setup::no_look()
+    {
+        println!("  Claude Code: {why}");
+    }
     let unfinished = |failed: &[&str]| -> Result<()> {
         if failed.is_empty() {
             return Ok(());
@@ -118,7 +125,13 @@ pub fn setup_all(
         return unfinished(&broken);
     }
     if !todo.is_empty() {
-        println!("\nThe search models (~290 MB, once) are downloaded first if they are not there.");
+        println!(
+            "\n{}",
+            match crate::embed::offline() {
+                true => "HF_HUB_OFFLINE is set: search models that are not there are not downloaded.",
+                false => "The search models (~290 MB, once) are downloaded first if they are not there.",
+            }
+        );
         println!("Every file that is changed is copied to <file>.hippo-backup before.");
         if !o.yes && !asked("Set these up? [y/N] ")? {
             if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {

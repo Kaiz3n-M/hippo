@@ -71,13 +71,13 @@ impl Sandbox {
     /// A `claude` that appends its arguments to a file and succeeds.
     fn write_fake_claude(&self) {
         if cfg!(windows) {
-            std::fs::write(self.fake_bin.join("claude.cmd"), "@echo %*>>\"%~dp0claude-args.txt\"\r\n")
+            std::fs::write(self.fake_bin.join("claude.cmd"), "@echo %*>>\"%~dp0claude-args.txt\"\r\n@if \"%1\"==\"--version\" echo 2.1.200 (Claude Code)\r\n")
                 .unwrap();
         } else {
             let p = self.fake_bin.join("claude");
             // No PATH lookups in it: the sandbox PATH holds only this folder.
             let log = self.fake_bin.join("claude-args.txt");
-            std::fs::write(&p, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display())).unwrap();
+            std::fs::write(&p, format!("#!/bin/sh\necho \"$@\" >> '{}'\n[ \"$1\" != --version ] || echo '2.1.200 (Claude Code)'\n", log.display())).unwrap();
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
@@ -115,7 +115,8 @@ impl Sandbox {
             .env("USERPROFILE", &self.home)
             .env("APPDATA", &self.appdata)
             .env("HIPPO_HOME", self.root.join("hippo-home"))
-            .env("HIPPO_NO_MODEL", "1");
+            .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1");
         if isolated_path {
             let mut path = OsString::from(self.fake_bin.as_os_str());
             if let Some(sys) = std::env::var_os("SystemRoot") {
@@ -689,6 +690,7 @@ fn a_setting_changed_while_setup_runs_is_kept() {
         .env("CLAUDE_CONFIG_DIR", &claude)
         .env("HIPPO_HOME", root.join("hippo-home"))
         .env("HIPPO_NO_MODEL", "1")
+        .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
         .env("PATH", &bin)
         .output()
         .unwrap();
