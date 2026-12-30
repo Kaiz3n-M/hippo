@@ -15,4 +15,9 @@ Judged by reading, after the stores were built and before any smoke or pilot ses
 | overage | yes | |
 | discount | yes | |
 
-**7 of 10**; the bar is 5. The 140 other conversations left 316 notes; with them the notes file is 61,000 to 64,000 characters long.
+**7 of 10**; the bar is 5. These stores were not used, see below. The 140 other conversations left 316 notes; with them the notes file is 61,000 to 64,000 characters long.
+
+## The stores that the sessions use
+
+The bugs' own conversations were read again after the correction in RULE.md, and judged again before any counted session: **9 of 10** are whole. `redact` and `parseflag` now have what was missing; `retryjitter` still does not say that 5xx is retried.
+Nothing in hippo-mem changed between the two. The difference is how much one reading by the model varies from the next, so neither 7 nor 9 is a rate to quote alone.
