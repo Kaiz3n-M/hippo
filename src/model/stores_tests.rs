@@ -829,6 +829,10 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                             }
                         });
                         ended.retain(|x| !x.is_back(i, &back));
+                        if !ended.is_empty() {
+                            // As the command does: what the team has replaced since goes again.
+                            team::sync(&mut p.e, NS, &p.root).unwrap();
+                        }
                     } else {
                         let line = p.line(id);
                         did(format!("forgets #{id} with {line:?}"));

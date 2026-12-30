@@ -1961,9 +1961,18 @@ fn export(
                     report.ended += 1;
                 }
                 if let Some(l) = back {
-                    // The line that was replaced says so.
-                    Entry::delete(entries, &l);
                     report.ended += 1;
+                    if entry_stage.is_none() && t.sid != no_line(t.mid) {
+                        // Deleted on the line that it would have had: another who undid the
+                        // same gives it one with the same id.
+                        let first = entries[&l].first().clone();
+                        let nth = Some(Entry::next(entries, &first));
+                        let e = Entry { id: t.sid.clone(), again: Some(first), nth, ..Default::default() };
+                        entries.insert(t.sid.clone(), e.tombstone());
+                        set_mapping(engine, ns, &t.sid, t.mid, SYNCED)?;
+                        continue;
+                    }
+                    Entry::delete(entries, &l);
                 }
                 // Known from now on as forgotten: another worktree or branch
                 // still has the line, and must not bring it back.
@@ -2012,7 +2021,7 @@ fn export(
                 // what is in its place now finds it.
                 let mut n = 0;
                 let there = mapped(engine, ns)?;
-                let mut new = sid(&m, n);
+                let mut new = if t.sid == no_line(t.mid) { sid(&m, n) } else { t.sid.clone() };
                 while entries.contains_key(&new) || there.iter().any(|o| o.sid == new && o.sid != t.sid) {
                     n += 1;
                     new = sid(&m, n);
