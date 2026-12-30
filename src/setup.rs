@@ -158,25 +158,43 @@ fn running() -> std::sync::MutexGuard<'static, Option<u32>> {
 }
 
 /// Until we are to end, by Ctrl-C or as the terminal closes. The code to end with.
+#[cfg(unix)]
 async fn told_to_end() -> i32 {
-    let ctrl_c = async {
-        if tokio::signal::ctrl_c().await.is_err() {
-            std::future::pending::<()>().await;
+    use tokio::signal::unix::{SignalKind, signal};
+    // What is ignored from the start (`nohup`) stays so.
+    let ignored = |n: i32| {
+        unsafe extern "C" {
+            fn signal(n: i32, to: usize) -> usize;
+        }
+        const IGNORE: usize = 1;
+        // SAFETY: no handler of ours is there yet; what was there is put back.
+        unsafe {
+            let was = signal(n, IGNORE);
+            if was != IGNORE {
+                signal(n, was);
+            }
+            was == IGNORE
         }
     };
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        if let (Ok(mut hup), Ok(mut term)) = (signal(SignalKind::hangup()), signal(SignalKind::terminate())) {
-            return tokio::select! {
-                _ = ctrl_c => 130,
-                _ = hup.recv() => 129,
-                _ = term.recv() => 143,
-            };
+    let comes = async |kind: SignalKind| {
+        let on = if ignored(kind.as_raw_value()) { None } else { signal(kind).ok() };
+        match on {
+            Some(mut s) => s.recv().await,
+            None => std::future::pending().await,
         }
+    };
+    tokio::select! {
+        _ = comes(SignalKind::interrupt()) => 130,
+        _ = comes(SignalKind::hangup()) => 129,
+        _ = comes(SignalKind::terminate()) => 143,
     }
-    #[cfg(not(unix))]
-    ctrl_c.await;
+}
+
+#[cfg(not(unix))]
+async fn told_to_end() -> i32 {
+    if tokio::signal::ctrl_c().await.is_err() {
+        std::future::pending::<()>().await;
+    }
     130
 }
 
@@ -1133,26 +1151,10 @@ fn record_unreadable() -> bool {
 /// `ask`, `claude` is asked for our name.
 pub fn not_by_setup(ask: bool) -> Vec<String> {
     let record = read_config(&claude_json());
-    // `npx hippo-mem serve`: the word before "serve", or a script by our name. Anything else
-    // can be a folder that is called so.
-    let runs_us = |e: &Value| {
-        fn list(v: &Value) -> impl Iterator<Item = &str> {
-            v.as_array().into_iter().flatten().filter_map(Value::as_str)
-        }
-        let mut all: Vec<&str> = e["command"].as_str().into_iter().collect();
-        all.extend(list(&e["command"]));
-        let script =
-            all.first().is_some_and(|c| namesake::stem(c).replace("hippo-memory", "").contains(NAME));
-        all.extend(list(&e["args"]));
-        let words: Vec<&str> = all.iter().flat_map(|w| w.split_whitespace()).collect();
-        // A path among the arguments counts only as a program that is there.
-        let program = |w: &str| !w.contains(['/', '\\']) || Path::new(w).is_file();
-        script || words.windows(2).any(|w| w[1] == "serve" && namesake::is_release(w[0]) && program(w[0]))
-    };
     let other = |n: &str, e: &Value| {
         let ours = namesake::is_our_server_json(e);
         // Another tool calls its server `hippo`.
-        !(ours && ours_by_name(n)) && (ours || runs_us(e) || ours_by_name(n) && n != OLD_NAME)
+        !(ours && ours_by_name(n)) && (ours || namesake::runs_us(e) || ours_by_name(n) && n != OLD_NAME)
     };
     let say = |n: &str, scope: &str, at: &str| {
         let how = shell_path(Path::new(&crate::shell::seen(n)));
@@ -2462,26 +2464,106 @@ fn folder(before: &str, after: &str) -> bool {
     !(there || ["serve", "hook"].iter().any(|w| told.starts_with(w)) || field.ends_with("command"))
 }
 
-/// Where `l` names hippo-mem: not hippo-memory, not the plugin. With `old`, also its tools
-/// under the server's old names.
-fn mention(l: &str, old: bool) -> Option<usize> {
-    let new = l.match_indices(NAME).map(|x| x.0).find(|at| {
+/// What the entries of a settings file run that name hippo-mem: for each text of a program or its
+/// arguments, whether it is one that runs us.
+type Runs = std::collections::HashMap<String, bool>;
+
+fn runs(path: &Path, text: &str) -> Runs {
+    fn walk(v: &Value, out: &mut Runs) {
+        if let Some(m) = v.as_object() {
+            for (said, ours) in namesake::programs(v) {
+                if said.contains(NAME) {
+                    *out.entry(said).or_default() |= ours;
+                }
+            }
+            m.values().for_each(|v| walk(v, out));
+        }
+        v.as_array().into_iter().flatten().for_each(|v| walk(v, out));
+    }
+    let mut out = Runs::new();
+    let v = if path.extension().is_some_and(|e| e == "toml") {
+        text.parse::<toml_edit::DocumentMut>().map(|d| toml_json(d.as_item())).ok()
+    } else {
+        jsonc::parse(text).ok()
+    };
+    walk(&v.unwrap_or_default(), &mut out);
+    out
+}
+
+/// The texts, lists and tables of a TOML file as JSON; the rest is null.
+fn toml_json(i: &toml_edit::Item) -> Value {
+    use toml_edit::{Item, Value as V};
+    fn of(v: &V) -> Value {
+        match v {
+            V::String(s) => json!(s.value()),
+            V::Array(a) => a.iter().map(of).collect(),
+            V::InlineTable(t) => Value::Object(t.iter().map(|(k, v)| (k.to_string(), of(v))).collect()),
+            _ => Value::Null,
+        }
+    }
+    match i {
+        Item::Value(v) => of(v),
+        Item::Table(t) => Value::Object(t.iter().map(|(k, v)| (k.to_string(), toml_json(v))).collect()),
+        Item::ArrayOfTables(a) => {
+            a.iter().map(|t| toml_json(&Item::Table(t.clone()))).collect::<Vec<_>>().into()
+        }
+        Item::None => Value::Null,
+    }
+}
+
+/// The text in quotes around byte `at` of a line, without its escapes.
+fn quoted(l: &str, at: usize) -> Option<String> {
+    let mut open: Option<(usize, char)> = None;
+    let mut escaped = false;
+    for (i, c) in l.char_indices() {
+        match open {
+            _ if escaped => escaped = false,
+            Some((_, '"')) if c == '\\' => escaped = true,
+            Some((from, q)) if c == q => {
+                if from < at && at < i {
+                    let inner = &l[from + 1..i];
+                    let plain = || inner.to_string();
+                    return Some(match q {
+                        '"' => serde_json::from_str(&l[from..=i]).unwrap_or_else(|_| plain()),
+                        _ => plain(),
+                    });
+                }
+                open = None;
+            }
+            None if i > at => return None,
+            None if ['"', '\''].contains(&c) => open = Some((i, c)),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Where `l` names hippo-mem from `from` on: no name that only begins alike, no folder, not the
+/// plugin. With `old`, also its tools under the server's old names.
+fn mention(l: &str, from: usize, old: bool, runs: &Runs) -> Option<usize> {
+    let new = l.match_indices(NAME).map(|x| x.0).filter(|at| *at >= from).find(|at| {
         let (before, after) = (&l[..*at], &l[at + NAME.len()..]);
         let plugin = l[*at..].starts_with(PLUGIN) || before.ends_with(&PLUGIN[..PLUGIN.len() - NAME.len()]);
-        !plugin && !after.starts_with("ory") && !folder(before, after)
+        !plugin
+            && !namesake::goes_on(after)
+            && match quoted(l, *at).and_then(|q| runs.get(&q)) {
+                Some(ours) => *ours,
+                None => !folder(before, after),
+            }
     });
-    let olds = ["mcp__hippo__", "mcp__hippo-mcp"].into_iter().filter(|_| old).filter_map(|t| l.find(t));
+    let olds = ["mcp__hippo__", "mcp__hippo-mcp"].into_iter().filter(|_| old);
+    let olds = olds.filter_map(|t| l[from..].find(t).map(|i| from + i));
     new.into_iter().chain(olds).min()
 }
 
-/// The lines in which `ours` finds something. Of a long one, the pieces around what it finds.
-fn lines_with(text: &str, ours: impl Fn(&str) -> Option<usize>) -> Vec<String> {
+/// The lines in which `ours` finds something, looking from a byte on. Of a long one, the pieces around what it finds.
+fn lines_with(text: &str, ours: impl Fn(&str, usize) -> Option<usize>) -> Vec<String> {
     const MOST: usize = 130;
     let mut out = Vec::new();
-    for (i, l) in text.lines().enumerate().filter(|(_, l)| ours(l).is_some()) {
+    for (i, l) in text.lines().enumerate().filter(|(_, l)| ours(l, 0).is_some()) {
         let l = crate::secrets::redact(l.trim()).0.replace(char::is_control, " ");
         let mut from = 0;
-        while let Some(at) = ours(&l[from..]).map(|at| from + at).filter(|_| out.len() < 9) {
+        while let Some(at) = ours(&l, from).filter(|_| out.len() < 9) {
             let whole = l.chars().count() <= MOST;
             let start = match whole {
                 true => 0,
@@ -2528,7 +2610,9 @@ pub fn others_with_us(known: impl Fn(&Path) -> bool) -> Vec<String> {
         .iter()
         .filter_map(|p| {
             let text = std::fs::read(p).ok()?;
-            let found = lines_with(&String::from_utf8_lossy(&text), |l| mention(l, old));
+            let text = String::from_utf8_lossy(&text);
+            let runs = runs(p, &text);
+            let found = lines_with(&text, |l, from| mention(l, from, old, &runs));
             (!found.is_empty()).then(|| format!("{}{}", p.display(), found[..found.len().min(8)].concat()))
         })
         .collect()
@@ -2543,7 +2627,8 @@ fn by_hand(path: &Path, e: &anyhow::Error, ps: &[&Part], add_mcp: bool, add_hook
     if !add_mcp {
         let bytes = std::fs::read(path).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
-        let ours = lines_with(&text, |l| l.to_ascii_lowercase().find("hippo"));
+        let ours =
+            lines_with(&text, |l, from| l[from..].to_ascii_lowercase().find("hippo").map(|i| from + i));
         let more = if ours.len() > 8 { "\n        ..." } else { "" };
         return format!(
             "{why}\n      Take hippo's entries out of it yourself{}{}{more}",
