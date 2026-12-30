@@ -10,8 +10,9 @@
   ([eval/together](eval/together/PLAN.md); 36 tasks, 1,510 notes), of what a task needs 68% stood
   before the agent instead of 50%, and all of it at 17 tasks instead of 2. The hook speaks up at the
   same messages, and its text is 16% longer (23% among 510 notes). Two of three such notes are
-  about the same decision. Whether the agent then does better was not measured. It needs notes that
-  know their conversation: those of `capture` and of the hooks, or saved in a session, not imported ones.
+  about the same decision. Whether an agent then does better is open: it solved 52 of 81
+  bugs with it and 46 of 81 without, +7.4 points (95%: -3.7 to +21.0), no clear difference, and the test was not
+  blind ([eval/sdebench/parts](eval/sdebench/parts/README.md)). It needs notes that know their conversation: those of `capture` and of the hooks, or saved in a session, not imported ones.
 
 ## 0.30.0
 
