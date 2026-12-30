@@ -8,7 +8,7 @@
 (-2 to +5; the file is about 23,000). The agent found it and opened it, or did not. In the 81 sessions of the main table: all of the bug's own notes read, 39 of 44 fixed; none, 6 of 34; some, 2 of 3.
 The agent chose, so this compares nothing. It was not loaded because of the folder: the sessions lay in the scratch folder that Claude Code gives a session of its own
 (`…/claude-<user>/s/<number>/scratchpad`). Tried later with Claude Code 2.1.358 and a local server in the model's place: a CLAUDE.md there was missing from the request in 6 of 6 tries, small or large, with the fence or without, and
-in eight other places it was there. Only one session's scratch folder was tried. The counts stand, but usually Claude Code loads such a file by itself; with all notes in view every time it might well have done better, so the 47 may be too low for a notes file.
+in eight other places it was there. Only one session's scratch folder was tried ([eval/whole](../../whole/README.md)). The counts stand, but usually Claude Code loads such a file by itself; with all notes in view every time it might well have done better, so the 47 may be too low for a notes file.
 
 - hippo-mem minus no memory: **+45.7 points** (95%: +28.4 to +63.0). By the rule a gain.
 - hippo-mem minus the notes file: **-8.6 points** (-24.7 to +7.4). By the rule no clear difference; the file is ahead in the count.

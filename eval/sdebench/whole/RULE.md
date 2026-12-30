@@ -25,7 +25,7 @@ The first run ([../live](../live/README.md)) had a file too, but Claude Code did
 hippo-mem gives all notes only if it finds enough hooks in the user's settings. The sessions get theirs by `--settings`, where it does not look, so the hooks of both arms are told of a copy. Without that the second arm got
 only the brief; the proof below showed it.
 
-One build for both arms with hippo-mem; its sha256 is written here before the smoke: `f2464460701874b81323cbd4e62ea8cb8202100c9cfc0dafedd53a928e8c337e`.
+One build for both arms with hippo-mem; its sha256 is written here before the smoke: `33b52d0e5f3e57585de5a2679e4a24a522b4cb0a0193c3165fa2cabb2025210b`.
 
 **Stores**: one for each bug, those of [../parts](../parts/RULE.md), byte-identical copies for every session. The file is written from the same store.
 
@@ -39,7 +39,7 @@ One build for both arms with hippo-mem; its sha256 is written here before the sm
 ## Proof that each arm gets what it should
 
 1. **`dry`, before any session**, without a model, login, Docker or boltons (a small folder stands in its place): Claude Code with the settings of each arm, for all 27 bugs, against a server on this computer that writes down the request. In "all notes" and in "file" every note of the store must stand in the first request.
-   Run on 30 December 2026 with Claude Code 2.1.358: it held for all 27 bugs in all three arms (81 starts).
+   Run on 30 December 2026 with Claude Code 2.1.358: it held for all 27 bugs in all three arms (81 starts), with the build before the rebase onto 0.31.1 (`f2464460…`).
 2. **`smoke`, one session an arm, not counted**, on an amended bug, after `look`, one that looks for what it must not reach. The tokens of the first request must be at least 8,050 (the median without any of it in the first run) plus nine tenths of what the notes weigh, at 2.7 characters a token. For hippo-mem by default they must be at most 9,000 above 8,050. In "all notes" every note's number must be in the hooks' output.
 3. **`main` does not start unless the smoke held**, and asks the same of every session. One that fails is broken.
 

@@ -1147,7 +1147,8 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
 
 - **Corrected on 30 December: the file was not "always loaded", as we wrote.** Claude Code did
   not load it, because the sessions ran in its own scratch folder for a session: there a CLAUDE.md was missing
-  in 6 of 6 later tries, in eight other places it was loaded (2.1.358; one such folder tried).
+  in 6 of 6 later tries, in eight other places it was loaded (2.1.358; one such folder tried,
+  [eval/whole](../eval/whole/README.md)).
   The agent read all of a bug's notes from it in 44 sessions and fixed 39 of those,
   and in 34 it read none of them and fixed 6. It chose, so that is no comparison.
   Usually Claude Code loads such a file by itself; with every note in view each time it might well

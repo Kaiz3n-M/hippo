@@ -79,6 +79,14 @@ hippo-mem counts the hooks in the settings of the user and the project. Given by
 
 A test with agents is prepared, not run: [sdebench/whole](../sdebench/whole/RULE.md).
 
+## Again on 0.31.1
+
+After the rebase onto 0.31.1 (30 December 2026), against that version, on the same 33 bugs:
+
+- off: the session start and two prompts the same to the byte on 100 of 100 stores (50, 320, 1,000 and 5,000 notes);
+- 3,000 tokens: stores cut to 40 notes fit in 25 of 33; 8,000 tokens: stores cut to 110 fit in 24 of 33. Where they fit, every note stood there; where not, all was as in 0.31.1;
+- a note whose key, not its text, reads as an instruction to the agent stayed out in all, and where all notes were given the first line says that one is left out.
+
 ## What only sessions can tell
 
 Whether an agent uses 60,000 characters of notes; whether a number is enough to send it back to one; whether so much text does harm where it is not needed.

@@ -60,7 +60,7 @@ that is about $0.03 and $0.08 at list prices (cache of five minutes). It is ther
 about 3,000 tokens, some 40 notes; whether agents do better with it has not been measured ([eval/whole](../eval/whole/README.md)).
 
 Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds a
-hook for each further 9,000. The most is 8,000 tokens, about 110 notes. With only the variable set, with the plugin, or
+hook for each further 9,000. The most is 8,000 tokens, about 100 notes. With only the variable set, with the plugin, or
 with settings given by `claude --settings`, which hippo-mem does not see, it counts on
 one hook, and room for about 6,500 characters. `setup` run again keeps the budget.
 
