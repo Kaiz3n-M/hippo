@@ -150,6 +150,29 @@ const CHANGE: Duration = Duration::from_secs(60);
 /// Both in milliseconds, in tests.
 const TEST_WITHIN: &str = "HIPPO_TEST_CLAUDE_MS";
 
+/// The `claude` that runs now.
+static RUNNING: Mutex<Option<u32>> = Mutex::new(None);
+
+fn running() -> std::sync::MutexGuard<'static, Option<u32>> {
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Ctrl-C does not reach a `claude` in a session of its own: it ends with us.
+fn end_on_ctrl_c() {
+    static ON: OnceLock<()> = OnceLock::new();
+    let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
+    ON.get_or_init(|| {
+        rt.spawn(async {
+            if tokio::signal::ctrl_c().await.is_ok() {
+                if let Some(id) = *running() {
+                    end_all(id);
+                }
+                std::process::exit(130);
+            }
+        });
+    });
+}
+
 /// End process `id`, which leads a group of its own, and all it started: by the system's
 /// own tool, while `id` can't be another's yet.
 fn end_all(id: u32) {
@@ -179,11 +202,28 @@ fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result
             c.env("PATH", path);
         }
     }
-    // A group of its own, to end what it starts as well.
+    // A session of its own: a group, to end what it starts as well, and without our terminal,
+    // whose use would stop a group that is not in front.
     #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut c, 0);
-    let mut child =
-        c.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    {
+        unsafe extern "C" {
+            fn setsid() -> i32;
+        }
+        let apart = || match unsafe { setsid() } {
+            -1 => Err(std::io::Error::last_os_error()),
+            _ => Ok(()),
+        };
+        // SAFETY: `setsid` may be called between fork and exec.
+        unsafe { std::os::unix::process::CommandExt::pre_exec(&mut c, apart) };
+    }
+    end_on_ctrl_c();
+    c.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = {
+        let mut now = running();
+        let child = c.spawn()?;
+        *now = Some(child.id());
+        child
+    };
     fn read(from: Option<impl std::io::Read + Send + 'static>) -> (Arc<Mutex<Vec<u8>>>, JoinHandle<()>) {
         let all = Arc::new(Mutex::new(Vec::new()));
         let to = all.clone();
@@ -199,16 +239,20 @@ fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result
     let since = Instant::now();
     let nap = || std::thread::sleep(Duration::from_millis(5));
     let status = loop {
+        let mut now = running();
         if let Some(s) = child.try_wait()? {
+            *now = None;
             break s;
         }
         if since.elapsed() > most {
             end_all(child.id());
             let _ = child.kill();
             let _ = child.wait();
+            *now = None;
             let why = format!("{} gave no answer within {} seconds", exe.display(), most.as_secs());
             return Err(std::io::Error::new(ErrorKind::TimedOut, why));
         }
+        drop(now);
         nap();
     };
     let gone = Instant::now();
@@ -240,10 +284,11 @@ fn claude() -> std::result::Result<&'static Claude, Option<&'static str>> {
             let why = match run_claude_at(exe, &["--version".into()], ANSWER) {
                 Ok(o) if o.status.success() => return Some(version_of(&String::from_utf8_lossy(&o.stdout))),
                 Ok(o) => {
-                    let said = String::from_utf8_lossy(&o.stderr).trim().to_string();
-                    let said =
-                        said.lines().last().map(|l| format!(": {}", l.chars().take(200).collect::<String>()));
-                    format!("{} does not run ({}{})", exe.display(), o.status, said.unwrap_or_default())
+                    let said = match one_line(&String::from_utf8_lossy(&o.stderr)) {
+                        l if l.is_empty() => l,
+                        l => format!(": {l}"),
+                    };
+                    format!("{} does not run ({}{said})", exe.display(), o.status)
                 }
                 Err(e) if e.kind() == ErrorKind::TimedOut => e.to_string(),
                 Err(e) => format!("{} does not run ({e})", exe.display()),
@@ -262,6 +307,17 @@ fn claude() -> std::result::Result<&'static Claude, Option<&'static str>> {
         first.map(|(exe, _)| Claude { exe, version }).ok_or(broken)
     });
     found.as_ref().map_err(|e| e.as_deref())
+}
+
+/// The line that says what went wrong, without the trace around it.
+fn one_line(said: &str) -> String {
+    let error = |l: &&str| {
+        let kind = l.split(':').next().unwrap_or_default().to_ascii_lowercase();
+        l.contains(':') && (kind.ends_with("error") || kind.ends_with("exception"))
+    };
+    let lines = || said.lines().map(str::trim_end).filter(|l| !l.is_empty());
+    let line = lines().rfind(error).or_else(|| lines().next_back()).unwrap_or_default();
+    crate::shell::seen(&line.trim().chars().take(200).collect::<String>())
 }
 
 /// Why `claude` can't be asked.
@@ -1004,6 +1060,9 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
         _ if our_servers(false).iter().any(|n| !namesake::is_new_name(n)) => {
             (Status::Stale, format!("{registered} under its old name (run `hippo-mem setup claude-code`)"))
         }
+        _ if record_broken().is_some() => {
+            (Status::Stale, format!("MCP server: {}, could not check", record_broken().unwrap_or_default()))
+        }
         Ok(_) => (Status::Stale, missing.into()),
         Err(_) if claude_json().exists() => (Status::Stale, missing.into()),
         Err(e) => (Status::Stale, format!("MCP server: {e}, could not check")),
@@ -1017,10 +1076,68 @@ fn other_name(owner: &dyn Fn(&str) -> Option<bool>) -> Option<String> {
     (name != NAME && owner(&name) == Some(true)).then_some(name)
 }
 
+/// What is wrong with Claude Code's own record, if it can't be read.
+fn record_broken() -> Option<String> {
+    let file = claude_json();
+    let why = match read_text(&file) {
+        Ok(None) => return None,
+        Ok(Some(t)) => match jsonc::parse(&t) {
+            Ok(v) if v.is_object() => return None,
+            Ok(_) => "holds no settings",
+            Err(_) => "is not valid JSON",
+        },
+        Err(_) => "can't be read",
+    };
+    Some(format!("{} {why}", file.display()))
+}
+
 /// Whether Claude Code's own record names us and can't be read.
 fn record_unreadable() -> bool {
-    let file = claude_json();
-    file.exists() && !read_config(&file).is_object() && names_us(&file)
+    record_broken().is_some() && names_us(&claude_json())
+}
+
+/// The servers of Claude Code's record that have a name of ours or run hippo-mem, and that
+/// setup did not write: each with the command that removes it. Without a record and if
+/// `ask`, `claude` is asked for our name.
+pub fn not_by_setup(ask: bool) -> Vec<String> {
+    let record = read_config(&claude_json());
+    let runs_us = |e: &Value| {
+        let args =
+            e["args"].as_array().into_iter().flatten().chain(e["command"].as_array().into_iter().flatten());
+        std::iter::once(&e["command"])
+            .chain(args)
+            .filter_map(Value::as_str)
+            .any(|w| mention(w, false).is_some())
+    };
+    let other = |n: &str, e: &Value| {
+        let ours = namesake::is_our_server_json(e);
+        // Another tool calls its server `hippo`.
+        !(ours && ours_by_name(n)) && (ours || runs_us(e) || ours_by_name(n) && n != OLD_NAME)
+    };
+    let say = |n: &str, scope: &str, at: &str| {
+        let how = shell_path(Path::new(&crate::shell::seen(n)));
+        format!(
+            "an entry called `{}` is there{at}, not written by setup; to remove it: claude mcp remove --scope {scope} {how}",
+            crate::shell::seen(n)
+        )
+    };
+    let mut out: Vec<String> = record["mcpServers"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(n, e)| other(n, e))
+        .map(|(n, _)| say(n, "user", ""))
+        .collect();
+    if ask && !claude_json().exists() && claude_server(NAME, true) == Some(false) {
+        out.push(say(NAME, "user", ""));
+    }
+    for (dir, p) in record["projects"].as_object().into_iter().flatten() {
+        let at = format!(" for {} only", crate::shell::seen(dir));
+        let servers = p["mcpServers"].as_object().into_iter().flatten();
+        let named = servers.filter(|(n, e)| other(n, e) || namesake::is_our_server_json(e));
+        out.extend(named.map(|(n, _)| say(n, "local", &at) + " (in that folder)"));
+    }
+    out
 }
 
 /// Every name under which Claude Code has our server, those up to 0.25
@@ -1095,6 +1212,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     };
     let remove_old = |n: &str| ["mcp", "remove", "--scope", "user", n].map(String::from);
     let (verb, done) = if o.remove { ("remove", "removed") } else { ("add", "added") };
+    let others = if o.remove { not_by_setup(!o.dry_run) } else { vec![] };
     if theirs {
         let ours = if o.remove { String::new() } else { format!("; ours goes in as `{name}`") };
         println!(
@@ -1110,6 +1228,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         for n in &old {
             println!("would run: claude {}", remove_old(n).join(" "));
         }
+        others.iter().for_each(|l| println!("MCP server: {l}"));
         match planned? {
             Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
             _ => println!("{}", unchanged(&path)),
@@ -1134,8 +1253,12 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     };
     // What is left for the user to run, when `claude` could not be.
     let mut left = Vec::new();
+    let none = |but: String| match others.is_empty() {
+        true => println!("{step} MCP server: {}", if but.is_empty() { "was not registered" } else { &but }),
+        false => println!("{step} MCP server: none that setup wrote"),
+    };
     match ran {
-        None => println!("{step} MCP server: was not registered"),
+        None => none(String::new()),
         Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {done} at user scope"),
         Some(Ok(out)) => {
             let msg =
@@ -1144,18 +1267,29 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 println!("{step} MCP server: already registered");
             } else {
                 let exe = claude().map(|c| c.exe.display().to_string()).unwrap_or_default();
-                if o.remove && !still_there() {
-                    println!("{step} MCP server: not registered any more ({exe}: {})", msg.trim());
-                } else {
-                    println!("{step} MCP server: NOT {undone}, {exe} failed: {}", msg.trim());
-                    left.push(by_yourself());
+                let said = one_line(&msg);
+                match record_broken() {
+                    Some(why) if o.remove && !still_there() => println!(
+                        "{step} MCP server: could not be asked ({exe}: {said}); {why}; hippo-mem is not named in it"
+                    ),
+                    _ if o.remove && !still_there() => {
+                        none(format!("not registered any more ({exe}: {said})"))
+                    }
+                    why => {
+                        let why = why.map_or_else(String::new, |w| format!("; {w}"));
+                        println!("{step} MCP server: NOT {undone}, {exe} failed: {said}{why}");
+                        left.push(by_yourself());
+                    }
                 }
             }
         }
         // Without `claude`, its own record still says whether anything is to be done.
-        Some(Err(_)) if o.remove && !still_there() => {
-            println!("{step} MCP server: was not registered")
-        }
+        Some(Err(e)) if o.remove && !still_there() => match record_broken() {
+            Some(why) => {
+                println!("{step} MCP server: could not be asked ({e}); {why}; hippo-mem is not named in it")
+            }
+            None => none(String::new()),
+        },
         Some(Err(_)) if !o.remove && claude_registered(&name, &exe) => {
             println!("{step} MCP server: already registered")
         }
@@ -1167,9 +1301,14 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             left.push(by_yourself());
         }
         Some(Err(e)) => {
-            println!("{step} MCP server: NOT {undone}, {e}");
+            let why = record_broken().map_or_else(String::new, |w| format!("; {w}"));
+            println!("{step} MCP server: NOT {undone}, {e}{why}");
             left.push(by_yourself());
         }
+    }
+    // `uninstall` names them at its end.
+    if !o.many {
+        others.iter().for_each(|l| println!("    {l}"));
     }
     // After ours is there under the new name: a failure above leaves the old
     // one working.
@@ -1208,10 +1347,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         println!("    {why}");
     }
     if !left.is_empty() {
-        println!(
-            "\nOne step is left. Run this where `claude` is found, then start a new session:\n    {}",
-            left.join("\n    ")
-        );
+        let then = if o.remove { "" } else { ", then start a new session" };
+        println!("\nOne step is left. Run this where `claude` is found{then}:\n    {}", left.join("\n    "));
         let too = broken.map_or_else(String::new, |e| format!("\n{e:#}"));
         if o.remove {
             let record = claude_json().display().to_string();
@@ -2174,6 +2311,14 @@ pub fn holds_ours(path: &Path) -> bool {
         })
 }
 
+const OTHER_TEXT: &str = "it holds other text than hippo-mem writes now";
+
+/// Whether a file that setup writes whole holds something else than it writes now.
+fn other_text(path: &Path, parts: &[&Part]) -> bool {
+    let now = read_text(path).ok().flatten();
+    matches!((&parts[0].edit, now), (Edit::Text(ours), Some(t)) if t != *ours)
+}
+
 /// Back up, then replace atomically (or delete).
 fn apply(path: &Path, plan: &Plan) -> Result<()> {
     if *plan == Plan::Unchanged {
@@ -2257,14 +2402,38 @@ fn names_us(path: &Path) -> bool {
     }
 }
 
-fn lines_with(text: &str, ours: impl Fn(&str) -> bool) -> Vec<String> {
-    let found = text.lines().enumerate().filter(|(_, l)| ours(l));
-    found
-        .map(|(i, l)| {
-            let l: String = crate::secrets::redact(l.trim()).0.chars().take(90).collect();
-            format!("\n        line {}: {}", i + 1, l.replace(char::is_control, " "))
-        })
-        .collect()
+/// Where `l` names hippo-mem: not hippo-memory, not the plugin. With `old`, also its tools
+/// under the server's old names.
+fn mention(l: &str, old: bool) -> Option<usize> {
+    let new = l.match_indices(NAME).map(|x| x.0).find(|at| {
+        let plugin = l[*at..].starts_with(PLUGIN) || l[..*at].ends_with(&PLUGIN[..PLUGIN.len() - NAME.len()]);
+        !plugin && !l[*at..].starts_with("hippo-memory")
+    });
+    let olds = ["mcp__hippo__", "mcp__hippo-mcp"].into_iter().filter(|_| old).filter_map(|t| l.find(t));
+    new.into_iter().chain(olds).min()
+}
+
+/// The lines in which `ours` finds something. Of a long one, the pieces around what it finds.
+fn lines_with(text: &str, ours: impl Fn(&str) -> Option<usize>) -> Vec<String> {
+    const MOST: usize = 130;
+    let mut out = Vec::new();
+    for (i, l) in text.lines().enumerate().filter(|(_, l)| ours(l).is_some()) {
+        let l = crate::secrets::redact(l.trim()).0.replace(char::is_control, " ");
+        let mut from = 0;
+        while let Some(at) = ours(&l[from..]).map(|at| from + at).filter(|_| out.len() < 9) {
+            let whole = l.chars().count() <= MOST;
+            let start = match whole {
+                true => 0,
+                false => l[from..at].char_indices().rev().take(50).last().map_or(at, |(b, _)| from + b),
+            };
+            let end = l[start..].char_indices().nth(MOST).map_or(l.len(), |(b, _)| start + b);
+            let (before, after) =
+                (if start > 0 { "..." } else { "" }, if end < l.len() { "..." } else { "" });
+            out.push(format!("\n        line {}: {before}{}{after}", i + 1, &l[start..end]));
+            from = end;
+        }
+    }
+    out
 }
 
 /// What still names hippo-mem in the settings of the agents once `setup` is taken out, and
@@ -2292,32 +2461,16 @@ pub fn others_with_us(known: impl Fn(&Path) -> bool) -> Vec<String> {
     files.retain(|p| (is_json(p) || p.extension().is_some_and(|e| e == "toml")) && !known(p));
     files.sort();
     files.dedup();
-    let names = |l: &str| l.replace("hippo-memory", "").replace(PLUGIN, "").contains(NAME);
-    let mut out: Vec<String> = files
+    // Another tool's server can be called `hippo` as well.
+    let old = claude_server(OLD_NAME, false) != Some(false);
+    files
         .iter()
         .filter_map(|p| {
-            let found = lines_with(&String::from_utf8_lossy(&std::fs::read(p).ok()?), names);
+            let text = std::fs::read(p).ok()?;
+            let found = lines_with(&String::from_utf8_lossy(&text), |l| mention(l, old));
             (!found.is_empty()).then(|| format!("{}{}", p.display(), found[..found.len().min(8)].concat()))
         })
-        .collect();
-    // Claude Code's record holds far more than settings: only its servers.
-    let record = read_config(&claude_json());
-    let all = |v: &Value| -> Vec<String> {
-        let servers = v["mcpServers"].as_object().into_iter().flatten();
-        servers.filter(|(_, e)| namesake::is_our_server_json(e)).map(|(n, _)| crate::shell::seen(n)).collect()
-    };
-    let file = claude_json().display().to_string();
-    // By the usual name it is setup's, and spoken of there.
-    let named = all(&record).into_iter().filter(|n| !ours_by_name(n));
-    out.extend(named.map(|n| format!("{file}\n        the MCP server `{n}`")));
-    for (dir, p) in record["projects"].as_object().into_iter().flatten() {
-        let dir = crate::shell::seen(dir);
-        out.extend(all(p).iter().map(|n| {
-            let how = shell_path(Path::new(n));
-            format!("{file}\n        the MCP server `{n}`, only for {dir}: there, claude mcp remove --scope local {how}")
-        }));
-    }
-    out
+        .collect()
 }
 
 /// Why a file stays as it is, and what the user has to do there: the text to
@@ -2329,7 +2482,7 @@ fn by_hand(path: &Path, e: &anyhow::Error, ps: &[&Part], add_mcp: bool, add_hook
     if !add_mcp {
         let bytes = std::fs::read(path).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
-        let ours = lines_with(&text, |l| l.to_lowercase().contains("hippo"));
+        let ours = lines_with(&text, |l| l.to_ascii_lowercase().find("hippo"));
         let more = if ours.len() > 8 { "\n        ..." } else { "" };
         return format!(
             "{why}\n      Take hippo's entries out of it yourself{}{}{more}",
@@ -2386,10 +2539,13 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         false => Err(anyhow::anyhow!("{}", left.join("\n"))),
     };
     if o.dry_run {
-        for (path, _, _, plan) in &plans {
+        for (path, _, ps, plan) in &plans {
             match plan {
                 Plan::Unchanged => println!("{}", unchanged(path)),
                 Plan::Write(s) => println!("would write {}:\n{s}", path.display()),
+                Plan::Delete if other_text(path, ps) => {
+                    println!("would delete {} ({OTHER_TEXT}; a copy is kept beside it)", path.display())
+                }
                 Plan::Delete => println!("would delete {} (nothing else left in it)", path.display()),
             }
         }
@@ -2407,6 +2563,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         step += 1;
         // Planned again: the download can take minutes, and the agent may
         // have written to its file meanwhile.
+        let more = other_text(path, ps);
         let plan = plan(path, ps, add_mcp, add_hooks).and_then(|p| apply(path, &p).map(|()| p));
         let plan = match &plan {
             Ok(p) => p,
@@ -2419,6 +2576,9 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         let done = match (plan, o.remove) {
             (Plan::Unchanged, _) if !path.exists() => "is not there; nothing to do".to_string(),
             (Plan::Unchanged, _) => "needs no change".to_string(),
+            (Plan::Delete, _) if more => {
+                format!("deleted ({OTHER_TEXT}; a copy is {})", sibling(path, "hippo-backup").display())
+            }
             (Plan::Delete, _) => "deleted (hippo was all that was in it)".to_string(),
             (Plan::Write(_), false) => "written".to_string(),
             (Plan::Write(_), true) => "hippo removed".to_string(),
@@ -2461,6 +2621,9 @@ pub fn preview(agent: Agent, remove: bool, no_hooks: bool) -> Result<Preview> {
         let p = path.display();
         out.push(match plan {
             Plan::Unchanged => continue,
+            Plan::Delete if other_text(path, &ps) => {
+                format!("delete {p} ({OTHER_TEXT}; a copy is kept beside it)")
+            }
             Plan::Delete => format!("delete {p} (nothing but hippo's {what} is in it)"),
             Plan::Write(_) if remove || leftover => format!("take hippo's {what} out of {p}"),
             Plan::Write(_) if ps[0].label == EARLIER_HOOKS => format!("take {what} out of {p}"),

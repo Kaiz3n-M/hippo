@@ -1,17 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.32.2
 
 ### Fixed
 
 - **`hippo-mem uninstall` and `setup claude-code --remove` left all hooks in if Claude Code no longer had the server**, or `claude`
-  failed at removing it. The hooks now go in any case. If the server could not be taken out, the answer says so, with the command and
-  the file. The same without `claude`, with one that hangs, and with settings that can't be read.
-- `uninstall` names what mentions hippo-mem and was not written by `setup`: a server under another name or for one project, a
-  permission, an entry in the Cline extension. It also says that open agents still run it, and lists the files about sessions
-  that stay beside the memories.
+  failed at removing it. In every version up to 0.32.1 this hit you if you had taken the server out yourself (`claude mcp remove hippo-mem`), or `.claude.json`
+  was new, and uninstalled then: the command failed, and the hooks went on running in each session. If so, run
+  `hippo-mem uninstall` once more with this version. The hooks now go in any case. If the server could not be taken out, the
+  answer says so, with the command and the file. The same without `claude`, with one that hangs, and with settings that can't be read.
+- `uninstall` names what mentions hippo-mem and was not written by `setup`: a server under another name, with another command
+  or for one project (so does `--remove`), a permission (`mcp__hippo__…` too), an entry in the Cline extension. It also says that
+  open agents still run it, lists the files about sessions that stay beside the memories, and says where the copy is if a file
+  of ours held text of yours.
 - `hippo-mem setup claude-code` writes the hooks although `claude mcp add` failed, and shows the command that is left.
-- If `claude` gives no answer in time, what it had started is ended too.
+- If `claude` gives no answer in time, what it had started is ended too, and it runs apart from your terminal. If it crashes, one
+  line of that is shown.
 - `hippo-mem project move 3` with #3 in this project already exits with 0. `never` asks back at more words in Spanish, French and Italian,
   and at letters written with a separate accent.
 

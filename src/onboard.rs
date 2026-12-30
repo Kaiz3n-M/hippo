@@ -267,9 +267,16 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
     }
     // A file that could not be changed is named below.
     let known = |p: &Path| broken.iter().any(|(_, b)| b.contains(&p.display().to_string()));
-    let others = if dry_run { vec![] } else { setup::others_with_us(known) };
+    let mut others = if dry_run { vec![] } else { setup::others_with_us(known) };
+    let servers = setup::not_by_setup(true);
+    if !servers.is_empty() {
+        others.push(format!("{}\n        {}", setup::claude_json().display(), servers.join("\n        ")));
+    }
     if !found && broken.is_empty() {
-        println!("No agent here has anything of hippo's to take out.");
+        match others.is_empty() {
+            true => println!("No agent here has anything of hippo's to take out."),
+            false => println!("No agent here has anything that `hippo-mem setup` wrote."),
+        }
     } else if !dry_run {
         println!(
             "\nAgents that are open still run it: close or restart them. So does a hippo-mem ui you started."

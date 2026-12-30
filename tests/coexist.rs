@@ -505,7 +505,7 @@ fn the_hooks_go_whatever_claude_answers() {
             );
             let before = h.json(&settings);
             let run = |args: &[&str]| h.run_with(&["bin"], args, "", &[("HIPPO_TEST_CLAUDE_MS", "1500")]);
-            assert!(run(&["setup", "claude-code"]).status.success());
+            assert!(h.run_on(&["bin"], &["setup", "claude-code"], "").status.success());
             assert!(h.json(&settings).to_string().contains("hook prompt"));
             let record = h.at("claude/.claude.json");
             let other = json!({"command": "npx", "args": ["other"]});
@@ -593,6 +593,149 @@ fn at_a_time_out_all_of_claude_ends() {
     let _ = other.wait();
     assert!(ids.lines().count() >= 2 && left.is_empty(), "{left:?} of {ids}");
     assert!(others);
+}
+
+/// `claude` runs in a session of its own, so that the system does not stop it at our
+/// terminal; Ctrl-C ends it with us all the same.
+#[cfg(unix)]
+#[test]
+fn claude_runs_apart_and_ends_with_ctrl_c() {
+    let h = Home::new("apart");
+    let (stat, kid) = (h.root.join("stat"), h.root.join("kid"));
+    let text = "#!/bin/sh\n/bin/ps -o stat= -p $$ > 'STAT'\n/bin/sleep 64 &\necho $! > 'KID.new'\n/bin/mv 'KID.new' 'KID'\nwait\n";
+    let text = text.replace("STAT", &stat.display().to_string()).replace("KID", &kid.display().to_string());
+    script(&h, "bin/claude", &text);
+    let mut us = Command::new(&h.exe)
+        .args(["setup", "claude-code"])
+        .env_clear()
+        .env("HOME", h.root.join("home"))
+        .env("CLAUDE_CONFIG_DIR", h.at("claude"))
+        .env("HIPPO_HOME", h.root.join("hippo-home"))
+        .env("HIPPO_NO_MODEL", "1")
+        .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
+        .env("PATH", h.root.join("bin"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let wait = |mut done: Box<dyn FnMut() -> bool + '_>| {
+        (0..80).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            done()
+        })
+    };
+    assert!(wait(Box::new(|| kid.exists())));
+    let id = std::fs::read_to_string(&kid).unwrap().trim().to_string();
+    let _ = Command::new("/bin/kill").args(["-INT", &us.id().to_string()]).status();
+    let ended = wait(Box::new(|| us.try_wait().unwrap().is_some()));
+    let alive = || {
+        let ps = Command::new("/bin/ps").args(["-o", "stat=", "-p", &id]).output().unwrap();
+        let stat = String::from_utf8_lossy(&ps.stdout).trim().to_string();
+        !stat.is_empty() && !stat.starts_with('Z')
+    };
+    let gone = wait(Box::new(|| !alive()));
+    if !gone {
+        let _ = Command::new("/bin/kill").arg(&id).status();
+    }
+    let _ = us.kill();
+    assert!(ended && gone, "ended {ended}, its child gone {gone}");
+    assert!(std::fs::read_to_string(&stat).unwrap().contains('s'), "no session of its own");
+}
+
+/// A server that names us and that setup did not write was "not registered".
+#[cfg(unix)]
+#[test]
+fn a_server_setup_did_not_write_is_named_with_the_command_to_remove_it() {
+    let h = Home::new("foreign");
+    script(&h, "bin/claude", "#!/bin/sh\n[ \"$1\" = --version ] && echo 2.1.200\nexit 0\n");
+    let text = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{args:?}: {text}");
+        text
+    };
+    let servers = json!({
+        "hippo-mem": {"command": "/opt/membrain", "args": ["serve"]},
+        "npx": {"command": "npx", "args": ["-y", "hippo-mem", "serve"]},
+        "notes": {"command": h.exe, "args": ["serve"]},
+        "hippo": {"command": "hippo", "args": ["mcp"]},
+        "hippo-memory": {"command": "npx", "args": ["hippo-memory", "mcp"]}
+    });
+    for args in [
+        &["setup", "claude-code", "--remove", "--dry-run"][..],
+        &["setup", "claude-code", "--remove"],
+        &["setup", "claude-code", "--remove"],
+        &["uninstall", "--dry-run"],
+        &["uninstall"],
+        &["uninstall"],
+    ] {
+        if args.len() == 3 || args.len() == 1 {
+            text(&["setup", "claude-code"]);
+        }
+        h.write(&h.at("claude/.claude.json"), &json!({"mcpServers": servers}));
+        let out = text(args);
+        for n in ["hippo-mem", "npx", "notes"] {
+            let said = format!(
+                "an entry called `{n}` is there, not written by setup; to remove it: claude mcp remove --scope user {n}\n"
+            );
+            assert_eq!(out.matches(&said).count(), 1, "{args:?} {n}: {out}");
+        }
+        assert!(
+            !out.contains("was not registered") && !out.contains("called `hippo-memory`"),
+            "{args:?}: {out}"
+        );
+        assert!(!out.contains("--scope user hippo\n"), "{args:?}: {out}");
+    }
+}
+
+/// A `claude` that crashes, and a record that can't be read: one line of the trace, and
+/// no word that the server is gone.
+#[cfg(unix)]
+#[test]
+fn a_crash_is_one_line_and_a_broken_record_is_said() {
+    let trace = "Traceback (most recent call last):\n  File \"x.py\", line 1\nValueError: no good\n";
+    let node =
+        "/x/cli.js:12\n  boom()\n  ^\n\nTypeError: no good\n    at boom (/x/cli.js:12)\n\nNode.js v22.1.0\n";
+    for crash in [trace, node] {
+        let h = Home::new("crash");
+        let version = "[ \"$1\" = --version ] && echo 2.1.200 && exit 0\n";
+        let crashes = format!("cat >&2 <<'END'\n{crash}END\nexit 1\n").replace("cat", "/bin/cat");
+        let run = |record: &str, args: &[&str]| {
+            script(&h, "bin/claude", &format!("#!/bin/sh\n{version}exit 0\n"));
+            assert!(h.run_on(&["bin"], &["setup", "claude-code"], "").status.success());
+            script(&h, "bin/claude", &format!("#!/bin/sh\n{version}{crashes}"));
+            std::fs::write(h.at("claude/.claude.json"), record).unwrap();
+            let out = h.run_on(&["bin"], args, "");
+            let _ = std::fs::remove_file(h.at("claude/.claude.json"));
+            let text =
+                String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+            assert!(text.contains("Error: no good"), "{text}");
+            for part in
+                ["Traceback", "x.py", "cli.js", "Node.js", "start a new session", "not registered any more"]
+            {
+                assert!(!text.contains(part), "{part}: {text}");
+            }
+            assert!(!h.json(&h.at("claude/settings.json")).to_string().contains("hook prompt"), "{text}");
+            (out.status.success(), text)
+        };
+        for args in [&["uninstall"][..], &["setup", "claude-code", "--remove"]] {
+            let (ok, text) = run("{\"mcpServers\": {", args);
+            assert!(
+                ok && text.contains("could not be asked") && text.contains(".claude.json is not valid JSON"),
+                "{text}"
+            );
+            let (ok, text) = run("{\"mcpServers\": {\"hippo-mem\": ", args);
+            assert!(
+                !ok && text.contains("NOT removed") && text.contains(".claude.json is not valid JSON"),
+                "{text}"
+            );
+        }
+        // One that crashes at once.
+        script(&h, "bin/claude", &format!("#!/bin/sh\n{crashes}"));
+        let out = h.run_on(&["bin"], &["setup", "claude-code"], "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        assert!(text.contains("Error: no good") && !text.contains("Node.js"), "{text}");
+    }
 }
 
 /// HF_HUB_OFFLINE was ignored: setup fetched the models all the same.

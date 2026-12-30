@@ -526,6 +526,39 @@ fn uninstall_leaves_nothing_in_any_agent() {
     assert!(out.contains("Agents that are open still run it"), "{out}");
 }
 
+/// Files that setup writes whole go whole: what the user put in is not lost, and said.
+#[test]
+fn text_of_the_users_in_our_own_files_is_said_and_kept() {
+    let h = Home::new("whole");
+    for d in [".kiro", ".copilot", ".cline"] {
+        std::fs::create_dir_all(h.at(d)).unwrap();
+    }
+    h.ok(&["setup", "--yes"]);
+    let mut files =
+        vec![h.at(".kiro/steering/hippo-mem.md"), h.at(".copilot/instructions/hippo.instructions.md")];
+    if !cfg!(windows) {
+        files.push(h.at("Documents/Cline/Hooks/TaskStart"));
+    }
+    for f in &files {
+        std::fs::write(f, read(f) + "\n# my own line\n").unwrap();
+    }
+    let dry = h.ok(&["uninstall", "--dry-run"]);
+    let out = h.ok(&["uninstall"]);
+    for f in &files {
+        let of = |out: &str| {
+            out.lines()
+                .find(|l| l.contains(&*f.to_string_lossy()) && l.contains("delete"))
+                .unwrap()
+                .to_string()
+        };
+        let backup = format!("{}.hippo-backup", f.display());
+        assert!(of(&dry).contains("it holds other text"), "{dry}");
+        assert!(of(&out).contains("it holds other text") && of(&out).contains(&backup), "{out}");
+        assert!(!f.exists() && read(&PathBuf::from(backup)).contains("# my own line"), "{out}");
+    }
+    assert_eq!(out.matches("it holds other text").count(), files.len(), "{out}");
+}
+
 /// What `setup` did not write stays, and is named.
 #[test]
 fn uninstall_names_what_others_wrote_about_it() {
@@ -547,11 +580,29 @@ fn uninstall_names_what_others_wrote_about_it() {
     }
     let out = h.ok(&["uninstall"]);
     assert!(
-        out.contains("line 4: \"mcp__hippo-mem__recall\"") && out.contains("the MCP server `notes`"),
+        out.contains("line 4: \"mcp__hippo-mem__recall\"")
+            && out.contains("an entry called `notes` is there"),
         "{out}"
     );
     assert!(out.contains("claude mcp remove --scope local hippo-mem") && !out.contains("was asked"), "{out}");
     assert_eq!(read(&h.at(".claude/settings.json")), settings);
+    // All in one line: the piece that counts. Its tools under the old name too.
+    let long = format!(
+        "{{\"env\":{{\"A\":\"{}é\"}},\"permissions\":{{\"allow\":[\"mcp__hippo-mem__recall\",\"Bash({})\",\"mcp__hippo__forget\"]}}}}",
+        "a".repeat(400),
+        "b".repeat(200)
+    );
+    std::fs::write(h.at(".claude/settings.json"), &long).unwrap();
+    let out = h.ok(&["uninstall"]);
+    assert!(out.contains("mcp__hippo-mem__recall") && out.contains("mcp__hippo__forget"), "{out}");
+    assert!(!out.contains(&"a".repeat(100)), "{out}");
+    // Of a server called `hippo` that is another tool's, they are not ours.
+    let mut other = record.clone();
+    other["mcpServers"]["hippo"] = serde_json::json!({"command": "hippo", "args": ["mcp"]});
+    std::fs::write(h.at(".claude/.claude.json"), other.to_string()).unwrap();
+    let out = h.ok(&["uninstall"]);
+    assert!(out.contains("mcp__hippo-mem__recall") && !out.contains("mcp__hippo__forget"), "{out}");
+    std::fs::write(h.at(".claude/.claude.json"), record.to_string()).unwrap();
     assert_eq!(read(&h.at(".claude/.claude.json")), record.to_string());
 }
 
