@@ -203,6 +203,11 @@ fn two_agents(h: &Home) -> (PathBuf, PathBuf) {
     (codex, cursor)
 }
 
+/// A path as it is compared: Windows shows `\` where a test joined with `/`.
+fn slashes(s: &str) -> String {
+    if cfg!(windows) { s.replace('\\', "/") } else { s.to_string() }
+}
+
 #[test]
 fn setup_without_an_agent_asks_first() {
     let h = Home::new("ask");
@@ -242,7 +247,7 @@ fn setup_yes_sets_up_every_agent_found_and_uninstall_takes_it_out() {
     let index = h.root.join("hippo-home/sessions-index.db");
     std::fs::write(&index, "x").unwrap();
     let out = h.ok(&["uninstall"]);
-    assert!(out.contains(&format!("      {}\n", index.display())), "{out}");
+    assert!(slashes(&out).contains(&format!("      {}\n", slashes(&index.to_string_lossy()))), "{out}");
     assert_eq!((read(&codex), read(&cursor)), before, "{out}");
     assert!(!h.at(".codex/hooks.json").exists() && !h.at(".cursor/hooks.json").exists());
     assert!(
@@ -546,14 +551,15 @@ fn text_of_the_users_in_our_own_files_is_said_and_kept() {
     let out = h.ok(&["uninstall"]);
     for f in &files {
         let of = |out: &str| {
-            out.lines()
-                .find(|l| l.contains(&*f.to_string_lossy()) && l.contains("delete"))
-                .unwrap()
+            slashes(out)
+                .lines()
+                .find(|l| l.contains(&slashes(&f.to_string_lossy())) && l.contains("delete"))
+                .unwrap_or_else(|| panic!("{}: {out}", f.display()))
                 .to_string()
         };
         let backup = format!("{}.hippo-backup", f.display());
         assert!(of(&dry).contains("it holds other text"), "{dry}");
-        assert!(of(&out).contains("it holds other text") && of(&out).contains(&backup), "{out}");
+        assert!(of(&out).contains("it holds other text") && of(&out).contains(&slashes(&backup)), "{out}");
         assert!(!f.exists() && read(&PathBuf::from(backup)).contains("# my own line"), "{out}");
     }
     assert_eq!(out.matches("it holds other text").count(), files.len(), "{out}");
