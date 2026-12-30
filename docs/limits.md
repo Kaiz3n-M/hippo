@@ -50,8 +50,8 @@
   ([eval/pair](../eval/pair/PLAN.md)).
 - **A plain file with every note can do as well or better while it is small.** Where an
   earlier conversation had decided how to fix a bug, an agent fixed 40 of 81 that way
-  with hippo-mem and 47 of 81 with all of about 320 notes in one file that is always
-  loaded ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)).
+  with hippo-mem and 47 of 81 with all of about 320 notes in one file in the repository
+  ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)).
 - **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same
   conversation come along where two are shown; at half of the tasks of a test a part was still
   missing, and a third of the notes that came along were about something else

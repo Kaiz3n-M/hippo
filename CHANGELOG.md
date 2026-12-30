@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- **A correction to a published result.** In [sde-bench](eval/sdebench/live/README.md) we wrote that the plain notes file, with 47 of 81
+  bugs fixed against 40 with hippo-mem, was loaded in every session. It was not: the agent had to open it, and in 34
+  of 81 sessions it read none of the bug's notes. Loaded every time, as Claude Code usually does with such a file, it might well have done better.
 - **`hippo-mem never add kestrel` protects "kestrel".** It put the phrase "add kestrel" on the list and answered "added", so
   "kestrel" was stored all the same; `never list` put the word "list" there. Now `add`, `remove` (`delete`, `rm`) and `list`
   (`show`, `ls`) do what they say, and what can be read in two ways, such as `never save kestrel`, is refused with both commands.

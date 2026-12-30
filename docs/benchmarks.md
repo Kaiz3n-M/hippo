@@ -1135,8 +1135,8 @@ versions, cost about $11 at list prices ($2.7 of it Haiku).
 ### sde-bench: a bug fixed the way it was decided
 
 An agent fixes a bug whose right fix was settled in an earlier conversation. **With
-hippo-mem 0.29.0 it fixed 40 of 81 that way, with a plain file of every note, always
-loaded, 47 of 81, and without memory 3 of 81** (29 December 2026, Claude Haiku 5.5, 27
+hippo-mem 0.29.0 it fixed 40 of 81 that way, with a plain file of every note in the
+repository 47 of 81, and without memory 3 of 81** (29 December 2026, Claude Haiku 5.5, 27
 bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
 [rule](../eval/sdebench/live/RULE.md) committed first).
 
@@ -1145,6 +1145,11 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
 | hippo-mem minus no memory | +45.7 points | +28.4 to +63.0 | a gain |
 | hippo-mem minus the notes file | -8.6 points | -24.7 to +7.4 | no clear difference; the file is ahead in the count |
 
+- **Corrected on 30 December: the file was not "always loaded", as we wrote.** Claude Code did
+  not load it; the agent read all of a bug's notes from it in 44 sessions and fixed 39 of those,
+  and in 34 it read none of them and fixed 6. It chose, so that is no comparison.
+  Usually Claude Code loads such a file by itself; with every note in view each time it might well
+  have done better, so 47 may be too low for a notes file.
 - **A memory vendor (Hindsight) made this test so that memory decides.** The obvious
   fix is wrong on purpose. It shows that decisions are carried over, not that hippo-mem
   makes coding agents better in general.
@@ -1152,8 +1157,8 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
   showed.
 - The notes come from `hippo-mem capture past`, which the user has to start. Without it these
   conversations leave nothing in memory.
-- The file holds the same notes, about 62,000 characters, all of them loaded in every
-  session. How that compares with thousands of notes was not measured.
+- The file holds the same notes, about 62,000 characters. How that compares with
+  thousands of notes was not measured.
 - Six more bugs, whose decision was amended later, are counted without a claim:
   hippo-mem 12 of 18, the file 10, no memory 0.
 - Our own runner, one model, one small library, short invented conversations in English. These

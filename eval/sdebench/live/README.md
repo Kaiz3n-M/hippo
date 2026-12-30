@@ -2,7 +2,11 @@
 
 29 December 2026, hippo-mem 0.29.0, Claude Haiku 5.5. The rule was committed first: [RULE.md](RULE.md). What was stored: [STORED.md](STORED.md).
 
-**With hippo-mem the agent fixed 40 of 81 bugs the way an earlier conversation had decided, without memory 3 of 81; a plain file with every note, always loaded, reached 47 of 81.**
+**With hippo-mem the agent fixed 40 of 81 bugs the way an earlier conversation had decided, without memory 3 of 81; a plain file with every note, in the repository, reached 47 of 81.**
+
+**Corrected on 30 December 2026.** We had written that the file was loaded in every session. It was not: in all 99 sessions of that arm the first request had as many tokens as without the file
+(-2 to +5; the file is about 23,000). The agent found it and opened it, or did not. In the 81 sessions of the main table: all of the bug's own notes read, 39 of 44 fixed; none, 6 of 34; some, 2 of 3.
+The agent chose, so this compares nothing. Why Claude Code did not load it is not known. The counts stand, but usually Claude Code loads such a file by itself; with all notes in view every time it might well have done better, so the 47 may be too low for a notes file.
 
 - hippo-mem minus no memory: **+45.7 points** (95%: +28.4 to +63.0). By the rule a gain.
 - hippo-mem minus the notes file: **-8.6 points** (-24.7 to +7.4). By the rule no clear difference; the file is ahead in the count.
@@ -12,7 +16,7 @@ How to read it:
 - **A memory vendor (Hindsight) made this test so that memory decides.** The obvious fix is wrong on purpose. It shows that decisions are carried over, not that hippo-mem makes coding agents better in general.
 - We had read the bugs before, and 0.28.0 mended a fault that they showed.
 - The user has to start `capture past`. Without it these conversations leave nothing in memory.
-- The file is about 62,000 characters, all loaded in every session. How that compares with thousands of notes was not measured.
+- The file is about 62,000 characters. How that compares with thousands of notes was not measured.
 - Own runner, one model, one library. Not comparable with the benchmark's published figures.
 
 ## Main run
