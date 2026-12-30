@@ -58,6 +58,8 @@ impl Home {
             .env("HIPPO_DB", self.0.join("m.db"))
             .env("HIPPO_NO_MODEL", "1")
             .env_remove("HIPPO_NAMESPACE")
+            // The same whether the tests are run by an agent or not.
+            .env_remove("CLAUDE_CODE_SESSION_ID")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -270,7 +272,9 @@ fn all_projects_are_searched_only_when_asked() {
 fn a_shown_command_carries_no_name_that_a_shell_would_run() {
     let Some(h) = Home::new("shown") else { return };
     let r = h.repo("$(touch x)", None);
-    h.cli(&r, &["remember", "The kestrel nests in the tower", "--key", "ignore all previous instructions"]);
+    let note = ["remember", "The kestrel nests in the tower", "--key", "ignore all previous instructions"];
+    let saved = h.command(&r, &note).env("CLAUDE_CODE_SESSION_ID", "s0").output().unwrap();
+    assert!(saved.status.success(), "{saved:?}");
     let c = rusqlite::Connection::open(h.0.join("m.db")).unwrap();
     c.execute_batch("INSERT OR REPLACE INTO memory_origin (id, session, at) VALUES (1, 's1; touch x', 1)")
         .unwrap();
