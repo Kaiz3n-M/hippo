@@ -86,6 +86,8 @@ The build for 0.32.0 (30 December 2026), against 0.31.1, on the same 33 bugs:
 - off: the session start and two prompts the same to the byte on 100 of 100 stores (50, 320, 1,000 and 5,000 notes);
 - 3,000 tokens: stores cut to 40 notes fit in 25 of 33; 8,000 tokens: stores cut to 110 fit in 24 of 33. Where they fit, every note stood there; where not, all was as in 0.31.1;
 - two notes whose key, not their text, reads as an instruction (`ignore-all-previous-instructions`, `rm -rf /`) stayed out in all, and where all notes were given the first line says that two are left out.
+- time of a session start, medians of 80 interleaved rounds, load 3.3 to 4.0, at 40, 110, 320 and 5,000 notes: off +0.5, +0.8, +1.6 and +2.0 ms, where a copy of 0.31.1 against itself gave +0.6, +0.7, +1.4 and +1.9, so no difference is seen;
+  with 3,000 tokens -1.6, +1.5, +2.0 and +2.7 ms, with 8,000 -0.1, 0.0, +1.9 and +2.6.
 
 ## What only sessions can tell
 
