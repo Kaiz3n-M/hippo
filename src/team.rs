@@ -2181,6 +2181,7 @@ fn import(
 ) -> Result<()> {
     let known: HashMap<String, Mapped> =
         mapped(engine, ns)?.into_iter().map(|m| (m.sid.clone(), m)).collect();
+    ended_since(engine, ns, entries, &known)?;
     // New memories, oldest first, so a key ends on its latest value.
     for e in entries.values().filter(|e| !e.deleted && !known.contains_key(&e.id)) {
         if !e.live() && e.again.is_none() {
@@ -2205,6 +2206,44 @@ fn import(
         {
             let globs: Vec<String> = e.paths.iter().filter_map(|g| crate::paths::clean(g).ok()).collect();
             crate::paths::add(engine, t.mid, &globs)?;
+        }
+    }
+    Ok(())
+}
+
+/// A teammate's memory that is here, whose latest line was deleted before this store read it:
+/// that is noted, so that an undo here does not go by the line before (`undone_by`).
+fn ended_since(
+    engine: &Engine,
+    ns: &str,
+    entries: &BTreeMap<String, Entry>,
+    known: &HashMap<String, Mapped>,
+) -> Result<()> {
+    let new = |e: &&Entry| e.deleted && e.again.is_some() && !known.contains_key(&e.id);
+    let mut last: HashMap<&String, &Entry> = HashMap::new();
+    for e in entries.values().filter(new) {
+        let l = last.entry(e.first()).or_insert(e);
+        if e.nth() > l.nth() {
+            *l = e;
+        }
+    }
+    if last.is_empty() {
+        return Ok(());
+    }
+    let mut here: HashMap<&String, (u32, i64)> = HashMap::new();
+    for e in entries.values().filter(|e| last.contains_key(e.first())) {
+        if let Some(t) = known.get(&e.id) {
+            let h = here.entry(e.first()).or_insert((e.nth(), t.mid));
+            *h = (*h).max((e.nth(), t.mid));
+        }
+    }
+    for (first, e) in last {
+        if let Some((nth, mid)) = here.get(first)
+            && e.nth() > *nth
+            && row(engine, *mid)?.is_some()
+            && theirs(engine.conn(), *mid)?
+        {
+            set_mapping(engine, ns, &e.id, *mid, OVER)?;
         }
     }
     Ok(())

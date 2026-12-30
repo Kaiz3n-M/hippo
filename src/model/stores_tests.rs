@@ -68,12 +68,10 @@ impl Person {
     fn new(root: PathBuf) -> Person {
         std::fs::create_dir_all(root.join(".git")).unwrap();
         let mut e = Engine::in_memory(None).unwrap();
-        // The team file goes by the real time, and which of two at once is the later by a hash
-        // of it: a failure says the time, to be given again as HIPPO_STORES_AT.
+        // Which of two at once is the later goes by a hash of the time: with another one, a
+        // seed is another story. Later than the real one, which facts from manifests have.
         let given = std::env::var("HIPPO_STORES_AT").ok().and_then(|s| s.parse().ok());
-        let now = given.unwrap_or_else(|| {
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
-        });
+        let now = given.unwrap_or(2_000_000_000);
         e.params.clock = Some(now);
         e.source = source::CLI;
         e.project = Some(NS.into());
