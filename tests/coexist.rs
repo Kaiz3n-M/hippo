@@ -406,6 +406,61 @@ fn the_second_look_is_set_up_or_said_to_be_missing() {
     assert_eq!(looks(), 2);
 }
 
+/// Setup goes on without a `claude` that is there but does not work, and does not wait for
+/// one that never answers.
+#[cfg(unix)]
+#[test]
+fn a_claude_that_does_not_work_does_not_stop_setup() {
+    use std::os::unix::fs::PermissionsExt;
+    let put = |h: &Home, to: &str, script: &str| {
+        let p = h.root.join(to);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, script).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let run = |h: &Home, args: &[&str]| {
+        let since = std::time::Instant::now();
+        let out = h.run_with(&["bin"], args, "", &[("HIPPO_TEST_CLAUDE_MS", "3000")]);
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        assert!(since.elapsed().as_secs() < 25, "{args:?}: {:?}: {text}", since.elapsed());
+        text
+    };
+    let good = "#!/bin/sh\n[ \"$1\" = --version ] && echo '2.1.200 (Claude Code)'\nexit 0\n";
+    let (fails, no_node, hangs) =
+        ("#!/bin/sh\necho broken >&2\nexit 1\n", "#!/no/such/node\n", "#!/bin/sh\nexec /bin/sleep 60\n");
+    for (i, (bad, why)) in
+        [(fails, "broken"), (no_node, "does not run"), (hangs, "no answer within 3 seconds")]
+            .iter()
+            .enumerate()
+    {
+        let h = Home::new(&format!("broken{i}"));
+        put(&h, "home/.local/bin/claude", bad);
+        let out = run(&h, &["setup", "claude-code"]);
+        assert!(out.contains(why) && out.contains(".local/bin/claude"), "{out}");
+        assert!(
+            out.contains("One step is left") && out.contains("claude mcp add --transport stdio"),
+            "{out}"
+        );
+        let settings = std::fs::read_to_string(h.at("claude/settings.json")).unwrap();
+        assert!(settings.contains("hook prompt") && !settings.contains("mcp_tool"), "{settings}");
+        let doctor = run(&h, &["doctor"]);
+        assert!(doctor.contains(why) && doctor.contains(".local/bin/claude"), "{doctor}");
+        // The next place has one that works.
+        put(&h, "home/.bun/bin/claude", good);
+        let out = run(&h, &["setup", "claude-code"]);
+        assert!(out.contains("Done.") && out.contains("added at user scope"), "{out}");
+        assert!(std::fs::read_to_string(h.at("claude/settings.json")).unwrap().contains("mcp_tool"));
+    }
+    // One whose child lives on and holds the output, and one that hangs at the change.
+    let h = Home::new("holds");
+    put(&h, "bin/claude", &good.replace("#!/bin/sh\n", "#!/bin/sh\n/bin/sleep 60 &\n"));
+    assert!(run(&h, &["setup", "claude-code"]).contains("Done."));
+    put(&h, "bin/claude", &good.replace("exit 0", "[ \"$1\" = --version ] || exec /bin/sleep 60"));
+    let out = run(&h, &["setup", "claude-code"]);
+    assert!(out.contains("perhaps not registered") && out.contains("`claude mcp list` says"), "{out}");
+    assert!(out.contains("One step is left"), "{out}");
+}
+
 /// HF_HUB_OFFLINE was ignored: setup fetched the models all the same.
 #[test]
 fn offline_nothing_is_downloaded() {

@@ -67,6 +67,8 @@ hooks run, with the plugin, or with settings given by `claude --settings`, which
 there is none, and a session starts as without the setting. `setup` run again keeps the
 budget, and `hippo-mem doctor` says when a hook is missing. If the settings of the user and
 those of the project both have a budget, the larger one that has all its hooks, with a program that is there, counts, and the notes come once; the brief can come twice.
+If one of the two starts hippo-mem by a script of yours, the notes can come twice as well: hippo-mem cannot tell what a script runs, and twice is
+better than not at all.
 
 The hooks run at the same time. If a note is saved or forgotten just then, or one of the hooks
 does not run, a note can be missing at the start. The hook on your next message then brings

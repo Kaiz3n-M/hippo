@@ -4,8 +4,12 @@ use crate::jsonc;
 use crate::namesake::{self, NAME, OLD_NAME, OLD_OTHER_NAME};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 /// Between the binary and the event in a hook command (see `namesake::is_our_hook`).
 const MARK: &str = " hook ";
@@ -140,7 +144,17 @@ fn usual_claudes() -> Vec<PathBuf> {
     all
 }
 
-fn run_claude_at(exe: &Path, args: &[String]) -> std::io::Result<std::process::Output> {
+/// How long `claude` may take to answer, and to change its own settings.
+const ANSWER: Duration = Duration::from_secs(10);
+const CHANGE: Duration = Duration::from_secs(60);
+/// Both in milliseconds, in tests.
+const TEST_WITHIN: &str = "HIPPO_TEST_CLAUDE_MS";
+
+/// What `exe` says, within `most`. A child of it that lives on and holds the output is
+/// not waited for.
+fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result<Output> {
+    let test = std::env::var(TEST_WITHIN).ok().and_then(|v| v.parse().ok()).map(Duration::from_millis);
+    let most = test.unwrap_or(most);
     let mut c = Command::new(exe);
     // The one of npm is a script for the `node` beside it.
     if let Some(dir) = exe.parent().filter(|d| d.is_absolute()) {
@@ -150,21 +164,108 @@ fn run_claude_at(exe: &Path, args: &[String]) -> std::io::Result<std::process::O
             c.env("PATH", path);
         }
     }
-    c.args(args).output()
+    let mut child =
+        c.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    fn read(from: Option<impl std::io::Read + Send + 'static>) -> (Arc<Mutex<Vec<u8>>>, JoinHandle<()>) {
+        let all = Arc::new(Mutex::new(Vec::new()));
+        let to = all.clone();
+        let reader = std::thread::spawn(move || {
+            let (mut from, mut some) = (from, [0; 8192]);
+            while let Some(n) = from.as_mut().and_then(|f| f.read(&mut some).ok()).filter(|n| *n > 0) {
+                to.lock().unwrap_or_else(|e| e.into_inner()).extend(&some[..n]);
+            }
+        });
+        (all, reader)
+    }
+    let (out, err) = (read(child.stdout.take()), read(child.stderr.take()));
+    let since = Instant::now();
+    let nap = || std::thread::sleep(Duration::from_millis(5));
+    let status = loop {
+        if let Some(s) = child.try_wait()? {
+            break s;
+        }
+        if since.elapsed() > most {
+            let _ = child.kill();
+            let _ = child.wait();
+            let why = format!("{} gave no answer within {} seconds", exe.display(), most.as_secs());
+            return Err(std::io::Error::new(ErrorKind::TimedOut, why));
+        }
+        nap();
+    };
+    let gone = Instant::now();
+    while !(out.1.is_finished() && err.1.is_finished()) && gone.elapsed() < Duration::from_millis(500) {
+        nap();
+    }
+    let said = |x: &Mutex<Vec<u8>>| std::mem::take(&mut *x.lock().unwrap_or_else(|e| e.into_inner()));
+    Ok(Output { status, stdout: said(&out.0), stderr: said(&err.0) })
 }
 
-/// Runs the `claude` CLI: the one on PATH, or else one from the usual places. npm
-/// installs it on Windows as `claude.cmd`, which `Command` does not find by the bare name.
-fn run_claude(args: &[String]) -> std::io::Result<std::process::Output> {
-    let bare = ["claude", "claude.cmd"].into_iter().take(if cfg!(windows) { 2 } else { 1 });
-    let mut last = Err(std::io::ErrorKind::NotFound.into());
-    for exe in bare.map(PathBuf::from).chain(usual_claudes()) {
-        last = run_claude_at(&exe, args);
-        if !last.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
-            break;
+/// The `claude` that is used here.
+struct Claude {
+    exe: PathBuf,
+    on_path: bool,
+    /// Of the oldest, where none is on PATH and there are several: nobody knows which is
+    /// in use. None: one does not say.
+    version: Option<(u32, u32, u32)>,
+}
+
+/// The first `claude` that works: those on PATH, then the usual places. Or what is
+/// wrong with the one that was found, None without any. Asked once.
+fn claude() -> std::result::Result<&'static Claude, Option<&'static str>> {
+    static FOUND: OnceLock<std::result::Result<Claude, Option<String>>> = OnceLock::new();
+    let found = FOUND.get_or_init(|| {
+        let names: &[&str] = if cfg!(windows) { &["claude.exe", "claude.cmd"] } else { &["claude"] };
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let on_path = std::env::split_paths(&path).flat_map(|d| names.iter().map(move |n| d.join(n)));
+        let mut broken = None;
+        let mut ask = |exe: &Path| -> Option<Option<(u32, u32, u32)>> {
+            let why = match run_claude_at(exe, &["--version".into()], ANSWER) {
+                Ok(o) if o.status.success() => return Some(version_of(&String::from_utf8_lossy(&o.stdout))),
+                Ok(o) => {
+                    let said = String::from_utf8_lossy(&o.stderr).trim().to_string();
+                    let said =
+                        said.lines().last().map(|l| format!(": {}", l.chars().take(200).collect::<String>()));
+                    format!("{} does not run ({}{})", exe.display(), o.status, said.unwrap_or_default())
+                }
+                Err(e) if e.kind() == ErrorKind::TimedOut => e.to_string(),
+                Err(e) => format!("{} does not run ({e})", exe.display()),
+            };
+            broken.get_or_insert(crate::shell::seen(&why));
+            None
+        };
+        for exe in on_path.filter(|p| p.is_file()) {
+            if let Some(version) = ask(&exe) {
+                return Ok(Claude { exe, on_path: true, version });
+            }
         }
+        let usual: Vec<_> = usual_claudes().into_iter().filter_map(|p| ask(&p).map(|v| (p, v))).collect();
+        let version = usual.iter().map(|x| x.1).min().flatten();
+        let first = usual.into_iter().next();
+        first.map(|(exe, _)| Claude { exe, on_path: false, version }).ok_or(broken)
+    });
+    found.as_ref().map_err(|e| e.as_deref())
+}
+
+/// Why `claude` can't be asked.
+fn no_claude(why: Option<&str>) -> String {
+    why.map_or("`claude` is not on PATH".into(), String::from)
+}
+
+/// Asks the `claude` CLI, or lets it change its settings. Once it gave no answer it is
+/// not asked again.
+fn run_claude(args: &[String], most: Duration) -> std::io::Result<Output> {
+    static SILENT: OnceLock<String> = OnceLock::new();
+    let c = claude().map_err(|e| std::io::Error::new(ErrorKind::NotFound, no_claude(e)))?;
+    if let Some(why) = SILENT.get().filter(|_| most == ANSWER) {
+        return Err(std::io::Error::new(ErrorKind::TimedOut, why.clone()));
     }
-    last
+    let out = run_claude_at(&c.exe, args, most);
+    if let Err(e) = &out
+        && e.kind() == ErrorKind::TimedOut
+    {
+        let _ = SILENT.set(e.to_string());
+    }
+    out
 }
 
 fn is_ours(handler: &Value) -> bool {
@@ -329,7 +430,11 @@ impl Starts {
         };
         let all: Vec<&PathBuf> = self.0.iter().filter(same).map(|c| &c.1).collect();
         let mine = all.iter().filter(|p| ***p == me).count();
-        mine > 0 && (*all[0] != me || crate::whole::claimed(&crate::home(), session, part, mine))
+        // A script may run this very program: only one known to print it is left to do so.
+        let first = all.iter().find(|p| ***p == me || crate::whole::printed_by(p));
+        mine > 0
+            && (first.is_some_and(|p| **p != me)
+                || crate::whole::claimed(&crate::home(), session, part, mine))
     }
 }
 
@@ -463,17 +568,6 @@ fn version_of(said: &str) -> Option<(u32, u32, u32)> {
     Some((p.next()??, p.next()??, p.next()??))
 }
 
-/// The version of Claude Code: of the one on PATH, or else the oldest in the usual
-/// places, as nobody knows which of them is in use.
-fn claude_version() -> Option<(u32, u32, u32)> {
-    let ask = |exe: &Path| {
-        let out = run_claude_at(exe, &["--version".into()]).ok().filter(|o| o.status.success())?;
-        version_of(&String::from_utf8_lossy(&out.stdout))
-    };
-    let on_path = ask(Path::new("claude")).or_else(|| ask(Path::new("claude.cmd")).filter(|_| cfg!(windows)));
-    on_path.or_else(|| usual_claudes().iter().filter_map(|p| ask(p)).min())
-}
-
 /// Why there are no hooks for the second look, if there can be none: the installed
 /// Claude Code is older than hooks of the type `mcp_tool`, or does not say what it is.
 /// What it would make of a type it does not know is not ours to try in someone's settings.
@@ -481,7 +575,8 @@ fn no_mcp_hooks() -> Option<(Status, String)> {
     let (a, b, c) = MCP_HOOKS_SINCE;
     let what = "no second look (notes that fit the file just edited, or the command that just failed)";
     let again = "run `hippo-mem setup claude-code` again";
-    match claude_version() {
+    let asked = claude();
+    match asked.as_ref().ok().and_then(|c| c.version) {
         Some(v) if v >= MCP_HOOKS_SINCE => None,
         Some((x, y, z)) => Some((
             Status::Off,
@@ -490,8 +585,9 @@ fn no_mcp_hooks() -> Option<(Status, String)> {
         None => Some((
             Status::Stale,
             format!(
-                "{what}: it needs Claude Code {a}.{b}.{c}, and `claude --version` could not be asked. In a \
-                 terminal where that works, {again}"
+                "{what}: it needs Claude Code {a}.{b}.{c}, and `claude --version` could not be asked{}. In a \
+                 terminal where that works, {again}",
+                asked.err().flatten().map_or_else(String::new, |why| format!(": {why}"))
             ),
         )),
     }
@@ -760,7 +856,8 @@ fn claude_server(name: &str, ask: bool) -> Option<bool> {
     if !ask {
         return None;
     }
-    let out = run_claude(&["mcp".into(), "get".into(), name.into()]).ok().filter(|o| o.status.success())?;
+    let out =
+        run_claude(&["mcp".into(), "get".into(), name.into()], ANSWER).ok().filter(|o| o.status.success())?;
     let text = String::from_utf8_lossy(&out.stdout).to_string();
     let field = |k: &str| text.lines().find_map(|l| l.trim().strip_prefix(k)).map(str::trim);
     let command = field("Command:")?;
@@ -878,7 +975,7 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
     let missing = "MCP server: not registered (run `hippo-mem setup claude-code`)";
     let recorded = |n: &str| claude_server(n, false) == Some(true);
     let other = other_name(&|n| claude_server(n, false));
-    out.push(match run_claude(&["mcp".into(), "get".into(), NAME.into()]) {
+    out.push(match run_claude(&["mcp".into(), "get".into(), NAME.into()], ANSWER) {
         Ok(o) if o.status.success() && claude_server(NAME, true) != Some(false) => {
             (Status::Ok, registered.into())
         }
@@ -891,7 +988,7 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
         }
         Ok(_) => (Status::Stale, missing.into()),
         Err(_) if claude_json().exists() => (Status::Stale, missing.into()),
-        Err(_) => (Status::Stale, "MCP server: `claude` is not on PATH, could not check".into()),
+        Err(e) => (Status::Stale, format!("MCP server: {e}, could not check")),
     });
     out
 }
@@ -920,7 +1017,7 @@ fn our_servers(ask: bool) -> Vec<String> {
 
 /// Whether Claude Code is used on this computer.
 pub fn claude_here() -> bool {
-    claude_dir().exists() || claude_json().exists() || run_claude(&["--version".into()]).is_ok()
+    claude_dir().exists() || claude_json().exists() || !matches!(claude(), Err(None))
 }
 
 pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -1002,7 +1099,12 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         download()?;
     }
     let step = if models { "2/3" } else { "1/2" };
-    let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb))) };
+    let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb), CHANGE)) };
+    let undone = if o.remove { "removed" } else { "registered" };
+    let by_yourself = || {
+        let words: Vec<String> = mcp_args(verb).into_iter().map(|w| word(&w)).collect();
+        format!("claude {}", words.join(" "))
+    };
     // What is left for the user to run, when `claude` could not be.
     let mut left = Vec::new();
     match ran {
@@ -1015,8 +1117,13 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 println!("{step} MCP server: already registered");
             } else if msg.contains("not found") && o.remove {
                 println!("{step} MCP server: was not registered");
-            } else {
+            } else if claude().is_ok_and(|c| c.on_path) {
                 bail!("claude {} failed: {}", mcp_args(verb).join(" "), msg.trim());
+            } else {
+                // Not the user's own `claude`, perhaps.
+                let exe = claude().map(|c| c.exe.display().to_string()).unwrap_or_default();
+                println!("{step} MCP server: NOT {undone}, {exe} failed: {}", msg.trim());
+                left.push(by_yourself());
             }
         }
         // Without `claude`, its own record still says whether anything is to be done.
@@ -1026,18 +1133,22 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         Some(Err(_)) if !o.remove && claude_registered(&name, &exe) => {
             println!("{step} MCP server: already registered")
         }
-        Some(Err(_)) => {
-            let words: Vec<String> = mcp_args(verb).into_iter().map(|w| word(&w)).collect();
-            let cmd = format!("claude {}", words.join(" "));
-            let not = if o.remove { "removed" } else { "registered" };
-            println!("{step} MCP server: NOT {not}, `claude` is not on PATH");
-            left.push(cmd);
+        Some(Err(e)) if e.kind() == ErrorKind::TimedOut => {
+            println!("{step} MCP server: perhaps not {undone}, {e}");
+            println!(
+                "    `claude mcp list` says whether `{name}` is there; if that is as it should be, all is done"
+            );
+            left.push(by_yourself());
+        }
+        Some(Err(e)) => {
+            println!("{step} MCP server: NOT {undone}, {e}");
+            left.push(by_yourself());
         }
     }
     // After ours is there under the new name: a failure above leaves the old
     // one working.
     for n in &old {
-        match run_claude(&remove_old(n)) {
+        match run_claude(&remove_old(n), CHANGE) {
             Ok(out) if out.status.success() => println!("    removed the server's old name, `{n}`"),
             _ => {
                 println!("    could not remove the server's old name, `{n}`");
@@ -2303,11 +2414,9 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     if remove {
         out.extend(ours.iter().map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")));
     } else if !claude_registered(&name, &exe) {
-        let absent = if run_claude(&["--version".into()]).is_err() {
-            "; `claude` is not on PATH, so you will be given the command to run"
-        } else {
-            ""
-        };
+        let absent = claude().err().map_or_else(String::new, |why| {
+            format!("; {}, so you will be given the command to run", no_claude(why))
+        });
         out.push(format!("register the MCP server `{name}` (claude mcp add{absent})"));
     }
     if !remove {

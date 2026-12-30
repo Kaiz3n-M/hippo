@@ -234,10 +234,24 @@ fn a_command_word_in_the_wrong_place_changes_nothing() {
     for word in ["edit", "undo", "everything", "disable"] {
         no(&["never", word], "nothing was changed");
     }
-    for word in ["allow", "undo", "block", "forget"] {
+    for word in
+        ["allow", "undo", "block", "forget", "cancel", "erlaube", "Lösche", "permite", "autorise", "разреши"]
+    {
         no(&["never", word, "kestrel"], "this can mean two things");
     }
-    assert!(p.run(&["rules", "--add", "99"]).contains("0 of 1. The others are no memories"));
+    // A number that is not there: nothing was done, and a script can tell.
+    no(&["rules", "--add", "99"], "0 of 1. The others are no memories");
+    no(&["project", "move", "99"], "nothing was moved");
+    no(&["forget", "99"], "nothing was deleted");
+    no(&["forget", "99", "--restore"], "nothing was deleted");
+    // It names what does it, and how to mean the words.
+    no(&["remember", "delete", "1"], "hippo-mem forget 1. ");
+    no(&["remember", "delete", "1"], "hippo-mem remember -- delete 1");
+    // Under a key, a word can be the fact.
+    for word in ["off", "none", "on", "all", "new"] {
+        assert!(p.run(&["remember", "--key", "deploy.freeze", word]).starts_with("saved"), "{word}");
+    }
+    assert!(p.run(&["list"]).contains("[deploy.freeze] new"));
     assert!(p.run(&["history", "delete", "wigeon"]).contains("nothing is stored about \"delete wigeon\""));
     assert!(p.run(&["project"]).contains("shop"));
     // Meant as they are.

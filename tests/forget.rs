@@ -90,7 +90,8 @@ fn one_number_works_as_before_and_both_at_once_do_not() {
     assert!(!p.run(&["forget"]).0);
     assert!(!p.run(&["forget", &id, "--about", "Heron"]).0);
     assert_eq!(p.run(&["forget", &id]), (true, "forgot\n".into()));
-    assert_eq!(p.run(&["forget", &id]), (true, "not found\n".into()));
+    let (ok, s) = p.run(&["forget", &id]);
+    assert!(!ok && s.starts_with("not found\n"), "{s}");
 }
 
 /// hippo running as a server, stopped at the end.

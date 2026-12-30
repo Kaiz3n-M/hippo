@@ -898,12 +898,20 @@ fn uninstall(cli: &Cli, data: bool, dry_run: bool) -> Result<()> {
 /// The fact `remember` was given. Words without quotes are joined, if nothing
 /// but them follows the first: an option among them (`grep -n x`) would have
 /// been taken for hippo's own and left out of what is saved.
-fn one_text(words: &[String]) -> Result<String> {
-    let first = cli::is_verb(&words[0]) && !cli::as_is(words);
+/// Under a key, "off" is one.
+fn one_text(words: &[String], keyed: bool) -> Result<String> {
+    let first = !keyed && cli::is_verb(&words[0]) && !cli::as_is(words);
     let numbers = |w: &String| number(w).is_some();
     if first && words[1..].iter().all(numbers) {
         let said = words.join(" ");
-        anyhow::bail!("nothing was saved: \"{said}\" is no fact. `hippo-mem -h` lists the commands");
+        let gone = ["delete", "del", "forget", "remove", "rm"].contains(&words[0].to_lowercase().as_str());
+        let instead = match words[1..].join(" ") {
+            ids if gone && !ids.is_empty() => format!("To delete that memory: hippo-mem forget {ids}"),
+            _ => "`hippo-mem -h` lists the commands".into(),
+        };
+        anyhow::bail!(
+            "nothing was saved: \"{said}\" is no fact. {instead}. To save it all the same: hippo-mem remember -- {said}"
+        );
     }
     if let [one] = words {
         return Ok(one.clone());
@@ -2257,7 +2265,7 @@ async fn run() -> Result<()> {
             service.waiting().await?;
         }
         Cmd::Remember { text: words, key, global, replaces, share, expires, cues, paths, json } => {
-            let mut text = one_text(&words)?;
+            let mut text = one_text(&words, key.is_some())?;
             let globs = paths::cleaned(&paths)?;
             anyhow::ensure!(
                 globs.is_empty() || repo.is_some(),
@@ -2583,10 +2591,7 @@ async fn run() -> Result<()> {
                     let left = engine.left();
                     team_sync(&mut engine);
                     back.look(&engine)?;
-                    if back.gone == 0 {
-                        println!("not found: nothing was deleted");
-                        return Ok(());
-                    }
+                    anyhow::ensure!(back.gone > 0, "not found: nothing was deleted");
                     println!("forgot {}. {}", back.gone, back.said());
                     if let Some(left) = left {
                         println!("But {left}.");
@@ -2607,6 +2612,7 @@ async fn run() -> Result<()> {
                 said.push((id, if gone || there.contains(&id) { "forgot" } else { "not found" }));
             });
             let left = engine.left();
+            let none = !said.is_empty() && said.iter().all(|x| x.1 == "not found");
             for (id, s) in said {
                 match (ids.len(), &left) {
                     (1, Some(left)) => println!("{s}; {left}"),
@@ -2619,6 +2625,7 @@ async fn run() -> Result<()> {
             }
             done?;
             team_sync(&mut engine);
+            anyhow::ensure!(!none, "nothing was deleted");
         }
         Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {
             use std::io::IsTerminal;
@@ -2662,6 +2669,7 @@ async fn run() -> Result<()> {
             println!("marked {n} of {of}{left}");
             confirmed::sync_quietly(&engine);
             team_sync(&mut engine);
+            anyhow::ensure!(n > 0, "nothing was changed");
         }
         Cmd::Show { id, json } => {
             let id = id
@@ -3730,6 +3738,7 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
                     Some(why) => println!("not moved: #{id} {why}"),
                 }
             }
+            anyhow::ensure!(n > 0, "nothing was moved");
             println!("moved {n} {} to {}", if n == 1 { "memory" } else { "memories" }, shell::told(ns));
         }
     }

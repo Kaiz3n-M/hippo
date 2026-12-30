@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.1
 
 ### Fixed
 
@@ -15,11 +15,12 @@
   agent they said that this hippo-mem may be another tool than the one meant.
 - `export --only` and `project move --from` with a name that holds nothing fail, instead of "exported 0 memories" with an empty file.
   `-n global pause` is refused, as it stopped nothing. `list`, `pause`, `rules --add` and `history` say when there was nothing under
-  that name or number.
+  that name or number. `forget`, `rules --add` and `--remove`, and `project move` exit with 1 when they changed nothing.
 - **`hippo-mem setup claude-code` left out the hooks for the second look** (notes that fit the file just edited, or the command
   that just failed) **without a word if `claude` was not on PATH**, as from an app or another shell. It now looks where the
   installers put it, and if the version stays unknown or is older than 2.1.118, `setup` and `doctor` say so, with what to do.
-  Running `setup` again adds them. Hooks that are there are no longer taken out when the version can't be asked.
+  A `claude` that hangs or does not start no longer holds up `setup` or `doctor`: they name it and go on.
+  Running `setup` again adds the hooks. Hooks that are there are no longer taken out when the version can't be asked.
 - **`HF_HUB_OFFLINE=1` is honoured**: `setup` and the server downloaded about 290 MB all the same. Now nothing is fetched, setup goes on,
   and it and `doctor` say which models are missing and what works without them.
 - `--all-notes`, when the same program stands in the user's and the project's settings by two spellings of its path (a link, quotes):

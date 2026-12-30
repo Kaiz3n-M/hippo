@@ -585,7 +585,8 @@ fn forget_takes_a_key() {
     assert!(out.contains("Thursdays") && out.contains("forgot"), "{out}");
     let export = h.ok(&["export"]);
     assert!(!export.contains("deploy") && export.contains("logo"), "{export}");
-    assert!(h.ok(&["forget", "999"]).contains("not found"));
+    let out = h.run(&["forget", "999"]);
+    assert!(!out.status.success() && both(&out).contains("not found"), "{}", both(&out));
 }
 
 #[test]

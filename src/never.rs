@@ -251,7 +251,54 @@ fn missed(term: &str) -> String {
 const ADD: &[&str] = &["add"];
 const REMOVE: &[&str] = &["remove", "delete", "rm"];
 /// Those that say it too, but may begin a phrase ("drop table"): asked back.
-const OFF: &[&str] = &["allow", "clear", "drop", "permit", "restore", "unblock", "undo", "unset"];
+/// The other languages have only forms that ask for something, and begin no name.
+const OFF: &[&str] = &[
+    "allow",
+    "cancel",
+    "clear",
+    "drop",
+    "permit",
+    "restore",
+    "revoke",
+    "unblock",
+    "undo",
+    "unset",
+    "erlaube",
+    "erlauben",
+    "entferne",
+    "entfernen",
+    "lösche",
+    "löschen",
+    "permite",
+    "permitir",
+    "permita",
+    "autoriza",
+    "autorizar",
+    "autorise",
+    "autoriser",
+    "permets",
+    "permettre",
+    "supprime",
+    "supprimer",
+    "enlève",
+    "permetti",
+    "permettere",
+    "autorizza",
+    "consenti",
+    "rimuovi",
+    "cancella",
+    "elimina",
+    "eliminar",
+    "quita",
+    "remova",
+    "remover",
+    "apagar",
+    "разреши",
+    "разрешить",
+    "удали",
+    "удалить",
+    "убери",
+];
 const LIST: &[&str] = &["list", "show", "ls"];
 /// Those that may as well begin a phrase ("store manager"): asked back.
 const SAVE: &[&str] = &[
@@ -276,7 +323,7 @@ const ALONE: &[&str] = &[
 ];
 
 fn is(list: &[&str], word: &str) -> bool {
-    list.iter().any(|w| w.eq_ignore_ascii_case(word))
+    list.contains(&word.to_lowercase().as_str())
 }
 
 /// Whether `term` reads like a command that an older hippo-mem took for a phrase.

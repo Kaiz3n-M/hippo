@@ -337,6 +337,13 @@ pub fn sweep(home: &Path, session: &str, began: i64) {
     }
 }
 
+/// Whether the program at `p` is a hippo-mem that gives all notes, and no script or the
+/// like that starts one: by a name that each has in it.
+pub fn printed_by(p: &Path) -> bool {
+    let name = TEST_MOST.as_bytes();
+    std::fs::read(p).is_ok_and(|b| b.windows(name.len()).any(|w| w == name))
+}
+
 /// Of `n` hooks that print the same part by several spellings of this program's path, which
 /// can't tell themselves apart, the first to come prints. Whether this is another. Where that
 /// can't be written down, twice is better than not at all.

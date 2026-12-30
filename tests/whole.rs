@@ -524,6 +524,25 @@ fn a_budget_by_two_paths_of_the_program_gives_the_notes_once() {
     assert!(p.small_part().contains("900 degrees"));
 }
 
+/// What a script runs can't be told: the notes twice are better than not at all.
+#[cfg(unix)]
+#[test]
+fn a_script_that_runs_the_program_does_not_take_the_notes_away() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Place::new("script", 0);
+    p.remember(&["The kiln heats to 900 degrees"]);
+    let script = p.0.join("hippo-mem");
+    std::fs::write(&script, format!("#!/bin/sh\nexec {} \"$@\"\n", me())).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let script = script.display().to_string();
+    for (user, shop) in [(&script, &me()), (&me(), &script)] {
+        p.small("claude/settings.json", user);
+        p.small("shop/.claude/settings.json", shop);
+        // Both hooks are this program in the end.
+        assert!((p.small_part() + &p.small_part()).contains("900 degrees"), "{user} and {shop}");
+    }
+}
+
 /// Each of these hooks is the same program: none can tell which of them it is.
 #[test]
 fn a_budget_by_two_spellings_of_one_path_gives_the_notes_once() {
