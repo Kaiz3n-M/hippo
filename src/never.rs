@@ -275,6 +275,14 @@ const OFF: &[&str] = &[
     "autoriza",
     "autorizar",
     "autorise",
+    "borra",
+    "borrar",
+    "efface",
+    "effacer",
+    "annule",
+    "annuler",
+    "annulla",
+    "annullare",
     "autoriser",
     "permets",
     "permettre",
@@ -323,7 +331,7 @@ const ALONE: &[&str] = &[
 ];
 
 fn is(list: &[&str], word: &str) -> bool {
-    list.contains(&word.to_lowercase().as_str())
+    list.contains(&&*composed(word).to_lowercase())
 }
 
 /// Whether `term` reads like a command that an older hippo-mem took for a phrase.

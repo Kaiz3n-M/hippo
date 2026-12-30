@@ -905,7 +905,8 @@ fn one_text(words: &[String], keyed: bool) -> Result<String> {
     if first && words[1..].iter().all(numbers) {
         let said = words.join(" ");
         let gone = ["delete", "del", "forget", "remove", "rm"].contains(&words[0].to_lowercase().as_str());
-        let instead = match words[1..].join(" ") {
+        let ids: Vec<String> = words[1..].iter().filter_map(|w| number(w)).map(|n| n.to_string()).collect();
+        let instead = match ids.join(" ") {
             ids if gone && !ids.is_empty() => format!("To delete that memory: hippo-mem forget {ids}"),
             _ => "`hippo-mem -h` lists the commands".into(),
         };
@@ -3731,14 +3732,21 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
                 }
                 None => ids,
             };
-            let mut n = 0;
+            let (mut n, mut refused) = (0, false);
             for id in ids {
                 match project::movable(engine.conn(), id, ns)? {
                     None => n += engine.move_to(&[id], ns)?,
-                    Some(why) => println!("not moved: #{id} {why}"),
+                    Some(why) if why == project::already(ns) => println!("#{id} {why}: nothing to move"),
+                    Some(why) => {
+                        println!("not moved: #{id} {why}");
+                        refused = true;
+                    }
                 }
             }
-            anyhow::ensure!(n > 0, "nothing was moved");
+            anyhow::ensure!(n > 0 || !refused, "nothing was moved");
+            if n == 0 {
+                return Ok(());
+            }
             println!("moved {n} {} to {}", if n == 1 { "memory" } else { "memories" }, shell::told(ns));
         }
     }

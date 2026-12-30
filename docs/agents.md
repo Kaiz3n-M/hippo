@@ -174,8 +174,9 @@ and github.com/QwenLM/qwen-code (docs/users).
 
 hippo-mem will not edit a file it cannot read, say one with a bracket missing; it
 says so, and you can add the entry yourself. (`uninstall` takes hippo-mem out of
-an agent's other files, then lists each such file with the lines to remove.) For
-most apps it is:
+an agent's other files, then lists each such file with the lines to remove. If Claude
+Code's server could not be removed, it takes the hooks out all the same and shows the
+command that is left. What you added by hand stays, and is named.) For most apps it is:
 
 ```json
 {

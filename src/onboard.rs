@@ -257,13 +257,29 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
         println!("Claude Code has the hippo-mem plugin; there, run: /plugin uninstall hippo-mem@hippo-mem");
     }
     if !dry_run {
-        for p in rules()? {
-            found = true;
-            println!("removed the rules from {}", p.display());
+        match rules() {
+            Ok(files) => files.iter().for_each(|p| {
+                found = true;
+                println!("removed the rules from {}", p.display());
+            }),
+            Err(e) => broken.push(("rules in instruction files", format!("{e:#}"))),
         }
     }
+    // A file that could not be changed is named below.
+    let known = |p: &Path| broken.iter().any(|(_, b)| b.contains(&p.display().to_string()));
+    let others = if dry_run { vec![] } else { setup::others_with_us(known) };
     if !found && broken.is_empty() {
         println!("No agent here has anything of hippo's to take out.");
+    } else if !dry_run {
+        println!(
+            "\nAgents that are open still run it: close or restart them. So does a hippo-mem ui you started."
+        );
+    }
+    if !others.is_empty() {
+        println!(
+            "\nThese still name hippo-mem. `hippo-mem setup` did not write that, so it stays; take it out if it is no longer wanted:"
+        );
+        others.iter().for_each(|l| println!("  {l}"));
     }
     if !broken.is_empty() {
         println!("\nHippo is still in these files:");
@@ -293,6 +309,18 @@ pub fn stays(home: &Path, db: &Path, count: Option<i64>) {
             "  the models: {}\n      to delete them: {hippo} uninstall --data",
             home.join("models").display()
         );
+    }
+    // Beside the memories: the index of past sessions, what was shown in which one.
+    let more: Vec<PathBuf> = data(home, db)
+        .into_iter()
+        .filter(|p| {
+            !p.starts_with(home.join("models")) && !p.to_string_lossy().starts_with(&*db.to_string_lossy())
+        })
+        .collect();
+    if !more.is_empty() {
+        println!("  what it noted about sessions:");
+        more.iter().for_each(|p| println!("      {}", p.display()));
+        println!("      to delete it: {hippo} uninstall --data");
     }
     if let Ok(exe) = setup::this_exe() {
         println!("  the program: {}\n      to delete it: delete that file", exe.display());

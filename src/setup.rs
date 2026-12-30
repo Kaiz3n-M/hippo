@@ -150,6 +150,21 @@ const CHANGE: Duration = Duration::from_secs(60);
 /// Both in milliseconds, in tests.
 const TEST_WITHIN: &str = "HIPPO_TEST_CLAUDE_MS";
 
+/// End process `id`, which leads a group of its own, and all it started: by the system's
+/// own tool, while `id` can't be another's yet.
+fn end_all(id: u32) {
+    let mut c = if cfg!(windows) {
+        let mut c = Command::new("taskkill");
+        c.args(["/T", "/F", "/PID", &id.to_string()]);
+        c
+    } else {
+        let mut c = Command::new("/bin/sh");
+        c.args(["-c", &format!("kill -s KILL -- -{id}")]);
+        c
+    };
+    let _ = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
 /// What `exe` says, within `most`. A child of it that lives on and holds the output is
 /// not waited for.
 fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result<Output> {
@@ -164,6 +179,9 @@ fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result
             c.env("PATH", path);
         }
     }
+    // A group of its own, to end what it starts as well.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut c, 0);
     let mut child =
         c.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     fn read(from: Option<impl std::io::Read + Send + 'static>) -> (Arc<Mutex<Vec<u8>>>, JoinHandle<()>) {
@@ -185,6 +203,7 @@ fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result
             break s;
         }
         if since.elapsed() > most {
+            end_all(child.id());
             let _ = child.kill();
             let _ = child.wait();
             let why = format!("{} gave no answer within {} seconds", exe.display(), most.as_secs());
@@ -203,7 +222,6 @@ fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result
 /// The `claude` that is used here.
 struct Claude {
     exe: PathBuf,
-    on_path: bool,
     /// Of the oldest, where none is on PATH and there are several: nobody knows which is
     /// in use. None: one does not say.
     version: Option<(u32, u32, u32)>,
@@ -235,13 +253,13 @@ fn claude() -> std::result::Result<&'static Claude, Option<&'static str>> {
         };
         for exe in on_path.filter(|p| p.is_file()) {
             if let Some(version) = ask(&exe) {
-                return Ok(Claude { exe, on_path: true, version });
+                return Ok(Claude { exe, version });
             }
         }
         let usual: Vec<_> = usual_claudes().into_iter().filter_map(|p| ask(&p).map(|v| (p, v))).collect();
         let version = usual.iter().map(|x| x.1).min().flatten();
         let first = usual.into_iter().next();
-        first.map(|(exe, _)| Claude { exe, on_path: false, version }).ok_or(broken)
+        first.map(|(exe, _)| Claude { exe, version }).ok_or(broken)
     });
     found.as_ref().map_err(|e| e.as_deref())
 }
@@ -999,6 +1017,12 @@ fn other_name(owner: &dyn Fn(&str) -> Option<bool>) -> Option<String> {
     (name != NAME && owner(&name) == Some(true)).then_some(name)
 }
 
+/// Whether Claude Code's own record names us and can't be read.
+fn record_unreadable() -> bool {
+    let file = claude_json();
+    file.exists() && !read_config(&file).is_object() && names_us(&file)
+}
+
 /// Every name under which Claude Code has our server, those up to 0.25
 /// included. Without its record and if `ask`, `claude` is asked for the usual ones.
 fn our_servers(ask: bool) -> Vec<String> {
@@ -1055,7 +1079,10 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         p => p.map_err(|e| anyhow::anyhow!("{}", by_hand(&path, &e, &[&hooks], add, add))),
     };
     let planned = settings();
-    let nothing_of_ours = o.remove && (theirs || !old.is_empty()) && owner(&name).is_none();
+    let still_there = || claude_server(&name, false) == Some(true) || record_unreadable();
+    let nothing_of_ours = o.remove
+        && ((theirs || !old.is_empty()) && owner(&name).is_none()
+            || read_config(&claude_json()).is_object() && !still_there());
     let mcp_args = |verb: &str| -> Vec<String> {
         match verb {
             "add" => ["mcp", "add", "--transport", "stdio", "--scope", "user", &name, "--"]
@@ -1115,19 +1142,18 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                 String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
             if msg.contains("already exists") {
                 println!("{step} MCP server: already registered");
-            } else if msg.contains("not found") && o.remove {
-                println!("{step} MCP server: was not registered");
-            } else if claude().is_ok_and(|c| c.on_path) {
-                bail!("claude {} failed: {}", mcp_args(verb).join(" "), msg.trim());
             } else {
-                // Not the user's own `claude`, perhaps.
                 let exe = claude().map(|c| c.exe.display().to_string()).unwrap_or_default();
-                println!("{step} MCP server: NOT {undone}, {exe} failed: {}", msg.trim());
-                left.push(by_yourself());
+                if o.remove && !still_there() {
+                    println!("{step} MCP server: not registered any more ({exe}: {})", msg.trim());
+                } else {
+                    println!("{step} MCP server: NOT {undone}, {exe} failed: {}", msg.trim());
+                    left.push(by_yourself());
+                }
             }
         }
         // Without `claude`, its own record still says whether anything is to be done.
-        Some(Err(_)) if o.remove && claude_server(&name, false) != Some(true) => {
+        Some(Err(_)) if o.remove && !still_there() => {
             println!("{step} MCP server: was not registered")
         }
         Some(Err(_)) if !o.remove && claude_registered(&name, &exe) => {
@@ -1159,7 +1185,11 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     // Read again: the download can take minutes, and Claude Code writes to
     // this file too (a permission granted meanwhile).
     let step = if models { "3/3" } else { "2/2" };
-    let broken = match settings().and_then(|p| apply(&path, &p).map(|()| p)) {
+    let write = |p: Plan| match apply(&path, &p) {
+        Ok(()) => Ok(p),
+        Err(e) => Err(anyhow::anyhow!("{}", by_hand(&path, &e, &[&hooks], add, add))),
+    };
+    let broken = match settings().and_then(write) {
         Ok(Plan::Unchanged) => {
             println!("{step} hooks: {}", unchanged(&path));
             None
@@ -1183,6 +1213,13 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
             left.join("\n    ")
         );
         let too = broken.map_or_else(String::new, |e| format!("\n{e:#}"));
+        if o.remove {
+            let record = claude_json().display().to_string();
+            println!(
+                "Or, with Claude Code closed, take that entry out of \"mcpServers\" in {record} yourself."
+            );
+            bail!("{record}: the MCP server is still to be removed ({}){too}", left.join("; "));
+        }
         bail!("Claude Code is not finished: its MCP server is still to be {done}{too}");
     }
     if let Some(e) = broken {
@@ -2220,6 +2257,69 @@ fn names_us(path: &Path) -> bool {
     }
 }
 
+fn lines_with(text: &str, ours: impl Fn(&str) -> bool) -> Vec<String> {
+    let found = text.lines().enumerate().filter(|(_, l)| ours(l));
+    found
+        .map(|(i, l)| {
+            let l: String = crate::secrets::redact(l.trim()).0.chars().take(90).collect();
+            format!("\n        line {}: {}", i + 1, l.replace(char::is_control, " "))
+        })
+        .collect()
+}
+
+/// What still names hippo-mem in the settings of the agents once `setup` is taken out, and
+/// is not its own: an entry somebody added by hand or under another name, a permission.
+/// `known`: whether a file was named already.
+pub fn others_with_us(known: impl Fn(&Path) -> bool) -> Vec<String> {
+    let Ok(exe) = this_exe() else { return Vec::new() };
+    let mut files: Vec<PathBuf> = AGENTS.iter().flat_map(|a| a.parts(&exe)).map(|p| p.path).collect();
+    files.push(settings_path());
+    // `setup cline` says to add it there by hand.
+    let code = app_config_dir().join("Code").join("User").join("globalStorage");
+    files.push(code.join("saoudrizwan.claude-dev").join("settings").join("cline_mcp_settings.json"));
+    if let Ok(here) = std::env::current_dir() {
+        let own = [
+            ".mcp.json",
+            ".claude/settings.json",
+            ".claude/settings.local.json",
+            ".cursor/mcp.json",
+            ".vscode/mcp.json",
+            ".codex/config.toml",
+            ".gemini/settings.json",
+        ];
+        files.extend(own.map(|f| here.join(f)));
+    }
+    files.retain(|p| (is_json(p) || p.extension().is_some_and(|e| e == "toml")) && !known(p));
+    files.sort();
+    files.dedup();
+    let names = |l: &str| l.replace("hippo-memory", "").replace(PLUGIN, "").contains(NAME);
+    let mut out: Vec<String> = files
+        .iter()
+        .filter_map(|p| {
+            let found = lines_with(&String::from_utf8_lossy(&std::fs::read(p).ok()?), names);
+            (!found.is_empty()).then(|| format!("{}{}", p.display(), found[..found.len().min(8)].concat()))
+        })
+        .collect();
+    // Claude Code's record holds far more than settings: only its servers.
+    let record = read_config(&claude_json());
+    let all = |v: &Value| -> Vec<String> {
+        let servers = v["mcpServers"].as_object().into_iter().flatten();
+        servers.filter(|(_, e)| namesake::is_our_server_json(e)).map(|(n, _)| crate::shell::seen(n)).collect()
+    };
+    let file = claude_json().display().to_string();
+    // By the usual name it is setup's, and spoken of there.
+    let named = all(&record).into_iter().filter(|n| !ours_by_name(n));
+    out.extend(named.map(|n| format!("{file}\n        the MCP server `{n}`")));
+    for (dir, p) in record["projects"].as_object().into_iter().flatten() {
+        let dir = crate::shell::seen(dir);
+        out.extend(all(p).iter().map(|n| {
+            let how = shell_path(Path::new(n));
+            format!("{file}\n        the MCP server `{n}`, only for {dir}: there, claude mcp remove --scope local {how}")
+        }));
+    }
+    out
+}
+
 /// Why a file stays as it is, and what the user has to do there: the text to
 /// add, or the lines that name hippo.
 fn by_hand(path: &Path, e: &anyhow::Error, ps: &[&Part], add_mcp: bool, add_hooks: bool) -> String {
@@ -2229,13 +2329,7 @@ fn by_hand(path: &Path, e: &anyhow::Error, ps: &[&Part], add_mcp: bool, add_hook
     if !add_mcp {
         let bytes = std::fs::read(path).unwrap_or_default();
         let text = String::from_utf8_lossy(&bytes);
-        let ours = text.lines().enumerate().filter(|(_, l)| l.to_lowercase().contains("hippo"));
-        let ours: Vec<String> = ours
-            .map(|(i, l)| {
-                let l: String = crate::secrets::redact(l.trim()).0.chars().take(90).collect();
-                format!("\n        line {}: {l}", i + 1)
-            })
-            .collect();
+        let ours = lines_with(&text, |l| l.to_lowercase().contains("hippo"));
         let more = if ours.len() > 8 { "\n        ..." } else { "" };
         return format!(
             "{why}\n      Take hippo's entries out of it yourself{}{}{more}",
@@ -2412,7 +2506,10 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     let mut out = Vec::new();
     let p = path.display();
     if remove {
-        out.extend(ours.iter().map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")));
+        let unsure = record_unreadable().then_some(&name);
+        out.extend(
+            ours.iter().chain(unsure).map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")),
+        );
     } else if !claude_registered(&name, &exe) {
         let absent = claude().err().map_or_else(String::new, |why| {
             format!("; {}, so you will be given the command to run", no_claude(why))

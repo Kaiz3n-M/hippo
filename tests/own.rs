@@ -234,9 +234,24 @@ fn a_command_word_in_the_wrong_place_changes_nothing() {
     for word in ["edit", "undo", "everything", "disable"] {
         no(&["never", word], "nothing was changed");
     }
-    for word in
-        ["allow", "undo", "block", "forget", "cancel", "erlaube", "Lösche", "permite", "autorise", "разреши"]
-    {
+    for word in [
+        "allow",
+        "undo",
+        "block",
+        "forget",
+        "cancel",
+        "erlaube",
+        "Lösche",
+        "permite",
+        "autorise",
+        "разреши",
+        "borra",
+        "Borrar",
+        "efface",
+        "annule",
+        "annulla",
+        "lo\u{308}sche",
+    ] {
         no(&["never", word, "kestrel"], "this can mean two things");
     }
     // A number that is not there: nothing was done, and a script can tell.
@@ -246,6 +261,12 @@ fn a_command_word_in_the_wrong_place_changes_nothing() {
     no(&["forget", "99", "--restore"], "nothing was deleted");
     // It names what does it, and how to mean the words.
     no(&["remember", "delete", "1"], "hippo-mem forget 1. ");
+    no(&["remember", "delete", "#1"], "hippo-mem forget 1. ");
+    // There already: as it should be.
+    let (ok, s) = p.fed(&["project", "move", "1"], "");
+    assert!(ok && s.contains("#1 is under") && s.contains("already: nothing to move"), "{s}");
+    assert!(!s.contains("moved 0"), "{s}");
+    no(&["project", "move", "1", "99"], "#99 does not exist");
     no(&["remember", "delete", "1"], "hippo-mem remember -- delete 1");
     // Under a key, a word can be the fact.
     for word in ["off", "none", "on", "all", "new"] {

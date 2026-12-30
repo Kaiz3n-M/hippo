@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`hippo-mem uninstall` and `setup claude-code --remove` left all hooks in if Claude Code no longer had the server**, or `claude`
+  failed at removing it. The hooks now go in any case. If the server could not be taken out, the answer says so, with the command and
+  the file. The same without `claude`, with one that hangs, and with settings that can't be read.
+- `uninstall` names what mentions hippo-mem and was not written by `setup`: a server under another name or for one project, a
+  permission, an entry in the Cline extension. It also says that open agents still run it, and lists the files about sessions
+  that stay beside the memories.
+- `hippo-mem setup claude-code` writes the hooks although `claude mcp add` failed, and shows the command that is left.
+- If `claude` gives no answer in time, what it had started is ended too.
+- `hippo-mem project move 3` with #3 in this project already exits with 0. `never` asks back at more words in Spanish, French and Italian,
+  and at letters written with a separate accent.
+
 ## 0.32.1
 
 ### Fixed

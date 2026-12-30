@@ -885,6 +885,11 @@ pub fn elsewhere(conn: &Connection, ns: &str) -> Result<Vec<(i64, String, String
     Ok(out)
 }
 
+/// What `movable` says of a memory that is there.
+pub fn already(ns: &str) -> String {
+    format!("is under {} already", crate::shell::told(ns))
+}
+
 /// Why memory `id` can't be moved to `ns`, if it can't.
 pub fn movable(conn: &Connection, id: i64, ns: &str) -> Result<Option<String>> {
     let row: Option<(String, Option<String>, Option<i64>)> = conn
@@ -895,7 +900,7 @@ pub fn movable(conn: &Connection, id: i64, ns: &str) -> Result<Option<String>> {
     Ok(match row {
         None => Some("does not exist".into()),
         Some((_, _, Some(by))) => Some(format!("was replaced by #{by}")),
-        Some((n, ..)) if n == ns => Some(format!("is under {} already", crate::shell::told(ns))),
+        Some((n, ..)) if n == ns => Some(already(ns)),
         Some((n, ..)) if n == GLOBAL => Some("is the user's own, for every project".into()),
         Some((_, Some(k), _)) => {
             let own: Option<i64> = conn

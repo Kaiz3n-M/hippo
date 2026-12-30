@@ -461,6 +461,140 @@ fn a_claude_that_does_not_work_does_not_stop_setup() {
     assert!(out.contains("One step is left"), "{out}");
 }
 
+#[cfg(unix)]
+fn script(h: &Home, to: &str, text: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    let p = h.root.join(to);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, text).unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// The hooks stayed in if `claude` failed at removing the server, as it does when there
+/// is none: they kept running after an uninstall.
+#[cfg(unix)]
+#[test]
+fn the_hooks_go_whatever_claude_answers() {
+    let claude = |then: &str| {
+        format!("#!/bin/sh\n[ \"$1\" = --version ] && echo '2.1.200 (Claude Code)' && exit 0\n{then}\n")
+    };
+    let gone = claude("echo 'No MCP server named \"hippo-mem\" in user scope' >&2; exit 1");
+    let fails = claude("echo 'no rights' >&2; exit 1");
+    let hangs = "#!/bin/sh\nexec /bin/sleep 60\n".to_string();
+    let ends = claude("exec /bin/sleep 60");
+    // (claude, whether its record still has the server; None: no record)
+    let cases = [
+        (Some(&gone), Some(false)),
+        (Some(&gone), None),
+        (Some(&fails), Some(false)),
+        (Some(&fails), Some(true)),
+        (Some(&hangs), Some(false)),
+        (Some(&hangs), Some(true)),
+        (Some(&ends), Some(true)),
+        (None, None),
+        (None, Some(true)),
+    ];
+    for args in [&["uninstall"][..], &["setup", "claude-code", "--remove"]] {
+        for (i, (exe, there)) in cases.iter().enumerate() {
+            let h = Home::new(&format!("goes{i}"));
+            script(&h, "bin/claude", &claude("exit 0"));
+            let settings = h.at("claude/settings.json");
+            h.write(
+                &settings,
+                &json!({"model": "x", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}}),
+            );
+            let before = h.json(&settings);
+            let run = |args: &[&str]| h.run_with(&["bin"], args, "", &[("HIPPO_TEST_CLAUDE_MS", "1500")]);
+            assert!(run(&["setup", "claude-code"]).status.success());
+            assert!(h.json(&settings).to_string().contains("hook prompt"));
+            let record = h.at("claude/.claude.json");
+            let other = json!({"command": "npx", "args": ["other"]});
+            let mut servers = json!({"other": other});
+            if *there == Some(true) {
+                servers["hippo-mem"] = json!({"command": h.exe, "args": ["serve"]});
+            }
+            if there.is_some() {
+                h.write(&record, &json!({"mcpServers": servers}));
+            }
+            match exe {
+                Some(s) => script(&h, "bin/claude", s),
+                None => std::fs::remove_file(h.root.join("bin/claude")).unwrap(),
+            }
+            let out = run(args);
+            let text =
+                String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+            assert_eq!(h.json(&settings), before, "{args:?} {i}: {text}");
+            assert_eq!(out.status.success(), *there != Some(true), "{args:?} {i}: {text}");
+            if *there == Some(true) {
+                assert!(text.contains("claude mcp remove --scope user hippo-mem"), "{args:?} {i}: {text}");
+                assert!(text.contains(".claude.json"), "{args:?} {i}: {text}");
+            }
+        }
+        // Settings that can't be read: the server goes, the lines to take out are shown.
+        let h = Home::new("unread");
+        script(&h, "bin/claude", &format!("#!/bin/sh\necho \"$@\" >> '{}'\n", h.root.join("log").display()));
+        assert!(h.run_on(&["bin"], &["setup", "claude-code"], "").status.success());
+        let settings = h.at("claude/settings.json");
+        let broken = format!("{{ broken\n{}", std::fs::read_to_string(&settings).unwrap());
+        std::fs::write(&settings, &broken).unwrap();
+        h.write(
+            &h.at("claude/.claude.json"),
+            &json!({"mcpServers": {"hippo-mem": {"command": h.exe, "args": ["serve"]}}}),
+        );
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && text.contains("Take hippo's entries out of it yourself"), "{text}");
+        assert!(std::fs::read_to_string(h.root.join("log")).unwrap().contains("mcp remove"), "{text}");
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), broken);
+    }
+}
+
+/// A `claude` on PATH that fails at `mcp add` stopped setup before the hooks.
+#[cfg(unix)]
+#[test]
+fn a_failing_add_leaves_one_step_and_the_hooks_go_in() {
+    for at in ["bin/claude", "home/.local/bin/claude"] {
+        let h = Home::new("addfails");
+        script(
+            &h,
+            at,
+            "#!/bin/sh\n[ \"$1\" = --version ] && echo 2.1.200 && exit 0\necho 'no rights' >&2; exit 1\n",
+        );
+        let out = h.run_on(&["bin"], &["setup", "claude-code"], "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && text.contains("no rights"), "{at}: {text}");
+        assert!(
+            text.contains("One step is left") && text.contains("claude mcp add --transport stdio"),
+            "{at}: {text}"
+        );
+        assert!(h.json(&h.at("claude/settings.json")).to_string().contains("hook prompt"), "{at}: {text}");
+    }
+}
+
+/// What a `claude` that never answers had started lived on. Another's process does.
+#[cfg(unix)]
+#[test]
+fn at_a_time_out_all_of_claude_ends() {
+    let h = Home::new("tree");
+    let kids = h.root.join("kids");
+    let hangs = "#!/bin/sh\n/bin/sleep 61 &\necho $! >> 'KIDS'\n(/bin/sleep 62 & echo $! >> 'KIDS'; wait)\n";
+    script(&h, "bin/claude", &hangs.replace("KIDS", &kids.display().to_string()));
+    let mut other = Command::new("/bin/sleep").arg("63").spawn().unwrap();
+    h.run_with(&["bin"], &["setup", "claude-code"], "", &[("HIPPO_TEST_CLAUDE_MS", "1500")]);
+    let alive = |id: &str| {
+        let ps = Command::new("/bin/ps").args(["-o", "stat=", "-p", id]).output().unwrap();
+        let stat = String::from_utf8_lossy(&ps.stdout).trim().to_string();
+        !stat.is_empty() && !stat.starts_with('Z')
+    };
+    let ids = std::fs::read_to_string(&kids).unwrap();
+    let left: Vec<&str> = ids.lines().filter(|id| alive(id)).collect();
+    let others = alive(&other.id().to_string());
+    let _ = other.kill();
+    let _ = other.wait();
+    assert!(ids.lines().count() >= 2 && left.is_empty(), "{left:?} of {ids}");
+    assert!(others);
+}
+
 /// HF_HUB_OFFLINE was ignored: setup fetched the models all the same.
 #[test]
 fn offline_nothing_is_downloaded() {

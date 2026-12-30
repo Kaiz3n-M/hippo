@@ -239,7 +239,10 @@ fn setup_yes_sets_up_every_agent_found_and_uninstall_takes_it_out() {
     h.ok(&["remember", "Staging is the blue cluster"]);
     let dry = h.ok(&["uninstall", "--dry-run"]);
     assert!(dry.contains("would") && read(&codex).contains("serve"), "{dry}");
+    let index = h.root.join("hippo-home/sessions-index.db");
+    std::fs::write(&index, "x").unwrap();
     let out = h.ok(&["uninstall"]);
+    assert!(out.contains(&format!("      {}\n", index.display())), "{out}");
     assert_eq!((read(&codex), read(&cursor)), before, "{out}");
     assert!(!h.at(".codex/hooks.json").exists() && !h.at(".cursor/hooks.json").exists());
     assert!(
@@ -458,6 +461,98 @@ fn setup_and_uninstall_know_every_agent() {
     assert!(h.ok(&["uninstall"]).contains("No agent here has anything of hippo's"));
     let doctor = h.ok(&["doctor"]);
     assert!(!doctor.contains("ok  Kiro") && !doctor.contains("ok  Qwen"), "{doctor}");
+}
+
+/// Every agent, each with something of the user's in the same file: after `uninstall`
+/// nothing there names hippo-mem but the copies it kept, which are listed.
+#[test]
+fn uninstall_leaves_nothing_in_any_agent() {
+    let h = Home::new("every");
+    let app = if cfg!(windows) {
+        h.root.join("appdata")
+    } else if cfg!(target_os = "macos") {
+        h.at("Library/Application Support")
+    } else {
+        h.at(".config")
+    };
+    let zed = if cfg!(windows) { app.join("Zed") } else { h.at(".config/zed") };
+    let theirs = |key: &str| {
+        format!("{{\n  \"{key}\": {{\n    \"mine\": {{\n      \"command\": \"x\"\n    }}\n  }}\n}}\n")
+    };
+    let files = [
+        (app.join("Claude/claude_desktop_config.json"), theirs("mcpServers")),
+        (h.at(".cursor/mcp.json"), theirs("mcpServers")),
+        (h.at(".gemini/settings.json"), theirs("mcpServers")),
+        (h.at(".gemini/config/mcp_config.json"), theirs("mcpServers")),
+        (h.at(".codex/config.toml"), "[mcp_servers.mine]\ncommand = \"x\"\n".into()),
+        (app.join("Code/User/mcp.json"), theirs("servers")),
+        (zed.join("settings.json"), theirs("context_servers")),
+        (zed.join("AGENTS.md"), "My own rules\n".into()),
+        (h.at(".copilot/mcp-config.json"), theirs("mcpServers")),
+        (h.at(".factory/mcp.json"), theirs("mcpServers")),
+        (h.at(".cline/data/settings/cline_mcp_settings.json"), theirs("mcpServers")),
+        (h.at(".config/opencode/opencode.json"), theirs("mcp")),
+        (h.at(".codeium/windsurf/mcp_config.json"), theirs("mcpServers")),
+        (h.at(".kiro/settings/mcp.json"), theirs("mcpServers")),
+        (h.at(".config/amp/settings.json"), theirs("amp.mcpServers")),
+        (h.at(".qwen/settings.json"), theirs("mcpServers")),
+    ];
+    for (p, text) in &files {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    let out = h.ok(&["setup", "--yes"]);
+    fn all(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            if e.path().is_dir() { all(&e.path(), out) } else { out.push(e.path()) }
+        }
+    }
+    let naming = || {
+        let mut v = Vec::new();
+        all(&h.root.join("home"), &mut v);
+        all(&h.root.join("appdata"), &mut v);
+        v.retain(|p| String::from_utf8_lossy(&std::fs::read(p).unwrap_or_default()).contains("hippo"));
+        v
+    };
+    assert!(naming().len() > 20, "{:?}: {out}", naming());
+    let out = h.ok(&["uninstall"]);
+    for p in naming() {
+        assert!(p.to_string_lossy().ends_with(".hippo-backup"), "{}: {out}", p.display());
+        assert!(out.contains(&p.display().to_string()), "{}: {out}", p.display());
+    }
+    for (p, text) in &files {
+        assert_eq!(&read(p), text, "{}", p.display());
+    }
+    assert!(out.contains("Agents that are open still run it"), "{out}");
+}
+
+/// What `setup` did not write stays, and is named.
+#[test]
+fn uninstall_names_what_others_wrote_about_it() {
+    let h = Home::new("named");
+    let exe = env!("CARGO_BIN_EXE_hippo-mem");
+    let ours = serde_json::json!({"command": exe, "args": ["serve"]});
+    let record = serde_json::json!({
+        "history": "hippo-mem was asked about",
+        "mcpServers": {"notes": ours},
+        "projects": {"/work/shop": {"mcpServers": {"hippo-mem": ours}}}
+    });
+    let settings =
+        "{\n  \"permissions\": {\n    \"allow\": [\n      \"mcp__hippo-mem__recall\"\n    ]\n  }\n}\n";
+    for (p, text) in
+        [(".claude/.claude.json", record.to_string()), (".claude/settings.json", settings.to_string())]
+    {
+        std::fs::create_dir_all(h.at(p).parent().unwrap()).unwrap();
+        std::fs::write(h.at(p), text).unwrap();
+    }
+    let out = h.ok(&["uninstall"]);
+    assert!(
+        out.contains("line 4: \"mcp__hippo-mem__recall\"") && out.contains("the MCP server `notes`"),
+        "{out}"
+    );
+    assert!(out.contains("claude mcp remove --scope local hippo-mem") && !out.contains("was asked"), "{out}");
+    assert_eq!(read(&h.at(".claude/settings.json")), settings);
+    assert_eq!(read(&h.at(".claude/.claude.json")), record.to_string());
 }
 
 /// With the plugin on, `setup` has nothing to add, and `uninstall` says who takes it out.
