@@ -75,8 +75,24 @@ impl Reach {
     }
 
     /// Whether anything that is named holds.
-    pub fn holds(&self) -> bool {
+    fn holds(&self) -> bool {
         self.named.iter().any(|m| m.1)
+    }
+
+    /// What to say if nothing that a key named holds any more: what is left of it, by number.
+    pub fn left(&self, e: &Engine) -> Result<Option<String>> {
+        if self.holds() {
+            return Ok(None);
+        }
+        let mut old = Vec::new();
+        for m in self.named.iter().chain(&self.behind) {
+            old.extend(e.stored(m.0)?);
+        }
+        Ok(Some(if old.is_empty() {
+            String::new()
+        } else {
+            format!("\nIn the history, to be deleted by its number:\n{}", lines(&old))
+        }))
     }
 
     /// The same is named, and as much of it holds.

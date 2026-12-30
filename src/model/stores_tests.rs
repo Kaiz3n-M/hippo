@@ -967,7 +967,8 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                         let mine = |z: &&String| {
                             r.own.iter().any(|(id, t)| t == *z && r.shared.contains(id))
                                 && !o.own.values().any(|t| t == *z)
-                                && r.rows().iter().filter(|l| l.1.is_none() && l.3 == **z).count() == 1
+                                // Not one of two in the same words, as with a key and without.
+                                && r.rows().iter().filter(|l| l.3 == **z).count() == 1
                         };
                         let z = [x, y].into_iter().find(mine);
                         let id = z.and_then(|z| r.live(true).into_iter().find(|i| &text(r, *i) == z));

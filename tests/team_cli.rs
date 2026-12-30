@@ -207,6 +207,14 @@ fn a_key_does_not_take_what_a_pull_has_just_changed() {
             let s = call(&args);
             assert!(s.starts_with("forgot 3 under till"), "{s}");
             assert!(!run(1, &["list"]).contains("till"));
+            // Of what is gone it does not say that the same call would delete it.
+            run(0, &["remember", "--share", "--key", "door", "The door is blue"]);
+            pull(1);
+            assert!(run(1, &["list"]).contains("door is blue"));
+            run(0, &["forget", "door"]);
+            pull(1);
+            let s = call(&json!({"key": "door"}));
+            assert!(s.starts_with("Nothing is deleted: nothing holds") && !s.contains("again acts"), "{s}");
         }
         drop(to);
         c.wait().unwrap();
@@ -275,5 +283,13 @@ fn forget_by_a_key_stops_when_a_pull_brought_something_under_it() {
     let (ok, out) = run(1, &["forget", "till"]);
     assert!(ok && out.contains("forgot"), "{out}");
     assert!(!run(1, &["list"]).1.contains("port 7000"));
+    // What is gone is not to be deleted by the same command again.
+    assert!(run(0, &["remember", "--share", "--key", "door", "The door is blue"]).0);
+    pull(1);
+    assert!(run(1, &["list"]).1.contains("door is blue"));
+    assert!(run(0, &["forget", "door"]).0);
+    pull(1);
+    let (ok, out) = run(1, &["forget", "door"]);
+    assert!(!ok && out.contains("nothing holds under the key") && !out.contains("again acts"), "{out}");
     let _ = std::fs::remove_dir_all(&root);
 }

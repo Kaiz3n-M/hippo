@@ -1384,7 +1384,7 @@ fn shared_again_it_goes_where_the_user_is() {
     assert!(not_yet(&t.ann, NS).unwrap().is_empty());
 }
 
-/// Deleted or unshared while a sync is on its way to the file, a note does not get there.
+/// Deleted or unshared when a sync was about to write the file, a note does not get there.
 #[test]
 fn what_goes_while_a_sync_runs_is_not_written() {
     for forgotten in [true, false] {

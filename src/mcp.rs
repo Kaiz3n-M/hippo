@@ -1586,11 +1586,11 @@ impl Hippo {
         let now = under(&e).map_err(err)?;
         let after = reach(&e, &now).map_err(err)?;
         if after.more_than(&before) || (a.id.is_none() && !after.names_the_same(&before)) {
-            if a.id.is_none() && !after.holds() {
+            if a.id.is_none()
+                && let Some(left) = after.left(&e).map_err(err)?
+            {
                 return ok(format!(
-                    "Nothing is deleted: nothing holds under that key any more, as the team has just changed \
-                     that.\n{}\nWhat stands in the history goes by its id, if the user wants that too.",
-                    after.said(&e).map_err(err)?
+                    "Nothing is deleted: nothing holds under that key any more, as the team has just changed that.{left}"
                 ));
             }
             return ok(format!(

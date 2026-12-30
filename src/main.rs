@@ -2350,7 +2350,8 @@ async fn run() -> Result<()> {
                     anyhow::ensure!(
                         !under_key(&mut engine, &ns, g)?.is_empty(),
                         "nothing is deleted: nothing holds under the key {g:?} any more, as the team has just \
-                         changed that.\n{said}\nWhat stands in the history goes by its number: hippo-mem forget <id>"
+                         changed that.{}",
+                        after.left(&engine)?.unwrap_or_default()
                     );
                 }
                 anyhow::ensure!(
