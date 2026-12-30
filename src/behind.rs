@@ -149,6 +149,8 @@ pub struct Restored {
     /// Live ones the sync brought from the team's file: the value from before,
     /// where this store never had it.
     pub came: Vec<Memory>,
+    /// Of `again`, the user's own that the team had taken back: they hold here alone.
+    pub alone: Vec<i64>,
     older: Vec<Memory>,
     /// Where the deleted ones were, and the last id given out before the sync.
     places: Vec<String>,
@@ -169,6 +171,7 @@ impl Restored {
         self.came = crate::team::came_after(e, &self.places, self.last)?;
         // There again under another number.
         self.lost.retain(|m| !self.came.iter().any(|c| c.text == m.text));
+        self.alone = crate::team::taken_back(e, &self.again)?;
         Ok(())
     }
 
@@ -194,6 +197,11 @@ impl Restored {
         };
         if !self.again.is_empty() {
             v.push(format!("Holds again:\n{}", some(&self.again)));
+        }
+        for id in &self.alone {
+            v.push(format!(
+                "#{id} holds for you alone, as a teammate had taken it back. To share it again: hippo-mem team share {id}"
+            ));
         }
         if !self.came.is_empty() {
             v.push(format!("New here from the team's file:\n{}", some(&self.came)));

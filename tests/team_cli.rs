@@ -222,7 +222,72 @@ fn a_key_does_not_take_what_a_pull_has_just_changed() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// The same on the command line, which has nobody to ask without a terminal.
+/// Ann's 9000 was taken back by Bob, so 7000 holds. If she takes that back in turn, 9000 holds
+/// for her alone: the command line and the tool say so, and what shares it.
+#[test]
+fn a_value_back_that_the_team_does_not_have_is_said_to_be_alone() {
+    if !Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success()) {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let root = std::env::temp_dir().join(format!("hippo-team-alone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let base: PathBuf = dunce::canonicalize(&root).unwrap();
+    for tool in [false, true] {
+        let root = base.join(tool.to_string());
+        let dirs = ["ann", "bob"].map(|who| root.join(who).join("shop"));
+        let run = |i: usize, args: &[&str]| {
+            let (ok, out) = hippo(&root, ["ann", "bob"][i], &dirs[i], args, None);
+            assert!(ok, "{args:?}: {out}");
+            out
+        };
+        let pull = |to: usize| {
+            let f = |i: usize| dirs[i].join(".hippo/memories.jsonl");
+            std::fs::copy(f(1 - to), f(to)).unwrap();
+            run(to, &["list"])
+        };
+        for (i, d) in dirs.iter().enumerate() {
+            std::fs::create_dir_all(d).unwrap();
+            git(d, &["init", "-q"]);
+            run(i, &["team", "init"]);
+        }
+        run(0, &["remember", "--share", "--key", "till", "The till listens on port 7000"]);
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        run(0, &["remember", "--key", "till", "The till listens on port 9000"]);
+        let list = pull(1);
+        let theirs = list[list.find('#').unwrap() + 1..].split(' ').next().unwrap();
+        // Shared all the time: nothing to say.
+        let out = run(1, &["forget", theirs, "--restore"]);
+        assert!(!out.contains("alone"), "{out}");
+        assert!(pull(0).contains("port 7000"));
+        let out = if tool {
+            let args = serde_json::json!({"id": 1, "older": "restore"});
+            let ask = |id: u32, method: &str, params: serde_json::Value| {
+                serde_json::json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+                    .to_string()
+                    + "\n"
+            };
+            let who = serde_json::json!({"name": "t", "version": "0"});
+            let hello =
+                serde_json::json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who});
+            let lines = ask(1, "initialize", hello)
+                + &ask(2, "tools/call", serde_json::json!({"name": "forget", "arguments": args}));
+            hippo(&root, "ann", &dirs[0], &["serve"], Some(&lines)).1
+        } else {
+            run(0, &["forget", "1", "--restore"])
+        };
+        assert!(out.contains("Holds again") && out.contains("#2 holds for you alone"), "{tool}: {out}");
+        assert!(out.contains("hippo-mem team share 2"), "{tool}: {out}");
+        assert!(!pull(1).contains("port 9000"), "{tool}");
+        run(0, &["team", "share", "2"]);
+        assert!(pull(1).contains("port 9000"), "{tool}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// `a_key_does_not_take_what_a_pull_has_just_changed` on the command line, which has nobody
+/// to ask without a terminal.
 #[test]
 fn forget_by_a_key_stops_when_a_pull_brought_something_under_it() {
     if !Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success()) {

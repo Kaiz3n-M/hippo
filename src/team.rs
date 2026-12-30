@@ -1376,6 +1376,28 @@ pub fn told(engine: &Engine, ids: &[i64]) -> Result<()> {
     Ok(())
 }
 
+/// Of `mems`, which hold here, the user's own that a teammate had taken back: the team
+/// does not have them until they are shared again.
+pub fn taken_back(engine: &Engine, mems: &[Memory]) -> Result<Vec<i64>> {
+    let mut out = Vec::new();
+    if mems.is_empty() || !knows(engine.conn())? {
+        return Ok(out);
+    }
+    engine.conn().execute_batch(SCHEMA)?;
+    let q = "SELECT 1 FROM memories m JOIN team_wrote w ON w.memory_id = m.id AND own = 1
+             JOIN team_repos r ON r.namespace = m.namespace
+             WHERE m.id = ?1 AND superseded_by IS NULL
+               AND (m.id IN (SELECT memory_id FROM team_under) OR m.id IN (SELECT memory_id FROM team_kept))
+               AND NOT EXISTS (SELECT 1 FROM team_memories t WHERE t.memory_id = m.id AND state != ?2)";
+    let mut q = engine.conn().prepare_cached(q)?;
+    for m in mems {
+        if q.exists(params![m.id, PRIVATE])? {
+            out.push(m.id);
+        }
+    }
+    Ok(out)
+}
+
 fn not_shared(id: i64) -> String {
     format!(
         "#{id} is not shared with the team, though what it replaced was: hippo-mem team share {id} shares it"

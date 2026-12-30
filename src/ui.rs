@@ -487,6 +487,7 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
                 }
                 let texts = |ms: &[Memory]| ms.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
                 (v["again"], v["lost"]) = (json!(texts(&back.again)), json!(texts(&back.lost)));
+                v["alone"] = json!(back.alone);
             }
             Json(with_left(v, left.as_deref())).into_response()
         }
@@ -984,6 +985,55 @@ mod tests {
             let back = done["again"].as_array().unwrap().contains(&old);
             assert_eq!(asked["again"] == old, back, "{n}: {asked} {done}");
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Ann's 8000 was taken back by Bob, so 7000 holds; she takes that back in turn.
+    #[tokio::test]
+    async fn a_value_back_that_only_its_writer_has_can_be_shared_from_the_page() {
+        let dir = std::env::temp_dir().join(format!("hippo-ui-alone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let roots = ["ann", "bob"].map(|w| dir.join(w));
+        let mut both = [(); 2].map(|_| Engine::in_memory(None).unwrap());
+        for (e, r) in both.iter_mut().zip(&roots) {
+            std::fs::create_dir_all(r).unwrap();
+            team::init(e, "p", r, false).unwrap();
+        }
+        let pull = |both: &mut [Engine; 2], to: usize| {
+            std::fs::copy(team::file_in(&roots[1 - to]), team::file_in(&roots[to])).unwrap();
+            team::sync(&mut both[to], "p", &roots[to]).unwrap();
+        };
+        let mut ids = [0; 2];
+        for (i, port) in [7000, 8000].into_iter().enumerate() {
+            let text = format!("The till is on port {port}");
+            ids[i] = both[0].remember("p", &text, Some("till"), &[], None).unwrap().id;
+            both[0].set_created_at("p", ids[i], 1_700_000_000 + i as i64).unwrap();
+            if i == 0 {
+                team::share(&mut both[0], "p", &[ids[0]]).unwrap();
+            }
+            team::sync(&mut both[0], "p", &roots[0]).unwrap();
+            pull(&mut both, 1);
+        }
+        let theirs = both[1].list("p", 9, None).unwrap()[0].id;
+        behind::restore(&mut both[1], &[theirs]).unwrap();
+        team::sync(&mut both[1], "p", &roots[1]).unwrap();
+        pull(&mut both, 0);
+        let [ann, _] = both;
+        let app = App { engine: Arc::new(Mutex::new(ann)), token: Arc::default(), home: Arc::default() };
+        let body = Json(ForgetB { id: ids[0], ns: Some("p".into()), restore: true });
+        let r = forget(State(app.clone()), body).await;
+        let b = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+        let v: Value = serde_json::from_slice(&b).unwrap();
+        assert_eq!(
+            (&v["again"][0], &v["alone"]),
+            (&json!("The till is on port 8000"), &json!([ids[1]])),
+            "{v}"
+        );
+        let mut e = app.engine.lock().unwrap();
+        let held = e.stored(ids[1]).unwrap().unwrap();
+        team::share(&mut e, "p", &[ids[1]]).unwrap();
+        assert!(team::taken_back(&e, &[held]).unwrap().is_empty());
+        drop(e);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

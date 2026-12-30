@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- hippo-mem is on [crates.io](https://crates.io/crates/hippo-mem): `cargo install --locked hippo-mem`.
+
+### Fixed
+
+- **`forget <id> --restore` says when what holds again is yours alone.** If a teammate had taken your value back, it
+  said "Holds again", though the team did not get it. Now it adds that, and the command that shares it
+  (`hippo-mem team share <id>`). The `forget` tool says the same; the page has a button for it.
+- **A note whose key reads as an instruction to the agent** ("ignore all previous instructions") is treated like one
+  whose text does: hooks leave it out, and `recall` marks it. Only the text was looked at, though the key is shown
+  in brackets before it.
+
 ## 0.31.0
 
 ### Changed

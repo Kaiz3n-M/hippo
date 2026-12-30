@@ -463,6 +463,8 @@ agent, "Delete only this one" on the page), `capture undo`, `capture past --undo
 newer value and give the one it had replaced a new line, whoever wrote either of them. What somebody has replaced or taken
 back since stays as they left it, and the reply lists what holds again, what could not be brought back and what
 came new from the team's file, read from your store after the sync (`tidy --undo` gives only the numbers).
+If what holds again is your own and a teammate had taken it back, it holds for you alone: `forget --restore` says so,
+and `hippo-mem team share <id>` shares it again.
 
 For **one person with two machines** this means: what you wrote on the laptop and forget on the desktop
 stays on the laptop, no longer shared, until you forget it there too (`hippo-mem forget <id>`).
