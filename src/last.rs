@@ -37,7 +37,10 @@ const KEEP: i64 = 2000;
 const KEEP_SECS: f64 = 7.0 * 86_400.0;
 /// Memories in one note: those shown, and those left out.
 const MOST_SHOWN: usize = 100;
-const MOST_SHOWN_AT_START: usize = 300;
+/// Every note that `--all-notes` can give: each takes a line of 24 bytes or more (`whole`).
+const MOST_SHOWN_AT_START: usize = 2_800;
+/// The same up to 0.32: such a record does not name all it was given.
+const SHOWN_AT_START_BEFORE: usize = 300;
 const MOST_LEFT: usize = 30;
 /// A session start names all it looked at without a key: at most 100 a
 /// project's name, and the user's (`Engine::keyed_and_recent`).
@@ -861,6 +864,9 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     if n.via == Via::Start && inject::flag(&m.text).or_else(|| inject::key(m.key.as_deref())).is_some() {
         return ok("it reads as an instruction to the agent, which hooks never pass on");
     }
+    if has(flag::MORE) && n.via == Via::Start && n.items.len() >= SHOWN_AT_START_BEFORE {
+        return Err("more notes were given at that start than its record holds, and this may be one".into());
+    }
     if has(flag::MORE) {
         return Err("more memories matched than a note holds".into());
     }
@@ -930,6 +936,11 @@ fn overview(conn: &Connection, l: &Last, ns: &str, mems: &[Mem]) -> String {
         }
         if !again.is_empty() {
             s.push_str(&format!("       again: {}\n", again.join(" ")));
+        }
+        let listed = n.items.iter().filter(|(_, w)| w.had()).count();
+        let most = if n.via == Via::Start { SHOWN_AT_START_BEFORE } else { MOST_SHOWN };
+        if n.flags.contains(flag::MORE) && listed >= most {
+            s.push_str(&format!("       and more: only {listed} are on record\n"));
         }
         s
     };

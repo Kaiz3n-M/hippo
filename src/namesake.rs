@@ -38,16 +38,40 @@ const EVENTS: [&str; 7] =
     ["session-start", "prompt", "stop", "pre-compact", "pre-tool", "post-tool", "session-end"];
 
 /// The file name of a program as a config names it, without `.exe`.
-pub fn stem(program: &str) -> String {
+fn stem(program: &str) -> String {
     let p = program.trim().trim_matches(['"', '\'']);
     let name = p.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
     name.strip_suffix(".exe").unwrap_or(&name).to_string()
 }
 
-/// Whether a program can be ours by its name, the old one included, or is this one, whatever
-/// it is called.
+/// Whether a program can be ours by its name, the old one or a version included
+/// (`hippo-mem-0.33.0`), or is this one, whatever it is called.
 fn is_hippo(program: &str) -> bool {
-    [NAME, OLD_NAME].contains(&stem(program).as_str()) || is_me(program)
+    let stem = stem(program);
+    stem == OLD_NAME || is_release(&stem) || is_me(program)
+}
+
+/// `hippo-mem`, or one version of it.
+fn is_release(stem: &str) -> bool {
+    let version = |v: &str| {
+        let v = v.strip_prefix('v').unwrap_or(v);
+        v.starts_with(|c: char| c.is_ascii_digit()) && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+    };
+    stem.strip_prefix(NAME).is_some_and(|r| r.is_empty() || r.strip_prefix('-').is_some_and(version))
+}
+
+/// Whether `after`, which follows the word `hippo-mem`, makes another name of it: `hippo-memory`,
+/// `hippo-mem-proxy`. A version and a tool (`mcp__hippo-mem__recall`) do not.
+pub fn goes_on(after: &str) -> bool {
+    let mut c = after.chars();
+    match (c.next(), c.next()) {
+        (Some('-'), Some(n)) => {
+            n.is_alphabetic() && !(n == 'v' && c.next().is_some_and(|c| c.is_ascii_digit()))
+        }
+        (Some('_'), n) => n != Some('_'),
+        (Some(n), _) => n.is_alphanumeric(),
+        _ => false,
+    }
 }
 
 fn is_me(program: &str) -> bool {
@@ -57,13 +81,161 @@ fn is_me(program: &str) -> bool {
     me.as_deref() == Some(&same(program))
 }
 
-/// `hippo-mem`, or a release of it by name: `hippo-mem-0.32.2`, `hippo-mem@0.32`.
-pub fn is_release(program: &str) -> bool {
-    let name = stem(program);
-    let digit = |r: &str| r.starts_with(|c: char| c.is_ascii_digit());
-    name.strip_prefix(NAME).is_some_and(|r| {
-        r.is_empty() || r.strip_prefix(['-', '@', 'v']).is_some_and(|r| digit(r.trim_start_matches('v')))
+/// Whether `word` names us as what is run: also as a package, or a script by our name.
+fn is_run(word: &str) -> bool {
+    let name = stem(word);
+    let name = name.split_once('@').map_or(name.as_str(), |(n, _)| n);
+    let script = [".sh", ".cmd", ".bat", ".ps1"].iter().find_map(|e| name.strip_suffix(e));
+    let named = |s: &str| s.strip_suffix(NAME).is_some_and(|r| !r.ends_with(char::is_alphanumeric));
+    is_release(name) || script.is_some_and(named)
+}
+
+/// Programs that run what comes after them.
+const RUNNERS: [&str; 34] = [
+    "env",
+    "exec",
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "fish",
+    "cmd",
+    "powershell",
+    "pwsh",
+    "wsl",
+    "npx",
+    "bunx",
+    "uvx",
+    "pnpx",
+    "pnpm",
+    "npm",
+    "yarn",
+    "bun",
+    "dlx",
+    "x",
+    "run",
+    "uv",
+    "sudo",
+    "doas",
+    "nice",
+    "nohup",
+    "time",
+    "command",
+    "caffeinate",
+    "arch",
+    "start",
+    "docker",
+    "podman",
+];
+
+fn is_runner(word: &str) -> bool {
+    let name = stem(word);
+    RUNNERS.contains(&name.strip_suffix(".cmd").unwrap_or(&name))
+}
+
+/// `line` as a shell reads it, roughly: what is in quotes is one word, `;`, `&` and `|` are words.
+fn words(line: &str) -> Vec<String> {
+    let (mut out, mut word, mut quote) = (Vec::new(), String::new(), None);
+    let mut rest = line.chars().peekable();
+    while let Some(c) = rest.next() {
+        match c {
+            _ if quote == Some(c) => quote = None,
+            '"' | '\'' if quote.is_none() => quote = Some(c),
+            '\\' if quote.is_none() && rest.peek() == Some(&' ') => word.extend(rest.next()),
+            ' ' | '\t' | '\n' | ';' | '&' | '|' if quote.is_none() => {
+                out.push(std::mem::take(&mut word));
+                if !c.is_whitespace() {
+                    out.push(c.to_string());
+                }
+            }
+            c => word.push(c),
+        }
+    }
+    out.push(word);
+    out.retain(|w| !w.is_empty());
+    out
+}
+
+/// A path from the root on, of a home or this folder.
+fn is_rooted(w: &str) -> bool {
+    w.starts_with(['/', '\\', '~', '$', '.', '%']) || w.get(1..2) == Some(":")
+}
+
+/// Whether `command` is a line for a shell and not one path that has spaces.
+fn is_line(command: &str) -> bool {
+    let end = command.split_whitespace().last().unwrap_or_default();
+    let path = !command.contains(['"', '\'']) && end.contains(['/', '\\']) && !is_rooted(end);
+    command.contains(char::is_whitespace) && !path && !Path::new(command).is_file()
+}
+
+/// Whether `command` with `args` runs hippo-mem: itself, by a shell or by a package runner. One of
+/// the arguments of another program is only a folder that is called so, unless it is told to serve.
+fn runs(command: &str, args: &[&str]) -> bool {
+    let told = |w: &String| w == "serve" || w == "hook";
+    let line = is_line(command);
+    if !line && is_run(command) {
+        return true;
+    }
+    let mut said = if line { words(command) } else { vec![command.to_string()] };
+    said.extend(args.iter().map(|a| a.to_string()));
+    // `sh -c '…'`: a line of its own.
+    let mut all: Vec<String> = Vec::new();
+    for w in said {
+        if all.iter().any(|c| is_runner(c)) && is_line(&w) {
+            all.push(";".into());
+            all.extend(words(&w));
+        } else {
+            all.push(w);
+        }
+    }
+    all.split(|w| [";", "&", "|"].contains(&w.as_str())).any(|part| {
+        let skipped = |w: &&String| {
+            w.starts_with('-')
+                || w.contains('=')
+                || w.len() == 2 && w.starts_with('/')
+                || w.bytes().all(|b| b.is_ascii_digit())
+                || is_runner(w)
+        };
+        let from = part.iter().take_while(skipped).count();
+        let image = part.iter().any(|w| ["docker", "podman"].contains(&stem(w).as_str()));
+        let by_itself = part.get(from).is_some_and(|w| is_run(w)) && part[from..].iter().any(told);
+        by_itself
+            || (1..part.len()).any(|i| {
+                let w = &part[i - 1];
+                let value = i > 1 && part[i - 2].starts_with('-') && part[i - 2] != "--";
+                let program = match w.contains(['/', '\\']) {
+                    true => Path::new(w).is_file() || image && !is_rooted(w),
+                    false => !value,
+                };
+                told(&part[i]) && is_run(w) && program
+            })
     })
+}
+
+/// The texts by which an entry of an agent's settings, a server or a hook, runs a program, each
+/// with whether that is hippo-mem.
+pub fn programs(entry: &Value) -> Vec<(String, bool)> {
+    let list = |v: &Value| -> Vec<String> {
+        v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+    };
+    let mut out = Vec::new();
+    // OpenCode names program and arguments in one list, Zed the program as `path`.
+    for key in ["command", "path", "bash", "powershell"] {
+        let mut all = list(&entry[key]);
+        all.extend(entry[key].as_str().map(str::to_string));
+        if all.is_empty() || key == "path" && entry["args"].is_null() {
+            continue;
+        }
+        all.extend(list(&entry["args"]));
+        let args: Vec<&str> = all[1..].iter().map(String::as_str).collect();
+        let ours = runs(&all[0], &args);
+        out.extend(all.into_iter().map(|w| (w, ours)));
+    }
+    out
+}
+
+pub fn runs_us(entry: &Value) -> bool {
+    programs(entry).iter().any(|p| p.1)
 }
 
 /// A hook command our setup wrote, by any version from any path:
@@ -226,11 +398,79 @@ mod tests {
         ] {
             assert!(!is_our_hook(c) && is_their_hook(c), "{c}");
         }
-        for c in ["/opt/bin/hippo-mem hook prompt", "\"C:/a b/hippo-mem.exe\" hook stop"] {
+        for c in [
+            "/opt/bin/hippo-mem hook prompt",
+            "\"/a b/hippo-mem-0.33.0.exe\" hook stop",
+            "\"C:/a b/hippo-mem.exe\" hook stop",
+        ] {
             assert!(is_our_hook(c) && !is_their_hook(c), "{c}");
         }
-        for c in ["/opt/hippocampus/run hook prompt", "/x/hippo-memory hook prompt", "echo hippo", ""] {
+        for c in [
+            "/opt/hippocampus/run hook prompt",
+            "/x/hippo-memory hook prompt",
+            "/x/hippo-mem-proxy hook stop",
+            "echo hippo",
+            "",
+        ] {
             assert!(!is_our_hook(c) && !is_their_hook(c), "{c}");
+        }
+    }
+
+    #[test]
+    fn what_runs_us_is_told_from_a_folder_called_so() {
+        let of = |c: &str, a: &[&str]| runs_us(&json!({"command": c, "args": a}));
+        for (c, a) in [
+            ("/gone dir/hippo-mem", &["-n", "x", "serve"][..]),
+            ("C:\\Program Files\\hippo-mem.exe", &["-n", "x", "serve"]),
+            ("env", &["A=1", "/gone/hippo-mem", "serve"]),
+            ("sh", &["-c", "exec /gone/hippo-mem serve"]),
+            ("/bin/sh", &["-c", "cd /x && exec '/gone dir/hippo-mem' --db y serve"]),
+            ("npx", &["-y", "hippo-mem@latest", "serve"]),
+            ("npx.cmd", &["-y", "hippo-mem", "--db", "/x/y.db", "serve"]),
+            ("cmd", &["/c", "npx", "hippo-mem@0.33", "serve"]),
+            ("mcp-proxy", &["--", "hippo-mem", "serve"]),
+            ("docker", &["run", "-i", "ghcr.io/x/hippo-mem", "serve"]),
+            ("/x/hippo-mem-0.33.0.exe", &["serve"]),
+            ("~/bin/start-hippo-mem.sh", &[]),
+            ("A=1 /gone/hippo-mem hook stop", &[]),
+            ("npx -y hippo-mem serve", &[]),
+            ("sh -c 'hippo-mem hook session-start'", &[]),
+            ("A=1 bash -lc \"cd /x; '/gone dir/hippo-mem' hook stop\"", &[]),
+        ] {
+            assert!(of(c, a), "{c} {a:?}");
+        }
+        for (c, a) in [
+            ("npx", &["-y", "fs", "/gone/hippo-mem", "/x"][..]),
+            ("npx", &["-y", "fs", "/gone/hippo-mem", "serve"]),
+            ("mkdocs", &["-C", "hippo-mem", "serve"]),
+            ("mkdocs", &["-C", "/gone/hippo-mem", "serve"]),
+            ("/usr/bin/fs /gone/hippo-mem", &[]),
+            ("sh", &["-c", "cd /gone/hippo-mem && npm run serve"]),
+            ("cargo", &["run", "--manifest-path", "/gone/hippo-mem/Cargo.toml"]),
+            ("/x/hippo-membrane", &["serve"]),
+            ("/x/hippo-mem-proxy", &["serve"]),
+            ("npx", &["hippo-mem-proxy", "serve"]),
+            ("npx", &["-y", "hippo-memory", "serve"]),
+        ] {
+            assert!(!of(c, a), "{c} {a:?}");
+        }
+        assert!(runs_us(&json!({"command": ["npx", "-y", "hippo-mem", "serve"]})));
+        assert!(runs_us(&json!({"path": "/gone dir/hippo-mem", "args": ["serve"]})));
+        for (after, other) in [
+            ("ory", true),
+            ("brane", true),
+            ("-proxy", true),
+            ("_x", true),
+            ("-0.33.0", false),
+            ("-2", false),
+            ("__recall", false),
+            ("@latest", false),
+            (".exe", false),
+            ("\"", false),
+            ("", false),
+            ("-v1", false),
+        ] {
+            assert_eq!(goes_on(after), other, "{after}");
         }
     }
 

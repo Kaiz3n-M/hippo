@@ -784,6 +784,127 @@ fn a_server_that_reads_a_folder_called_hippo_mem_is_not_ours() {
     }
 }
 
+/// Entries of ours that somebody wrote by hand are named in every file, other tools never.
+#[cfg(unix)]
+#[test]
+fn entries_by_hand_are_named_and_names_that_begin_alike_are_not() {
+    let entry = |c: &str, a: &[&str]| (c.to_string(), a.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+    let ours = [
+        entry("/gone dir/hippo-mem", &["-n", "x", "serve"]),
+        entry("env", &["A=1", "/gone/hippo-mem", "serve"]),
+        entry("sh", &["-c", "exec '/gone dir/hippo-mem' serve"]),
+        entry("npx", &["-y", "hippo-mem@latest", "serve"]),
+        entry("npx", &["-y", "hippo-mem", "--db", "/x/y.db", "serve"]),
+    ];
+    let theirs = [
+        entry("/x/hippo-membrane", &["serve"]),
+        entry("/x/hippo-mem-proxy", &["serve"]),
+        entry("mkdocs", &["-C", "/gone/hippo-mem", "serve"]),
+    ];
+    for (i, (command, args)) in ours.iter().chain(&theirs).enumerate() {
+        let one = json!({"mcpServers": {"mine": {"command": command, "args": args}}});
+        let files = [
+            ("claude/.claude.json", one.to_string()),
+            (".cursor/mcp.json", one.to_string()),
+            (".gemini/settings.json", serde_json::to_string_pretty(&one).unwrap()),
+            (
+                ".codex/config.toml",
+                format!("[mcp_servers.mine]\ncommand = {}\nargs = {}\n", json!(command), json!(args)),
+            ),
+        ];
+        let h = Home::new("by-hand");
+        script(&h, "bin/claude", "#!/bin/sh\n[ \"$1\" = --version ] && echo 2.1.200\nexit 0\n");
+        for (file, text) in &files {
+            std::fs::create_dir_all(h.at(file).parent().unwrap()).unwrap();
+            std::fs::write(h.at(file), text).unwrap();
+        }
+        let out = String::from_utf8_lossy(&h.run_on(&["bin"], &["uninstall"], "").stdout).to_string();
+        let named = out.split("What stays").next().unwrap();
+        for (file, text) in &files {
+            assert_eq!(&std::fs::read_to_string(h.at(file)).unwrap(), text, "{out}");
+            let said = match *file {
+                "claude/.claude.json" => named.contains("called `mine`"),
+                f => named.contains(f),
+            };
+            assert_eq!(said, i < ours.len(), "{file} {text}: {out}");
+        }
+    }
+}
+
+/// `hippo-mem-0.33.0` set up, another version or the plain name after it: one server, no hook
+/// twice, and all of it goes.
+#[cfg(unix)]
+#[test]
+fn versions_by_name_know_each_others_entries() {
+    let mut h = Home::new("versions");
+    let one = h.exe.with_file_name("hippo-mem-0.33.0");
+    let two = h.exe.with_file_name("hippo-mem-0.33.1");
+    std::fs::copy(&h.exe, &one).unwrap();
+    std::fs::copy(&h.exe, &two).unwrap();
+    let plain = h.exe.clone();
+    let theirs = json!({"mcpServers": {"mine": {"command": "x"}}});
+    for (a, b) in [(&one, &two), (&one, &plain), (&plain, &one)] {
+        h.write(&h.at(".cursor/mcp.json"), &theirs);
+        h.write(&h.at("claude/settings.json"), &json!({"model": "x"}));
+        let mut run = |exe: &PathBuf, args: &[&str]| {
+            h.exe = exe.clone();
+            let out = h.run_on(&["bin"], args, "");
+            String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+        };
+        let mut said = String::new();
+        for exe in [a, b] {
+            run(exe, &["setup", "cursor"]);
+            said = run(exe, &["setup", "claude-code"]);
+        }
+        assert!(!said.contains("hooks.PostToolUse"), "{said}");
+        let servers = h.json(&h.at(".cursor/mcp.json"))["mcpServers"].clone();
+        assert_eq!(servers.as_object().unwrap().len(), 2, "{servers}");
+        assert_eq!(servers["hippo-mem"]["command"], b.display().to_string());
+        let hooks = h.json(&h.at("claude/settings.json"))["hooks"].to_string();
+        assert_eq!(hooks.matches("hook session-start").count(), 1, "{hooks}");
+        h.exe = a.clone();
+        let out = h.run_on(&["bin"], &["uninstall"], "");
+        let out = String::from_utf8_lossy(&out.stdout).to_string();
+        assert_eq!(h.json(&h.at(".cursor/mcp.json")), theirs, "{out}");
+        assert_eq!(h.json(&h.at("claude/settings.json")), json!({"model": "x"}), "{out}");
+        assert!(!out.contains("still name"), "{out}");
+    }
+}
+
+/// `nohup hippo-mem setup` goes on when the terminal closes.
+#[cfg(unix)]
+#[test]
+fn a_signal_that_is_ignored_stays_ignored() {
+    let h = Home::new("nohup");
+    let up = h.root.join("up");
+    let text = format!("#!/bin/sh\necho > '{}'\n/bin/sleep 2\necho 2.1.200\n", up.display());
+    script(&h, "bin/claude", &text);
+    let mut us = Command::new("/bin/sh")
+        .args(["-c", "trap '' HUP; exec \"$0\" setup claude-code"])
+        .arg(&h.exe)
+        .env_clear()
+        .env("HOME", h.root.join("home"))
+        .env("CLAUDE_CONFIG_DIR", h.at("claude"))
+        .env("HIPPO_HOME", h.root.join("hippo-home"))
+        .env("HIPPO_NO_MODEL", "1")
+        .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
+        .env("PATH", h.root.join("bin"))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    for _ in 0..100 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        if up.exists() {
+            break;
+        }
+    }
+    let _ = Command::new("/bin/kill").args(["-HUP", &us.id().to_string()]).status();
+    let code = us.wait().unwrap().code();
+    assert!(code.is_some_and(|c| c != 129), "{code:?}");
+    assert!(h.at("claude/settings.json").exists());
+}
+
 /// The program under another name (`hippo-mem-0.32.2`): its own entries stayed.
 #[test]
 fn a_renamed_program_takes_out_what_it_set_up() {

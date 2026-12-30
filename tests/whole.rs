@@ -651,6 +651,34 @@ fn the_record_of_the_start_says_what_was_printed() {
     assert!(prompt.contains(&format!("Shelf {} of", lost[2])), "{all}");
 }
 
+/// The record held 300 notes, and `last` said "not shown" of the newer ones.
+#[test]
+fn the_record_names_every_note_of_a_large_store() {
+    let p = Place::new("many", 9);
+    p.import((0..700).map(|i| format!("Shelf {i} holds jars")));
+    let new = p.remember(&["The kiln heats to 900 degrees"]);
+    let said: String = (1..=9).map(|n| p.part(n, "startup")).collect();
+    assert!(said.contains("All 701 notes") && said.contains("900 degrees"), "{said}");
+    let last = |rule: &str| p.run("shop", &["last", rule], "");
+    let of = last(&format!("#{new}"));
+    assert!(of.contains("Shown in the latest session here") && !of.contains("not shown"), "{of}");
+    let all = p.run("shop", &["last"], "");
+    let listed = all.lines().filter(|l| l.contains(" holds jars") || l.contains("900 degrees")).count();
+    assert_eq!((listed, all.contains("on record")), (701, false));
+    // A record as 0.32 kept it: 300 of them, and that there were more.
+    let db = p.db();
+    db.execute(
+        "DELETE FROM receipt_items WHERE id NOT IN (SELECT id FROM receipt_items ORDER BY id LIMIT 300)",
+        [],
+    )
+    .unwrap();
+    db.execute("UPDATE receipts SET flags = flags || 'm' WHERE via = 'start'", []).unwrap();
+    let all = p.run("shop", &["last"], "");
+    assert!(all.contains("and more: only 300 are on record"), "{all}");
+    let of = last(&format!("#{new}"));
+    assert!(of.contains("this may be one"), "{of}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_full_disk_does_not_bring_the_notes_with_every_message() {

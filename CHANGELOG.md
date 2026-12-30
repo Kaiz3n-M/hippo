@@ -21,10 +21,13 @@
 
 ### Fixed
 
-- `uninstall` and `setup` know the entries of the program that runs under another name (`hippo-mem-0.32.2`). They stayed, or were doubled.
-- `uninstall` no longer names another tool's server because a folder called hippo-mem is among its arguments. It lists half-written
-  files that a stopped setup left.
-- A `claude` that hangs during setup ends as well when the terminal is closed or setup is killed.
+- `uninstall` and `setup` know the entries of a program with a version in its name (`hippo-mem-0.33.0`), whichever version or plain
+  `hippo-mem` runs, and those of the running program whatever it is called. They stayed, or were there twice.
+- `uninstall` tells what runs hippo-mem from what only looks like it. Another tool's server is no longer named because a folder called
+  hippo-mem is among its arguments or its own name begins alike (`hippo-mem-proxy`). What you wrote by hand is: by `npx`, `env` or
+  `sh -c`, or from a folder with a space in its name. It also lists half-written files that a stopped setup left.
+- `hippo-mem last` knows every note that a session started with. It kept 300, and said of others that they were not shown.
+- A `claude` that hangs during setup ends as well when the terminal is closed or setup is killed. With `nohup` setup goes on.
 
 ## 0.32.2
 
