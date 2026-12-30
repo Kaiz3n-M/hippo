@@ -1,5 +1,10 @@
 # "Forget all about it", "don't save this", "leave it aside for now"
 
+**Corrected on 30 December 2026: the arm `line`, with instructions in CLAUDE.md, proves nothing.** We can't show that Claude Code loaded that file: it was not checked, and the raw logs are gone. As far as we can tell today (2.1.358), Claude Code loads no CLAUDE.md from its own
+scratch folder for a session (missing in 6 of 6 tries in one such folder, loaded in eight other places), and there is no record of where these sessions ran.
+It came out as `base` did (0 of 20 complete in both; 93 and 94 pieces gone). So "better than `line`" in point Forget 2 **is not proven**, though it is called met below; nor do the figures with `CLAUDE.md` from development count. The gain over `base`, 12 against 0 of 20, does not depend on it, and the rule was not met either way.
+
+
 A preprint of December 2026 (MemCtrl, arXiv 2612.16892) reports that none of 6
 memory systems and 2 chatbots follows all three requests reliably. This
 measures hippo on them, in real Claude Code sessions (Haiku 5.5).

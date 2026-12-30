@@ -1,5 +1,8 @@
 # Does the agent get better at doing things?
 
+**Added on 30 December 2026:** whether Claude Code loaded the CLAUDE.md of the condition `notes`, or the agent opened it, was not checked; that the note reached the agent is shown by 72 of 72 held-out units passed with it, against 2 of 72 without memory (controls left aside).
+
+
 `eval/agentic` asks whether memory carries *facts and conventions* into the
 next session. This asks whether it carries *how to do things*: a fix for a
 failure, the order of a release, a step that changed. Scripted sessions run

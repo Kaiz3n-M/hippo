@@ -11,6 +11,8 @@
 - **A correction to a published result.** In [sde-bench](eval/sdebench/live/README.md) we wrote that the plain notes file, with 47 of 81
   bugs fixed against 40 with hippo-mem, was loaded in every session. It was not: the agent had to open it, and in 34
   of 81 sessions it read none of the bug's notes. Loaded every time, as Claude Code usually does with such a file, it might well have done better.
+  In four older tests ([goon](eval/goon/README.md), [changed](eval/changed/README.md), [forget](eval/forget/README.md),
+  [source](eval/source/README.md)) we can't show either that the CLAUDE.md we compared with was loaded, so those comparisons prove nothing; the gains over hippo-mem without the feature do not depend on them.
 - **`hippo-mem never add kestrel` protects "kestrel".** It put the phrase "add kestrel" on the list and answered "added", so
   "kestrel" was stored all the same; `never list` put the word "list" there. Now `add`, `remove` (`delete`, `rm`) and `list`
   (`show`, `ls`) do what they say, and what can be read in two ways, such as `never save kestrel`, is refused with both commands.
@@ -768,7 +770,8 @@ all `HIPPO_…` variables, and `hippo pause` and `hippo resume` typed in a chat.
   no permission in either case. About a quarter of the stored answers
   were of use only for the task. Sessions with a dialog cost about 10% more. The
   filter knows English only, and one line in `CLAUDE.md` asking for the same
-  does about as well.
+  does about as well (whether that file was loaded was not checked; Haiku stored 17 of 21
+  answers with it and 0 of 20 without).
 
 ### Fixed
 

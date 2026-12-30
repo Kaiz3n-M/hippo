@@ -1,5 +1,8 @@
 # What the user decides in a question dialog
 
+**Added on 30 December 2026:** whether Claude Code loaded the CLAUDE.md of the arm `line` was not checked; that it did is likely, as Haiku stored 17 of 21 lasting answers with it and 0 of 20 without.
+
+
 Claude Code puts choices to the user with `AskUserQuestion`. The answer is no prompt, so hippo 0.19.0 never hears it. Two ideas were looked at:
 
 - **keep the answer** (built, `src/dialog.rs`): after an answered dialog the `post-tool` hook asks the agent to save what will last. hippo saves nothing itself.

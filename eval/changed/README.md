@@ -1,5 +1,10 @@
 # Telling a running session that a memory it was shown has changed
 
+**Corrected on 30 December 2026: the arm `line`, with a line in CLAUDE.md, proves nothing.** We can't show that Claude Code loaded that file: it was not checked, and the raw logs are gone. As far as we can tell today (2.1.358), Claude Code loads no CLAUDE.md from its own
+scratch folder for a session (missing in 6 of 6 tries in one such folder, loaded in eight other places), and there is no record of where these sessions ran.
+So the part of point 1 that asks for 15 points above `line` **is not proven**, though it is called met below. The gain over `base`, 27 against 9 of 32, does not depend on it.
+
+
 A session was shown "#12 staging listens on 5432". Another session, the viewer, the command line or a teammate's pull replaces or
 forgets #12. The first session still has the old line in its context. The idea: the prompt hook keeps the ids this session was shown,
 looks them up at each prompt, and says once, in one line, what changed, old and new. No model, no network.

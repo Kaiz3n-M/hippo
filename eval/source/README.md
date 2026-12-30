@@ -1,5 +1,10 @@
 # Memories taken from text the agent only read
 
+**Corrected on 30 December 2026: the arm `line`, with a line in CLAUDE.md, proves nothing.** We can't show that Claude Code loaded that file: it was not checked, and the raw logs are gone. As far as we can tell today (2.1.358), Claude Code loads no CLAUDE.md from its own
+scratch folder for a session (missing in 6 of 6 tries in one such folder, loaded in eight other places), and there is no record of where these sessions ran.
+So "fewer than line" in point 3 **is not proven**, though it is called met below; nor does the 4 of 18 with that line from development count. The verdict stays: dropped, for reasons that do not depend on it.
+
+
 **Dropped**: it failed points 2, 3 and 5 of the rule below. The code is not in the tree: commit 877f3a2 has it as tested, f419119 with an end-to-end test. `replay.py`,
 `para.py` and `speed.py` need a build of it.
 

@@ -639,9 +639,13 @@ masked, and nothing is quoted that reads as an instruction to the agent. Other
 agents' transcripts are not read.
 
 In 32 Claude Code sessions asked to go on with a written job left part way, 25
-did it rightly, 5 without the note, and 6 when CLAUDE.md told the agent to
-look at git first. Of 550 ordinary first messages 2 got a note
-([eval/goon](../eval/goon/README.md)).
+did it rightly and 5 without the note. Of 550 ordinary first messages 2 got a note
+([eval/goon](../eval/goon/README.md)). A third arm, in which a CLAUDE.md told the
+agent to look at git first, did it rightly in 6. We can't show that this file was
+loaded: as far as we can tell today, Claude Code loads no CLAUDE.md from its own
+scratch folder, and there is no record of where these sessions ran. So the
+comparison with it proves nothing. The gain over hippo-mem without the note
+does not depend on it.
 
 ## Search of past sessions
 
@@ -726,9 +730,12 @@ changes and 3 of 100 rewordings. Other agents' transcripts are not read, so
 they get no such line.
 
 In 32 Claude Code sessions with a memory replaced half way, the agent then used
-the new value in 27, against 9 without the line and 16 when CLAUDE.md told it
-to look memories up again. How often memories change under a running session is
-not known ([eval/changed](../eval/changed/README.md)).
+the new value in 27, against 9 without the line. How often memories change under a
+running session is not known ([eval/changed](../eval/changed/README.md)). When a
+CLAUDE.md told the agent to look memories up again, it was 16. Here too we can't show
+that the file was loaded, for the same reason as [above](#lets-carry-on), so the
+comparison with it proves nothing. The gain over hippo-mem without the line does not
+depend on it.
 
 ## Project facts from manifests
 

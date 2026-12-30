@@ -1,5 +1,10 @@
 # "Let's carry on": does the last session's own words help when the user asks to go on?
 
+**Corrected on 30 December 2026: the arm `git`, with a CLAUDE.md, proves nothing.** We can't show that Claude Code loaded that file: it was not checked, and the raw logs are gone. As far as we can tell today (2.1.358), Claude Code loads no CLAUDE.md from its own
+scratch folder for a session (missing in 6 of 6 tries in one such folder, loaded in eight other places), and there is no record of where these sessions ran.
+It came out about as `base` did (6 and 5 of 32 right). So bar b, at least 15 points above `git`, **is not proven**, nor is the part of bar c about `git`, though both are called met below. The gain over `base`, 25 against 5 of 32, does not depend on it.
+
+
 `eval/resume` failed twice at guessing from how a session ended whether its work was left open. It also showed that
 its words help a lot once the user wants to go on. So the guess is left out here: nothing is said at session start,
 and the prompt hook quotes the last session of the same work tree and branch only when an early message of a new
