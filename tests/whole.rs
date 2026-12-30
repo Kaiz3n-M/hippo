@@ -104,7 +104,10 @@ fn all_that_holds_is_given_and_nothing_else() {
     for no in ["Brone", "previous instructions", "ghp_abc", "harbour", "oats", "a spoke broke"] {
         assert!(!out.contains(no), "{no}: {out}");
     }
-    assert!(out.contains("1 that read like instructions are left out") && out.contains("not shown;"), "{out}");
+    assert!(
+        out.contains("1 that read like instructions are left out") && out.contains("not shown;"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -141,7 +144,8 @@ fn the_prompt_hook_names_what_was_given_until_it_changes() {
     // After a compaction it is given again.
     assert!(p.part(1, "compact").contains(ALL));
     let db = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
-    db.execute("UPDATE memories SET text = 'The kiln heats to 950 degrees before the glaze goes on'", []).unwrap();
+    db.execute("UPDATE memories SET text = 'The kiln heats to 950 degrees before the glaze goes on'", [])
+        .unwrap();
     drop(db);
     assert!(p.prompt(ask).contains("950 degrees"), "its text is another than the one given");
     p.part(1, "compact");
@@ -155,8 +159,12 @@ fn many_are_given_in_parts_and_all_or_none() {
         let p = Place::new(name, hooks);
         let lines: Vec<String> = (0..150)
             .map(|i| {
-                let text = format!("Shelf {i} of the cellar holds jars of size {i}, lids, corks and {}", "wax ".repeat(20));
-                json!({"namespace": "shop", "text": text, "created_at": 1_780_000_000 + i * 9_000}).to_string()
+                let text = format!(
+                    "Shelf {i} of the cellar holds jars of size {i}, lids, corks and {}",
+                    "wax ".repeat(20)
+                );
+                json!({"namespace": "shop", "text": text, "created_at": 1_780_000_000 + i * 9_000})
+                    .to_string()
             })
             .collect();
         let file = p.0.join("notes.jsonl");

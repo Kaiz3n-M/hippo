@@ -25,6 +25,7 @@ flag. Flags win over variables.
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
+| `HIPPO_ALL_NOTES=3000` / `--all-notes 3000` | off | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens ([all notes](#all-notes)) |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
 | `HIPPO_SESSIONS_HINT=1` | off | when a message asks about an earlier session, the prompt hook tells the agent how to search them (about 40 tokens, on such messages only; see [past sessions](how-it-works.md#search-of-past-sessions)). Set it where the hooks run |
 | `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo-mem scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
@@ -34,6 +35,34 @@ Agent config locations that `hippo-mem setup` honours: `CODEX_HOME` (Codex),
 `COPILOT_HOME` (Copilot CLI) and `XDG_CONFIG_HOME` (Zed); on Windows also
 `USERPROFILE` (home) and `APPDATA` (VS Code, Zed, Claude Desktop). See
 [agents.md](agents.md).
+
+## All notes
+
+A session starts with a brief of 1,500 characters, and each message brings the
+few notes that match it. While a project has only some dozens of notes, the
+agent can have them all instead:
+
+```sh
+hippo-mem setup claude-code --all-notes 3000    # tokens; 0 turns it off
+```
+
+As long as all notes of the project fit, a session starts with every one of them, by
+conversation, and the hook on your messages then only gives the numbers of those
+that match. Above the budget all is as without the setting, never a part of the
+notes. What is left out of the brief stays out here too: notes of other
+projects, ended and replaced ones, those that read like instructions; secrets
+are masked, and notes for certain files wait for those files.
+
+**It makes every session cost more, also one that needs no note**: about 2,700 tokens
+at 50 notes and 22,000 at 320, written to the cache once and read from it at each
+request, and once more after each compaction. For a session of 30 requests with Claude Opus 5.6
+that is about $0.03 and $0.24 at list prices (cache of five minutes). It is therefore off. We reckon that it can pay up to
+about 3,000 tokens, some 40 notes; whether agents do better with it has not been measured ([eval/whole](../eval/whole/README.md)).
+
+Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds a
+hook for each further 9,000. The largest budget is 24,000 tokens; above 8,000 a
+session start takes noticeably longer (23 ms at 320 notes). With only the variable set, or with the plugin, there is
+one hook, and room for about 6,500 characters. `setup` run again keeps the budget.
 
 ## Models and offline use
 

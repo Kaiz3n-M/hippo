@@ -11,9 +11,9 @@
 //! claude-code --all-notes N` adds as many hooks as N needs, and each prints its
 //! part. Only what the hooks that are there can carry counts as fitting.
 
+use crate::day::date;
 use crate::engine::{Engine, Memory};
 use crate::last::Why;
-use crate::day::date;
 use crate::mcp::GLOBAL;
 use crate::{confirmed, hook, named, origin, paths, playbook, stack};
 use anyhow::Result;
@@ -118,13 +118,19 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
     let mut left = 0;
     for (k, ms) in &groups {
         let day = date(ms[0].created_at);
-        let head = if k.starts_with('\n') && ms.len() > 1 { format!("{day}, one conversation:") } else { format!("{day}:") };
+        let head = if k.starts_with('\n') && ms.len() > 1 {
+            format!("{day}, one conversation:")
+        } else {
+            format!("{day}:")
+        };
         for m in ms {
             let long = m.text.chars().count() > LONG;
             let mut x = if long { named::named(m) } else { (*m).clone() };
             // How it was saved helps nobody who reads them all.
             x.tags.retain(|t| t != "captured" && t != "auto");
-            let Some(mut l) = (if long && crate::inject::flag(&m.text).is_some() { None } else { hook::note(&x, &notes) }) else {
+            let Some(mut l) =
+                (if long && crate::inject::flag(&m.text).is_some() { None } else { hook::note(&x, &notes) })
+            else {
                 e.trace.put(m.id, Why::Flagged);
                 left += 1;
                 continue;
@@ -231,7 +237,10 @@ pub fn pointed(e: &Engine, body: &str, ids: &[i64], noted: impl Fn(i64) -> bool)
         whole = true;
     }
     if !names.is_empty() {
-        out.push_str(&format!("(Given at the start of this session, look at them again: {})\n", names.join(", ")));
+        out.push_str(&format!(
+            "(Given at the start of this session, look at them again: {})\n",
+            names.join(", ")
+        ));
     }
     (out, whole)
 }

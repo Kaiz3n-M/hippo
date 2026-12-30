@@ -247,7 +247,8 @@ the right things at the right moments.
   manifests): pnpm 9.1.0, Node 20, TypeScript, Next.js 14, Vitest …"*, even
   in a project with nothing saved yet. See [project facts from
   manifests](how-it-works.md#project-facts-from-manifests);
-  `HIPPO_NO_MANIFEST=1` turns it off.
+  `HIPPO_NO_MANIFEST=1` turns it off. In Claude Code a small project can have
+  [all its notes](configuration.md#all-notes) there instead.
 - **Outdated memories get corrected, not duplicated.** When the brief or a
   recall shows a memory marked *may be outdated* (it names code that
   changed), hippo-mem asks the agent to save the current fact with

@@ -1,0 +1,72 @@
+# All notes at the session start, while they are few
+
+30 December 2026, on open material, without any model call. [PLAN.md](PLAN.md) has the rule, committed first, and what was changed after the first measurement.
+Whether an agent does better with it is **not known**: no session was run.
+
+**With `--all-notes` everything that a task needs stands before the agent, as long as the project is small. It costs every session more, also those that need nothing, so it is off by default.**
+
+## What is in view
+
+Of a bug's own notes (33 bugs of sde-bench, 8.4 each), and characters given:
+
+| notes | | after the start | with the prompt | start | prompt |
+|---:|---|---:|---:|---:|---:|
+| 50 | today | 36% | 79% | 1,869 | 1,301 |
+| | all notes | 100% | 100% | 10,102 | 266 |
+| 320 | today | 32% | 77% | 1,865 | 1,264 |
+| | all notes, 24,000 tokens | 100% | 100% | 62,352 | 260 |
+| 1,000 | today, and with the setting | 0% | 55% | 1,873 | 1,195 |
+
+After the start `today` looks better here at 50 and 320 than it is: the bug's own notes were imported last, and the brief likes new ones.
+On the two sets of [together](../together/PLAN.md) (320 notes, 96 tasks) the parts of a decision in view go from 60% and 71% to 100%.
+At 5,000 notes one store was tried: as today.
+
+The other ways, reckoned from the texts:
+
+- **Only as many as fit**, the newest first: at 320 notes 8,000 tokens hold 45% of a bug's own notes. Today's brief and prompt hook hold 77% with 1,200 tokens. Half a list is worse than a search. (Most used first could not be tried: these stores have no use.)
+- **An index**, 60 characters a note: 21,000 characters at 320 notes, a third of all of them whole, and 66,000 at 1,000. It holds no fact, only a reason to call `recall`, which the agent did in 20 to 41 sessions of 81 to 99. Not built.
+
+## The bars
+
+| | | |
+|---|---|---|
+| 1 | all own notes in view where they fit | held: 66 of 66, 96 of 96 |
+| 2 | nothing that has to stay out | held, by tests of each kind |
+| 3 | off: the same as 0.31.0, byte for byte | held: 100 of 100 stores |
+| 4 | above the budget: as today | held: 34 of 34 |
+| 5 | time | on: **missed at 24,000 tokens, held at 3,000 and 8,000**; off: within the noise, strictly missed in two of eight cases (below) |
+| 6 | no part over 10,000 characters | held: longest 9,380. 2.7 characters a token, from three whole readings of a file (2.67 to 2.74) |
+| 7 | the prompt hook's text at least 70% less | held: -79%; the first form **missed** it by 0.1 points. At other prompts never longer |
+| 8 | a session that needs nothing costs no more | **missed**: about 2,700 tokens more at 50 notes, 22,000 at 320. So the default stays off |
+
+Time of the session start, all its hooks at once, medians of 80 rounds (the control against a copy of itself: +1.6% to +3.5%):
+off +1.0% to +3.3%. Taken strictly that misses the bar (3%, upper end 5%) in two of eight cases: once +3.3%, where the copy had +3.5%, and once an upper end of +6.5%, on a busy computer, where the copy's was +8.2%. No loss can be told from noise; 3,000 tokens at most +2.6 ms; 8,000 tokens +3.6 ms at 110 notes, +4.2 ms at 5,000;
+24,000 tokens +23 ms at 320 notes (bar: 20) and +8 ms at 5,000 (bar: 5).
+
+## What it costs (bar 9)
+
+More than today, at list prices of 30 December 2026, the notes written to the cache once and read from it at each further request. First with a cache of five minutes, then of one hour:
+
+| | 1 request | 7 | 30 | 100 |
+|---|---|---|---|---|
+| 50 notes, Haiku 5.5 | $0.0003 / 0.0005 | 0.0005 / 0.0007 | 0.0011 / 0.0013 | 0.0030 / 0.0032 |
+| 50 notes, Opus 5.6 | $0.013 / 0.021 | 0.017 / 0.025 | 0.029 / 0.037 | 0.066 / 0.074 |
+| 320 notes, Haiku 5.5 | $0.0028 / 0.0044 | 0.0041 / 0.0057 | 0.0091 / 0.0108 | 0.025 / 0.026 |
+| 320 notes, Opus 5.6 | $0.11 / 0.18 | 0.14 / 0.20 | 0.24 / 0.30 | 0.55 / 0.61 |
+
+Each compaction writes them again.
+
+In sde-bench a session cost $0.0036 and 49% of the bugs were fixed. For the same cost a fixed bug, 56% to 59% would have to be fixed with 50 notes given. With 320 it cannot be had: over 100%.
+If all notes in view did as well as the arm with the file (58%), up to 2,400 to 3,400 tokens would pay for themselves, about 40 notes; if as well as its sessions that read all of a bug's notes
+(89%, and those chose to read), 11,000 to 15,600, about 150. Sessions there are short and the model is cheap; in a long session the share is smaller. What a wrong fix costs a person is not in this.
+
+By the rule the documents name **3,000 tokens**, some 40 notes.
+
+## Two things found on the way
+
+- **The plain file of [sdebench/live](../sdebench/live/README.md) was not loaded in every session.** See PLAN.md; the documents there are corrected.
+- The marks "superseded by #12" are right often enough on a few notes that match, and mostly wrong over a whole store. PLAN.md, change 3.
+
+## What only sessions can tell
+
+Whether an agent uses 60,000 characters of notes; whether a number is enough to send it back to one; whether so much text does harm where it is not needed.

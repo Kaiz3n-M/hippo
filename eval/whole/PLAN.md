@@ -51,3 +51,4 @@ A failed bar is reported as failed. Changes after the first measurement are list
 3. Two notes of which one seems to say that the other has changed are marked so where the hook or `recall` shows a few that match. Over all notes these marks were mostly wrong
    (170 in 35 stores; "boltons dropped Python 2.6" was called superseded by a note on something else, and parts of a decision by another part of it). They are left out here:
    "newest value only" is what the store knows as replaced.
+4. After change 2 and 3 bar 5 was measured again, and also with budgets of 3,000, 8,000 and 12,000 tokens, which the plan did not name. 24,000 still misses it. The results are in README.md.

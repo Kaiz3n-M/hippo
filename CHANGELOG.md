@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`--all-notes`: a small project's notes all at the session start (Claude Code, off by default).**
+  `hippo-mem setup claude-code --all-notes 3000` gives the agent every note of the project, by
+  conversation, as long as they fit that many tokens; the hook on your messages then only gives the numbers of
+  those that match. Above the budget nothing changes. Of what a task needs, everything stands before the agent instead of 77%
+  (33 bugs, 320 notes). **Every session costs more**, about 2,700 tokens at 50 notes and 22,000 at 320, so it
+  is off, and whether agents do better with it is not measured
+  ([docs](docs/configuration.md#all-notes), [eval/whole](eval/whole/README.md)).
+
 ## 0.31.1
 
 ### Changed

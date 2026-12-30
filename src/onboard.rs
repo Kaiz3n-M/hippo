@@ -118,7 +118,13 @@ pub fn setup_all(
         download()?;
         for t in todo {
             println!("\n{}", t.name());
-            let options = setup::Options { dry_run: false, no_hooks: o.no_hooks, remove: false, many: true, all_notes: None };
+            let options = setup::Options {
+                dry_run: false,
+                no_hooks: o.no_hooks,
+                remove: false,
+                many: true,
+                all_notes: None,
+            };
             if let Err(e) = t.run(options) {
                 println!("    {e:#}");
                 if !broken.contains(&t.name()) {
@@ -209,9 +215,13 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
         if dry_run {
             p.lines.iter().for_each(|l| println!("    would {l}"));
             broken.extend(p.left.into_iter().map(|l| (t.name(), l)));
-        } else if let Err(e) =
-            t.run(setup::Options { dry_run: false, no_hooks: false, remove: true, many: true, all_notes: None })
-        {
+        } else if let Err(e) = t.run(setup::Options {
+            dry_run: false,
+            no_hooks: false,
+            remove: true,
+            many: true,
+            all_notes: None,
+        }) {
             broken.push((t.name(), format!("{e:#}")));
         }
     }
