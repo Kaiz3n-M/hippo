@@ -969,7 +969,7 @@ pub fn undone_by(conn: &Connection, old: i64, gone: &[i64], before: bool) -> Res
     }
     conn.execute_batch(SCHEMA)?;
     let sids = |id: i64| -> Result<Vec<(String, String, i64)>> {
-        let q = "SELECT namespace, sid, state FROM team_memories WHERE memory_id = ?1";
+        let q = "SELECT namespace, sid, state FROM team_memories WHERE memory_id = ?1 ORDER BY rowid";
         let mut q = conn.prepare_cached(q)?;
         let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
         Ok(q.query_map([id], row)?.collect::<rusqlite::Result<_>>()?)
@@ -996,8 +996,10 @@ pub fn undone_by(conn: &Connection, old: i64, gone: &[i64], before: bool) -> Res
     let away = "SELECT 1 FROM team_memories t JOIN team_wrote w USING (memory_id)
                 WHERE t.namespace = ?1 AND sid = ?2 AND state != ?3 AND own = 0
                   AND NOT EXISTS (SELECT 1 FROM memories m WHERE m.id = t.memory_id)";
-    // Through every line it had, and every line of what stood between.
-    let mut look: Vec<(String, String, String)> = mine.into_iter().map(|m| (m.0, m.1.clone(), m.1)).collect();
+    // From its latest line: what had replaced one before that was undone, and what the team
+    // has said of it since is there. Through every line of what stood between.
+    let last = mine.into_iter().next_back();
+    let mut look: Vec<(String, String, String)> = last.into_iter().map(|m| (m.0, m.1.clone(), m.1)).collect();
     let mut seen = HashSet::new();
     while let Some((ns, sid, from)) = look.pop() {
         if !seen.insert((from.clone(), sid.clone())) {
@@ -2302,10 +2304,11 @@ fn its_lines(
     entries: &BTreeMap<String, Entry>,
     known: &HashMap<String, Mapped>,
 ) -> Result<()> {
-    for x in entries.values().filter(|x| x.superseded_by.is_some() && !x.deleted) {
-        if (x.id == *first || x.again.as_ref() == Some(first)) && !known.contains_key(&x.id) {
-            set_mapping(engine, ns, &x.id, mid, OVER)?;
-        }
+    let new = |x: &&Entry| x.stage() == 1 && x.first() == first && !known.contains_key(&x.id);
+    let mut its: Vec<&Entry> = entries.values().filter(new).collect();
+    its.sort_by_key(|x| x.nth());
+    for x in its {
+        set_mapping(engine, ns, &x.id, mid, OVER)?;
     }
     Ok(())
 }

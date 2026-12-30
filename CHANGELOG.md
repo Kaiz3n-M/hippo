@@ -54,6 +54,8 @@ The two changes under Changed are in the prompt hook of Claude Code, and for Eng
   not told of the second step.
 - A value of yours that a teammate had replaced, and that stayed as their new one was gone, did not go behind the new one
   when an undo brought that back: you had both.
+- If you deleted a note of yours, the older value of a teammate behind it could come back for the whole team, although its
+  writer had replaced it since.
 - `hippo-mem team status` counted a memory as shared that another folder of the project, since deleted, had not been able to write to
   its file. It now lists it apart, with the command that shares it.
 - **With npm, a kept program that is empty or cut off** (a full disk, a crash) no longer fails every start with

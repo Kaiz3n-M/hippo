@@ -68,9 +68,12 @@ impl Person {
     fn new(root: PathBuf) -> Person {
         std::fs::create_dir_all(root.join(".git")).unwrap();
         let mut e = Engine::in_memory(None).unwrap();
-        // The team file goes by the real time.
-        let now =
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        // The team file goes by the real time, and which of two at once is the later by a hash
+        // of it: a failure says the time, to be given again as HIPPO_STORES_AT.
+        let given = std::env::var("HIPPO_STORES_AT").ok().and_then(|s| s.parse().ok());
+        let now = given.unwrap_or_else(|| {
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64
+        });
         e.params.clock = Some(now);
         e.source = source::CLI;
         e.project = Some(NS.into());
@@ -1131,7 +1134,8 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
         }
         let stop = stop.or_else(|| back([&two[0], &two[1]], &remote, &ended));
         if let Some(why) = stop.or_else(|| nowhere(&remote)) {
-            return Some((why.clone(), format!("  seed {seed}: {why}\n{log}{remote}")));
+            let at = two[0].now;
+            return Some((why.clone(), format!("  seed {seed} at {at}: {why}\n{log}{remote}")));
         }
         let files = two.iter().map(|p| std::fs::read_to_string(team::file_in(&p.root)).unwrap());
         let files = files.collect::<String>() + &remote;
