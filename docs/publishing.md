@@ -160,7 +160,7 @@ repository. This job has not been run.
 From 0.29.0 on both Linux files need glibc 2.35 at most (Ubuntu 22.04, Debian 12
 and newer): `release.yml` builds them on Ubuntu 22.04, and the job fails if a
 file needs a newer one. Those of 0.18.0 to 0.28.1 were built on `ubuntu-latest`
-and need more; 0.28.1 needs 2.43 on x64 and 2.38 on arm64.
+and need more; 0.28.1 needs 2.43 on x64 and 2.38 on arm64, 0.29.0 needs 2.34 on both.
 
 `release.js` reads the number from each binary into `checksums.json`, and the
 npm package refuses an older system with a message that says to build from
