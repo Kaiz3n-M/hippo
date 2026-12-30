@@ -2147,6 +2147,15 @@ directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
 
+Measured in December 2026, on 0.30 and 0.31:
+- **Asking the agent whether a note still holds when it changes the line the note is about.** In its blind run 36 of 80
+  outdated notes were asked about (50% was the bar), and 54 of 102 questions were needless, one for 4.3 edits (one for 10
+  was the bar). Before it, letting hippo-mem judge by itself whether a file has overtaken a note caught 1 of 80
+  ([eval/edit](../eval/edit/PLAN.md), [eval/newer](../eval/newer/PLAN.md)).
+- **Keeping how a problem was solved** as a note, asked of the agent at the end of the turn. On development sessions the
+  notes were right, but one of two cost figures was +29.0% (bar 25%), and the test could not have shown harm where a new
+  problem only looks the same. Stopped before a blind run ([eval/solved](../eval/solved/PLAN.md)).
+
 Measured in December 2026, on 0.18 and 0.19:
 - **Following Claude Code's own memory folder** without being asked to import
   it again. It kept hippo-mem right: 72 of 72 changed notes were up to date, against

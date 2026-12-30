@@ -1,0 +1,56 @@
+{
+ "about": "Commits at which a note stopped being true, beside the commit that brought the label's value: changes that were undone later, and earlier steps of a change. Read by hand from the differences.",
+ "colegio-valdeluna": {
+  "2508e": [
+   42
+  ]
+ },
+ "furrowmesh": {
+  "38a3f": [
+   37,
+   38
+  ]
+ },
+ "larkfield-booking": {
+  "a9db3": [
+   44,
+   42
+  ],
+  "3e439": [
+   18
+  ]
+ },
+ "millmarrow-bakeries": {
+  "7de9d": [
+   44,
+   11
+  ]
+ },
+ "nordkamm-spedition": {
+  "ba71f": [
+   1
+  ],
+  "1aafe": [
+   16,
+   30,
+   1
+  ]
+ },
+ "ostrey-rates-desk": {
+  "3e3b7": [
+   36,
+   35
+  ]
+ },
+ "quillon-tide-museum": {
+  "60463": [
+   34,
+   40
+  ]
+ },
+ "tinpot-otter-saltmarsh": {
+  "2a0c2": [
+   43
+  ]
+ }
+}
