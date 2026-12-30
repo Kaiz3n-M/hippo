@@ -98,3 +98,34 @@ On what is known by now, worked out without the hook:
 | sde-bench, own among 316 | 51% to 67% | 8 to 15 | +21% | | |
 
 The second blind run has the same bars, each to be held in both stores. New material: three other projects, 18 conversations of the same make, written after this was committed; at most 30 model calls. One run. If a bar is missed, the rule is not taken.
+
+## Second blind run: bars 1 to 7 held in both stores
+
+36 tasks, 18 messages about things never decided, 24 ordinary ones; 194 notes from 18 conversations (27 model calls, 72 in all), beside the 316 others, and beside 1,000 more. 144 parts.
+
+| bar | small store (510) | large store (1,510) |
+|---|---:|---:|
+| 1. parts in view, +15 points, lower end above +5 | 51.9% to 70.5%: +18.6 (+10.7 to +25.7) | 50.2% to 67.9%: +17.6 (+10.8 to +24.2) |
+| 2. all parts in view, not fewer | 2 to 18 | 2 to 17 |
+| 3. notes lost, 0 | 0 | 0 |
+| 4. speaks at other prompts, 0 | 0 | 0 |
+| 5. characters at all prompts, at most +25% | +23.2% | +16.2% |
+| 6. characters where the answer is not stored, at most +15% | +13.5% | +5.2% |
+| 7. companions of the decision asked for, several decisions, at least 60% | 28 of 43 (65%) | 26 of 38 (68%) |
+
+What gets worse, and what this does not show:
+
+- **More text**: at the tasks 29% and 26%. Of the messages without a stored answer 7 of 42 and 4 of 42 got companions, which are of no use there; at those about things never decided alone the text grew by 20% in the small store, 5% in the large one.
+- A third of what comes along where several things were decided is about another of them.
+- Where no part was shown before (3 and 4 tasks), none is now: a companion needs two notes that were found.
+- Where a conversation decided only one thing the gain is small: 57% to 65% and 54% to 60%, at 3 and 2 of 9 tasks. In the first material it was larger. Nine tasks are few.
+- Whether an agent does better with it was not measured.
+- The conversations are invented, in English, of 16 to 33 messages, and read by `capture`; the marks are by the agent that ran this, which is a model.
+
+**Bar 8, notes without a source**: held. 3,640 prompts of eval/find and eval/pair, 2,057 of them answered: the same bytes.
+
+**Bar 9, time**: not measured yet; the computer was never quiet enough (load below 4). As a substitute, processor instructions of the whole hook, which do not depend on the load, 9,992 notes, 30 questions, median of three: +0.03% (at most +1.35%) with ten notes a conversation, +0.83% (at most +1.47%) if all are one conversation; the old build against itself up to +1.11%. Companions came at one of the 30.
+
+## What would come next
+
+A small test with agents, not run: the 27 bugs of sde-bench, three sessions each, with next-0.30 and with this, 162 sessions by the same runner. It needs Docker, and it would not be blind, as the rule was worked out on these bugs. By the counts above it can only show a large difference: 81 sessions a side found +45.7 points with a range of 35.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.31.0
+
+### Changed
+
+- **When two notes the prompt hook shows came from the same conversation, up to two others that
+  were saved close by come along.** What is decided in one conversation becomes several notes, and
+  only those that share words with your message were shown. On conversations written for this
+  ([eval/together](eval/together/PLAN.md); 36 tasks, 1,510 notes), of what a task needs 68% stood
+  before the agent instead of 50%, and all of it at 17 tasks instead of 2. The hook speaks up at the
+  same messages, and its text is 16% longer (23% among 510 notes). Two of three such notes are
+  about the same decision. Whether the agent then does better was not measured. It needs notes that
+  know their conversation: those of `capture` and of the hooks, or saved in a session, not imported ones.
+
 ## 0.30.0
 
 The two changes under Changed are in the prompt hook of Claude Code, and for English only.

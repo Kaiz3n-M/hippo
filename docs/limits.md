@@ -48,6 +48,10 @@
   47 of 70 such questions in a blind test, at 52 of 70 among 1,000 other memories.
   Whether answers get better by it was not measured
   ([eval/pair](../eval/pair/PLAN.md)).
+- **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same
+  conversation come along where two are shown; at half of the tasks of a test a part was still
+  missing, and a third of the notes that came along were about something else
+  ([eval/together](../eval/together/PLAN.md)). Imported notes, and those saved outside of a session, bring none.
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default
   threshold only 51% of such questions in our dataset get their answer in the
