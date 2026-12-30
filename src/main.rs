@@ -2957,13 +2957,17 @@ async fn run() -> Result<()> {
         Cmd::Doctor { json } => {
             let mark = |ok: bool| if ok { "ok  " } else { "!!  " };
             let mut checks = Vec::new();
-            let mut wrong = 0;
+            // Marked like a warning, and the exit code is 1.
+            const BROKEN: &str = "!!! ";
+            let (mut wrong, mut broken) = (0, false);
             let mut say = |mark: &str, message: String| {
-                wrong += usize::from(mark == "!!  ");
+                wrong += usize::from(mark.starts_with("!!"));
+                broken |= mark == BROKEN;
                 if json {
                     let status = match mark {
                         "ok  " => "ok",
                         "!!  " => "warning",
+                        BROKEN => "problem",
                         _ => "info",
                     };
                     checks.push(json!({"status": status, "message": message}));
@@ -3020,6 +3024,7 @@ async fn run() -> Result<()> {
             let shown = |status: setup::Status| match status {
                 setup::Status::Ok => "ok  ",
                 setup::Status::Stale => "!!  ",
+                setup::Status::Broken => BROKEN,
                 setup::Status::Off => "--  ",
             };
             for (status, msg) in setup::claude_code_status() {
@@ -3060,12 +3065,18 @@ async fn run() -> Result<()> {
                     "doctor",
                     json!({"hippo_mem": env!("CARGO_PKG_VERSION"), "binary": exe, "checks": checks}),
                 );
+                if broken {
+                    std::process::exit(1);
+                }
                 return Ok(());
             }
             match wrong {
                 0 => println!("\nNothing to mend."),
                 1 => println!("\nOne line marked !! needs a look."),
                 n => println!("\n{n} lines marked !! need a look."),
+            }
+            if broken {
+                std::process::exit(1);
             }
         }
         Cmd::Scan { apply } => {

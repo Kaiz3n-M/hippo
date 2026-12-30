@@ -91,7 +91,7 @@ fn is_run(word: &str) -> bool {
 }
 
 /// Programs that run what comes after them.
-const RUNNERS: [&str; 34] = [
+const RUNNERS: [&str; 48] = [
     "env",
     "exec",
     "sh",
@@ -126,7 +126,24 @@ const RUNNERS: [&str; 34] = [
     "start",
     "docker",
     "podman",
+    "timeout",
+    "gtimeout",
+    "stdbuf",
+    "setsid",
+    "ionice",
+    "chrt",
+    "tini",
+    "dumb-init",
+    "xargs",
+    "mise",
+    "asdf",
+    "op",
+    "dotenv",
+    "ssh",
 ];
+
+/// Options of those that come right before the program.
+const BEFORE: [&str; 11] = ["-y", "--yes", "-c", "-lc", "-ic", "-i", "-it", "-q", "-S", "--", "-Command"];
 
 fn is_runner(word: &str) -> bool {
     let name = stem(word);
@@ -141,7 +158,9 @@ fn words(line: &str) -> Vec<String> {
         match c {
             _ if quote == Some(c) => quote = None,
             '"' | '\'' if quote.is_none() => quote = Some(c),
-            '\\' if quote.is_none() && rest.peek() == Some(&' ') => word.extend(rest.next()),
+            '\\' if quote.is_none() && rest.peek().is_some_and(|c| [' ', '"', '\''].contains(c)) => {
+                word.extend(rest.next())
+            }
             ' ' | '\t' | '\n' | ';' | '&' | '|' if quote.is_none() => {
                 out.push(std::mem::take(&mut word));
                 if !c.is_whitespace() {
@@ -163,58 +182,88 @@ fn is_rooted(w: &str) -> bool {
 
 /// Whether `command` is a line for a shell and not one path that has spaces.
 fn is_line(command: &str) -> bool {
+    if !command.contains(char::is_whitespace) || Path::new(command).is_file() {
+        return false;
+    }
     let end = command.split_whitespace().last().unwrap_or_default();
-    let path = !command.contains(['"', '\'']) && end.contains(['/', '\\']) && !is_rooted(end);
-    command.contains(char::is_whitespace) && !path && !Path::new(command).is_file()
+    let does = command.contains(['"', '\'', ';', '|', '<', '>', '`']) || command.contains("&&");
+    does || command.split_whitespace().any(is_told) || !end.contains(['/', '\\']) || is_rooted(end)
 }
 
-/// Whether `command` with `args` runs hippo-mem: itself, by a shell or by a package runner. One of
-/// the arguments of another program is only a folder that is called so, unless it is told to serve.
-fn runs(command: &str, args: &[&str]) -> bool {
-    let told = |w: &String| w == "serve" || w == "hook";
+/// `serve` or `hook`, also with where its output goes.
+fn is_told(w: &str) -> bool {
+    ["serve", "hook"].contains(&w.split(['>', '<']).next().unwrap_or_default())
+}
+
+/// Whether an entry runs hippo-mem.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Runs {
+    #[default]
+    No,
+    /// It names it so that it may well.
+    Maybe,
+    Yes,
+}
+
+/// Whether `command` with `args` runs hippo-mem: itself, by a shell or by a package runner. What
+/// follows an option of another program, and a folder that is called so, is not run.
+fn runs(command: &str, args: &[&str]) -> Runs {
     let line = is_line(command);
-    if !line && is_run(command) {
-        return true;
+    if !line && is_run(command) || args.is_empty() && runs_our_hook(command) {
+        return Runs::Yes;
     }
     let mut said = if line { words(command) } else { vec![command.to_string()] };
     said.extend(args.iter().map(|a| a.to_string()));
     // `sh -c '…'`: a line of its own.
-    let mut all: Vec<String> = Vec::new();
+    let (mut all, mut runner): (Vec<String>, bool) = (Vec::new(), false);
     for w in said {
-        if all.iter().any(|c| is_runner(c)) && is_line(&w) {
+        if runner && is_line(&w) {
             all.push(";".into());
             all.extend(words(&w));
         } else {
+            runner |= is_runner(&w);
             all.push(w);
         }
     }
-    all.split(|w| [";", "&", "|"].contains(&w.as_str())).any(|part| {
-        let skipped = |w: &&String| {
-            w.starts_with('-')
-                || w.contains('=')
-                || w.len() == 2 && w.starts_with('/')
-                || w.bytes().all(|b| b.is_ascii_digit())
-                || is_runner(w)
-        };
-        let from = part.iter().take_while(skipped).count();
-        let image = part.iter().any(|w| ["docker", "podman"].contains(&stem(w).as_str()));
-        let by_itself = part.get(from).is_some_and(|w| is_run(w)) && part[from..].iter().any(told);
-        by_itself
-            || (1..part.len()).any(|i| {
-                let w = &part[i - 1];
-                let value = i > 1 && part[i - 2].starts_with('-') && part[i - 2] != "--";
-                let program = match w.contains(['/', '\\']) {
-                    true => Path::new(w).is_file() || image && !is_rooted(w),
-                    false => !value,
-                };
-                told(&part[i]) && is_run(w) && program
-            })
-    })
+    let parts = all.split(|w| [";", "&", "|"].contains(&w.as_str()));
+    parts.map(part_runs).max().unwrap_or_default()
+}
+
+/// The same of one command of a line.
+fn part_runs(part: &[String]) -> Runs {
+    let Some(told) = part.iter().rposition(|w| is_told(w)) else { return Runs::No };
+    let skipped = |w: &&String| {
+        w.starts_with('-')
+            || w.contains('=') && !w.contains(char::is_whitespace)
+            || w.len() == 2 && w.starts_with('/')
+            || w.bytes().all(|b| b.is_ascii_digit())
+            || is_runner(w)
+    };
+    let is_us = |i: usize| i < told && is_run(&part[i]) && !Path::new(&part[i]).is_dir();
+    // The option that `i` may be the value of.
+    let option = |i: usize| i > 0 && part[i - 1].starts_with('-') && !BEFORE.contains(&part[i - 1].as_str());
+    let first = part.iter().take_while(skipped).count();
+    if is_us(first) && !option(first) {
+        return Runs::Yes;
+    }
+    // `cargo run --bin hippo-mem -- serve`, `npx -p hippo-mem …`.
+    let named = |i: usize| is_us(i) && ["--bin", "-p", "--package"].contains(&part[i - 1].as_str());
+    let before =
+        |i: usize| is_told(&part[i + 1]) && is_us(i) && (!option(i) || Path::new(&part[i]).is_file());
+    // `node …/hippo-mem/bin/cli.js serve`.
+    let script = |w: &String| {
+        let w = w.replace('\\', "/");
+        w.contains("/hippo-mem/") && [".js", ".mjs", ".cjs", ".ts", ".py"].iter().any(|e| w.ends_with(e))
+    };
+    let maybe = is_us(first)
+        || (1..told).any(|i| named(i) || before(i))
+        || part[1.min(told)..told].iter().any(script);
+    if maybe { Runs::Maybe } else { Runs::No }
 }
 
 /// The texts by which an entry of an agent's settings, a server or a hook, runs a program, each
 /// with whether that is hippo-mem.
-pub fn programs(entry: &Value) -> Vec<(String, bool)> {
+pub fn programs(entry: &Value) -> Vec<(String, Runs)> {
     let list = |v: &Value| -> Vec<String> {
         v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
     };
@@ -234,23 +283,40 @@ pub fn programs(entry: &Value) -> Vec<(String, bool)> {
     out
 }
 
-pub fn runs_us(entry: &Value) -> bool {
-    programs(entry).iter().any(|p| p.1)
+pub fn runs_us(entry: &Value) -> Runs {
+    programs(entry).iter().map(|p| p.1).max().unwrap_or_default()
 }
 
-/// A hook command our setup wrote, by any version from any path:
-/// `<path to hippo> hook <one of our events> …`.
+/// A hook command our setup wrote, by any version from any path: `<path to hippo> hook <one of our
+/// events> …`. One program and its arguments: a line that does more is somebody's own.
 pub fn is_our_hook(command: &str) -> bool {
+    let plain = |c: char| c.is_alphanumeric() || " -_./:=,+@".contains(c);
     command.rsplit_once(" hook ").is_some_and(|(program, rest)| {
-        is_hippo(program) && rest.split_whitespace().next().is_some_and(|e| EVENTS.contains(&e))
+        let quoted = program.trim_start().starts_with('\'');
+        let one = words(program).len() == 1 && (quoted || !program.contains(['`', '<', '>', '(']));
+        one && rest.chars().all(plain) && runs_our_hook(command)
     })
+}
+
+/// A hook command that runs ours, whatever else it does.
+pub fn runs_our_hook(command: &str) -> bool {
+    !our_events(command).is_empty()
+}
+
+/// The events that a hook command tells hippo-mem.
+pub fn our_events(command: &str) -> Vec<&str> {
+    let all = command.match_indices(" hook ").filter(|(at, _)| is_hippo(&command[..*at]));
+    let event =
+        |rest: &'_ str| rest.find(|c: char| !c.is_ascii_alphabetic() && c != '-').unwrap_or(rest.len());
+    let said = all.map(|(at, hook)| command[at + hook.len()..].trim_start());
+    said.map(|rest| &rest[..event(rest)]).filter(|e| EVENTS.contains(e)).collect()
 }
 
 /// A hook command that runs some other tool's `hippo`: the word is the
 /// program (`hippo context …`), and the rest is not ours.
 fn is_their_hook(command: &str) -> bool {
     let first = command.split_whitespace().next().unwrap_or_default();
-    stem(first) == OLD_NAME && !is_our_hook(command)
+    stem(first) == OLD_NAME && !runs_our_hook(command)
 }
 
 /// An MCP server entry that runs `hippo serve`.
@@ -387,9 +453,23 @@ mod tests {
             r"'/home/o'\''brien/$x/hippo' hook stop",
             "C:/Users/ci/bin/hippo.exe hook pre-compact",
             "hippo hook prompt",
-            "HIPPO_HOME=/data /opt/hippo hook prompt 2>/dev/null",
         ] {
             assert!(is_our_hook(c) && !is_their_hook(c), "{c}");
+        }
+        // Somebody's own line, with ours in it.
+        for c in [
+            "HIPPO_HOME=/data /opt/hippo hook prompt 2>/dev/null",
+            "my-backup.sh && /x/hippo-mem hook stop",
+            "my-backup.sh; /x/hippo-mem hook stop",
+            "A=1 /x/hippo-mem hook stop",
+            "/x/hippo-mem hook stop | tee /tmp/log",
+            "/x/hippo-mem hook stop; my-backup.sh",
+            "/x/hippo-mem hook stop && other hook run",
+            "(/x/hippo-mem hook stop)",
+            "nice /x/hippo-mem hook stop",
+        ] {
+            assert!(!is_our_hook(c) && !is_their_hook(c), "{c}");
+            assert!(runs_our_hook(c) && runs_us(&json!({"command": c})) == Runs::Yes, "{c}");
         }
         for c in [
             "hippo context --pinned-only",
@@ -428,7 +508,9 @@ mod tests {
             ("npx", &["-y", "hippo-mem@latest", "serve"]),
             ("npx.cmd", &["-y", "hippo-mem", "--db", "/x/y.db", "serve"]),
             ("cmd", &["/c", "npx", "hippo-mem@0.33", "serve"]),
-            ("mcp-proxy", &["--", "hippo-mem", "serve"]),
+            ("sh", &["-c", "/gone/hippo-mem serve 2>>/tmp/log"]),
+            ("timeout", &["5", "/gone/hippo-mem", "serve"]),
+            ("ssh", &["host", "/usr/bin/hippo-mem serve"]),
             ("docker", &["run", "-i", "ghcr.io/x/hippo-mem", "serve"]),
             ("/x/hippo-mem-0.33.0.exe", &["serve"]),
             ("~/bin/start-hippo-mem.sh", &[]),
@@ -437,11 +519,10 @@ mod tests {
             ("sh -c 'hippo-mem hook session-start'", &[]),
             ("A=1 bash -lc \"cd /x; '/gone dir/hippo-mem' hook stop\"", &[]),
         ] {
-            assert!(of(c, a), "{c} {a:?}");
+            assert_eq!(of(c, a), Runs::Yes, "{c} {a:?}");
         }
         for (c, a) in [
             ("npx", &["-y", "fs", "/gone/hippo-mem", "/x"][..]),
-            ("npx", &["-y", "fs", "/gone/hippo-mem", "serve"]),
             ("mkdocs", &["-C", "hippo-mem", "serve"]),
             ("mkdocs", &["-C", "/gone/hippo-mem", "serve"]),
             ("/usr/bin/fs /gone/hippo-mem", &[]),
@@ -452,10 +533,20 @@ mod tests {
             ("npx", &["hippo-mem-proxy", "serve"]),
             ("npx", &["-y", "hippo-memory", "serve"]),
         ] {
-            assert!(!of(c, a), "{c} {a:?}");
+            assert_eq!(of(c, a), Runs::No, "{c} {a:?}");
         }
-        assert!(runs_us(&json!({"command": ["npx", "-y", "hippo-mem", "serve"]})));
-        assert!(runs_us(&json!({"path": "/gone dir/hippo-mem", "args": ["serve"]})));
+        for (c, a) in [
+            ("mcp-proxy", &["--", "hippo-mem", "serve"][..]),
+            ("mcp-proxy", &["--port", "80", "/gone/hippo-mem", "serve"]),
+            ("ssh", &["host", "hippo-mem", "serve"]),
+            ("cargo", &["run", "--bin", "hippo-mem", "--", "serve"]),
+            ("node", &["/u/node_modules/hippo-mem/bin/cli.js", "serve"]),
+            ("env", &["-u", "A", "hippo-mem", "serve"]),
+        ] {
+            assert_eq!(of(c, a), Runs::Maybe, "{c} {a:?}");
+        }
+        assert_eq!(runs_us(&json!({"command": ["npx", "-y", "hippo-mem", "serve"]})), Runs::Yes);
+        assert_eq!(runs_us(&json!({"path": "/gone dir/hippo-mem", "args": ["serve"]})), Runs::Yes);
         for (after, other) in [
             ("ory", true),
             ("brane", true),

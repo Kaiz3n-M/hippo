@@ -21,11 +21,22 @@
 
 ### Fixed
 
+- **After hippo-mem had moved, Claude Code's MCP server still ran the old file. Once that was deleted, `recall`, `remember` and the
+  second look were gone, and `setup` and `doctor` said that all was well.** It hits you if you ever set hippo-mem up from another
+  folder, or under another file name, than now. **Running `hippo-mem setup claude-code` once mends it**: it moves the entry to the
+  running program and keeps what else is in it (arguments, `env`). One of our entries is registered at every step; if `claude` fails,
+  one stays, and you are given the commands.
+- `hippo-mem doctor` exits with 1 when the program of a server is gone, also for the other agents, and warns when Claude Code's server
+  and hooks run different programs.
+- `uninstall` and `setup` no longer take away a hook of yours that runs hippo-mem among other things
+  (`my-backup.sh && hippo-mem hook stop`). They name it and leave it.
+- `setup claude-code` works where a hook of ours was written by hand without a `timeout`; it stopped with "`hooks.Stop` is not an object".
 - `uninstall` and `setup` know the entries of a program with a version in its name (`hippo-mem-0.33.0`), whichever version or plain
   `hippo-mem` runs, and those of the running program whatever it is called. They stayed, or were there twice.
 - `uninstall` tells what runs hippo-mem from what only looks like it. Another tool's server is no longer named because a folder called
   hippo-mem is among its arguments or its own name begins alike (`hippo-mem-proxy`). What you wrote by hand is: by `npx`, `env` or
-  `sh -c`, or from a folder with a space in its name. It also lists half-written files that a stopped setup left.
+  `sh -c`, or from a folder with a space in its name; where it can't be sure, it says "look at it yourself". It also lists
+  half-written files that a stopped setup left.
 - `hippo-mem last` knows every note that a session started with. It kept 300, and said of others that they were not shown.
 - A `claude` that hangs during setup ends as well when the terminal is closed or setup is killed. With `nohup` setup goes on.
 
