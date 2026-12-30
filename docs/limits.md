@@ -111,18 +111,24 @@
     forget theirs with `hippo-mem forget <id>`.
   - An older version that writes the file takes out of every deleted line what had replaced it, and which memory it was a line
     of. If two people had replaced one value by the other's and the one that does *not* hold was forgotten, the
-    other then no longer holds for the team either: it stays with whoever wrote it, who can share it again. And a
+    other then no longer holds for the team either: it stays with whoever wrote it, and with those on 0.30 who already had it; they can share it again. And a
     value that an undo had brought back out of such a pair, and that was forgotten since, can hold again for the others:
     whoever has it forgets it once more. The file does not tell these from a line that was deleted before anything replaced it.
   - Somebody undoes the replacement of a teammate's memory, and its writer, on 0.28.1 or older, forgets it before they have
     read that. The memory stays in the file until the one who undid it syncs again; then it goes for
     everybody. To tell this from a memory that was brought back on purpose, the file does not say enough.
 - **The same words can stand twice in a store, or in a team's file.** Nothing is lost by it, and it costs a line where
-  both are shown. It happens in two cases:
+  both are shown. It happens in three cases:
   - Once with a key and once without: they count as two memories, as a newer value under the key replaces only the first.
   - A private copy beside a shared one: if a teammate shares the words of a note that you keep to yourself (unshared, or
     imported), theirs comes in beside yours. The two are not made one, as what the team later does with
     theirs would then happen to your private one. `hippo-mem forget <id>` takes out yours.
+  - Two people say the same words in the same second: both notes get the same id, and one store can show both.
+- **A teammate's older value can vanish for the team after two undos.** Ann shares a value and replaces it; Bob undoes that and,
+  before he has synced, says another value in its place; later he undoes that one too. The first value should then
+  hold again, but Ann's next sync takes it out of the file for everybody, though nobody deleted it. The same can happen
+  if two people change it while a third undoes. All versions with undo in a team do this. Run
+  `hippo-mem team sync` after an undo, before you say something new in its place; if a value has gone, say it again.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it

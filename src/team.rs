@@ -233,7 +233,7 @@ impl Entry {
 
     /// The number of one more line that brings back `first`.
     fn next(entries: &BTreeMap<String, Entry>, first: &String) -> u32 {
-        1 + entries.values().filter(|e| e.first() == first).map(Entry::nth).max().unwrap_or(0)
+        entries.values().filter(|e| e.first() == first).map(Entry::nth).max().unwrap_or(0).saturating_add(1)
     }
 
     /// Line `by` replaces it.

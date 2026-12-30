@@ -166,6 +166,13 @@ test('a program that does not start says which folder to delete', unix, async ()
   await assert.rejects(run(file, []), (error) => error.message.includes(`delete the folder ${path.dirname(file)}`));
 });
 
+// On macOS spawn throws for a file that is no program; elsewhere a shell may be tried.
+test('so does one that is damaged at the right size', { skip: process.platform !== 'darwin' }, async () => {
+  const file = path.join(scratch(), 'hippo-mem');
+  fs.writeFileSync(file, Buffer.alloc(4096, 7), { mode: 0o755 });
+  await assert.rejects(run(file, []), (error) => error.message.includes(`delete the folder ${path.dirname(file)}`));
+});
+
 test('the command is found behind global options', () => {
   assert.strictEqual(command(['setup', 'cursor']), 'setup');
   assert.strictEqual(command(['--db', 'serve', '--no-model', 'setup']), 'setup');

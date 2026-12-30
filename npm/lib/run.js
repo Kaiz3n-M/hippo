@@ -10,7 +10,18 @@ const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'];
 
 function run(file, args) {
   return new Promise((done, failed) => {
-    const child = spawn(file, args, { stdio: 'inherit' });
+    const cannot = (error) => {
+      const again = `If it is damaged, delete the folder ${path.dirname(file)} and run this again.`;
+      failed(new Error(`could not start ${file}: ${error.message}. ${again}`));
+    };
+    let child;
+    try {
+      child = spawn(file, args, { stdio: 'inherit' });
+    } catch (error) {
+      // Some errors, ENOEXEC among them, are thrown here and not sent as an event.
+      cannot(error);
+      return;
+    }
     const pass = SIGNALS.map((signal) => {
       const send = () => child.kill(signal);
       process.on(signal, send);
@@ -19,8 +30,7 @@ function run(file, args) {
     const stop = () => pass.forEach(([signal, send]) => process.removeListener(signal, send));
     child.on('error', (error) => {
       stop();
-      const again = `If it is damaged, delete the folder ${path.dirname(file)} and run this again.`;
-      failed(new Error(`could not start ${file}: ${error.message}. ${again}`));
+      cannot(error);
     });
     child.on('exit', (code, signal) => {
       stop();

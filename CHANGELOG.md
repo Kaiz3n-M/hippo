@@ -59,7 +59,7 @@ The two changes under Changed are in the prompt hook of Claude Code, and for Eng
 - `hippo-mem team status` counted a memory as shared that another folder of the project, since deleted, had not been able to write to
   its file. It now lists it apart, with the command that shares it.
 - **With npm, a kept program that is empty or cut off** (a full disk, a crash) no longer fails every start with
-  "spawn ENOEXEC": it is fetched again. If one does not start for another reason, the message names the folder to delete.
+  "spawn ENOEXEC": it is fetched again. If the system refuses to start one for another reason, the message names the folder to delete.
 - **`hippo-mem forget` asks first if a pull has just changed what the command means**, as the `forget` tool does since 0.29: a
   teammate's newer value under the key, or a note that was history and holds again. It deleted a value for the whole
   team that nobody here had read. Without a terminal it deletes nothing, shows what is there now and exits with 1; the same

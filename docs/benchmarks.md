@@ -1159,8 +1159,8 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
 - Our own runner, one model, one small library, short invented conversations in English. These
   are not figures of the benchmark, and cannot be put beside its published ones.
 - Five of the 27 bugs were solved in no way. Looked at afterwards, so a lead and no
-  finding: where all of a bug's own notes stood before the agent unasked, 12 of 15 sessions solved
-  it, otherwise 40 of 84; those with many notes are also the harder ones.
+  finding: over all 99 sessions with hippo-mem, the six amended bugs included, where all of a bug's own
+  notes stood before the agent unasked, 12 of 15 solved it, otherwise 40 of 84; those with many notes are also the harder ones.
 
 ## Doing multi-step work again
 

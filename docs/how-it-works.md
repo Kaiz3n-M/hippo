@@ -917,7 +917,7 @@ in the file says it outright where two people did opposite things. The rule, com
 1. **One line for each id.** If a merge left several versions of a line: one that is `deleted` counts before one that is replaced
    (`superseded_by` or `over`), and that before one that is neither. `over` is everything that any version has in
    its `over`, also where the line is deleted. A `superseded_by` that is not in `over` was written by a hippo-mem
-   before 0.30, and stays beside `over`. `again` and the largest `nth` are kept likewise.
+   before 0.30, and stays beside `over`, unless the line is deleted: that takes it out. `again` and the largest `nth` are kept likewise.
 2. **One memory for all its lines.** A line with `again` belongs to the memory whose first line has that id. The
    *latest* line of a memory is the one with the largest `nth` (the first line has none and counts as 0; a line with
    `again` and no `nth`, from 0.29, counts as 1). Only the latest says what became of the memory. The ones before it
@@ -933,7 +933,7 @@ in the file says it outright where two people did opposite things. The rule, com
      ended it ended the value that held. If another one is deleted, the largest goes on holding.
    - The circle holds nothing if, for any memory in it: the latest line has no `over` (deleted without having been
      replaced), or a `superseded_by` from an older version, or names a line that is not in the file, or another line of the
-     same memory; or two of its lines have the same largest `nth`; or one of its lines holds by point 3.
+     same memory (a line that names itself alone, which no hippo-mem writes, is a circle of one and holds); or two of its lines have the same largest `nth`; or one of its lines holds by point 3.
    - A replacement by something outside leads out of the circle, so by point 4 there is none, and what stands at the end of that way holds.
 6. **Everything else does not hold.**
 
