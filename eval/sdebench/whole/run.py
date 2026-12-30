@@ -38,6 +38,7 @@ assert not re.search(r"/claude-\d+/.*/scratchpad(/|$)", L.WORK), "SDE_WORK must 
 
 # A session's folder has the arm's name, so the names say nothing.
 ARMS, NAME = ("a", "b", "c"), {"a": "hippo-mem", "b": "hippo-mem, all notes", "c": "file"}
+# The run was made with 0.32.1, which took 8,000 without this variable. Since 0.33.0 24,000 can be set, and the variable does nothing.
 BUDGET, MOST = 24000, {"HIPPO_TEST_ALL_NOTES_MOST": "24000"}
 L.ARMS, L.BINS, L.FILE = ARMS, {"a": "hippo-mem", "b": "hippo-mem"}, ("c",)
 L.SETUP, L.MORE = {a: f"{L.WORK}/setup-{a}.json" for a in "ab"}, {"b": MOST}

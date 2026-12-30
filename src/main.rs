@@ -863,6 +863,46 @@ fn notes_to_import(cli: &Cli) -> Option<usize> {
     count().ok()
 }
 
+/// What the notes of this project would take at each session start, to choose a number for
+/// `--all-notes` by.
+fn all_notes_need(cli: &Cli) -> Option<String> {
+    let set = setup::all_notes_here().filter(|_| db_path(cli).exists())?;
+    let mut engine = Engine::open(&db_path(cli), None).ok()?;
+    let project = find_project(engine.conn(), &cli.namespace, None);
+    engine.view = project::View::of(engine.conn(), &project).ok()?;
+    engine.code = here(&project, None);
+    engine.session = Some(String::new());
+    let at_edits = cli.second_look && setup::looks_after_edits(None);
+    let needs = whole::needs(&mut engine, &project.ns, at_edits, set).ok()??;
+    let count = |n: usize| match n {
+        0..1_000 => n.to_string(),
+        _ => format!("{},{:03}", n / 1_000, n % 1_000),
+    };
+    let head = format!(
+        "\nThis project ({}) has {}, about {} tokens in all",
+        shell::told(&project.ns),
+        if needs.notes == 1 { "1 note".into() } else { format!("{} notes", count(needs.notes)) },
+        count(needs.tokens.div_ceil(100) * 100)
+    );
+    let how = |b| format!("{} setup claude-code --all-notes {b}", onboard::command_name());
+    Some(match needs.budget {
+        _ if needs.fit => format!("{head}: with --all-notes {set} each session starts with all of them."),
+        None => format!(
+            "{head}. That is more than `--all-notes` can give at a session start ({}).",
+            count(whole::MOST)
+        ),
+        Some(b) if set > 0 => format!(
+            "{head}: more than --all-notes {set}, so a session starts without them. To have them all:\n    {}",
+            how(b)
+        ),
+        Some(b) => format!(
+            "{head}. A session can start with every one of them, for that many tokens more each time \
+             (docs/configuration.md, \"All notes\"):\n    {}",
+            how(b)
+        ),
+    })
+}
+
 /// How many sessions Claude Code has kept: their files are counted, not read.
 fn past_sessions() -> usize {
     transcripts::count(&claude_dir())
@@ -1955,7 +1995,11 @@ async fn run() -> Result<()> {
         };
         let Some(agent) = agent else {
             let all = onboard::SetupAll { yes, dry_run, no_hooks, all_notes: cli.all_notes };
-            return onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions);
+            onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions)?;
+            if let Some(l) = all_notes_need(&cli).filter(|_| !dry_run) {
+                println!("{l}");
+            }
+            return Ok(());
         };
         let options = || setup::Options { dry_run, no_hooks, remove, many: false, all_notes: cli.all_notes };
         let other = |a| setup::agent(a, options(), download);
@@ -1984,6 +2028,9 @@ async fn run() -> Result<()> {
         }
         if done.is_ok() && !dry_run && !remove {
             onboard::ending(notes_to_import(&cli), past_sessions());
+            if let Some(l) = all_notes_need(&cli).filter(|_| matches!(agent, Agent::ClaudeCode)) {
+                println!("{l}");
+            }
         }
         return done;
     }

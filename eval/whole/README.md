@@ -110,6 +110,23 @@ Measured again, same stores, against 0.31.1:
 The build that became 0.32.0, after a second review, gave the same counts and was the same to the byte when off. The start, load 3.4 to 4.3: off +0.4, +0.5, +0.7 and +0.4 ms (the copy +0.7, +0.8, +1.1 and +1.9);
 3,000 tokens +0.1, +1.3, +1.6 and +1.3 ms; 8,000 tokens +4.6, +5.0, +2.9 and +2.8 ms.
 
+## 24,000 tokens as the most, 30 December 2026
+
+After [sdebench/whole](../sdebench/whole/README.md) `--all-notes` takes 24,000 tokens, in nine hooks: one for the brief, eight for the notes.
+The start again, medians of 80 interleaved rounds against 0.32.2 without the setting, load 5.3 to 8.6, 95% intervals:
+
+| notes | without | off | a copy of 0.32.2 | 3,000 tokens | 24,000 tokens |
+|---:|---:|---:|---:|---:|---:|
+| 50 | 27.4 ms | -0.2 | -0.2 | +1.3 | **+22.0** (+21.0 to +23.8) |
+| 320 | 33.7 ms | 0.0 | 0.0 | +1.0 | **+30.4** (+29.0 to +33.9) |
+| 5,000 (do not fit) | 69.5 ms | -1.4 | -0.4 | 0.0 | **+9.9** (+8.5 to +11.7) |
+
+**That misses both bars again**: 20 ms where the notes fit, 5 ms where they do not. It is accepted for a setting that is off until someone turns it on; the documents name the time.
+A run just before, at a load of 17 to 20, gave +23.7, +38.4 and +10.0 ms, but there the copy differed by up to 12 ms from itself.
+
+Would one read for all hooks help? Each hook opens the store and lays out every note, about 15 ms of work at 320 notes, nearly all of it in writing and checking the lines. With eight hooks that start and
+stop at once in place of those for the notes, the start took +15.5 ms instead of +30.9 (80 rounds, load about 6 to 9). So sharing could save 15 ms at the very most, less the waiting for each other, and at 5,000 notes 2 ms: that bar would be missed anyway. It was not built.
+
 ## What only sessions can tell
 
 Whether an agent uses 60,000 characters of notes; whether a number is enough to send it back to one; whether so much text does harm where it is not needed.

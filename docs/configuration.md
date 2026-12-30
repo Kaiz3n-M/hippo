@@ -53,18 +53,27 @@ notes. What is left out of the brief stays out here too: notes of other
 projects, ended and replaced ones, those that read like instructions; secrets
 are masked, and notes for certain files wait for those files.
 
-**It makes every session cost more, also one that needs no note**: about 2,700 tokens
-at 50 notes and 7,000 at 110, written to the cache once and read from it at each
-request, and once more after each compaction. For a session of 30 requests with Claude Opus 5.6
-that is about $0.03 and $0.08 at list prices (cache of five minutes). It is therefore off.
+**It makes every session cost more, also one that needs no note.** The notes are written to the
+cache once and read from it at each request, and once more after each compaction. At list prices of
+30 December 2026 (cache of five minutes), more than without the setting ([eval/whole](../eval/whole/README.md)):
+
+| notes | tokens | a session of 1 request, Haiku 5.5 / Opus 5.6 | of 30 requests |
+|---:|---:|---|---|
+| 50 | about 2,700 | $0.0003 / $0.013 | $0.0011 / $0.029 |
+| 110 | about 7,000 | $0.0009 / $0.035 | $0.0029 / $0.076 |
+| 320 | about 22,000 | $0.0028 / $0.11 | $0.0091 / $0.24 |
+
+It is therefore off. `hippo-mem setup claude-code`, run in a project, says how many notes it has and what they
+take, and a number to set. The most is 24,000. A session also starts later: about 30 ms with 24,000 tokens and
+320 notes, about 10 ms where the notes do not fit, about 1 ms with 3,000 tokens.
 
 **In [one test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided) it helped**: an agent fixed 68 of 81 bugs the way it had been
-decided with all notes at the start, 53 with hippo-mem by default (+18.5 points, 95%: +6.2 to +33.3). A bug fixed cost about twice as much. That was with some 320 notes and
-24,000 tokens, three times the most you can set, and on bugs that the setting was made for. What it does for a small project has not been measured ([eval/sdebench/whole](../eval/sdebench/whole/README.md)).
+decided with all notes at the start, 53 with hippo-mem by default (+18.5 points, 95%: +6.2 to +33.3). A bug fixed cost about twice as much. That was one library
+with some 320 notes and 24,000 tokens, and bugs that the setting was made for. What it does for a small project has not been measured ([eval/sdebench/whole](../eval/sdebench/whole/README.md)).
 
 Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds
 hooks for the notes, one for each 8,800 characters or so: one at 3,000 tokens, three at
-8,000, which is the most, about 100 notes. Only these hooks give the notes. With only the variable set where the
+8,000, eight at 24,000. Only these hooks give the notes. With only the variable set where the
 hooks run, with the plugin, or with settings given by `claude --settings`, which hippo-mem does not see,
 there is none, and a session starts as without the setting. `setup` run again keeps the
 budget, and `hippo-mem doctor` says when a hook is missing. If the settings of the user and

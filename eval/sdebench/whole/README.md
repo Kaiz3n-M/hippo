@@ -12,7 +12,7 @@
 
 How to read it:
 
-- **Users cannot set this budget.** The stores have about 320 notes, which need 24,000 tokens; `--all-notes` takes 8,000 at most. This is no proof for small projects.
+- **Users could not set this budget when it was tested.** The stores have about 320 notes, which need 24,000 tokens; `--all-notes` took 8,000 at most. Because of this result it takes 24,000 since 0.33.0. This is no proof for small projects.
 - **It costs more.** A session cost 2.6 times as much as with hippo-mem by default, and a bug solved about twice as much.
 - **It is not blind.** The setting was made because of these bugs. The gain says that notes in view are used, no more.
 - A memory vendor (Hindsight) made the test so that memory decides. One small library, one model, our own runner; not comparable with the benchmark's published figures.

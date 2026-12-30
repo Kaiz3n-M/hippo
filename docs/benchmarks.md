@@ -1149,8 +1149,9 @@ each; [record](../eval/sdebench/whole/README.md), its
 
 - **The file did better than hippo-mem by default.** It holds about 320 notes, some 22,000 tokens
   at each start. A session with it cost 2.5 times as much, a bug fixed 1.9 times.
-- **The gain of all notes is for this test and a budget of 24,000 tokens, which users cannot set**: the
-  most is 8,000 ([all notes](configuration.md#all-notes)). For small projects it proves nothing.
+- **The gain of all notes is for this test and a budget of 24,000 tokens**, the most that can be set since
+  0.33.0 (8,000 before; [all notes](configuration.md#all-notes)). It is off by default. For smaller projects it
+  proves nothing, and a session cost 2.6 times as much as by default.
 - It was not blind: the setting was made because of these bugs.
 - Looked at afterwards, so a lead and no finding: in 15 of the 28 unsolved sessions by default
   a note that was needed had never been shown.

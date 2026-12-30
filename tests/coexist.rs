@@ -599,47 +599,52 @@ fn at_a_time_out_all_of_claude_ends() {
 /// terminal; Ctrl-C ends it with us all the same.
 #[cfg(unix)]
 #[test]
-fn claude_runs_apart_and_ends_with_ctrl_c() {
-    let h = Home::new("apart");
-    let (stat, kid) = (h.root.join("stat"), h.root.join("kid"));
-    let text = "#!/bin/sh\n/bin/ps -o stat= -p $$ > 'STAT'\n/bin/sleep 64 &\necho $! > 'KID.new'\n/bin/mv 'KID.new' 'KID'\nwait\n";
-    let text = text.replace("STAT", &stat.display().to_string()).replace("KID", &kid.display().to_string());
-    script(&h, "bin/claude", &text);
-    let mut us = Command::new(&h.exe)
-        .args(["setup", "claude-code"])
-        .env_clear()
-        .env("HOME", h.root.join("home"))
-        .env("CLAUDE_CONFIG_DIR", h.at("claude"))
-        .env("HIPPO_HOME", h.root.join("hippo-home"))
-        .env("HIPPO_NO_MODEL", "1")
-        .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
-        .env("PATH", h.root.join("bin"))
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
-    let wait = |mut done: Box<dyn FnMut() -> bool + '_>| {
-        (0..80).any(|_| {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            done()
-        })
-    };
-    assert!(wait(Box::new(|| kid.exists())));
-    let id = std::fs::read_to_string(&kid).unwrap().trim().to_string();
-    let _ = Command::new("/bin/kill").args(["-INT", &us.id().to_string()]).status();
-    let ended = wait(Box::new(|| us.try_wait().unwrap().is_some()));
-    let alive = || {
-        let ps = Command::new("/bin/ps").args(["-o", "stat=", "-p", &id]).output().unwrap();
-        let stat = String::from_utf8_lossy(&ps.stdout).trim().to_string();
-        !stat.is_empty() && !stat.starts_with('Z')
-    };
-    let gone = wait(Box::new(|| !alive()));
-    if !gone {
-        let _ = Command::new("/bin/kill").arg(&id).status();
+fn claude_runs_apart_and_ends_with_us() {
+    // Ctrl-C, the terminal that closes, `kill`.
+    for (sign, code) in [("-INT", 130), ("-HUP", 129), ("-TERM", 143)] {
+        let h = Home::new("apart");
+        let (stat, kid) = (h.root.join("stat"), h.root.join("kid"));
+        let text = "#!/bin/sh\n/bin/ps -o stat= -p $$ > 'STAT'\n/bin/sleep 64 &\necho $! > 'KID.new'\n/bin/mv 'KID.new' 'KID'\nwait\n";
+        let text =
+            text.replace("STAT", &stat.display().to_string()).replace("KID", &kid.display().to_string());
+        script(&h, "bin/claude", &text);
+        let mut us = Command::new(&h.exe)
+            .args(["setup", "claude-code"])
+            .env_clear()
+            .env("HOME", h.root.join("home"))
+            .env("CLAUDE_CONFIG_DIR", h.at("claude"))
+            .env("HIPPO_HOME", h.root.join("hippo-home"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_TEST_CLAUDE_AT_HOME", "1")
+            .env("PATH", h.root.join("bin"))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let wait = |mut done: Box<dyn FnMut() -> bool + '_>| {
+            (0..80).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                done()
+            })
+        };
+        assert!(wait(Box::new(|| kid.exists())));
+        let id = std::fs::read_to_string(&kid).unwrap().trim().to_string();
+        let _ = Command::new("/bin/kill").args([sign, &us.id().to_string()]).status();
+        let ended = wait(Box::new(|| us.try_wait().unwrap().is_some()));
+        let alive = || {
+            let ps = Command::new("/bin/ps").args(["-o", "stat=", "-p", &id]).output().unwrap();
+            let stat = String::from_utf8_lossy(&ps.stdout).trim().to_string();
+            !stat.is_empty() && !stat.starts_with('Z')
+        };
+        let gone = wait(Box::new(|| !alive()));
+        if !gone {
+            let _ = Command::new("/bin/kill").arg(&id).status();
+        }
+        let _ = us.kill();
+        let ended = us.wait().unwrap().code().filter(|_| ended);
+        assert!(ended == Some(code) && gone, "{sign}: ended {ended:?}, its child gone {gone}");
+        assert!(std::fs::read_to_string(&stat).unwrap().contains('s'), "no session of its own");
     }
-    let _ = us.kill();
-    assert!(ended && gone, "ended {ended}, its child gone {gone}");
-    assert!(std::fs::read_to_string(&stat).unwrap().contains('s'), "no session of its own");
 }
 
 /// A server that names us and that setup did not write was "not registered".
@@ -736,6 +741,74 @@ fn a_crash_is_one_line_and_a_broken_record_is_said() {
         let text = String::from_utf8_lossy(&out.stdout).to_string();
         assert!(text.contains("Error: no good") && !text.contains("Node.js"), "{text}");
     }
+}
+
+/// A folder that is called hippo-mem, among the arguments of another tool's server, is not us.
+#[cfg(unix)]
+#[test]
+fn a_server_that_reads_a_folder_called_hippo_mem_is_not_ours() {
+    let h = Home::new("folder");
+    script(&h, "bin/claude", "#!/bin/sh\n[ \"$1\" = --version ] && echo 2.1.200\nexit 0\n");
+    let folder = h.at("Dev/hippo-mem");
+    std::fs::create_dir_all(&folder).unwrap();
+    let fs = json!({"command": "npx", "args": ["-y", "fs", folder]});
+    let run = json!({"command": "cargo", "args": ["run", "--manifest-path", folder.join("Cargo.toml")]});
+    let servers = json!({
+        "fs": fs, "far": {"command": "npx", "args": ["fs", "/gone/hippo-mem", "/x"]}, "cargo": run,
+        "docs": {"command": "mkdocs", "args": ["-C", folder, "serve"]},
+        "uvx": {"command": "sh", "args": ["-c", "exec hippo-mem serve"]},
+        "old": {"command": "/x/hippo-mem-0.32.2", "args": ["serve"]}
+    });
+    h.write(&h.at("claude/.claude.json"), &json!({"mcpServers": servers}));
+    h.write(&h.at(".cursor/mcp.json"), &json!({"mcpServers": servers}));
+    std::fs::create_dir_all(h.at(".gemini")).unwrap();
+    std::fs::write(
+        h.at(".gemini/settings.json"),
+        json!({"mcpServers": {"fs": fs, "far": {"command": "npx", "args": ["fs", "/gone/hippo-mem", "/x"]}}})
+            .to_string(),
+    )
+    .unwrap();
+    for args in [&["uninstall"][..], &["setup", "claude-code", "--remove"]] {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        for n in ["fs", "far", "cargo", "docs"] {
+            assert!(!text.contains(&format!("called `{n}`")), "{args:?} {n}: {text}");
+        }
+        for n in ["uvx", "old"] {
+            assert!(text.contains(&format!("called `{n}`")), "{args:?} {n}: {text}");
+        }
+        assert!(!text.contains("Dev/hippo-mem") && !text.contains(".gemini"), "{args:?}: {text}");
+        if args.len() == 1 {
+            assert!(text.contains("hippo-mem serve") && text.contains("/x/hippo-mem-0.32.2"), "{text}");
+        }
+    }
+}
+
+/// The program under another name (`hippo-mem-0.32.2`): its own entries stayed.
+#[test]
+fn a_renamed_program_takes_out_what_it_set_up() {
+    let mut h = Home::new("renamed");
+    let to = h.exe.with_file_name(if cfg!(windows) { "memory tool.exe" } else { "memory tool" });
+    std::fs::rename(&h.exe, &to).unwrap();
+    h.exe = to;
+    let theirs = json!({"mcpServers": {"mine": {"command": "x"}}});
+    h.write(&h.at(".cursor/mcp.json"), &theirs);
+    h.write(&h.at("claude/settings.json"), &json!({"model": "x"}));
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
+    };
+    run(&["setup", "cursor"]);
+    run(&["setup", "cursor"]);
+    run(&["setup", "claude-code"]);
+    let hooks = h.json(&h.at("claude/settings.json"));
+    run(&["setup", "claude-code"]);
+    assert_eq!(h.json(&h.at("claude/settings.json")), hooks, "set up again");
+    assert_eq!(h.json(&h.at(".cursor/mcp.json"))["mcpServers"].as_object().unwrap().len(), 2);
+    let out = run(&["uninstall"]);
+    assert_eq!(h.json(&h.at(".cursor/mcp.json")), theirs, "{out}");
+    assert_eq!(h.json(&h.at("claude/settings.json")), json!({"model": "x"}), "{out}");
+    assert!(!h.at(".cursor/hooks.json").exists(), "{out}");
 }
 
 /// HF_HUB_OFFLINE was ignored: setup fetched the models all the same.

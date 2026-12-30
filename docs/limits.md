@@ -52,9 +52,9 @@
   earlier conversation had decided how to fix a bug, an agent fixed 53 of 81 that way
   with hippo-mem as it is by default and 69 of 81 with all of about 320 notes in a `CLAUDE.md`, which cost
   2.5 times as much a session ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)).
-  hippo-mem did not show every note that was needed. A small project can
-  have [all its notes](configuration.md#all-notes) at the session start, for more tokens. In that test this reached 68 of 81, but
-  with a budget three times what can be set; at the size it is meant for it was not measured.
+  By default hippo-mem did not show every note that was needed. With [all notes](configuration.md#all-notes) at the
+  session start, a setting for up to 24,000 tokens, it reached 68 of 81, at 2.6 times the cost of a session by default.
+  At other sizes and in other projects that was not measured, and a store that is larger can't have it.
 - **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same
   conversation come along where two are shown; at half of the tasks of a test a part was still
   missing, and a third of the notes that came along were about something else

@@ -5,6 +5,7 @@
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// The command, and the name setup gives our MCP server.
 pub const NAME: &str = "hippo-mem";
@@ -37,15 +38,32 @@ const EVENTS: [&str; 7] =
     ["session-start", "prompt", "stop", "pre-compact", "pre-tool", "post-tool", "session-end"];
 
 /// The file name of a program as a config names it, without `.exe`.
-fn stem(program: &str) -> String {
+pub fn stem(program: &str) -> String {
     let p = program.trim().trim_matches(['"', '\'']);
     let name = p.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
     name.strip_suffix(".exe").unwrap_or(&name).to_string()
 }
 
-/// Whether a program can be ours by its name, the old one included.
+/// Whether a program can be ours by its name, the old one included, or is this one, whatever
+/// it is called.
 fn is_hippo(program: &str) -> bool {
-    [NAME, OLD_NAME].contains(&stem(program).as_str())
+    [NAME, OLD_NAME].contains(&stem(program).as_str()) || is_me(program)
+}
+
+fn is_me(program: &str) -> bool {
+    static ME: OnceLock<Option<String>> = OnceLock::new();
+    let same = |p: &str| p.trim().trim_matches(['"', '\'']).replace('\\', "/");
+    let me = ME.get_or_init(|| crate::setup::this_exe().ok().map(|p| same(&p.display().to_string())));
+    me.as_deref() == Some(&same(program))
+}
+
+/// `hippo-mem`, or a release of it by name: `hippo-mem-0.32.2`, `hippo-mem@0.32`.
+pub fn is_release(program: &str) -> bool {
+    let name = stem(program);
+    let digit = |r: &str| r.starts_with(|c: char| c.is_ascii_digit());
+    name.strip_prefix(NAME).is_some_and(|r| {
+        r.is_empty() || r.strip_prefix(['-', '@', 'v']).is_some_and(|r| digit(r.trim_start_matches('v')))
+    })
 }
 
 /// A hook command our setup wrote, by any version from any path:

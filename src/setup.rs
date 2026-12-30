@@ -157,18 +157,40 @@ fn running() -> std::sync::MutexGuard<'static, Option<u32>> {
     RUNNING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Ctrl-C does not reach a `claude` in a session of its own: it ends with us.
-fn end_on_ctrl_c() {
+/// Until we are to end, by Ctrl-C or as the terminal closes. The code to end with.
+async fn told_to_end() -> i32 {
+    let ctrl_c = async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let (Ok(mut hup), Ok(mut term)) = (signal(SignalKind::hangup()), signal(SignalKind::terminate())) {
+            return tokio::select! {
+                _ = ctrl_c => 130,
+                _ = hup.recv() => 129,
+                _ = term.recv() => 143,
+            };
+        }
+    }
+    #[cfg(not(unix))]
+    ctrl_c.await;
+    130
+}
+
+/// None of that reaches a `claude` in a session of its own: it ends with us.
+fn end_with_us() {
     static ON: OnceLock<()> = OnceLock::new();
     let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
     ON.get_or_init(|| {
         rt.spawn(async {
-            if tokio::signal::ctrl_c().await.is_ok() {
-                if let Some(id) = *running() {
-                    end_all(id);
-                }
-                std::process::exit(130);
+            let code = told_to_end().await;
+            if let Some(id) = *running() {
+                end_all(id);
             }
+            std::process::exit(code);
         });
     });
 }
@@ -216,7 +238,7 @@ fn run_claude_at(exe: &Path, args: &[String], most: Duration) -> std::io::Result
         // SAFETY: `setsid` may be called between fork and exec.
         unsafe { std::os::unix::process::CommandExt::pre_exec(&mut c, apart) };
     }
-    end_on_ctrl_c();
+    end_with_us();
     c.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = {
         let mut now = running();
@@ -396,6 +418,12 @@ fn all_notes(settings: &Value) -> Option<usize> {
     starts(settings).into_iter().find_map(|c| flag_of(c, "--all-notes"))
 }
 
+/// The same of the user's settings; None without our hooks there.
+pub fn all_notes_here() -> Option<usize> {
+    let settings = read_config(&settings_path());
+    (!starts(&settings).is_empty()).then(|| all_notes(&settings).unwrap_or(0))
+}
+
 /// `--all-notes` in the session start hook, and the further ones it needs.
 fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
     if tokens == 0 {
@@ -491,7 +519,7 @@ impl Starts {
     /// Without such a one, `own`.
     pub fn budget(&self, own: usize) -> usize {
         let all = self.0.iter().filter_map(|c| flag_of(&c.0, "--all-notes"));
-        let whole = |n: &usize| self.hooks(*n) >= crate::whole::hooks((*n).min(crate::whole::most()));
+        let whole = |n: &usize| self.hooks(*n) >= crate::whole::hooks((*n).min(crate::whole::MOST));
         all.filter(whole).max().unwrap_or(own)
     }
 
@@ -1101,13 +1129,21 @@ fn record_unreadable() -> bool {
 /// `ask`, `claude` is asked for our name.
 pub fn not_by_setup(ask: bool) -> Vec<String> {
     let record = read_config(&claude_json());
+    // `npx hippo-mem serve`: the word before "serve", or a script by our name. Anything else
+    // can be a folder that is called so.
     let runs_us = |e: &Value| {
-        let args =
-            e["args"].as_array().into_iter().flatten().chain(e["command"].as_array().into_iter().flatten());
-        std::iter::once(&e["command"])
-            .chain(args)
-            .filter_map(Value::as_str)
-            .any(|w| mention(w, false).is_some())
+        fn list(v: &Value) -> impl Iterator<Item = &str> {
+            v.as_array().into_iter().flatten().filter_map(Value::as_str)
+        }
+        let mut all: Vec<&str> = e["command"].as_str().into_iter().collect();
+        all.extend(list(&e["command"]));
+        let script =
+            all.first().is_some_and(|c| namesake::stem(c).replace("hippo-memory", "").contains(NAME));
+        all.extend(list(&e["args"]));
+        let words: Vec<&str> = all.iter().flat_map(|w| w.split_whitespace()).collect();
+        // A path among the arguments counts only as a program that is there.
+        let program = |w: &str| !w.contains(['/', '\\']) || Path::new(w).is_file();
+        script || words.windows(2).any(|w| w[1] == "serve" && namesake::is_release(w[0]) && program(w[0]))
     };
     let other = |n: &str, e: &Value| {
         let ours = namesake::is_our_server_json(e);
@@ -1172,7 +1208,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let add = !o.remove && !o.no_hooks;
     let mut specs = claude_specs(&exe);
     let tokens = o.all_notes.or_else(|| all_notes(&read_config(&path)));
-    let most = crate::whole::most();
+    let most = crate::whole::MOST;
     if let Some(n) = o.all_notes.filter(|n| *n > most && !o.remove) {
         println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
     }
@@ -2402,12 +2438,33 @@ fn names_us(path: &Path) -> bool {
     }
 }
 
+/// Whether the `hippo-mem` between them in a line of settings is a folder. A path that ends in it
+/// is the program only if that is there, is a `command`, or is told to do something.
+fn folder(before: &str, after: &str) -> bool {
+    if after.starts_with(['/', '\\']) {
+        return true;
+    }
+    if !before.ends_with(['/', '\\']) {
+        return false;
+    }
+    let from = before.rfind(['"', '\'', '`', '(', '=', ' ']).map_or(0, |i| i + 1);
+    let path = format!("{}{NAME}", &before[from..]);
+    if Path::new(&path).is_dir() {
+        return true;
+    }
+    let there = Path::new(&path).is_file();
+    let told = after.trim_start_matches(['"', '\'', ',', ' ']);
+    let field = before[..from].trim_end_matches(['"', '\'', ' ', ':', '=', '[']);
+    !(there || ["serve", "hook"].iter().any(|w| told.starts_with(w)) || field.ends_with("command"))
+}
+
 /// Where `l` names hippo-mem: not hippo-memory, not the plugin. With `old`, also its tools
 /// under the server's old names.
 fn mention(l: &str, old: bool) -> Option<usize> {
     let new = l.match_indices(NAME).map(|x| x.0).find(|at| {
-        let plugin = l[*at..].starts_with(PLUGIN) || l[..*at].ends_with(&PLUGIN[..PLUGIN.len() - NAME.len()]);
-        !plugin && !l[*at..].starts_with("hippo-memory")
+        let (before, after) = (&l[..*at], &l[at + NAME.len()..]);
+        let plugin = l[*at..].starts_with(PLUGIN) || before.ends_with(&PLUGIN[..PLUGIN.len() - NAME.len()]);
+        !plugin && !after.starts_with("ory") && !folder(before, after)
     });
     let olds = ["mcp__hippo__", "mcp__hippo-mcp"].into_iter().filter(|_| old).filter_map(|t| l.find(t));
     new.into_iter().chain(olds).min()
@@ -2659,7 +2716,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
     let tokens = tokens.or_else(|| all_notes(&before)).unwrap_or(0);
-    give_all(&mut specs, &exe, tokens.min(crate::whole::most()));
+    give_all(&mut specs, &exe, tokens.min(crate::whole::MOST));
     if add && let Ok(l) = looks(&before, &name) {
         specs.extend(l);
     }
@@ -2730,10 +2787,19 @@ pub fn installed(agent: Agent) -> bool {
 
 /// The copies setup kept of files it changed, which are still there.
 pub fn backups() -> Vec<PathBuf> {
+    beside("hippo-backup")
+}
+
+/// What a setup that was stopped left half written.
+pub fn unfinished() -> Vec<PathBuf> {
+    beside("hippo-tmp")
+}
+
+fn beside(suffix: &str) -> Vec<PathBuf> {
     let Ok(exe) = this_exe() else { return Vec::new() };
     let mut out: Vec<PathBuf> =
-        AGENTS.iter().flat_map(|a| a.parts(&exe)).map(|p| sibling(&p.path, "hippo-backup")).collect();
-    out.push(settings_path().with_extension("json.hippo-backup"));
+        AGENTS.iter().flat_map(|a| a.parts(&exe)).map(|p| sibling(&p.path, suffix)).collect();
+    out.push(sibling(&settings_path(), suffix));
     out.retain(|p| p.exists());
     out.sort();
     out.dedup();

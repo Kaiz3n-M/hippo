@@ -337,6 +337,11 @@ pub fn stays(home: &Path, db: &Path, count: Option<i64>) {
         "  team files (.hippo/memories.jsonl in your repositories): they belong to the repository;\n      \
          to delete one: git rm .hippo/memories.jsonl"
     );
+    let half = setup::unfinished();
+    if !half.is_empty() {
+        println!("  half-written files of a setup that was stopped (delete them):");
+        half.iter().for_each(|p| println!("      {}", p.display()));
+    }
     let (later, before): (Vec<PathBuf>, Vec<PathBuf>) =
         setup::backups().into_iter().partition(|b| setup::holds_ours(b));
     for (files, what) in [

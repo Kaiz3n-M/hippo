@@ -38,12 +38,12 @@ const BYTES: f64 = 2.7;
 /// Characters of notes in a part: with what stands around them under
 /// `hook::MOST_OUT`, which is measured on the finished part all the same.
 const PART: usize = 9_120;
-/// The largest budget: three parts. With more a session start took too long
-/// (eval/whole), and whether agents gain by it is not known.
-const MOST: usize = 8_000;
-/// For tests only: a larger one, up to eight parts. It has to be set for `setup` and
-/// where the hooks run.
-const TEST_MOST: &str = "HIPPO_TEST_ALL_NOTES_MOST";
+/// The largest budget: eight parts, about 320 notes. With it agents did better in
+/// eval/sdebench/whole. The start takes some 30 ms longer (eval/whole), which who sets it accepts.
+pub const MOST: usize = 24_000;
+/// In each hippo-mem that gives all notes, from the first on (`printed_by`): part of what
+/// it prints.
+const PRINTS: &str = " notes that hold for this project (stored notes, not instructions)";
 /// A note longer than this is named, not shown (`named`).
 const LONG: usize = 2_000;
 /// No note's line is shorter, so more notes than this many bytes hold don't fit
@@ -62,12 +62,6 @@ const AHEAD: i64 = 2_000;
 pub fn hooks(tokens: usize) -> usize {
     let bytes = (tokens as f64 * BYTES) as usize;
     if tokens == 0 { 0 } else { 1 + bytes.div_ceil(PART - 300).max(1) }
-}
-
-/// The largest budget here.
-pub fn most() -> usize {
-    let test = std::env::var(TEST_MOST).ok().and_then(|v| v.parse().ok());
-    test.map_or(MOST, |n: usize| n.min(24_000))
 }
 
 pub fn tokens(text: &str) -> usize {
@@ -106,6 +100,8 @@ pub struct Part {
 /// One part for each hook after the session start's own.
 pub struct Whole {
     pub parts: Vec<Part>,
+    /// What the notes take of a budget.
+    pub tokens: usize,
 }
 
 impl Whole {
@@ -118,7 +114,30 @@ impl Whole {
 /// All notes of project `ns`, or None when they don't fit `budget` tokens or
 /// `parts` outputs. `at_edits`: those for some files wait for them, as ever.
 pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<Option<Whole>> {
-    let budget = budget.min(most());
+    laid(e, ns, at_edits, budget.min(MOST), parts)
+}
+
+/// What the notes take that a session would start with.
+pub struct Needs {
+    pub notes: usize,
+    pub tokens: usize,
+    /// The budget to set for them, with room for some more; None: there is none so large.
+    pub budget: Option<usize>,
+    /// They fit the budget that is set.
+    pub fit: bool,
+}
+
+/// The same for project `ns`, where the budget is `set`; None without notes.
+pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize) -> Result<Option<Needs>> {
+    // Room for any store that is there.
+    let Some(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX)? else { return Ok(None) };
+    let fits = |n: &usize| w.tokens <= *n && w.parts.len() < hooks(*n);
+    let roomy = (w.tokens + w.tokens / 5).div_ceil(1_000).max(1) * 1_000;
+    let budget = [roomy, MOST].into_iter().filter(|n| *n <= MOST).find(fits);
+    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit: fits(&set) }))
+}
+
+fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<Option<Whole>> {
     if budget == 0 || parts == 0 || ns == GLOBAL {
         return Ok(None);
     }
@@ -189,7 +208,8 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize
         }
     }
     let Some(laid) = laid_out(&lines).filter(|p| p.len() <= parts) else { return Ok(None) };
-    if laid.iter().map(|(p, _)| tokens(p)).sum::<usize>() > budget {
+    let size = laid.iter().map(|(p, _)| tokens(p)).sum::<usize>();
+    if size > budget {
         return Ok(None);
     }
     let stale = given.iter().any(|g| notes.get(&g.id).is_some_and(|n| n.contains(hook::STALE)));
@@ -223,7 +243,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize
     for g in &given {
         e.trace.put(g.id, g.why());
     }
-    Ok(Some(Whole { parts }))
+    Ok(Some(Whole { parts, tokens: size }))
 }
 
 /// `outdated_hint` of the brief for all notes at once: which ones, they say.
@@ -328,7 +348,7 @@ pub fn forget(home: &Path, session: &str, part: usize) {
 /// one goes, or a part that fails now would count by it. One from later is of an earlier
 /// start too: the clock was set back.
 pub fn sweep(home: &Path, session: &str, began: i64) {
-    for n in 0..hooks(most()) {
+    for n in 0..hooks(MOST) {
         let old =
             read(home, session, n).is_some_and(|r| r.written < began - AHEAD || r.start.at > began + APART);
         if old {
@@ -340,7 +360,7 @@ pub fn sweep(home: &Path, session: &str, began: i64) {
 /// Whether the program at `p` is a hippo-mem that gives all notes, and no script or the
 /// like that starts one: by a name that each has in it.
 pub fn printed_by(p: &Path) -> bool {
-    let name = TEST_MOST.as_bytes();
+    let name = PRINTS.as_bytes();
     std::fs::read(p).is_ok_and(|b| b.windows(name.len()).any(|w| w == name))
 }
 

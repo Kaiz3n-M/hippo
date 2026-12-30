@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Measured
+
+- **With all notes before it at the start, an agent fixed 68 of 81 bugs the way an earlier conversation had decided; with hippo-mem
+  as it is by default 53; with the same notes in a `CLAUDE.md` that Claude Code loads 69.** So the plain file is clearly ahead of the
+  default, by 20 points, as long as it is small enough to be loaded, and `--all-notes` closes that gap: +18.5 points (95%: +6.2 to
+  +33.3), no clear difference to the file. It costs: a session 2.6 times as much as by default, a bug fixed about twice. One library with
+  about 320 notes, one model (Claude Haiku 5.5), and bugs that the setting was made for ([record](eval/sdebench/whole/README.md)).
+
+### Changed
+
+- **`--all-notes` takes up to 24,000 tokens, about 320 notes; 8,000 before.** That is what the test above was run with. It stays off
+  by default: every session then costs more ([the prices](docs/configuration.md#all-notes)), and starts later by about 30 ms
+  with 320 notes, more than the 20 ms we had set as the limit. We accept that for a setting people turn on themselves.
+- `hippo-mem setup claude-code`, run in a project, says how many notes it has, what they take, and a number for `--all-notes`.
+
+### Fixed
+
+- `uninstall` and `setup` know the entries of the program that runs under another name (`hippo-mem-0.32.2`). They stayed, or were doubled.
+- `uninstall` no longer names another tool's server because a folder called hippo-mem is among its arguments. It lists half-written
+  files that a stopped setup left.
+- A `claude` that hangs during setup ends as well when the terminal is closed or setup is killed.
+
 ## 0.32.2
 
 ### Fixed

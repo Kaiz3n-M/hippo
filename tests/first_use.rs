@@ -249,6 +249,16 @@ fn setup_yes_sets_up_every_agent_found_and_uninstall_takes_it_out() {
     let out = h.ok(&["uninstall"]);
     assert!(slashes(&out).contains(&format!("      {}\n", slashes(&index.to_string_lossy()))), "{out}");
     assert_eq!((read(&codex), read(&cursor)), before, "{out}");
+    let half = [h.at(".cursor/mcp.json.hippo-tmp"), h.at(".claude/settings.json.hippo-tmp")];
+    for p in &half {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, "{").unwrap();
+    }
+    let out = h.ok(&["uninstall"]);
+    for p in half {
+        assert!(slashes(&out).contains(&format!("      {}\n", slashes(&p.display().to_string()))), "{out}");
+        std::fs::remove_file(p).unwrap();
+    }
     assert!(!h.at(".codex/hooks.json").exists() && !h.at(".cursor/hooks.json").exists());
     assert!(
         out.contains("What stays") && out.contains("(1 memory)") && out.contains("uninstall --data"),

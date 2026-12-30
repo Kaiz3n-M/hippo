@@ -87,7 +87,6 @@ impl Place {
             .env("CLAUDE_PROJECT_DIR", self.0.join("shop"))
             .env("HIPPO_NAMESPACE", project)
             .env("HIPPO_NO_MODEL", "1")
-            .env("HIPPO_TEST_ALL_NOTES_MOST", BUDGET)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -675,7 +674,7 @@ fn a_full_disk_does_not_bring_the_notes_with_every_message() {
 #[test]
 fn setup_keeps_the_budget_and_its_ceiling() {
     let p = Place::new("setup", 0);
-    let set = |args: &[&str], most: Option<&str>| {
+    let set = |args: &[&str]| {
         let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
         c.env_clear()
             .env("PATH", "/nowhere")
@@ -686,7 +685,6 @@ fn setup_keeps_the_budget_and_its_ceiling() {
         for v in ["SystemRoot", "USERPROFILE", "TEMP", "TMP"] {
             c.envs(std::env::var_os(v).map(|x| (v, x)));
         }
-        c.envs(most.map(|m| ("HIPPO_TEST_ALL_NOTES_MOST", m)));
         let out = c.args(["setup", "claude-code"]).args(args).stdin(Stdio::null()).output().unwrap();
         let s: Value =
             serde_json::from_str(&std::fs::read_to_string(p.0.join("claude/settings.json")).unwrap())
@@ -695,18 +693,51 @@ fn setup_keeps_the_budget_and_its_ceiling() {
         let first = hooks[0]["hooks"][0]["command"].as_str().unwrap().to_string();
         (String::from_utf8_lossy(&out.stdout).to_string(), hooks.len(), first)
     };
-    assert_eq!(set(&[], None).1, 1);
-    let (_, n, first) = set(&["--all-notes", "3000"], None);
+    assert_eq!(set(&[]).1, 1);
+    let (_, n, first) = set(&["--all-notes", "3000"]);
     assert!(n == 2 && first.ends_with("--all-notes 3000"), "{n} {first}");
-    assert_eq!((set(&[], None).1, set(&[], None).2), (2, first), "set up again");
-    let (said, n, first) = set(&["--all-notes", "24000"], None);
+    assert_eq!((set(&[]).1, set(&[]).2), (2, first), "set up again");
+    let (said, n, first) = set(&["--all-notes", "24000"]);
+    assert!(n == 9 && first.ends_with("--all-notes 24000") && !said.contains("are the most"), "{said}");
+    let (said, n, first) = set(&["--all-notes", "30000"]);
     assert!(
-        n == 4 && first.ends_with("--all-notes 8000") && said.contains("8000 tokens are the most"),
+        n == 9 && first.ends_with("--all-notes 24000") && said.contains("24000 tokens are the most"),
         "{said}"
     );
-    assert_eq!(set(&["--all-notes", "24000"], Some("24000")).1, 9);
-    let (_, n, first) = set(&["--all-notes", "0"], None);
+    let (_, n, first) = set(&["--all-notes", "0"]);
     assert!(n == 1 && !first.contains("--all-notes"), "{first}");
+}
+
+/// What there is to choose a number by.
+#[test]
+fn setup_says_how_many_notes_there_are_and_what_they_take() {
+    let p = Place::new("needs", 0);
+    let setup = |args: &[&str]| p.run("shop", &[&["setup", "claude-code"], args].concat(), "");
+    std::fs::write(p.0.join("claude/.claude.json"), "{}").unwrap();
+    assert!(!setup(&[]).contains("tokens in all"), "no notes");
+    p.import((0..30).map(|i| format!("Kiln {i} {}", "heats the glaze slowly ".repeat(10))));
+    let said = setup(&[]);
+    let line = said.lines().find(|l| l.contains("tokens in all")).unwrap_or_else(|| panic!("{said}"));
+    assert!(
+        line.contains("(\"shop\") has 30 notes, about 2,") || line.contains("(shop) has 30 notes, about 2,"),
+        "{line}"
+    );
+    assert!(
+        said.contains("setup claude-code --all-notes 4000")
+            || said.contains("setup claude-code --all-notes 3000"),
+        "{said}"
+    );
+    let few = setup(&["--all-notes", "1000"]);
+    assert!(few.contains("more than --all-notes 1000, so a session starts without them"), "{few}");
+    // The number it names is enough.
+    let n = said.split("--all-notes ").last().unwrap().split_whitespace().next().unwrap().to_string();
+    let on = setup(&["--all-notes", &n]);
+    assert!(on.contains(&format!("with --all-notes {n} each session starts with all of them")), "{on}");
+    let part = p.hook(&["session-start", "--all-notes", &n, "--part", "2"], json!({"source": "startup"}));
+    assert!(part.contains(ALL) && part.contains("All 30 notes"), "{part}");
+    p.import((0..400).map(|i| format!("Wheel {i} {}", "turns the clay slowly ".repeat(10))));
+    let many = setup(&[]);
+    assert!(many.contains("has 430 notes") && many.contains("more than `--all-notes` can give"), "{many}");
 }
 
 #[test]
