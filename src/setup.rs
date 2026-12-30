@@ -202,13 +202,23 @@ pub fn start_hooks(cwd: Option<&str>, tokens: usize) -> usize {
     (2..).take_while(|n| parts.contains(n)).count() + 1
 }
 
-/// Whether the settings of the user or of the project at `cwd` have a session
-/// start with a larger budget than `tokens`: then that one speaks, and this one
-/// would say it all a second time.
-pub fn larger_budget(cwd: Option<&str>, tokens: usize) -> bool {
+/// The budget that counts where the settings of the user and of the project at
+/// `cwd` both have one: the largest that has all its hooks. Without such a one, `own`.
+pub fn budget(cwd: Option<&str>, own: usize) -> usize {
     let files = hook_files(cwd);
-    let first = files.iter().flat_map(starts).filter(|c| flag_of(c, "--part").is_none());
-    first.filter_map(|c| flag_of(c, "--all-notes")).any(|n| n > tokens)
+    let all = files.iter().flat_map(starts).filter_map(|c| flag_of(c, "--all-notes"));
+    let whole = |n: &usize| start_hooks(cwd, *n) >= crate::whole::hooks((*n).min(crate::whole::most()));
+    all.filter(whole).max().unwrap_or(own)
+}
+
+/// Whether part `part` is there twice, by two paths of the program, and this is
+/// not the first of them.
+pub fn second_program(cwd: Option<&str>, tokens: usize, part: usize) -> bool {
+    let Ok(me) = this_exe().map(|e| format!("{}{MARK}", shell_path(&e))) else { return false };
+    let files = hook_files(cwd);
+    let same = |c: &&str| flag_of(c, "--all-notes") == Some(tokens) && flag_of(c, "--part") == Some(part);
+    let mine: Vec<bool> = files.iter().flat_map(starts).filter(same).map(|c| c.starts_with(&me)).collect();
+    mine.contains(&true) && !mine[0]
 }
 
 /// Why `--all-notes` is not all there, if it is set up in part (`doctor`).

@@ -84,9 +84,11 @@ pub enum Why {
     Vague,
     /// It is for some files, and a hook offers it when one is edited.
     Files,
+    /// A session start was to give it with all notes, and no hook printed it (`whole`).
+    Missed,
 }
 
-const CODES: [(Why, &str); 13] = [
+const CODES: [(Why, &str); 14] = [
     (Why::Shown, "shown"),
     (Why::Wrote, "wrote"),
     (Why::Already, "already"),
@@ -100,6 +102,7 @@ const CODES: [(Why, &str); 13] = [
     (Why::Fact, "fact"),
     (Why::Vague, "vague"),
     (Why::Files, "files"),
+    (Why::Missed, "missed"),
 ];
 
 impl Why {
@@ -489,6 +492,25 @@ fn ready(conn: &Connection) -> Result<bool> {
     Ok(conn.prepare_cached(q)?.exists([])?)
 }
 
+/// Of the notes that the last start of `session` was to give, `ids` were not
+/// printed: its record says so before they come with a prompt.
+pub fn missed(conn: &Connection, session: &str, ids: impl Iterator<Item = i64>) -> Result<()> {
+    if !ready(conn)? {
+        return Ok(());
+    }
+    crate::busy::wait(conn, WAIT)?;
+    let q = format!(
+        "UPDATE receipt_items SET why = 'missed' WHERE why IN ('shown', 'begins') AND id = ?2 AND seq =
+         (SELECT max(seq) FROM receipts WHERE session = ?1 AND via = 'start' AND instr(flags, '{}') = 0)",
+        flag::RESUMED
+    );
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    for id in ids {
+        tx.prepare_cached(&q)?.execute(params![session, id])?;
+    }
+    Ok(tx.commit()?)
+}
+
 /// A note of the MCP server, once the reply is made. `running` are the
 /// sessions that hooks saw here lately: the one, or none that is known.
 pub fn from_server(engine: &Mutex<Engine>, mut n: Note, running: Vec<String>, server: &str, reply: &str) {
@@ -630,19 +652,29 @@ struct Last {
 fn latest(all: Vec<Note>, home: &Path, conn: &Connection) -> Option<Last> {
     let named = |n: &&Note| !n.session.is_empty() && n.via != Via::Shell;
     let session = all.iter().rev().find(named)?.session.clone();
-    let (notes, rest): (Vec<_>, Vec<_>) =
+    let (mut notes, rest): (Vec<_>, Vec<_>) =
         all.into_iter().partition(|n| n.session == session && n.via != Via::Shell);
     let from = notes.first()?.at;
     let unsure =
         rest.into_iter().filter(|n| n.at >= from && (n.session.is_empty() || n.via == Via::Shell)).collect();
     let mut gaps = Vec::new();
+    let mut state = session::load(home, &session, 0);
+    // What the hooks for all notes wrote down, before a prompt takes it in.
+    crate::whole::taken_in(&mut state, home, &session);
+    if let Some(n) = notes.iter_mut().rev().find(|n| n.via == Via::Start && !n.flags.contains(flag::RESUMED))
+    {
+        let due = |id: i64| state.due.iter().any(|g| g.id == id);
+        n.items
+            .iter_mut()
+            .filter(|(id, w)| (w.had() || w.told()) && due(*id))
+            .for_each(|x| x.1 = Why::Missed);
+    }
     let first = &notes[0];
     if session.starts_with(SERVER) {
         gaps.push("this agent has no hippo hooks, so only what it asked for is known".to_string());
     } else if first.via != Via::Start || first.flags.contains([flag::RESUMED, flag::COMPACTED]) {
         gaps.push(format!("hippo has no record of this session before {}", hm(conn, from)));
     }
-    let state = session::load(home, &session, 0);
     if state.quiet.len() >= session::MAX_QUIET {
         gaps.push(format!(
             "of the prompts for which nothing matched, only the last {} are on record",
@@ -757,6 +789,10 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
             Why::Model => "it matched, but the model of model mode dropped it",
             Why::Vague => {
                 "it shared too few telling words with the prompt, which decide when a prompt is not in English"
+            }
+            Why::Missed => {
+                "it was to be given with all notes, but no hook printed it: one of them did not run, or the notes \
+                 changed meanwhile. A prompt after that brings it"
             }
             Why::Files => "it is for some files only: the agent is told it when it edits one of them",
             Why::Fact => {

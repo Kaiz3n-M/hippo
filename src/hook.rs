@@ -207,8 +207,10 @@ pub fn session_start_and(
     let (rules, ids) = confirmed::at_start(engine, ns, root, loads)?;
     ids.iter().for_each(|id| engine.trace.put(*id, Why::Shown));
     let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
-    let with = |brief: String| {
-        let out = format!("{rules}{brief}");
+    let with = |brief: String, less: usize| {
+        let none = if brief.is_empty() || brief.ends_with('\n') { "" } else { "\n" };
+        let cut = if less > 0 { format!("{none}{NO_ROOM}") } else { String::new() };
+        let out = format!("{rules}{brief}{cut}");
         let gap = if out.is_empty() || after.is_empty() { "" } else { "\n" };
         format!("{out}{gap}{after}")
     };
@@ -216,19 +218,22 @@ pub fn session_start_and(
     loop {
         let brief = brief_of(engine, ns, &had, at_edits, whole, less)?;
         let none = brief.is_empty();
-        let out = with(brief);
+        let out = with(brief, less);
         let over = units(&out).saturating_sub(MOST_OUT);
         if over == 0 {
             return Ok(out);
         }
         if none || less >= BRIEF_CHARS {
             // Whole lines: a rule cut in two could say something else.
-            let out = with(String::new());
+            let out = with(String::new(), less);
             return Ok(if units(&out) <= MOST_OUT { out } else { cut_lines(&out) });
         }
         less = (less + over).min(BRIEF_CHARS);
     }
 }
+
+/// Said in place of notes that the brief had to leave out.
+const NO_ROOM: &str = "(hippo-mem: the rules and news left no room here for all the notes a session starts with; use the recall tool for them.)\n";
 
 /// The last resort: the lines of `text` that fit.
 fn cut_lines(text: &str) -> String {
@@ -1824,6 +1829,25 @@ mod tests {
         let r = crate::mcp::reply(&mut e, &["shop"], "where does the shop deploy to", None, None).unwrap();
         assert_eq!(r.matches("[flagged: ").count(), r.matches("Render").count(), "{r}");
         assert!(r.contains("Render"), "{r}");
+    }
+
+    #[test]
+    fn a_brief_without_room_says_so() {
+        let mut e = Engine::in_memory(None).unwrap();
+        for i in 0..20 {
+            e.remember("shop", &format!("Machine {i} needs oil and a clean belt each week"), None, &[], None)
+                .unwrap();
+        }
+        let mut run = |n: usize| {
+            session_start_and(&mut e, "shop", None, false, false, false, &"news\n".repeat(n)).unwrap()
+        };
+        let notes = |s: &str| s.matches("Machine").count();
+        let (all, some, none) = (run(1), run(1_800), run(1_950));
+        assert!(notes(&all) > 10 && !all.contains("left no room"), "{all}");
+        for out in [&some, &none] {
+            assert!(units(out) <= MOST_OUT && out.contains(NO_ROOM) && out.ends_with("news\n"), "{out}");
+        }
+        assert!((1..notes(&all)).contains(&notes(&some)) && notes(&none) == 0, "{some}");
     }
 
     #[test]

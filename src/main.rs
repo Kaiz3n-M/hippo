@@ -1296,7 +1296,7 @@ impl Noted {
 }
 
 /// Characters for what a prompt hook says last (`said`, private parts, sessions).
-const HINTS: usize = 800;
+const HINTS: usize = 1_000;
 
 /// Whether `more` still fits a prompt hook's output after `out`.
 fn fits(out: &str, more: &str) -> bool {
@@ -1312,6 +1312,7 @@ fn run_hook(
     sign: &mut Option<String>,
 ) -> Result<(String, Option<Noted>)> {
     let until = std::time::Instant::now() + hook::PATIENCE;
+    let began = last::clock() as i64;
     let mut stdin = String::new();
     std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin)?;
     // Windows PowerShell can put a byte-order mark in front of piped text.
@@ -1334,11 +1335,16 @@ fn run_hook(
     if matches!(event, HookEvent::SessionEnd) {
         return Ok((String::new(), None));
     }
-    // Set up for the user and for the project, each with a budget: one start.
-    let budget = cli.all_notes.unwrap_or(0);
-    if matches!(event, HookEvent::SessionStart)
-        && budget > 0
-        && setup::larger_budget(input.cwd.as_deref(), budget)
+    // Set up for the user and for the project, or by two paths: the notes come
+    // once. The first hook of each says the rest: one of them may fail.
+    let (part, own) = (
+        if let Cmd::Hook { part, .. } = cli.cmd { part.filter(|p| *p > 1) } else { None },
+        cli.all_notes.unwrap_or(0),
+    );
+    let starts = matches!(event, HookEvent::SessionStart) && own > 0;
+    let budget = if starts { setup::budget(input.cwd.as_deref(), own) } else { 0 };
+    if let Some(p) = part
+        && (budget != own || setup::second_program(input.cwd.as_deref(), own, p))
     {
         return Ok((String::new(), None));
     }
@@ -1414,7 +1420,6 @@ fn run_hook(
         (said, *sign) = (agent, Some(user));
     }
     // Another hook of the same start does all but print its part.
-    let part = if let Cmd::Hook { part, .. } = cli.cmd { part.filter(|p| *p > 1) } else { None };
     if let (HookEvent::SessionStart, Some(id), None) = (event, id, part) {
         let tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
         let from = (input.source.as_deref(), input.before.as_deref());
@@ -1444,17 +1449,24 @@ fn run_hook(
     // On a resume they are in the conversation already.
     let whole_parts = match input.source.as_deref() {
         Some("resume" | "fork") => 0,
-        _ if budget == 0 || !claude || !matches!(event, HookEvent::SessionStart) => 0,
+        _ if budget == 0 || !claude => 0,
         _ => setup::start_hooks(input.cwd.as_deref(), budget) - 1,
     };
     let at_edits = || claude && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
+    let start = || whole::Start { at: began, source: input.source.clone().unwrap_or_default() };
     if let Some(p) = part {
+        let i = p - 2;
         let Some(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts)? else {
+            if let Some(id) = id.filter(|_| !matches!(input.source.as_deref(), Some("resume" | "fork"))) {
+                whole::forget(&home(), id, i);
+            }
             return Ok((String::new(), None));
         };
-        let i = p - 2;
-        let noted =
-            id.map(|id| Noted::Part { record: whole::Record::of(&all, i, now), id: id.to_string(), part: i });
+        let noted = id.map(|id| Noted::Part {
+            record: whole::Record::of(&all, i, start()),
+            id: id.to_string(),
+            part: i,
+        });
         let text = all.parts.get_mut(i).map(|p| std::mem::take(&mut p.text));
         return Ok((text.unwrap_or_default(), noted));
     }
@@ -1528,7 +1540,7 @@ fn run_hook(
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
                 let mut st = session::load(&home(), id, now);
                 if input.source.as_deref() != Some("resume") {
-                    whole::started(&mut st, all.as_ref(), whole_parts, now);
+                    whole::started(&mut st, all.as_ref(), whole_parts, start());
                 }
                 since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
                 st.paused = paused.as_ref().map(|p| p.since);
@@ -1615,9 +1627,21 @@ fn run_hook(
                         Ok(_) => st.shown = had,
                         Err(x) => eprintln!("hippo-mem hook: {x:#}"),
                     }
-                    if !ask.trim().is_empty() && !ask.trim_start().starts_with(['/', '!']) {
+                    if !st.due.is_empty()
+                        && !ask.trim().is_empty()
+                        && !ask.trim_start().starts_with(['/', '!'])
+                    {
+                        let ids = st.due.iter().map(|g| g.id);
+                        if let Err(x) = last::missed(engine.conn(), id, ids) {
+                            eprintln!("hippo-mem hook: {x:#}");
+                        }
                         let room = hook::MOST_OUT.saturating_sub(hook::units(&out) + HINTS);
-                        match whole::late(&mut engine, &ns, &mut st, &out, room) {
+                        let late = if session::save(&home(), id, &st) {
+                            whole::late(&mut engine, &ns, &mut st, &out, room)
+                        } else {
+                            Ok(whole::LATE_UNSAVED.to_string())
+                        };
+                        match late {
                             Ok(n) => out.push_str(&n),
                             Err(x) => eprintln!("hippo-mem hook: {x:#}"),
                         }

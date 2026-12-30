@@ -26,15 +26,16 @@ impl Place {
         for d in ["home", "shop", "claude"] {
             std::fs::create_dir_all(p.join(d)).unwrap();
         }
-        let hook = |n: usize| {
-            let part = if n > 1 { format!(" --part {n}") } else { String::new() };
-            json!({"hooks": [{"type": "command",
-                "command": format!("/opt/bin/hippo-mem hook session-start --all-notes {BUDGET}{part}")}]})
-        };
-        let hooks: Vec<Value> = (1..=parts).map(hook).collect();
+        let hooks: Vec<Value> = (1..=parts).map(|n| Self::command(BUDGET, n)).collect();
         let settings = json!({"hooks": {"SessionStart": hooks}});
         std::fs::write(p.join("claude/settings.json"), settings.to_string()).unwrap();
         Place(p)
+    }
+
+    fn command(tokens: &str, n: usize) -> Value {
+        let part = if n > 1 { format!(" --part {n}") } else { String::new() };
+        json!({"hooks": [{"type": "command",
+            "command": format!("/opt/bin/hippo-mem hook session-start --all-notes {tokens}{part}")}]})
     }
 
     fn run(&self, project: &str, args: &[&str], input: &str) -> String {
@@ -253,12 +254,15 @@ fn no_output_is_longer_than_claude_code_takes() {
     assert!(said.contains("now shares"), "{said}");
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS team_alone (memory_id INTEGER PRIMARY KEY, namespace TEXT NOT NULL);
-         INSERT OR IGNORE INTO team_alone SELECT id, 'shop' FROM memories WHERE text LIKE 'Shelf%' AND id < 40;",
+         INSERT OR IGNORE INTO team_alone SELECT id, 'shop' FROM memories WHERE text LIKE 'Shelf%' AND id < 60;",
     )
     .unwrap();
     let out = p.hook(&["session-start"], json!({"source": "compact"}));
     assert!(out.contains("<hippo-rules>") && out.contains("is not shared with the team"), "{out}");
     assert!(units(&out) <= 10_000, "{}", units(&out));
+    assert!(out.contains("(14 more are named next time)"), "{out}");
+    let next = p.hook(&["session-start"], json!({"source": "startup"}));
+    assert!(next.contains("#46 is not shared") && next.contains("#59"), "{next}");
 }
 
 /// Numbers that look random and are the same each time.
@@ -376,7 +380,7 @@ fn a_part_that_never_ran_comes_with_the_messages() {
         if f.path().to_string_lossy().contains(".part-") {
             let s = std::fs::read_to_string(f.path()).unwrap();
             let mut v: Value = serde_json::from_str(&s).unwrap();
-            v["at"] = json!(v["at"].as_i64().unwrap() - 600);
+            v["start"]["at"] = json!(v["start"]["at"].as_i64().unwrap() - 600);
             std::fs::write(f.path(), v.to_string()).unwrap();
         }
     }
@@ -437,7 +441,7 @@ fn the_brief_keeps_its_hints() {
 
 #[test]
 fn of_two_budgets_the_larger_counts() {
-    let p = Place::new("two", 4);
+    let p = Place::new("two", 9);
     p.remember(&["The kiln heats to 900 degrees"]);
     // The project's own settings have a smaller one.
     std::fs::create_dir_all(p.0.join("shop/.claude")).unwrap();
@@ -450,8 +454,125 @@ fn of_two_budgets_the_larger_counts() {
     let small = |more: &[&str]| {
         p.hook(&[&["session-start", "--all-notes", "3000"], more].concat(), json!({"source": "startup"}))
     };
-    assert_eq!((small(&[]), small(&["--part", "2"])), (String::new(), String::new()));
+    // Its first hook goes on: the other's may fail.
+    let first = small(&[]);
+    assert!(!first.contains("900 degrees"), "{first}");
+    assert_eq!(small(&["--part", "2"]), "");
     assert!(p.start("startup").concat().contains("900 degrees"));
+    // A larger one that lacks a hook does not count.
+    let settings = json!({"hooks": {"SessionStart": [Place::command(BUDGET, 1), Place::command(BUDGET, 2)]}});
+    std::fs::write(p.0.join("claude/settings.json"), settings.to_string()).unwrap();
+    assert!(small(&["--part", "2"]).contains("900 degrees"));
+    assert!(!p.start("startup").concat().contains(ALL));
+}
+
+#[test]
+fn rules_and_brief_come_though_the_larger_budget_fails() {
+    let p = Place::new("fails", 0);
+    p.remember(&["The kiln heats to 900 degrees"]);
+    p.run("global", &["remember", "The user likes tea with the glaze"], "");
+    let write = |file: &str, tokens: &str, n: usize| {
+        let hooks: Vec<Value> = (1..=n).map(|k| Place::command(tokens, k)).collect();
+        let to = p.0.join(file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::write(to, json!({"hooks": {"SessionStart": hooks}}).to_string()).unwrap();
+    };
+    write("claude/settings.json", "3000", 2);
+    // All its hooks name a program that is not there.
+    write("shop/.claude/settings.json", "8000", 4);
+    let hook = |more: &[&str]| {
+        p.hook(&[&["session-start", "--all-notes", "3000"], more].concat(), json!({"source": "startup"}))
+    };
+    let said = hook(&[]) + &hook(&["--part", "2"]);
+    assert!(said.contains("tea with the glaze"), "{said}");
+    let next = p.prompt("what is the weather in Oslo like?");
+    assert!(next.contains("900 degrees"), "the notes come with the message: {next}");
+}
+
+#[test]
+fn a_budget_by_two_paths_of_the_program_gives_the_notes_once() {
+    let p = Place::new("paths", 0);
+    p.remember(&["The kiln heats to 900 degrees"]);
+    let me = dunce::canonicalize(env!("CARGO_BIN_EXE_hippo-mem")).unwrap();
+    let me = me.display().to_string().replace('\\', "/");
+    std::fs::create_dir_all(p.0.join("shop/.claude")).unwrap();
+    let set = |file: &str, exe: &str| {
+        let cmd = |more: &str| {
+            json!({"hooks": [{"type": "command",
+                "command": format!("{exe} hook session-start --all-notes 3000{more}")}]})
+        };
+        let settings = json!({"hooks": {"SessionStart": [cmd(""), cmd(" --part 2")]}});
+        std::fs::write(p.0.join(file), settings.to_string()).unwrap();
+    };
+    let part =
+        || p.hook(&["session-start", "--all-notes", "3000", "--part", "2"], json!({"source": "startup"}));
+    set("claude/settings.json", &me);
+    set("shop/.claude/settings.json", "/opt/bin/hippo-mem");
+    assert!(part().contains("900 degrees"));
+    set("claude/settings.json", "/opt/bin/hippo-mem");
+    set("shop/.claude/settings.json", &me);
+    assert_eq!(part(), "");
+}
+
+#[test]
+fn a_start_does_not_count_for_the_next() {
+    let ask = "how hot must the kiln be before the glaze goes on?";
+    let p = Place::new("next", 2);
+    p.remember(&["The kiln heats to 900 degrees before the glaze goes on"]);
+    // The part does not run at the compaction that follows at once.
+    p.start("startup");
+    p.part(1, "compact");
+    assert!(p.prompt(ask).contains("900 degrees"));
+    // Nor when the notes no longer fit then.
+    p.start("startup");
+    p.import((0..400).map(|i| format!("Shelf {i} holds jars and {}", "wax ".repeat(30))));
+    assert!(!p.start("startup").concat().contains(ALL));
+    assert!(p.prompt(ask).contains("900 degrees"));
+}
+
+#[test]
+fn the_record_of_the_start_says_what_was_printed() {
+    let p = Place::new("record", 4);
+    let long =
+        p.remember(&[&format!("The long story of the wheel. {}", "It turned and turned. ".repeat(130))]);
+    p.import(shelves(150));
+    let said = p.part(1, "startup") + &p.part(2, "startup") + &p.part(4, "startup");
+    let lost = lost_and_double(150, &said).0;
+    let ask = format!("Shelf {} of the cellar holds jars", lost[2]);
+    let last =
+        |rule: &str| p.run("shop", &if rule.is_empty() { vec!["last"] } else { vec!["last", rule] }, "");
+    let all = last("");
+    assert_eq!(lost_and_double(150, &all).0, lost, "{all}");
+    let of = all.lines().find(|l| l.contains(&format!("#{long} "))).unwrap();
+    assert!(of.contains("named, not shown"), "{of}");
+    assert!(last(&ask).contains("no hook printed it"), "{}", last(&ask));
+    // They come with the message, and the record keeps that apart.
+    let next = p.prompt("what is the weather in Oslo like?");
+    assert!(next.contains(&format!("Shelf {} of", lost[2])));
+    let all = last("");
+    let (start, prompt) = all.split_once("prompt hook").unwrap();
+    assert_eq!(lost_and_double(150, start).0, lost, "{all}");
+    assert!(prompt.contains(&format!("Shelf {} of", lost[2])), "{all}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_full_disk_does_not_bring_the_notes_with_every_message() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Place::new("full", 4);
+    p.import(shelves(100));
+    p.part(1, "startup");
+    let dir = p.0.join("home/sessions");
+    let mode = |m: u32| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o500);
+    // Root may write there all the same.
+    let writes = std::fs::write(dir.join("x"), "x").is_ok();
+    (2..=4).for_each(|n| drop(p.part(n, "startup")));
+    let outs: Vec<String> = (0..3).map(|i| p.prompt(&format!("message {i} says hello there"))).collect();
+    mode(0o700);
+    if !writes {
+        assert!(outs.iter().all(|o| !o.contains("Shelf") && o.contains("use the recall tool")), "{outs:?}");
+    }
 }
 
 #[test]

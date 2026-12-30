@@ -12,7 +12,7 @@
 
 use crate::engine::Memory;
 use crate::routine::Taught;
-use crate::whole::Given;
+use crate::whole::{Given, Start};
 use crate::{capture, off_record, pause, playbook, private, routine, secrets, text};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -145,11 +145,11 @@ pub struct State {
     pub given: Vec<Given>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub due: Vec<Given>,
-    /// How many hooks the last start had for them, and when it was.
+    /// How many hooks the last start had for them, and which it was.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub parts: usize,
     #[serde(default)]
-    pub parts_at: i64,
+    pub start: Start,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -356,13 +356,13 @@ pub fn load(home: &Path, session: &str, now: i64) -> State {
         .unwrap_or(State { started: now, ..State::default() })
 }
 
-pub fn save(home: &Path, session: &str, st: &State) {
-    let Some(p) = path(home, session) else { return };
+/// Whether it was saved.
+pub fn save(home: &Path, session: &str, st: &State) -> bool {
+    let Some(p) = path(home, session) else { return false };
     let _ = private::create_dir_all(&dir(home));
     let tmp = p.with_extension("tmp");
-    if private::write(&tmp, &serde_json::to_string(st).unwrap_or_default()).is_ok() {
-        let _ = std::fs::rename(&tmp, &p);
-    }
+    private::write(&tmp, &serde_json::to_string(st).unwrap_or_default()).is_ok()
+        && std::fs::rename(&tmp, &p).is_ok()
 }
 
 /// Mask secrets in the noted sentences: 0.11.0 and earlier kept them as typed.

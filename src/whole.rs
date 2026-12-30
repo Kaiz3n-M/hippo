@@ -52,8 +52,8 @@ const SHORTEST: usize = 24;
 /// Notes read at first.
 const LOOK: usize = 400;
 
-/// Seconds that the hooks of one start lie apart at most.
-const APART: i64 = 60;
+/// Seconds that the hooks of one start begin apart at most.
+const APART: i64 = 20;
 
 /// Hooks that a budget needs, the session start's own among them. A part may end
 /// a note's length early.
@@ -88,6 +88,12 @@ pub struct Given {
     /// It goes by itself (`since`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ends: bool,
+}
+
+impl Given {
+    fn why(&self) -> Why {
+        if self.mark.is_some() { Why::Shown } else { Why::Begins }
+    }
 }
 
 pub struct Part {
@@ -213,7 +219,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize
         return Ok(None);
     }
     for g in &given {
-        e.trace.put(g.id, Why::Shown);
+        e.trace.put(g.id, g.why());
     }
     Ok(Some(Whole { parts }))
 }
@@ -265,19 +271,33 @@ fn laid_out(lines: &[(String, String)]) -> Option<Vec<(String, Range<usize>)>> {
     Some(out)
 }
 
+/// Which start a hook belongs to: when it began, and what started it (a
+/// compaction can follow a start at once).
+#[derive(Serialize, Deserialize, Debug, Default, Clone, PartialEq)]
+pub struct Start {
+    pub at: i64,
+    pub source: String,
+}
+
+impl Start {
+    fn same(&self, other: &Start) -> bool {
+        self.source == other.source && (self.at - other.at).abs() <= APART
+    }
+}
+
 /// What a part writes down once it is printed. `all`: the notes of all parts, as
 /// it read the store.
 #[derive(Serialize, Deserialize)]
 pub struct Record {
-    at: i64,
+    start: Start,
     all: Vec<Given>,
     printed: Vec<Given>,
 }
 
 impl Record {
-    pub fn of(w: &Whole, part: usize, at: i64) -> Self {
+    pub fn of(w: &Whole, part: usize, start: Start) -> Self {
         let printed = w.parts.get(part).map(|p| p.notes.clone()).unwrap_or_default();
-        Record { at, all: w.notes(), printed }
+        Record { start, all: w.notes(), printed }
     }
 
     /// A file for each part: the hooks run side by side, and the session's own
@@ -292,6 +312,11 @@ impl Record {
     }
 }
 
+/// A part that prints nothing: what it wrote down at an earlier start goes.
+pub fn forget(home: &Path, session: &str, part: usize) {
+    let _ = file(home, session, part).map(std::fs::remove_file);
+}
+
 fn file(home: &Path, session: &str, part: usize) -> Option<PathBuf> {
     Some(home.join("sessions").join(format!("{}.part-{part}", session::name(session)?)))
 }
@@ -299,10 +324,10 @@ fn file(home: &Path, session: &str, part: usize) -> Option<PathBuf> {
 /// A session starts, other than by a resume: what it was given before is not
 /// before the agent any more. `parts`: how many further hooks
 /// there are, 0 without the setting. `all`: what they are to print.
-pub fn started(st: &mut State, all: Option<&Whole>, parts: usize, now: i64) {
+pub fn started(st: &mut State, all: Option<&Whole>, parts: usize, start: Start) {
     st.given.clear();
     st.due = all.map(Whole::notes).unwrap_or_default();
-    (st.parts, st.parts_at) = (parts, now);
+    (st.parts, st.start) = (parts, start);
 }
 
 /// Take in what the parts of the last start wrote down: what they printed is
@@ -312,12 +337,12 @@ pub fn taken_in(st: &mut State, home: &Path, session: &str) {
         serde_json::from_str(&std::fs::read_to_string(file(home, session, n)?).ok()?).ok()
     };
     let mut found: Vec<Record> = (0..st.parts).filter_map(read).collect();
-    let last = found.iter().map(|r| r.at).max().unwrap_or(0).max(st.parts_at);
-    // The first hook of that start did not get this far.
-    if last > st.parts_at + APART {
-        started(st, None, st.parts, last);
+    // The first hook of a later start did not get this far.
+    let last = found.iter().map(|r| &r.start).max_by_key(|x| x.at);
+    if let Some(x) = last.filter(|x| x.at > st.start.at && !x.same(&st.start)).cloned() {
+        started(st, None, st.parts, x);
     }
-    found.retain(|r| r.at >= st.parts_at - APART);
+    found.retain(|r| r.start.same(&st.start));
     for g in found.iter().flat_map(|r| &r.printed) {
         gave(st, g);
     }
@@ -331,9 +356,7 @@ pub fn taken_in(st: &mut State, home: &Path, session: &str) {
 
 /// The session's file has it now.
 pub fn done(st: &State, home: &Path, session: &str) {
-    for f in (0..st.parts).filter_map(|n| file(home, session, n)) {
-        let _ = std::fs::remove_file(f);
-    }
+    (0..st.parts).for_each(|n| forget(home, session, n));
 }
 
 fn gave(st: &mut State, g: &Given) {
@@ -342,6 +365,10 @@ fn gave(st: &mut State, g: &Given) {
     st.given.push(g.clone());
     crate::since::gave(st, g.id, g.ends);
 }
+
+/// In place of `late` where nothing can be written down (a full disk): they would
+/// come with every message.
+pub const LATE_UNSAVED: &str = "<hippo-memory>\nNotes of this project may have been missing at the start of this session, and hippo-mem cannot write down which it gave (is the disk full?): use the recall tool.\n</hippo-memory>\n";
 
 /// The notes that no part printed though they were to be there, in up to `room`
 /// characters; the others come with the next message. `said`: what the hook says
@@ -377,7 +404,7 @@ pub fn late(e: &mut Engine, ns: &str, st: &mut State, said: &str, room: usize) -
             body.push_str(&l);
             body.push('\n');
         }
-        e.trace.put(m.id, Why::Shown);
+        e.trace.put(m.id, g.why());
         gave(st, &g);
     }
     let more = wait.len();

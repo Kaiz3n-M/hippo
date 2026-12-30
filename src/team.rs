@@ -1356,21 +1356,25 @@ pub fn take_alone(engine: &Engine, ns: &str) -> Result<Option<String>> {
     let shared = shared_ids(engine, ns)?;
     let ids: Vec<i64> = engine
         .conn()
-        .prepare_cached("DELETE FROM team_alone WHERE namespace = ?1 RETURNING memory_id")?
+        .prepare_cached("SELECT memory_id FROM team_alone WHERE namespace = ?1 ORDER BY memory_id")?
         .query_map([ns], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    let mut alone = Vec::new();
+    let (mut said, mut numbers, mut wait) = (Vec::new(), Vec::new(), 0);
     for id in ids {
-        if !shared.contains(&id) && row(engine, id)?.is_some_and(|r| r.2.is_none()) {
-            alone.push(id);
+        let alone = !shared.contains(&id) && row(engine, id)?.is_some_and(|r| r.2.is_none());
+        if alone && said.len() + numbers.len() == IN_FULL + NUMBERED {
+            wait += 1;
+            continue;
+        }
+        // Another session may have said it just now.
+        let mine = engine.conn().execute("DELETE FROM team_alone WHERE memory_id = ?1", [id])? > 0;
+        if alone && mine {
+            if said.len() < IN_FULL { said.push(not_shared(id)) } else { numbers.push(format!("#{id}")) }
         }
     }
-    let mut said: Vec<String> = alone.iter().take(IN_FULL).map(|id| not_shared(*id)).collect();
-    let more: Vec<String> = alone.iter().skip(IN_FULL).map(|id| format!("#{id}")).collect();
-    if !more.is_empty() {
-        let (some, rest) = more.split_at(more.len().min(NUMBERED));
-        let rest = if rest.is_empty() { String::new() } else { format!(" and {} more", rest.len()) };
-        said.push(format!("nor are {}{rest}", some.join(", ")));
+    if !numbers.is_empty() {
+        let rest = if wait == 0 { String::new() } else { format!(" ({wait} more are named next time)") };
+        said.push(format!("nor are {}{rest}", numbers.join(", ")));
     }
     Ok((!said.is_empty()).then(|| said.join("; ")))
 }
