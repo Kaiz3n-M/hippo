@@ -119,7 +119,7 @@ pub fn text(c: &Value) -> String {
             .unwrap_or_default()
     };
     let key = c["key"].as_str().map_or(String::new(), |k| format!(" [{k}]"));
-    let mut out = format!("#{}{key} in {}\n{}\n\n", c["id"], s("project"), s("text"));
+    let mut out = format!("#{}{key} in {}\n{}\n\n", c["id"], crate::shell::seen(&s("project")), s("text"));
     let mut line = |label: &str, v: String| out.push_str(&format!("{label:<10}{v}\n"));
     let at = c["saved_at"].as_i64().unwrap_or_default();
     line("saved", format!("{} {}, {}", s("saved"), day::clock(at), s("how")));

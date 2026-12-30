@@ -789,7 +789,10 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
     if !a.scope.contains(&m.ns) {
         return match has(flag::ELSEWHERE) {
             true => Err("that call looked in another project, and which is not noted".into()),
-            false => Ok(format!("it is stored for project \"{}\", and only looked for there", m.ns)),
+            false => Ok(format!(
+                "it is stored for project {}, and only looked for there",
+                crate::shell::told(&m.ns)
+            )),
         };
     }
     if a.apart {
@@ -950,7 +953,8 @@ fn heading(conn: &Connection, l: &Last, ns: &str) -> String {
     let (a, b) = (l.notes[0].at, l.notes[l.notes.len() - 1].at);
     let prompts = l.notes.iter().filter(|n| n.via == Via::Prompt).count();
     let mut s = format!(
-        "Latest in \"{ns}\": {}, {} {}, {prompts} prompt{}\n",
+        "Latest in {}: {}, {} {}, {prompts} prompt{}\n",
+        crate::shell::told(ns),
         short(&l.session),
         day(conn, a),
         span(conn, &day(conn, a), a, b),
@@ -1204,8 +1208,9 @@ pub fn run(
         return Ok(match &l {
             Some(l) => overview(e.conn(), l, ns, &mems),
             None => format!(
-                "No session of \"{ns}\" is on record yet. hippo notes what it shows from this version on: hooks \
-                 and tools do it on their own (hippo-mem doctor checks them).\n"
+                "No session of {} is on record yet. hippo notes what it shows from this version on: hooks \
+                 and tools do it on their own (hippo-mem doctor checks them).\n",
+                crate::shell::told(ns)
             ),
         });
     };

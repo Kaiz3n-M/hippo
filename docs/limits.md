@@ -137,9 +137,10 @@
   15 of 3,000 before. Say it again if you miss one.
 - **A word on the never-save list is found only as a word of its own.** Where words are written without spaces or
   with particles (`山田` in "山田さん", Thai, Korean), with another ending (`Мария` in "Марию"), with ss for ß ("STRASSE") or in full-width
-  letters, what names it is still stored. `hippo-mem never` says so when you add such a word: add each form
+  letters, what names it is still stored. `hippo-mem never` says so when you add such a word: add each form. In
+  languages written like English it can only tell by a letter such as ł, č, ő or ş: of `Kowalski` ("Kowalskiego") or the Finnish `Helsinki`
+  ("Helsingissä") it says nothing
   ([how it matches](cli.md#never-save)).
-  It does not say so for the Turkish dotless ı: `Iğdır`, `ığdır` and `IĞDIR` have to be added one by one.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it

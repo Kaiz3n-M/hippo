@@ -259,7 +259,7 @@ pub fn run(e: &mut Engine, ns: &str, what: &str) -> Result<String> {
         let last = line.last().context("an empty line")?;
         let key = line.iter().rev().find_map(|r| clean(&r.memory).1);
         let head = key.map_or(String::new(), |k| format!("[{k}] "));
-        out.push_str(&format!("{head}in {}\n", last.ns));
+        out.push_str(&format!("{head}in {}\n", crate::shell::seen(&last.ns)));
         for r in line {
             out.push_str(&format!("  {}  {}\n", days(&store, r, now), mcp::brief_text(&clean(&r.memory).0)));
             out.push_str(&format!(

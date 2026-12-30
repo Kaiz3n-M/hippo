@@ -27,6 +27,7 @@ use super::{Config, Stage, json_object};
 use crate::behind::Restored;
 use crate::engine::{Engine, Expiry, Memory, indexes_of, source};
 use crate::mcp::{GLOBAL, date};
+use crate::never::Words;
 use crate::{dialog, inject, off_record, past, pause, secrets, session, waiting};
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -209,7 +210,7 @@ pub fn readable(path: &Path) -> bool {
 #[derive(Default)]
 pub struct Aside {
     /// The user's never-save list, as it holds there.
-    never: Vec<String>,
+    never: Vec<Words>,
     /// Projects whose sessions are not to be read, for one that moves into them.
     ignored: Vec<String>,
     /// Whether a folder is of those.
@@ -232,7 +233,7 @@ pub struct LeftOut {
 impl Aside {
     fn of(conn: &Connection, scope: &[String], ignored: &[String]) -> Result<Aside> {
         let names: Vec<&str> = scope.iter().map(String::as_str).collect();
-        let never = crate::never::terms(conn, &names)?;
+        let never = crate::never::terms(conn, &names)?.iter().map(|t| Words::of(t)).collect();
         Ok(Aside { never, ignored: ignored.to_vec(), ..Aside::default() })
     }
 
@@ -243,7 +244,8 @@ impl Aside {
         }
         let text = off_record::typed(&v["message"]["content"]);
         if session::typed_text(&Value::String(text.clone())).is_some() {
-            let names = |i: &usize| crate::never::names(&text, &self.never[*i]);
+            let said = Words::of(&text);
+            let names = |i: &usize| said.name(&self.never[*i]);
             self.told.borrow_mut().insert(end, (0..self.never.len()).filter(names).collect());
         }
     }
@@ -256,7 +258,11 @@ impl Aside {
     }
 
     fn named(&self, text: &str) -> bool {
-        self.never.iter().any(|t| crate::never::names(text, t))
+        if self.never.is_empty() {
+            return false;
+        }
+        let said = Words::of(text);
+        self.never.iter().any(|t| said.name(t))
     }
 
     /// Whether line `v` was said in a folder of an ignored project.

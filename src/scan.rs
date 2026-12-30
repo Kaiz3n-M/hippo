@@ -57,7 +57,7 @@ pub fn scan(engine: &Engine) -> Result<Scan> {
 fn describe(r: &Row, text: &str) -> String {
     let src = r.source.as_deref().unwrap_or("unknown source");
     let old = if r.live { "" } else { ", superseded" };
-    format!("#{} [{}] ({src}{old}) {text}", r.id, r.ns)
+    format!("#{} [{}] ({src}{old}) {text}", r.id, crate::shell::seen(&r.ns))
 }
 
 pub fn run(engine: &mut Engine, apply: bool) -> Result<()> {

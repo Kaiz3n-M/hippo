@@ -1597,7 +1597,7 @@ pub fn maybe_sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Option<R
 /// changed here, read what others added, replaced or forgot.
 pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
     if !shareable(ns) {
-        bail!("\"{ns}\" is not a project namespace; only project memories can be shared");
+        bail!("{} is not a project namespace; only project memories can be shared", crate::shell::told(ns));
     }
     let path = file_in(root);
     let read = || {
@@ -2732,7 +2732,10 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
 /// teammate) and its merge rule, remember the choice, and sync.
 pub fn init(engine: &mut Engine, ns: &str, root: &Path, share_all: bool) -> Result<Report> {
     if !shareable(ns) {
-        bail!("\"{ns}\" is not a project namespace; run this inside the repository to share");
+        bail!(
+            "{} is not a project namespace; run this inside the repository to share",
+            crate::shell::told(ns)
+        );
     }
     let dir = root.join(DIR);
     std::fs::create_dir_all(&dir)?;
@@ -2783,7 +2786,7 @@ pub fn preview_all(engine: &mut Engine, ns: &str) -> Result<Vec<(Memory, Option<
 /// Mark project memories for sharing; the next sync writes them.
 pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> {
     if !shareable(ns) {
-        bail!("only project memories can be shared, not \"{ns}\"");
+        bail!("only project memories can be shared, not {}", crate::shell::told(ns));
     }
     ensure_schema(engine)?;
     // Check them all before marking any.
@@ -2792,7 +2795,9 @@ pub fn share(engine: &mut Engine, ns: &str, ids: &[i64]) -> Result<Vec<Memory>> 
         let Some((mns, m, sup)) = row(engine, id)? else { bail!("no memory #{id}") };
         if mns != ns {
             bail!(
-                "#{id} belongs to \"{mns}\", not this project (\"{ns}\"); personal memories are never shared"
+                "#{id} belongs to {}, not this project ({}); personal memories are never shared",
+                crate::shell::told(&mns),
+                crate::shell::told(ns)
             );
         }
         if sup.is_some() {

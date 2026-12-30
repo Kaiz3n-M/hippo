@@ -9,13 +9,15 @@ pub fn word(name: &str) -> Option<String> {
     if name.trim().is_empty() || !name.chars().all(fine) {
         return None;
     }
-    Some(if name.chars().all(bare) { name.to_string() } else { format!("\"{name}\"") })
+    // PowerShell parts `-a.b` at the dot, so a dash in front takes quotes.
+    let plain = name.chars().all(bare) && !name.starts_with('-');
+    Some(if plain { name.to_string() } else { format!("\"{name}\"") })
 }
 
-/// `-n shop`, `-n "my shop"`, `-n=-shop`; a flag of two dashes likewise.
+/// `-n shop`, `-n "my shop"`, `"-n=-shop"`; a flag of two dashes likewise.
 pub fn option(flag: &str, name: &str) -> Option<String> {
-    let join = if name.starts_with('-') { "=" } else { " " };
-    word(name).map(|w| format!("{flag}{join}{w}"))
+    let w = word(name)?;
+    Some(if name.starts_with('-') { format!("\"{flag}={name}\"") } else { format!("{flag} {w}") })
 }
 
 /// A name behind everything else in the command.
@@ -39,9 +41,35 @@ pub fn sentence(text: &str) -> Option<String> {
     Some(if text.starts_with('-') { format!("-- {quoted}") } else { quoted })
 }
 
-/// A name as it is told beside a command: on one line, in quotes.
+/// Signs that take no room or turn the text round.
+fn unseen(c: char) -> bool {
+    matches!(c,
+        '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+        | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}'
+        | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}'
+        | '\u{e0000}'..='\u{e0fff}')
+}
+
+/// A name as it stands in our own text: on one line, a double quote as a single one, and
+/// what cannot be seen as its number, so that it can't end where we did not end it. The
+/// joiners that Persian and Indic names are written with are only left out.
+pub fn seen(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for c in name.chars() {
+        match c {
+            '\u{200c}' | '\u{200d}' | '\u{fe0f}' => {}
+            '"' | '\u{201c}'..='\u{201f}' | '\u{2033}' | '\u{2036}' | '\u{ff02}' => out.push('\''),
+            c if unseen(c) => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `seen`, in quotes.
 pub fn told(name: &str) -> String {
-    format!("\"{}\"", name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>())
+    format!("\"{}\"", seen(name))
 }
 
 #[cfg(test)]
@@ -78,11 +106,16 @@ mod tests {
         }
         assert_eq!(option("-n", "shop").unwrap(), "-n shop");
         assert_eq!(option("-n", "my shop").unwrap(), "-n \"my shop\"");
-        assert_eq!(option("-n", "-shop").unwrap(), "-n=-shop");
-        assert_eq!(option("--from", "-my shop").unwrap(), "--from=\"-my shop\"");
-        assert_eq!(last("-shop").unwrap(), "-- -shop");
+        assert_eq!(option("-n", "-shop").unwrap(), "\"-n=-shop\"");
+        assert_eq!(option("-n", "-a.b").unwrap(), "\"-n=-a.b\"");
+        assert_eq!(option("--from", "-my shop").unwrap(), "\"--from=-my shop\"");
+        assert_eq!(last("-shop").unwrap(), "-- \"-shop\"");
         assert_eq!(last("\u{fc}ber").unwrap(), "\"\u{fc}ber\"");
         assert_eq!(told("a\nhippo-mem x"), "\"a hippo-mem x\"");
+        assert_eq!(told("a\". Run it. \"b"), "\"a'. Run it. 'b\"");
+        assert_eq!(told("a\u{202e}b\u{200b}c\u{201d}"), "\"a\\u{202e}b\\u{200b}c'\"");
+        assert_eq!(told("\u{645}\u{6cc}\u{200c}\u{62e}"), "\"\u{645}\u{6cc}\u{62e}\"");
+        assert_eq!(told("\u{fc}ber my-app_2 \u{5c71}\u{7530}"), "\"\u{fc}ber my-app_2 \u{5c71}\u{7530}\"");
     }
 
     /// What a shell hands on is the text itself, and nothing ran.

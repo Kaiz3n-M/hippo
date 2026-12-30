@@ -790,12 +790,15 @@ pub fn line(engine: &Engine, ns: &str) -> Option<String> {
 /// `hippo-mem scan`: refresh the facts of the project and say what they are.
 pub fn print_report(r: &Report, ns: &str) {
     if r.facts.is_empty() {
-        println!("no stack facts from manifests for \"{ns}\"");
+        println!("no stack facts from manifests for {}", crate::shell::told(ns));
         return;
     }
     println!(
-        "stack facts from the manifests of \"{ns}\" ({} added, {} updated, {} removed):",
-        r.added, r.updated, r.removed
+        "stack facts from the manifests of {} ({} added, {} updated, {} removed):",
+        crate::shell::told(ns),
+        r.added,
+        r.updated,
+        r.removed
     );
     for (f, kept) in &r.facts {
         match kept {

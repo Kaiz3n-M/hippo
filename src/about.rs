@@ -162,15 +162,16 @@ pub fn ask(
     let mut found = candidates(e, ns, names)?;
     let all = found.len();
     let it = names.join(", ");
+    let whose = crate::shell::seen(ns);
     if found.is_empty() {
-        writeln!(out, "Found no memory that may be about {it} in {ns} or among those about you.")?;
+        writeln!(out, "Found no memory that may be about {it} in {whose} or among those about you.")?;
         return Ok(false);
     }
     match limit {
         Some(n) => found.truncate(n.max(1)),
         None => found.retain(|f| f.first),
     }
-    writeln!(out, "Memories that may be about {it}, in {ns} and about you. Nothing is deleted yet.")?;
+    writeln!(out, "Memories that may be about {it}, in {whose} and about you. Nothing is deleted yet.")?;
     let mut head = "";
     let only = crate::paths::of_all(e.conn(), found.iter().map(|f| &f.mem));
     let of = |f: &Found| crate::paths::after(&only, f.mem.id);

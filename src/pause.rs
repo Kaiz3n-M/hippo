@@ -507,12 +507,13 @@ pub fn failed(c: Command, x: &anyhow::Error) -> String {
 
 pub fn in_shell(conn: &Connection, names: &[String], c: Command) -> Result<String> {
     let ns = &names[0];
+    let told = crate::shell::told(ns);
     Ok(match c {
         Command::Pause => {
             let (p, new) = pause(conn, ns, None)?;
             let was = if new { String::new() } else { format!(" It was already, {}.", when(p.since)) };
             format!(
-                "Saving is paused for project \"{ns}\", in all its sessions, until `hippo-mem resume`.{was}\nWhat is \
+                "Saving is paused for project {told}, in all its sessions, until `hippo-mem resume`.{was}\nWhat is \
                  stored stays, and recall goes on."
             )
         }
@@ -525,8 +526,8 @@ pub fn in_shell(conn: &Connection, names: &[String], c: Command) -> Result<Strin
                 n => format!(" {n} sessions had it paused for themselves: on there too."),
             };
             match lifted.is_empty() {
-                true => format!("Saving was not paused for project \"{ns}\"."),
-                false => format!("Saving is on again for project \"{ns}\".{sessions}"),
+                true => format!("Saving was not paused for project {told}."),
+                false => format!("Saving is on again for project {told}.{sessions}"),
             }
         }
     })
@@ -541,12 +542,12 @@ pub fn status(conn: &Connection, names: &[String]) -> Result<Vec<String>> {
             let here = names.contains(&p.ns);
             let turn_on = if here { "hippo-mem resume" } else { "hippo-mem resume, in that project" };
             match &p.session {
-                None => format!("saving is PAUSED for project \"{}\" {} (on again: {turn_on})", p.ns, when(p.since)),
+                None => format!("saving is PAUSED for project {} {} (on again: {turn_on})", crate::shell::told(&p.ns), when(p.since)),
                 Some(s) => format!(
-                    "saving is PAUSED in session {} of \"{}\" {} (on again: \"hippo-mem resume\" typed there; for all \
+                    "saving is PAUSED in session {} of {} {} (on again: \"hippo-mem resume\" typed there; for all \
                      sessions: {turn_on})",
                     s.chars().take(8).collect::<String>(),
-                    p.ns,
+                    crate::shell::told(&p.ns),
                     when(p.since)
                 ),
             }

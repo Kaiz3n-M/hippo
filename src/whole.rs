@@ -138,6 +138,7 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, hooks: usize
             let mut x = if long { named::named(m) } else { (*m).clone() };
             // How it was saved helps nobody who reads them all.
             x.tags.retain(|t| t != "captured" && t != "auto");
+            x.key = x.key.as_deref().map(crate::shell::seen);
             let Some(mut l) =
                 (if long && crate::inject::of(m).is_some() { None } else { hook::note(&x, &notes) })
             else {

@@ -400,7 +400,7 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
     }
     let scope = e.scope(&s.ns);
     if pause::of_project(e.conn(), &scope)?.is_some() {
-        bail!("saving is paused in {} (hippo-mem resume)", s.ns);
+        bail!("saving is paused in {} (hippo-mem resume)", crate::shell::seen(&s.ns));
     }
     let live = s.replaces.and_then(|r| head(e.conn(), r));
     let steps = s.fact.is_none() && playbook::handles(e, &s.ns, &s.text, s.key.as_deref(), live)?;

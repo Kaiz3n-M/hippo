@@ -742,12 +742,13 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         None => HashSet::new(),
     };
     let ns = &p.ns;
+    let told = crate::shell::told(ns);
     if let Some(r) = all.iter().find(|r| r.ns == place.base && r.ns != *ns) {
         let gone = if r.alive() { "" } else { ", gone now" };
         out.push(format!(
-            "this repository's memories are kept under \"{ns}\", because \"{}\" is another repository ({}{gone})",
-            place.base,
-            r.root.display()
+            "this repository's memories are kept under {told}, because {} is another repository ({}{gone})",
+            crate::shell::told(&place.base),
+            crate::shell::seen(&r.root.display().to_string())
         ));
     }
     for b in view.iter().flat_map(|v| &v.before) {
@@ -772,7 +773,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
     let from: Vec<i64> = if view.as_ref().is_some_and(|v| v.mixed) { foreign(conn, ns, ns)? } else { vec![] };
     if !from.is_empty() {
         out.push(format!(
-            "shown only there from now on: {} under \"{ns}\" saved from another repository of that name; \
+            "shown only there from now on: {} under {told} saved from another repository of that name; \
              `hippo-mem project` lists what",
             memories(from.len())
         ));
@@ -790,7 +791,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         out.push(format!(
             "this repository was taken for the one that was at {}, which is gone; if it is another, \
              `hippo-mem project use <name>` keeps its memories apart",
-            others[0].root.display()
+            crate::shell::seen(&others[0].root.display().to_string())
         ));
     }
     Ok((!out.is_empty()).then(|| out.join(". ")))
@@ -824,21 +825,25 @@ fn live(conn: &Connection, ns: &str) -> Result<Vec<i64>> {
 /// What `hippo-mem project` prints.
 pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
     let Some(place) = &p.place else {
-        return Ok(format!("not in a git repository: memories here are kept under \"{}\"\n", p.ns));
+        return Ok(format!(
+            "not in a git repository: memories here are kept under {}\n",
+            crate::shell::told(&p.ns)
+        ));
     };
     let all = rows(conn)?;
-    let mut out = format!("project: {}\nfolder:  {}\n", p.ns, place.root.display());
+    let (plain, at) = (crate::shell::seen, |p: &Path| crate::shell::seen(&p.display().to_string()));
+    let mut out = format!("project: {}\nfolder:  {}\n", plain(&p.ns), at(&place.root));
     if !place.remote.is_empty() {
-        out.push_str(&format!("remote:  {}\n", place.remote));
+        out.push_str(&format!("remote:  {}\n", plain(&place.remote)));
     }
     for r in all.iter().filter(|r| r.ns == p.ns && r.root != place.root && r.root.exists()) {
-        out.push_str(&format!("also:    {}\n", r.root.display()));
+        out.push_str(&format!("also:    {}\n", at(&r.root)));
     }
     let mut seen = HashSet::new();
     for r in all.iter().filter(|r| r.ns != p.ns && r.base == place.base) {
         if seen.insert(&r.ns) {
             let gone = if r.alive() { "" } else { " (gone)" };
-            out.push_str(&format!("not:     {} is {}{gone}\n", r.ns, r.root.display()));
+            out.push_str(&format!("not:     {} is {}{gone}\n", plain(&r.ns), at(&r.root)));
         }
     }
     let twins = all.iter().filter(|r| r.ns != p.ns && !place.remote.is_empty() && r.remote == place.remote);
@@ -846,8 +851,8 @@ pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
         if seen.insert(&r.ns) || r.base == place.base {
             out.push_str(&format!(
                 "same remote, kept apart: {} at {} (to share one memory: {})\n",
-                r.ns,
-                r.root.display(),
+                plain(&r.ns),
+                at(&r.root),
                 match crate::shell::last(&r.ns) {
                     Some(name) => format!("hippo-mem project use {name}"),
                     None =>
@@ -890,7 +895,7 @@ pub fn movable(conn: &Connection, id: i64, ns: &str) -> Result<Option<String>> {
     Ok(match row {
         None => Some("does not exist".into()),
         Some((_, _, Some(by))) => Some(format!("was replaced by #{by}")),
-        Some((n, ..)) if n == ns => Some(format!("is under \"{ns}\" already")),
+        Some((n, ..)) if n == ns => Some(format!("is under {} already", crate::shell::told(ns))),
         Some((n, ..)) if n == GLOBAL => Some("is the user's own, for every project".into()),
         Some((_, Some(k), _)) => {
             let own: Option<i64> = conn

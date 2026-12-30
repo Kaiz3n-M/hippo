@@ -389,7 +389,7 @@ pub fn describe(plan: &Plan, full: bool) -> String {
             let what = if ns == GLOBAL {
                 "global (recalled in every project)".into()
             } else {
-                format!("project {ns}")
+                format!("project {}", crate::shell::seen(ns))
             };
             out.push_str(&format!("{what}\n"));
             last = ns;
