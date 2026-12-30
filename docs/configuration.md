@@ -64,7 +64,7 @@ cache once and read from it at each request, and once more after each compaction
 | 320 | about 22,000 | $0.0028 / $0.11 | $0.0091 / $0.24 |
 
 It is therefore off. `hippo-mem setup claude-code`, run in a project, says how many notes it has and what they
-take, and a number to set. The most is 24,000. A session also starts later: about 30 ms with 24,000 tokens and
+take, and a number to set. `hippo-mem doctor` points to the setting where 8,000 tokens would do for ten notes or more. The most is 24,000. A session also starts later: about 30 ms with 24,000 tokens and
 320 notes, about 10 ms where the notes do not fit, about 1 ms with 3,000 tokens.
 
 **In [one test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided) it helped**: an agent fixed 68 of 81 bugs the way it had been

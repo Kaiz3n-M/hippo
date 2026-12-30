@@ -496,6 +496,10 @@ fn program(command: &str) -> Option<PathBuf> {
 pub struct Starts(Vec<(String, PathBuf)>);
 
 impl Starts {
+    pub fn any(&self) -> bool {
+        self.0.iter().any(|c| flag_of(&c.0, "--all-notes").is_some_and(|n| n > 0))
+    }
+
     pub fn here(cwd: Option<&str>) -> Self {
         let mut out: Vec<(String, PathBuf)> = vec![];
         for c in hook_files(cwd).iter().flat_map(starts).filter(|c| flag_of(c, "--all-notes").is_some()) {

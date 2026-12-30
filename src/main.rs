@@ -863,6 +863,38 @@ fn notes_to_import(cli: &Cli) -> Option<usize> {
     count().ok()
 }
 
+/// `n` as people write it: 5,200.
+fn count(n: usize) -> String {
+    match n {
+        0..1_000 => n.to_string(),
+        _ => format!("{},{:03}", n / 1_000, n % 1_000),
+    }
+}
+
+/// For `doctor`: that `--all-notes` is there, where it is off and a small budget would do.
+fn all_notes_hint(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<String> {
+    const SMALL: usize = 8_000;
+    const FEW: usize = 10;
+    let cwd = std::env::current_dir().ok();
+    if setup::all_notes_here()? > 0 || setup::Starts::here(cwd.as_deref().and_then(Path::to_str)).any() {
+        return None;
+    }
+    let before = engine.session.replace(String::new());
+    let at_edits = cli.second_look && setup::looks_after_edits(None);
+    let needs = whole::needs(engine, ns, at_edits, 0, SMALL);
+    engine.session = before;
+    let needs = needs.ok()??;
+    let budget = needs.budget.filter(|_| needs.notes >= FEW)?;
+    Some(format!(
+        "All {} notes of this project would fit at the session start (about {} tokens more each session). \
+         In one test, with one library of about 320 notes and one model, agents did better with it; for small \
+         projects it is not measured. To turn it on: {} setup claude-code --all-notes {budget}",
+        needs.notes,
+        count(needs.tokens.div_ceil(100) * 100),
+        onboard::command_name()
+    ))
+}
+
 /// What the notes of this project would take at each session start, to choose a number for
 /// `--all-notes` by.
 fn all_notes_need(cli: &Cli) -> Option<String> {
@@ -873,11 +905,7 @@ fn all_notes_need(cli: &Cli) -> Option<String> {
     engine.code = here(&project, None);
     engine.session = Some(String::new());
     let at_edits = cli.second_look && setup::looks_after_edits(None);
-    let needs = whole::needs(&mut engine, &project.ns, at_edits, set).ok()??;
-    let count = |n: usize| match n {
-        0..1_000 => n.to_string(),
-        _ => format!("{},{:03}", n / 1_000, n % 1_000),
-    };
+    let needs = whole::needs(&mut engine, &project.ns, at_edits, set, whole::MOST).ok()??;
     let head = format!(
         "\nThis project ({}) has {}, about {} tokens in all",
         shell::told(&project.ns),
@@ -2996,6 +3024,9 @@ async fn run() -> Result<()> {
             };
             for (status, msg) in setup::claude_code_status() {
                 say(shown(status), msg);
+            }
+            if let Some(hint) = all_notes_hint(&cli, &mut engine, &ns) {
+                say("--  ", hint);
             }
             for (ok, msg) in confirmed::status(&engine)? {
                 say(mark(ok), msg.to_string());

@@ -708,6 +708,51 @@ fn setup_keeps_the_budget_and_its_ceiling() {
     assert!(n == 1 && !first.contains("--all-notes"), "{first}");
 }
 
+/// `doctor` names the setting where a small budget would do and it is off: a hint, no warning.
+#[test]
+fn doctor_points_to_all_notes_where_they_would_fit() {
+    let p = Place::new("hint", 0);
+    let run = |args: &[&str]| p.run("shop", args, "");
+    std::fs::write(p.0.join("claude/.claude.json"), "{}").unwrap();
+    let hint = || {
+        run(&["doctor"]).lines().find(|l| l.contains("would fit at the session start")).map(str::to_string)
+    };
+    let note = |i: usize| format!("Kiln {i} {}", "heats the glaze slowly ".repeat(10));
+    p.import((0..9).map(note));
+    run(&["setup", "claude-code"]);
+    assert_eq!(hint(), None, "few notes");
+    p.import((0..30).map(note));
+    let said = hint().expect("a hint");
+    assert!(said.starts_with("--  All 30 notes of this project") && said.contains("(about 2,"), "{said}");
+    assert!(
+        said.contains("one library of about 320 notes and one model") && said.contains("not measured"),
+        "{said}"
+    );
+    // No warning in JSON either, and the count of what is wrong is as without it.
+    let all: Value = serde_json::from_str(&run(&["doctor", "--json"])).unwrap();
+    let of = |v: &Value| v["message"].as_str().unwrap().contains("would fit at the session start");
+    let one = all["checks"].as_array().unwrap().iter().find(|c| of(c)).expect("in JSON");
+    assert_eq!(one["status"], "info");
+    let last = |out: String| out.lines().last().unwrap().to_string();
+    let wrong = last(run(&["doctor"]));
+    // The number it names is enough, and then it is silent; the start never says it.
+    let n = said.rsplit(' ').next().unwrap().to_string();
+    assert!(!p.start("startup").concat().contains("would fit"));
+    run(&["setup", "claude-code", "--all-notes", &n]);
+    let part = p.hook(&["session-start", "--all-notes", &n, "--part", "2"], json!({"source": "startup"}));
+    assert!(part.contains("All 30 notes"), "{part}");
+    assert_eq!((hint(), last(run(&["doctor"]))), (None, wrong));
+    // Set for this project only.
+    run(&["setup", "claude-code", "--all-notes", "0"]);
+    assert!(hint().is_some());
+    p.small("shop/.claude/settings.json", &me());
+    assert_eq!(hint(), None, "set by the project");
+    std::fs::remove_file(p.0.join("shop/.claude/settings.json")).unwrap();
+    // Between 8,000 and 24,000: `setup` tells, not `doctor`.
+    p.import((0..120).map(note));
+    assert_eq!(hint(), None, "more than 8,000");
+}
+
 /// What there is to choose a number by.
 #[test]
 fn setup_says_how_many_notes_there_are_and_what_they_take() {

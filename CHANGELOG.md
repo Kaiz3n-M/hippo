@@ -16,6 +16,8 @@
   by default: every session then costs more ([the prices](docs/configuration.md#all-notes)), and starts later by about 30 ms
   with 320 notes, more than the 20 ms we had set as the limit. We accept that for a setting people turn on themselves.
 - `hippo-mem setup claude-code`, run in a project, says how many notes it has, what they take, and a number for `--all-notes`.
+- `hippo-mem doctor` points to `--all-notes` where it is off and a project's notes, ten or more, fit into 8,000 tokens. It is a hint,
+  not a warning, and says that the gain was measured in one library with one model, not in small projects.
 
 ### Fixed
 

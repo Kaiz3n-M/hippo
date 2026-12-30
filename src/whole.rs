@@ -121,19 +121,19 @@ pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize
 pub struct Needs {
     pub notes: usize,
     pub tokens: usize,
-    /// The budget to set for them, with room for some more; None: there is none so large.
+    /// The budget to set for them, with room for some more; None: `most` is too small.
     pub budget: Option<usize>,
     /// They fit the budget that is set.
     pub fit: bool,
 }
 
-/// The same for project `ns`, where the budget is `set`; None without notes.
-pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize) -> Result<Option<Needs>> {
+/// The same for project `ns`, where the budget is `set` and can be `most`; None without notes.
+pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize, most: usize) -> Result<Option<Needs>> {
     // Room for any store that is there.
     let Some(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX)? else { return Ok(None) };
     let fits = |n: &usize| w.tokens <= *n && w.parts.len() < hooks(*n);
     let roomy = (w.tokens + w.tokens / 5).div_ceil(1_000).max(1) * 1_000;
-    let budget = [roomy, MOST].into_iter().filter(|n| *n <= MOST).find(fits);
+    let budget = [roomy, most].into_iter().filter(|n| *n <= most).find(fits);
     Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit: fits(&set) }))
 }
 
