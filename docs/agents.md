@@ -624,7 +624,9 @@ curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh 
 - Windows: download the zip from
   [Releases](https://github.com/Kaiz3n-M/hippo-mem/releases). See
   [Platforms](#platforms) for what has been tested there.
-- From source, with Rust: `cargo install --git https://github.com/Kaiz3n-M/hippo-mem`.
+- With Rust, from [crates.io](https://crates.io/crates/hippo-mem): `cargo install --locked hippo-mem`. It builds the
+  latest release and puts it in `~/.cargo/bin`; the same command updates it. What is not released yet:
+  `cargo install --locked --git https://github.com/Kaiz3n-M/hippo-mem`.
 - No GPU needed. The models are downloaded once, about 290 MB together
   ([which ones](configuration.md#models-and-offline-use)). With
   `HIPPO_NO_MODEL=1` hippo-mem skips them and uses keyword search only.

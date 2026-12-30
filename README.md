@@ -72,6 +72,9 @@ hippo-mem setup                  # finds your agents, shows what it would change
 hippo-mem import                 # shows the notes you already have; add --yes to save them
 ```
 
+With Rust, `cargo install --locked hippo-mem` builds it from
+[crates.io](https://crates.io/crates/hippo-mem) instead of the first line.
+
 Then start a new agent session. In Codex, restart it and run `/hooks` once to
 trust hippo-mem's hooks. `hippo-mem doctor` checks that everything is in place,
 and `hippo-mem demo` shows what it does without touching anything of yours.
@@ -81,7 +84,7 @@ and Copilot rules, Claude Code's memory folder and more. It can also read other
 memory servers' data ([what it reads](docs/cli.md#import-the-notes-you-already-have)).
 
 In Claude Code there is also a [plugin](docs/agents.md#the-claude-code-plugin).
-The script covers macOS and Linux. For Windows, building from source and
+The script covers macOS and Linux. For Windows, building with cargo and
 checksums, see [installing](docs/agents.md#installing-the-binary). Setup
 downloads small models once (about 290 MB), keeps a backup of every config file
 it changes, and shows the changes first with `--dry-run`.
@@ -238,7 +241,8 @@ rm ~/.local/bin/hippo         # once every agent is done: by then a link to hipp
 - **The MCP server is now called `hippo-mem`**, so your agent may ask once more
   for leave to use its tools. Rules you wrote for `mcp__hippo__…` need the new
   name, `mcp__hippo-mem__…`.
-- **Installed with cargo or by hand?** There is no link: run setup with the new
+- **Installed with cargo or by hand?** Get the new one with
+  `cargo install --locked hippo-mem`. There is no link: run setup with the new
   binary first, then `cargo uninstall hippo` or delete the old one.
 - In a chat, `hippo pause` and `hippo resume` still work, beside
   `hippo-mem pause` and `hippo-mem resume`.
