@@ -328,3 +328,127 @@ fn what_is_chosen_from_a_circle_holds_for_both_writers() {
         assert!(tests::texts(&mut t.ann).is_empty() && !tests::texts(&mut t.bob).contains(&a.into()));
     }
 }
+
+/// Three with one team's file, each with a store of their own.
+struct Three {
+    dir: std::path::PathBuf,
+    e: Vec<Engine>,
+    file: String,
+}
+
+impl Three {
+    fn new(name: &str) -> Three {
+        let dir = super::tests::scratch(name);
+        let open = |i: usize| {
+            let root = dir.join(i.to_string());
+            std::fs::create_dir_all(root.join(".git")).unwrap();
+            let mut e = Engine::open(&root.join("db"), None).unwrap();
+            init(&mut e, NS, &root, false).unwrap();
+            e
+        };
+        Three { e: (0..3).map(open).collect(), dir, file: String::new() }
+    }
+
+    /// As git merges it: the lines of both.
+    fn sync(&mut self, who: &[usize]) {
+        for i in who {
+            let root = self.dir.join(i.to_string());
+            let file = file_in(&root);
+            self.file += &std::fs::read_to_string(&file).unwrap();
+            std::fs::write(&file, &self.file).unwrap();
+            sync(&mut self.e[*i], NS, &root).unwrap();
+            self.file = std::fs::read_to_string(&file).unwrap();
+        }
+    }
+
+    fn id(&mut self, who: usize, port: u32) -> i64 {
+        let all = self.e[who].list(NS, 9, None).unwrap();
+        all.iter().find(|m| m.text.ends_with(&port.to_string())).unwrap().id
+    }
+
+    fn says(&mut self, who: usize, port: u32, key: Option<&str>, old: Option<u32>) {
+        let old = old.filter(|_| key.is_none()).map(|o| self.id(who, o));
+        let text = format!("The till listens on port {port}");
+        let id = self.e[who].remember(NS, &text, key, &[], old).unwrap().id;
+        self.e[who].set_created_at(NS, id, 1_700_000_000 + i64::from(port)).unwrap();
+        share(&mut self.e[who], NS, &[id]).unwrap();
+        sync(&mut self.e[who], NS, &self.dir.join(who.to_string())).unwrap();
+    }
+
+    fn undoes(&mut self, who: usize, port: u32) {
+        let id = self.id(who, port);
+        crate::behind::restore(&mut self.e[who], &[id]).unwrap();
+        sync(&mut self.e[who], NS, &self.dir.join(who.to_string())).unwrap();
+    }
+
+    /// The ports in the file, once all have synced, and that all of them have these.
+    fn holds(&mut self) -> Vec<String> {
+        self.sync(&[0, 1, 2, 0, 1, 2]);
+        let port = |t: String| t.rsplit(' ').next().unwrap().to_string();
+        let live = parse(&self.file).0.into_values().filter(Entry::live);
+        let mut file: Vec<String> = live.map(|e| port(e.text.unwrap())).collect();
+        file.sort();
+        for e in &mut self.e {
+            let has: Vec<String> = e.list(NS, 9, None).unwrap().into_iter().map(|m| port(m.text)).collect();
+            assert!(file.iter().all(|p| has.contains(p)), "{has:?} for {file:?}");
+        }
+        file
+    }
+}
+
+impl Drop for Three {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Ann's own value, which the team took back while something else held, stood in front of
+/// the older one with her: when that held again, her sync took it from everybody.
+#[test]
+fn what_the_team_took_back_does_not_end_what_it_has_again() {
+    for key in [None, Some("till.port")] {
+        for both in [false, true] {
+            let mut t = Three::new(&format!("twoundos{}{both}", key.is_some()));
+            t.says(0, 7001, key, None);
+            t.sync(&[0, 1, 2]);
+            t.says(0, 7002, key, Some(7001));
+            t.sync(&[0, 1, 2]);
+            t.undoes(1, 7002);
+            if both {
+                // Cyd replaces it before she has read that, and undoes that later.
+                t.says(2, 7007, key, Some(7002));
+                t.sync(&[1, 2, 0, 1, 2]);
+                t.undoes(2, 7007);
+            } else {
+                t.says(1, 7005, key, Some(7001));
+                t.sync(&[1, 0, 2]);
+                t.undoes(1, 7005);
+            }
+            assert_eq!(t.holds(), ["7001"], "{key:?} {both}");
+        }
+    }
+}
+
+/// Bob undoes Ann's value, and has not read that it had replaced Cyd's: once he has, Cyd's
+/// holds again. Not if Cyd has forgotten it since, and not a second time.
+#[test]
+fn an_undo_also_brings_back_what_is_read_only_later() {
+    for forgets in [false, true] {
+        let (mut t, key) = (Three::new(&format!("readlater{forgets}")), Some("till.port"));
+        t.says(0, 7002, key, None);
+        t.sync(&[0, 1]);
+        t.says(2, 7001, key, None);
+        t.undoes(1, 7002);
+        t.sync(&[2]);
+        if forgets {
+            let id = t.id(2, 7002);
+            t.e[2].forget(id).unwrap();
+        }
+        assert_eq!(t.holds(), if forgets { vec![] } else { vec!["7001"] });
+        if !forgets {
+            let id = t.id(2, 7001);
+            t.e[2].forget(id).unwrap();
+            assert!(t.holds().is_empty());
+        }
+    }
+}

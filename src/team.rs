@@ -91,6 +91,9 @@ CREATE TABLE IF NOT EXISTS team_due (memory_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS team_gone (memory_id INTEGER PRIMARY KEY);
 -- Undone here: what these lines had replaced and this store never had is to hold again.
 CREATE TABLE IF NOT EXISTS team_lift (namespace TEXT NOT NULL, sid TEXT NOT NULL, PRIMARY KEY (namespace, sid));
+-- Undone here, for good: who had not read yet that such a line had gone may still say
+-- that it replaced something.
+CREATE TABLE IF NOT EXISTS team_undid (namespace TEXT NOT NULL, sid TEXT NOT NULL, PRIMARY KEY (namespace, sid));
 -- What is live as a teammate's note that it stood behind went, by the lines of that.
 CREATE TABLE IF NOT EXISTS team_freed (
     memory_id INTEGER NOT NULL, sid TEXT NOT NULL, tidied INTEGER NOT NULL, PRIMARY KEY (memory_id, sid));
@@ -281,6 +284,11 @@ impl Entry {
             form: Some(m.text.trim().to_string()).filter(|t| playbook::is_memory(m) && t.contains('\n')),
             ..Default::default()
         }
+    }
+
+    fn memory(&self) -> Memory {
+        let (key, created_at) = (self.key.clone(), self.at.unwrap_or(0));
+        Memory { text: self.full_text(), key, created_at, ..Memory::of_text("") }
     }
 
     /// The text to store: a playbook in its form, as far as it can be told
@@ -1818,16 +1826,41 @@ fn gone_here(conn: &Connection, mid: i64) -> Result<bool> {
     Ok(conn.prepare_cached("SELECT 1 FROM team_gone WHERE memory_id = ?1")?.exists([mid])?)
 }
 
+/// Whether line `e` was brought back once: a later line of the same memory is there.
+fn was_back(entries: &BTreeMap<String, Entry>, e: &Entry) -> bool {
+    let m = e.memory();
+    // An older version takes out of a deleted line which one it brought back.
+    let next = (0..64).find(|n| sid(&m, *n) == e.id).map(|n| sid(&m, n + 1));
+    next.is_some_and(|s| entries.contains_key(&s))
+        || entries.values().any(|x| x.first() == e.first() && x.nth() > e.nth())
+}
+
 /// Lines that were replaced by one that is undone here, and that this store does not
 /// have: they were replaced before it read them, or went with what stood in front, or
 /// the user deleted them, and then they stay deleted here. For the team they are back, on a new line each.
+/// Once each, whenever it is read that they had been replaced so.
 fn lift(engine: &Engine, ns: &str, entries: &mut BTreeMap<String, Entry>) -> Result<()> {
     let undone: Vec<String> = engine
         .conn()
         .prepare_cached("DELETE FROM team_lift WHERE namespace = ?1 RETURNING sid")?
         .query_map([ns], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    if undone.is_empty() {
+    let q = "INSERT OR IGNORE INTO team_undid (namespace, sid) VALUES (?1, ?2)";
+    for s in &undone {
+        engine.conn().prepare_cached(q)?.execute([ns, s])?;
+    }
+    let before: Vec<String> = engine
+        .conn()
+        .prepare_cached("SELECT sid FROM team_undid WHERE namespace = ?1")?
+        .query_map([ns], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut all: HashSet<String> = before.into_iter().collect();
+    // Also as somebody had brought it back meanwhile, if that is gone too.
+    let its: HashSet<&String> = all.iter().filter_map(|s| entries.get(s)).map(Entry::first).collect();
+    let its = entries.values().filter(|e| e.deleted && its.contains(e.first())).map(|e| e.id.clone());
+    let its: Vec<String> = its.collect();
+    all.extend(its);
+    if !entries.values().any(|e| e.stage() == 1 && e.by().any(|s| all.contains(s))) {
         return Ok(());
     }
     let known: HashMap<String, Mapped> =
@@ -1835,13 +1868,16 @@ fn lift(engine: &Engine, ns: &str, entries: &mut BTreeMap<String, Entry>) -> Res
     // What would hold had they never been there.
     let mut without = entries.clone();
     for e in without.values_mut() {
-        e.over.retain(|s| !undone.contains(s));
-        e.superseded_by = e.superseded_by.take().filter(|s| !undone.contains(s)).or(e.over.last().cloned());
+        e.over.retain(|s| !all.contains(s));
+        e.superseded_by = e.superseded_by.take().filter(|s| !all.contains(s)).or(e.over.last().cloned());
     }
     hold(&mut without);
     let over = |e: &&Entry| e.stage() == 1 && without[&e.id].live();
     let back: Vec<Entry> = entries.values().filter(over).cloned().collect();
     for e in back {
+        if !e.by().any(|s| undone.contains(s)) && was_back(entries, &e) {
+            continue;
+        }
         let mut here = known.get(&e.id).map(|t| t.mid);
         if let Some(t) = known.get(&e.id)
             && !gone_here(engine.conn(), t.mid)?
@@ -1882,12 +1918,7 @@ fn lift(engine: &Engine, ns: &str, entries: &mut BTreeMap<String, Entry>) -> Res
         if entries.values().any(|x| x.live() && (x.id == first || x.again.as_ref() == Some(&first))) {
             continue;
         }
-        let m = Memory {
-            text: e.full_text(),
-            key: e.key.clone(),
-            created_at: e.at.unwrap_or(0),
-            ..Memory::of_text("")
-        };
+        let m = e.memory();
         let mut n = 1;
         while entries.contains_key(&sid(&m, n)) {
             n += 1;
@@ -2109,6 +2140,9 @@ fn export(
                         continue;
                     }
                     let Some((lns, l)) = live_end(engine, by)? else { continue };
+                    if its && taken_from_front(engine, ns, &t.sid, l.id, entries)? {
+                        continue;
+                    }
                     let tidied = m.tags.iter().any(|t| t == crate::tidy::TAG);
                     if lns != ns && tidied {
                         // Merged into a personal memory by tidy: that stays personal.
@@ -2170,6 +2204,30 @@ fn export(
         }
     }
     Ok(())
+}
+
+/// Whether line `sid`, which holds for the team, stands here only behind the user's own `by`
+/// that the team took back: it had been replaced by that, and is back since. Then `by` goes
+/// behind it (`ends`), and nobody has replaced it anew.
+fn taken_from_front(
+    engine: &Engine,
+    ns: &str,
+    sid: &str,
+    by: i64,
+    entries: &BTreeMap<String, Entry>,
+) -> Result<bool> {
+    let Some(first) = entries.get(sid).and_then(|e| e.again.as_ref()) else { return Ok(false) };
+    if !engine.conn().prepare_cached("SELECT 1 FROM team_kept WHERE memory_id = ?1")?.exists([by])? {
+        return Ok(false);
+    }
+    let its = "SELECT 1 FROM team_memories WHERE namespace = ?1 AND sid = ?2 AND memory_id = ?3";
+    let mut its = engine.conn().prepare_cached(its)?;
+    for s in entries.values().filter(|e| e.first() == first).flat_map(Entry::by) {
+        if its.exists(params![ns, s, by])? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// What the file says, into this store.
@@ -2457,6 +2515,19 @@ fn successor(
     Ok(None)
 }
 
+/// What replaced line `e` of memory `mid` stands behind that here: it is turned round.
+fn turned(
+    engine: &mut Engine,
+    mid: i64,
+    e: &Entry,
+    entries: &BTreeMap<String, Entry>,
+    known: &HashMap<String, i64>,
+) -> Result<bool> {
+    let front = leads_to(e, entries).into_iter().filter(|n| n.live() && n.first() != e.first());
+    let front = front.filter_map(|n| known.get(&n.id)).find(|m| **m != mid);
+    Ok(front.map(|m| engine.swap(*m, mid)).transpose()?.is_some())
+}
+
 /// Whether line `e` of memory `mid` was replaced by one that the user undid, or, of
 /// two of their own, deleted: then nobody else took `e` back.
 fn taken_back_here(
@@ -2576,16 +2647,23 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
         for t in all.iter().filter(|t| t.state == PRIVATE) {
             let kept = "SELECT 1 FROM team_kept JOIN memories ON id = memory_id
                         WHERE memory_id = ?1 AND namespace = ?2 AND superseded_by IS NULL";
-            let Some(e) = entries.get(&t.sid).filter(|e| e.stage() == 1) else { continue };
+            let Some(e) = entries.get(&t.sid).filter(|e| !e.live()) else { continue };
             if !engine.conn().prepare_cached(kept)?.exists(params![t.mid, ns])? {
+                continue;
+            }
+            if older_again(engine, t.mid, &all, entries)? {
+                // Not at once: something else held in between.
+                engine.conn().execute("DELETE FROM team_kept WHERE memory_id = ?1", [t.mid])?;
+                report.removed += 1;
+                again = true;
+                continue;
+            }
+            if e.deleted {
                 continue;
             }
             let Some(by) = successor(engine, ns, e, entries, &known)? else { continue };
             let gone = if by == t.mid {
-                // It stands behind this one here.
-                let front = leads_to(e, entries).into_iter().filter(|n| n.live() && n.first() != e.first());
-                let front = front.filter_map(|n| known.get(&n.id)).find(|mid| **mid != t.mid);
-                front.map(|mid| engine.swap(*mid, t.mid)).transpose()?.is_some()
+                turned(engine, t.mid, e, entries, &known)?
             } else {
                 engine.supersede(ns, t.mid, by)?
             };
@@ -2607,6 +2685,12 @@ fn ends(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>, report
                 None => None,
             };
             if by == Some(t.mid) {
+                if let Some(e) = entries.get(&t.sid)
+                    && turned(engine, t.mid, e, entries, &known)?
+                {
+                    report.removed += 1;
+                    again = true;
+                }
                 continue;
             }
             if !by.map(|by| engine.supersede(ns, t.mid, by)).transpose()?.unwrap_or(false) {

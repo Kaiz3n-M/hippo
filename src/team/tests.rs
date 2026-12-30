@@ -666,7 +666,7 @@ fn personal_and_other_project_memories_are_never_shared() {
 
 // ---- Two clones of one repository, through a bare remote and real git ----
 
-fn scratch(name: &str) -> PathBuf {
+pub(super) fn scratch(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("hippo-team-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();

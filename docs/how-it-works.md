@@ -942,6 +942,9 @@ and say the same, the one with the smallest id stays; of those under one key, th
 In both cases one that holds by point 5 comes after one that holds by point 3 (under a key: only at the same `at`). The others
 get the id of that one in `over`.
 
+An undo deletes the line that is undone, and gives what that had replaced a new line with `again`. If the store that undid it reads
+only later that the line had replaced something else too, and nothing but undone lines did, that gets a new line then, once.
+
 | in the file (A older than B) | holds |
 |---|---|
 | A over B, B over A | B |

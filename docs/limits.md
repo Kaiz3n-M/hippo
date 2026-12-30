@@ -128,11 +128,9 @@
     imported), theirs comes in beside yours. The two are not made one, as what the team later does with
     theirs would then happen to your private one. `hippo-mem forget <id>` takes out yours.
   - Two people say the same words in the same second: both notes get the same id, and one store can show both.
-- **A teammate's older value can vanish for the team after two undos.** Ann shares a value and replaces it; Bob undoes that and,
-  before he has synced, says another value in its place; later he undoes that one too. The first value should then
-  hold again, but Ann's next sync takes it out of the file for everybody, though nobody deleted it. The same can happen
-  if two people change it while a third undoes. All versions with undo in a team do this. Run
-  `hippo-mem team sync` after an undo, before you say something new in its place; if a value has gone, say it again.
+- **A value can still stay with its writer alone, though nobody ended it,** if three people set one key at once and two of
+  them undo before they have read the others'. In made-up stories of that kind it happened in 2 of 11,000 on 0.31, and in
+  15 of 3,000 before. Say it again if you miss one.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it
