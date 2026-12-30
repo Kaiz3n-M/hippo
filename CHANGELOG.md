@@ -23,6 +23,8 @@
   list only once the program has found it in a text made of it.
 - `never` says when a word is likely to be missed: in scripts written without spaces ("山田さん" for 山田) or with endings ("Марию" for
   Мария), with ß, or in full-width letters ([limits](docs/limits.md)).
+  Not yet for the Turkish dotless ı: after `never Iğdır`, "ığdır" and "IĞDIR" are still stored, and
+  nothing says so. Add each of the three.
 - **No command that hippo-mem shows can run part of a name or a note.** For memories kept under a project called `$(touch x)`,
   `project` and `doctor` showed a `project move --from` line that ran it when pasted; `show` did the same with the id of a session.
   Such a name is now told beside the command and not put in it.

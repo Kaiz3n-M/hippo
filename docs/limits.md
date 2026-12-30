@@ -138,6 +138,7 @@
   with particles (`山田` in "山田さん", Thai, Korean), with another ending (`Мария` in "Марию"), with ss for ß ("STRASSE") or in full-width
   letters, what names it is still stored. `hippo-mem never` says so when you add such a word: add each form
   ([how it matches](cli.md#never-save)).
+  It does not say so for the Turkish dotless ı: `Iğdır`, `ığdır` and `IĞDIR` have to be added one by one.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it
