@@ -169,6 +169,10 @@ pub struct Entry {
     /// version that does not know the field keeps it, and reads a new memory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub again: Option<String>,
+    /// Which one it is of the lines that bring that one back, from 1 on: what the latest
+    /// says of the memory is so (`Ways`). From 0.30 on; missing, it is taken for the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nth: Option<u32>,
     /// All that replaced it, as far as a hippo-mem from 0.30 on wrote it: more than one
     /// where two people replaced it by something else each. Nothing is ever taken out,
     /// and a deleted line keeps it too, so that a merge in any order comes to the same
@@ -213,7 +217,22 @@ impl Entry {
     /// Nothing is left of it but which line of the same memory was the first, and what replaced it.
     fn tombstone(&self) -> Self {
         let (again, over) = (self.again.clone(), self.over.clone());
-        Entry { id: self.id.clone(), deleted: true, again, over, ..Default::default() }
+        Entry { id: self.id.clone(), deleted: true, again, nth: self.nth, over, ..Default::default() }
+    }
+
+    /// The first line of the same memory.
+    fn first(&self) -> &String {
+        self.again.as_ref().unwrap_or(&self.id)
+    }
+
+    /// 0 for that one.
+    fn nth(&self) -> u32 {
+        self.nth.unwrap_or(u32::from(self.again.is_some()))
+    }
+
+    /// The number of one more line that brings back `first`.
+    fn next(entries: &BTreeMap<String, Entry>, first: &String) -> u32 {
+        1 + entries.values().filter(|e| e.first() == first).map(Entry::nth).max().unwrap_or(0)
     }
 
     /// Line `by` replaces it.
@@ -238,6 +257,9 @@ impl Entry {
             self.superseded_by = other.unmarked().or(self.superseded_by.as_ref()).cloned();
         }
         self.over.extend(other.over);
+        // An older one takes these out as it deletes a line.
+        self.again = self.again.or(other.again);
+        self.nth = self.nth.max(other.nth);
         self
     }
 
@@ -542,85 +564,177 @@ pub fn settle(entries: &mut BTreeMap<String, Entry>) {
     hold(entries);
 }
 
-/// Which lines hold though they were replaced: of those that replaced each other in a
+/// The lines as memories, each replaced by others: all lines of one (`again`) count as
+/// one, and what its latest line says is so. An earlier one was brought back by the next,
+/// so what had replaced it was undone.
+struct Ways<'a> {
+    /// The memory of each line.
+    of: HashMap<&'a str, usize>,
+    /// The latest line of each.
+    last: Vec<&'a Entry>,
+    /// Memories that lead to each other have the same number here.
+    circle: Vec<usize>,
+    /// By that number: whether they lead nowhere else.
+    round: Vec<bool>,
+    /// And whether one of them can hold for that (`hold`).
+    holds: Vec<bool>,
+}
+
+impl<'a> Ways<'a> {
+    fn new(entries: &'a BTreeMap<String, Entry>) -> Self {
+        let (mut of, mut first): (HashMap<&str, usize>, HashMap<&str, usize>) = Default::default();
+        let mut last: Vec<&Entry> = Vec::new();
+        // One of its lines is live as it is; which is the latest cannot be told.
+        let (mut lives, mut open): (Vec<bool>, Vec<bool>) = Default::default();
+        for e in entries.values() {
+            let n = *first.entry(e.first()).or_insert(last.len());
+            of.insert(&e.id, n);
+            let live = !e.deleted && e.over.is_empty() && e.superseded_by.is_none();
+            if n == last.len() {
+                last.push(e);
+                lives.push(live);
+                open.push(false);
+                continue;
+            }
+            let old = last[n].nth();
+            if e.nth() >= old {
+                // Which of two with the same number is the later one cannot be told.
+                (last[n], open[n]) = (e, e.nth() == old);
+            }
+            lives[n] |= live;
+        }
+        let next: Vec<Vec<usize>> =
+            last.iter().map(|e| e.by().filter_map(|s| of.get(s.as_str()).copied()).collect()).collect();
+        let circle = circles(&next);
+        let n = circle.iter().max().map_or(0, |n| n + 1);
+        let (mut round, mut holds) = (vec![true; n], vec![true; n]);
+        for (i, e) in last.iter().enumerate() {
+            let c = circle[i];
+            let unknown = e.by().any(|s| !of.contains_key(s.as_str()));
+            // Two of its own lines in the same words, of which one was taken out.
+            let twice = e.by().any(|s| *s != e.id && of.get(s.as_str()) == Some(&i));
+            round[c] &= !next[i].is_empty() && !unknown && !twice;
+            round[c] &= next[i].iter().all(|j| circle[*j] == c);
+            holds[c] &= !open[i] && !lives[i] && !e.over.is_empty() && e.unmarked().is_none();
+        }
+        holds.iter_mut().zip(&round).for_each(|(h, r)| *h &= r);
+        Ways { of, last, circle, round, holds }
+    }
+
+    /// Whether line `a` and line `b` lead to each other.
+    fn meet(&self, a: &str, b: &str) -> bool {
+        let of = |s| self.of.get(s).map(|n| self.circle[*n]);
+        of(a).is_some() && of(a) == of(b)
+    }
+
+    /// The lines of each circle, by its number: the latest of each memory, in order.
+    fn lines(&self) -> Vec<Vec<&'a Entry>> {
+        let mut v = vec![Vec::new(); self.round.len()];
+        for (e, c) in self.last.iter().zip(&self.circle) {
+            v[*c].push(*e);
+        }
+        v.iter_mut().for_each(|v| v.sort_by_key(|e| &e.id));
+        v
+    }
+}
+
+/// A number for each of `next`, which names those that it leads to: the same for those that
+/// lead to each other, and a smaller one for whatever they lead to besides (Tarjan's way).
+fn circles(next: &[Vec<usize>]) -> Vec<usize> {
+    const NONE: usize = usize::MAX;
+    let (mut seen, mut low, mut circle) =
+        (vec![NONE; next.len()], vec![0; next.len()], vec![NONE; next.len()]);
+    let (mut at, mut n, mut stack) = (0, 0, Vec::new());
+    for start in 0..next.len() {
+        let mut way = if seen[start] == NONE { vec![(start, 0)] } else { vec![] };
+        while let Some((i, k)) = way.pop() {
+            if k == 0 {
+                (seen[i], low[i]) = (at, at);
+                at += 1;
+                stack.push(i);
+            } else {
+                low[i] = low[i].min(low[next[i][k - 1]]);
+            }
+            let mut k = k;
+            while let Some(&j) = next[i].get(k) {
+                k += 1;
+                if seen[j] == NONE {
+                    way.extend([(i, k), (j, 0)]);
+                    break;
+                }
+                if circle[j] == NONE {
+                    low[i] = low[i].min(seen[j]);
+                }
+            }
+            if way.last().is_some_and(|w| w.1 == 0) {
+                continue;
+            }
+            if low[i] == seen[i] {
+                while let Some(j) = stack.pop() {
+                    (circle[j], low[j]) = (n, NONE);
+                    if j == i {
+                        break;
+                    }
+                }
+                n += 1;
+            }
+        }
+    }
+    circle
+}
+
+/// Which lines hold though they were replaced: of memories that replaced each other in a
 /// circle, as when two people replaced one by the other at once, the latest (the
 /// larger id, which starts with the time). Nothing is written for that: the file keeps
 /// every line as it was, each clone reads the same from it, and what becomes of that line
-/// afterwards ends it as it ends any other. A circle holds nothing if one of its lines
-/// was replaced by something else as well, or by a hippo-mem from before 0.30: that
-/// left no trace when somebody deleted or replaced one of them later.
+/// afterwards ends it as it ends any other. A line that an undo brought back speaks for all
+/// lines of that memory before it (`Ways`): once it has ended, none of them holds. A circle
+/// holds nothing if one of its lines was replaced by something else as well, or by a
+/// hippo-mem from before 0.30, which left no trace when somebody deleted or replaced one of
+/// them later. Such a version also takes `over` and `again` from a line that it deletes: what
+/// held in a circle with that line then no longer does, and an earlier line of its memory
+/// may. That cannot be told from a line that was deleted before anything replaced it.
 fn hold(entries: &mut BTreeMap<String, Entry>) {
-    let mut from: HashMap<&String, Vec<&String>> = HashMap::new();
-    // Whoever comes from them to an end is in no circle.
-    let (mut open, mut out) = (HashSet::new(), Vec::new());
-    for e in entries.values() {
-        if e.over.is_empty() || e.unmarked().is_some() || e.over.iter().any(|s| !entries.contains_key(s)) {
-            out.push(&e.id);
-        }
-        for s in &e.over {
-            from.entry(s).or_default().push(&e.id);
-        }
-    }
-    while let Some(s) = out.pop() {
-        if open.insert(s) {
-            out.extend(from.get(s).into_iter().flatten());
-        }
-    }
-    let mut holds = HashSet::new();
-    for id in entries.keys().filter(|s| !open.contains(*s)) {
-        let all = circle(entries, id);
-        // Not one that only leads into it.
-        if all.last() == Some(id) && all.iter().all(|s| circle(entries, s).contains(id)) {
-            holds.insert(id.clone());
-        }
-    }
-    let live: HashSet<String> = entries
-        .values()
-        .filter(|e| holds.contains(&e.id) || !e.deleted && e.over.is_empty() && e.superseded_by.is_none())
-        .map(|e| e.id.clone())
+    let ways = Ways::new(entries);
+    let held: HashSet<String> = (ways.lines().iter().zip(&ways.holds))
+        .filter_map(|(its, holds)| its.last().filter(|_| *holds).map(|e| e.id.clone()))
         .collect();
+    let live =
+        |e: &Entry| held.contains(&e.id) || !e.deleted && e.over.is_empty() && e.superseded_by.is_none();
     // The others name one that holds, or else one that does not lead back.
     let mut by = Vec::new();
     for e in entries.values().filter(|e| !e.deleted && !e.over.is_empty() && e.unmarked().is_none()) {
-        let out = |s: &String| e.over.len() > 1 && !circle(entries, s).contains(&e.id);
-        let best = e.over.iter().max_by_key(|s| (live.contains(*s), out(s), *s));
-        by.push((e.id.clone(), best.filter(|_| !holds.contains(&e.id)).cloned()));
+        let rank = |s: &&String| {
+            let there = entries.get(*s).is_some_and(live);
+            let again = there || ways.of.get(s.as_str()).is_some_and(|n| live(ways.last[*n]));
+            (again, there, !ways.meet(s, &e.id), s.to_string())
+        };
+        let best = e.over.iter().max_by_key(rank);
+        by.push((e.id.clone(), best.filter(|_| !held.contains(&e.id)).cloned()));
     }
     for (id, by) in by {
         entries.entry(id).and_modify(|e| e.superseded_by = by);
     }
 }
 
-/// Line `id` and all that it was replaced by, one after the other.
-fn circle(entries: &BTreeMap<String, Entry>, id: &String) -> BTreeSet<String> {
-    let (mut all, mut look) = (BTreeSet::new(), vec![id]);
-    while let Some(s) = look.pop() {
-        if all.insert(s.clone()) {
-            look.extend(entries.get(s).into_iter().flat_map(Entry::by));
-        }
-    }
-    all
-}
-
 /// The texts of lines in the file at `root` that replace each other, so that none
 /// holds (`hold`), and nobody has said one of them again since.
 pub fn stuck(root: &Path) -> Result<Vec<Vec<String>>> {
-    let entries = parse(&std::fs::read_to_string(file_in(root))?).0;
-    let live: Vec<&Entry> = entries.values().filter(|e| e.live()).collect();
-    let mut found = Vec::new();
-    for (id, e) in entries.iter().filter(|(_, e)| e.stage() == 1) {
-        let all = circle(&entries, id);
-        let ended = |s: &String| entries.get(s).is_none_or(|e| e.stage() != 1);
-        if all.first() != Some(id) || all.iter().any(ended) || !e.by().all(|s| circle(&entries, s) == all) {
-            continue;
-        }
-        let its: Vec<&Entry> = all.iter().filter_map(|s| entries.get(s)).collect();
-        let again = |e: &&Entry| live.iter().any(|l| l.text == e.text || l.key.is_some() && l.key == e.key);
-        if !its.iter().any(again) {
-            found.push(its.into_iter().filter_map(|e| e.text.clone()).collect());
-        }
-    }
-    Ok(found)
+    Ok(stuck_in(&parse(&std::fs::read_to_string(file_in(root))?).0))
+}
+
+fn stuck_in(entries: &BTreeMap<String, Entry>) -> Vec<Vec<String>> {
+    let live = || entries.values().filter(|e| e.live());
+    let texts: HashSet<_> = live().map(|e| &e.text).collect();
+    let keys: HashSet<_> = live().filter_map(|e| e.key.as_ref()).collect();
+    let again = |e: &&Entry| texts.contains(&e.text) || e.key.as_ref().is_some_and(|k| keys.contains(k));
+    let ways = Ways::new(entries);
+    let mut found: Vec<Vec<&Entry>> = (ways.lines().into_iter().zip(&ways.round))
+        .filter(|(its, round)| **round && its.iter().all(|e| e.stage() == 1) && !its.iter().any(again))
+        .map(|f| f.0)
+        .collect();
+    found.sort_by_key(|its| &its[0].id);
+    found.into_iter().map(|its| its.into_iter().filter_map(|e| e.text.clone()).collect()).collect()
 }
 
 /// The file's bytes: one line per entry, in id order.
@@ -1531,7 +1645,10 @@ fn put(entries: &mut BTreeMap<String, Entry>, l: Entry) {
 /// too, and the others stand behind it: whoever has it behind one of them put it there
 /// before all of this was known. Not one that is deleted or unshared here.
 fn crossed(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>) -> Result<()> {
-    let all = mapped(engine, ns)?;
+    if !entries.values().any(Entry::held) {
+        return Ok(());
+    }
+    let (all, ways) = (mapped(engine, ns)?, Ways::new(entries));
     for e in entries.values().filter(|e| e.held()) {
         let Some(t) = all.iter().find(|t| t.sid == e.id) else { continue };
         let Some((_, _, sup)) = row(engine, t.mid)?.filter(|r| r.0 == ns) else {
@@ -1551,8 +1668,7 @@ fn crossed(engine: &mut Engine, ns: &str, entries: &BTreeMap<String, Entry>) -> 
         }
         let Some((_, by)) = sup.map(|_| live_end(engine, t.mid)).transpose()?.flatten() else { continue };
         let its: Vec<&Mapped> = all.iter().filter(|o| o.mid == by.id && o.state != PRIVATE).collect();
-        let circle = circle(entries, &e.id);
-        if its.iter().any(|o| circle.contains(&o.sid))
+        if its.iter().any(|o| ways.meet(&o.sid, &e.id))
             && !its.iter().any(|o| o.state == PENDING || entries.get(&o.sid).is_some_and(Entry::live))
         {
             engine.swap(t.mid, by.id)?;
@@ -1760,8 +1876,9 @@ fn lift(engine: &Engine, ns: &str, entries: &mut BTreeMap<String, Entry>) -> Res
         if let Some(mid) = here {
             set_mapping(engine, ns, &id, mid, OVER)?;
         }
+        let nth = Some(Entry::next(entries, &first));
         let over = BTreeSet::new();
-        entries.insert(id.clone(), Entry { id, again: Some(first), superseded_by: None, over, ..e });
+        entries.insert(id.clone(), Entry { id, again: Some(first), nth, superseded_by: None, over, ..e });
     }
     Ok(())
 }
@@ -1809,10 +1926,25 @@ fn export(
                 }
                 continue;
             }
+            let was: Option<(String, Option<String>, Option<String>)> = engine
+                .conn()
+                .prepare_cached("SELECT first, line, made FROM team_again WHERE memory_id = ?1")?
+                .query_row([t.mid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                .optional()?;
+            let line = was.as_ref().and_then(|w| w.1.as_ref()).and_then(|l| entries.get(l)).cloned();
+            // Brought back here by an undo, and over again before that was ever written: then
+            // the line that was replaced says so.
+            let back =
+                line.as_ref().filter(|e| t.state == PENDING && entry_stage != Some(0) && e.stage() == 1);
+            let back = back.map(|e| e.id.clone());
             let Some((mns, m, sup)) = row(engine, t.mid)? else {
                 // Forgotten here.
                 if entry_stage.is_some_and(|s| s < 2) {
                     Entry::delete(entries, &t.sid);
+                    report.ended += 1;
+                }
+                if let Some(l) = back {
+                    Entry::delete(entries, &l);
                     report.ended += 1;
                 }
                 // Known from now on as forgotten: another worktree or branch
@@ -1826,16 +1958,10 @@ fn export(
                 unmap(engine, ns, &t.sid)?;
                 continue;
             }
-            let was: Option<(String, Option<String>, Option<String>)> = engine
-                .conn()
-                .prepare_cached("SELECT first, line, made FROM team_again WHERE memory_id = ?1")?
-                .query_row([m.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
-                .optional()?;
-            let line = was.as_ref().and_then(|w| w.1.as_ref()).and_then(|l| entries.get(l));
             let brought = t.state == PENDING
                 || entries.get(&t.sid).is_some_and(Entry::live)
                     && was.as_ref().is_some_and(|w| w.2.as_ref() == Some(&t.sid));
-            if brought && line.is_some_and(|e| e.deleted) && theirs(engine.conn(), t.mid)? {
+            if brought && line.as_ref().is_some_and(|e| e.deleted) && theirs(engine.conn(), t.mid)? {
                 // Its writer took it back meanwhile, which was read only now.
                 Entry::delete(entries, &t.sid);
                 set_mapping(engine, ns, &t.sid, t.mid, OVER)?;
@@ -1857,6 +1983,13 @@ fn export(
                 }
                 _ => false,
             };
+            // A teammate's behind what is not shared is as it was for the others.
+            let its = own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)?;
+            let ours = match sup {
+                Some(by) => its || live_end(engine, by)?.is_some_and(|(_, l)| by_mid.contains_key(&l.id)),
+                None => false,
+            };
+            let back = back.filter(|_| ours && !holds);
             match sup.filter(|_| !holds) {
                 None if t.state == PENDING => {
                     if let Some(why) = secret_in(&m) {
@@ -1889,6 +2022,7 @@ fn export(
                             Entry {
                                 cues: shared_cues(engine, m.id)?,
                                 paths: crate::paths::of(engine.conn(), m.id)?,
+                                nth: first.as_ref().map(|f| Entry::next(entries, f)),
                                 again: first,
                                 ..Entry::of(&sid_now, &m)
                             },
@@ -1905,7 +2039,7 @@ fn export(
                         e.paths = crate::paths::of(engine.conn(), m.id)?;
                     }
                 }
-                Some(_) if t.state == PENDING && entry_stage != Some(0) => {
+                Some(_) if t.state == PENDING && entry_stage != Some(0) && back.is_none() => {
                     // Replaced before it was ever written: share nothing.
                     if first.is_some() && own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)? {
                         // It was, once, and an undo shares it again.
@@ -1926,7 +2060,7 @@ fn export(
                     }
                 }
                 Some(by) => {
-                    if entry_stage != Some(0) {
+                    if entry_stage != Some(0) && back.is_none() {
                         continue;
                     }
                     let Some((lns, l)) = live_end(engine, by)? else { continue };
@@ -1938,7 +2072,7 @@ fn export(
                     // Replaced here, it no longer holds, whatever the new one
                     // is. A teammate's stays theirs to take back.
                     // So does a line that says what a private note of theirs did.
-                    let mine = own(engine.conn(), t.mid)? && !met(engine.conn(), t.mid)?;
+                    let line = back.as_ref().unwrap_or(&t.sid);
                     let target = match by_mid.get(&l.id) {
                         Some(_) if renamed.contains(&l.id) => {
                             again = true;
@@ -1960,9 +2094,12 @@ fn export(
                         }
                         // Not to be shared: the user has not said so, a
                         // secret, or for a while.
-                        None if mine => {
-                            Entry::delete(entries, &t.sid);
-                            set_mapping(engine, ns, &t.sid, t.mid, PRIVATE)?;
+                        None if its => {
+                            if back.is_some() {
+                                unmap(engine, ns, &t.sid)?;
+                            }
+                            Entry::delete(entries, line);
+                            set_mapping(engine, ns, line, t.mid, PRIVATE)?;
                             let c = engine.conn();
                             c.execute("INSERT OR IGNORE INTO team_taken (memory_id) VALUES (?1)", [t.mid])?;
                             report.ended += 1;
@@ -1976,9 +2113,14 @@ fn export(
                         }
                         None => continue,
                     };
-                    if let Some(e) = entries.get_mut(&t.sid) {
+                    if let Some(e) = entries.get_mut(line) {
                         e.end(target);
                         report.ended += 1;
+                    }
+                    if back.is_some() {
+                        unmap(engine, ns, &t.sid)?;
+                        set_mapping(engine, ns, line, t.mid, SYNCED)?;
+                        continue;
                     }
                     // Its line was there from before it was unshared.
                     if t.state == PENDING {
@@ -2557,5 +2699,7 @@ pub fn shared_ids(engine: &Engine, ns: &str) -> Result<HashSet<i64>> {
     Ok(v)
 }
 
+#[cfg(test)]
+mod hold_tests;
 #[cfg(test)]
 mod tests;

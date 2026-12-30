@@ -4,6 +4,7 @@
 // through Node), the signals sent on, and the same end.
 const { spawn } = require('node:child_process');
 const os = require('node:os');
+const path = require('node:path');
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT'];
 
@@ -18,7 +19,8 @@ function run(file, args) {
     const stop = () => pass.forEach(([signal, send]) => process.removeListener(signal, send));
     child.on('error', (error) => {
       stop();
-      failed(new Error(`could not start ${file}: ${error.message}`));
+      const again = `If it is damaged, delete the folder ${path.dirname(file)} and run this again.`;
+      failed(new Error(`could not start ${file}: ${error.message}. ${again}`));
     });
     child.on('exit', (code, signal) => {
       stop();

@@ -1008,7 +1008,8 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                         let over: Vec<(i64, String, Option<i64>)> = r
                             .rows()
                             .iter()
-                            .filter(|l| l.1.is_none() && l.2)
+                            // Not of two in the same words: which was undone is not to be seen.
+                            .filter(|l| l.1.is_none() && l.2 && x != y)
                             .filter(|l| r.rows().iter().any(|b| b.1 == Some(l.0)))
                             .filter_map(|l| {
                                 let run = news.iter().find(|n| n.0 == l.3);
@@ -1030,7 +1031,11 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                                 });
                                 ended.retain(|x| !x.is_back(who, &back));
                                 let writer = if wrote { who } else { 1 - who };
-                                ended.push(Ended { text: t, writer, keeps: !wrote, by: None });
+                                // Not one that is said by another of theirs too, with a key and without.
+                                let own = |p: &Person| p.own.values().any(|o| *o == t);
+                                if !own(r) && !(wrote && own(o)) {
+                                    ended.push(Ended { text: t, writer, keeps: !wrote, by: None });
+                                }
                                 undid = true;
                             }
                             (0, Some((z, id))) => {
@@ -1102,7 +1107,7 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                     let file = team::parse(&remote).0.into_values().filter(live);
                     let file = of(file.filter_map(|e| e.text).collect());
                     let is = [of(shared(p)), of(shared(q)), file];
-                    if opposite && ended.is_empty() && (file == [false; 2] || is != [file; 3]) {
+                    if opposite && !undid && ended.is_empty() && (file == [false; 2] || is != [file; 3]) {
                         stop = stop.or(Some(format!("7 NOT ONE FOR ALL #{x} {y}: {is:?}")));
                     }
                 }

@@ -25,6 +25,8 @@ once before, so that the client does not wait for the download.
 - `HIPPO_NPM_BASE_URL`: a mirror of the release downloads (`https:` or `file:`).
 - Behind a proxy, Node 22.21 or 24 and newer use it with `NODE_USE_ENV_PROXY=1`.
 
+A kept program that a full disk or a crash has left empty or cut off is fetched again.
+
 To remove it: `npx hippo-mem uninstall`, then delete `~/.hippo/npm`.
 
 ## Platforms

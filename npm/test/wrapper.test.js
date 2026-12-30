@@ -13,6 +13,7 @@ const { fromTarGz, fromZip } = require('../lib/archive');
 const { binary } = require('../lib/install');
 const { command } = require('../lib/main');
 const { TARGETS, target } = require('../lib/platform');
+const { run } = require('../lib/run');
 const pkg = require('../package.json');
 const shipped = require('../checksums.json');
 
@@ -137,6 +138,32 @@ test('setup runs from a path that stays across versions', async () => {
   assert.deepStrictEqual(fs.readFileSync(stable), old.data);
   assert.strictEqual(await call(young, true), stable);
   assert.deepStrictEqual(fs.readFileSync(stable), young.data);
+});
+
+test('a damaged program is fetched again, the one for the agents too', async () => {
+  const env = { HIPPO_NPM_DIR: scratch() };
+  const one = fake('1.0.0');
+  let asked = 0;
+  const get = async () => ((asked += 1), one.archive);
+  const call = (setup) => binary({ release: one.release, target: one.target, setup, env, get, log: () => {} });
+  const own = await call(false);
+  for (const left of ['', 'prog']) {
+    fs.writeFileSync(own, left);
+    assert.strictEqual(await call(false), own);
+    assert.deepStrictEqual(fs.readFileSync(own), one.data);
+  }
+  assert.strictEqual(asked, 3);
+  const stable = await call(true);
+  fs.writeFileSync(stable, '');
+  assert.strictEqual(await call(false), stable);
+  assert.deepStrictEqual(fs.readFileSync(stable), one.data);
+  assert.strictEqual(asked, 3);
+});
+
+test('a program that does not start says which folder to delete', unix, async () => {
+  const file = path.join(scratch(), 'hippo-mem');
+  fs.writeFileSync(file, 'no program', { mode: 0o644 });
+  await assert.rejects(run(file, []), (error) => error.message.includes(`delete the folder ${path.dirname(file)}`));
 });
 
 test('the command is found behind global options', () => {

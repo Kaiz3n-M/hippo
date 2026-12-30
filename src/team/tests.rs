@@ -83,14 +83,14 @@ fn a_line_deleted_by_the_team_leaves_your_own_note() {
 }
 
 /// Two stores and one file, which each reads as the other wrote it.
-struct Two {
-    dir: PathBuf,
-    ann: Engine,
-    bob: Engine,
+pub(super) struct Two {
+    pub(super) dir: PathBuf,
+    pub(super) ann: Engine,
+    pub(super) bob: Engine,
 }
 
 impl Two {
-    fn new(name: &str) -> Two {
+    pub(super) fn new(name: &str) -> Two {
         let dir = scratch(name);
         let open = |who: &str| {
             let root = dir.join(who);
@@ -123,7 +123,7 @@ impl Drop for Two {
     }
 }
 
-fn texts(e: &mut Engine) -> Vec<String> {
+pub(super) fn texts(e: &mut Engine) -> Vec<String> {
     e.list(NS, 9, None).unwrap().into_iter().map(|m| m.text).collect()
 }
 

@@ -61,6 +61,19 @@ function read(file) {
   }
 }
 
+// Keeps a program, and its length beside it.
+function keep(file, data) {
+  place(`${file}.size`, String(data.length));
+  place(file, data);
+}
+
+// Whether it is there as it was kept: a full disk or a crash can leave it empty or cut off.
+function whole(file) {
+  const there = fs.statSync(file, { throwIfNoEntry: false });
+  const size = read(`${file}.size`);
+  return Boolean(there && there.size) && (!size || there.size === Number(size));
+}
+
 // The path of the binary to run. Every version has a folder of its own.
 // `setup` writes the path it runs from into the agents' settings, so it runs
 // from bin/, which stays the same from version to version.
@@ -71,10 +84,11 @@ async function binary({ release, target, setup, env = process.env, get = downloa
   const own = path.join(root, `${release.version}-${target}`, exe);
   const stable = path.join(root, 'bin', exe);
   const mark = path.join(root, 'bin', 'version');
-  const current = read(mark) === release.version && fs.existsSync(stable);
-  if (current) return stable;
+  const agents = read(mark) === release.version;
+  if (agents && whole(stable)) return stable;
 
-  if (!fs.existsSync(own)) {
+  if (!whole(own)) {
+    if (fs.existsSync(own)) log(`${own} is damaged, getting it again`);
     const name = `hippo-mem-v${release.version}-${target}`;
     const file = `${name}.${windows ? 'zip' : 'tar.gz'}`;
     const base = env.HIPPO_NPM_BASE_URL || RELEASES;
@@ -84,11 +98,11 @@ async function binary({ release, target, setup, env = process.env, get = downloa
     if (sha !== release.files[target]) {
       throw new Error(`checksum mismatch for ${file}, not running it`);
     }
-    place(own, (windows ? fromZip : fromTarGz)(archive, `${name}/${exe}`));
+    keep(own, (windows ? fromZip : fromTarGz)(archive, `${name}/${exe}`));
     log(`checksum verified, kept in ${path.dirname(own)}`);
   }
-  if (!setup) return own;
-  place(stable, fs.readFileSync(own));
+  if (!setup && !agents) return own;
+  keep(stable, fs.readFileSync(own));
   place(mark, release.version);
   return stable;
 }
