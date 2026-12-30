@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- **A correction to a published result.** In both runs of [sde-bench](eval/sdebench/live/README.md) hippo-mem ran without its second
+  look, as our runner set it up where `claude` was not found. By a replay it would have told 3 of the 115 points that were
+  stored and never shown, so little would probably change, but that is not measured. The counts stand.
 - **A command word in the wrong place is no longer taken for a name or a fact.** `hippo-mem project use list` renamed the project to
   "list", `hippo-mem remember delete 1` saved "delete 1", `never undo kestrel` and `never block kestrel` put a phrase on the list
   that protects nothing, and each answer read as if it had been done. Now nothing changes and hippo-mem says so, with

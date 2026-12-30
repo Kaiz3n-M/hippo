@@ -10,6 +10,11 @@ The agent chose, so this compares nothing. It was not loaded because of the fold
 (`…/claude-<user>/s/<number>/scratchpad`). Tried later with Claude Code 2.1.358 and a local server in the model's place: a CLAUDE.md there was missing from the request in 6 of 6 tries, small or large, with the fence or without, and
 in eight other places it was there. Only one session's scratch folder was tried ([eval/whole](../../whole/README.md)). The counts stand, but usually Claude Code loads such a file by itself; with all notes in view every time it might well have done better, so the 47 may be too low for a notes file.
 
+**Corrected on 30 December 2026, second: hippo-mem ran without its second look.** The rule said "as `setup claude-code` installs it", and it was not. The runner called `setup` where it could not find `claude`; `setup` asks `claude` for its version, and without an answer
+it leaves out the two hooks that look for a note after a command or an edit. Users with Claude Code 2.1.118 or newer have them. This holds for every session with hippo-mem here, the pilot too, and for [../parts](../parts/README.md).
+Replayed afterwards on the logs of both runs, without a model: of the 115 points of a decision that the agent of an unsolved session was never shown, the second look would have told 3. So little would probably have changed, but that is not measured: what an agent does with a note, only a session shows.
+The figures stay as they were counted. The runner now stops if a hook is missing.
+
 - hippo-mem minus no memory: **+45.7 points** (95%: +28.4 to +63.0). By the rule a gain.
 - hippo-mem minus the notes file: **-8.6 points** (-24.7 to +7.4). By the rule no clear difference; the file is ahead in the count.
 

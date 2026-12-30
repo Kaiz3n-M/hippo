@@ -51,7 +51,8 @@
 - **A plain file with every note can do as well or better while it is small.** Where an
   earlier conversation had decided how to fix a bug, an agent fixed 40 of 81 that way
   with hippo-mem and 47 of 81 with all of about 320 notes in one file in the repository. The agent had to
-  open that file itself, and in 34 of the 81 sessions it read none of the bug's notes; loaded every time it might have done better
+  open that file itself, and in 34 of the 81 sessions it read none of the bug's notes; loaded every time it might have done better.
+  hippo-mem ran without its second look there, by a fault of the test; that would probably have changed little, which is not measured
   ([sde-bench](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided)). A small project can
   have [all its notes](configuration.md#all-notes) at the session start, for more tokens.
 - **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same

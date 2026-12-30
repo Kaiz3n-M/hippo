@@ -27,6 +27,10 @@ only the brief; the proof below showed it.
 
 One build for both arms with hippo-mem; its sha256 is written here before the smoke: `ba63bf670a9998ea0be6f922b8e04ef0e3ca19914f20adc36eacddf3916cb650`.
 
+**All hooks that users have** (added on 30 December 2026, before any session). The first two runs lacked the second look: `setup` was called where it could not find `claude`, and then it leaves out the hooks after a command or an edit ([../live](../live/README.md)).
+Now `setup` runs with `claude` on its PATH and the models linked, and fetches nothing. The runner stops if a hook of a normal setup is missing: of a list in the runner, or of what the same build writes for the newest Claude Code there could be. Before each session it looks again at the settings that the session gets.
+What the second look said is kept with each session.
+
 **Stores**: one for each bug, those of [../parts](../parts/RULE.md), byte-identical copies for every session. The file is written from the same store.
 
 ## Sessions
@@ -41,6 +45,7 @@ One build for both arms with hippo-mem; its sha256 is written here before the sm
 1. **`dry`, before any session**, without a model, login, Docker or boltons (a small folder stands in its place): Claude Code with the settings of each arm, for all 27 bugs, against a server on this computer that writes down the request. In "all notes" and in "file" every note of the store must stand in the first request.
    Run on 30 December 2026 with Claude Code 2.1.358: it held for all 27 bugs in all three arms (81 starts), with the build before the rebase onto 0.31.1 (`f2464460…`).
    Run again the same day with `hippo320whole4` (`3f80f081…`), which gives the notes in hooks of their own: it held for all 27 bugs in all three arms. Of the nine hooks at the start eight had something to say, the brief and seven parts, and each stood whole in the first request; the ninth is a spare, as about 320 notes fill seven parts. The build named above, `hippo320whole5` (`ba63bf67…`), differs from that one in what happens when a hook fails or the notes change, and in what `hippo-mem last` says. With it `dry` held as well, for all 27 bugs in all three arms.
+   **All of these runs were made without the second look's hooks**, so `dry` has to be run again with the runner as it is now. Not done yet.
 2. **`smoke`, one session an arm, not counted**, on an amended bug, after `look`, one that looks for what it must not reach. The tokens of the first request must be at least 8,050 (the median without any of it in the first run) plus nine tenths of what the notes weigh, at 2.7 characters a token. For hippo-mem by default they must be at most 9,000 above 8,050. In "all notes" every note's number must be in the hooks' output.
 3. **`main` does not start unless the smoke held**, and asks the same of every session. One that fails is broken.
 

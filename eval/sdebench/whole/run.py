@@ -50,13 +50,9 @@ def setup():
     n = []
     for a, more in (("a", []), ("b", ["--all-notes", str(BUDGET)])):
         s, cc = f"{L.WORK}/setup-{a}", f"{L.WORK}/bin/cc-{a}"
-        for x in (s, cc):
-            shutil.rmtree(x, ignore_errors=True)
-        for x in (s + "/.claude", s + "/.hippo", cc):
-            os.makedirs(x)
-        os.symlink(L.MODELS, s + "/.hippo/models")
-        subprocess.run([L.WORK + "/bin/hippo-mem", "setup", "claude-code", *more], capture_output=True, stdin=subprocess.DEVNULL,
-                       env={"PATH": "/usr/bin:/bin", "HOME": s, "CLAUDE_CONFIG_DIR": s + "/.claude", "HIPPO_HOME": s + "/.hippo", "HF_HUB_OFFLINE": "1", **MOST})
+        shutil.rmtree(cc, ignore_errors=True)
+        os.makedirs(cc)
+        L.install(L.WORK + "/bin/hippo-mem", s, *more, **MOST)
         # hippo-mem reads in the user's settings how many hooks a start has, and gives all notes only if they are enough. A session here has its settings by `--settings`,
         # and the login's folder is closed to it. So its hooks are told where a copy of these settings is.
         shutil.copy2(s + "/.claude/settings.json", cc + "/settings.json")

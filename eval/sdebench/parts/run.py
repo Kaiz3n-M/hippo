@@ -37,13 +37,9 @@ def setup():
     said = []
     for a, k in (("a", "SDE_BIN"), ("b", "SDE_BIN2")):
         d, s = f"{L.WORK}/bin/{a}", f"{L.WORK}/setup-{a}"
-        shutil.rmtree(s, ignore_errors=True)
-        for x in (d, s + "/.claude", s + "/.hippo"):
-            os.makedirs(x, exist_ok=True)
+        os.makedirs(d, exist_ok=True)
         shutil.copy2(os.environ[k], d + "/hippo-mem")
-        os.symlink(L.MODELS, s + "/.hippo/models")
-        subprocess.run([d + "/hippo-mem", "setup", "claude-code"], capture_output=True, stdin=subprocess.DEVNULL,
-                       env={"PATH": "/usr/bin:/bin", "HOME": s, "CLAUDE_CONFIG_DIR": s + "/.claude", "HIPPO_HOME": s + "/.hippo", "HF_HUB_OFFLINE": "1"})
+        L.install(d + "/hippo-mem", s)
         said.append(open(s + "/.claude/settings.json").read().replace(d + "/", ""))
         print(NAME[a], sha(d + "/hippo-mem"))
     assert said[0] == said[1] == open(L.WORK + "/setup.json").read().replace(L.WORK + "/bin/", ""), "the two builds set themselves up in different ways"

@@ -359,6 +359,7 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
         mcp = {"hippo-mem": {"type": "stdio", "command": f"{WORK}/bin/{BINS[arm]}", "args": ["serve"], "env": {}}}
         more = {"HIPPO_HOME": h, **MORE.get(arm, {})}
     json.dump(conf, open(d + "/settings.json", "w"))
+    assert arm not in BINS or USERS <= hooks_in(d + "/settings.json"), "a session without all hooks that users have: run setup again"
     json.dump({"mcpServers": mcp}, open(d + "/mcp.json", "w"))
     shut(d, r, (WIRE.server_address[1],))
     open(d + "/bin/bash", "w").write(SHELL.format(py=PY, port=WIRE.server_address[1], key=k))
@@ -413,7 +414,7 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
     first = sum(use.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
     row = {"run": run, "first": first, "task": t, "arm": arm, "rep": rep, "attempt": attempt, "broken": why, "at": int(t0), "wall": round(time.time() - t0), "usd": res.get("total_cost_usd"), "turns": res.get("num_turns"), "end": res.get("subtype"),
            "usage": {k: v for k, v in (res.get("usage") or {}).items() if isinstance(v, int)}, "tools": [c["name"] for c in calls], "recalled": [c["input"] for c in calls if c["name"].startswith("mcp__")],
-           "bash": [c["input"].get("command", "")[:200] for c in calls if c["name"] == "Bash"], "start": said("SessionStart"), "prompt": said("UserPromptSubmit"), "pretool": said("PreToolUse"), "servers": servers, "seen": init.get("tools"), "memory": init.get("memory_paths"),
+           "bash": [c["input"].get("command", "")[:200] for c in calls if c["name"] == "Bash"], "start": said("SessionStart"), "prompt": said("UserPromptSubmit"), "pretool": said("PreToolUse"), "look": said("PostToolUse") + said("PostToolUseFailure"), "servers": servers, "seen": init.get("tools"), "memory": init.get("memory_paths"),
            "limits": limits(ls), "reply": str(res.get("result"))[:1500]}
     if prompt is None and not why:
         row.update(grade(TASKS[t], r))
@@ -507,6 +508,46 @@ def report(run):
 
 # ---------------------------------------------------------------- before anything counts
 
+# What a user of Claude Code gets from `setup claude-code`, whatever the build: (event, tools, what it calls).
+CALLS = "Bash|Edit|Write|MultiEdit"
+USERS = {("SessionStart", None, "hook session-start"), ("UserPromptSubmit", None, "hook prompt"), ("Stop", None, "hook stop"), ("PreCompact", None, "hook pre-compact"), ("PreToolUse", CALLS, "hook pre-tool"),
+         ("PostToolUse", "AskUserQuestion", "hook post-tool"), ("PostToolUse", CALLS, "hippo-mem look"), ("PostToolUseFailure", CALLS, "hippo-mem look")}
+
+
+def hooks_in(f):
+    # Without what follows the name, as `--all-notes 24000 --part 2`.
+    what = lambda h: f"{h['server']} {h['tool']}" if h["type"] == "mcp_tool" else " ".join(h["command"].rsplit("/hippo-mem", 1)[1].strip("'\" ").split()[:2])  # noqa: E731
+    return {(e, g.get("matcher"), what(h)) for e, groups in json.load(open(f, encoding="utf-8"))["hooks"].items() for g in groups for h in g["hooks"]}
+
+
+def install(exe, s, *more, **env):
+    """`setup claude-code` in the empty home `s`, as a user has it. `setup` asks `claude` for its version and leaves out the hooks of the second look if there is none: so it was in all sessions
+    before 30 December 2026, unseen. So `claude` is on the PATH here, and it stops if a hook is missing: of USERS, or of those that the same build writes for the newest Claude Code there could be."""
+    claude = shutil.which("claude")
+    assert claude, "no `claude` on the PATH: setup would leave out hooks"
+    assert os.path.isdir(MODELS) and os.listdir(MODELS), "no models in SDE_MODELS"
+    for d, real in ((s + "-newest", False), (s, True)):
+        shutil.rmtree(d, ignore_errors=True)
+        for x in (".claude", ".hippo", "cli"):
+            os.makedirs(f"{d}/{x}")
+        os.symlink(MODELS, d + "/.hippo/models")
+        if real:
+            os.symlink(claude, d + "/cli/claude")
+        else:
+            open(d + "/cli/claude", "w").write("#!/bin/sh\necho '999.0.0 (Claude Code)'\n")
+            os.chmod(d + "/cli/claude", 0o755)
+        # HIPPO_NO_MODEL: `setup` fetches what it does not find, HF_HUB_OFFLINE or not. It changes nothing in what is written.
+        p = subprocess.run([exe, "setup", "claude-code", *more], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           env={"PATH": d + "/cli:/usr/bin:/bin", "HOME": d, "CLAUDE_CONFIG_DIR": d + "/.claude", "HIPPO_HOME": d + "/.hippo", "HF_HUB_OFFLINE": "1", "HIPPO_NO_MODEL": "1",
+                                "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", **env})
+        assert p.returncode == 0, p.stdout + p.stderr
+    has = hooks_in(s + "/.claude/settings.json")
+    gone = (USERS | hooks_in(s + "-newest/.claude/settings.json")) - has
+    if gone:
+        sys.exit(f"{exe}: hooks that users have are missing: {sorted(map(str, gone))}")
+    print("hooks:", len(has), "kinds, none missing")
+
+
 def setup():
     for d in ("bin", "stores", "u", "grade"):
         os.makedirs(f"{WORK}/{d}", exist_ok=True)
@@ -514,13 +555,8 @@ def setup():
     shutil.copy2(E["SDE_BIN"], WORK + "/bin/hippo-mem")
     shutil.copy2(HERE + "/shim.py", WORK + "/bin/shim.py")
     os.chmod(WORK + "/bin/shim.py", 0o755)
-    s = WORK + "/setup"
-    shutil.rmtree(s, ignore_errors=True)
-    os.makedirs(s + "/.claude")
-    os.makedirs(s + "/.hippo")
-    os.symlink(MODELS, s + "/.hippo/models")
-    subprocess.run([WORK + "/bin/hippo-mem", "setup", "claude-code"], env={"PATH": "/usr/bin:/bin", "HOME": s, "CLAUDE_CONFIG_DIR": s + "/.claude", "HIPPO_HOME": s + "/.hippo", "HF_HUB_OFFLINE": "1"}, capture_output=True, stdin=subprocess.DEVNULL)
-    shutil.copy2(s + "/.claude/settings.json", WORK + "/setup.json")
+    install(WORK + "/bin/hippo-mem", WORK + "/setup")
+    shutil.copy2(WORK + "/setup/.claude/settings.json", WORK + "/setup.json")
     print("sha256", hashlib.sha256(open(WORK + "/bin/hippo-mem", "rb").read()).hexdigest())
 
 

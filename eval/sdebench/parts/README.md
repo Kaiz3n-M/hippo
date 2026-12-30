@@ -4,6 +4,9 @@
 
 **No clear difference: 52 of 81 bugs mended with the notes of one conversation shown together, 46 of 81 without; +7.4 points (95%: -3.7 to +21.0).** There is no second run. So it is not shown that an agent does better with p-parts, nor that it does not: this could only have found a large difference.
 
+**Corrected on 30 December 2026: both arms ran without hippo-mem's second look**, the hooks that look for a note after a command or an edit. The runner called `setup` where it could not find `claude`, and then `setup` leaves them out ([../live](../live/README.md)).
+The two arms are still alike but for the change. By replay on the logs the second look would have told none of the 18 points of a decision that the agent of an unsolved session "with" was never shown; with it in place nothing was measured.
+
 - **It is not blind.** The bugs led to the change, and its rule was worked out on them.
 - A memory vendor made the test so that memory decides. One small library, one model, our own runner.
 - Neither arm is to be set beside the 40 of 81 of [the first run](../live/README.md): the build, the stores and the hour were others.
