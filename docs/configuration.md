@@ -66,7 +66,7 @@ hooks for the notes, one for each 8,800 characters or so: one at 3,000 tokens, t
 hooks run, with the plugin, or with settings given by `claude --settings`, which hippo-mem does not see,
 there is none, and a session starts as without the setting. `setup` run again keeps the
 budget, and `hippo-mem doctor` says when a hook is missing. If the settings of the user and
-those of the project both have a budget, the larger one counts and the hooks of the other print nothing.
+those of the project both have a budget, the larger one that has all its hooks counts, and the notes come once; the brief can come twice.
 
 The hooks run at the same time. If a note is saved or forgotten just then, or one of the hooks
 does not run, a note can be missing at the start. The hook on your next message then brings
