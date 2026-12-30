@@ -133,6 +133,8 @@
 - **A value can still stay with its writer alone, though nobody ended it,** if three people set one key at once and two of
   them undo before they have read the others'. In made-up stories of that kind it happened in 2 of 11,000 on 0.31, and in
   15 of 3,000 before. Say it again if you miss one.
+- **Bringing back your own value that the team has taken back does not share it.** `hippo-mem forget <id> --restore` says "Holds again",
+  but it holds for you alone, and the value it stood behind no longer holds for the team. `hippo-mem team share <id>` shares yours.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it
