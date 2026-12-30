@@ -472,7 +472,7 @@ What a hippo-mem before 0.28.1 read from the file counts as yours, as it did not
 memory's time, so new memories are added at the end:
 
 ```
-{"id":"6b26ecaa-2a178561e040","at":1797713066,"key":"deploy.target","text":"We deploy to Fly.io from main","superseded_by":"6b26f286-21899bf7ff9a"}
+{"id":"6b26ecaa-2a178561e040","at":1797713066,"key":"deploy.target","text":"We deploy to Fly.io from main","superseded_by":"6b26f286-21899bf7ff9a","over":["6b26f286-21899bf7ff9a"]}
 {"id":"6b26ecb4-cc989219512f","deleted":true}
 {"id":"6b26f09c-262c27f84a2b","at":1797714076,"text":"Run migrations with make migrate"}
 {"id":"6b26f286-21899bf7ff9a","at":1797714566,"key":"deploy.target","text":"We deploy to Railway from main"}
@@ -489,7 +489,7 @@ memory's time, so new memories are added at the end:
   breaks within a step are gone.
 - A line never changes except to end, or to get [cues](how-it-works.md#cues)
   if it had none: a replaced memory gets
-  `superseded_by`, a forgotten one becomes `{"id":…,"deleted":true}` (its text
+  `superseded_by` and, since 0.30, `over` (everything that replaced it, on whichever branch), a forgotten one becomes `{"id":…,"deleted":true}` (its text
   leaves the file, though not git history). A value that an undo brings back gets a new line, with `again`: the id of its
   first one, which stays when that line is deleted. A hippo-mem before 0.29 reads that as a new memory. If a merge keeps two versions of
   a line, the more final one wins.
@@ -501,8 +501,9 @@ memory's time, so new memories are added at the end:
 - Two people setting the same key at once: the later memory wins on every
   clone (on a tie, the larger id). The same sentence shared twice keeps the
   first.
-- Two people replacing one memory by the other at once, each the other way round: the later memory holds, on a new
-  line, whose id is the same on every clone.
+- Two people replacing one memory by the other at once, each the other way round: the later memory holds.
+  The file keeps both lines as replaced, and every clone reads the same from them, so what its writer does with the
+  one that holds ends it as usual. This needs hippo-mem 0.30 on both sides ([limits](limits.md)).
 - If a sync is killed or cannot write the file, the next one writes what is missing. Until then your store
   keeps those lines.
 - Edit memories with hippo-mem, not in the file: a line's id is tied to its text.

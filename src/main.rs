@@ -898,6 +898,15 @@ fn number(g: &str) -> Option<i64> {
     g.strip_prefix('#').unwrap_or(g).parse().ok()
 }
 
+/// What holds under key `g`: in this project, or else of the user's own.
+fn under_key(engine: &mut Engine, ns: &str, g: &str) -> Result<Vec<engine::Memory>> {
+    let under = |list: Vec<engine::Memory>| -> Vec<engine::Memory> {
+        list.into_iter().filter(|m| m.key.as_deref() == Some(g)).collect()
+    };
+    let found = under(engine.list_project(ns, usize::MAX, Some(g))?);
+    Ok(if found.is_empty() { under(engine.list(mcp::GLOBAL, usize::MAX, Some(g))?) } else { found })
+}
+
 /// What `forget` was given, as ids: a number is one, anything else a key of
 /// this project, or else of the user's own memories. Says which memory a key
 /// stood for.
@@ -908,13 +917,7 @@ fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
             ids.push(id);
             continue;
         }
-        let under = |list: Vec<engine::Memory>| -> Vec<engine::Memory> {
-            list.into_iter().filter(|m| m.key.as_deref() == Some(g.as_str())).collect()
-        };
-        let mut found = under(engine.list_project(ns, usize::MAX, Some(g))?);
-        if found.is_empty() {
-            found = under(engine.list(mcp::GLOBAL, usize::MAX, Some(g))?);
-        }
+        let found = under_key(engine, ns, g)?;
         if found.is_empty() {
             anyhow::bail!(
                 "no memory has the id or key {g:?}; nothing was deleted (hippo-mem list shows both)"
@@ -2342,6 +2345,14 @@ async fn run() -> Result<()> {
             }
             if changed {
                 let said = after.said(&engine)?;
+                for g in ids.iter().filter(|g| number(g).is_none()) {
+                    // The same command would only say that there is none.
+                    anyhow::ensure!(
+                        !under_key(&mut engine, &ns, g)?.is_empty(),
+                        "nothing is deleted: nothing holds under the key {g:?} any more, as the team has just \
+                         changed that.\n{said}\nWhat stands in the history goes by its number: hippo-mem forget <id>"
+                    );
+                }
                 anyhow::ensure!(
                     person,
                     "nothing is deleted yet: the team has just changed what this command means.\n{said}\n\
@@ -3603,6 +3614,15 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
             let only = paths::of_all(engine.conn(), &mems);
             for m in &mems {
                 println!("  {}", mcp::line_only(m, &only));
+            }
+            for texts in team::stuck(root)? {
+                println!(
+                    "These replaced each other, by a hippo-mem from before 0.30, so none of them holds for the team:"
+                );
+                for t in &texts {
+                    println!("  {t}");
+                }
+                println!("To choose one: hippo-mem remember \"<its text>\" --share");
             }
         }
     }

@@ -42,13 +42,14 @@ The two changes under Changed are in the prompt hook of Claude Code, and for Eng
   does not mark a memory as shared before that.
 - **Two people who replace one value by the other's at the same time no longer lose both** (they did in 0.27.0 too). Ann put A in
   the place of B while Bob put B in the place of A; after the merge neither held. Now one of them holds, the same for
-  everybody: the later one, which gets a new line in the file. Files in which this happened before are put right by the next sync of a
-  hippo-mem 0.30, so an old value can come back that way. For a team with older versions, see
-  [known limits](docs/limits.md).
+  everybody: the one that was saved later. What its writer does with it afterwards (forget, unshare, replace) ends it as usual.
+  This needs 0.30 on both sides. Values that an older version lost this way stay out: if somebody deleted one of
+  them since, the file does not show it. `hippo-mem team status` names them and says how to choose one
+  ([known limits](docs/limits.md)).
 - **`hippo-mem forget` asks first if a pull has just changed what the command means**, as the `forget` tool does since 0.29: a
   teammate's newer value under the key, or a note that was history and holds again. It deleted a value for the whole
   team that nobody here had read. Without a terminal it deletes nothing, shows what is there now and exits with 1; the same
-  command again acts on that.
+  command again acts on that. If nothing holds under the key any more, it says so.
 - The page's question before you delete a memory goes by the team's file as it is now. It could promise the
   version before, although a teammate had replaced it or taken it back.
 - An edit of a note that you had unshared was shared, if the note had once replaced a shared one and a teammate later shared

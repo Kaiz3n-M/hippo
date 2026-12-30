@@ -1114,7 +1114,6 @@ fn of_two_opposite_replacements_one_holds() {
         bob.pull();
         // Each finds it by itself.
         let joined = bob.file();
-        assert!(parse(&joined).0.values().all(|e| !e.live()), "{joined}");
         let mut files = Vec::new();
         for c in [&mut ann, &mut bob, &mut cat] {
             std::fs::write(file_in(&c.dir), &joined).unwrap();
@@ -1125,6 +1124,8 @@ fn of_two_opposite_replacements_one_holds() {
             assert!(!again.file_changed, "it is settled");
         }
         assert!(files.iter().all(|f| *f == files[0]), "{files:?}");
+        let there = |l: &str| l.contains("superseded_by") && joined.lines().any(|j| j == l);
+        assert!(files[0].lines().count() == 2 && files[0].lines().all(there), "nothing is written for it");
         // What one of them does with it then holds for all.
         let id = cat.id_of(later);
         cat.e.forget(id).unwrap();
@@ -1136,6 +1137,275 @@ fn of_two_opposite_replacements_one_holds() {
             assert_eq!(live, 0, "{n}: it does not come back for the team");
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Ann says A for B, Bob B for A, and Bob has read both when the one whose note holds
+/// ends it, before or after she has: it is not back for anyone, and what they do to the
+/// other leaves it as it is.
+#[test]
+fn what_its_writer_ended_after_two_opposite_replacements_stays_ended() {
+    let (a, b, c) =
+        ("The till listens on port 7000", "The till listens on port 8003", "The till listens on port 9000");
+    for (what, pulled, later) in (0..4).flat_map(|w| [(w, 0, a), (w, 1, a), (w, 0, b), (w, 1, b)]) {
+        let case = format!("{what} {pulled} {later}");
+        let mut t = Two::new(&format!("crossed{what}{pulled}{}", later == a));
+        let mut mine = [0, 0];
+        for (i, text) in [a, b].into_iter().enumerate() {
+            let e = if i == 0 { &mut t.ann } else { &mut t.bob };
+            mine[i] = e.remember(NS, text, None, &[], None).unwrap().id;
+            e.set_created_at(NS, mine[i], 1_700_000_000 + i64::from(later == text)).unwrap();
+            share(e, NS, &[mine[i]]).unwrap();
+        }
+        // As git merges it: the lines of both.
+        let mut remote = String::new();
+        let mut pull = |t: &mut Two, i: usize| {
+            let (e, root) = if i == 0 { (&mut t.ann, "ann") } else { (&mut t.bob, "bob") };
+            let root = t.dir.join(root);
+            sync(e, NS, &root).unwrap();
+            let own = std::fs::read_to_string(file_in(&root)).unwrap();
+            std::fs::write(file_in(&root), format!("{remote}{own}")).unwrap();
+            sync(e, NS, &root).unwrap();
+            remote = std::fs::read_to_string(file_in(&root)).unwrap();
+            remote.clone()
+        };
+        for i in [0, 1, 0, 1] {
+            pull(&mut t, i);
+        }
+        let of = |e: &mut Engine, text: &str| {
+            e.list(NS, 9, None).unwrap().into_iter().find(|m| m.text == text).unwrap().id
+        };
+        for (e, new, old) in [(&mut t.ann, a, b), (&mut t.bob, b, a)] {
+            let (new, old) = (of(e, new), of(e, old));
+            e.supersede(NS, old, new).unwrap();
+        }
+        // Its writer, and who has read both.
+        let w = usize::from(later == b);
+        for i in [w, 1 - w].into_iter().chain((pulled == 1).then_some(w)) {
+            pull(&mut t, i);
+        }
+        assert_eq!(texts(if w == 0 { &mut t.bob } else { &mut t.ann }), [later], "{case}");
+        let e = if w == 0 { &mut t.ann } else { &mut t.bob };
+        match what {
+            0 => _ = e.forget(mine[w]).unwrap(),
+            1 => _ = unshare(e, NS, &[mine[w]]).unwrap(),
+            2 => _ = e.remember(NS, c, None, &[], Some(mine[w])).unwrap(),
+            _ => {
+                let e = if w == 0 { &mut t.bob } else { &mut t.ann };
+                e.forget(mine[1 - w]).unwrap();
+            }
+        }
+        let mut file = String::new();
+        for i in [w, 1 - w, w, 1 - w] {
+            file = pull(&mut t, i);
+        }
+        let live: Vec<String> =
+            parse(&file).0.into_values().filter(Entry::live).filter_map(|e| e.text).collect();
+        let [writer, other] = if w == 0 { [&mut t.ann, &mut t.bob] } else { [&mut t.bob, &mut t.ann] };
+        match what {
+            2 => assert_eq!(
+                (live, texts(other), texts(writer)),
+                (vec![c.into()], vec![c.into()], vec![c.into()])
+            ),
+            3 => assert_eq!(
+                (live, texts(other), texts(writer)),
+                (vec![later.into()], vec![later.into()], vec![later.into()]),
+                "{case}"
+            ),
+            _ => {
+                assert!(live.is_empty() && !texts(other).contains(&later.into()), "{case}\n{file}");
+                assert_eq!(texts(writer).contains(&later.into()), what == 1, "{case}");
+            }
+        }
+        assert_eq!(file.lines().count(), if what == 2 { 3 } else { 2 }, "{case}: no line for it\n{file}");
+    }
+}
+
+/// A circle that an older hippo-mem left holds nothing: one of its lines may have been
+/// deleted since, and that left no trace. It is said, until one of them is said again.
+#[test]
+fn a_circle_from_before_is_not_repaired_but_named() {
+    let line = |id: &str, by: &str, over: &str| {
+        format!(
+            "{{\"id\":\"{id}\",\"at\":1700000000,\"text\":\"Port {id}\",\"superseded_by\":\"{by}\"{over}}}\n"
+        )
+    };
+    let marked = |by: &str| format!(",\"over\":[\"{by}\"]");
+    let live =
+        |s: &str| -> Vec<String> { parse(s).0.into_values().filter(Entry::live).map(|e| e.id).collect() };
+    let old = line("a", "b", "") + &line("b", "a", "");
+    let half = line("a", "b", &marked("b")) + &line("b", "a", "");
+    let new = line("a", "b", &marked("b")) + &line("b", "a", &marked("a"));
+    assert!(live(&old).is_empty() && live(&half).is_empty());
+    assert_eq!(live(&new), ["b"]);
+    let mut t = Two::new("oldcircle");
+    let root = t.dir.join("ann");
+    let ended = line("a", "b", &marked("b")) + "{\"id\":\"b\",\"deleted\":true,\"over\":[\"a\"]}\n";
+    assert!(live(&ended).is_empty());
+    for (file, want) in [(&old, 1), (&half, 1), (&new, 0), (&ended, 0)] {
+        std::fs::write(file_in(&root), file).unwrap();
+        assert_eq!(stuck(&root).unwrap().len(), want, "{file}");
+    }
+    std::fs::write(file_in(&root), &old).unwrap();
+    sync(&mut t.ann, NS, &root).unwrap();
+    assert!(texts(&mut t.ann).is_empty());
+    assert_eq!(std::fs::read_to_string(file_in(&root)).unwrap(), old);
+    let id = t.ann.remember(NS, "Port a", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[id]).unwrap();
+    sync(&mut t.ann, NS, &root).unwrap();
+    assert!(stuck(&root).unwrap().is_empty());
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["Port a"]);
+}
+
+/// However git joins the versions of the lines, and in whatever order they are read, the
+/// same holds; and a line replaced by something outside the circle does not.
+#[test]
+fn the_order_of_a_merge_does_not_decide_what_holds() {
+    let line = |id: &str, by: &[&str]| {
+        let over = by.iter().map(|b| format!("\"{b}\"")).collect::<Vec<_>>().join(",");
+        let by = by.last().map(|b| format!(",\"superseded_by\":\"{b}\",\"over\":[{over}]"));
+        format!("{{\"id\":\"{id}\",\"at\":1,\"text\":\"Port {id}\"{}}}\n", by.unwrap_or_default())
+    };
+    let gone = |id: &str| format!("{{\"id\":\"{id}\",\"deleted\":true}}\n");
+    let cases: [(Vec<String>, &[&str]); 6] = [
+        (vec![line("a", &["b"]), line("b", &["a"]), line("b", &[])], &["b"]),
+        (vec![line("a", &["b"]), line("b", &["a"]), line("b", &["c"]), line("c", &[])], &["c"]),
+        (vec![line("a", &["b"]), line("b", &["a"]), line("a", &["c"]), line("c", &[])], &["c"]),
+        (vec![line("a", &["b"]), line("b", &["c"]), line("c", &["a"]), line("d", &["a"])], &["c"]),
+        (vec![line("a", &["b"]), line("b", &["a"]), gone("b"), line("b", &[])], &[]),
+        (vec![line("a", &["b"]), line("b", &["a"]), gone("a"), line("a", &[])], &["b"]),
+    ];
+    for (lines, want) in cases {
+        let mut files = HashSet::new();
+        for from in 0..lines.len() {
+            for flip in [false, true] {
+                let mut l = lines.clone();
+                l.rotate_left(from);
+                if flip {
+                    l.reverse();
+                }
+                // Two first, written back, and then the rest.
+                let some = render(&parse(&l[..2].concat()).0) + &l[2..].concat();
+                for text in [l.concat(), some] {
+                    let mut entries = parse(&text).0;
+                    settle(&mut entries);
+                    let live: Vec<&str> =
+                        entries.values().filter(|e| e.live()).map(|e| e.id.as_str()).collect();
+                    assert_eq!(live, want, "{text}");
+                    files.insert(render(&entries));
+                }
+            }
+        }
+        assert_eq!(files.len(), 1, "{files:?}");
+    }
+}
+
+/// What a sync could not write goes with the folder if that is moved, and to another
+/// worktree if one is deleted, but not to another repository of the same name.
+#[test]
+fn what_was_not_written_does_not_go_into_another_repository() {
+    if !has_git() {
+        eprintln!("git not found: skipping");
+        return;
+    }
+    let secret = "The vault is behind the clock";
+    for way in 0..3 {
+        let root = scratch(&format!("otherrepo{way}"));
+        let at = |s: &str| root.join(s);
+        for d in ["one/shop", "two"] {
+            std::fs::create_dir_all(at(d)).unwrap();
+        }
+        git(&at("one/shop"), &["init", "-q"]);
+        git(&at("one/shop"), &["commit", "-q", "--allow-empty", "-m", "first"]);
+        let mut e = Engine::open(&at("db"), None).unwrap();
+        let mut from = at("one/shop");
+        if way == 1 {
+            git(&from, &["worktree", "add", "-q", "../../tree"]);
+            from = at("tree");
+        }
+        init(&mut e, NS, &from, false).unwrap();
+        let id = e.remember(NS, secret, None, &[], None).unwrap().id;
+        share(&mut e, NS, &[id]).unwrap();
+        let tmp = file_in(&from).with_extension(format!("jsonl.tmp-{}", std::process::id()));
+        std::fs::create_dir(&tmp).unwrap();
+        sync(&mut e, NS, &from).unwrap_err();
+        std::fs::remove_dir(&tmp).unwrap();
+        let to = match way {
+            0 => {
+                std::fs::rename(at("one"), at("moved")).unwrap();
+                at("moved/shop")
+            }
+            1 => {
+                std::fs::remove_dir_all(&from).unwrap();
+                at("one/shop")
+            }
+            _ => {
+                std::fs::create_dir_all(at("two/shop")).unwrap();
+                git(&at("two/shop"), &["init", "-q"]);
+                std::fs::rename(at("one"), at("moved")).unwrap();
+                at("two/shop")
+            }
+        };
+        init(&mut e, NS, &to, false).unwrap();
+        maybe_sync(&mut e, NS, &to).unwrap();
+        let there = |p: &Path| std::fs::read_to_string(file_in(p)).unwrap().contains(secret);
+        assert_eq!(there(&to), way < 2, "{way}");
+        assert_eq!(not_yet(&e, NS).unwrap().contains(&id), way == 2, "{way}");
+        if way == 2 {
+            // Where it belongs it is still written, and here only if they say so.
+            sync(&mut e, NS, &at("moved/shop")).unwrap();
+            assert!(there(&at("moved/shop")) && !there(&to));
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+/// Shared once more by its user, what no folder is left to get goes into this file.
+#[test]
+fn shared_again_it_goes_where_the_user_is() {
+    let mut t = Two::new("adrift");
+    let root = t.dir.join("ann");
+    let id = t.ann.remember(NS, "The lamp is green", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[id]).unwrap();
+    let tmp = file_in(&root).with_extension(format!("jsonl.tmp-{}", std::process::id()));
+    std::fs::create_dir(&tmp).unwrap();
+    sync(&mut t.ann, NS, &root).unwrap_err();
+    std::fs::remove_dir(&tmp).unwrap();
+    t.ann
+        .conn()
+        .execute("UPDATE team_unwritten SET root = '/none', git = '/none/.git', birth = ''", [])
+        .unwrap();
+    sync(&mut t.ann, NS, &root).unwrap();
+    assert_eq!(std::fs::read_to_string(file_in(&root)).unwrap(), "");
+    share(&mut t.ann, NS, &[id]).unwrap();
+    t.sync(true);
+    assert_eq!(texts(&mut t.bob), ["The lamp is green"]);
+    assert!(not_yet(&t.ann, NS).unwrap().is_empty());
+}
+
+/// Deleted or unshared while a sync is on its way to the file, a note does not get there.
+#[test]
+fn what_goes_while_a_sync_runs_is_not_written() {
+    for forgotten in [true, false] {
+        let mut t = Two::new(&format!("meanwhile{forgotten}"));
+        let root = t.dir.join("ann");
+        let id = t.ann.remember(NS, "The lamp is green", None, &[], None).unwrap().id;
+        share(&mut t.ann, NS, &[id]).unwrap();
+        // Kept, and not written yet.
+        t.ann.stop_at(Some(2));
+        let _ = sync(&mut t.ann, NS, &root);
+        t.ann.stop_at(None);
+        assert!(not_yet(&t.ann, NS).unwrap().contains(&id));
+        if forgotten {
+            t.ann.forget(id).unwrap();
+        } else {
+            unshare(&mut t.ann, NS, &[id]).unwrap();
+        }
+        let q = "SELECT count(*) FROM team_unwritten WHERE line LIKE '%lamp%'";
+        assert_eq!(t.ann.conn().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        sync(&mut t.ann, NS, &root).unwrap();
+        assert!(!std::fs::read_to_string(file_in(&root)).unwrap().contains("lamp"));
     }
 }
 

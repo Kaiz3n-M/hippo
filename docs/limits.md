@@ -94,10 +94,13 @@
   lacks a file can mark a memory saved on another branch.
 - **A team in which some have an older hippo-mem** gets its file right in all but two cases. Update everybody to
   avoid them:
-  - Two people replace one value by the other's at the same time. hippo-mem 0.30 lets the later one hold and writes it on a
-    new line, which older versions read as a new memory. Until somebody with 0.30 has synced, a teammate with an older version sees
-    neither, and one of the two who has an older version may see both values afterwards. If that is 0.28.1, both can stay gone from the file: that version may mark its
-    own line as deleted, which looks like a real deletion. Its user still has their value in their own store.
+  - Two people replace one value by the other's at the same time. If both have hippo-mem 0.30, the one that was saved later
+    holds for everybody who has 0.30; a teammate with an older version sees neither, but keeps what they wrote
+    themselves. If such a teammate then forgets a value of theirs that holds this way, it goes for the others only once
+    they have updated and synced. If one of the two has an older version, neither value holds for the team, as before 0.30:
+    each stays only with whoever wrote it. The file does not show whether somebody has deleted one of them since, so
+    hippo-mem does not bring any back by itself. `hippo-mem team status` names both; `hippo-mem remember "<its text>" --share`
+    chooses one.
   - Somebody undoes the replacement of a teammate's memory, and its writer, on 0.28.1 or older, forgets it before they have
     read that. The memory stays in the file until the one who undid it syncs again; then it goes for
     everybody. To tell this from a memory that was brought back on purpose, the file does not say enough.

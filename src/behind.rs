@@ -74,6 +74,11 @@ impl Reach {
             || self.named.iter().any(|m| m.1 && !before.named.contains(m))
     }
 
+    /// Whether anything that is named holds.
+    pub fn holds(&self) -> bool {
+        self.named.iter().any(|m| m.1)
+    }
+
     /// The same is named, and as much of it holds.
     pub fn names_the_same(&self, before: &Reach) -> bool {
         self.named == before.named

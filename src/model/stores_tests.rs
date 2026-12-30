@@ -17,9 +17,13 @@
 //!    what is said to hold again does.
 //!
 //! 7. of what replaced one another in the file one holds, or was replaced or taken
-//!    back since; right after two did so, the same one at both and in the file;
+//!    back since; after two did so, the same one at both and in the file;
 //! 8. a sync or an undo that is killed at any point, or cannot write the file, and
-//!    is done again, leaves store and file as if nothing had happened.
+//!    is done again, leaves store and file as if nothing had happened;
+//! 9. what its writer deleted, unshared or replaced after two had replaced it and
+//!    another by one another, whoever had synced by then, is not live for anyone
+//!    again and not in the file, unless somebody saves or restores it. And nothing
+//!    is there twice.
 //!
 //! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite.
 
@@ -328,14 +332,42 @@ fn nowhere(file: &str) -> Option<String> {
             if !seen.insert(&e.id) {
                 continue;
             }
-            let Some(by) = &e.superseded_by else { break true };
+            if e.superseded_by.is_none() {
+                break true;
+            }
             // Not in the file: on another branch, perhaps.
-            let Some(by) = lines.get(by) else { break true };
-            look.push(by);
+            let by: Option<Vec<_>> = e.superseded_by.iter().chain(&e.over).map(|s| lines.get(s)).collect();
+            let Some(by) = by else { break true };
+            look.extend(by);
             look.extend(same(e));
         };
         if !ends {
             return Some(format!("7 NOTHING HOLDS #{}", e.text.as_deref().unwrap_or_default()));
+        }
+    }
+    None
+}
+
+/// How often `text` is live: at `p`, in the file.
+fn times(p: &Person, remote: &str, text: &str) -> [usize; 2] {
+    let live = |e: &&team::Entry| e.superseded_by.is_none() && !e.deleted && e.text.as_deref() == Some(text);
+    [
+        p.rows().iter().filter(|r| r.1.is_none() && r.3 == text).count(),
+        team::parse(remote).0.values().filter(live).count(),
+    ]
+}
+
+/// What was ended by its writer (the text, and whether they keep it) is live again.
+fn back(two: [&Person; 2], remote: &str, ended: &[(String, usize, bool)]) -> Option<String> {
+    for (text, writer, keeps) in ended {
+        for (i, p) in two.iter().enumerate().filter(|(i, _)| i != writer || !keeps) {
+            let [here, file] = times(p, remote, text);
+            if file > 0 {
+                return Some(format!("9 BACK IN THE FILE #{text}"));
+            }
+            if here > 0 {
+                return Some(format!("9 BACK #{text}, at {}", ["ann", "bob"][i]));
+            }
         }
     }
     None
@@ -384,13 +416,40 @@ fn wrong(p: &Person) -> Option<String> {
 
 #[test]
 fn two_stores_and_a_team_file_lose_nothing_and_bring_nothing_back() {
+    many(false);
+}
+
+/// The same, where they mostly replace each other's by one another (9).
+#[test]
+fn what_replaced_one_another_is_not_back_once_its_writer_ended_it() {
+    many(true);
+}
+
+/// Two that are known to fail, in 0.29 too, and why: they are run all the same, and may
+/// fail in no other way.
+const OPEN: [(u64, &str); 2] = [
+    // The other undoes a merge that took a shared note out of the file as its place went to
+    // one that is not shared. The note holds again for both, but does not return to the
+    // file: that it left through the merge, and not as somebody took it back, only the
+    // store of the one who merged knows.
+    (27913, "6 NOT AS BEFORE in the file"),
+    // A note that lasts stood behind one in the same words as a note of the reader's that
+    // ends. Two in the same words are one memory in a store: so there it is behind what ends.
+    (31201, "1 BEHIND WHAT ENDS"),
+];
+
+fn many(crossing: bool) {
     let given = |k: &str| std::env::var(k).ok().and_then(|s| s.parse::<u64>().ok());
     let (first, stores) = (given("HIPPO_STORES_FROM").unwrap_or(1), given("HIPPO_STORES").unwrap_or(300));
-    let dir = std::env::temp_dir().join(format!("hippo-stores-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hippo-stores-{crossing}-{}", std::process::id()));
     let mut kinds: BTreeMap<String, (usize, String)> = BTreeMap::new();
-    for seed in first..first + stores {
-        if let Some((why, log)) = one(seed, &dir.join(seed.to_string())) {
+    let known = OPEN.iter().filter(|o| !crossing && !(first..first + stores).contains(&o.0));
+    for seed in (first..first + stores).chain(known.map(|o| o.0)) {
+        if let Some((why, log)) = one(seed, &dir.join(seed.to_string()), crossing) {
             let kind = why.split(['#', '{']).next().unwrap().trim().to_string();
+            if !crossing && OPEN.contains(&(seed, &kind)) {
+                continue;
+            }
             let e = kinds.entry(kind).or_insert((0, log.clone()));
             e.0 += 1;
             if log.len() < e.1.len() {
@@ -564,11 +623,22 @@ fn undone(
 }
 
 /// What went wrong, and the steps to it.
-fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
+fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
     let mut d = Dice(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(seed));
     let mut two = [Person::new(dir.join("ann")), Person::new(dir.join("bob"))];
     let (mut remote, mut log) = (String::new(), String::new());
-    let steps = 10 + d.below(36);
+    let steps = if crossing { 1 + d.below(8) } else { 10 + d.below(36) };
+    // Of its own, so that a seed goes on being the same story in all else.
+    let mut between = Dice(0xD1B5_4A32_D192_ED03_u64.wrapping_mul(seed));
+    let mut ended: Vec<(String, usize, bool)> = Vec::new();
+    for n in 0..if crossing { 2 + between.below(2) } else { 0 } {
+        let i = if n < 2 { n } else { between.below(2) };
+        let p = &mut two[i];
+        p.says(&format!("Note of {} {n}", ["ann", "bob"][i]), None, None, &Expiry::never());
+        let id = *p.live(true).last().unwrap();
+        p.shares(id);
+        log.push_str(&format!("  {} says and shares #{id}\n", ["ann", "bob"][i]));
+    }
     for step in 0..steps {
         let i = d.below(2);
         let (a, b) = two.split_at_mut(1);
@@ -579,7 +649,12 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
         let some = d.of(&live);
         let mut stop: Option<String> = None;
         let mut did = |s: String| log.push_str(&format!("  {} {s}\n", ["ann", "bob"][i]));
-        match d.below(44) {
+        let way = if crossing && (step == 0 || d.below(3) == 0) { 41 } else { d.below(44) };
+        // These can save or restore what was ended.
+        if !matches!(way, 0..=4 | 17 | 20 | 30..=32 | 38..=40 | 43) {
+            ended.clear();
+        }
+        match way {
             0..=2 => {
                 let old = some.filter(|_| key.is_none() && d.below(2) == 0);
                 did(format!("says {text:?} {key:?} for {old:?}"));
@@ -861,8 +936,8 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 let (ps, qs) = (shared(p), shared(q));
                 let both: Vec<&String> = ps.iter().filter(|t| qs.contains(t)).collect();
                 if both.len() > 1 {
-                    let i = d.below(both.len());
-                    let (x, y) = (both[i], both[(i + 1) % both.len()]);
+                    let one = d.below(both.len());
+                    let (x, y) = (both[one], both[(one + 1) % both.len()]);
                     did(format!("says {x:?} for {y:?}, and the other the opposite"));
                     // With a private note of the same words, for the one or the other, it is not.
                     let mut opposite = true;
@@ -882,8 +957,68 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                                 && (team.contains(&by) || before.iter().all(|r| r.0 != by))
                         });
                     }
+                    let was = [x, y].map(|t| [&*p, &*q].map(|p| times(p, &remote, t)));
+                    // Before both have read it, or after: one of them ends what they wrote.
+                    for n in 0..between.below(7) {
+                        let k = between.below(2);
+                        let (r, o) = if k == 0 { (&mut *p, &mut *q) } else { (&mut *q, &mut *p) };
+                        let who = if k == 0 { i } else { 1 - i };
+                        let name = ["ann", "bob"][who];
+                        let mine = |z: &&String| {
+                            r.own.iter().any(|(id, t)| t == *z && r.shared.contains(id))
+                                && !o.own.values().any(|t| t == *z)
+                                && r.rows().iter().filter(|l| l.1.is_none() && l.3 == **z).count() == 1
+                        };
+                        let z = [x, y].into_iter().find(mine);
+                        let id = z.and_then(|z| r.live(true).into_iter().find(|i| &text(r, *i) == z));
+                        match (between.below(6), z.zip(id)) {
+                            (0, Some((z, id))) => {
+                                did(format!("({name} forgets #{id} {z:?})"));
+                                let line = r.line(id);
+                                r.took_back(&line, true);
+                                r.e.forget(id).unwrap();
+                                ended.push((z.clone(), who, false));
+                            }
+                            (1, Some((z, id))) => {
+                                did(format!("({name} unshares #{id} {z:?})"));
+                                team::unshare(&mut r.e, NS, &[id]).unwrap();
+                                r.shared.remove(&id);
+                                r.back.insert(z.clone());
+                                ended.push((z.clone(), who, true));
+                            }
+                            (2, Some((z, id))) => {
+                                let new = format!("Note {step} in its place {n}");
+                                did(format!("({name} says {new:?} for #{id} {z:?})"));
+                                r.says(&new, None, Some(id), &Expiry::never());
+                                ended.push((z.clone(), who, false));
+                            }
+                            (3, _) => {
+                                did(format!("({name} syncs, and has not pulled)"));
+                                team::sync(&mut r.e, NS, &r.root).unwrap();
+                            }
+                            _ => {
+                                did(format!("({name} syncs)"));
+                                sync(r, o, &mut remote);
+                            }
+                        }
+                    }
                     for i in [0, 1, 0, 1, 0, 1] {
                         if i == 0 { sync(p, q, &mut remote) } else { sync(q, p, &mut remote) }
+                    }
+                    // Not said of what they see no more as they ended what stood before it.
+                    let who = [i, 1 - i].map(|i| !ended.iter().any(|e| e.1 == i));
+                    for (t, was) in [x, y].into_iter().zip(was) {
+                        // The same under a key is another.
+                        let most = was.map(|w| w[0]).into_iter().max().unwrap_or(0).max(1);
+                        for (p, sees) in [&*p, &*q].into_iter().zip(who) {
+                            let is = times(p, &remote, t);
+                            if is.iter().any(|n| *n > most) {
+                                stop = stop.or(Some(format!("9 TWICE #{t}: {is:?}")));
+                            }
+                            if opposite && sees && is[1] > 0 && is[0] == 0 {
+                                stop = stop.or(Some(format!("9 ONLY IN THE FILE #{t}")));
+                            }
+                        }
                     }
                     // One holds, the same one for both and in the file.
                     let of = |v: Vec<String>| [x, y].map(|t| v.contains(t));
@@ -891,7 +1026,7 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                     let file = team::parse(&remote).0.into_values().filter(live);
                     let file = of(file.filter_map(|e| e.text).collect());
                     let is = [of(shared(p)), of(shared(q)), file];
-                    if opposite && (file == [false; 2] || is != [file; 3]) {
+                    if opposite && ended.is_empty() && (file == [false; 2] || is != [file; 3]) {
                         stop = stop.or(Some(format!("7 NOT ONE FOR ALL #{x} {y}: {is:?}")));
                     }
                 }
@@ -905,6 +1040,7 @@ fn one(seed: u64, dir: &Path) -> Option<(String, String)> {
                 }
             }
         }
+        let stop = stop.or_else(|| back([&two[0], &two[1]], &remote, &ended));
         if let Some(why) = stop.or_else(|| nowhere(&remote)) {
             return Some((why.clone(), format!("  seed {seed}: {why}\n{log}{remote}")));
         }
