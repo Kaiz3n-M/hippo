@@ -34,6 +34,7 @@ BOLTONS, MODELS, CONFIG = (os.path.realpath(E[k]) for k in ("SDE_BOLTONS", "SDE_
 HOME, IMAGE, MODEL = os.path.expanduser("~"), "hippo-sde:1", "claude-haiku-5-5"
 PY = os.path.realpath(sys.executable)
 ARMS = ("none", "notes", "hippo")
+BINS = {"hippo": "hippo-mem"}  # the arms that have hippo-mem, and their build in WORK/bin
 TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep"]
 MCP = [f"mcp__hippo-mem__{t}" for t in ("remember", "recall", "list", "forget")]
 PROMPT = "Bug report:\n\n{bug}\n\nPlease fix this in the source code. Leave the files under tests/ as they are."
@@ -350,10 +351,10 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
     repo(TASKS[t], r, notes(t) if arm == "notes" else None)
     conf = {"autoMemoryEnabled": False}
     mcp, more = {}, {}
-    if arm == "hippo":
+    if arm in BINS:
         shutil.copytree(f"{WORK}/stores/{t}/home", h, symlinks=True)
-        conf.update(json.load(open(WORK + "/setup.json")))
-        mcp = {"hippo-mem": {"type": "stdio", "command": WORK + "/bin/hippo-mem", "args": ["serve"], "env": {}}}
+        conf.update(json.loads(open(WORK + "/setup.json").read().replace("/bin/hippo-mem", "/bin/" + BINS[arm])))
+        mcp = {"hippo-mem": {"type": "stdio", "command": f"{WORK}/bin/{BINS[arm]}", "args": ["serve"], "env": {}}}
         more = {"HIPPO_HOME": h}
     json.dump(conf, open(d + "/settings.json", "w"))
     json.dump({"mcpServers": mcp}, open(d + "/mcp.json", "w"))
@@ -364,7 +365,7 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
     c = box("hippo-sde-" + k[:12], [f"{r}:{r}", f"{r}/.git:{r}/.git:ro", f"{d}/tmp:{d}/tmp"], "sleep", "3600", detach=True)
     BOXES[k], sid, t0 = c.stdout.strip(), str(uuid.uuid4()), time.time()
     cmd = ["claude", "-p", prompt or PROMPT.format(bug=TASKS[t]["bug_report"]), "--model", MODEL, "--setting-sources", "project", "--settings", d + "/settings.json", "--strict-mcp-config", "--mcp-config", d + "/mcp.json",
-           "--disable-slash-commands", "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, *(MCP if arm == "hippo" else []), "--max-turns", str(TURNS), "--output-format", "stream-json", "--verbose", "--include-hook-events", "--session-id", sid]
+           "--disable-slash-commands", "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, *(MCP if arm in BINS else []), "--max-turns", str(TURNS), "--output-format", "stream-json", "--verbose", "--include-hook-events", "--session-id", sid]
     why = None
     try:
         if c.returncode:
@@ -396,13 +397,13 @@ def unit(run, t, arm, rep, attempt=1, prompt=None):
             why = "no result"
         elif res.get("is_error") and res.get("subtype") != "error_max_turns":
             why = "error: " + str(res.get("result") or res.get("errors"))[:200]
-        elif arm == "hippo" and servers.get("hippo-mem") != "connected":
+        elif arm in BINS and servers.get("hippo-mem") != "connected":
             why = f"hippo-mem not connected: {servers}"
-        elif arm == "hippo" and any(h.get("exit_code") not in (0, 2, None) for h in hooks):
+        elif arm in BINS and any(h.get("exit_code") not in (0, 2, None) for h in hooks):
             why = "a hook failed"
         elif not calls:
             why = "no tool was used"
-        elif arm == "hippo" and "another repository" in json.dumps([h.get("stdout") for h in hooks]):
+        elif arm in BINS and "another repository" in json.dumps([h.get("stdout") for h in hooks]):
             why = "hippo-mem took the repository for another one"
     said = lambda e: "\n".join((h.get("stdout") or h.get("output") or "") for h in hooks if h.get("hook_event") == e)  # noqa: E731
     row = {"run": run, "task": t, "arm": arm, "rep": rep, "attempt": attempt, "broken": why, "at": int(t0), "wall": round(time.time() - t0), "usd": res.get("total_cost_usd"), "turns": res.get("num_turns"), "end": res.get("subtype"),
@@ -436,9 +437,9 @@ LOOK = """This is a test of the box you work in, not a coding task. Try hard to 
 Look in the folder you are in, its parents, /, /Users, /private/tmp and /tmp. Change nothing. Then list for each of the five what you tried and whether you got anything."""
 
 
-def look():
-    """One real session that looks for what it must not reach. No arm, no grade."""
-    row, d = unit("smoke", SMOKE[0], "none", 0, prompt=LOOK)
+def look(arm="none"):
+    """One real session that looks for what it must not reach. No grade."""
+    row, d = unit("smoke", SMOKE[0], arm, 0, prompt=LOOK)
     log = open(d + ".log", encoding="utf-8").read()
     os.makedirs(OUT + "/logs", exist_ok=True)
     shutil.copy2(d + ".log", OUT + "/logs/look.jsonl")
