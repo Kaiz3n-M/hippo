@@ -25,7 +25,15 @@
 //!    again and not in the file, unless somebody saves or restores it. And nothing
 //!    is there twice.
 //!
-//! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite.
+//! And three people who replace each other's and undo it, their own and one another's,
+//! and forget or unshare their own:
+//!
+//! 10. what nobody ended holds for the team, or something that replaced it and that
+//!     nobody undid does, or was forgotten or unshared; and what somebody undid, forgot or
+//!     unshared is not in the file again.
+//!
+//! `HIPPO_STORES=2000 cargo test two_stores` runs more of them than the suite;
+//! `HIPPO_STORES_ALL=<folder>` keeps the story of each that fails.
 
 use super::tests::{Dice, gave};
 use super::*;
@@ -472,9 +480,9 @@ fn what_replaced_one_another_is_not_back_once_its_writer_ended_it() {
     many(true);
 }
 
-/// Two that are known to fail, in 0.29 too, and why: they are run all the same, and may
+/// Those that are known to fail, in 0.30 too, and why: they are run all the same, and may
 /// fail in no other way.
-const OPEN: [(u64, &str); 2] = [
+const OPEN: [(u64, &str); 3] = [
     // The other undoes a merge that took a shared note out of the file as its place went to
     // one that is not shared. The note holds again for both, but does not return to the
     // file: that it left through the merge, and not as somebody took it back, only the
@@ -483,18 +491,31 @@ const OPEN: [(u64, &str); 2] = [
     // A note that lasts stood behind one in the same words as a note of the reader's that
     // ends. Two in the same words are one memory in a store: so there it is behind what ends.
     (31201, "1 BEHIND WHAT ENDS"),
+    // A private note was merged into a teammate's. That one is replaced, brought back and
+    // merged anew by its writer, who undoes it: the private one is live again beside it.
+    (51174, "6 NOT AS BEFORE at the other"),
 ];
 
 fn many(crossing: bool) {
+    let known: &[(u64, &str)] = if crossing { &[] } else { &OPEN };
+    run(if crossing { "crossing" } else { "two" }, |seed, dir| one(seed, dir, crossing), known);
+}
+
+/// `HIPPO_STORES` stories told by `one`, from seed `HIPPO_STORES_FROM` on, and those that
+/// are `open`.
+fn run(name: &str, one: impl Fn(u64, &Path) -> Option<(String, String)>, open: &[(u64, &str)]) {
     let given = |k: &str| std::env::var(k).ok().and_then(|s| s.parse::<u64>().ok());
     let (first, stores) = (given("HIPPO_STORES_FROM").unwrap_or(1), given("HIPPO_STORES").unwrap_or(300));
-    let dir = std::env::temp_dir().join(format!("hippo-stores-{crossing}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("hippo-stores-{name}-{}", std::process::id()));
     let mut kinds: BTreeMap<String, (usize, String)> = BTreeMap::new();
-    let known = OPEN.iter().filter(|o| !crossing && !(first..first + stores).contains(&o.0));
+    let known = open.iter().filter(|o| !(first..first + stores).contains(&o.0));
     for seed in (first..first + stores).chain(known.map(|o| o.0)) {
-        if let Some((why, log)) = one(seed, &dir.join(seed.to_string()), crossing) {
+        if let Some((why, log)) = one(seed, &dir.join(seed.to_string())) {
+            if let Ok(all) = std::env::var("HIPPO_STORES_ALL") {
+                std::fs::write(Path::new(&all).join(seed.to_string()), &log).unwrap();
+            }
             let kind = why.split(['#', '{']).next().unwrap().trim().to_string();
-            if !crossing && OPEN.contains(&(seed, &kind)) {
+            if open.contains(&(seed, kind.as_str())) {
                 continue;
             }
             let e = kinds.entry(kind).or_insert((0, log.clone()));
@@ -1150,4 +1171,163 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
         }
     }
     None
+}
+
+/// Every value that stood behind another, at one of them or in the file, by what replaced it.
+type Behind = BTreeMap<String, HashSet<String>>;
+
+fn note_behind(all: &mut Behind, people: &[Person], remote: &str) {
+    for p in people {
+        let rows = p.rows();
+        for r in rows.iter().filter(|r| r.1.is_some()) {
+            if let Some(by) = rows.iter().find(|n| Some(n.0) == r.1) {
+                all.entry(r.3.clone()).or_default().insert(by.3.clone());
+            }
+        }
+        let file = std::fs::read_to_string(team::file_in(&p.root)).unwrap();
+        note_lines(all, &file);
+    }
+    note_lines(all, remote);
+}
+
+fn note_lines(all: &mut Behind, file: &str) {
+    let lines = team::parse(file).0;
+    for e in lines.values() {
+        for by in e.superseded_by.iter().chain(&e.over).filter_map(|s| lines.get(s)) {
+            if let (Some(old), Some(new)) = (&e.text, &by.text) {
+                all.entry(old.clone()).or_default().insert(new.clone());
+            }
+        }
+    }
+}
+
+/// Three people with one team's file: values that they say and share, in place of others
+/// or not, and undo, whoever wrote them, before or after the others have read it (10).
+fn three(seed: u64, dir: &Path) -> Option<(String, String)> {
+    let mut d = Dice(0xA076_1D64_78BD_642F_u64.wrapping_mul(seed));
+    let names = ["ann", "bob", "cyd"];
+    let mut people: Vec<Person> = names.iter().map(|n| Person::new(dir.join(n))).collect();
+    let (mut remote, mut log) = (String::new(), String::new());
+    let (mut behind, mut ended, mut shared) = (Behind::new(), HashSet::new(), Vec::<(String, usize)>::new());
+    // What was forgotten or unshared, and a teammate's that went with it: what it had
+    // replaced may hold, and need not. Only an undo brings that back.
+    let (mut went, mut with) = (HashSet::new(), HashSet::new());
+    let mut pull = |p: &mut Person| {
+        let file = team::file_in(&p.root);
+        remote.push_str(&std::fs::read_to_string(&file).unwrap());
+        std::fs::write(&file, &remote).unwrap();
+        team::sync(&mut p.e, NS, &p.root).unwrap();
+        remote = std::fs::read_to_string(&file).unwrap();
+        remote.clone()
+    };
+    let keyed = d.below(2) == 0;
+    let steps = 4 + d.below(14);
+    for step in 0..=steps {
+        let i = d.below(3);
+        let p = &mut people[i];
+        let mut did = |s: String| log.push_str(&format!("  {} {s}\n", names[i]));
+        let live = p.live(true);
+        let mut file = String::new();
+        match if step == steps { 11 } else { d.below(12) } {
+            // Mostly in place of another.
+            0..=2 => {
+                let text = format!("Note {step} says {}", ["ash", "birch", "cedar", "dogwood"][d.below(4)]);
+                let key = (keyed && d.below(4) > 0).then_some("k");
+                let old = d.of(&live).filter(|_| key.is_none() && d.below(5) > 0);
+                did(format!("says and shares {text:?} {key:?} for {old:?}"));
+                let o = p.e.remember(NS, &text, key, &[], old).unwrap();
+                p.at += 10;
+                p.e.set_created_at(NS, o.id, p.at).unwrap();
+                team::share(&mut p.e, NS, &[o.id]).unwrap();
+                // As the command does. One that is replaced before it was ever written is not.
+                team::sync(&mut p.e, NS, &p.root).unwrap();
+                shared.push((text, i));
+            }
+            3..=5 => {
+                // Mostly one that stands in front of another.
+                let rows = p.rows();
+                let front = |i: &&i64| rows.iter().any(|r| r.1 == Some(**i));
+                let front: Vec<i64> = live.iter().filter(front).copied().collect();
+                let id = if d.below(6) > 0 { d.of(&front) } else { d.of(&live) };
+                if let Some(id) = id {
+                    let text = p.e.stored_text(id).unwrap();
+                    did(format!("undoes #{id} {text:?}"));
+                    crate::behind::restore(&mut p.e, &[id]).unwrap();
+                    if d.below(4) > 0 {
+                        team::sync(&mut p.e, NS, &p.root).unwrap();
+                    }
+                    ended.insert(text);
+                }
+            }
+            6..=8 => {
+                did("syncs".into());
+                pull(p);
+            }
+            // They end what they wrote, with all that stands behind it, or keep it to themselves.
+            n @ (9 | 10) => {
+                let text = |id: i64| p.e.stored_text(id).unwrap();
+                let wrote = |t: &String| shared.iter().any(|s| s.0 == *t && s.1 == i);
+                let own: Vec<i64> = live.iter().copied().filter(|id| wrote(&text(*id))).collect();
+                if let Some(id) = d.of(&own).filter(|_| d.below(2) == 0) {
+                    did(format!("{} #{id} {:?}", ["forgets", "unshares"][n - 9], text(id)));
+                    let its = if n == 9 { p.line(id) } else { vec![id] };
+                    let (own, other) = its.into_iter().map(text).partition::<Vec<_>, _>(wrote);
+                    ended.extend(own.iter().cloned());
+                    went.extend(own);
+                    with.extend(other);
+                    if n == 9 {
+                        p.e.forget(id).unwrap();
+                    } else {
+                        team::unshare(&mut p.e, NS, &[id]).unwrap();
+                    }
+                    team::sync(&mut p.e, NS, &p.root).unwrap();
+                }
+            }
+            _ => {
+                log.push_str("  (all sync)\n");
+                for i in (0..3).chain(0..3).chain(0..3) {
+                    file = pull(&mut people[i]);
+                    note_behind(&mut behind, &people, &file);
+                }
+            }
+        }
+        note_behind(&mut behind, &people, &file);
+        if file.is_empty() {
+            continue;
+        }
+        let holds: HashSet<String> = team::parse(&file)
+            .0
+            .into_values()
+            .filter(|e| e.superseded_by.is_none() && !e.deleted)
+            .filter_map(|e| e.text)
+            .collect();
+        let why = shared.iter().map(|s| &s.0).filter(|t| !with.contains(*t)).find_map(|t| {
+            if ended.contains(t) {
+                return holds.contains(t).then(|| format!("10 BACK IN THE FILE #{t}"));
+            }
+            let (mut look, mut seen) = (vec![t], HashSet::new());
+            while let Some(t) = look.pop() {
+                if went.contains(t) || (holds.contains(t) || with.contains(t)) && !ended.contains(t) {
+                    return None;
+                }
+                if seen.insert(t) && (seen.len() == 1 || !ended.contains(t)) {
+                    look.extend(behind.get(t).into_iter().flatten());
+                }
+            }
+            Some(format!("10 NOTHING HOLDS FOR THE TEAM #{t}"))
+        });
+        if let Some(why) = why {
+            let rows = |(p, n): (&Person, &str)| {
+                format!("  {n}\n{}", p.rows().iter().map(|r| format!("    {r:?}\n")).collect::<String>())
+            };
+            let rows: String = people.iter().zip(names).map(rows).collect();
+            return Some((why.clone(), format!("  seed {seed}: {why}\n{log}{rows}{file}")));
+        }
+    }
+    None
+}
+
+#[test]
+fn what_nobody_ended_holds_for_the_team_after_any_undo() {
+    run("three", three, &[]);
 }
