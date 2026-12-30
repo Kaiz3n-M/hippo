@@ -1,0 +1,677 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "ref appointments. we sent gary to ref his own sons team on sat. u can imagine"
+   },
+   {
+    "role": "assistant",
+    "text": "Oh dear. The auto appointer only checks availability and grade. I can stop it picking a ref with a family link to either club."
+   },
+   {
+    "role": "user",
+    "text": "yeah. any club he or family is registered with, not just the team playing"
+   },
+   {
+    "role": "assistant",
+    "text": "It now excludes a ref if he or a listed relative is registered anywhere at either club."
+   },
+   {
+    "role": "user",
+    "text": "also no same ref for same team within 4 weeks, they moan about favourites"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a four week gap per ref and team."
+   },
+   {
+    "role": "user",
+    "text": "vite hmr died again lol"
+   },
+   {
+    "role": "assistant",
+    "text": "The config points HMR at `localhost` while you're opening the site on the .test domain. Fixed the host setting."
+   },
+   {
+    "role": "user",
+    "text": "cheers. under 18 refs, only youth games, and only age groups at least 2 yrs younger than them"
+   },
+   {
+    "role": "assistant",
+    "text": "A 17 year old can now get under-15s and below, and nothing adult."
+   },
+   {
+    "role": "user",
+    "text": "and if nobody fits dont bend it, leave empty and flag it on tues so the sec has time"
+   },
+   {
+    "role": "assistant",
+    "text": "Unfilled games stay empty and appear on a Tuesday list for the secretary."
+   },
+   {
+    "role": "user",
+    "text": "ta"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "which referee can be put on a given match",
+    "parts": [
+     "A referee is excluded from any club where they or family are registered.",
+     "The same referee does not get the same team again within four weeks.",
+     "Referees under eighteen only take youth games at least two years below their own age.",
+     "An unfilled game is left empty and flagged to the secretary on Tuesday."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "postponements are chaos. clubs text me at 8am saying game off"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no postponement request in the site at all. I can add one for club secretaries."
+   },
+   {
+    "role": "user",
+    "text": "yes. cant be less than 48h before KO unless its the pitch"
+   },
+   {
+    "role": "assistant",
+    "text": "Requests inside 48 hours are only accepted with the reason set to pitch."
+   },
+   {
+    "role": "user",
+    "text": "needs the other club to agree as well, otherwise it goes to me"
+   },
+   {
+    "role": "assistant",
+    "text": "If the opponent agrees it's postponed; if they refuse or don't answer it lands with you."
+   },
+   {
+    "role": "user",
+    "text": "'not enough players' is never a reason, thats a forfeit 3-0"
+   },
+   {
+    "role": "assistant",
+    "text": "Choosing it records a 3-0 loss for that club rather than a postponement."
+   },
+   {
+    "role": "user",
+    "text": "refs fees now. when a game is called off do we pay him"
+   },
+   {
+    "role": "assistant",
+    "text": "The fee record is only created when a result is entered, so currently no."
+   },
+   {
+    "role": "user",
+    "text": "if he already turned up, half fee. if called off more than 3hrs before, nothing"
+   },
+   {
+    "role": "assistant",
+    "text": "I added an arrived flag for half fee and the three hour cut-off."
+   },
+   {
+    "role": "user",
+    "text": "and in between, like 1hr before but not there yet, travel only, a fiver"
+   },
+   {
+    "role": "assistant",
+    "text": "Under three hours and not arrived pays £5."
+   },
+   {
+    "role": "user",
+    "text": "home club pays it all, even if the away lot caused it"
+   },
+   {
+    "role": "assistant",
+    "text": "Call-off fees go on the home club's account."
+   },
+   {
+    "role": "user",
+    "text": "discipline now. player sent off last week played this week"
+   },
+   {
+    "role": "assistant",
+    "text": "Cards are recorded but nothing turns them into a ban."
+   },
+   {
+    "role": "user",
+    "text": "red = 1 match automatically. violent conduct 3"
+   },
+   {
+    "role": "assistant",
+    "text": "A red now creates a one game ban, or three for violent conduct."
+   },
+   {
+    "role": "user",
+    "text": "5 yellows = 1 match too but the count wipes on jan 1"
+   },
+   {
+    "role": "assistant",
+    "text": "Fifth caution bans for a game and yellows reset on 1 January."
+   },
+   {
+    "role": "user",
+    "text": "ban is served in the next games that are actually PLAYED. postponed doesnt count, forfeit neither, they were doing that on purpose"
+   },
+   {
+    "role": "assistant",
+    "text": "A ban now only ticks down when the team's match is played and gets a real result."
+   },
+   {
+    "role": "user",
+    "text": "results entry. away managers say home enter wrong scores"
+   },
+   {
+    "role": "assistant",
+    "text": "Only the home side can enter at present, and it goes live immediately."
+   },
+   {
+    "role": "user",
+    "text": "both enter. if they match it publishes, if not its hidden till i sort it"
+   },
+   {
+    "role": "assistant",
+    "text": "Scores are held until both sides agree."
+   },
+   {
+    "role": "user",
+    "text": "if only one side entered by monday 8pm, take theirs and fine the other £10"
+   },
+   {
+    "role": "assistant",
+    "text": "A Monday evening job accepts the single entry and adds the fine."
+   },
+   {
+    "role": "user",
+    "text": "no scorers shown for under 12s and below, or scores even. its meant to be development"
+   },
+   {
+    "role": "assistant",
+    "text": "For under-12s and younger, scores and scorers are stored but never published."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how a club gets a fixture called off",
+    "parts": [
+     "Inside 48 hours of kick-off only a pitch problem is accepted.",
+     "The other club must agree or the request goes to the organiser.",
+     "Not having enough players is a 3-0 forfeit, not a postponement."
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "what the referee is owed when a match is off",
+    "parts": [
+     "A referee who has arrived gets half the fee.",
+     "Called off more than three hours ahead pays nothing, and later but before arrival pays £5.",
+     "The home club pays these whoever caused it."
+    ]
+   },
+   {
+    "id": "c2c",
+    "about": "bans that follow from cards shown to players",
+    "parts": [
+     "A red card bans for one match, or three for violent conduct.",
+     "Five yellows ban for one match and the count resets on 1 January.",
+     "A ban is served only by matches actually played, not postponed or forfeited ones."
+    ]
+   },
+   {
+    "id": "c2d",
+    "about": "how scores are reported and published after the weekend",
+    "parts": [
+     "Both clubs enter the score and it publishes only if they agree.",
+     "If only one has entered by Monday 8 pm it is accepted and the other club is fined £10.",
+     "Under-12s and younger have no scores or scorers published."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "league table. two teams level on points, site put them alphabetically, the lads in 2nd are doing their nut"
+   },
+   {
+    "role": "assistant",
+    "text": "The sort is points then name. The usual next step would be goal difference."
+   },
+   {
+    "role": "user",
+    "text": "not here, goal diff rewards thrashing weak sides. head to head first"
+   },
+   {
+    "role": "assistant",
+    "text": "Ties are now split on points from the games between the tied teams."
+   },
+   {
+    "role": "user",
+    "text": "then fewest disciplinary points"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll count a yellow as 1 and a red as 3."
+   },
+   {
+    "role": "user",
+    "text": "red is 5 for us"
+   },
+   {
+    "role": "assistant",
+    "text": "Red set to five."
+   },
+   {
+    "role": "user",
+    "text": "then goals scored, but cap it at 5 per match when adding up"
+   },
+   {
+    "role": "assistant",
+    "text": "Each match contributes at most five goals to that total."
+   },
+   {
+    "role": "user",
+    "text": "whats phpstan saying"
+   },
+   {
+    "role": "assistant",
+    "text": "One error: `standings()` can return null for an empty division. It returns an empty collection now."
+   },
+   {
+    "role": "user",
+    "text": "good. and if a team folds mid season wipe all their results, like they never played, unless its after 1 march then they stand"
+   },
+   {
+    "role": "assistant",
+    "text": "Withdrawals before 1 March remove that team's results from the table; later ones keep them."
+   },
+   {
+    "role": "user",
+    "text": "nice one"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how the league table orders and corrects the teams",
+    "parts": [
+     "Teams level on points are split by the games between them first.",
+     "Next comes fewest disciplinary points, with a yellow as 1 and a red as 5.",
+     "Then goals scored, counting no more than five a match.",
+     "A team folding before 1 March has its results wiped; after that they stand."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "pitch inspections. council pitches got closed sat morning and nobody knew"
+   },
+   {
+    "role": "assistant",
+    "text": "Pitches have no status in the database. I can add open or closed with a note."
+   },
+   {
+    "role": "user",
+    "text": "whoever inspects sets it by 7:30 on the day. for every pitch"
+   },
+   {
+    "role": "assistant",
+    "text": "Added, with a 07:30 deadline shown to inspectors."
+   },
+   {
+    "role": "user",
+    "text": "no status by then = assume ON. closing by default caused more grief"
+   },
+   {
+    "role": "assistant",
+    "text": "A missing status is treated as playable."
+   },
+   {
+    "role": "user",
+    "text": "if one pitch at a ground is closed, youth games move to another there before adults do"
+   },
+   {
+    "role": "assistant",
+    "text": "When a ground has a free open pitch, youth fixtures are moved onto it first."
+   },
+   {
+    "role": "user",
+    "text": "btw the seeder makes all the teams called Fake FC"
+   },
+   {
+    "role": "assistant",
+    "text": "The factory had a fixed name. It draws from a small list of made-up names now."
+   },
+   {
+    "role": "user",
+    "text": "lol thanks. and a ref can still call it off on arrival even if inspector said fine. his word is final"
+   },
+   {
+    "role": "assistant",
+    "text": "The ref's app gets a call-off button that overrides an open status."
+   },
+   {
+    "role": "user",
+    "text": "needs a photo, of the centre circle. not the goalmouth, goalmouths always look awful"
+   },
+   {
+    "role": "assistant",
+    "text": "The call-off can't be sent without a centre circle photo, and the prompt says so."
+   },
+   {
+    "role": "user",
+    "text": "good"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "deciding on the morning whether a pitch can be used",
+    "parts": [
+     "Inspectors set each pitch's status by 7:30, and no status means the game is on.",
+     "Youth games get first claim on another open pitch at the ground.",
+     "The referee can still call the game off on arrival, overriding the inspector.",
+     "Doing so needs a photo of the centre circle, not the goalmouth."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "new season. player registration. someone played for 2 clubs in one week"
+   },
+   {
+    "role": "assistant",
+    "text": "Registration just adds a row; an old one isn't closed. I'd end the previous registration when a new one is approved."
+   },
+   {
+    "role": "user",
+    "text": "yes and he cant play for the new lot til 7 days after approval"
+   },
+   {
+    "role": "assistant",
+    "text": "Team sheets reject him until seven days have passed."
+   },
+   {
+    "role": "user",
+    "text": "no transfers at all after 28 feb"
+   },
+   {
+    "role": "assistant",
+    "text": "New transfers are refused from 1 March to season end."
+   },
+   {
+    "role": "user",
+    "text": "except goalkeepers if the club has none left"
+   },
+   {
+    "role": "assistant",
+    "text": "A keeper can still move if the receiving club has no registered keeper."
+   },
+   {
+    "role": "user",
+    "text": "also he cant move if he owes fines, goes to the old club to clear"
+   },
+   {
+    "role": "assistant",
+    "text": "Unpaid fines on the player block the transfer and the old secretary is notified."
+   },
+   {
+    "role": "user",
+    "text": "the logo upload 500s"
+   },
+   {
+    "role": "assistant",
+    "text": "The file was over PHP's 2 MB upload limit and the error wasn't handled. It now shows a validation message."
+   },
+   {
+    "role": "user",
+    "text": "ok team sheets. managers fill them on the phone pitchside"
+   },
+   {
+    "role": "assistant",
+    "text": "They can be edited at any time at the moment, including after the game."
+   },
+   {
+    "role": "user",
+    "text": "locks at kick off"
+   },
+   {
+    "role": "assistant",
+    "text": "Locked from kick-off."
+   },
+   {
+    "role": "user",
+    "text": "but subs can be added till half time, ppl turn up late"
+   },
+   {
+    "role": "assistant",
+    "text": "Substitutes can be added until 45 minutes after kick-off."
+   },
+   {
+    "role": "user",
+    "text": "max 5 on the bench, and the ref has to see it, show him both sheets 30 min before. other team doesnt see urs until kickoff"
+   },
+   {
+    "role": "assistant",
+    "text": "Bench is limited to five, the ref sees both from thirty minutes before, and each side sees the other's at kick-off."
+   },
+   {
+    "role": "user",
+    "text": "nice"
+   },
+   {
+    "role": "assistant",
+    "text": "Want me to add the same view for the youth games?"
+   },
+   {
+    "role": "user",
+    "text": "yeah same everywhere"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "when a player may move to another club",
+    "parts": [
+     "He cannot play for the new club until seven days after approval.",
+     "No transfers after 28 February, except a goalkeeper to a club that has none.",
+     "Unpaid fines block the move."
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "filling in and seeing the list of players for a game",
+    "parts": [
+     "The sheet locks at kick-off, but substitutes can be added until half time.",
+     "The bench holds at most five.",
+     "The referee sees both sheets thirty minutes before.",
+     "A team does not see the other's sheet until kick-off."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "fines and fees. treasurer wants one bill per club not 30 emails"
+   },
+   {
+    "role": "assistant",
+    "text": "Each fine emails on creation. I can collect them into a statement."
+   },
+   {
+    "role": "user",
+    "text": "monthly, 1st of month"
+   },
+   {
+    "role": "assistant",
+    "text": "A statement now goes out on the first of each month."
+   },
+   {
+    "role": "user",
+    "text": "21 days to pay, then they cant register new players. dont stop them playing games tho, punishes the kids"
+   },
+   {
+    "role": "assistant",
+    "text": "Overdue clubs are blocked from registrations only."
+   },
+   {
+    "role": "user",
+    "text": "disputed items come off the bill til ive looked"
+   },
+   {
+    "role": "assistant",
+    "text": "A disputed line is held off the total and doesn't count as overdue."
+   },
+   {
+    "role": "user",
+    "text": "queue worker keeps dying on the server"
+   },
+   {
+    "role": "assistant",
+    "text": "It's hitting the memory limit while building statements. I set it to restart after 100 jobs and chunked the query."
+   },
+   {
+    "role": "user",
+    "text": "k. cup draws. we do them out of a hat in the pub and then argue"
+   },
+   {
+    "role": "assistant",
+    "text": "I can make a draw page with a random pairing and a record of it."
+   },
+   {
+    "role": "user",
+    "text": "2 teams from the same division cant meet in round 1"
+   },
+   {
+    "role": "assistant",
+    "text": "First round pairings now cross divisions."
+   },
+   {
+    "role": "user",
+    "text": "the lower division team always gets home, any round"
+   },
+   {
+    "role": "assistant",
+    "text": "Home advantage goes to the lower side, with a random pick when they're level."
+   },
+   {
+    "role": "user",
+    "text": "no redraws ever, once its done its done even if a team drops, the opponent gets a bye"
+   },
+   {
+    "role": "assistant",
+    "text": "The draw can't be rerun, and a withdrawal gives the opponent a bye."
+   },
+   {
+    "role": "user",
+    "text": "sweet. and cup draws level go straight to pens, no extra time"
+   },
+   {
+    "role": "assistant",
+    "text": "Result entry for cup ties asks for penalties directly."
+   },
+   {
+    "role": "user",
+    "text": "safeguarding stuff. coaches dbs checks"
+   },
+   {
+    "role": "assistant",
+    "text": "There's an expiry date field but nothing uses it."
+   },
+   {
+    "role": "user",
+    "text": "email them 60 days before it runs out"
+   },
+   {
+    "role": "assistant",
+    "text": "Reminder added at sixty days."
+   },
+   {
+    "role": "user",
+    "text": "if expired they cant be named on a youth team sheet"
+   },
+   {
+    "role": "assistant",
+    "text": "Expired coaches are rejected from youth sheets."
+   },
+   {
+    "role": "user",
+    "text": "and a youth game needs at least one named coach with a valid one or it cant be submitted"
+   },
+   {
+    "role": "assistant",
+    "text": "Submission is blocked without one."
+   },
+   {
+    "role": "user",
+    "text": "only the welfare officer sees the certificate numbers, not me not the clubs"
+   },
+   {
+    "role": "assistant",
+    "text": "Numbers are now visible to the welfare role alone; everyone else sees valid or expired."
+   },
+   {
+    "role": "user",
+    "text": "brill. push it"
+   },
+   {
+    "role": "assistant",
+    "text": "Pushed."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "how clubs are billed and chased for money owed",
+    "parts": [
+     "Charges go on one statement per club on the first of each month.",
+     "After 21 days unpaid a club cannot register players but still plays.",
+     "A disputed item is held off the bill until the organiser has looked."
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "how the knockout competition is drawn and played",
+    "parts": [
+     "Teams from one division cannot meet in the first round.",
+     "The lower division team is always at home.",
+     "There are no redraws; a withdrawal gives the opponent a bye.",
+     "A level tie goes straight to penalties."
+    ]
+   },
+   {
+    "id": "c6c",
+    "about": "checking that youth coaches are cleared to be there",
+    "parts": [
+     "A reminder goes sixty days before a check expires.",
+     "A youth sheet needs at least one coach with a valid check, and expired coaches cannot be named.",
+     "Only the welfare officer sees certificate numbers."
+    ]
+   }
+  ]
+ }
+]

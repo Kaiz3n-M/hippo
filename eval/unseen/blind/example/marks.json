@@ -1,0 +1,14 @@
+{
+ "campanile/c1a": {"parts": [[32], [33], [34]], "notes": [32, 33, 34]},
+ "campanile/c2a": {"parts": [[18], [19], [20]], "notes": [18, 19, 20]},
+ "campanile/c3a": {"parts": [[7], [8], []], "notes": [7, 8]},
+ "campanile/c4a": {"parts": [[1], [2], [3]], "notes": [1, 2, 3]},
+ "campanile/c4b": {"parts": [[4], [5], [6]], "notes": [4, 5, 6]},
+ "campanile/c5a": {"parts": [[9], [10], [11]], "notes": [9, 10, 11]},
+ "campanile/c5b": {"parts": [[12], [13], [14]], "notes": [12, 13, 14]},
+ "campanile/c5c": {"parts": [[15], [16], [17]], "notes": [15, 16, 17]},
+ "campanile/c6a": {"parts": [[21], [], [22]], "notes": [21, 22]},
+ "campanile/c6b": {"parts": [[23], [24], [25]], "notes": [23, 24, 25]},
+ "campanile/c6c": {"parts": [[26], [27], [28]], "notes": [26, 27, 28]},
+ "campanile/c6d": {"parts": [[29], [30], [31]], "notes": [29, 30, 31]}
+}

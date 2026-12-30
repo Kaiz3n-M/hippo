@@ -1,0 +1,719 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "guns on the upper run fired at -1.5 last night and made soup. why"
+   },
+   {
+    "role": "assistant",
+    "text": "`canStart` compares dry air temperature with -1.0. Humidity was 91% at the time, so the wet bulb was close to zero."
+   },
+   {
+    "role": "user",
+    "text": "use wet bulb. obviously"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll compute wet bulb from the temperature and humidity at the weather mast and require -2.5 or lower."
+   },
+   {
+    "role": "user",
+    "text": "not the mast, its in a sun trap by the lodge. use the sensor on each gun"
+   },
+   {
+    "role": "assistant",
+    "text": "Switched to each gun's own sensor. Guns without a reading will not start."
+   },
+   {
+    "role": "user",
+    "text": "-2.5 is fine for fans. lances need -4"
+   },
+   {
+    "role": "assistant",
+    "text": "Thresholds are now per gun type: -2.5 for fan guns, -4 for lances."
+   },
+   {
+    "role": "user",
+    "text": "and it has to hold, 20 minutes under, we had them flapping on and off at dusk"
+   },
+   {
+    "role": "assistant",
+    "text": "A start now needs twenty continuous minutes below the threshold."
+   },
+   {
+    "role": "user",
+    "text": "lint is complaining about the err shadowing in hydrant.go"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed the inner one to `readErr` and the linter passes."
+   },
+   {
+    "role": "user",
+    "text": "ok now the reservoir. we nearly sucked it dry in january"
+   },
+   {
+    "role": "assistant",
+    "text": "There is a low-level cutoff at 10%, which stops all pumps at once. Do you want it higher?"
+   },
+   {
+    "role": "user",
+    "text": "fire brigade has a claim on that water. below 35% no new guns start"
+   },
+   {
+    "role": "assistant",
+    "text": "New starts are now refused under 35%."
+   },
+   {
+    "role": "user",
+    "text": "running ones can carry on till 30, then shut down"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a second level at 30% that stops running guns."
+   },
+   {
+    "role": "user",
+    "text": "shut them down one at a time though, top of the hill first. closing everything together hammered the pipe and cracked a flange"
+   },
+   {
+    "role": "assistant",
+    "text": "They now close one by one from the highest hydrant downwards, waiting for pressure to settle between them."
+   },
+   {
+    "role": "user",
+    "text": "90s between each is what the fitter said"
+   },
+   {
+    "role": "assistant",
+    "text": "Set the interval to ninety seconds."
+   },
+   {
+    "role": "user",
+    "text": "what does our go.mod say for go version"
+   },
+   {
+    "role": "assistant",
+    "text": "1.23."
+   },
+   {
+    "role": "user",
+    "text": "leave it. push when tests pass"
+   },
+   {
+    "role": "assistant",
+    "text": "Tests pass and the branch is pushed."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "conditions under which a snow gun is allowed to start",
+    "parts": [
+     "Starting is judged on wet-bulb temperature from the gun's own sensor, not the weather mast.",
+     "Fan guns need -2.5 or colder and lances need -4 or colder.",
+     "The temperature must stay below the threshold for twenty minutes before a start."
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "protecting the water level in the reservoir during a run",
+    "parts": [
+     "Below 35 percent no new gun may start.",
+     "Running guns are stopped once the level reaches 30 percent.",
+     "They are closed one at a time starting from the top of the hill.",
+     "Ninety seconds pass between one closing and the next."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "compressor 2 has done 900 hrs this season, compressor 1 has done 200"
+   },
+   {
+    "role": "assistant",
+    "text": "The pump house always starts the lowest-numbered idle unit, but unit 1 was flagged out in November and 2 became first. I can rotate them."
+   },
+   {
+    "role": "user",
+    "text": "rotate by hours, fewest hours goes first"
+   },
+   {
+    "role": "assistant",
+    "text": "The start order is now sorted by running hours."
+   },
+   {
+    "role": "user",
+    "text": "not mid-run obviously, dont swap a running one"
+   },
+   {
+    "role": "assistant",
+    "text": "Right, the order only applies when another unit is needed."
+   },
+   {
+    "role": "user",
+    "text": "also seeing this: modbus: exception '11' (gateway target device failed to respond)"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the gateway in the pump house timing out on a slave. I raised the client timeout from 1 s to 3 s, which should stop the noise."
+   },
+   {
+    "role": "user",
+    "text": "3 is the old diesel one. it shouldnt be in the rotation at all"
+   },
+   {
+    "role": "assistant",
+    "text": "Should it never start automatically, or only when the others can't cope?"
+   },
+   {
+    "role": "user",
+    "text": "only when both electrics are running and pressure is still under 7 bar for 5 min"
+   },
+   {
+    "role": "assistant",
+    "text": "Unit 3 now starts only under that condition."
+   },
+   {
+    "role": "user",
+    "text": "and never between 22 and 6, the neighbours. even if pressure drops, we just lose guns"
+   },
+   {
+    "role": "assistant",
+    "text": "Added the night block on unit 3."
+   },
+   {
+    "role": "user",
+    "text": "a unit that stops needs 15 min before restarting, motor protection. the vfd wont do it for us"
+   },
+   {
+    "role": "assistant",
+    "text": "I added a fifteen minute lockout after every stop, shown as a countdown on the operator screen."
+   },
+   {
+    "role": "user",
+    "text": "countdown looks good"
+   },
+   {
+    "role": "assistant",
+    "text": "It refreshes every second from the server time, so a wrong tablet clock won't affect it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "which compressor gets started when more air is needed",
+    "parts": [
+     "The electric unit with the fewest running hours starts first.",
+     "The diesel unit starts only when both electrics run and pressure has been under 7 bar for five minutes.",
+     "The diesel unit never starts between 22:00 and 06:00, even if pressure drops.",
+     "A stopped unit may not restart for fifteen minutes."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "not enough water for everything tonight. how does it pick"
+   },
+   {
+    "role": "assistant",
+    "text": "It goes through the gun list in ID order until the flow budget is used up, so the low IDs on the north side always win."
+   },
+   {
+    "role": "user",
+    "text": "thats dumb. nursery slope first, always"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll put the nursery slope at the head of the queue. What comes after?"
+   },
+   {
+    "role": "user",
+    "text": "then whatever links the lift top stations to the car park, so people can get down. everything else after, thinnest snow first, depth from the groomer gps not the stakes, those have drifted"
+   },
+   {
+    "role": "assistant",
+    "text": "Order is nursery, then the way down, then the rest sorted by the groomers' latest depth readings."
+   },
+   {
+    "role": "user",
+    "text": "if a slope already has 60cm it gets nothing, however much water there is"
+   },
+   {
+    "role": "assistant",
+    "text": "Slopes at 60 cm or more are dropped from the queue."
+   },
+   {
+    "role": "user",
+    "text": "wind. lance 14 was painting the chairlift cables with ice"
+   },
+   {
+    "role": "assistant",
+    "text": "Wind is logged but nothing reads it. I can stop guns above a speed."
+   },
+   {
+    "role": "user",
+    "text": "speed alone isnt it. its direction. guns next to a lift stop if wind is towards the lift and over 10 kmh"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll tag each lift-side gun with the bearing to its lift and stop it when the wind carries that way above 10 km/h, within 45 degrees either side."
+   },
+   {
+    "role": "user",
+    "text": "60 either side, its gusty up there"
+   },
+   {
+    "role": "assistant",
+    "text": "Widened to sixty degrees."
+   },
+   {
+    "role": "user",
+    "text": "and dont restart till its been calm 10 min"
+   },
+   {
+    "role": "assistant",
+    "text": "A restart now waits for ten minutes without the condition."
+   },
+   {
+    "role": "user",
+    "text": "the fans can just rotate away instead of stopping if the head has room"
+   },
+   {
+    "role": "assistant",
+    "text": "Fan guns now turn their head away from the lift first and stop only if the swing limit doesn't allow it."
+   },
+   {
+    "role": "user",
+    "text": "groomers. piston bully went out at 5am into a wet fresh pile and got stuck"
+   },
+   {
+    "role": "assistant",
+    "text": "Guns and grooming don't know about each other. Do you want guns on a piste stopped before the groomer arrives?"
+   },
+   {
+    "role": "user",
+    "text": "snow has to sit and drain. guns off on a piste 6 hours before its grooming slot, nursery only needs 2 cos its flat"
+   },
+   {
+    "role": "assistant",
+    "text": "Guns now stop six hours ahead of each booked slot, two on the nursery."
+   },
+   {
+    "role": "user",
+    "text": "if theres no slot booked for a piste assume 6am"
+   },
+   {
+    "role": "assistant",
+    "text": "Unbooked pistes are treated as groomed at 06:00."
+   },
+   {
+    "role": "user",
+    "text": "alarms now. my phone went 40 times sunday"
+   },
+   {
+    "role": "assistant",
+    "text": "Each hydrant fault sends its own SMS, and resends every 5 minutes. I could batch them."
+   },
+   {
+    "role": "user",
+    "text": "one message per 15 min with all faults in it"
+   },
+   {
+    "role": "assistant",
+    "text": "Faults are now collected into a quarter-hour digest."
+   },
+   {
+    "role": "user",
+    "text": "but burst pipe or a gun frozen open cant wait, those straight away and phone call not sms"
+   },
+   {
+    "role": "assistant",
+    "text": "Those two now bypass the digest and place a voice call."
+   },
+   {
+    "role": "user",
+    "text": "if nobody picks up in 3 min ring the pump house landline"
+   },
+   {
+    "role": "assistant",
+    "text": "Added that fallback."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "which pistes get water when there is not enough for all",
+    "parts": [
+     "The nursery slope is served first.",
+     "Next come the pistes that lead from the lift top stations down to the car park.",
+     "The rest follow thinnest snow first, using depth from the groomer GPS.",
+     "A piste with 60 cm or more gets no water at all."
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "what guns beside the lifts do in wind",
+    "parts": [
+     "A lift-side gun reacts when wind over 10 km/h blows towards the lift within sixty degrees either side.",
+     "Fan guns turn their head away first and stop only if they cannot turn far enough.",
+     "A stopped gun restarts only after ten calm minutes."
+    ]
+   },
+   {
+    "id": "c3c",
+    "about": "how snowmaking makes way for the grooming machines",
+    "parts": [
+     "Guns on a piste stop six hours before its grooming slot.",
+     "On the nursery slope two hours is enough.",
+     "A piste with no booked slot is treated as groomed at 6 am."
+    ]
+   },
+   {
+    "id": "c3d",
+    "about": "how the on-duty operator is told about faults",
+    "parts": [
+     "Ordinary faults are gathered into one message every fifteen minutes.",
+     "A burst pipe or a gun frozen open triggers an immediate phone call.",
+     "An unanswered call after three minutes goes to the pump house landline."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "lance 9 froze solid again after stop. whats our shutdown sequence"
+   },
+   {
+    "role": "assistant",
+    "text": "Stop closes the water and air valves in the same write."
+   },
+   {
+    "role": "user",
+    "text": "thats why. water first, leave air blowing to clear it"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll close water, keep air open for two minutes, then close air."
+   },
+   {
+    "role": "user",
+    "text": "2 isnt enough below -8. 6 min then"
+   },
+   {
+    "role": "assistant",
+    "text": "Two minutes normally, six when wet bulb is under -8."
+   },
+   {
+    "role": "user",
+    "text": "screen still says 'stopping' after its done, thats annoying"
+   },
+   {
+    "role": "assistant",
+    "text": "The UI only refreshed state on the next poll. It now updates on the valve feedback."
+   },
+   {
+    "role": "user",
+    "text": "nice. also if air pressure is gone during a purge dont just close the valve and call it done"
+   },
+   {
+    "role": "assistant",
+    "text": "What should it do instead?"
+   },
+   {
+    "role": "user",
+    "text": "open the hydrant drain and mark the lance 'check by hand', it cant be started from the screen till someone resets it at the hydrant"
+   },
+   {
+    "role": "assistant",
+    "text": "If air is lost mid-purge it opens the drain, sets Check by hand and refuses remote starts until the local reset input is seen."
+   },
+   {
+    "role": "user",
+    "text": "docker compose wont come up, port 5432 already allocated"
+   },
+   {
+    "role": "assistant",
+    "text": "A local Postgres is holding the port. I mapped the container to 5433 in your override file."
+   },
+   {
+    "role": "user",
+    "text": "cheers"
+   },
+   {
+    "role": "assistant",
+    "text": "It's up, and the service connects."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "the valve sequence when a lance is shut down",
+    "parts": [
+     "Water closes first and air keeps blowing to clear the lance.",
+     "The air purge lasts two minutes, or six when wet bulb is below -8.",
+     "If air pressure is lost during the purge, the hydrant drain is opened.",
+     "Such a lance cannot be started remotely until someone resets it at the hydrant."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "tariff people changed our contract. expensive hours are 17-20 now"
+   },
+   {
+    "role": "assistant",
+    "text": "I see an `offPeak` window in the scheduler that is only used for reports. Should pumping actually follow it?"
+   },
+   {
+    "role": "user",
+    "text": "yes, no filling the reservoir 17-20"
+   },
+   {
+    "role": "assistant",
+    "text": "The refill pumps are now blocked in those hours."
+   },
+   {
+    "role": "user",
+    "text": "unless the level is under 40, then fill anyway"
+   },
+   {
+    "role": "assistant",
+    "text": "Added the 40% exception."
+   },
+   {
+    "role": "user",
+    "text": "and on weekends theres no expensive window at all"
+   },
+   {
+    "role": "assistant",
+    "text": "Saturday and Sunday are unrestricted now."
+   },
+   {
+    "role": "user",
+    "text": "the stream intake, we're only allowed to take water when the stream is flowing above 80 l/s. permit thing. its not in there at all is it"
+   },
+   {
+    "role": "assistant",
+    "text": "No, the intake valve opens whenever refill is requested. I'll gate it on the weir gauge."
+   },
+   {
+    "role": "user",
+    "text": "if the weir gauge is dead, treat it as below"
+   },
+   {
+    "role": "assistant",
+    "text": "A missing or stale reading closes the intake."
+   },
+   {
+    "role": "user",
+    "text": "operator overrides. kev forced gun 22 on tuesday and it ran till thursday"
+   },
+   {
+    "role": "assistant",
+    "text": "A forced state has no expiry, it stays until cleared by hand."
+   },
+   {
+    "role": "user",
+    "text": "2 hours then it drops back to auto"
+   },
+   {
+    "role": "assistant",
+    "text": "Overrides now expire after two hours."
+   },
+   {
+    "role": "user",
+    "text": "also if someone forces one between midnight and 5 text the ops manager, otherwise we never know"
+   },
+   {
+    "role": "assistant",
+    "text": "A forced start in those hours now texts the ops manager with the gun and the user's name."
+   },
+   {
+    "role": "user",
+    "text": "and it still cant beat the reservoir or the freeze stuff, those win over a forced on"
+   },
+   {
+    "role": "assistant",
+    "text": "Forced on is now evaluated after the safety stops, so it can't run a gun through them."
+   },
+   {
+    "role": "user",
+    "text": "why is the ts build 40s now"
+   },
+   {
+    "role": "assistant",
+    "text": "Type checking runs twice, once in the bundler plugin and once as a separate step. I removed the plugin."
+   },
+   {
+    "role": "user",
+    "text": "last thing, morning report. ops manager wants it by 6:30"
+   },
+   {
+    "role": "assistant",
+    "text": "I can generate it from the night's log and email it. What goes in it?"
+   },
+   {
+    "role": "user",
+    "text": "water used, hours per piste, and anything overridden"
+   },
+   {
+    "role": "assistant",
+    "text": "Added those three sections."
+   },
+   {
+    "role": "user",
+    "text": "one page max, he reads it on the lift. and in cubic metres not litres"
+   },
+   {
+    "role": "assistant",
+    "text": "It's limited to one page with volumes in cubic metres; long override lists are counted and cut off."
+   },
+   {
+    "role": "user",
+    "text": "send it even on nights we didnt run, a line saying no snow made. otherwise he rings"
+   },
+   {
+    "role": "assistant",
+    "text": "A no-run night now sends that single line."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "when the system may refill the reservoir",
+    "parts": [
+     "No refilling between 17:00 and 20:00 on weekdays.",
+     "Under 40 percent it refills even in the expensive hours.",
+     "Water is taken from the stream only while it flows above 80 litres a second.",
+     "A dead or stale weir gauge counts as too low."
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "what happens when an operator forces a gun by hand",
+    "parts": [
+     "A forced state returns to automatic after two hours.",
+     "Forcing a gun between midnight and 5 am sends the operations manager a text.",
+     "Reservoir and freeze safety stops still win over a forced on."
+    ]
+   },
+   {
+    "id": "c5c",
+    "about": "the summary the operations manager gets each morning",
+    "parts": [
+     "It is sent by 6:30 with water used, hours per piste and overrides.",
+     "It fits on one page.",
+     "Volumes are in cubic metres.",
+     "On nights with no snowmaking it is still sent, saying none was made."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "ski patrol want a warning on their tablets when a gun is running on an open piste"
+   },
+   {
+    "role": "assistant",
+    "text": "Gun states are already published, and piste open flags come from the lift system. I can add a patrol view listing the overlaps."
+   },
+   {
+    "role": "user",
+    "text": "during opening hours no gun should run on an open piste full stop, except in the closed part at night"
+   },
+   {
+    "role": "assistant",
+    "text": "Do you want them blocked rather than only listed?"
+   },
+   {
+    "role": "user",
+    "text": "blocked. 8:30 to 16:30"
+   },
+   {
+    "role": "assistant",
+    "text": "Starts on an open piste are refused in those hours."
+   },
+   {
+    "role": "user",
+    "text": "hm, except when patrol ask for it. early season they sometimes want it"
+   },
+   {
+    "role": "assistant",
+    "text": "I can let patrol grant an exception from their tablet. Per gun or per piste?"
+   },
+   {
+    "role": "user",
+    "text": "per gun, and only once they confirm the padding and the net are on it"
+   },
+   {
+    "role": "assistant",
+    "text": "The grant needs both boxes ticked, padding and net."
+   },
+   {
+    "role": "user",
+    "text": "and the orange beacon on the hydrant has to be flashing, if the beacon output fails the gun doesnt start"
+   },
+   {
+    "role": "assistant",
+    "text": "The start now checks the beacon feedback and aborts without it."
+   },
+   {
+    "role": "user",
+    "text": "tablet font is tiny btw"
+   },
+   {
+    "role": "assistant",
+    "text": "Raised the base size on the patrol view to 18 px."
+   },
+   {
+    "role": "user",
+    "text": "grant ends at closing, doesnt carry to next day"
+   },
+   {
+    "role": "assistant",
+    "text": "It expires at 16:30 the same day."
+   },
+   {
+    "role": "user",
+    "text": "good. tag it v0.14"
+   },
+   {
+    "role": "assistant",
+    "text": "Tagged v0.14 on the current commit, not pushed yet."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "making snow on pistes while skiers are on the hill",
+    "parts": [
+     "Between 8:30 and 16:30 no gun starts on an open piste unless ski patrol grants it gun by gun.",
+     "A grant requires patrol to confirm that padding and net are on the gun.",
+     "The gun does not start unless the hydrant's orange beacon is flashing.",
+     "A grant ends at closing time the same day."
+    ]
+   }
+  ]
+ }
+]

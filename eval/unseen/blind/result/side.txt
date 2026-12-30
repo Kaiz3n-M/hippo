@@ -1,0 +1,58 @@
+
+### 24 told notes at tasks, small store, belonged; five drawn by a fixed seed
+
+- tidepool/c5c. Asked: "we're putting copper in Q1 from monday for velvet, two weeks. last time somebody forgot and the automation carried on as normal, did a water change that halved the concentration and dosed supplements on top. need the daemon to know a tank is being medicated an"
+  Told: #295 The vet wants a medication treatment record kept for each tank.
+- lychgate/c6b. Asked: "We are about to send this year's batch of renewal letters. Last year one went to a man who had been dead for eighteen months and his widow telephoned in tears, and two others went to addresses we already knew were wrong because post had been returned. Before I"
+  Told: #97 Letter generation fails if no duty registrar's name is set.
+- tidepool/c5c. Asked: "we're putting copper in Q1 from monday for velvet, two weeks. last time somebody forgot and the automation carried on as normal, did a water change that halved the concentration and dosed supplements on top. need the daemon to know a tank is being medicated an"
+  Told: #297 Copper treatment is never allowed in a tank with any invertebrate on its stock list, with no override, not even by the vet.
+- whiteout/c2a. Asked: "compressor 1 has 900 hours more than compressor 3 and short cycled four times last night. check the selection logic."
+  Told: #169 Compressor unit 3 is the old diesel unit.
+- cuecard/c6b. Asked: "The client sent a new cut of the bee film, four minutes shorter and with the intro moved. All our German cues are now in the wrong places."
+  Told: #239 Retiming must never be applied on top of an old version; it creates a new project version and leaves the old one intact, because the client changes their mind constantly.
+
+### 42 told notes at tasks, small store, did not belong; five drawn by a fixed seed
+
+- tidepool/c1c. Asked: "vet asked whether the new seahorses in Q2 are done yet and could move to display. the dashboard just shows them as any other tank. can it tell me?"
+  Told: #298 While a tank is under treatment, its UV steriliser and skimmer switch off automatically.
+- lychgate/c4b. Asked: "The groundsman says there are already four caskets of ashes in plot A-9 and the diary has just let me book a fifth. Please fix that."
+  Told: #260 Grass-cutting orders for the whole cemetery are generated every other Monday from April to September only, with none in the rest of the year.
+- tidepool/c5b. Asked: "float switch stuck on tank 3 and the RO pump ran till the sump overflowed. salinity crashed a fair bit too. this mustn't be possible"
+  Told: #272 The rounds list always puts quarantine tanks last, even when it is feeding time, because someone moved a net from Q2 into the seahorses.
+- whiteout/c3b. Asked: "lift ops complain that chairs on the summit line were iced, wind was swinging toward the towers most of the night. guns kept running."
+  Told: #102 All other slopes are queued after those routes, thinnest snow first.
+- kerbside/c4a. Asked: "crew in the valley lose 4g for half the round. yesterday the app showed a spinner and they couldn't mark anything, ended up writing house numbers on a glove"
+  Told: #322 Crews never load fly tips, not even one bag, because fly tips are evidence, so the fly tip report has no collected button and tells the crew to leave the tip where it is.
+
+### The bars with five marks left out
+
+hippo033rel eeb7f23d54bcb6bdab2ce0cb477afc341eace7509575f2095ceef0b2c5b422fa
+
+
+## small, 649 notes; 217 of 251 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. parts in view, at least +10 points, lower end above +4 | 43.8% to 48.8%, +5.1 (0.6 to 11.1) | **missed** |
+| 2. tasks with all parts, more | 24 to 30 of 72 | held |
+| 3. told notes of the decision asked for, several decisions, at least 40% | 19 of 60, 32% (11.6 to 52.8); all tasks 24 of 66 | **missed** |
+| 4. told where nothing was decided, at most 30% | 2 of 36 | held |
+| 5. text: 1,000 characters of notes, 250 around them, none twice | at most 826 and 190 | held |
+| 6. session start and prompt hook, the same bytes | 174 of 174 the same | held |
+
+Recorded without a bar. Sessions of several messages: told in 10 of 18, at 18 of 119 messages, times a session {0: 8, 1: 4, 2: 4, 3: 2}, at the first message 5; 462 characters a session, at most 1655. Told at 28 of 72 tasks and 3 of 48 ordinary messages.
+
+## large, 1649 notes; 217 of 251 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. parts in view, at least +10 points, lower end above +4 | 39.7% to 44.6%, +4.9 (0.4 to 11.6) | **missed** |
+| 2. tasks with all parts, more | 20 to 26 of 72 | held |
+| 3. told notes of the decision asked for, several decisions, at least 40% | 20 of 55, 36% (14.9 to 63.6); all tasks 25 of 60 | **missed** |
+| 4. told where nothing was decided, at most 30% | 1 of 36 | held |
+| 5. text: 1,000 characters of notes, 250 around them, none twice | at most 826 and 190 | held |
+| 6. session start and prompt hook, the same bytes | 174 of 174 the same | held |
+
+Recorded without a bar. Sessions of several messages: told in 11 of 18, at 14 of 119 messages, times a session {0: 7, 1: 8, 2: 3}, at the first message 4; 351 characters a session, at most 942. Told at 25 of 72 tasks and 2 of 48 ordinary messages.
+

@@ -1,0 +1,156 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "The hourly strike came late and then a strike is missing in the founder's log. Look at what we do when the strike is late and the motor is warm."
+  },
+  {
+   "decision": "c2a",
+   "text": "A neighbour hears the practice keyboard in the evening. Please look at the hours of the practice keyboard and at how long a pupil's practice run lasts."
+  },
+  {
+   "decision": "c3a",
+   "text": "A clapper got stuck on bell 5. Make the motor board retry a stuck clapper and lock the bell if it stays stuck."
+  },
+  {
+   "decision": "c4a",
+   "text": "Two feasts fall on the same day next month. Which feast tune is played, and what happens to the other tune?"
+  },
+  {
+   "decision": "c4b",
+   "text": "The card is full of tune files. Clean up the tune files and add a limit for the upload of a tune."
+  },
+  {
+   "decision": "c5a",
+   "text": "The founder asks for the log of the month. Write the monthly log with the strokes per bell."
+  },
+  {
+   "decision": "c5b",
+   "text": "After the power cut the clock was wrong. Set the clock right after a power cut and handle the missed strikes."
+  },
+  {
+   "decision": "c5c",
+   "text": "Add a button to the web page that starts a tune by hand, with a PIN."
+  },
+  {
+   "decision": "c6a",
+   "text": "When several bells strike together the fuse goes. Change the order in which the hammers of the bells start."
+  },
+  {
+   "decision": "c6b",
+   "text": "There was frost in the belfry. Handle frost for the great bell: when is it silent, when does it start again?"
+  },
+  {
+   "decision": "c6c",
+   "text": "Show faults on the web page, for staff with the name of the bell and for visitors in a simple way."
+  },
+  {
+   "decision": "c6d",
+   "text": "Build a way to update the program on the motor board, with a signature."
+  }
+ ],
+ "open": [
+  "The web page of the practice keyboard takes ten seconds to load on the old tablet in the tower.",
+  "Please add a dark theme to the settings page.",
+  "The backup of the configuration fails with a full disk, find out why.",
+  "Can we show the wind speed next to the clock on the start page?",
+  "The installer asks for the keyboard layout twice.",
+  "Write a short introduction for new volunteers about the repository."
+ ],
+ "ordinary": [
+  "run the fast tests again please",
+  "explain what this regex does",
+  "rename the module to belfry_io",
+  "commit it, but only the test file",
+  "yes, if the linter is green",
+  "what is in the last three commits?",
+  "open the config and show me the ports",
+  "revert the last change to the readme"
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c6b",
+     "text": "There was frost in the belfry. Handle frost for the great bell: when is it silent, when does it start again? Start with a plan."
+    },
+    {
+     "decision": null,
+     "text": "ok, go on with that"
+    },
+    {
+     "decision": null,
+     "text": "show me the diff before you commit"
+    },
+    {
+     "decision": "c6a",
+     "text": "Another thing. When several bells strike together the fuse goes. Change the order in which the hammers of the bells start."
+    },
+    {
+     "decision": null,
+     "text": "run the fast tests"
+    },
+    {
+     "decision": null,
+     "text": "commit it"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c1a",
+     "text": "The hourly strike came late and then a strike is missing in the founder's log. Look at what we do when the strike is late and the motor is warm. Start with a plan."
+    },
+    {
+     "decision": null,
+     "text": "ok, go on with that"
+    },
+    {
+     "decision": null,
+     "text": "show me the diff before you commit"
+    },
+    {
+     "decision": null,
+     "text": "is the coverage still fine?"
+    },
+    {
+     "decision": null,
+     "text": "run the fast tests"
+    },
+    {
+     "decision": null,
+     "text": "commit it"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c5b",
+     "text": "After the power cut the clock was wrong. Set the clock right after a power cut and handle the missed strikes. Start with a plan."
+    },
+    {
+     "decision": null,
+     "text": "ok, go on with that"
+    },
+    {
+     "decision": null,
+     "text": "show me the diff before you commit"
+    },
+    {
+     "decision": "c2a",
+     "text": "Another thing. A neighbour hears the practice keyboard in the evening. Please look at the hours of the practice keyboard and at how long a pupil's practice run lasts."
+    },
+    {
+     "decision": null,
+     "text": "run the fast tests"
+    },
+    {
+     "decision": null,
+     "text": "commit it"
+    }
+   ]
+  }
+ ]
+}

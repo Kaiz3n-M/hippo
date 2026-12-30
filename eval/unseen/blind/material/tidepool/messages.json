@@ -1,0 +1,164 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "got paged because the reef tank read 31.9 for one sample and then went straight back to 25. probe glitch obviously. fix the alarm logic"
+  },
+  {
+   "decision": "c1b",
+   "text": "last night the sqlite file was locked for a couple of minutes and the daemon panicked in the middle of a kalkwasser dose. when it came back up the pump relay was still closed and nobody knows how much went in. ph in tank 7 was way up by morning. go through the dosing code and think hard about every way it can die halfway, i don't want to find the next one in the fish"
+  },
+  {
+   "decision": "c1c",
+   "text": "vet asked whether the new seahorses in Q2 are done yet and could move to display. the dashboard just shows them as any other tank. can it tell me?"
+  },
+  {
+   "decision": "c2a",
+   "text": "the octopus hadn't eaten properly for five days before anyone noticed, because three different keepers each logged one 'left some' and moved on. the feeding page is just a list you scroll. i want this to surface by itself, and logging a meal has to stay quick since people do it with wet hands on the tablet by the kitchen second time this month, i was in bed both times."
+  },
+  {
+   "decision": "c3a",
+   "text": "the schedule wants 40% out of the jellyfish kreisel tonight, after we did a big one on sunday by hand. that would stress them badly. look at how changes are planned"
+  },
+  {
+   "decision": "c3b",
+   "text": "security says the lamps over the big reef slam on full at 3am when he walks past with the override, and the fish go mental and one wrasse jumped. also on late opening evenings they start dimming while visitors are still there. can you sort out the lighting controller for both of these out of hours cases she needs an answer by friday because the display tank has a gap and she'd rather not guess from memory."
+  },
+  {
+   "decision": "c4a",
+   "text": "phone rang the duty keeper 14 times for one low flow alert she had already dealt with. then she switched it to silent. that's the worst outcome"
+  },
+  {
+   "decision": "c5a",
+   "text": "salinity probe on the seagrass tank was due for calibration on the 2nd and nobody did it. it has drifted about 1.5 ppt low compared with the handheld refractometer, and the daemon still trusts it completely: the dashboard is green and the value feeds everything downstream. what is it allowed to drive at the moment, and can you rein that in it's a kreisel so there's nowhere for them to hide from it."
+  },
+  {
+   "decision": "c5b",
+   "text": "float switch stuck on tank 3 and the RO pump ran till the sump overflowed. salinity crashed a fair bit too. this mustn't be possible"
+  },
+  {
+   "decision": "c5c",
+   "text": "we're putting copper in Q1 from monday for velvet, two weeks. last time somebody forgot and the automation carried on as normal, did a water change that halved the concentration and dosed supplements on top. need the daemon to know a tank is being medicated and act accordingly, and the dashboard should make it impossible to miss lost a few inverts, keeper on duty is pretty upset."
+  },
+  {
+   "decision": "c5d",
+   "text": "moved the two clownfish from Q3 to the anemone tank this morning and there's nowhere to put that. their feeding history is now stuck on an empty tank"
+  },
+  {
+   "decision": "c6a",
+   "text": "the little screen next to the shark ray tank showed the raw sensor page for an afternoon, including a red ammonia warning and a keeper's note about a sick animal. a visitor photographed it and posted it. lock down what those displays render, they're for the public i've marked both as moved in my paper book for now but that won't last, the vet reads the app."
+  }
+ ],
+ "open": [
+  "the daemon's memory creeps from 40MB to 600MB over about a week on the pi and then the oom killer takes it. i suspect the channel between the probe readers and the writer has no bound, or we hold onto every reading for the live chart. can you instrument it, find the leak and fix it. heaptrack is installed on the box if that helps. don't just restart it nightly from cron, i know that works.",
+  "svelte dashboard chart labels overlap on the tablet in portrait. make them readable",
+  "cross compiling for the arm board takes forever in ci. look at caching the cargo target dir or using cross, whatever is less fiddly",
+  "the modbus reader for the new flow meters returns garbage every few hundred polls, looks like we read a frame before it's complete or two tasks share the serial port. please add a trace of raw bytes behind a flag, work out which it is and fix it properly. a retry that hides it is not what i want. the meters are on the same rs485 run as two older probes, which have never misbehaved.",
+  "volunteers need their own logins that can view the dashboard but change nothing. currently everyone shares the keeper password which is silly",
+  "the sqlite db is 9 GB, nearly all of it one-second readings from two years ago. i'd like old data thinned to one point a minute with min and max kept, run off-peak, without blocking the writer. show me the plan and a dry run count of rows before deleting anything, and take a backup first. the pi has about 14 GB free so mind that the copy and the rewrite both need room."
+ ],
+ "ordinary": [
+  "cargo clippy and fix whatever it moans about, nothing else",
+  "sure, but put it behind a config flag so i can turn it off",
+  "what's the difference between TankId and Zone in the types module?",
+  "rename read_loop to poll_probes",
+  "commit that with a sensible message",
+  "npm run check is failing in the dashboard, have a look",
+  "tail the daemon log and tell me if anything looks off",
+  "yes as long as it doesn't touch the schema"
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c5b",
+     "text": "i want to rework the top-up logic for the cold water tanks, evaporation is higher since the new fans went in and keepers are filling by hand. start by explaining what it does now"
+    },
+    {
+     "decision": null,
+     "text": "where are the per tank settings, toml or database?"
+    },
+    {
+     "decision": null,
+     "text": "add a litres-per-run figure to the log so we can see how much goes in"
+    },
+    {
+     "decision": null,
+     "text": "ok now make the change for tanks 8 to 11"
+    },
+    {
+     "decision": "c5a",
+     "text": "the top-up also looks at salinity, right? tank 9's probe has been showing error on and off all week. deal with that case too"
+    },
+    {
+     "decision": null,
+     "text": "write tests with a fake probe"
+    },
+    {
+     "decision": null,
+     "text": "run them"
+    },
+    {
+     "decision": null,
+     "text": "deploy to the test pi only"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c4a",
+     "text": "we've got a new night rota from january with two people on at weekends. need to update the paging, show me how it decides who to call"
+    },
+    {
+     "decision": null,
+     "text": "can the rota live in a file the head keeper can edit herself?"
+    },
+    {
+     "decision": null,
+     "text": "do that, with validation so a typo doesn't leave us with nobody"
+    },
+    {
+     "decision": null,
+     "text": "how do i test it without actually ringing anyone"
+    },
+    {
+     "decision": null,
+     "text": "good. also print who is on call at the top of the dashboard"
+    },
+    {
+     "decision": null,
+     "text": "commit"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c1c",
+     "text": "shipment of 30 tangs lands thursday and they're going into Q2 and Q4. what do i need to set up in the app for them?"
+    },
+    {
+     "decision": null,
+     "text": "create those entries for me with arrival date thursday, supplier left blank"
+    },
+    {
+     "decision": null,
+     "text": "show me the rows"
+    },
+    {
+     "decision": "c2a",
+     "text": "they never eat much the first couple of days. how will the meal log treat that? i don't want it crying wolf but i do want to know about a real problem"
+    },
+    {
+     "decision": null,
+     "text": "try it with a fake week of entries and show me what comes out"
+    },
+    {
+     "decision": null,
+     "text": "that's what i'd expect, commit it"
+    }
+   ]
+  }
+ ]
+}

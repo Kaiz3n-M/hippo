@@ -1,0 +1,164 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "gun 14 kicked off at 02:10 with wet bulb barely under zero and laid down slush. why did it start?"
+  },
+  {
+   "decision": "c1b",
+   "text": "reservoir was near the bottom of the gauge this morning, pumps had been pulling all night with twelve lances open. intake screen was half out of the water and P2 sounds rough now. go through what the pump house service does as the level falls and make sure we can't run it down like that again, including when the level sensor itself is talking nonsense"
+  },
+  {
+   "decision": "c2a",
+   "text": "compressor 1 has 900 hours more than compressor 3 and short cycled four times last night. check the selection logic."
+  },
+  {
+   "decision": "c3a",
+   "text": "cold window on thursday was only five hours and we didn't have flow for everything. the scheduler spread it thinly so the race slope and the nursery area both ended up with a useless skin, while a black run that's closed all week got the same share. look at how water gets allocated when demand is higher than supply and fix it snowmaker says he can't tell from the screen how long it had been like that."
+  },
+  {
+   "decision": "c3b",
+   "text": "lift ops complain that chairs on the summit line were iced, wind was swinging toward the towers most of the night. guns kept running."
+  },
+  {
+   "decision": "c3c",
+   "text": "groomer driver on slope 6 drove through a plume at 04:00, windscreen froze solid and the winch cable got buried under fresh wet snow. he radioed control and the operator had to stop guns one by one from the screen. the groomers publish their positions already. make the gun service get out of their way on its own, safely, and pick up again afterwards"
+  },
+  {
+   "decision": "c3d",
+   "text": "hydrant 22 reported a pressure fault at 01:30 and the duty operator only saw it at 05:00 on the screen. sort the notifications"
+  },
+  {
+   "decision": "c4a",
+   "text": "we lost two lances to freezing last week. both had been stopped from the screen and the logs show the water valve and air valve closing within the same second. ice inside the head by morning. check the shutdown path in the hydrant service, including what happens if a valve doesn't answer over modbus night log has the alarm entry at the right time, so the service clearly knew. he says his phone never made a sound and the screen was on the slope map."
+  },
+  {
+   "decision": "c5a",
+   "text": "the refill pump from the stream started at 14:00 yesterday when the stream was barely a trickle. the water authority will have our heads. fix the refill conditions"
+  },
+  {
+   "decision": "c5b",
+   "text": "night operator forced gun 9 on by hand before going off shift and it was still spraying at 11 the next morning, air temp +3, onto the car park side. nothing stopped it, nothing told the day shift. i want to know exactly what a manual start overrides and for how long, and then change it so this can't sit there unnoticed she wants to forward it to the board without editing it first."
+  },
+  {
+   "decision": "c5c",
+   "text": "ops manager says the morning mail is useless, a wall of per-gun lines and she can't tell how much snow we made. rework it."
+  },
+  {
+   "decision": "c6a",
+   "text": "season opens saturday and the forecast only gives good temperatures between 10:00 and 13:00 on the lower slopes, which is when they're full of people. management asks if we can run then. at the moment i think the scheduler would just start whatever is due. look at what it does during lift hours and make it behave i'm not comfortable guessing, people could get hurt."
+  }
+ ],
+ "open": [
+  "operator screen leaks. after a night shift the browser tab is at 3GB and the slope map takes seconds to respond. probably the websocket handler appending every telemetry message to the store and the chart never dropping old points. profile it, cap the history, and make sure reconnecting after a network drop doesn't subscribe twice. it's a chromium kiosk on a small pc, so memory is tight.",
+  "add a dark red night mode to the operator screen, the white panels wreck night vision.",
+  "go services all log in different formats. move them to slog with the same field names",
+  "we want to replay a whole night of modbus traffic against a simulator so changes can be tested in august. record requests and responses with timestamps from the live gateway without adding latency, then write a small fake device server that plays them back at real or accelerated speed. start with the hydrants, pumps can come later. a diff of commands sent versus the recording would be useful too.",
+  "the modbus gateway on the upper mountain drops its tcp session every couple of hours. backoff and reconnect isn't working, we end up with dozens of half open connections",
+  "deploys to the control room box are me copying binaries by hand and forgetting one. set up a make target that builds all services for linux arm64, stamps the git revision into each, copies them over, restarts them one at a time, and rolls back if a health check fails. keep the previous two releases on disk. no docker on that box. write down how to run it by hand too."
+ ],
+ "ordinary": [
+  "go test ./pumphouse/... with race detector",
+  "yes but don't deploy anything tonight, we're running",
+  "what's the Interlock struct for?",
+  "rename HydrantCtl to Hydrant everywhere",
+  "commit. short message.",
+  "tsc is complaining in the screen repo, fix the types",
+  "ok if it's behind a flag, default off",
+  "tail the gun service log for errors since midnight"
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c1a",
+     "text": "we're wasting water on marginal nights. pull up the code that decides a lance may fire"
+    },
+    {
+     "decision": null,
+     "text": "where do the weather readings come from, which stations?"
+    },
+    {
+     "decision": null,
+     "text": "plot last night's readings against start times for slope 2"
+    },
+    {
+     "decision": null,
+     "text": "make the change and unit test it with those readings"
+    },
+    {
+     "decision": "c3b",
+     "text": "slope 2 also runs next to the t-bar. with the gusts we had there, check what happens to those guns."
+    },
+    {
+     "decision": null,
+     "text": "run all tests"
+    },
+    {
+     "decision": null,
+     "text": "branch and commit, no deploy"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c4a",
+     "text": "found ice in another lance head after the automatic stop at end of window. look at the stop code"
+    },
+    {
+     "decision": null,
+     "text": "show me the modbus writes in order for that hydrant from last night's log"
+    },
+    {
+     "decision": null,
+     "text": "add the timestamps in ms to that"
+    },
+    {
+     "decision": null,
+     "text": "ok fix it"
+    },
+    {
+     "decision": null,
+     "text": "simulate a valve that times out and show me what happens"
+    },
+    {
+     "decision": "c3d",
+     "text": "if that happens for real someone has to hear about it at once. wire it up."
+    },
+    {
+     "decision": null,
+     "text": "commit"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c5c",
+     "text": "board wants season figures. start from the daily report the manager gets and tell me what numbers it already has"
+    },
+    {
+     "decision": null,
+     "text": "is water per slope stored anywhere or computed on the fly?"
+    },
+    {
+     "decision": null,
+     "text": "write a query for totals by week"
+    },
+    {
+     "decision": null,
+     "text": "export that as csv to ~/season.csv"
+    },
+    {
+     "decision": null,
+     "text": "add electricity use from the pump meters next to it"
+    },
+    {
+     "decision": null,
+     "text": "good. save the query in the repo under tools/"
+    }
+   ]
+  }
+ ]
+}
