@@ -1404,6 +1404,11 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         true => println!("{step} MCP server: {}", if but.is_empty() { "was not registered" } else { &but }),
         false => println!("{step} MCP server: none that setup wrote"),
     };
+    // An earlier one of ours is in the record: then the new one is too, or was not added.
+    let seen = || {
+        let record = read_config(&claude_json());
+        claude_registered(&name, &exe) || old.iter().all(|n| record["mcpServers"][n].is_null())
+    };
     match ran {
         None if moved.is_some() => {
             let was = moved.unwrap_or_default();
@@ -1422,16 +1427,26 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
                         left.push(format!("claude {}", remove_old(&name).join(" ")));
                     }
                     left.push(by_yourself());
+                    println!("    `hippo-mem setup claude-code` once more tries the same again");
+                    if left.len() > 1 && left[1].contains(" from `") {
+                        println!(
+                            "    By hand: copy the values of `env` first, the first command below deletes them"
+                        );
+                    }
                 }
             }
         }
         None => none(String::new()),
-        Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {done} at user scope"),
+        Some(Ok(out)) if out.status.success() && (o.remove || seen()) => {
+            println!("{step} MCP server: {done} at user scope")
+        }
         Some(Ok(out)) => {
             let msg =
                 String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
             if msg.contains("already exists") {
                 println!("{step} MCP server: already registered");
+            } else if !o.remove && claude_registered(&name, &exe) {
+                println!("{step} MCP server: {done} at user scope");
             } else {
                 let exe = claude().map(|c| c.exe.display().to_string()).unwrap_or_default();
                 let said = one_line(&msg);
@@ -1482,7 +1497,11 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     // Not while ours is not there under its name.
     let there = left.is_empty() || o.remove;
     for n in old.iter().filter(|_| there) {
-        match run_claude(&remove_old(n), CHANGE) {
+        let ran = run_claude(&remove_old(n), CHANGE);
+        let servers = read_config(&claude_json())["mcpServers"].take();
+        let gone = servers.is_object() && servers[n].is_null();
+        match ran {
+            _ if gone => println!("    removed the server's old name, `{n}`"),
             Ok(out) if out.status.success() => println!("    removed the server's old name, `{n}`"),
             _ => {
                 println!("    could not remove the server's old name, `{n}`");
@@ -1646,12 +1665,18 @@ fn add_args(name: &str, entry: &Value) -> Vec<String> {
     out
 }
 
-/// The same for a person to run. What `env` holds can be secret and is not printed.
+/// The same for a person to run. What `env` holds can be secret and is not printed, but the entry
+/// of ours that has it is named.
 fn add_by_hand(name: &str, entry: &Value) -> String {
     let mut e = entry.clone();
+    let servers = read_config(&claude_json())["mcpServers"].take();
+    let has = |n: &&String| servers[n.as_str()]["env"] == entry["env"];
+    let names = servers.as_object().into_iter().flat_map(|m| m.keys());
+    let mut ours = names.filter(|n| ours_by_name(n)).filter(has);
+    let from = ours.clone().find(|n| *n == name).or_else(|| ours.next()).map_or(name, |n| n.as_str());
     for (k, v) in e["env"].as_object_mut().into_iter().flatten() {
         if *v != "" {
-            *v = json!(format!("<{k} from {}>", claude_json().display()));
+            *v = json!(format!("<{k} from `{from}` in {}>", claude_json().display()));
         }
     }
     let words = add_args(name, &e);
@@ -1666,43 +1691,59 @@ fn add_by_hand(name: &str, entry: &Value) -> String {
 
 /// Our entry `name` gets this program in place of another, by `claude`, which has no word for
 /// that: it is taken out and added anew. Meanwhile, and if anything fails, one of ours is there: a
-/// spare one under the next free name, or the old one again. Err: why, and how it is now.
+/// spare one under the next free name, or the old one again. What was done says the record alone:
+/// `claude` can do its work and then hang or fail. Err: why, and how it is now.
 fn move_server(name: &str, old: &Value, exe: &Path) -> std::result::Result<Option<String>, String> {
     let new = for_us(old, exe);
     let record = || read_config(&claude_json())["mcpServers"].take();
+    let is = |r: &Value, n: &str, e: &Value| {
+        let env = |v: &Value| v["env"].as_object().cloned().unwrap_or_default();
+        r[n]["command"] == e["command"] && r[n]["args"] == e["args"] && env(&r[n]) == env(e)
+    };
     let run = |args: Vec<String>, done: &dyn Fn(&Value) -> bool| -> std::result::Result<(), String> {
-        let out = run_claude(&args, CHANGE).map_err(|e| e.to_string())?;
+        let ran = run_claude(&args, CHANGE);
         if done(&record()) {
             return Ok(());
         }
+        let out = ran.map_err(|e| e.to_string())?;
         let said = String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
         Err(format!("`claude mcp {}` failed: {}", args[1], one_line(&said)))
     };
-    let add = |n: &str, e: &Value| {
-        let there = |r: &Value| r[n]["command"] == e["command"] && r[n]["args"] == e["args"];
-        run(add_args(n, e), &there)
-    };
+    let add = |n: &str, e: &Value| run(add_args(n, e), &|r| is(r, n, e));
     let remove = |n: &str| {
-        run(["mcp", "remove", "--scope", "user", n].map(String::from).into(), &|r| {
-            r.is_object() && r[n].is_null()
-        })
+        let args = ["mcp", "remove", "--scope", "user", n].map(String::from);
+        run(args.into(), &|r| r.is_object() && r[n].is_null())
     };
-    let was = server_program(old);
-    let stays = |why: String| format!("{why}. It still runs {was}");
     let taken = record();
     let spare =
         (2..).map(|i| format!("{NAME}-{i}")).find(|n| n != name && taken[n].is_null()).unwrap_or_default();
-    add(&spare, &new).map_err(stays)?;
-    let without_spare = |why: String| match remove(&spare) {
-        Ok(()) => stays(why),
-        Err(_) => format!("{}, and `{spare}` is there too", stays(why)),
+    // How it is after a failure. The spare one goes only if `name` is seen to be right.
+    let after = |why: String| {
+        let now = record();
+        let right = is(&now, name, old) || is(&now, name, &new);
+        if right && !now[&spare].is_null() {
+            let _ = remove(&spare);
+        }
+        let now = record();
+        let runs = crate::shell::seen(server_program(&now[name]));
+        let too = if now[&spare].is_null() { "" } else { ", and a spare one is there too" };
+        let too = too.replace("a spare one", &format!("`{spare}`"));
+        match (now[name].is_null(), now[&spare].is_null()) {
+            (false, _) => format!("{why}. It still runs {runs}{too}"),
+            (true, false) => format!(
+                "{why}. It is called `{spare}` now and runs {}; its arguments and `env` are in that entry",
+                crate::shell::seen(server_program(&now[&spare]))
+            ),
+            (true, true) => format!("{why}. No entry is seen in {}", claude_json().display()),
+        }
     };
-    remove(name).map_err(without_spare)?;
+    add(&spare, &new).map_err(after)?;
+    remove(name).map_err(after)?;
     if let Err(why) = add(name, &new) {
-        return Err(match add(name, old) {
-            Ok(()) => without_spare(why),
-            Err(_) => format!("{why}. It is called `{spare}` now and runs {}", exe.display()),
-        });
+        if record()[name].is_null() {
+            let _ = add(name, old);
+        }
+        return Err(after(why));
     }
     // Two of ours do no harm, and the next setup takes the spare one out.
     Ok(remove(&spare).err().map(|why| format!("`{spare}`, which stood in for it, is still there: {why}")))

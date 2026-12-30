@@ -209,7 +209,8 @@ pub enum Runs {
 /// follows an option of another program, and a folder that is called so, is not run.
 fn runs(command: &str, args: &[&str]) -> Runs {
     let line = is_line(command);
-    if !line && is_run(command) || args.is_empty() && runs_our_hook(command) {
+    let first = |c: &str| words(c).first().is_some_and(|w| is_run(w));
+    if !line && is_run(command) || args.is_empty() && (runs_our_hook(command) || line && first(command)) {
         return Runs::Yes;
     }
     let mut said = if line { words(command) } else { vec![command.to_string()] };
@@ -305,7 +306,11 @@ pub fn runs_our_hook(command: &str) -> bool {
 
 /// The events that a hook command tells hippo-mem.
 pub fn our_events(command: &str) -> Vec<&str> {
-    let all = command.match_indices(" hook ").filter(|(at, _)| is_hippo(&command[..*at]));
+    let all = command.match_indices(" hook ").filter(|(at, _)| {
+        // `$(which hippo-mem) hook stop` too.
+        let program = command[..*at].trim_end_matches([')', '`', '"']);
+        is_hippo(&command[..*at]) || program.rsplit_once("which ").is_some_and(|(_, p)| is_hippo(p))
+    });
     let event =
         |rest: &'_ str| rest.find(|c: char| !c.is_ascii_alphabetic() && c != '-').unwrap_or(rest.len());
     let said = all.map(|(at, hook)| command[at + hook.len()..].trim_start());
@@ -466,6 +471,7 @@ mod tests {
             "/x/hippo-mem hook stop; my-backup.sh",
             "/x/hippo-mem hook stop && other hook run",
             "(/x/hippo-mem hook stop)",
+            "$(which hippo-mem) hook stop",
             "nice /x/hippo-mem hook stop",
         ] {
             assert!(!is_our_hook(c) && !is_their_hook(c), "{c}");
@@ -545,6 +551,7 @@ mod tests {
         ] {
             assert_eq!(of(c, a), Runs::Maybe, "{c} {a:?}");
         }
+        assert_eq!(runs_us(&json!({"command": "/x/hippo-mem list"})), Runs::Yes);
         assert_eq!(runs_us(&json!({"command": ["npx", "-y", "hippo-mem", "serve"]})), Runs::Yes);
         assert_eq!(runs_us(&json!({"path": "/gone dir/hippo-mem", "args": ["serve"]})), Runs::Yes);
         for (after, other) in [

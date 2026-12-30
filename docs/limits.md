@@ -59,8 +59,8 @@
   conversation come along where two are shown; at half of the tasks of a test a part was still
   missing, and a third of the notes that came along were about something else
   ([eval/together](../eval/together/PLAN.md)). Imported notes, and those saved outside of a session, bring none.
-  On a later blind set about 44% of the needed parts were in view by default with about 650 notes in the store and 40%
-  with about 1,650; adding related notes with each message was tried and left out
+  On a later blind set about 44% of what had been saved and was needed was in view by default with about 650 notes in the
+  store and 40% with about 1,650. 29 of the 251 parts had never been saved: of all parts it is about 39% and 35%. Adding related notes with each message was tried and left out
   ([eval/unseen](../eval/unseen/blind/RESULT.md)).
 - **Questions that share no words with the answer are often missed.** "What car
   do I own?" can find "User drives a Tesla Model 3", but under the default

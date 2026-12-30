@@ -794,11 +794,11 @@ if ($ARGV[0] eq "--version") { print "2.1.358 (Claude Code)\n"; exit 0 }
 my $j = JSON::PP->new->pretty->canonical;
 sub all { local $/; open(my $h, "<", $f) or return {}; my $t = <$h>; $j->decode($t) }
 my $d = all(); my $s = $d->{mcpServers} ||= {};
-my ($verb, $n) = ($ARGV[1], "");
+my ($verb, $n, $after) = ($ARGV[1], "", "");
 for my $i (0..$#ARGV) { $n = $ARGV[$i + 2] if $ARGV[$i] eq "--scope" }
 $n = $ARGV[2] if $verb eq "get";
 open(my $l, ">>", "$ENV{CLAUDE_CONFIG_DIR}/calls"); print $l join(" ", @ARGV[1..$#ARGV]), " | ", join(",", sort keys %$s), "\n";
-if (open(my $h, "<", "$ENV{CLAUDE_CONFIG_DIR}/fail")) { while (<$h>) { chomp; if ($_ eq "$verb $n") { print STDERR "no rights\n"; exit 1 } } }
+if (open(my $h, "<", "$ENV{CLAUDE_CONFIG_DIR}/fail")) { while (<$h>) { chomp; if ($_ eq "$verb $n") { print STDERR "no rights\n"; exit 1 } exit 0 if $_ eq "lies $verb $n"; $after = $1 if $_ =~ /^(hangs|errs) after \Q$verb $n\E$/ } }
 if ($verb eq "get") { exit(exists $s->{$n} ? 0 : 1) }
 if ($verb eq "remove") {
   if (!exists $s->{$n}) { print STDERR "No MCP server named \"$n\" in user scope\n"; exit 1 }
@@ -808,7 +808,9 @@ if ($verb eq "remove") {
   if ($verb eq "add-json") { $s->{$n} = $j->decode($ARGV[-1]) }
   else { my $i = 0; $i++ while $ARGV[$i] ne "--"; $s->{$n} = {type => "stdio", command => $ARGV[$i + 1], args => [@ARGV[$i + 2..$#ARGV]], env => {}} }
 }
-open(my $h, ">", $f) or die; print $h $j->encode($d);
+open(my $h, ">", $f) or die; print $h $j->encode($d); close $h;
+sleep 60 if $after eq "hangs";
+if ($after eq "errs") { print STDERR "boom\n"; exit 1 }
 "#;
 
 /// The server stayed at the first program's path: once that was deleted, recall was gone, and
@@ -821,7 +823,7 @@ fn setup_moves_the_server_to_the_program_that_runs() {
     let record = h.at("claude/.claude.json");
     let me = h.exe.display().to_string();
     let run = |args: &[&str]| {
-        let out = h.run_on(&["bin"], args, "");
+        let out = h.run_with(&["bin"], args, "", &[("HIPPO_TEST_CLAUDE_MS", "2500")]);
         let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
         (out.status.code().unwrap(), text)
     };
@@ -879,6 +881,8 @@ fn setup_moves_the_server_to_the_program_that_runs() {
         if code == 1 {
             assert!(text.contains("claude mcp add-json --scope user hippo-mem '"), "{at}: {text}");
             assert!(!text.contains("s3cr"), "a secret is shown: {text}");
+            let both = text.contains("claude mcp remove --scope user hippo-mem\n");
+            assert_eq!(text.contains("copy the values of `env` first"), both, "{at}: {text}");
         }
         fail("");
         // The next setup mends it, and nothing that was in it is lost.
@@ -887,6 +891,39 @@ fn setup_moves_the_server_to_the_program_that_runs() {
         new["command"] = json!(me);
         assert_eq!((code, servers()), (0, json!({"hippo-mem": new, "memory": other})), "{at}: {text}");
     }
+    // `claude` does its work and then hangs or fails: what counts is the record.
+    for how in ["hangs", "errs"] {
+        for step in ["add-json hippo-mem-2", "remove hippo-mem", "add-json hippo-mem", "remove hippo-mem-2"] {
+            set(&more);
+            fail(&format!("{how} after {step}"));
+            let (code, text) = run(&["setup", "claude-code"]);
+            let mut new = more.clone();
+            new["command"] = json!(me);
+            let there = json!({"hippo-mem": new, "memory": other});
+            assert_eq!((code, servers()), (0, there), "{how} after {step}: {text}");
+            assert!(
+                text.contains("moved from") && !text.contains("still there"),
+                "{how} after {step}: {text}"
+            );
+        }
+    }
+    // An entry under the old name goes only once the new one is seen.
+    let mut old = more.clone();
+    old["command"] = json!("/gone/hippo");
+    h.write(&record, &json!({"mcpServers": {"hippo": old}}));
+    fail("lies add-json hippo-mem");
+    let (code, text) = run(&["setup", "claude-code"]);
+    assert_eq!((code, servers()), (1, json!({"hippo": old})), "{text}");
+    // Only the spare one has the values: the user is sent there.
+    set(&more);
+    fail("hangs after remove hippo-mem\nadd-json hippo-mem");
+    let (code, text) = run(&["setup", "claude-code"]);
+    assert_eq!((code, servers()["hippo-mem-2"]["env"].clone()), (1, more["env"].clone()), "{text}");
+    assert!(
+        text.contains("called `hippo-mem-2` now") && text.contains("<KEY from `hippo-mem-2` in "),
+        "{text}"
+    );
+    fail("");
     // The new entry can't be added, the old one can: it is put back.
     set(&plain);
     std::fs::write(h.root.join("bin/claude"), CLAUDE.replace("if ($verb eq \"get\")", "if ($verb eq \"add\" && $n eq \"hippo-mem\" && $ARGV[-2] ne \"/gone/hippo-mem\") { print STDERR \"no\\n\"; exit 1 }\nif ($verb eq \"get\")")).unwrap();
@@ -965,6 +1002,8 @@ fn a_line_of_the_users_with_our_hook_in_it_stays() {
         "/x/hippo-mem hook stop 2>/tmp/l",
         "my-backup.sh && /x/hippo hook stop",
         "/x/hippo-mem hook stop; my-backup.sh",
+        "$(which hippo-mem) hook stop",
+        "/x/hippo-mem list",
     ];
     let hook = |c: &str| json!({"hooks": [{"type": "command", "command": c}]});
     let only = json!({"hooks": {"Stop": theirs.map(hook)}});
@@ -975,9 +1014,10 @@ fn a_line_of_the_users_with_our_hook_in_it_stays() {
     let said = run(&["setup", "claude-code"]);
     let stop = h.json(&settings)["hooks"]["Stop"].to_string();
     for c in theirs {
-        assert!(said.contains(c) && stop.contains(c), "{c}: {said}");
+        // Only `uninstall` names what is no hook of ours.
+        assert!((said.contains(c) || c.ends_with(" list")) && stop.contains(c), "{c}: {said}");
     }
-    assert_eq!(stop.matches("hook stop").count(), 7, "{stop}");
+    assert_eq!(stop.matches("hook stop").count(), 8, "{stop}");
     let said = run(&["uninstall"]);
     assert_eq!(h.json(&settings), only, "{said}");
     for c in theirs {
@@ -1208,13 +1248,9 @@ fn offline_nothing_is_downloaded() {
 #[cfg(unix)]
 #[test]
 fn claude_code_moves_from_the_old_name() {
-    use std::os::unix::fs::PermissionsExt;
     let h = Home::new("upgrade");
-    let log = h.root.join("calls.txt");
-    let claude = h.root.join("bin/claude");
-    std::fs::write(&claude, format!("#!/bin/sh\necho \"$@\" >> '{}'\n[ \"$2\" != get ]\n", log.display()))
-        .unwrap();
-    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let log = h.at("claude/calls");
+    script(&h, "bin/claude", CLAUDE);
     let old = json!({"command": "/old/bin/hippo", "args": ["serve"]});
     h.write(&h.at("claude/.claude.json"), &json!({"mcpServers": {"hippo": old}}));
     let hook =
@@ -1230,10 +1266,10 @@ fn claude_code_moves_from_the_old_name() {
     let _ = std::fs::remove_file(&log);
     h.ok(&["setup", "claude-code"]);
     let calls = std::fs::read_to_string(&log).unwrap();
-    let calls: Vec<&str> = calls.lines().filter(|l| l.starts_with("mcp")).collect();
+    let calls: Vec<&str> = calls.lines().filter(|l| !l.starts_with("get")).collect();
     assert_eq!(calls.len(), 2, "{calls:?}");
-    assert!(calls[0].starts_with("mcp add --transport stdio --scope user hippo-mem -- "), "{calls:?}");
-    assert_eq!(calls[1], "mcp remove --scope user hippo");
+    assert!(calls[0].starts_with("add --transport stdio --scope user hippo-mem -- "), "{calls:?}");
+    assert_eq!(calls[1], "remove --scope user hippo | hippo,hippo-mem");
     let s = std::fs::read_to_string(h.at("claude/settings.json")).unwrap();
     assert!(!s.contains("/old/bin/hippo") && s.contains("hippo-mem hook prompt"), "{s}");
 }
