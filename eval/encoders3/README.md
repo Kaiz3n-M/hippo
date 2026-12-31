@@ -1,6 +1,6 @@
 # Three encoders for the order of the close memories: does it fit?
 
-The [ranking study](../ranking/README.md) (branch `ranking`) found that the mean of three encoders' cosines puts the
+The ranking study (`eval/ranking/` on a branch `ranking` that was not published) found that the mean of three encoders' cosines puts the
 expected memory in more replies: replayed, 1,239 of 1,280 in small stores and 1,079 in large ones, where today's order holds 1,205 and
 1,012. With weights as 32-bit floats the server took 872 MB instead of 465. This is the attempt to build it within a memory limit.
 
