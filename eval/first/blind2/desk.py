@@ -106,7 +106,9 @@ def strange(d, lines):
     bad, start = [], next((x for x in lines if x.get("subtype") == "init"), None)
     if not start:
         return ["it never started: " + open(d + "/err").read()[-300:]]
-    if start.get("mcp_servers") or start.get("memory_paths") or start.get("skills") or start.get("plugins") or set(start.get("tools", ())) - set(TOOLS):
+    # What is built into Claude Code itself is in every session; anything installed is not.
+    added = [p for p in start.get("plugins") or [] if p.get("path") != "builtin" or not str(p.get("source")).endswith("@builtin")]
+    if start.get("mcp_servers") or start.get("memory_paths") or start.get("skills") or added or set(start.get("tools", ())) - set(TOOLS):
         bad.append("given more than its tools: " + json.dumps({k: start.get(k) for k in ("mcp_servers", "memory_paths", "skills", "plugins", "tools")}))
     for x in lines:
         for b in (x.get("message") or {}).get("content") or [] if x.get("type") == "assistant" else ():
