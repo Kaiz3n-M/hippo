@@ -1,4 +1,4 @@
-# The 20 projects of the blind test of the wide recall
+# The projects of the blind test of the wide recall
 
 Each writer gets the row of one project, and nothing else of this file. None of the fields was used by earlier material.
 
@@ -24,3 +24,14 @@ Each writer gets the row of one project, and nothing else of this file. None of 
 | `swatch` | an upholstery workshop | node |
 | `brine` | a smokehouse that cures and smokes fish | python |
 | `flume` | a firm that looks after swimming pools | node |
+
+## Spares
+
+Written only to replace a project that is thrown away, in this order, until 18 are sound.
+
+| name | field | language |
+|---|---|---|
+| `hoop` | a cooper who makes and repairs wooden barrels | python |
+| `frond` | a firm that rents out office plants and looks after them | node |
+| `cipher` | an escape room business: rooms, bookings and resets between games | python |
+| `whetstone` | a knife and tool grinding service with a van | node |
