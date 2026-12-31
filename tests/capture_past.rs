@@ -379,4 +379,13 @@ fn capture_on_changes_nothing_where_its_hook_has_no_place() {
     s.ok("shop", &["capture", "off"]);
     assert!(!choice.exists());
     assert_eq!(read(), good);
+    // Off is off where the settings can't be read, and that is said before the error.
+    s.ok("shop", &["capture", "on"]);
+    std::fs::write(&settings, "{").unwrap();
+    let (ok, said) = s.run("shop", &["capture", "off"]);
+    assert!(
+        !ok && said.contains("Off: no session is read any more") && said.contains("not valid JSON"),
+        "{said}"
+    );
+    assert!(!choice.exists());
 }

@@ -18,6 +18,7 @@
   broken, or something else than a list stands under `SessionEnd`), it names the file and the key, changes nothing and exits with 1.
   In 0.33.0 and before, capture was switched on all the same, in the second case without a word about the missing hook: sessions were
   then still read before they were compacted and when the next one started. `hippo-mem capture status` now says if that hook is missing.
+- `hippo-mem capture off` says that capture is off also where that file is broken; it was off, but only the error was shown.
 - `setup` says that the server's old name was removed only once it is gone from Claude Code's record.
 
 ## 0.33.0

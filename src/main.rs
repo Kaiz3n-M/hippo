@@ -3354,7 +3354,7 @@ fn run_capture(
         }
         CaptureCmd::Off => {
             let was = switch::turn_off(&home())?;
-            setup::follow_capture(false)?;
+            let hooks = setup::follow_capture(false);
             println!(
                 "{}",
                 if was { "Off: no session is read any more. What was saved stays." } else { "It was off." }
@@ -3362,6 +3362,8 @@ fn run_capture(
             if switch::is_on(&home(), llm) {
                 println!("But HIPPO_LLM_STAGES names `capture` in this environment, which turns it on too.");
             }
+            hooks
+                .context("its hook could not be taken out of Claude Code's settings; it does nothing while capture is off")?;
         }
         CaptureCmd::Status => {
             match switch::args(&home(), llm) {
