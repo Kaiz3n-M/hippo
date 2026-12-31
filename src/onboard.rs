@@ -391,7 +391,7 @@ fn data(home: &Path, db: &Path) -> Vec<PathBuf> {
     let mut v = vec![db.to_path_buf()];
     v.extend(["-wal", "-shm", "-journal", "-index", "-scrub"].map(beside));
     v.extend(
-        ["sessions", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
+        ["sessions", "run", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
             .map(|f| home.join(f)),
     );
     v.extend(crate::transcripts::FILES.map(|f| home.join(f)));
@@ -463,6 +463,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join("models/org__model")).unwrap();
         std::fs::create_dir_all(home.join("models/theirs")).unwrap();
+        std::fs::create_dir_all(home.join("run")).unwrap();
         let db = home.join("memory.db");
         for f in ["memory.db", "memory.db-wal", "sessions-index.db", "hippo.db"] {
             std::fs::write(home.join(f), "x").unwrap();
@@ -473,7 +474,7 @@ mod tests {
         assert!(delete_data(&home, &db, 3, Some(&mut "yes\n".as_bytes())).unwrap());
         assert!(!db.exists() && !home.join("memory.db-wal").exists());
         assert!(!home.join("sessions-index.db").exists());
-        assert!(!home.join("models/org__model").exists());
+        assert!(!home.join("models/org__model").exists() && !home.join("run").exists());
         assert!(home.join("hippo.db").exists() && home.join("models/theirs").exists());
         std::fs::remove_dir_all(&home).unwrap();
     }

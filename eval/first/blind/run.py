@@ -366,16 +366,38 @@ def who_chose(h, had):
     return had + [None if len(r) == len([x for x in had if x is not None]) else r[-1]]
 
 
+LIKE = []
+
+
+def like(h, server):
+    """What this build's hook sends so that its server knows it, read off at a socket of our own beside the server's. Every case has a home of its own, and this comes after its messages."""
+    if not LIKE:
+        path = f"{h}/hippo/run/{server.split('-')[0]}-{os.getpid()}"
+        with socket.socket(socket.AF_UNIX) as spy:
+            spy.bind(path)
+            spy.listen(1)
+            spy.settimeout(60)
+            p = subprocess.Popen([E["BLIND_BIN"], "hook", "prompt", "--namespace", NS], cwd=h + "/cwd", env=env(h), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
+            p.stdin.write(json.dumps({"cwd": h + "/cwd", "session_id": "spy", "prompt": "please look at the page again"}))
+            p.stdin.close()
+            c, _ = spy.accept()
+            LIKE.append(json.loads(c.makefile().readline())["like"])
+            c.close()
+            p.wait()
+        os.remove(path)
+    return LIKE[0]
+
+
 def would(h, texts):
     """Whether the server, asked with all the time it wants, chooses for these messages itself. Where it would and did not, its answer came too late."""
-    r, at = [], [x for x in os.listdir(h + "/hippo/run") if not x.startswith(".")]
+    r, at = [], [x for x in os.listdir(h + "/hippo/run") if not x.endswith("~")]
     assert len(at) == 1, at
-    version = subprocess.run([E["BLIND_BIN"], "--version"], capture_output=True, text=True, check=True).stdout.split()[-1]
+    known = like(h, at[0])
     for t in texts:
         c = socket.socket(socket.AF_UNIX)
         c.settimeout(60)
         c.connect(f"{h}/hippo/run/{at[0]}")
-        c.sendall((json.dumps({"version": version, "session": "asked", "prompt": t}) + "\n").encode())
+        c.sendall((json.dumps({"like": known, "session": "asked", "prompt": t}) + "\n").encode())
         got = b""
         while not got.endswith(b"\n") and (more := c.recv(65536)):
             got += more

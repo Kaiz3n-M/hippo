@@ -67,8 +67,13 @@ pub fn close(home: &Path) {
     for f in ["memory.db", "memory.db-wal", "memory.db-shm", "llm-usage.json"] {
         chmod(&home.join(f), 0o600);
     }
-    for d in ["memory.db-index", "sessions", "run"] {
+    for d in ["memory.db-index", "sessions"] {
         chmod(&home.join(d), 0o700);
+    }
+    // As a link it is not used (`first`), and what it leads to is not hippo's.
+    let run = home.join("run");
+    if std::fs::symlink_metadata(&run).is_ok_and(|m| m.is_dir()) {
+        chmod(&run, 0o700);
     }
 }
 

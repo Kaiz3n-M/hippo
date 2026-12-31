@@ -125,6 +125,22 @@ pub fn sessions(conn: &Connection, ids: &[i64]) -> Vec<(i64, String)> {
     ids.iter().filter_map(of).collect()
 }
 
+/// How many live memories of `scope` have a known session, counted up to `most`.
+pub fn known(conn: &Connection, scope: &[String], most: usize) -> usize {
+    if !made(conn) {
+        return 0;
+    }
+    let of = |ns: &String| {
+        conn.prepare_cached(
+            "SELECT count(*) FROM (SELECT 1 FROM memory_origin o JOIN memories m ON m.id = o.id
+             WHERE o.session IS NOT NULL AND m.namespace = ?1 AND m.superseded_by IS NULL LIMIT ?2)",
+        )
+        .and_then(|mut q| q.query_row(rusqlite::params![ns, most as i64], |r| r.get::<_, i64>(0)))
+        .unwrap_or(0) as usize
+    };
+    scope.iter().map(of).sum()
+}
+
 /// The memories that came from `session`.
 pub fn from_session(conn: &Connection, session: &str) -> rusqlite::Result<Vec<i64>> {
     let mut q = conn.prepare_cached("SELECT id FROM memory_origin WHERE session = ?1")?;

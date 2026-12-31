@@ -1543,7 +1543,7 @@ pub mod source {
     }
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
@@ -1931,12 +1931,22 @@ impl Engine {
         std::mem::forget(std::mem::take(&mut self.indexes));
     }
 
-    /// Add a reranker after the indexes are built (no rebuild needed).
     /// The reranker, if one is loaded: to stop it from another thread.
     pub(crate) fn reads_with(&self) -> Option<Arc<Reranker>> {
         self.reranker.clone()
     }
 
+    #[cfg(test)]
+    pub(crate) fn encoder(&self) -> Option<Arc<dyn Encode>> {
+        self.encoder.clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn further(&self) -> Option<Arc<dyn Encode>> {
+        self.further.clone()
+    }
+
+    /// Add a reranker after the indexes are built (no rebuild needed).
     pub fn set_reranker(&mut self, reranker: Option<Arc<Reranker>>) {
         self.reranker = reranker;
     }
@@ -3279,6 +3289,42 @@ impl Engine {
         let hidden = self.hidden()?;
         let of = of.iter().filter(|(id, _)| !hidden.contains(id));
         Ok(of.filter_map(|(id, score)| Some(Hit { memory: found.remove(id)?, score: *score })).collect())
+    }
+
+    /// How many live memories the store has for `scope`, counted up to `most`; from
+    /// the database, without an index.
+    pub(crate) fn saved(&self, scope: &[String], most: usize) -> usize {
+        let of = |ns: &String| {
+            let sql = "SELECT count(*) FROM (SELECT 1 FROM memories WHERE namespace = ?1 AND superseded_by IS NULL LIMIT ?2)";
+            let n = self
+                .conn
+                .prepare_cached(sql)
+                .and_then(|mut q| q.query_row(params![ns, most as i64], |r| r.get(0)));
+            n.unwrap_or(0_i64) as usize
+        };
+        scope.iter().map(of).sum()
+    }
+
+    /// Whether all the encoders are there and have read every memory of `nss`.
+    pub(crate) fn reads_all(&mut self, nss: &[&str]) -> Result<bool> {
+        Ok(self.readers(nss)?.is_some_and(|r| r.further.is_some()))
+    }
+
+    /// Whether the memory `id`, as the best match for `query`, would keep `recall`
+    /// silent: it lacks what is asked for, or has it for something else.
+    pub(crate) fn not_asked(&mut self, nss: &[&str], query: &str, id: i64) -> Result<bool> {
+        let p = self.params;
+        let asks = p.asked_check && asked::asked(query).is_some()
+            || p.qualifier_check && asked::qualified(query).is_some();
+        if !asks {
+            return Ok(false);
+        }
+        let reranker = self.reranker.take();
+        let found = self.candidates_where(nss, query, |m| m.id == id);
+        self.reranker = reranker;
+        let found = found?;
+        let ranked: Vec<(f32, &Candidate)> = found.iter().map(|c| (0.0, c)).collect();
+        Ok(asked_missing(&p, &ranked) || qualifier_clash(&p, &ranked))
     }
 
     /// Whether these scopes hold a playbook for a prompt that asks for one.

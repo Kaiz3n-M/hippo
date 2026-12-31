@@ -581,6 +581,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let many = crate::many::asks_many(&query);
         let long = Engine::reads_long(p);
         engine.theirs = false;
+        // What the server chose has to fit into so many characters.
+        let mut room = None;
         let mut hits = if many {
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
@@ -588,7 +590,9 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             hits.iter().for_each(|h| engine.trace.put(h.memory.id, Why::Room));
             pack_many(hits)
         } else {
-            chosen(engine, ns, p)?
+            let (hits, by_server) = chosen(engine, ns, p)?;
+            room = by_server.then_some(crate::first::ROOM);
+            hits
         };
         let theirs = engine.theirs;
         let found: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
@@ -627,11 +631,16 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             let Some(l) = note(m, &notes) else { continue };
             let sure = sure.contains(&m.id);
             let left = if sure { cap } else { UNSURE_CHARS }.saturating_sub(body.len());
-            let (l, why) = if l.len() <= left {
+            let takes =
+                |l: &str, text: &str| l.chars().count().max(text.chars().count() + crate::first::LINE_CHARS);
+            let fits = |l: &str, text: &str| l.len() <= left && room.is_none_or(|r| takes(l, text) <= r);
+            let mut text = m.text.clone();
+            let (l, why) = if fits(&l, &text) {
                 (l, Why::Shown)
-            } else if sure {
+            } else if sure || room.is_some() {
                 // Smaller ones further down may still fit.
-                match note(&named(m), &notes).filter(|l| l.len() <= left) {
+                text = named(m).text;
+                match note(&named(m), &notes).filter(|l| fits(l, &text)) {
                     Some(l) => (l, Why::Begins),
                     None => continue,
                 }
@@ -640,6 +649,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             } else {
                 continue;
             };
+            room = room.map(|r| r.saturating_sub(takes(&l, &text)));
             let from = body.len();
             body.push_str(&l);
             body.push('\n');
@@ -695,8 +705,9 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
 }
 
 /// The memories for prompt `p`, by the running server where it has answered
-/// (`first`; then `Engine::theirs` is set), otherwise the hook's own.
-fn chosen(engine: &mut Engine, ns: &str, p: &str) -> Result<Vec<Hit>> {
+/// (`first`; then `Engine::theirs` is set), otherwise the hook's own; and whether
+/// they are the server's notes.
+fn chosen(engine: &mut Engine, ns: &str, p: &str) -> Result<(Vec<Hit>, bool)> {
     let mut first = engine.first.take();
     let mut hits = vec![];
     if !matches!(first, Some(Choice::These(_))) {
@@ -709,13 +720,27 @@ fn chosen(engine: &mut Engine, ns: &str, p: &str) -> Result<Vec<Hit>> {
     }
     engine.theirs = !matches!(first, None | Some(Choice::Yours));
     match first {
-        Some(Choice::These(ids)) => engine.these(&refs(&engine.scope(ns)), &ids),
+        Some(Choice::These(ids)) => {
+            let hits = to_show(engine, ns, &ids)?;
+            if !hits.is_empty() {
+                return Ok((hits, true));
+            }
+            engine.theirs = false;
+            Ok((own(engine, ns, p)?, false))
+        }
         Some(Choice::Best) => {
             let kept: Vec<i64> = crate::first::with_own(hits.clone(), vec![]).iter().map(|x| x.0).collect();
-            Ok(hits.into_iter().filter(|h| kept.contains(&h.memory.id)).collect())
+            Ok((hits.into_iter().filter(|h| kept.contains(&h.memory.id)).collect(), false))
         }
-        _ => Ok(hits),
+        _ => Ok((hits, false)),
     }
+}
+
+/// Of the server's notes those that are still there and may be shown.
+pub fn to_show(engine: &mut Engine, ns: &str, ids: &[(i64, f32)]) -> Result<Vec<Hit>> {
+    let mut hits = engine.these(&refs(&engine.scope(ns)), ids)?;
+    hits.retain(|h| inject::of(&h.memory).is_none());
+    Ok(hits)
 }
 
 /// The memories for prompt `p`, which does not ask for several together.

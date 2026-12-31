@@ -42,6 +42,10 @@ tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "io-std",
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
 toml_edit = "0.25.22"
 
+# To connect to a socket without waiting; tokio has it already.
+[target.'cfg(unix)'.dependencies]
+socket2 = "0.6"
+
 # Apple's BLAS for the reranker's matrix maths on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 candle-core = { version = "0.11", features = ["accelerate"] }

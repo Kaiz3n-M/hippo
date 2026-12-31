@@ -1155,6 +1155,29 @@ fn wants_encoder(cli: &Cli) -> bool {
     !(cli.no_model || cli.no_rerank || cli.no_encoder || cli.strict)
 }
 
+/// Why the prompt hook does not go by the running server's choice (`first`), with
+/// these settings; None if it does. What the server goes by was fitted with the
+/// encoders hippo comes with, and has no place for a threshold or a name check.
+fn not_first(cli: &Cli) -> Option<&'static str> {
+    if !cli.first_note {
+        Some("HIPPO_FIRST_NOTE")
+    } else if !wants_encoder(cli) || cli.encoder != sentence::DEFAULT_ENCODER {
+        Some("search without the encoders hippo-mem comes with")
+    } else if cli.threshold.is_some() {
+        Some("HIPPO_THRESHOLD is set")
+    } else if cli.name_check {
+        Some("HIPPO_NAME_CHECK is set")
+    } else {
+        None
+    }
+}
+
+/// `first::like`, with the settings that change what is found.
+fn first_like(cli: &Cli) -> String {
+    let checks = [cli.no_glossary, cli.no_attribute_check, cli.no_qualifier_check];
+    first::like(&format!("{checks:?} {} {}", cli.model, cli.reranker))
+}
+
 /// The models that `cli` searches with: what for, which, and whether it is on disk.
 fn models(cli: &Cli) -> Vec<(&'static str, &str, bool)> {
     let cache = home().join("models");
@@ -1536,8 +1559,7 @@ fn run_hook(
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     // A server that runs finds more, and then no model is needed here (`first`).
     let asks = rerank_ok
-        && cli.first_note
-        && wants_encoder(cli)
+        && not_first(cli).is_none()
         && format == hook::Format::Claude
         && input.session_id.is_some()
         && first::may_run(&home())
@@ -1558,7 +1580,16 @@ fn run_hook(
     engine.code = here(&project, input.cwd.as_deref());
     engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
     let asked = asks
-        .then(|| first::ask(&home(), &db_path(cli), &ns, input.session_id.as_deref()?, &input.prompt))
+        .then(|| {
+            first::ask(
+                &home(),
+                &db_path(cli),
+                &ns,
+                &first_like(cli),
+                input.session_id.as_deref()?,
+                &input.prompt,
+            )
+        })
         .flatten();
     let root = project.place.as_ref().map(|p| p.root.clone());
     let names = engine.own_names(&ns);
@@ -1735,6 +1766,12 @@ fn run_hook(
                     engine.first = a.answer(std::time::Instant::now() + first::LOOK);
                 }
                 engine.asked = engine.first.is_none().then_some(a);
+            }
+            // Where nothing of it can be shown any more, the hook needs its models after all.
+            if let Some(first::Choice::These(ids)) = engine.first.clone()
+                && hook::to_show(&mut engine, &ns, &ids)?.is_empty()
+            {
+                engine.first = Some(first::Choice::Yours);
             }
             let theirs = matches!(engine.first, Some(first::Choice::These(_)));
             // Then only a playbook still needs a model.
@@ -2385,7 +2422,7 @@ async fn run() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
-            let asked = cli.first_note && http.is_none() && wants_encoder(&cli);
+            let (asked, like) = (http.is_none() && not_first(&cli).is_none(), first_like(&cli));
             let (name, db) = (ns.clone(), db_path(&cli));
             let mut hippo = mcp::Hippo::new(engine, ns)
                 .with_first(asked)
@@ -2399,7 +2436,9 @@ async fn run() -> Result<()> {
             let e = shared.clone();
             let own = name.clone();
             let answer = move |session: &str, prompt: &str| first::answer(&e, &own, session, prompt);
-            let _listening = asked.then(|| first::listen(&home(), &db, &name, answer)).flatten();
+            let (e, own) = (shared.clone(), name.clone());
+            let can = move || first::can(&e, &own);
+            let _listening = asked.then(|| first::listen(&home(), &db, &name, &like, can, answer)).flatten();
             scrub::watch(db_path(&cli), scrub::EVERY);
             if defer {
                 models_in_background(cli, shared, true);
@@ -3102,7 +3141,7 @@ async fn run() -> Result<()> {
             for (status, msg) in setup::claude_code_status() {
                 say(shown(status), msg);
             }
-            let (ok, msg) = first::state(&home(), &db_path(&cli), &ns, cli.first_note && wants_encoder(&cli));
+            let (ok, msg) = first::state(&home(), &db_path(&cli), &ns, &first_like(&cli), not_first(&cli));
             say(mark(ok), msg);
             if let Some(hint) = all_notes_hint(&cli, &mut engine, &ns) {
                 say("--  ", hint);

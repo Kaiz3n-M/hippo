@@ -245,7 +245,7 @@ fn remove_dead_parts(dir: &Path) {
 }
 
 /// Whether a process may still run; true where that cannot be told.
-fn alive(pid: i32) -> bool {
+pub(crate) fn alive(pid: i32) -> bool {
     #[cfg(unix)]
     {
         unsafe extern "C" {

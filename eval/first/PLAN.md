@@ -12,7 +12,7 @@ Claude Code's prompt hook asks the server of the project that runs already which
   The best has to reach -1.5; then up to 8 notes that are at most 1.5 behind that line, 1,500 characters together with the rules.
 - **Rules** (`never`, `always`, `every`) for the message or a step of it stay, as the hook would show them.
 - **No note near enough:** of the hook's own choice the best one, and rules in it.
-- **The hook's own choice stands, as before,** if no server runs, if it has not loaded, is of another version or answers too late, if fewer than 5 of the 15 nearest notes have a known conversation (imports), for other languages than English, and for messages that ask for several things together.
+- **The hook's own choice stands, as before,** if no server runs, if it has not loaded, is of another build, has other settings or answers too late, if fewer than 5 of the 15 nearest notes have a known conversation (imports), for other languages than English, and for messages that ask for several things together. Since the second freeze also for short questions about a time or the past, where the best note would not pass the hook's checks for a short message, with a threshold or name check set, and where none of the server's notes can be shown.
 - **The wait.** The hook asks at once and begins its own choice at the same time. Notes in the server's answer end that; if the hook is done first, it waits up to 12 ms more for the answer.
 
 The weights were fitted on used material: eval/unseen/blind, both sets of eval/together, sde-bench's notes. All of its figures are development figures.
