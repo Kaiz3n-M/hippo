@@ -1,0 +1,73 @@
+
+700 notes, today 89%, the rule wins back 70% of the misses: gain of 7.7 points of sessions
+  projects x tasks    every part       parts        done
+  16 x 6 = 96                53%         48%         14%
+  19 x 6 = 114               61%         56%         14%
+  24 x 6 = 144               73%         67%         19%
+  30 x 6 = 180               83%         78%         22%
+  36 x 6 = 216               89%         85%         26%
+  24 x 12 = 288              94%         91%         31%
+  42 x 12 = 504             100%        100%         52%
+
+700 notes, today 89%, the rule wins back 50% of the misses: gain of 5.5 points of sessions
+  projects x tasks    every part       parts        done
+  16 x 6 = 96                31%         29%         10%
+  19 x 6 = 114               38%         35%         10%
+  24 x 6 = 144               46%         40%         12%
+  30 x 6 = 180               58%         50%         14%
+  36 x 6 = 216               64%         57%         16%
+  24 x 12 = 288              74%         67%         19%
+  42 x 12 = 504              95%         92%         33%
+
+700 notes, today 89%, the rule wins back 30% of the misses: gain of 3.3 points of sessions
+  projects x tasks    every part       parts        done
+  16 x 6 = 96                13%         12%          6%
+  19 x 6 = 114               16%         14%          6%
+  24 x 6 = 144               19%         16%          6%
+  30 x 6 = 180               24%         20%          8%
+  36 x 6 = 216               28%         23%          9%
+  24 x 12 = 288              35%         29%          9%
+  42 x 12 = 504              55%         49%         14%
+
+2500 notes, today 78%, the rule wins back 70% of the misses: gain of 15.4 points of sessions
+  projects x tasks    every part       parts        done
+  16 x 6 = 96                86%         80%         36%
+  19 x 6 = 114               91%         88%         42%
+  24 x 6 = 144               96%         93%         52%
+  30 x 6 = 180               99%         98%         62%
+  36 x 6 = 216              100%         99%         70%
+  24 x 12 = 288             100%        100%         79%
+  42 x 12 = 504             100%        100%         97%
+
+2500 notes, today 78%, the rule wins back 50% of the misses: gain of 11.0 points of sessions
+  projects x tasks    every part       parts        done
+  16 x 6 = 96                60%         53%         22%
+  19 x 6 = 114               70%         64%         27%
+  24 x 6 = 144               81%         73%         32%
+  30 x 6 = 180               89%         84%         41%
+  36 x 6 = 216               94%         91%         47%
+  24 x 12 = 288              97%         95%         56%
+  42 x 12 = 504             100%        100%         82%
+
+2500 notes, today 78%, the rule wins back 30% of the misses: gain of 6.6 points of sessions
+  projects x tasks    every part       parts        done
+  16 x 6 = 96                27%         23%         11%
+  19 x 6 = 114               33%         28%         12%
+  24 x 6 = 144               40%         33%         15%
+  30 x 6 = 180               47%         42%         19%
+  36 x 6 = 216               55%         48%         21%
+  24 x 12 = 288              66%         59%         25%
+  42 x 12 = 504              89%         84%         40%
+
+2500 notes, 50%, 24 x 6 = 144, by how alike two sessions of a task are, and how unlike the projects:
+  alike 0.3, spread 0.0: every part 75%, done 33%
+  alike 0.3, spread 0.5: every part 72%, done 33%
+  alike 0.3, spread 1.0: every part 64%, done 29%
+  alike 0.6, spread 0.0: every part 85%, done 34%
+  alike 0.6, spread 0.5: every part 81%, done 35%
+  alike 0.6, spread 1.0: every part 70%, done 31%
+  alike 0.8, spread 0.0: every part 94%, done 37%
+  alike 0.8, spread 0.5: every part 90%, done 36%
+  alike 0.8, spread 1.0: every part 78%, done 31%
+
+no gain at all, 24 x 6 (how often the bar holds by luck): every part 2.7%, done 2.8%
