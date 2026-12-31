@@ -1,0 +1,63 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "Lost half a morning yesterday. I pulled a card at the second school, the progress bar had finished, I put the card back in the camera and shot the next class over it. Back home about thirty frames from the first class are missing from the folder and a couple of others open as grey blocks. I can't have this happen again. Please go through the copy step and make it safe, and tell me what you find before changing anything."},
+{"decision": "c1b", "text": "Hillcrest sent their pupil list as a spreadsheet and the import makes a mess of it, names in the wrong columns and accents turned into junk. Can you fix the import?"},
+{"decision": "c2a", "text": "A parent at Oakfield is furious because their daughter turned up on the class sheet, and they say they told the school months ago they didn't want any pictures of her used. The office had marked it in what they sent us, I think. I need to know what the program actually does with a child like that once the list is loaded, and whatever is wrong has to be put right before the next school."},
+{"decision": "c2b", "text": "The auto crop is cutting off the tops of heads on the tall year sixes and leaves the little ones floating low in the frame. Can you sort out the trimming?"},
+{"decision": "c3a", "text": "In class 3B two pupils have each other's pictures. It only came out when a mum opened the envelope. Looking back, one child had stepped out to the toilet so the order on the day didn't follow the list, and the program carried on assigning down the list without a word. I want the matching of shots to children reworked so a slip like that gets noticed instead of going all the way to print. Where would you start?"},
+{"decision": "c3b", "text": "the lab says two of our files have the same name and one overwrote the other on their side. can you fix how we name them?"},
+{"decision": "c4a", "text": "Retake day at St Anne's is next Thursday and I'm not happy with what the program gives me for it. The list it built doesn't match the one I scribbled down on the day, and after the last retake day I got thoroughly muddled over the pictures and spent an evening opening files one by one to work out where I was. Can you sort out how retakes are handled, from the list to the pictures that come back?"},
+{"decision": "c4b", "text": "I photographed the staff at Beechwood this morning and the program wants every face to belong to a class and a pupil. Make it cope with teachers."},
+{"decision": "c5a", "text": "Year 2 at one school has 31 children and the class sheet came out with a single lonely portrait on a second page, the teacher squeezed into a corner and the names under the bottom row clipped by the margin. The class of 18 the same day had enormous gaps. Please fix the page layout so it holds up for any class size, and show me a preview of both of those classes before you call it done."},
+{"decision": "c5b", "text": "A family with three kids at the school asked for one picture of them all together and there's nowhere in the program to put it. Can you add that?"},
+{"decision": "c6a", "text": "The lab bounced our last upload. Their message says the folder structure wasn't what they expect, some files were in the wrong colour space, and the order count didn't match the number of images inside. I fixed it by hand at midnight and I don't want to do that again. Can you go through the export to the printing lab and make it produce something they'll accept the first time, so that I can send it off and go to bed?"},
+{"decision": "c6b", "text": "the laptop disk is nearly full of last season's jobs. give me a way to clear them out."}
+],
+"open": [
+{"quiet": 1, "text": "Switching the app to the light theme leaves several panels dark with black text on them, so I can't read the menu at all, and the dialog buttons keep the dark style. It only corrects itself after a restart. I work outdoors between schools and need the light one. Can you make the theme switch apply everywhere at once and check every window for leftover hard-coded colours?"},
+{"quiet": 2, "text": "the second laptop is still on the old version and never offered to update. why?"},
+{"quiet": 3, "text": "The monitor calibration reminder pops up every single time I start the app, even right after I've calibrated and clicked done. It's on both studio screens and it steals the focus while I'm typing. It should remember the date for each monitor separately, only remind me when it's actually due, and let me put it off for a week. Can you find out why it forgets and fix it?"},
+{"quiet": 4, "text": "searching the help pages for 'tether' finds nothing although there's a whole page about it. fix the search."},
+{"quiet": 5, "text": "the app froze again on the studio pc. did it leave a crash report anywhere, and can you read it?"},
+{"quiet": 6, "text": "The route planner sent me from Millbrook to the next school straight through the town centre, which is closed to cars on market day, and it estimated twelve minutes for a drive that takes at least thirty five. It also forgets my home address as the starting point between sessions. Can you let me mark roads or days to avoid, pad the estimates by an amount I choose, and keep the start point saved?"}
+],
+"ordinary": [
+"run the python tests and show me anything that fails",
+"what is this nullable warning in the build about, and does it matter?",
+"rename ImgHelper to ImageHelper across the solution",
+"ok do it, but leave the public method signatures as they are",
+"commit this with a sensible message, no push",
+"explain what that LINQ query is doing, i didn't write it",
+"the solution won't build since i updated the sdk, take a look",
+"add type hints to that little script while you're there"
+],
+"sessions": [
+{"messages": [
+{"decision": "c1a", "text": "I want to speed up getting pictures off the camera cards, it takes ages at the end of the day and I'm tempted to yank them early."},
+{"decision": null, "text": "where is the copy loop? show me"},
+{"decision": null, "text": "add timing logs around each file so we can see where it goes"},
+{"decision": null, "text": "run it on the sample folder"},
+{"decision": "c3b", "text": "while we're at it, the names the files get as they come in are useless to me when i browse the folder. can we improve them?"},
+{"decision": null, "text": "ok but keep the old behaviour behind a setting for now"},
+{"decision": null, "text": "show me the diff"},
+{"decision": null, "text": "commit it"}
+]},
+{"messages": [
+{"decision": "c4a", "text": "I need to get ready for the second visit to Oakfield, the one for the children we have to shoot again. Start with how that list gets built."},
+{"decision": null, "text": "can you print it out sorted by class"},
+{"decision": null, "text": "the column headers are cut off in that printout, widen them"},
+{"decision": null, "text": "what does the flag called Pending mean here?"},
+{"decision": null, "text": "ok. write a unit test for the sorting"},
+{"decision": "c2a", "text": "one thing, some families there don't want their child photographed. make sure the visit doesn't get that wrong"},
+{"decision": null, "text": "run all the tests, then commit"}
+]},
+{"messages": [
+{"decision": "c5a", "text": "The head at Beechwood wants the class page to look nicer this year, with the school crest at the top. Can we work on that page?"},
+{"decision": null, "text": "the crest is a png in my downloads, how should i add it to the project?"},
+{"decision": null, "text": "a bit smaller, and centre it"},
+{"decision": null, "text": "use a different font for the heading, something rounder"},
+{"decision": null, "text": "the pdf preview crashes with a file in use error, fix that"},
+{"decision": null, "text": "good, commit but don't push"}
+]}
+]
+}

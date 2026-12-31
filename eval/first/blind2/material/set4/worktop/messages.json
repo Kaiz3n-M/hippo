@@ -1,0 +1,63 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "the fridge housing on the last kitchen came out wrong, the appliance wouldn't slide in and we had to remake a side and the shelf under it. can you go through how the app sizes a cabinet with a built-in appliance, from the model picked on the tablet to the lines on the cut list, and tell me where it goes wrong? the model was a tall integrated fridge freezer. i want the oven towers checked too since they go through the same code i think, and fix what you find."},
+{"decision": "c1b", "text": "the lads say the stickers on cut parts don't tell them enough at the bench. can you redo the layout?"},
+{"decision": "c2a", "text": "we had a run of doors last week that came out a hair off once the edging was on. on a pair of doors next to each other you could see the gap was uneven, and one drawer front was catching. i measured a few and they don't match what the drawing says. can you trace how the cutting service works out the cut size from the finished size for edged parts, check it against the different tapes we stock, and put right whatever is off? please add a test with real numbers."},
+{"decision": "c2b", "text": "the packer is wasting loads of board on the oak veneer job, 9 sheets where i'd expect 7. can you make it pack tighter?"},
+{"decision": "c3a", "text": "mrs hallam rang this morning. she signed off the design a couple of weeks ago and now wants the larder unit 100 wider and a different handle, and maybe the worktop in another material. the office tried to edit it on the tablet and wasn't sure what would happen to the cut list and the orders that already went out. can you look at what the app does when a signed off design gets edited, and sort it so the office can handle her changes properly?"},
+{"decision": "c3b", "text": "we're sat waiting on hinges for the pearson kitchen again. look at how the app raises the order for fittings and fix it."},
+{"decision": "c4a", "text": "the run of units on the back wall of the last job was too long to go in, we had to cut down an end panel on site. the surveyor had taken three readings along that wall on the tablet and they weren't all the same, the house is old and nothing is square. can you find how the app turns those readings into the width it designs to, and check whether it did the right thing for this job? if not, fix it and tell me which other open jobs are affected."},
+{"decision": "c4b", "text": "add a button on the job page to book the mason in for templating the stone top. the office keeps doing it by phone and forgetting."},
+{"decision": "c5a", "text": "the offcut rack is overflowing and half of what's in the system isn't even there any more when someone goes to look. can you have a look at what the cutting service saves as a leftover after a job, and what it throws away? the list on the tablet is so long and so unreliable that people give up and just cut a fresh board, which is money in the skip. sort out what goes wrong and clean up the current list to match."},
+{"decision": "c5b", "text": "we've got snags from three fitted kitchens on sticky notes. make the app keep track of them until they're done."},
+{"decision": "c6a", "text": "the office put an install in for the tuesday after easter and it turned out it should never have gone in for that day and we had to ring and move it. the customer had already taken the day off work and was not happy. can you look at the booking screen and see what it actually checks before it lets a fitting day be chosen, then make it stop this happening? show me what you'd change first."},
+{"decision": "c6b", "text": "hinge cups on a tall door came out in the wrong place, the top one fouls a shelf. check the drilling output and fix it."}
+],
+"open": [
+{"quiet": 1, "text": "the sign-in screen on the workshop tablets is a pain with gloves on and dust all over the glass. people mistype, get locked out and then share whoever's session is still open. can you look at what we have now and suggest something quicker, maybe a short pin or tapping your name from a list, and say what we'd lose security wise with each? don't build anything yet, i want to show the foreman the options first."},
+{"quiet": 2, "text": "did the office database actually get backed up last night? find out, and tell me how we'd restore it if the machine died."},
+{"quiet": 3, "text": "add a dark mode to the office screens and let people bump the text size up."},
+{"quiet": 4, "text": "one of the vans nearly went out with its roadworthiness test expired, we only noticed because of the letter. i want reminders in the app for each van: test, service and tax, with the dates editable by the office, a warning a few weeks ahead on the home screen and an email to whoever looks after the vans. propose the table and screens, then build it in small steps."},
+{"quiet": 5, "text": "the tablet app just closes on people now and then and we never hear why. set up crash reporting that we can actually read."},
+{"quiet": 6, "text": "there's an old spreadsheet of past enquiries, about six years of it, that i want in the system so we can search it. it's messy: dates in three formats, phone numbers with spaces or not, some rows are two people crammed into one and there are obvious duplicates. write an importer that does a dry run first and lists everything it can't make sense of, so i can fix those by hand before anything goes into postgres."}
+],
+"ordinary": [
+"run the python tests for the cutting service and paste me just the failures",
+"rename JobRec to JobRecord everywhere, tablet app and service both",
+"explain what this does: const byRoom = groupBy(jobs, j => j.status)",
+"commit what you have with a sensible message, don't push",
+"yes go ahead, but only if the type check passes first",
+"the lint step is failing on CI, something about an unused import. fix it",
+"why does docker compose take so long to bring postgres up on my laptop?",
+"can you bump typescript to the latest minor and see if anything breaks"
+],
+"sessions": [
+{"messages": [
+{"decision": "c6b", "text": "the boring machine file for yesterday's doors looks off to me, can you dig into where it places the cups?"},
+{"decision": null, "text": "print me the coordinates it generated for the tallest door"},
+{"decision": null, "text": "that function is horrible to read, split it up without changing what it does"},
+{"decision": null, "text": "run the tests again"},
+{"decision": "c1b", "text": "while we're at it, whoever took those doors to the borer says the stickers on them were no help. have a look"},
+{"decision": null, "text": "ok show me the diff"},
+{"decision": null, "text": "commit both, separately"}
+]},
+{"messages": [
+{"decision": "c5a", "text": "someone went to the rack for a leftover of white mfc the system said we had, and it wasn't usable. look at how leftovers get recorded"},
+{"decision": null, "text": "how many are in the table right now, by material?"},
+{"decision": null, "text": "write that query into a script so i can rerun it"},
+{"decision": null, "text": "the script prints ids, i want the material names"},
+{"decision": null, "text": "fine. add an index if it's slow, but tell me first"},
+{"decision": null, "text": "commit it"}
+]},
+{"messages": [
+{"decision": "c3a", "text": "customer wants to swap a door style after signing off. what happens in the app if the office just changes it?"},
+{"decision": null, "text": "where in the code is that? give me file and line"},
+{"decision": null, "text": "whatever it tells the office at that point, word it so a human understands"},
+{"decision": null, "text": "add a test for it"},
+{"decision": "c3b", "text": "the new style needs different hinges too. check what gets ordered from the supplier and when"},
+{"decision": null, "text": "don't send anything to the supplier from my machine, stub it"},
+{"decision": null, "text": "ok run the whole suite"},
+{"decision": null, "text": "write me a short summary for the pull request"}
+]}
+]
+}

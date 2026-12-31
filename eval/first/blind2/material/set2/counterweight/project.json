@@ -1,0 +1,3 @@
+{"name": "counterweight",
+ "what": "The system (Go services, a Kotlin app for mechanics) of a firm maintaining lifts in offices and apartment blocks: trapped-passenger callouts, maintenance visits, controller fault codes, mechanics' safety, statutory inspections and reports to building managers",
+ "quiet": ["the sales team's list of prospective new buildings", "the language setting of the mechanics' app", "single sign-on for the office web pages", "the apprentices' college course attendance", "tyre and service bookings for the vans", "the canteen menu on the intranet"]}

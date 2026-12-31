@@ -1,0 +1,8 @@
+{"name": "sillage",
+ "what": "The workshop software (TypeScript web app, Python scripts, a balance bridge in Rust) of a perfume maker blending its own fragrances: formulas, weighing, safety limits, maceration, smelling trials, batches and bottle labels",
+ "quiet": ["password reset for staff accounts",
+  "the calendar of supplier and press visits",
+  "the gallery of bottle and box design sketches",
+  "the dark theme of the web app",
+  "setting up the app on a new office laptop",
+  "the perfumer's private board of inspiration notes and pictures"]}

@@ -1,0 +1,10 @@
+{"name": "belay",
+ "what": "The call-out software (a Go server, a Kotlin phone app, a web board at the base) for a volunteer mountain rescue team: paging, caller location, radio check-ins, gear records, helicopter requests and casualty notes",
+ "quiet": [
+  "certificates from first aid training courses",
+  "the donation page on the public website",
+  "sign-in and password reset for duty officers",
+  "minutes and agendas of the committee meetings",
+  "dark mode and text size in the phone app",
+  "the photo gallery on the public website"
+ ]}

@@ -1,0 +1,10 @@
+{"name": "fairway",
+ "what": "Upkeep software (Go server, TypeScript tablet app, C lantern firmware) for a coastal service's buoys and lighthouses: drift watch, lamp outages, tender trips, inspections, mooring chains, fog signals",
+ "quiet": [
+  "the print layout of the station name plates",
+  "the public web page telling each lighthouse's history",
+  "the yearly budget report for the harbour board",
+  "the importer for scanned engineering drawings of towers",
+  "the choice of screen language for staff",
+  "the nightly backup job of the server database"
+ ]}

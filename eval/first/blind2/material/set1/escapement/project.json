@@ -1,0 +1,3 @@
+{"name": "escapement",
+ "what": "The workshop system (Ruby web app for the counter, Rust tool for the timing machine) of a watch and clock repairer: intake, estimates, testing, spare parts, guarantees, collection and the order of work.",
+ "quiet": ["signing in on the counter computer", "the nightly backup of the workshop database", "the opening hours page of the website", "the staff holiday calendar", "updating the operating system of the bench computers", "font size and contrast of the screens"]}

@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Two bands ran into each other in Room B on saturday. The first one finished at 18:00 and was still carrying out the drum hardware when the next lot, booked from 18:00, walked in with their cases. Lerato at the desk says this happens most weekends and people get properly annoyed about losing the first ten minutes they paid for. Can you sort out how the calendar spaces bookings so this stops?"},
+  {"decision": "c2a", "text": "a band put a hold on friday night and never confirmed, and the slot sat blocked all week. nobody else could book it. fix that."},
+  {"decision": "c2b", "text": "We had a double promise on the Vox amp last week: two bookings on the same evening both had it listed, in different rooms, and one guitarist ended up playing through a practice combo and asked for money back. Also someone added three vocal mics an hour before arriving and nobody had set them out. Please look at how extra gear gets added to a booking and make it hold up."},
+  {"decision": "c3a", "text": "a drummer cancelled this morning for tonight and the app just removed the booking, no fee, nothing. the owner is not happy. look into it."},
+  {"decision": "c3b", "text": "When the Thursday 7pm slot in the big room opened up yesterday, it was gone within a minute to someone who happened to be looking at the app, while a band that had been asking for that exact time for weeks heard nothing until it was too late. They phoned us and were pretty upset. I'd like the server to handle freed slots in a fairer way. Can you work out what it does now and change it?"},
+  {"decision": "c4a", "text": "singer stood outside studio 2 last night with a code that didn't work, 15 minutes before their slot. check how door access is issued."},
+  {"decision": "c4b", "text": "A mother called: her son is 15, made an account with his own details and booked a late evening slot on his own, and she only found out from the bank statement. The studio owner says we can't have kids turning up alone at night with nobody knowing. The app currently asks for a birth date at signup and does nothing with it as far as I can see. Please deal with bookings for young musicians properly."},
+  {"decision": "c4c", "text": "the neighbours above Studio 3 complained again, a metal band was drumming there on sunday morning. stop that from being bookable."},
+  {"decision": "c5a", "text": "The disk on the control room computer in Studio 1 is completely full and last night's band couldn't record at all. There are takes on there going back to spring, some from bands who have asked us twice for their files, and others nobody will ever want. I don't want to just wipe it and lose something that matters. Can you write what should happen to recordings after a session, and get the machine out of this state?"},
+  {"decision": "c5b", "text": "the Tuesday regulars want Room A every week without rebooking by hand each time. can you add that?"},
+  {"decision": "c6a", "text": "A band booked Room C with an engineer for Saturday and no engineer showed up. It turns out Takumi was already down for another room at the same time, and the app happily accepted both. The band had driven an hour and could not record anything, so we refunded the lot. Please go through how an engineer gets attached to a booking and make sure this cannot happen again."},
+  {"decision": "c6b", "text": "bands keep playing past their end time and the next ones have to bang on the door. can the app do something about it?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The photo gallery on the room pages is really slow on phones. It seems to load every picture at full size before showing the first one, and on mobile data you stare at a grey box for ten seconds. Swiping also jumps two pictures at a time on some Android phones. Can you make it load smaller versions first and fix the swipe? A placeholder while each picture loads would be nice too."},
+  {"quiet": 2, "text": "the map pin for the north studio is on the wrong side of the river. where do we get the coordinates from?"},
+  {"quiet": 3, "text": "Dark mode in the phone app is half done. The settings screen looks fine, but the profile screen has black text on a dark grey background, the splash flashes bright white on start, and the icons in the tab bar vanish completely. It should follow the phone's setting and also allow choosing it by hand. Please go through the screens and fix the colours in one consistent way."},
+  {"quiet": 4, "text": "crash reports from the phone app arrive with minified stack traces. can you get the source maps uploaded with each build?"},
+  {"quiet": 5, "text": "The help pages with common questions are a mess: the same question about parking appears three times with different answers, some links lead to a blank screen, and there is no way to find anything without scrolling through the whole list. Gulsen is going to rewrite the texts, but we need the page grouped by topic and with a filter box at the top. Can you restructure it so the texts live in one file?"},
+  {"quiet": 6, "text": "staff say the admin sign-in rejects their password if the email has a capital letter in it. can you check?"}
+ ],
+ "ordinary": [
+  "run the server tests again, just the ones that failed",
+  "what is this decorator doing on line 40? short answer please",
+  "rename `tmp_list` in utils.py to something readable",
+  "commit that, message in the same style as the last few",
+  "yes do it, but keep the old function until i've looked",
+  "the expo build fails on a missing peer dependency, sort it",
+  "can you sort the imports in the server folder, nothing else",
+  "show me the diff for the typescript files only"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "need a cancel button on the booking detail screen in the phone app, with whatever should happen behind it"},
+   {"decision": null, "text": "show me the component before you change it"},
+   {"decision": null, "text": "make the button red and put it at the bottom"},
+   {"decision": null, "text": "add an 'are you sure' popup"},
+   {"decision": "c3b", "text": "and once a band has pulled out, who gets told the time is free? wire that up as well"},
+   {"decision": null, "text": "run the tests"},
+   {"decision": null, "text": "ok commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "we're swapping the keypad on studio 1 for a new model next week. go over how the app gets people in and adapt it"},
+   {"decision": null, "text": "where is the vendor client code, is it that lock_api file?"},
+   {"decision": null, "text": "add logging around the calls, without printing secrets"},
+   {"decision": null, "text": "the mock in the tests needs updating too"},
+   {"decision": null, "text": "`TypeError: missing 1 required positional argument: 'room_id'` when i run it, fix"},
+   {"decision": null, "text": "good. commit"}
+  ]},
+  {"messages": [
+   {"decision": "c5b", "text": "a choir wants the big room every other monday from march. does the server cope with that? make it"},
+   {"decision": null, "text": "write the migration but don't apply it yet"},
+   {"decision": null, "text": "explain the date maths, i don't trust it around the clock change"},
+   {"decision": null, "text": "add a test for the last weekend of march"},
+   {"decision": "c6a", "text": "they'd also like someone at the desk to record them each time. can that be part of the same thing?"},
+   {"decision": null, "text": "show me the api response for one of these"},
+   {"decision": null, "text": "fine, commit and open a draft pr"}
+  ]}
+ ]
+}

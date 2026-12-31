@@ -1,0 +1,2 @@
+{"name": "bouquet", "what": "A planning tool for wedding planners and their couples (TypeScript web app, Elixir backend, Postgres): guest replies, seating plans, supplier bookings, flower orders, budgets, the timeline of the day and the couple's own view.",
+ "quiet": ["the sign-in and password reset for planners", "the public portfolio page of the planning firm", "the nightly database backup and its restore", "the colour theme of the web app", "the deploy script for the staging server", "the help pages and tutorial videos for new planners"]}

@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "the guard at the bottling plant says he never knew the 01:00 round had started. can you look into how rounds get kicked off"},
+  {"decision": "c2a", "text": "complaint from the steelworks site: hall 4 has basically no signal, and last night the guard walked the whole round in there, took three pictures of a broken window and scanned everything. this morning the console showed nothing for that stretch until about 06:40, and one picture is still missing altogether. the handheld log just says 'upload failed, socket timeout' over and over. can you work out what's going on and fix it"},
+  {"decision": "c3a", "text": "checkpoint 7 at the paint factory wasn't scanned on the 02:00 round and nothing seemed to happen. please check the server side"},
+  {"decision": "c3b", "text": "a client rang about last night. their warehouse side door was standing open at around 3, the guard saw it, and the only trace we have is a free text note saying 'door open, ok now' with no time on the door itself and no picture. the client wants to know who was told and when, and i couldn't answer. we need the app to handle this properly, can you have a look at what it currently does when a guard reports an open door and sort out what's missing"},
+  {"decision": "c4a", "text": "two guards argued this morning about whether the night one actually passed on that the gate 2 key was missing. fix the handover screen so this can't get murky"},
+  {"decision": "c4b", "text": "we had an incident picture go into a client pdf with a cleaner's face clearly visible, plus a lorry driver standing behind her. the factory's works council has now written to us about it and my boss wants it dealt with this week. can you go through the path a picture takes from the handheld camera to what the client receives and change whatever needs changing so we don't get another letter like that"},
+  {"decision": "c4c", "text": "tag at the north fence is cracked and the handheld won't read it. guard is stuck on that point, what can we do in the app"},
+  {"decision": "c5a", "text": "bad one from saturday: a guard slipped on the loading ramp at the furniture factory and lay there for nearly fifty minutes before anyone in the control room noticed. he's ok, broken wrist, but it could have been much worse. the handheld was in his pocket the whole time and the console showed him as normal. can you dig into the lone worker code and tell me why nothing fired, then fix it"},
+  {"decision": "c5b", "text": "there's a welding contractor working nights in hall 2 next week. can the app deal with that? last time the guard raised an intruder alert on one of them"},
+  {"decision": "c5c", "text": "one of the handhelds died at 03:15 in the middle of a round and the rest of the night at that site is just blank in the console. the guard says it was at maybe a third when he started and he didn't think about it, and the control room thought he had stopped working. can you look at what the app does with the battery level and make it behave sensibly so this doesn't happen again"},
+  {"decision": "c6a", "text": "the monthly pdf for the chemical works shows 100% of rounds done for november but i know we dropped at least two. check the report generator"},
+  {"decision": "c6b", "text": "the alarm panel at the textile mill went off at 01:50 and the guard phoned me asking what he's supposed to do, whether to go and look or wait for someone. he had the handheld in his hand and there was nothing on it that helped. then the client asked the next day what we did and when. can you build or fix whatever the app should be doing when the factory's panel goes off"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "we need to tidy up the uniform records. right now jacket and boot sizes are in a free text field on the guard's profile, and when someone orders new kit nobody can tell what was already issued or returned. can you make a proper table for sizes and issued items, with issue and return dates, and a simple page in the console where the office can edit it"},
+  {"quiet": 2, "text": "the quote builder rounds the weekly price wrong when a prospective client asks for half hours. can you fix that"},
+  {"quiet": 3, "text": "anneke in the office got locked out again and the password reset mail link led to a blank page. she tried twice from the same browser and then from her phone, same result. the server log has 'invalid or expired token' even though she clicked within a minute. please find out why the reset flow for office staff is broken and fix it, and check that old links stop working once a new one is requested"},
+  {"quiet": 4, "text": "can we get a reminder to the office before a guard's first aid certificate runs out? we missed two this year"},
+  {"quiet": 5, "text": "the area manager wants to stop keeping the company car mileage in a spreadsheet. they want to enter date, start km, end km and purpose in the console, see a total per month, mark private trips separately, and export it for the accountant at year end. can you add that, only visible to them and the office lead? the old spreadsheet rows from this year should be importable too"},
+  {"quiet": 6, "text": "the dark theme of the web console makes table headers unreadable, and the small font option does nothing. fix please"}
+ ],
+ "ordinary": [
+  "run the elixir tests again, just the ones that failed",
+  "what does this pattern match in the supervisor tree actually do? explain briefly",
+  "rename fetch_all to list_sites everywhere it's used",
+  "commit what we have with a sensible message, don't push yet",
+  "yes go ahead, but keep the old migration file as it is",
+  "the typescript build complains about an unused import, clean that up",
+  "bump the kotlin version only if the build still passes afterwards",
+  "can you show me the diff of the last two commits side by side"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "the control room says they find out about skipped checkpoints way too late. have a look at how we treat a point that doesn't get scanned"},
+   {"decision": null, "text": "where is that logic? show me the module before changing anything"},
+   {"decision": null, "text": "ok. write a test that reproduces last night: points 1 to 6 scanned, 7 not, 8 scanned"},
+   {"decision": null, "text": "test output says ** (KeyError) key :site_id not found. fix the fixture"},
+   {"decision": "c4c", "text": "turns out 7 was skipped because the sticker had been painted over and wouldn't read. can you deal with that case too"},
+   {"decision": null, "text": "run mix format and commit"},
+   {"decision": null, "text": "give me two lines i can send the control room about what changed"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "i want to rework the shift change flow in the app, the 06:00 guard says it's a mess"},
+   {"decision": null, "text": "start by listing the screens involved and what each one saves"},
+   {"decision": null, "text": "the confirm button is off screen on the small handhelds, fix that first"},
+   {"decision": null, "text": "looks fine. rename HandoverVm to HandoverViewModel while you're in there"},
+   {"decision": null, "text": "gradle fails with 'unresolved reference: binding'. sort it"},
+   {"decision": null, "text": "good, commit that and write me a short changelog entry"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "clients are asking questions about the november monthly summaries. open up the code that builds them"},
+   {"decision": null, "text": "how long does generating one take right now?"},
+   {"decision": null, "text": "it feels far too slow to me. profile it and tell me the worst query"},
+   {"decision": null, "text": "if an index would help there, add one, but show me the migration first"},
+   {"decision": "c4b", "text": "also the pictures attached to incidents in that pdf show workers' faces and a number plate. take care of that"},
+   {"decision": null, "text": "regenerate the chemical works one into /tmp so i can eyeball it"},
+   {"decision": null, "text": "fine. commit both changes separately"},
+   {"decision": null, "text": "and remind me what the env var for the pdf renderer is called"}
+  ]}
+ ]
+}

@@ -1,0 +1,10 @@
+{"name": "fairlead",
+ "what": "Berth management software (Ruby on Rails, a tablet page for the harbour office) for a marina letting berths to sailing boats: berth fitting, visitor arrivals, the annual waiting list, gate fobs, crane slots and dinghy racks",
+ "quiet": [
+  "the sign-in screen for harbour office staff",
+  "the lost property list at the office",
+  "colours and logo of the public website",
+  "the calendar of sailing school courses",
+  "the service log of the pump-out station",
+  "the webcam picture from the breakwater"
+ ]}

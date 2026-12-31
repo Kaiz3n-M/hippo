@@ -1,0 +1,3 @@
+{"name": "canopy",
+ "what": "The software (Kotlin tablet app, Python server, TypeScript office page) of a firm that inspects and prunes town trees: inspection dates, field records, hazard alerts, crew planning, street closures and felling approvals.",
+ "quiet": ["signing in to the office web page", "installing the app on a newly bought tablet", "the nightly backup of the server database", "the logo and footer on printed quotes", "service reminders for the chipper and trucks", "the colours and dark theme of the app"]}

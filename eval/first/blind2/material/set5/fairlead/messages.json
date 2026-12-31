@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "the office wants the tablet to suggest who can lie alongside whom on the visitor wall. can you add that?"},
+  {"decision": "c1b", "text": "On Saturday evening we turned away a yacht because the tablet showed the visitor pontoon as full, but two of those places were held for bookings that never turned up. The skipper was not happy and went round the headland in the dark. Then on Sunday the opposite happened: we gave a place away and the booked boat arrived at half past nine. Please look at how we treat bookings that haven't arrived."},
+  {"decision": "c2a", "text": "three visitor gate fobs never came back this month. can you tighten up how the app hands them out and tracks them?"},
+  {"decision": "c2b", "text": "I came in on Monday to find four boats on the visitor pontoon that nobody had any record of. One had already left by nine, without paying, and another had plugged into shore power all night. The office closes at six in summer and people arrive well after that. Can we have something in the Rails app and on the tablet so that late arrivals are dealt with properly and we know who was here?"},
+  {"decision": "c3a", "text": "the system offered a 38 foot ketch a berth it could not physically get into. please check how we match boats to berths."},
+  {"decision": "c3b", "text": "There is a motor sailer on C pontoon whose stay ran out nine days ago and it is still sitting there. Nothing on the tablet flagged it, I only noticed because a new arrival was assigned the same place and rang me from the water. The owner isn't answering the phone. Can you make the software notice when a boat is still here after it should have gone, and do something sensible about it?"},
+  {"decision": "c4a", "text": "an annual berth came free on B this morning. make the app work out who on the waiting list should get the offer."},
+  {"decision": "c4b", "text": "The harbour master has been asked by the council how many people are living aboard in the marina, and we can't answer. Some we know by sight, a couple get their post at the office, and one family says they only stay weekends although their lights are on every night. I'd like the Rails app to hold this properly and apply whatever it needs to apply to them. Where do we start?"},
+  {"decision": "c5a", "text": "mooring holder on A12 is off cruising until september. add a way for the office to let their place to visitors meanwhile."},
+  {"decision": "c5b", "text": "The contractor is coming to replace decking on D pontoon from the 14th, probably for two weeks, though with them it could easily be three. Last time we did this on A the system carried on assigning visitors to places that had no walkway, and two annual holders turned up to find their boats moved without any warning. Please make sure that can't happen this time."},
+  {"decision": "c6a", "text": "two owners turned up for the crane at the same time on friday. can you sort out the booking screen?"},
+  {"decision": "c6b", "text": "The dinghy racks are a mess again. There are tenders on them that nobody has claimed since last year, some people have put two on one space, and three members are complaining that they pay for a rack slot and find someone else's inflatable in it. I want the app to know what is on each rack and to deal with the ones that shouldn't be there. Can you have a go?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The sign-in screen on the office tablet is a nuisance. It logs staff out in the middle of the morning, the password field loses focus when the on-screen keyboard appears, and after three wrong tries it just says error with no hint of what to do next. Can you go through the Rails session settings and the sign-in view and make it behave sensibly for people with cold wet fingers?"},
+  {"quiet": 2, "text": "add a lost property page: what was found, where, when, a photo, and whether someone has collected it."},
+  {"quiet": 3, "text": "We've had a new logo drawn and the committee has settled on a darker blue with a sand accent. I need the public website restyled to match: header, buttons, links and the favicon. Some of the current pale text on white is hard to read on a phone in sunlight, so please check the contrast as you go and tell me which combinations fail before you change them."},
+  {"quiet": 4, "text": "the sailing school wants its course calendar to show instructors and remaining places. can you add those two columns?"},
+  {"quiet": 5, "text": "The pump-out station was serviced twice last quarter and the only record is a note on the back of an envelope. I'd like a service log in the app: date, who did the work, what was done, parts replaced, cost, and when the next service is due, with a reminder on the office tablet a fortnight before. A simple export for the environmental inspector would help too."},
+  {"quiet": 6, "text": "the webcam picture from the breakwater has been frozen since tuesday but the page still shows it as live. fix that."}
+ ],
+ "ordinary": [
+  "run rspec on the models folder only and tell me what's red",
+  "bundle audit is complaining about an old gem, bump just that one",
+  "why is this query doing n+1? explain before you change anything",
+  "rename the helper method fmt_date to format_date everywhere",
+  "commit this on a new branch, don't merge it",
+  "yes, do it, as long as there's no migration involved",
+  "what's the difference between has_many through and habtm again?",
+  "rubocop is moaning about line length in routes.rb, tidy it up"
+ ],
+ "sessions": [
+  {"messages": [
+    {"decision": "c6a", "text": "the yard says the crane bookings on the tablet don't match how their day really goes, let's fix that"},
+    {"decision": null, "text": "show me the model for a slot first"},
+    {"decision": null, "text": "add a scope for the ones today, the controller query is ugly"},
+    {"decision": null, "text": "ok now make the day view show one column per hour"},
+    {"decision": "c6b", "text": "while you're at it, when a tender is lifted ashore by the crane can the screen offer it a rack space"},
+    {"decision": null, "text": "write a spec for that"},
+    {"decision": null, "text": "run the whole suite before i go home"}
+  ]},
+  {"messages": [
+    {"decision": "c3a", "text": "the berth suggestion list is too long and half of it is useless, i want to work on that today"},
+    {"decision": null, "text": "where do the dimensions get validated?"},
+    {"decision": null, "text": "the form lets me type metres with a comma and it saves zero, fix that"},
+    {"decision": null, "text": "ok back to the list, show the best few first"},
+    {"decision": null, "text": "diff please"},
+    {"decision": "c5a", "text": "should places whose annual holder is away show up in that list too? make it handle them"},
+    {"decision": null, "text": "good, commit both separately"}
+  ]},
+  {"messages": [
+    {"decision": "c4a", "text": "i need to sort out the waiting list page before renewals go out, staff can't tell who is next"},
+    {"decision": null, "text": "what columns does the applications table have?"},
+    {"decision": null, "text": "add pagination, it's one huge page at the moment"},
+    {"decision": null, "text": "show the date each person joined in day month year"},
+    {"decision": null, "text": "now put a button to send the offer from that row"},
+    {"decision": null, "text": "run it locally and check the button doesn't send real mail"},
+    {"decision": null, "text": "fine, commit"}
+  ]}
+ ]
+}

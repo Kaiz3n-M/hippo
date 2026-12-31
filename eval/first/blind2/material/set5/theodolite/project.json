@@ -1,0 +1,8 @@
+{"name": "theodolite",
+ "what": "The in-house software of a land surveying office (C# desktop program, Python processing scripts, PostGIS database): field data import, traverse adjustment, control points, client exports, drawings and boundary meetings.",
+ "quiet": ["the colour scheme and window layout of the desktop program",
+           "the built-in help pages of the desktop program",
+           "the automatic updater of the desktop program",
+           "the window that reports a crash",
+           "the address book of local suppliers",
+           "signing in with the office directory account"]}

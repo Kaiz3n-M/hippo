@@ -949,12 +949,13 @@ fn all_notes_over(needs: &whole::Needs, set: usize, newest: bool) -> String {
     );
     let limit = count(set);
     let (over, begins) = match needs.newest {
-        Some((n, tokens)) => (
+        Some((n, tokens, kept)) => (
             format!("more than the limit of {limit}"),
             format!(
-                "a session starts with the newest {n} ({} tokens), and the other {} are found by search",
+                "a session starts with {n} of them ({} tokens), {}; the other {} found by search",
                 about(tokens),
-                needs.notes - n
+                kept.told(),
+                if needs.notes - n == 1 { "one is".into() } else { format!("{} are", needs.notes - n) }
             ),
         ),
         None if newest && needs.tokens > set * whole::NEWEST => {
@@ -974,7 +975,8 @@ fn all_notes_over(needs: &whole::Needs, set: usize, newest: bool) -> String {
             onboard::command_name()
         ),
         None => format!(
-            "{head}, {over}: {begins}. That is more than `--all-notes` can give at a session start ({})",
+            "{head}{}: {begins}. That is more than `--all-notes` can give at a session start ({})",
+            if newest { format!(", {over}") } else { String::new() },
             count(whole::MOST)
         ),
     }
@@ -1842,6 +1844,7 @@ fn run_hook(
         _ => hooks.as_ref().map_or(0, |h| h.hooks(budget) - 1),
     };
     let newest = hooks.as_ref().is_some_and(|h| h.newest(input.cwd.as_deref(), budget));
+    let with_newest = newest || hooks.as_ref().is_some_and(|h| h.asks_newest(input.cwd.as_deref(), budget));
     let at_edits = || claude && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
     let start = || whole::Start { at: began, source: input.source.clone().unwrap_or_default() };
     if let Some(p) = part {
@@ -1940,7 +1943,7 @@ fn run_hook(
                     let (gone, need) = set_up.map_or((0, 0), |h| h.missing(budget));
                     let with_all = if all.is_err() && gone > 0 {
                         let trace = std::mem::take(&mut engine.trace);
-                        let x = whole::all(&mut engine, &ns, at_edits, budget, need - 1, false);
+                        let x = whole::all(&mut engine, &ns, at_edits, budget, need - 1, with_newest);
                         engine.trace = trace;
                         x?.is_ok()
                     } else {
@@ -1948,11 +1951,11 @@ fn run_hook(
                     };
                     st.begun = match &all {
                         Ok(w) if w.older > 0 => {
-                            Some(whole::Begun::Newest(w.notes().len(), w.older, w.others))
+                            Some(whole::Begun::Newest(w.notes().len(), w.older, w.kept, w.others))
                         }
                         Ok(w) => Some(whole::Begun::All(w.notes().len(), w.others)),
                         Err(_) if with_all => Some(whole::Begun::Missing(gone, need)),
-                        Err(whole::Not::Fits) if newest => Some(whole::Begun::Far(budget)),
+                        Err(whole::Not::Fits) if with_newest => Some(whole::Begun::Far(budget)),
                         Err(whole::Not::Fits) => Some(whole::Begun::Over(budget)),
                         Err(_) if claude && (off_here || cli.all_notes == Some(0)) => Some(whole::Begun::Off),
                         Err(_) => None,

@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "since the last update the import sorter broke one of our scripts: it moved an import above the sys.path tweak and now the module isn't found. can you fix it?"},
+  {"decision": "c2a", "text": "Someone on the payments team says their line length setting is being ignored. Their repo is a monorepo with a config at the root and another one in services/api, and they also had a typo in one key, which they only noticed by accident after a week. Can you trace how we pick up config for a file under services/api/handlers and work out why their setting has no effect?"},
+  {"decision": "c2b", "text": "a user ran the fix command, hit ctrl-c halfway through and says one of their python files is now half empty. please look into how we write fixes."},
+  {"decision": "c3a", "text": "We're getting a complaint from the data team: after running the formatter, a long SQL query kept in a Python string and a couple of very long URLs in TypeScript comments came out looking different or still got flagged as too long, and they can't tell what they're supposed to do about it. Please go through the line wrapping code, reproduce it with a small example of each, and change the behaviour so it's sensible for them."},
+  {"decision": "c3b", "text": "windows users say every file shows as completely changed in git after formatting. can you sort that out?"},
+  {"decision": "c4a", "text": "I put a silencing comment above a decorated Python function to quiet the complexity finding, and it still gets reported on the def line. In another file, though, one comment at the top of a block seems to hide far more than I meant, including an unrelated unused import that bit us in production on Friday. Please work out what our comment handling actually covers and fix it so that both of these behave properly."},
+  {"decision": "c4b", "text": "in CI the changed-only check on a PR reported nothing, but main broke right after the merge with an unused import. why did we miss it?"},
+  {"decision": "c4c", "text": "I upgraded the binary this morning and ran the checker on our biggest repository. It finished in under a second and printed exactly the same findings as yesterday, including two from a rule that the new version is supposed to have removed. When I deleted the .hemline directory and ran again, the output was different and took forty seconds. Please find out why the old results were reused and make sure this can't mislead people again."},
+  {"decision": "c5a", "text": "our pipeline went green although the checker printed a parse error for one file. can you check the status it returns?"},
+  {"decision": "c5b", "text": "Feedback from a few people using the editor plugin: when they hit save while still in the middle of typing, lines jump around, an import they had just added but not yet used disappeared, and on one large file saving now hangs for a couple of seconds. Look at the save handler in the TypeScript plugin and change it so that saving stops getting in their way, without turning the whole thing off for them."},
+  {"decision": "c6a", "text": "the checker is reporting 900 problems in our protobuf output under src/gen. make it stop."},
+  {"decision": "c6b", "text": "The platform team wants to switch the tool on for a seven year old repository next sprint. A first run gave about 4,000 findings and they're not going to fix those before turning it on in CI, but they do want new problems to fail the build. They're also worried that editing a file will suddenly surface all its old stuff again because line numbers shift. Can you design and implement what we need for that?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The search box on our documentation website is nearly useless at the moment. Typing 'install' returns nothing, typing part of a word only matches whole words, and on a phone the list of results hangs off the right edge of the screen so you can't tap anything. Can you look at how the search index is built and at the results dropdown, and suggest what to change before you change it?"},
+  {"quiet": 2, "text": "the install script fails on a fresh mac with 'permission denied' on /usr/local/bin. can you make it cope?"},
+  {"quiet": 3, "text": "zsh tab completion stops offering subcommands after i type a global flag. bash is fine. please fix"},
+  {"quiet": 4, "text": "The benchmark suite for very large repositories gives numbers that swing by thirty percent between two runs on the same machine, so we can't tell whether a change made us slower. I'd like it to repeat each scenario several times, report the median and the spread, and write the results as JSON that we can compare across commits. Please start by reading what the harness does today."},
+  {"quiet": 5, "text": "An outside author wrote to say they can't work out how to register their new rule plugin: the trait they implemented compiles, but their rule never shows up in the list, and the only example we ship uses an API that no longer exists. Please walk through the registration path as if you were them, update the example so it builds, and make the failure say something helpful."},
+  {"quiet": 6, "text": "the panic crash report doesn't include the version or the OS, so bug reports are useless. add them"}
+ ],
+ "ordinary": [
+  "run cargo clippy on the workspace and show me only the warnings",
+  "what does the lifetime on that parser struct actually tie together?",
+  "rename `do_stuff` in the plugin's client.ts to something that says what it does",
+  "yes go ahead, but don't touch Cargo.lock",
+  "commit what we have with a short message, no push",
+  "bump the typescript version in the plugin and see if it still builds",
+  "why is the debug build taking four minutes now? check what got added",
+  "split that 300 line match arm into functions, same behaviour"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c1a", "text": "a user says sorting reorders their `import django; django.setup()` block and it crashes. reproduce it first"},
+   {"decision": null, "text": "ok good. which function decides where one block ends?"},
+   {"decision": null, "text": "add a test with exactly their snippet before changing anything"},
+   {"decision": null, "text": "now fix it, smallest change you can"},
+   {"decision": "c6a", "text": "also they say it rewrote the imports inside their migrations folder, which django generates. deal with that too"},
+   {"decision": null, "text": "run the whole test suite"},
+   {"decision": null, "text": "commit both separately"}
+  ]},
+  {"messages": [
+   {"decision": "c4c", "text": "second runs are barely faster than first runs on CI. have a look at why we're not reusing anything there"},
+   {"decision": null, "text": "print the timing per phase so we can see it"},
+   {"decision": null, "text": "explain how we decide a file can be skipped, line by line"},
+   {"decision": null, "text": "ok now fix it, but keep the old function around until i've read it"},
+   {"decision": null, "text": "clippy is complaining about the clone, fix that"},
+   {"decision": null, "text": "write me a two line summary for the PR"}
+  ]},
+  {"messages": [
+   {"decision": "c5b", "text": "the plugin does nothing on save for .tsx files, only .ts and .py. please fix"},
+   {"decision": null, "text": "how do i launch the extension host to try it?"},
+   {"decision": null, "text": "it works now. tidy up the logging you added"},
+   {"decision": null, "text": "the activation code is a mess, can you split it up without changing what it does"},
+   {"decision": "c4a", "text": "while you're in there: add a quick action that inserts the ignore comment for the warning under the cursor"},
+   {"decision": null, "text": "name the command hemline.ignoreHere"},
+   {"decision": null, "text": "add a changelog entry and commit"}
+  ]}
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "At the Oostveld station the screen was packed solid with duckweed and reed cuttings on Monday morning, and the pumps had been running against it for hours. The operator says the rake never came on, or if it did it gave up. Please look at how the screen cleaning is triggered and what happens when it cannot clear the blockage, and fix it so this does not repeat during the mowing season."},
+  {"decision": "c2a", "text": "The level sensor at station 4 jumped to 9.99 m for a minute and both pumps started flat out in a nearly empty well. Please stop that from happening."},
+  {"decision": "c2b", "text": "Henk went out to station 2, switched the pumps to hand at the cabinet to clear a blockage, and a few minutes later the central server started one of them again while he was still busy with the hatch open. That is dangerous and must not be possible. Go through the box code and the server and find out how a remote order got through, and make the handling of the hand switch right from start to end."},
+  {"decision": "c3a", "text": "The river was high on Sunday and the outfall sluice still opened on schedule, so water ran the wrong way into the polder for a while. Fix the opening logic."},
+  {"decision": "c3b", "text": "The mobile link to the Noorderwiel station was down for almost two days after the storm. When it came back we found the box had simply held the last order it received the whole time, and there is a gap in the history for that period. I want you to check the C code for what it does without the server, and make it do something sensible on its own, including what happens at the moment the link returns."},
+  {"decision": "c4a", "text": "Pump A at station 6 has 3100 running hours and pump B has 240. Change the control so the wear is spread better."},
+  {"decision": "c4b", "text": "Saturday night a high level alarm at station 3 sat unanswered for over an hour. The person on the rota had their phone on silent and nothing else happened, the message just stayed red on the panel where nobody was looking. Please look through the notification code and change it so that an alarm cannot go unnoticed like that again, and show me what the duty officer would receive."},
+  {"decision": "c5a", "text": "The energy contract now gives hourly prices, and they are often lowest between 1 and 5. Can you make the server shift pumping into the cheap hours?"},
+  {"decision": "c5b", "text": "The forecast on Friday gave 45 mm in six hours and the system did nothing until the water was already rising everywhere. We ended up with flooded fields near the Kerkpad. I would like the server to read the rain forecast and lower the polder in advance. Please propose how that should work, which stations take part, how far down it may go, and then build it in Go with tests."},
+  {"decision": "c5c", "text": "It has been dry for five weeks and the farmers in the south part want river water let in. Add a way to do that through the inlet from the panel."},
+  {"decision": "c6a", "text": "The fisheries officer phoned: the eel run has started and their counter at station 1 shows injured fish after our pumps ran on Tuesday night. They want to know what the system does during the migration period and they want it changed if it does nothing. Please find the relevant code, explain the current behaviour to me in plain words, and then adjust it so the fish are protected without letting the polder flood."},
+  {"decision": "c6b", "text": "It is the first of April next week. Make sure the switch to the summer target levels happens properly this year, last time it was a mess."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Several board members say they are signed out of the web panel every few minutes and have to type their password again, and on the tablet the sign-in button stays greyed out after autofill. Also there is no way to reset a forgotten password without asking me. Please look at the session handling and the form, fix both problems, and add a reset link that is valid for a short time only."},
+  {"quiet": 2, "text": "The spare parts list shows the same gasket three times in a row under slightly different spellings. Can you merge duplicates and stop new ones from being entered?"},
+  {"quiet": 3, "text": "The land registry sent a new export of parcels and owners. When I load it into the address book, names with accents come out garbled, parcels with two owners keep only one, and people who sold their land are still listed. Write an import that handles these cases, shows me what would change before anything is saved, and keeps the old entry in a history so we can look back."},
+  {"quiet": 4, "text": "We scanned three boxes of old handwritten logbooks. Can you write an import that takes the typed-up CSV and links each row to its scan?"},
+  {"quiet": 5, "text": "The public history page has the 1953 photo stretched sideways and the captions overlap on phones."},
+  {"quiet": 6, "text": "The photo archive of dike inspections has become unusable. There are some thousands of pictures named IMG_0001 and up, many of them uploaded twice, and there is no way to find the ones for a given stretch of dike. Make the upload read the position and date from the picture, sort them by dike section, skip exact duplicates, and give the archive a simple map view with a filter by year."}
+ ],
+ "ordinary": [
+  "run go test ./... and tell me only what fails",
+  "what does this select statement in main.go do? explain it briefly",
+  "rename StationCfg to SiteConfig everywhere",
+  "commit this, message in english, no push",
+  "yes, do it, but only if the tests still pass afterwards",
+  "the makefile for the box code warns about an implicit declaration, fix that",
+  "can you upgrade svelte to the latest minor version and check the build?",
+  "add a comment above that function saying why the mutex is there"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4b", "text": "the duty officer says they got 30 texts in ten minutes from one station last night. look at the alarm sending"},
+   {"decision": null, "text": "which file builds the text of the message?"},
+   {"decision": null, "text": "include the station name first, then the fault"},
+   {"decision": null, "text": "add a test with a fake sms gateway"},
+   {"decision": "c2a", "text": "turns out it was a flapping level sensor in that well. look at how we treat readings like that too"},
+   {"decision": null, "text": "show me the diff"},
+   {"decision": null, "text": "ok commit, two separate commits"}
+  ]},
+  {"messages": [
+   {"decision": "c3a", "text": "i want the panel to show why the outfall sluice is shut at any given moment. start by finding where that is decided"},
+   {"decision": null, "text": "put the reason in the api response as a string"},
+   {"decision": null, "text": "now show it in the svelte component, small grey text under the status"},
+   {"decision": null, "text": "the text wraps badly on mobile, fix"},
+   {"decision": null, "text": "run the frontend tests"},
+   {"decision": null, "text": "good. commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "the fish season dates are hardcoded in the box firmware, i want them configurable from the server"},
+   {"decision": null, "text": "what format does the box config use now?"},
+   {"decision": null, "text": "ok add two fields for start and end, and validate them"},
+   {"decision": null, "text": "the build for the arm target fails, have a look"},
+   {"decision": "c3b", "text": "also what does the box do with these dates if it reboots while it can't reach the server? check that and handle it"},
+   {"decision": null, "text": "write a short note in the readme"},
+   {"decision": null, "text": "commit on a branch called fish-dates"},
+   {"decision": null, "text": "and list what i still have to test on the real box"}
+  ]}
+ ]
+}

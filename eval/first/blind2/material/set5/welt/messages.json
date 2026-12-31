@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "We had a mix-up at the counter on Saturday. A customer was given a pair of brown brogues that looked exactly like theirs but belonged to someone else, and we only found out when the real owner came in on Monday. Both pairs were in for heels and both tickets had been opened the same morning. Please look at how shoes get labelled when they come in and how the counter checks them on the way out, and close whatever gap let this happen."},
+{"decision": "c1b", "text": "A heel raise went in as 15 and the workshop built 15 mm, but the prescription meant 1.5 cm total including the sole. Can you fix the entry form so this can't be misread?"},
+{"decision": "c2a", "text": "A customer brought back a pair of boots this morning where the sole we glued yesterday afternoon had already lifted at the toe. According to the ticket they collected it about three hours after it was pressed. The counter application showed the job as ready and let us hand it over without any warning at all. Can you check what decides when a glued job counts as ready, and change it so that we don't give out work too early again?"},
+{"decision": "c3a", "text": "The last pair of lasts from the CNC came out 6 mm short at the heel, and the scan has a big hole in the mesh there. Why did the tool accept it?"},
+{"decision": "c3b", "text": "The bench list this morning had a routine heel tip job at the top and an orthopaedic pair promised for noon somewhere near the bottom. Piet worked straight down the list, as you would, and the customer with the orthopaedic shoes had to wait in the shop for an hour and a half. Please go through how the queue for the bench is sorted and make it put things in an order that actually works for us."},
+{"decision": "c4a", "text": "The shelf behind the counter is full of finished shoes, some of them from last spring. Can the system do something about pairs nobody picks up?"},
+{"decision": "c4b", "text": "Yesterday Marta opened up a pair that was in for a simple resole and found the welt rotten halfway round. She did the extra work because it obviously needed doing, and at pickup the customer refused to pay more than the price on the ticket. There was nothing in the application to record what she found or whether anyone had spoken to them. Can you add proper handling for a job that grows once it is on the bench?"},
+{"decision": "c5a", "text": "Two orthopaedic customers turned up for a fitting at 10:00 today and we only have one fitting room and one fitter. Can you fix the booking so this stops happening?"},
+{"decision": "c5b", "text": "The insurer has rejected our claim for a pair of custom shoes because of the prescription we worked from. It was dated well before the customer came in with it, and I also notice the box for the prescribing doctor's specialty is empty on the record. The counter let us open the order regardless. Could you look at what is checked when a prescription is entered, and stop us starting work on one that will not be paid?"},
+{"decision": "c6a", "text": "Same sandals are back for the third time with the strap coming off, and the counter just charged them full price as a new job. Sort that out please."},
+{"decision": "c6b", "text": "We ran out of the 6 mm crepe sheet on Wednesday with four jobs waiting for it. One of them was done in a different rubber by whoever was on the bench, and the customer noticed and was not happy. The others just sat there and nobody rang anyone. I'd like the application to deal with this properly when the material on a ticket is not in the cupboard. Can you have a look at what happens now and propose a change?"},
+{"decision": "c6c", "text": "Mr. Aalders wants a new pair and we can't tell whether we still have their lasts or if they are still any good. Can you fix what the record shows and does here?"}
+],
+"open": [
+{"quiet": 1, "text": "The holiday planner is letting two people who cover for each other book the same week off without saying anything. In August both of our trained stitchers are marked away from the 10th to the 14th and nobody noticed until today. I would like a clear warning when this is entered, with the option for me to override it. Can you find where leave requests are saved and add that check?"},
+{"quiet": 2, "text": "The first aid cabinet check list still asks for eye wash that we replaced with a wall station. Can you take that item off and add the station instead?"},
+{"quiet": 3, "text": "The nightly backup of the database server failed on Sunday and Monday with 'could not write to output file: No space left on device'. I deleted a few old dumps by hand to get it going again, but that isn't something I want to remember to do. Can you make the backup script remove old dumps itself, keeping two weeks of daily ones and a few monthly ones, and send a warning when the disk is nearly full?"},
+{"quiet": 4, "text": "Our older colleague can't read the counter screen. Can you add a setting for larger text, and a darker colour scheme with more contrast?"},
+{"quiet": 5, "text": "The service log for the finishing machine only lets me type a date and a free note. Last week the technician replaced the extraction filter and the belt on the same visit, and I want to record those as separate items, each with the next date it is due, so that I can see at a glance what is overdue. Could you extend the log to do that and carry over the old notes so nothing is lost?"},
+{"quiet": 6, "text": "The music player in the waiting area stops after one album and then sits silent all afternoon. Can you make it carry on?"}
+],
+"ordinary": [
+"Run the unit tests for the counter project and tell me what's red.",
+"Can you explain what this LINQ query is doing, line by line?",
+"Rename CustRec to CustomerRecord across the solution, please.",
+"Commit what we have with a sensible message, but don't push yet.",
+"Yes, do it, provided the existing migrations stay untouched.",
+"The Python linter complains about line lengths, please tidy those files.",
+"Which NuGet packages are out of date? Just list them, don't upgrade.",
+"Undo the last change to the logging config, it's far too noisy now."
+],
+"sessions": [
+{"messages": [
+{"decision": "c3a", "text": "The foot scan tool passed a scan this morning where half the toes were missing. Can you look at the checks it runs?"},
+{"decision": null, "text": "Show me the function that does that."},
+{"decision": null, "text": "Please print the point counts for the last five scans so I can compare them."},
+{"decision": null, "text": "All right. Write a test using the bad scan as an example."},
+{"decision": "c6c", "text": "Related: when we reorder for an old customer, I want it to be obvious whether we can use their existing lasts. Can you look at that too?"},
+{"decision": null, "text": "Good. Show me the diff first."},
+{"decision": null, "text": "Commit it."}
+]},
+{"messages": [
+{"decision": "c4b", "text": "I need the ticket screen to cope with extra work found halfway through a repair. Can we start on that?"},
+{"decision": null, "text": "Where is the ticket status defined? Show me."},
+{"decision": null, "text": "Can you draw me the status changes as a simple list?"},
+{"decision": null, "text": "Fine, go ahead, but keep the database change in its own migration."},
+{"decision": "c6b", "text": "Another thing on the same screen: today the leather we had picked for a job turned out to be used up. What can we do there?"},
+{"decision": null, "text": "Run the tests again."},
+{"decision": null, "text": "Commit, and add a short note to the changelog."}
+]},
+{"messages": [
+{"decision": "c5a", "text": "Our fitter is now only in on Tuesdays and Fridays. Please update the way fittings get booked."},
+{"decision": null, "text": "Which file holds the opening times it uses?"},
+{"decision": null, "text": "Could you make that configurable and not hard-coded?"},
+{"decision": null, "text": "Add a test for a booking on a Wednesday."},
+{"decision": null, "text": "It fails on my machine with a time zone error, can you check?"},
+{"decision": null, "text": "Good, commit it on a new branch."}
+]}
+]
+}

@@ -1,0 +1,7 @@
+{"name": "apiary", "what": "The members' system of a beekeepers' association (Elixir web app, SQLite, Python on hive scales): swarm calls, shared extractors and kit, treatment records, honey checks and mentors",
+ "quiet": ["the archive of committee meeting minutes",
+  "the photo gallery from the summer open day",
+  "signing in with an emailed link",
+  "the poll for choosing the summer outing date",
+  "printing certificates for the annual show",
+  "embedding recorded evening talks on the public site"]}

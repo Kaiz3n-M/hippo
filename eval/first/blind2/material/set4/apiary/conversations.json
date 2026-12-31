@@ -1,0 +1,218 @@
+[
+{"id": "c1", "messages": [
+{"role": "user", "text": "morning. mix deps.get is failing on the new laptop, something about hex"},
+{"role": "assistant", "text": "Morning! Hex itself isn't installed there yet. Run `mix local.hex` once and then fetch again."},
+{"role": "user", "text": "that did it. right, swarm season soon. last year 4 people drove to the same swarm"},
+{"role": "assistant", "text": "That sounds frustrating for everyone. I can send each call to one collector at a time; who should be asked first?"},
+{"role": "user", "text": "nearest one on the list. they get 20 mins to say yes then it goes to the next"},
+{"role": "assistant", "text": "Each call now goes to the nearest collector, and moves on to the next after 20 minutes without a yes."},
+{"role": "user", "text": "the text message has the callers name spelled with weird symbols"},
+{"role": "assistant", "text": "The gateway was getting Latin-1 while we hold UTF-8. I fixed the encoding, so accented names come through properly."},
+{"role": "user", "text": "ta. also dont send a swarm to anyone who has had one already this week, share them round. newbies are desperate for bees"},
+{"role": "assistant", "text": "Anyone who has collected a swarm in the last seven days is now skipped."},
+{"role": "user", "text": "next thing, the map. a member had two hives nicked and the map shows exactly where everyones apiary is"},
+{"role": "assistant", "text": "I'm sorry to hear that. I can blur the positions; who still needs to see the exact spot?"},
+{"role": "user", "text": "only the owner and the bee inspector liaison. everyone else gets a 1km square, no pin"},
+{"role": "assistant", "text": "Done: others now see only a 1 km square, while the owner and the inspector liaison see the exact position."},
+{"role": "user", "text": "exports too. the csv the secretary downloads had full coords in"},
+{"role": "assistant", "text": "Good catch. Exports now carry the square only, whoever downloads them."},
+{"role": "user", "text": "whats the difference between Repo.all and Repo.stream, asking for a friend"},
+{"role": "assistant", "text": "`all` loads every row at once; `stream` hands them over in batches inside a transaction. For our few hundred members `all` is fine."},
+{"role": "user", "text": "k. lapsed members. people stop paying and still book the kit"},
+{"role": "assistant", "text": "I can block bookings when a subscription runs out. Would you like any grace period?"},
+{"role": "user", "text": "subs run out 31 march, give them till 30 april. after that no new bookings but they keep their hive records, read only"},
+{"role": "assistant", "text": "From 1 May an unpaid member can't book anything, and their hive records stay visible but read-only."},
+{"role": "user", "text": "and still let them return things!! dont lock anyone out of checking kit back in"},
+{"role": "assistant", "text": "Of course: returns work for everyone, paid up or not."},
+{"role": "user", "text": "the footer says 2024"},
+{"role": "assistant", "text": "It was typed in by hand. It now takes the current year."},
+{"role": "user", "text": "lovely. run the tests"},
+{"role": "assistant", "text": "All 88 passed."},
+{"role": "user", "text": "push please, kettles on"},
+{"role": "assistant", "text": "Pushed. Enjoy your tea!"}
+], "decisions": [
+{"id": "c1a", "about": "who can see where members keep their colonies", "parts": [
+{"said": "c1", "text": "Only the owner and the bee inspector liaison see an apiary's exact position."},
+{"said": "c1", "text": "Everyone else sees only a 1 km square with no pin."},
+{"said": "c1", "text": "Exports carry only the square, whoever downloads them."}], "replaced": []},
+{"id": "c1b", "about": "what happens to people whose yearly subscription has not been paid", "parts": [
+{"said": "c1", "text": "Unpaid members have until 30 April before anything is blocked."},
+{"said": "c1", "text": "After that they cannot make new bookings, but their hive records stay readable and cannot be edited."},
+{"said": "c1", "text": "They can always check borrowed kit back in."}], "replaced": []}
+]},
+{"id": "c2", "messages": [
+{"role": "user", "text": "the site was down sunday, anything in the logs?"},
+{"role": "assistant", "text": "The disk filled up with old database copies and SQLite could not write. I removed the oldest copies and it is back."},
+{"role": "user", "text": "right. varroa. half the members put supers back on while the strips are still in"},
+{"role": "assistant", "text": "That is worth stopping. I can use the treatment record to warn or block a harvest; which would you like?"},
+{"role": "user", "text": "block. no honey batch from a hive until 14 days after the strips come out, not from when they go in. a warning gets ignored"},
+{"role": "assistant", "text": "A hive now can't be added to a honey batch until 14 days after its strips are recorded as removed."},
+{"role": "user", "text": "and if nobody recorded them coming out, its still blocked. no guessing from the packet dates"},
+{"role": "assistant", "text": "Understood: with no removal date the hive stays blocked."},
+{"role": "user", "text": "the dropdown for hive names is in random order"},
+{"role": "assistant", "text": "It had no sort at all. It is now alphabetical, with numbers in natural order."},
+{"role": "user", "text": "can you also tell me why mix format keeps changing my files"},
+{"role": "assistant", "text": "Your editor isn't running it on save, so the differences only show when you run it by hand. I added the setting for that."},
+{"role": "user", "text": "and theres a compiler warning about an unused alias"},
+{"role": "assistant", "text": "Removed it; the build is clean now."},
+{"role": "user", "text": "good. honey for the stall. someones jars fermented on the table last year, mortifying"},
+{"role": "assistant", "text": "Oh dear. Shall I record the water reading for each batch and refuse wet ones for the stall?"},
+{"role": "user", "text": "yes. over 19% cant go on the stall. heather is allowed up to 21, its just like that"},
+{"role": "assistant", "text": "Stall batches must read 19% water or less, and heather honey 21% or less."},
+{"role": "user", "text": "and two readings from different buckets, use the higher one"},
+{"role": "assistant", "text": "A batch now needs two readings from different buckets, and the higher one counts."},
+{"role": "user", "text": "can you make the font on the batch page bigger, half of us are 70"},
+{"role": "assistant", "text": "Bigger text and larger buttons are in."},
+{"role": "user", "text": "extractor booking. its first come first served and dave has it every weekend in august"},
+{"role": "assistant", "text": "I can limit bookings per person. How long should one loan be, and how many may someone hold?"},
+{"role": "user", "text": "3 days a go, and only one future booking at a time"},
+{"role": "assistant", "text": "Extractor loans are now three days, with one future booking per member."},
+{"role": "user", "text": "also when kit comes back it needs to say its been cleaned, the last extractor was solid with crystallised honey"},
+{"role": "assistant", "text": "Returns now ask for a cleaned tick, and an item without it is not offered to the next person."},
+{"role": "user", "text": "the reminder emails went out twice"},
+{"role": "assistant", "text": "Two schedulers were running after the restart. I made the reminder job unique, so it can only run once a day."},
+{"role": "user", "text": "great, commit it"},
+{"role": "assistant", "text": "Committed."}
+], "decisions": [
+{"id": "c2a", "about": "when a colony's honey may be harvested after mite treatment", "parts": [
+{"said": "c2", "text": "A hive's honey cannot enter a batch until 14 days after the treatment strips are taken out."},
+{"said": "c2", "text": "The check blocks the batch and does not merely warn."},
+{"said": "c2", "text": "A hive with no recorded removal date stays blocked, with no date guessed from the packet."}], "replaced": []},
+{"id": "c2b", "about": "which honey is fit to be sold at the association's table", "parts": [
+{"said": "c2", "text": "A batch with more than 19 percent water cannot go on the stall."},
+{"said": "c2", "text": "Heather honey is allowed up to 21 percent."},
+{"said": "c2", "text": "Two readings are taken from different buckets and the higher one counts."}], "replaced": []}
+]},
+{"id": "c3", "messages": [
+{"role": "user", "text": "the pi on hive scale 3 stopped reporting"},
+{"role": "assistant", "text": "Its last message shows the battery at 3.1 V, so it has probably run flat. A fresh battery should bring it back."},
+{"role": "user", "text": "it was, swapped. can the scales actually tell me something useful? like when one is starving"},
+{"role": "assistant", "text": "Yes, they can alert on weight loss. What drop over what time would worry you?"},
+{"role": "user", "text": "more than 2kg down over a week, text the owner"},
+{"role": "assistant", "text": "The owner now gets a text when a hive loses more than 2 kg in seven days."},
+{"role": "user", "text": "compare night weights only, 3am. daytime the foragers are out and it jumps about"},
+{"role": "assistant", "text": "It compares the 3 am readings and ignores the rest for alerts."},
+{"role": "user", "text": "where is the graph page code"},
+{"role": "assistant", "text": "In `lib/apiary_web/live/scale_live.ex`; the chart data is built in `Scales.series/2`."},
+{"role": "user", "text": "ok. disease. if someone ticks foulbrood on an inspection nothing happens, thats scary"},
+{"role": "assistant", "text": "Agreed, that needs to reach people quickly. Who should hear, and what should happen to the hive?"},
+{"role": "user", "text": "tell the inspector liaison straight away. not the whole membership, rumours. and freeze that whole apiary, no frames or colonies moved in or out in the app"},
+{"role": "assistant", "text": "A foulbrood tick now alerts only the liaison and blocks every move into or out of that apiary."},
+{"role": "user", "text": "only the liaison can lift it. not the owner"},
+{"role": "assistant", "text": "Lifting the block is now restricted to the liaison."},
+{"role": "user", "text": "typo on the inspection form, 'brod'"},
+{"role": "assistant", "text": "Fixed to 'brood'."},
+{"role": "user", "text": "mentors. beginners get dumped on the same two people"},
+{"role": "assistant", "text": "I can cap how many each mentor takes. What is a sensible number?"},
+{"role": "user", "text": "2 beginners each, max. and they need 3 full seasons behind them before they can mentor"},
+{"role": "assistant", "text": "A mentor now needs three full seasons and can have at most two beginners."},
+{"role": "user", "text": "dont pair people from the same household, the hargreaves tried that, ended badly"},
+{"role": "assistant", "text": "Pairs who share a household are no longer offered."},
+{"role": "user", "text": "thanks. deploy"},
+{"role": "assistant", "text": "Deployed, and the home page loads fine."}
+], "decisions": [
+{"id": "c3a", "about": "what the system does when an inspection reports a notifiable brood disease", "parts": [
+{"said": "c3", "text": "Only the inspector liaison is alerted, not the membership."},
+{"said": "c3", "text": "Moving frames or colonies into or out of that whole apiary is blocked."},
+{"said": "c3", "text": "Only the liaison can lift the block, not the owner."}], "replaced": []},
+{"id": "c3b", "about": "how beginners are matched with experienced keepers", "parts": [
+{"said": "c3", "text": "A mentor has at most two beginners."},
+{"said": "c3", "text": "A mentor needs three full seasons of beekeeping first."},
+{"said": "c3", "text": "People from the same household are not paired."}], "replaced": []}
+]},
+{"id": "c4", "messages": [
+{"role": "user", "text": "first swarm of the year yesterday and it went round 6 people before anyone answered"},
+{"role": "assistant", "text": "Exciting start! The log shows several were at work and each had the full 20 minutes, so the chain took two hours."},
+{"role": "user", "text": "make it 10 mins. swarms dont wait"},
+{"role": "assistant", "text": "Each collector now has 10 minutes before the call moves on."},
+{"role": "user", "text": "and if its in a chimney or a wall dont send it to anyone. thats a removal not a swarm, give the caller the pest people message"},
+{"role": "assistant", "text": "Calls marked as inside a chimney or wall are no longer dispatched; the caller gets the removal message."},
+{"role": "user", "text": "the caller form lets you submit with no phone number"},
+{"role": "assistant", "text": "The field was optional by mistake. It is required now."},
+{"role": "user", "text": "good. queens. we're starting the rearing group and need records"},
+{"role": "assistant", "text": "Lovely project. What should a queen record hold, and is there anything it must enforce?"},
+{"role": "user", "text": "mark colour follows the year, the international one, so dont let people choose it"},
+{"role": "assistant", "text": "The colour is now filled in from the year of emergence and can't be edited."},
+{"role": "user", "text": "no grafting from a colony that scored under 3 for temper on any of its last three inspections. we dont want to breed stingers"},
+{"role": "assistant", "text": "A colony with a temper score below 3 in any of its last three inspections can't be picked as a breeder."},
+{"role": "user", "text": "and a queen that dies or gets replaced stays in the tree, never delete, her daughters point at her"},
+{"role": "assistant", "text": "Queens can only be retired, not deleted, so the family tree stays whole."},
+{"role": "user", "text": "is sqlite going to cope with all this"},
+{"role": "assistant", "text": "Easily; the whole database is a few megabytes."},
+{"role": "user", "text": "ok push"},
+{"role": "assistant", "text": "Pushed."}
+], "decisions": [
+{"id": "c4a", "about": "how a reported cluster of bees is passed to someone to fetch", "parts": [
+{"said": "c1", "text": "The call goes to the nearest collector first, one person at a time."},
+{"said": "c4", "text": "Each collector has 10 minutes to accept before it moves on."},
+{"said": "c1", "text": "Anyone who has had a swarm in the last seven days is skipped."},
+{"said": "c4", "text": "Bees inside a chimney or wall are not dispatched, and the caller gets the removal message."}], "replaced": [
+{"said": "c1", "text": "Each collector has 20 minutes to accept before it moves on."}]},
+{"id": "c4b", "about": "records kept by the group that rears new queens", "parts": [
+{"said": "c4", "text": "The mark colour is set from the year by the international code and cannot be chosen."},
+{"said": "c4", "text": "A colony scoring under 3 for temper in any of its last three inspections cannot be bred from."},
+{"said": "c4", "text": "Queen records are never deleted, so daughters keep their mother."}], "replaced": []}
+]},
+{"id": "c5", "messages": [
+{"role": "user", "text": "someone says the booking page 500s if you pick a date in the past"},
+{"role": "assistant", "text": "The changeset crashed on a negative range. It now shows a friendly message instead."},
+{"role": "user", "text": "good. august is here and 3 day extractor loans are a disaster, people drive 20 miles and only just get set up"},
+{"role": "assistant", "text": "I can make them longer. Would a week work, or does that leave too few slots?"},
+{"role": "user", "text": "5 days. but from 15 july to end of august its 2, everyone wants it then"},
+{"role": "assistant", "text": "Loans are five days, and two days from 15 July to 31 August."},
+{"role": "user", "text": "and leave a clear day between loans so the next person isnt waiting on the drive"},
+{"role": "assistant", "text": "There is now one free day after every extractor loan."},
+{"role": "user", "text": "whats in the deps that says it has a security notice"},
+{"role": "assistant", "text": "It is the web server library; a patch release fixes it. I updated it and the tests pass."},
+{"role": "user", "text": "nice. wax exchange. people bring old comb and cappings and want foundation back, we do it on paper and argue"},
+{"role": "assistant", "text": "I can keep a wax balance per member. How should what they bring turn into what they get?"},
+{"role": "user", "text": "1kg of clean cappings = 700g of foundation. old brood comb only 300g, its mostly cocoons"},
+{"role": "assistant", "text": "Cappings now credit 700 g per kilo and brood comb 300 g per kilo."},
+{"role": "user", "text": "nothing at all from a member whose apiary has had foulbrood in the last 2 years"},
+{"role": "assistant", "text": "Wax from such a member is refused at entry, for two years after the case."},
+{"role": "user", "text": "the balance page rounds to whole kilos, looks daft"},
+{"role": "assistant", "text": "It now shows grams."},
+{"role": "user", "text": "perfect. commit"},
+{"role": "assistant", "text": "Committed."}
+], "decisions": [
+{"id": "c5a", "about": "the terms on which the shared honey spinner is lent", "parts": [
+{"said": "c5", "text": "A loan lasts five days, but only two from 15 July to the end of August."},
+{"said": "c2", "text": "A member holds only one future booking at a time."},
+{"said": "c5", "text": "One clear day is left between two loans."}], "replaced": [
+{"said": "c2", "text": "A loan lasts three days."}]},
+{"id": "c5b", "about": "swapping members' old beeswax for new sheets", "parts": [
+{"said": "c5", "text": "A kilo of clean cappings earns 700 g of foundation."},
+{"said": "c5", "text": "A kilo of old brood comb earns only 300 g."},
+{"said": "c5", "text": "No wax is taken from a member whose apiary had foulbrood in the last two years."}], "replaced": []}
+]},
+{"id": "c6", "messages": [
+{"role": "user", "text": "evening. the log is full of 'timeout' from the scale upload"},
+{"role": "assistant", "text": "Good evening! The boxes send a week of readings in one go after losing signal, so I now upload them in batches of 100."},
+{"role": "user", "text": "good. the starving alert went off for half the scales in october"},
+{"role": "assistant", "text": "In autumn hives often lose weight as brood rearing and forage wind down. Should the threshold change, or should it pause for part of the year?"},
+{"role": "user", "text": "from october to february make it 4kg over the week. rest of year stays at 2"},
+{"role": "assistant", "text": "From October to February the alert needs a loss of more than 4 kg in seven days."},
+{"role": "user", "text": "and a sudden drop of 1.5kg or more between two nights in may and june is probably a swarm, send that one straight away"},
+{"role": "assistant", "text": "In May and June a night-to-night drop of 1.5 kg or more now sends a possible-swarm text at once."},
+{"role": "user", "text": "can the graph show the last 30 days by default"},
+{"role": "assistant", "text": "It does now, with buttons for longer spans."},
+{"role": "user", "text": "ta. kit returns. the cleaned tick is worthless, everyone ticks it"},
+{"role": "assistant", "text": "That is a common snag with tick boxes. Would a second person checking help?"},
+{"role": "user", "text": "yes. keep the tick, but the quartermaster has to pass it before it can go out again. and anything that was at an apiary with disease gets scorched or soda washed first and they write which"},
+{"role": "assistant", "text": "Returned kit now waits for the quartermaster, and kit from a diseased apiary also needs the scorching or soda wash recorded."},
+{"role": "user", "text": "what time does the backup run"},
+{"role": "assistant", "text": "At 02:30 every night."},
+{"role": "user", "text": "fine. deploy it all"},
+{"role": "assistant", "text": "Deployed."}
+], "decisions": [
+{"id": "c6a", "about": "warnings sent to owners from the weighing devices under colonies", "parts": [
+{"said": "c3", "text": "Weight loss is judged from the 3 am readings only."},
+{"said": "c6", "text": "The loss over seven days must exceed 4 kg from October to February, and 2 kg in other months."},
+{"said": "c6", "text": "In May and June a drop of 1.5 kg or more between two nights sends a possible swarm text at once."}], "replaced": [
+{"said": "c3", "text": "A loss of more than 2 kg over a week alerts the owner all year round."}]},
+{"id": "c6b", "about": "what must happen before borrowed equipment goes to the next person", "parts": [
+{"said": "c2", "text": "A returned item must be marked as cleaned by the borrower."},
+{"said": "c6", "text": "The quartermaster must pass it before it can go out again."},
+{"said": "c6", "text": "Kit that was at a diseased apiary is scorched or soda washed first, and which was done is recorded."}], "replaced": []}
+]}
+]

@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "base board showed a caller about 2 km from where they actually were on saturday. can you look at how we take the position from their phone?"},
+  {"decision": "c1b", "text": "Sunday afternoon we had two 999 transfers within ten minutes of each other, one from a walker who said someone had fallen below the north gully and one from a climber reporting a person with a leg injury near the foot of the crag. The duty officer ended up with two jobs on the board and paged twice, and half the team thought there were two casualties. Can you sort out how the software handles this?"},
+  {"decision": "c2a", "text": "the ambulance crew asked for our notes at handover last night and what they got was hard to follow. please improve the casualty record."},
+  {"decision": "c2b", "text": "The helicopter desk rang us back twice on Friday for things that were missing from our request: they wanted to know about wires near the pickup point and what the cloud was doing at the site. The duty officer had to radio the hill team to find out while the aircraft waited on the ground. Please go through the request form in the Go server and the board and fix what we send them."},
+  {"decision": "c3a", "text": "only four people had answered twenty minutes after the page on tuesday night. can we get the system to chase the others?"},
+  {"decision": "c3b", "text": "One of our members was paged at 3am while on holiday abroad, for the third time this year, and is understandably fed up. They say they had marked themself as away in the Kotlin app before leaving, but the server still had them as on call. Another member says the opposite happened to them: they got back and heard nothing for a week. Please have a look at the whole way availability is set and fix it."},
+  {"decision": "c4a", "text": "the gear officer found a rope in the vehicle that looks far too old to be in use. make the gear records stop this happening."},
+  {"decision": "c4b", "text": "After the search on the moor last month the police asked us which ground had been covered and when, and we could only give them a rough sketch from memory. The phone app clearly knows where people are, but on the board I can find nothing useful afterwards, and two of the tracks I did find stop halfway through the afternoon. Can you work out what we keep and make it usable after a job?"},
+  {"decision": "c5a", "text": "team 2 went quiet for nearly an hour behind the ridge and nobody at base noticed. we need the board to keep an eye on radio check-ins."},
+  {"decision": "c5b", "text": "The trustees meet in three weeks and the treasurer wants the incident spreadsheet for the year. I exported it this morning and the numbers look off: a couple of jobs appear twice, the hoax call is counted as a rescue, and there are names in one of the columns that I don't think should be going round a committee. Can you fix the yearly export before I send anything to anyone?"},
+  {"decision": "c6a", "text": "someone who had been out all night got paged again at 7am and turned up to drive. can the system take tiredness into account?"},
+  {"decision": "c6b", "text": "The Land Rover was taken out on Wednesday's call with less than a quarter tank, the stretcher straps were still wet and muddy in the back, and the oxygen cylinder had not been swapped since the job before. Whoever brought it back last presumably thought someone else would deal with it. I'd like the app or the board to handle the return of a vehicle properly so this stops happening."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "We have a drawer full of paper first aid certificates and nobody knows which have lapsed. I want each member's course certificates stored in the server with the awarding body, the level and the expiry date, a scan of the certificate attached, and a page on the board where the training officer can see who needs a refresher in the next few months. Can you propose a design?"},
+  {"quiet": 2, "text": "the donation page on the public website still shows last year's appeal and the gift aid tickbox is misaligned on phones. please fix both."},
+  {"quiet": 3, "text": "A new duty officer tried to reset their password on Monday and the reset email link opened a blank page in their browser. When they tried again it said the link had already been used, although they had never got as far as typing anything. Another officer says they are signed out of the board every few minutes. Can you go through the sign-in and reset flow and find what is wrong?"},
+  {"quiet": 4, "text": "where do committee minutes live? the secretary wants to upload an agenda with attachments and find old ones by date."},
+  {"quiet": 5, "text": "Several of the older members say they can't read the phone app. With the system font set to large, button labels get cut off and some text overlaps, and in dark mode a few headings are dark grey on black. Please go through the Kotlin app screen by screen, make it respect the system text size and dark theme, and list anything you couldn't fix, with the name of the screen for each."},
+  {"quiet": 6, "text": "the photo gallery on the website takes ages to load. can you generate thumbnails and lazy load the full images?"}
+ ],
+ "ordinary": [
+  "run the go tests again with -race and paste me anything that fails",
+  "what does this do? defer cancel() right after context.WithTimeout, do we need it here",
+  "rename cfg to config in the server package, nothing else",
+  "commit that with a short message, don't push yet",
+  "yes go ahead, but only if the tests still pass afterwards",
+  "gradle sync is failing again with a version conflict, can you take a look",
+  "explain the difference between a sealed class and an enum in two lines",
+  "update the readme so it says how to start the server locally"
+ ],
+ "sessions": [
+  {"messages": [
+    {"decision": "c5a", "text": "i want to work on the check-in screen on the board this afternoon, it's too easy to miss that a team hasn't called"},
+    {"decision": null, "text": "first run it locally and tell me if it starts clean"},
+    {"decision": null, "text": "if it prints any deprecation warnings on start, fix those while you're there"},
+    {"decision": null, "text": "ok now make a team that hasn't called stand out on that screen, keep the change small"},
+    {"decision": "c4b", "text": "also when i click a team i want to see on the map where they've been since they left base"},
+    {"decision": null, "text": "show me the diff before anything is committed"},
+    {"decision": null, "text": "fine, commit it"}
+  ]},
+  {"messages": [
+    {"decision": "c2b", "text": "the helicopter request screen needs tidying, officers say they fill it in in the wrong order under pressure"},
+    {"decision": null, "text": "where is the struct for that defined?"},
+    {"decision": null, "text": "split that handler into two functions, it's far too long"},
+    {"decision": "c2a", "text": "can it pull what it needs about the injured person straight from the casualty notes so nobody types it twice"},
+    {"decision": null, "text": "add a test for that"},
+    {"decision": null, "text": "give that test a name that says what it checks"}
+  ]},
+  {"messages": [
+    {"decision": "c3a", "text": "let's look at what happens after a page goes out, the duty officer says they end up ringing round by hand"},
+    {"decision": null, "text": "which file sends the page itself?"},
+    {"decision": null, "text": "add some logging there so we can see each send and whether it failed"},
+    {"decision": null, "text": "keep the whole payload out of that log, just the member id and the status"},
+    {"decision": null, "text": "ok now build the follow up for people who haven't answered"},
+    {"decision": null, "text": "run the tests"},
+    {"decision": null, "text": "good. write me a two line summary for the duty officers"}
+  ]}
+ ]
+}

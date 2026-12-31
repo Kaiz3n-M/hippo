@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "A guest wrote back asking if their new partner can come too, and the reply form gave them no way to say so. Please look at it."},
+  {"decision": "c2a", "text": "The caterer for the June wedding rang: the food needs sheet we sent is, in their words, no use to their kitchen, and they spent an hour on the phone with us trying to make sense of it. They need a corrected one by Monday and I really don't want to type the whole thing out by hand the night before. Please go through how the export is built in the backend and fix what goes onto the sheet."},
+  {"decision": "c2b", "text": "Two of our planners both told couples they had the same photographer for 14 August. Stop this from being possible."},
+  {"decision": "c3a", "text": "I pressed the auto-seat button for the Saturday wedding and the result was unusable. People who barely know each other are bunched together, close family are scattered around the room and the whole plan looks as if it was drawn from a hat. The couple see this on Friday. Can you go through the placement code and make it produce something a planner would actually accept?"},
+  {"decision": "c3b", "text": "The ceremony started forty minutes late and every time on the day's schedule was wrong from then on. Add a way to deal with that."},
+  {"decision": "c4a", "text": "It is three weeks before the Harlow wedding and thirty-one people still have not answered. The planner has been copying addresses into her own mail client and writing to them one by one, which has eaten most of her week and is no way to run the next six weddings. I want the app to take over the chasing so that none of us has to do it by hand again. Can you add it to the Elixir backend?"},
+  {"decision": "c4b", "text": "A groom says he can see the margin we add on the venue price in his own view. Please check what that view exposes."},
+  {"decision": "c4c", "text": "The florist sent back our last order with a list of questions that was so long that it took one of our planners most of a morning to answer them. They were polite about it, but they said they can't prepare anything from what we gave them. The next wedding is only a fortnight away. Please look at how the order document is generated and make it something the florist can work from without phoning us."},
+  {"decision": "c5a", "text": "The string quartet costs 600 more than what is in the budget. Please add it to their wedding."},
+  {"decision": "c5b", "text": "Forecast for Saturday is showers from two o'clock and the vows are meant to be on the lawn at three. The planner on duty opened the wedding in the app and found nothing at all to help her, so she was left ringing round the office while the clouds came in. We have two more garden weddings this month. Please add proper support for a rain alternative to outdoor ceremonies, in the backend and the web app."},
+  {"decision": "c6a", "text": "A guest from a wedding two years ago asks why we still have their phone number and allergies. What should the database be doing about that?"},
+  {"decision": "c6b", "text": "The name cards for Friday came out of the printer in such a state that two of us sat until nine in the evening redoing them by hand and sorting the pile, and the venue still found mistakes when they set them down. I really can't have another evening like that, and there is another wedding this coming Friday. Could you fix the card generation so we can just print and hand the stack over?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "One of our planners has been locked out since Monday. She asks for a password reset, the mail arrives, she clicks the link and gets 'token expired' straight away, even within a minute of requesting it. It works fine for me on the same browser. Her laptop clock is set to a different time zone, if that matters. Please trace the reset token from creation to check in the Elixir code and find the fault."},
+  {"quiet": 2, "text": "The public portfolio page of our firm loads painfully slowly on phones because the pictures are full size. Please fix that."},
+  {"quiet": 3, "text": "Our hosting provider is moving us to a newer Postgres version next month and before that I want to be sure the nightly backup can really be restored. As far as I know nobody has tried since the project started. Please write a script that takes last night's dump, restores it into a throwaway database, runs a few sanity checks and tells us loudly if anything is missing or broken."},
+  {"quiet": 4, "text": "The sage green of the web app's theme is too pale behind white text. Make it readable."},
+  {"quiet": 5, "text": "The deploy script for staging died halfway yesterday and left the server running the old release with the new migrations half applied. I had to fix it by hand over ssh, which I'd rather not do again. Can you read through the script and make it stop cleanly at the first failing step, say which step that was, and leave staging in a usable state rather than somewhere in between?"},
+  {"quiet": 6, "text": "Add a page to the help section where new planners can find the tutorial videos, sorted by topic."}
+ ],
+ "ordinary": [
+  "run mix test and only show me the failures",
+  "what does this pipeline do, the one with Enum.reduce and the nested case",
+  "rename Accounts.fetch_all to Accounts.list_all and update the callers",
+  "yes do it, but keep the old function around for one release",
+  "commit that, message in the usual style",
+  "the typescript compiler complains about an implicit any in api.ts, fix it",
+  "can you tidy the imports in the files you just touched",
+  "which elixir version does the Dockerfile use?"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "the automatic seating put an 80 year old right next to the band. look at how it chooses"},
+   {"decision": null, "text": "write a test with that case first"},
+   {"decision": null, "text": "ok now change the code until it passes"},
+   {"decision": null, "text": "that function is huge, split it up, no change in behaviour"},
+   {"decision": "c6b", "text": "and once the tables are settled i need the name cards for this wedding, can you generate them"},
+   {"decision": null, "text": "show me a preview of the first page"},
+   {"decision": null, "text": "good, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c4c", "text": "flower order for the Okafor wedding is due to the florist tomorrow. build it from what's in the app"},
+   {"decision": null, "text": "where did that stem count come from"},
+   {"decision": null, "text": "export it as a pdf too"},
+   {"decision": null, "text": "the pdf library throws on the é in the name, sort that out"},
+   {"decision": "c5a", "text": "they also want an arch now, about 450 extra. put it in"},
+   {"decision": null, "text": "run the tests"},
+   {"decision": null, "text": "fine. commit but don't push yet"}
+  ]},
+  {"messages": [
+   {"decision": "c4b", "text": "i want the couple's view to show how planning is coming along. what can they see today?"},
+   {"decision": null, "text": "add a simple progress bar at the top"},
+   {"decision": null, "text": "it overlaps the header on narrow screens"},
+   {"decision": null, "text": "better. can you pull the colours from the theme file instead of hardcoding"},
+   {"decision": null, "text": "run prettier and the linter"},
+   {"decision": null, "text": "commit and open a PR description for it"}
+  ]}
+ ]
+}

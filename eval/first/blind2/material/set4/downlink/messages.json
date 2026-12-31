@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Saturday afternoon it blew hard and Marek says the dish was still pointing low into the wind halfway through a pass, with the mast visibly shaking. The log shows the anemometer readings climbing from about 3 pm but the rotator kept following the satellite as if nothing was going on. Please look at how the tracker reacts to wind and fix it before the next storm, the forecast for the weekend is bad again."},
+  {"decision": "c2a", "text": "The decoder loses lock near the start and end of high passes, the waterfall shows the signal sliding out of the filter. Can you sort out the tuning?"},
+  {"decision": "c2b", "text": "One of the university teams asked why their data has holes. I looked at Tuesday's pass: the decoder reports 412 frames received, but only 371 show up anywhere afterwards. The missing ones seem to be those where the checksum did not match, mostly at low elevation. Can you go through what the decoder does with a bad frame and change it so the team is not left guessing about what we actually heard?"},
+  {"decision": "c3a", "text": "During the last overhead pass the rotator swung nearly all the way round in the middle of reception and we lost forty seconds. Please check how azimuth moves are planned."},
+  {"decision": "c3b", "text": "I want to add a button to the dashboard so a member can send the beacon-reset command to our satellite with one click. At the moment you have to ssh into the station and run the Python script by hand, which puts off half the volunteers. Wire the button through to the uplink code, show the reply from the satellite next to it, and tell me what else has to change for this to work from the browser."},
+  {"decision": "c4a", "text": "Tonight at 21:14 two of our satellites are above the horizon together and the schedule lists both. Make the scheduler sort that out properly."},
+  {"decision": "c4b", "text": "The team in Ljubljana says they got nothing from us for three days, although we clearly decoded their satellite on each of them. Their receiving server was apparently down for maintenance over that period. Look at the forwarding script and work out what happened to those packets, whether we can still get them across, and what it should do the next time their end is unreachable."},
+  {"decision": "c4c", "text": "Our cubesat's battery voltage dipped to 6.6 V in eclipse yesterday and nobody heard about it until Ines opened the dashboard. Please fix the alerting."},
+  {"decision": "c5a", "text": "The tracker was a good 20 degrees behind the satellite for the whole of this morning's pass. I checked and the fetch of new element sets has been failing since the provider changed their URL, so we were computing from a file that was weeks old and nothing complained. Fix the download and also deal with the case where it silently stops working again, because I will not be checking that log every day."},
+  {"decision": "c5b", "text": "We had six passes in a row with zero frames last week and only noticed on Sunday. It was a loose connector. The software should have told us."},
+  {"decision": "c5c", "text": "The station PC lost its network for a weekend and afterwards every recording is stamped about 90 seconds off, and two passes were started late because of it. I would like to know where the tracker takes the current time from, how far it can drift before things break, and have it behave sensibly when the clock is wrong instead of carrying on as if all were fine."},
+  {"decision": "c6a", "text": "df says the data partition is at 97% and most of it is IQ files from October. Make something tidy this up automatically."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "A teacher from the secondary school wrote that the booking form for visits lets them pick a Sunday, when nobody is here, and accepts a class of sixty although the room holds about twenty-five. The confirmation they got back also had no address or contact person in it. Please fix the form so that only open days can be chosen, the group size is limited, and the confirmation says where to go and whom to ask for."},
+  {"quiet": 2, "text": "The installer for a new station computer stops halfway on a fresh Ubuntu box with a missing libudev header. Can you make it install what it needs?"},
+  {"quiet": 3, "text": "We are about to print a batch of reception cards to send back to radio listeners who wrote in to us. The current layout puts the listener's callsign over the club logo, the back side comes out upside down on the club printer, and long names run off the edge. Can you rework the card template so that it prints four to an A4 sheet with cut marks, and lets me fill them from a small CSV file?"},
+  {"quiet": 4, "text": "The help pages for new volunteers still show screenshots of the old menu. Please go through them and list what no longer matches."},
+  {"quiet": 5, "text": "In the dark theme of the dashboard the table headings are dark grey on black and I can't read them."},
+  {"quiet": 6, "text": "I want to check that the nightly backup of our configuration files is any good. The job reports success every night, but when I opened yesterday's archive the folder with the dashboard settings was empty and the service files were missing altogether. Find out what the script really copies, correct the list, and add a way to try restoring into a scratch directory so we can see for ourselves that it works."}
+ ],
+ "ordinary": [
+  "run cargo clippy on the whole workspace and fix only the warnings that are trivial",
+  "can you explain what this lifetime error in the config crate is actually complaining about?",
+  "rename get_data to fetch_entries across the python scripts",
+  "commit what we have with a short message, but don't push yet",
+  "yes go ahead, as long as you don't touch the lock file",
+  "why does npm run build take so long all of a sudden? just look, don't change anything",
+  "bump the serde version and see if everything still compiles",
+  "add type hints to the helper module in ops/, nothing else"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "the cable at the mast looked wound up when i was there today. can you look at how the rotator decides which way to turn?"},
+   {"decision": null, "text": "show me the function that does that before changing anything"},
+   {"decision": null, "text": "ok. write a test with a pass that crosses north"},
+   {"decision": null, "text": "the test name is too long, shorten it"},
+   {"decision": "c1a", "text": "while you're in the rotator code, there should also be something for gusty days, last week the dish was catching a lot of wind"},
+   {"decision": null, "text": "run the whole test suite"},
+   {"decision": null, "text": "commit in two pieces, one per change"}
+  ]},
+  {"messages": [
+   {"decision": "c4b", "text": "the satellite owners want their telemetry as JSON instead of the CSV we send now. can you change the export?"},
+   {"decision": null, "text": "where is the list of field names defined?"},
+   {"decision": null, "text": "keep the units in the key names, like temp_c"},
+   {"decision": null, "text": "that import is unused now, remove it"},
+   {"decision": null, "text": "make a sample output from yesterday's data so i can mail it to them"},
+   {"decision": null, "text": "looks good, commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "disk on the station box is nearly full again, have a look at what's eating it"},
+   {"decision": null, "text": "how big is one of those files on average?"},
+   {"decision": null, "text": "ok, write the cleanup as a python script in ops/ with a dry run flag"},
+   {"decision": null, "text": "show me the dry run output"},
+   {"decision": "c5b", "text": "half of these files are tiny, looks like nothing was received at all on those passes. shouldn't someone be hearing about that?"},
+   {"decision": null, "text": "put it on a branch, not main"},
+   {"decision": null, "text": "and write two lines in the changelog"}
+  ]}
+ ]
+}

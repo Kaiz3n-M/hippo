@@ -1,0 +1,2 @@
+{"name": "waymark", "what": "Software for a hiking club that marks and repairs paths (Kotlin phone app, Go server, PostGIS, Python map scripts): damage reports, work parties, path inspections, closures, blaze colours, tool loans, volunteer hours and printed maps.",
+ "quiet": ["the login and password reset of the app", "the nightly database backup and its restore", "the sponsor logos on the club's home page", "the archive of annual general meeting minutes", "the dark theme of the phone app", "the form for reserving a bunk at the club hut"]}

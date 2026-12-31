@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "our new roaster says the tablet told them to load beans this morning and the drum clearly wasnt up to it, the first batch of the day came out flat and baked. yesterday afternoon it was fine. it seems to be worst right after startup when everything is still cold apart from the air. can you go through how the screen decides the drum is ready for the charge and fix whatever lets it say so too early? i'd like to understand it before monday."},
+{"decision": "c1b", "text": "i tapped first crack by accident on the tablet during the guji roast and the development time was nonsense after that. can you sort out how marking it works?"},
+{"decision": "c2a", "text": "mid roast today the bean temp on the graph dropped to 0 for a few seconds, jumped to 612, then carried on as normal. the controller log shows 'probe read err' twice around minute 7. probably the thermocouple connector, which i'll reseat tonight, but i want to know what the software does while the numbers are garbage, and change it if it's doing something daft with the burner or the curve. please look at the read loop and tell me what you find."},
+{"decision": "c3a", "text": "the kenya lot shows 79.5 but the three sheets from tuesdays table were all 85 or higher. the score calculation is off somewhere, can you check?"},
+{"decision": "c3b", "text": "we had a near miss on the back to back roasts this afternoon. sam stopped the cooling tray to drop the next batch into it and the beans from the previous one were still hot enough to keep developing, you could smell it in the sack. the stop button on the tablet just stops the arm and fan whenever you press it. can you look at what we allow there and make it behave sensibly, without making us stand around all day waiting between batches?"},
+{"decision": "c4a", "text": "batch screen suggested the new colombia this morning while we still have half a sack of the old one sitting there going papery. fix the suggestion please"},
+{"decision": "c4b", "text": "found the chaff collector packed solid when i opened it for the weekly clean, it was spilling back into the exhaust duct and that is a fire waiting to happen. nobody can remember when it was last emptied and the screen never complained, or if it did somebody just tapped it away. i want the software to really make sure this gets done. can you look at what it does now and change it? we run anything from two to fourteen batches a day."},
+{"decision": "c5a", "text": "the cafe on mill street says the espresso we delivered friday was roasted thursday and it's gassing all over their machine. why did the system let that go out?"},
+{"decision": "c5b", "text": "a customer at one of the cafés asked when their bag of the house blend was roasted and where it came from, and the label didn't really answer either question. it printed one country although there are three coffees in it, and a date that i think is the day we packed it, not the day we roasted. can you go through what the label template pulls from the database and make it show the right thing for blends as well as single origins? the printer is the small thermal one, so space is tight."},
+{"decision": "c6a", "text": "we're out of the brazil and the house blend batch just sits in the plan with a red cross. can you fix that?"},
+{"decision": "c6b", "text": "the weekly plan for next week came out with 31 kg of house blend, but adding up the standing orders by hand i get about 26. two cafés are on every other week and one has paused for their refurbishment, and i suspect at least one of those is being counted anyway. there's also weight loss in the roaster to think about, and i can't tell if the plan is in green or roasted kilos. can you trace how an order ends up in the plan and fix it?"},
+{"decision": "c6c", "text": "i nudged the end temp on the decaf profile and now last month's roasts show the new target too. that can't be right, can you fix it"}
+],
+"open": [
+{"quiet": 1, "text": "the staff holiday calendar is wrong around new year. i entered jo's leave from 29 december to 3 january and it shows only the days up to the 31st, the january ones have vanished. if i enter it as two separate requests both appear, but then it counts the public holiday on the 1st against jo's allowance, which it shouldn't. can you find where the date range gets cut and fix both? the calendar is the one under the team tab."},
+{"quiet": 2, "text": "the nightly copy of the database file didn't appear on the usb stick for the last three nights. the job log just says 'ok' each time, which clearly isn't true. can you find out why?"},
+{"quiet": 3, "text": "i'm setting up a replacement computer for the roastery and the setup script dies about halfway with 'permission denied' when it tries to create the service folder. then if i run it again it complains the user already exists and stops there, so i can't get past either way. can you make the script safe to run twice and fix the permission problem? it's a fresh install of the same linux we had before, i changed nothing else."},
+{"quiet": 4, "text": "switching the tablet to portuguese leaves half the buttons in english until i restart it. can you make the language change take effect right away?"},
+{"quiet": 5, "text": "the shop speaker keeps playing the same eight songs from the playlist, in the same order, every single morning. there are well over two hundred tracks in the folder, so either shuffle isn't on or it starts from the same seed whenever the service restarts overnight. customers have noticed and the barista is about to unplug it. can you look at how the next track is picked and make it properly varied, with no repeats inside the same day?"},
+{"quiet": 6, "text": "the little display by the door still says we open at 8 on saturdays. it's been 9 since autumn. where do i change that?"}
+],
+"ordinary": [
+"run the tests again, just the python ones, and paste me anything that fails",
+"what does this decorator in service/api.py actually do? explain it like i've had no coffee",
+"rename fmt_ts to format_timestamp everywhere it's used",
+"ok commit that, but leave the debug print changes out of it",
+"yes go ahead, as long as it doesn't touch the sqlite schema",
+"the typescript build is moaning about an unused import again, clean that up",
+"can you bump the version to 0.9.3 and add a line to the changelog",
+"show me the diff before you do anything else"
+],
+"sessions": [
+{"messages": [
+{"decision": "c2a", "text": "the burner cut out twice during roasts this week and i think it's the bean probe reading rubbish. can you look at how we handle that?"},
+{"decision": null, "text": "paste me the bit of the loop where the reading comes in"},
+{"decision": null, "text": "ok. add some logging there with the raw value, i want to see it next time"},
+{"decision": null, "text": "run the tests"},
+{"decision": "c1b", "text": "while you're in the roast screen, the first crack button is tiny and i keep missing it with gloves on. can you redo how we mark it?"},
+{"decision": null, "text": "that'll do. show me the diff"},
+{"decision": null, "text": "commit both, separate commits please"}
+]},
+{"messages": [
+{"decision": "c6b", "text": "new café wants 4 kg of filter every second week starting mid month. can you add them and check the weekly plan picks it up properly?"},
+{"decision": null, "text": "where does the plan get its kilos from? explain the calculation"},
+{"decision": null, "text": "hm ok. write a test with that café so we can see it over four weeks"},
+{"decision": null, "text": "the test name is awful, call it something a human would read"},
+{"decision": "c6a", "text": "also we won't have the sidamo after next week and it's in the filter blend. make sure the plan copes with that"},
+{"decision": null, "text": "yes but don't touch the recipes table without asking me"},
+{"decision": null, "text": "fine, commit it"}
+]},
+{"messages": [
+{"decision": "c4a", "text": "the lot the batch screen offers me first thing never seems to be the one i'd pick. can you look into how it chooses?"},
+{"decision": null, "text": "which query is that? show me"},
+{"decision": null, "text": "can you make it readable, those nested selects are killing me"},
+{"decision": null, "text": "run it against a copy of the db and print the top five"},
+{"decision": null, "text": "ok good. commit the cleanup on its own before changing any behaviour"},
+{"decision": null, "text": "and push it to a branch, not main"}
+]}
+]
+}

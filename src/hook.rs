@@ -23,7 +23,7 @@ use crate::{
 };
 use anyhow::Result;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -247,6 +247,17 @@ fn cut_lines(text: &str) -> String {
         fits
     };
     text.split_inclusive('\n').take_while(fits).chain([CUT]).collect()
+}
+
+/// The project's notes that the brief shows.
+pub fn in_brief(engine: &mut Engine, ns: &str, at_edits: bool) -> Result<HashSet<i64>> {
+    let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
+    let before = std::mem::take(&mut engine.trace);
+    engine.trace.start();
+    let brief = brief_of(engine, ns, &had, at_edits, false, 0);
+    let trace = std::mem::replace(&mut engine.trace, before).take();
+    brief?;
+    Ok(trace.shown())
 }
 
 /// The brief, without the memories `had`: they are where the user's rules are.

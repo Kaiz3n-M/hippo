@@ -502,7 +502,8 @@ fn default_told(given: Option<usize>, settings: &Value) -> Option<String> {
 /// too: without it, a later `setup` would take it for never set.
 fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize, newest: bool) {
     let mut arg = format!("session-start --all-notes {tokens}");
-    if newest && tokens > 0 {
+    // With 0 too, where it does nothing: it is there again once all notes are.
+    if newest {
         arg.push_str(&format!(" {NEWEST_NOTES}"));
     }
     for h in specs.iter_mut().filter(|h| h.event == "SessionStart") {
@@ -520,11 +521,13 @@ fn newest_told(tokens: usize) -> String {
     let n = crate::count;
     match tokens {
         0 => {
-            format!("{NEWEST_NOTES}: nothing of it is set up, all notes at the start are off (--all-notes 0)")
+            format!(
+                "{NEWEST_NOTES}: kept, but it does nothing while all notes at the start are off (--all-notes 0)"
+            )
         }
         _ => format!(
             "{NEWEST_NOTES}: where a project's notes take more than {} tokens, up to {}, a session starts with the \
-             newest conversations and the number of older notes left out, not with the brief. In our test (Claude \
+             newest conversations and the number of notes left out, not with the brief. In our test (Claude \
              Haiku 5.5) such a session cost 17 to 21% more. Off: {} setup claude-code {NEWEST_NOTES}=false",
             n(tokens),
             n(tokens * crate::whole::NEWEST),
@@ -699,11 +702,15 @@ impl Starts {
     /// Whether sessions at `cwd` with this budget start with the newest conversations where not
     /// all notes fit (`--newest-notes`): as the variable says, or else one of these hooks. Every
     /// hook asks this, and so do `setup` and `doctor`: they must agree.
+    /// With a hook missing it is the brief: what is there would hold less than is said.
     pub fn newest(&self, cwd: Option<&str>, tokens: usize) -> bool {
+        self.missing(tokens).0 == 0 && self.asks_newest(cwd, tokens)
+    }
+
+    /// The same, whether or not a hook is missing.
+    pub fn asks_newest(&self, cwd: Option<&str>, tokens: usize) -> bool {
         let of = |c: &(String, PathBuf)| flag_of(&c.0, "--all-notes") == Some(tokens) && has_newest(&c.0);
-        // With a hook missing it is the brief: what is there would hold less than is said.
         tokens > 0
-            && self.missing(tokens).0 == 0
             && set_for_sessions(cwd, crate::whole::NEWEST_VAR)
                 .and_then(|v| said(v.trim()))
                 .unwrap_or_else(|| self.0.iter().any(of))
@@ -1588,8 +1595,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         println!("    {l}");
     }
     let limit = budget_for(o.all_notes, &before);
-    give_all(&mut specs, &exe, limit, o.newest.unwrap_or_else(|| newest_notes(&before)));
-    if add && o.newest == Some(true) && !o.many {
+    let newest = o.newest.unwrap_or_else(|| newest_notes(&before));
+    give_all(&mut specs, &exe, limit, newest);
+    if add && newest && (o.newest.is_some() || o.all_notes == Some(0)) && !o.many {
         println!("    {}", newest_told(limit));
     }
     ask_server(&mut specs, &exe, o.first_note.unwrap_or_else(|| first_note(&read_config(&path))));
@@ -3491,7 +3499,8 @@ pub fn claude_preview(
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
     let limit = budget_for(tokens, &before);
-    give_all(&mut specs, &exe, limit, newest.unwrap_or_else(|| newest_notes(&before)));
+    let kept = newest.unwrap_or_else(|| newest_notes(&before));
+    give_all(&mut specs, &exe, limit, kept);
     ask_server(&mut specs, &exe, first.unwrap_or_else(|| first_note(&before)));
     if add && let Ok(l) = looks(&before, &name) {
         specs.extend(l);
@@ -3537,7 +3546,7 @@ pub fn claude_preview(
         });
         out.extend(default_told(tokens, &before).filter(|_| add));
         if add {
-            out.extend(options_told(tokens, first, newest, limit));
+            out.extend(options_told(tokens, first, newest.or((tokens == Some(0)).then_some(kept)), limit));
         }
     }
     Ok(Preview { lines: out, left })

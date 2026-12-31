@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Got a complaint from the Northside branch this morning. Marek opened the app on Monday and found lessons stacked from 7:00 to nearly 20:00, one after another, and says they were exhausted by the last two. The office person who booked them says the site accepted every one without a warning. Can you look at how booking checks an instructor's day and fix whatever is letting this through?"},
+  {"decision": "c2a", "text": "A student turned up for the practical exam and was given an automatic, but they learned on a manual. Can you fix how the car gets picked?"},
+  {"decision": "c2b", "text": "We have a student disputing their theory class record. They say they were there on Thursday evening, the app shows them as absent, and the instructor remembers them arriving a bit after the start and leaving before the end for work. The office doesn't know which of the two is right. Please go through how attendance gets recorded for a class, from the instructor's tablet to the student record, and fix what is wrong."},
+  {"decision": "c3a", "text": "A student had three lessons last week although their learner permit ran out the week before. Please stop that from happening."},
+  {"decision": "c3b", "text": "Instructors at the Riverside branch say the day plan is a mess: one lesson ends at the far side of town and the next one starts ten minutes later at a student's workplace in the opposite direction. Some students type whatever address they like into the booking form, including one at the airport. Can you sort out what the pickup and drop-off fields accept, both on the office site and in the instructor app?"},
+  {"decision": "c4a", "text": "A parent is angry that their daughter was charged for a lesson she cancelled yesterday because she was ill. Check what the system does there and put it right."},
+  {"decision": "c4b", "text": "Two students have told the front desk this week that the reminder text about their lesson arrived at a silly hour, one of them just before six in the morning, and another says they got one for a lesson that had already been moved to Friday. Please look at the job that sends these, work out when and for which bookings it fires, and change it so this stops. The logs from the SMS provider are in the shared folder."},
+  {"decision": "c4c", "text": "The office wants the progress screen to show clearly how far each student is with the motorway and night drives. Right now one student shows as complete and I don't think they are."},
+  {"decision": "c5a", "text": "Yesterday Ines reported a broken left mirror on the blue hatchback from the app at about 8:30. At 11:00 the same car was still on the plan for two more lessons, and a student sat in it before anyone in the office noticed the report. Can you trace what happens after an instructor presses the report button, and make the office site and the schedule react to it properly?"},
+  {"decision": "c5b", "text": "Students say the mock theory test keeps asking them the same handful of questions. Can you have a look at how a practice run is put together?"},
+  {"decision": "c6a", "text": "We put a student forward for the practical exam last month and the examiner's office sent it back, and the branch manager says the student was nowhere near ready and should never have been on the list. The office site showed the green 'register' button anyway. Please find out what that button checks and tighten it up so this can't happen again. It was embarrassing for the whole branch."},
+  {"decision": "c6b", "text": "A student moved from Northside to Riverside last week and the new branch can't see half of their history. Please fix the transfer."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The Riverside branch has a new logo, a dark green one, and their page on the public website still shows the old orange header and orange buttons. When I changed the colour in the settings, the Northside page turned green as well, which they did not appreciate. Can you make the colours and logo separate for each branch's site and check that the text stays readable on the green?"},
+  {"quiet": 2, "text": "Danuta in the office is locked out and the password reset mail never arrives. Can you find out why?"},
+  {"quiet": 3, "text": "The disk on the server was nearly full this morning, and it turns out the database backup folder holds a dump for every single night going back to spring. The script that is meant to clear old ones seems to do nothing, and I am not sure the recent dumps can even be restored. Please check the scheduled job, fix the cleanup and try a restore into a scratch database."},
+  {"quiet": 4, "text": "The photo gallery on the public website shows some pictures sideways when they were taken on a phone. Please fix that."},
+  {"quiet": 5, "text": "We are running the import from the old system once more for the last set of files, and it stops halfway with a decoding error on a name with an accented letter. The export file is from the old Windows program, so I suspect it is not UTF-8. Can you make the import script handle it, report the rows it cannot read instead of dying, and not create duplicates if I run it again?"},
+  {"quiet": 6, "text": "The printed name badges for new office staff cut off long surnames. Can you make the text shrink to fit?"}
+ ],
+ "ordinary": [
+  "run the django tests again and show me only the failures",
+  "what does the useAuthUser hook in the react app actually return?",
+  "rename fetchData in that component to something that says what it loads",
+  "yes go ahead, but don't touch the migrations",
+  "commit what we have with a short message, don't push yet",
+  "the kotlin build is complaining about an unused import, clean it up",
+  "can you explain that queryset with the two annotate calls in plain words",
+  "bump the eslint version and tell me if anything new turns up"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "the office wants a cancel button for lessons right in the student's page, can you add it"},
+   {"decision": null, "text": "put it next to the reschedule one, same style"},
+   {"decision": null, "text": "add a confirm dialog so nobody clicks it by accident"},
+   {"decision": null, "text": "run the frontend tests"},
+   {"decision": "c4b", "text": "also check what the reminder texts do once a lesson has been cancelled"},
+   {"decision": null, "text": "ok show me the diff"},
+   {"decision": null, "text": "commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c5a", "text": "i'm adding a car page to the office site, start with the list of faults instructors have sent in and a way to close one"},
+   {"decision": null, "text": "newest first, and show who reported it"},
+   {"decision": null, "text": "the table is too wide on the small laptop, fix that"},
+   {"decision": null, "text": "what is that warning in the console about keys"},
+   {"decision": null, "text": "fix it then"},
+   {"decision": null, "text": "good, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "can you build a list on the office site of students we could register for the practical exam this month"},
+   {"decision": null, "text": "sort it by branch and then surname"},
+   {"decision": null, "text": "the query is slow, over four seconds here, see why"},
+   {"decision": null, "text": "add an index if that's what it needs, but show me the migration first"},
+   {"decision": "c2a", "text": "when we register one from that list, fill in the car for the exam too"},
+   {"decision": null, "text": "add a test for that"},
+   {"decision": null, "text": "run everything once more before we commit"}
+  ]}
+ ]
+}

@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Last night on rack two, every test after the SPI loopback one failed on the same board, all with timeouts at the very first command. Run alone this morning, each of them passes. It looks like the earlier test leaves the peripheral or the whole chip in a strange state and nothing clears it before the next one starts. Can you look at what the runner does between tests and make sure one bad test can't poison the rest?"},
+  {"decision": "c1b", "text": "A board ran the whole night against yesterday's image although the log says flashing succeeded. Please fix the flashing step so this can't slip through."},
+  {"decision": "c2a", "text": "Dmitri is trying to debug a hard fault from Tuesday night and says the serial log for that board is useless: the last few lines before the crash are missing and there is a long stretch of unreadable garbage in the middle of it. Please go through how we capture the UART, from the C helper up to the file on disk, and fix whatever loses or mangles the output."},
+  {"decision": "c3a", "text": "test_i2c_recovery went red last night and green on a rerun by hand. Change how the runner handles that so we stop chasing ghosts."},
+  {"decision": "c3b", "text": "This morning's run reported a failure in the bootloader tests that was fixed yesterday afternoon. Sunita checked and the fix was merged at about four, well before the run started, so the farm must have been testing something older, or a different branch altogether. Can you find out how the scheduler chooses what to build for the night, and change it so we are testing what people expect?"},
+  {"decision": "c3c", "text": "The morning summary is so long that nobody reads past the first screen. Can you cut it down to what people actually need?"},
+  {"decision": "c4a", "text": "When I came in at half past nine the farm was still busy with last night's jobs, and Lukas could not get the radio board they need for a customer demo until nearly eleven. This is the second time this month, both after we added the long soak tests. Can you look at the scheduler and do something so the night's work doesn't spill into the day like this? The queue dump from this morning is in the logs folder."},
+  {"decision": "c4b", "text": "I need board radio-07 to myself for a couple of days to chase a sleep current bug. Make sure the farm leaves it alone."},
+  {"decision": "c5a", "text": "One of the boards in the second rack has failed to enumerate on USB three nights out of the last five, and every job scheduled on it was wasted, about forty tests each time. Someone has to notice and pull it by hand at the moment. Can you have the farm handle a flaky board like this itself instead of waiting for one of us to spot it the next morning?"},
+  {"decision": "c5b", "text": "We had a stack overflow in the field that none of our nightly tests warned about. Can you make the farm check how close we get to the memory limits?"},
+  {"decision": "c6a", "text": "Half the debug probes are on one version of their software and half on another, and I think that is why flashing on rack one fails now and then with a protocol error. A colleague apparently updated a few of them by hand with the vendor tool last week. Please work out how the farm is supposed to manage what runs on the probes, bring them into line, and stop them drifting apart again."},
+  {"decision": "c6b", "text": "The FFT routine takes noticeably longer than it did in October and no one saw it happen. Can the farm catch this kind of thing?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "In the dark theme of the web dashboard the graph labels are dark grey on black and the hover boxes are still bright white, which is painful late in the evening. The toggle also forgets the choice after a reload. Can you go through the stylesheet, fix the contrast everywhere you find it, and remember the setting per browser? A screenshot of the worst page is in the docs folder."},
+  {"quiet": 2, "text": "The dashboard signs me out every few minutes since Monday. Find out why."},
+  {"quiet": 3, "text": "The sticker labels for the new boards come out of the label printer with the QR code clipped on the right edge, and the longer board names wrap onto a second sticker. We have a box of thirty new boards to label this week. Can you adjust the label template so the code is whole and scannable and the name shrinks to fit on one sticker? Please give me a preview image before I waste any more of the roll."},
+  {"quiet": 4, "text": "The wiki page for rack three still shows the old wiring. Help me redo its pin table from the YAML file in the docs folder."},
+  {"quiet": 5, "text": "The backup of the old results database has not produced a new file since the server was moved, and the cron mail just says permission denied on the target directory. That database is read only now, but we still need one good copy kept somewhere else. Please fix the job, check that the dump it writes can be restored, and make it complain loudly if it ever fails again."},
+  {"quiet": 6, "text": "The setup script for a new laptop fails on a fresh Mac because it assumes apt. Can you make it work on both?"}
+ ],
+ "ordinary": [
+  "run go vet and the scheduler unit tests, just those",
+  "what does the context cancel in that goroutine actually stop?",
+  "rename cfg2 to something readable and update the callers",
+  "yes do it, but keep the old function signature for now",
+  "commit this with a message that says why, not only what",
+  "the linter complains about an unused variable in the python helpers, remove it",
+  "explain that pointer arithmetic in the C helper in two sentences",
+  "show me what changed in go.mod since the last tag"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4b", "text": "add a command so a developer can grab a board from the terminal for debugging"},
+   {"decision": null, "text": "call it bb hold, with the board name as the argument"},
+   {"decision": null, "text": "print who has it if it's already taken"},
+   {"decision": null, "text": "write a test for the taken case"},
+   {"decision": "c4a", "text": "and what happens if someone still has a board when the night run starts? handle that"},
+   {"decision": null, "text": "ok, show me the diff"},
+   {"decision": null, "text": "commit it on a new branch"}
+  ]},
+  {"messages": [
+   {"decision": "c1b", "text": "flashing takes ages on the big boards, see if we can speed up the write step"},
+   {"decision": null, "text": "measure it first, i want numbers for before and after"},
+   {"decision": null, "text": "the flashing helper prints too much, make it quiet unless -v is given"},
+   {"decision": null, "text": "rebuild the C helpers and run their tests"},
+   {"decision": null, "text": "fine, but leave the makefile flags as they are"},
+   {"decision": null, "text": "commit"}
+  ]},
+  {"messages": [
+   {"decision": "c3c", "text": "can we add a section per board family to the morning summary"},
+   {"decision": null, "text": "keep it plain text, people read it on their phones"},
+   {"decision": null, "text": "the template code is a mess, tidy it while you're in there"},
+   {"decision": null, "text": "show me an example of the output with made up data"},
+   {"decision": "c5a", "text": "also list the boards that are out of rotation at the bottom, and why they were pulled"},
+   {"decision": null, "text": "run the python tests"},
+   {"decision": null, "text": "good, commit and tell me the hash"}
+  ]}
+ ]
+}

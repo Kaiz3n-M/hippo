@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "a surveyor marked a sill as sound last week and today it has a crack right through. can you look at how the app deals with that?"},
+  {"decision": "c2a", "text": "We lost most of Tuesday's site pictures from the north elevation. The tablet was dropped off the second lift and won't turn on, and nothing from that afternoon is in the office. Also, the ones we do have from Monday can't be matched to particular stones without someone guessing from the background. Please look at how the Kotlin app takes and stores pictures and change it so this can't happen again."},
+  {"decision": "c2b", "text": "two tablets edited the same stone offline and after syncing, one mason's notes just vanished. please find out how the server handles that and fix it."},
+  {"decision": "c3a", "text": "On the chapel job we took out stone B-14 and put in two smaller ones where it was, and now the app shows two stones both called B-14, the old survey is attached to one of them at random, and the cutting template went to the wrong one. Please look at how stones get their identifiers in the web app and the tablet, and sort out what should happen when a stone is split, replaced or the drawing is renumbered."},
+  {"decision": "c3b", "text": "one of the lads hurt his back lifting a coping stone that the tablet gave no warning about. can you check the weight warning?"},
+  {"decision": "c4a", "text": "The banker mason says the last batch of zinc templates for the window jambs came out about three millimetres small all round, and one had no marking to say which way up it went or which stone it was for. He only noticed after roughing out a block. Please go through the Python drawing scripts that produce the printed sheets and fix them, and add whatever checks would stop a wrong-sized sheet from reaching the bench."},
+  {"decision": "c4b", "text": "the job list let me give a carved finial to a first-year apprentice this morning. please look into it."},
+  {"decision": "c4c", "text": "We've just had a delivery from the quarry that is no use to us: two blocks from a different bed with the wrong colour, and one too small once the bedding direction is taken into account. The order that went out from the app only had length, width and height and a stone type. Please rework how the order to the quarry is put together in the web app so they get what they actually need from us."},
+  {"decision": "c5a", "text": "we nearly cut out an original string course block on a listed front before the conservation officer had replied. the app showed it as ready. fix that."},
+  {"decision": "c5b", "text": "The client for the town hall says last month's progress report was no good to them: it listed every stone we touched but they couldn't see what had been replaced against repaired, there were no before and after pictures, and it included our internal notes about a mason's mistake. Please change the script that builds the monthly document so it's something we're happy to send out."},
+  {"decision": "c6a", "text": "there was a frost on monday night and some of the pointing done that afternoon has failed. the app recorded nothing that would tell us the conditions. can you sort it?"},
+  {"decision": "c6b", "text": "A stone went up on the scaffold and was bedded on the east gable, and only then did somebody see that the moulding didn't match its neighbour. In the app it had gone straight from 'cut' to 'fixed' with a single tap. Please look at the stages a worked piece goes through in the tablet app and the web app and change them so this can't slip past again."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Maureen in the office is locked out again. The reset link in the email she got leads to a page saying it has expired, even when she clicks it within a minute, and asking for a second one doesn't send anything at all. Can you trace the password reset for office accounts from the request through to the new password being saved, and tell me where it goes wrong before you change it?"},
+  {"quiet": 2, "text": "in the dark theme the table headers on the office pages are dark grey on black. make them readable"},
+  {"quiet": 3, "text": "Three of us have first-aid certificates that run out in spring and nobody noticed until I went through the paper folder. I'd like the web app to hold each person's certificate with its expiry date, show a list of what is due in the next ninety days, and email the office manager a reminder well ahead so there's time to book the refresher course. Start with what we'd need to store."},
+  {"quiet": 4, "text": "the holiday calendar is showing the August bank holiday a week early for next year. can you check where the dates come from?"},
+  {"quiet": 5, "text": "When we run off address labels for the tender letters the second page is shifted down by about half a label, so everything after the first twenty-one is cut through the middle. Long firm names also run off the right edge. Please fix the layout so it lines up on the usual label paper, twenty-one to a page, and wrap or shrink long names rather than clipping them. I'd like a test page with box outlines so I can check the alignment."},
+  {"quiet": 6, "text": "two people managed to book the room upstairs for the same hour on friday. stop double bookings"}
+ ],
+ "ordinary": [
+  "run the kotlin unit tests and tell me which ones fail",
+  "explain what this coroutine scope is doing, i don't follow it",
+  "rename the variable `tmp2` in the date helpers to something sensible",
+  "yes, but only if it doesn't need a database migration",
+  "commit that with a message saying what changed and why",
+  "upgrade the eslint config and fix whatever it complains about",
+  "the dev server won't start, port already in use. sort it",
+  "add type hints to the functions in utils.py, nothing else"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "the script that draws the arch voussoir templates crashes on segmental arches. can you fix it?"},
+   {"decision": null, "text": "show me the traceback after your change, did it go away?"},
+   {"decision": null, "text": "the maths for the joint angle, explain it to me"},
+   {"decision": null, "text": "good. add a test with a span of 1800 and a rise of 250"},
+   {"decision": "c3b", "text": "it'd be handy if the sheet also showed roughly what each voussoir will weigh, can you add that"},
+   {"decision": null, "text": "round it, no decimals"},
+   {"decision": null, "text": "commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c2b", "text": "sync from the tablet spins forever when the signal at the site is weak. look into it"},
+   {"decision": null, "text": "add some logging so we can see where it stops"},
+   {"decision": null, "text": "found this in the tablet log: 'SocketTimeoutException after 10000ms' on the third upload"},
+   {"decision": null, "text": "fix that, and show me the diff first"},
+   {"decision": null, "text": "run the tests again"},
+   {"decision": null, "text": "push it to a branch, not main"}
+  ]},
+  {"messages": [
+   {"decision": "c5a", "text": "i need a page that lists every stone still waiting on the conservation officer, oldest first"},
+   {"decision": null, "text": "put the facade name in the first column"},
+   {"decision": null, "text": "can it export to csv too"},
+   {"decision": null, "text": "the date format should be day month year"},
+   {"decision": "c4c", "text": "now add a button on each row to order the replacement block from the quarry"},
+   {"decision": null, "text": "make the button smaller, it's shouting"},
+   {"decision": null, "text": "fine. commit and write a short note for the office"}
+  ]}
+ ]
+}

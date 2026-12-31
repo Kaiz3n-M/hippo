@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "A mum rang quite upset after Saturday: her son, who is tall for twelve and not light, was put on Biscuit, one of the smallest ponies we have, and his feet were nearly at the pony's knees. The app offered Biscuit without any warning when the instructor assigned horses. Please look at how it decides which horses can be offered to a rider and fix it so this can't slip through again."},
+  {"decision": "c2a", "text": "The farrier is coming less regularly this winter and two horses went far too long. Can you make the app plan the visits properly?"},
+  {"decision": "c2b", "text": "There was a fight in the lower paddock on Sunday morning. Juno came in with a bite on the neck and a kick mark on the hock, and the weekend helper says they just turned out whoever was ready first because it was raining and everyone was in a hurry. The owner of the livery horse involved is not pleased. Please have a look at what the tablet allows when turning horses out together and tighten it."},
+  {"decision": "c3a", "text": "Pepper was booked for four lessons yesterday and was clearly done in by the end. Stop the app from letting that happen."},
+  {"decision": "c3b", "text": "The stable tablet sent a girl out to tack up Fern and she came back with a bridle that hung loose and a saddle that sat on the withers. It turns out there are two brown saddles with nearly the same name on the rack and the tablet just shows 'saddle: brown'. Can you sort out how the app says which tack goes with which horse, in the Go service and on the booking screen?"},
+  {"decision": "c4a", "text": "A father says his daughter lost a lesson from her block although he cancelled. Check what the app does there and fix it."},
+  {"decision": "c4b", "text": "One of our instructors says a rider has been stuck in the beginners' group since spring although she has been cantering confidently for weeks, while another child was moved into the intermediate group by a click from the office and fell off in the first session. Both families have now complained to the office. Please make moving up a level something the app actually handles."},
+  {"decision": "c5a", "text": "Murphy's evening feed is different from last week and the helper was confused. Sort out how ration changes work."},
+  {"decision": "c5b", "text": "Yesterday a child noticed Clover was uneven in trot during the warm up. The instructor swapped horses on the spot, but nothing was written down in the app, so this morning Clover was offered for two lessons again and one of the helpers had already started grooming him before anyone remembered. What should the app do when somebody sees a horse going lame? Please build it."},
+  {"decision": "c5c", "text": "Holiday camp sign-up opens in February. Make the camp week booking work for the children and the ponies."},
+  {"decision": "c6a", "text": "We had a near miss on the lane last week: a group went out on a hack late in the afternoon, it got dark faster than expected, one rider had only had a handful of lessons and nobody at the yard knew which way they had gone. The app let the office book it like any other slot. Can you go through what it checks before a ride leaves the yard and add what is missing?"},
+  {"decision": "c6b", "text": "The list on the barn screen for today is hard to use. Instructors walk past and can't find what they need. Sort it out."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Several parents have written that they can't get into their accounts. The reset link arrives but says it has expired even when they click it straight away, and one family with two addresses seems to have ended up with two accounts that each know only half of things. Please look at the sign-in flow in the web app, find out why the link expires and suggest how to merge the doubles safely."},
+  {"quiet": 2, "text": "The photo gallery shows some pictures sideways when they come from a phone. Can you fix the rotation on upload?"},
+  {"quiet": 3, "text": "We want to sell printed gift vouchers for a first lesson before Easter. It should be an A5 page with our name, a space for who it is for and from, a short code the office can tick off once it has been redeemed, and a date until which it is valid. The office must be able to print one from the web app after someone pays in cash at the desk. Can you sketch how you would build that and then start?"},
+  {"quiet": 4, "text": "The map on the directions page stays grey on iPhones. The address text is fine, only the map tiles never load."},
+  {"quiet": 5, "text": "I tried to restore last night's database backup onto my laptop to test something and it stopped halfway with an encoding error. That makes me doubt whether any of the recent dumps would work if the server died. Please check the backup script, make it verify each dump by restoring it into a scratch database, and send a warning when that fails or when no new file has appeared."},
+  {"quiet": 6, "text": "The new logo is square and gets squashed in the website header. Can you adjust the header and the theme colours to go with it?"}
+ ],
+ "ordinary": [
+  "run mix test and tell me what's still red",
+  "go vet complains about a shadowed err, fix it",
+  "explain what this with block does when the second clause fails",
+  "rename the module to something shorter and update the imports",
+  "yes, but keep the old function around for now",
+  "commit what we have with a short message, don't push",
+  "why does the dev server recompile everything on every save?",
+  "can you tidy the indentation in that template"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "half term is coming and the little ponies will be in constant demand. make sure the booking screen doesn't overbook them"},
+   {"decision": null, "text": "where is that counted right now? show me the query"},
+   {"decision": null, "text": "put it in its own function with a test"},
+   {"decision": null, "text": "the test is flaky, something with the timezone i think"},
+   {"decision": "c5c", "text": "next: camp weeks use the same ponies all day. make the camp booking and the lesson booking see each other"},
+   {"decision": null, "text": "ok show me the diff"},
+   {"decision": null, "text": "commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c5b", "text": "Bramble came in sore on the near fore. i want a button on the tablet to report that"},
+   {"decision": null, "text": "make the button bigger, people have gloves on"},
+   {"decision": null, "text": "it should still work when the wifi drops in the barn, queue it and send later"},
+   {"decision": null, "text": "go test fails on the queue, have a look"},
+   {"decision": "c2a", "text": "might be the shoe. can you also get the farrier to look at this one, and show me how that would be entered"},
+   {"decision": null, "text": "fine. the date of the visit should default to today"},
+   {"decision": null, "text": "write me two lines for the yard whatsapp about the new button"}
+  ]},
+  {"messages": [
+   {"decision": "c6b", "text": "the instructors want the day list redone for the big screen in the barn. let's start on it"},
+   {"decision": null, "text": "larger rows, readable from a few metres"},
+   {"decision": null, "text": "it should refresh by itself without flickering"},
+   {"decision": null, "text": "the websocket reconnect spams the log, quieten it"},
+   {"decision": null, "text": "add a clock in the top corner"},
+   {"decision": null, "text": "good. commit and tag it so we can roll back"}
+  ]}
+ ]
+}

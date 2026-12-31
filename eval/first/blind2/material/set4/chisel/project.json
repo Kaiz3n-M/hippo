@@ -1,0 +1,8 @@
+{"name": "chisel",
+ "what": "The software (a TypeScript web app, a Kotlin tablet app, Python drawing scripts) of a stonemason's yard restoring facades: stone survey, cutting templates, officer approvals, mortar records, job lists and client reports.",
+ "quiet": ["password reset for the office staff accounts",
+  "the dark theme of the office web pages",
+  "first-aid certificates of the staff and their renewal",
+  "the holiday calendar of the yard staff",
+  "address labels for posting tender letters",
+  "booking the meeting room above the office"]}

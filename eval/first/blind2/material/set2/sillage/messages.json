@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "I made up accord 14 yesterday using the 10% damascone and the 1% indole from the shelf, and the finished concentrate came out far weaker than the trial, plus the alcohol in it is way off what the sheet claimed. I suspect the app treats those pre-diluted bottles as if they were neat, or does it for some and not others. Please go through how diluted stock is entered and counted in a formula and in weighing, and fix it."},
+  {"decision": "c1b", "text": "A formula I wrote in parts adds up to 1003, and when I ask for 50 g the gram amounts come to 50.15. Fix the conversion."},
+  {"decision": "c2a", "text": "We have two deliveries of the Calabrian bergamot on the shelf, one from spring and one that arrived last week, and they smell noticeably different. When I opened the blend screen for the cologne it just silently picked one, and I only found out which after weighing. I need you to look at how the app chooses the delivery for a natural in a blend and change it so I'm not caught out like that again."},
+  {"decision": "c3a", "text": "The proof label for the fig scent lists only 'parfum' and alcohol, but there's a good dose of citrus oils in it. Check what the label prints as ingredients and correct it."},
+  {"decision": "c3b", "text": "The excise office has written to say they will look at our denatured alcohol records in February. I just compared the running figure in the app with what is actually in the drum and we are short by almost two litres. Some went on rinsing glassware and some on a batch we threw out, and I don't think either was ever entered. Please go over how the app keeps track of the alcohol and make the record something I can put in front of an inspector."},
+  {"decision": "c4a", "text": "The new chypre passed the safety check this morning although it has a lot of oakmoss absolute in it. Find out why the limit check let it through."},
+  {"decision": "c4b", "text": "Ines wants to price the 30 ml of the iris scent for the shop in Lyon and the costing page says a bottle costs us 2.10, which cannot be right with that much orris butter in it. I don't want to give them a price based on that, and I don't know where the figure comes from. Can you go through the calculation from start to finish, fix what's wrong and show me the breakdown for that one?"},
+  {"decision": "c5a", "text": "The app says the amber batch is ready to bottle today, but it was only mixed nine days ago. Please fix how the resting time is worked out."},
+  {"decision": "c5b", "text": "We did the panel on the three rose trials on Tuesday and we came out of it none the wiser: the results page shows some averages, people argued about what they had actually scored, and nobody trusts the outcome. I'd like you to rework how a smelling comparison is set up and recorded in the app, so that next week's session on the vetiver gives me something I can actually decide from."},
+  {"decision": "c5c", "text": "The clarifying step for the neroli left it still cloudy and the app had already moved it on to bottling. Fix that."},
+  {"decision": "c6a", "text": "Twice this week the weighing screen accepted a number while the balance was still settling, and once I overshot the labdanum by nearly a gram and the app just carried on to the next line as if nothing had happened. The formula is now wrong on the bench and right on screen. Please look at the Rust bridge and the weighing page and make it take readings properly and deal with it when I pour too much."},
+  {"decision": "c6b", "text": "A customer sent a photo of a bottle that has turned green and I can't tell which mix it came from. Make batches traceable from the bottle."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Ines is locked out. The reset mail for the staff account arrives, but the link in it says it has expired even when clicked within a minute. I tried sending three in a row and every one behaves the same. The office clock looks right. The server might be comparing times in different zones, but that's a guess. Can you find the cause, fix it and get Ines back in this afternoon?"},
+  {"quiet": 2, "text": "The calendar shows the press visit on the 9th and the man from the Grasse supplier at the same hour. Make it warn about clashes when a visit is added."},
+  {"quiet": 3, "text": "The gallery with the box and flacon design sketches takes ages to open now that the designer has uploaded the spring set. It seems to load every full-size scan at once before showing anything, and on the tablet the browser gives up halfway. Could you make it show small thumbnails first, load the large image only when one is opened, and keep the order the designer arranged them in?"},
+  {"quiet": 4, "text": "In the dark theme the dropdown menus are white text on a white background. Please fix that."},
+  {"quiet": 5, "text": "I have a new laptop for the office and I want the app running on it. I cloned the repository and followed the readme but npm install stops on a native module, the Python scripts want a different interpreter, and I have no idea whether Rust is even needed there. Please work out what a fresh machine actually requires, get it running, and rewrite the setup notes so the next person doesn't have to guess."},
+  {"quiet": 6, "text": "My private inspiration board won't take pictures from my phone, only from the desktop. Can you sort out the upload?"}
+ ],
+ "ordinary": [
+  "run the type check and tell me if anything is red",
+  "what is this async closure in rust doing, in plain words",
+  "rename the helpers folder to lib and update the imports",
+  "ok, but don't push anything until i've read it",
+  "commit that with a sensible message",
+  "why does the dev server restart every time i save a markdown file?",
+  "update eslint and fix only the warnings that are automatic",
+  "can you shorten that function, it's hard to follow"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c6a", "text": "the balance readout on the weighing page freezes now and then until i reload. can you sort it"},
+   {"decision": null, "text": "show me the log from the bridge for the last hour"},
+   {"decision": null, "text": "ok, make it reconnect by itself when that happens"},
+   {"decision": null, "text": "run the rust tests"},
+   {"decision": "c1a", "text": "next, when i weigh out one of the diluted materials the screen doesn't make that clear enough. improve it"},
+   {"decision": null, "text": "a bit bigger, and show me before committing"},
+   {"decision": null, "text": "good, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c5a", "text": "i'd like a page that shows every batch still resting and when each can move on. build it"},
+   {"decision": null, "text": "sort it by date, soonest first"},
+   {"decision": null, "text": "where does that date come from in the code?"},
+   {"decision": null, "text": "the table overflows on my phone, fix the css"},
+   {"decision": null, "text": "add a test for the sorting"},
+   {"decision": null, "text": "fine. commit it and tell me what changed"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "new limits for restricted substances have been published and i need the app updated to check against them. start by showing me where they're stored"},
+   {"decision": null, "text": "load them from a file instead of having them in the code"},
+   {"decision": null, "text": "run the python script on the sample file i put in the data folder"},
+   {"decision": null, "text": "if it trips over any row, fix that"},
+   {"decision": "c3a", "text": "one more thing, check that the printed label still comes out right for the fig scent after this"},
+   {"decision": null, "text": "show me the diff"},
+   {"decision": null, "text": "yes, commit, but leave the data file out"}
+  ]}
+ ]
+}

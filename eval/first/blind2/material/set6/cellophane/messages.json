@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "last night's sync stopped with 'sha256 mismatch' on a numpy wheel and it's been failing on the same file since. sort it out."},
+{"decision": "c1b", "text": "This morning the sync log is full of 429 responses from the public npm registry, starting around 02:10, and after that whole batches of packages were never fetched. A colleague also forwarded a polite but pointed mail from one of the upstream operators about traffic coming from our address. Can you look at how the Go server schedules its requests to the public registries and change it so we stop running into this?"},
+{"decision": "c2a", "text": "legal says a package under AGPL was installed by one of our developers through the mirror last week. find out how it got through and fix it."},
+{"decision": "c2b", "text": "One of our teams publishes an internal library to the mirror under the name 'ledger-utils'. Since yesterday their build pulls something completely different, with a much higher version number, and it turns out someone has put a package of the same name on the public registry. Nothing bad seems to have run, but it easily could have. Please look at how the server decides which one to serve when a name exists in both places, and fix it so this can't catch us again."},
+{"decision": "c3a", "text": "a build broke because a crate version it pins was yanked upstream and after last night's sync we don't serve it any more. look into it."},
+{"decision": "c3b", "text": "A developer on the data team tried to install a Python package we have never mirrored. pip just printed a bare 404, they assumed the mirror was broken, and they spent half a day on it before asking anyone. There is nothing in our logs that would have told us somebody wanted it. Can you change what the Go server does when it is asked for something it doesn't have, so this goes better for the developer and for us? Keep in mind the server sits in the closed network."},
+{"decision": "c4a", "text": "the drive we took across to the offline side yesterday imported only partly: it stopped halfway and now the listing there names files that aren't present. fix the transfer."},
+{"decision": "c4b", "text": "The security team sent round their weekly list and two of the flagged versions are still happily downloadable from the mirror. They say the feed we import from them has contained both for more than a week. Can you trace what the server does with their feed from the moment the file arrives, find why these two slipped through, and make it act on the entries properly? One of them is an old version of a logging library that I have seen in several of our own lock files."},
+{"decision": "c5a", "text": "the storage volume is at 94% and will be full by friday. get the cleanup to free a decent amount of space."},
+{"decision": "c5b", "text": "Looking at what came in over the last month, a large share of the new files are nightly builds, release candidates and Windows or ARM binaries that nobody here can even run. The transfer to the closed network now takes most of a day because of it. I would like you to look at how the sync chooses what to copy from upstream and narrow it sensibly. Please tell me roughly how much it would save before you change anything."},
+{"decision": "c6a", "text": "a token from one of the old build servers turned up in a pasted log. look at how build machines authenticate to the mirror and tighten it."},
+{"decision": "c6b", "text": "Several CI jobs failed yesterday afternoon with 'no matching distribution' or a 404 right after a sync had started. The pattern seems to be that a client reads the index, sees a release that was just added, and then asks for a file that is not there yet. Running the job again an hour later works. Please find out when the server puts new releases into the listing that clients read and change it so this stops happening, for all the ecosystems we mirror."}
+],
+"open": [
+{"quiet": 1, "text": "People complain that searching the web page for 'react' shows dozens of obscure plugins before react itself, and typing an exact package name often puts it on the second page. Can you look at how the results are ordered and make the obvious match come first? The search itself is quick enough, it is only the order that is wrong, and I'd like a few example queries written down as tests."},
+{"quiet": 2, "text": "add keyboard shortcuts to the web page: / to focus the search, esc to clear it, arrows to move through results."},
+{"quiet": 3, "text": "We are installing the mirror on a new machine next month for a second customer, and the first-time setup wizard is rough. It asks for the data directory before it checks which disks exist, it gives no way to go back a step, and if you close it halfway you have to delete a file by hand before it will start again. Please go through the wizard and fix these three things."},
+{"quiet": 4, "text": "replace the logo in the page header with the new svg in assets, and make sure it doesn't look squashed on narrow windows."},
+{"quiet": 5, "text": "The manual pages for the command line tool are badly out of date: several subcommands are missing, two options that were removed are still described, and there are no examples anywhere. I'd like them generated from the same definitions the tool uses to parse its arguments, so they cannot drift again, with a short example section for each subcommand that I can review."},
+{"quiet": 6, "text": "add tab completion for bash and zsh to the command line tool, including subcommand names and options."}
+],
+"ordinary": [
+"run cargo clippy and fix whatever it complains about",
+"explain what this go snippet does: defer cancel() right after context.WithTimeout",
+"rename the function doStuff2 to something that says what it does",
+"commit that with a short message, don't push yet",
+"ok do it, but only if all tests pass first",
+"the typescript build takes ages on my laptop, any quick win?",
+"bump the go version in the dockerfile to match go.mod",
+"show me the last five commits that touched the Makefile"
+],
+"sessions": [
+{"messages": [
+{"decision": "c5a", "text": "disk alert again this morning. have a look at what we could remove from storage."},
+{"decision": null, "text": "give me the ten biggest entries with sizes"},
+{"decision": null, "text": "is there a dry run? if not, add one"},
+{"decision": null, "text": "run the dry run and paste the summary"},
+{"decision": "c5b", "text": "i suspect a lot of what we store never needed copying in the first place. tighten what the sync picks up from upstream"},
+{"decision": null, "text": "show me the config diff before saving"},
+{"decision": null, "text": "ok commit both separately"}
+]},
+{"messages": [
+{"decision": "c4a", "text": "we want to move from usb drives to tape for the crossing to the offline network. check what the transfer tool needs for that."},
+{"decision": null, "text": "where does it decide the size of each chunk?"},
+{"decision": null, "text": "make that a command line option"},
+{"decision": null, "text": "add a unit test for it"},
+{"decision": null, "text": "the test is flaky on the second run, why"},
+{"decision": null, "text": "fix the flakiness, but leave the public function signatures alone"}
+]},
+{"messages": [
+{"decision": "c6a", "text": "we're adding twelve new build agents next week. what do they need to get access to the mirror, set that up."},
+{"decision": null, "text": "write the steps into docs/agents.md"},
+{"decision": null, "text": "shorter, just the commands and one line each"},
+{"decision": "c3b", "text": "one of the new agents will build the mobile app, which needs packages we probably don't have. what happens when it asks for them? change it if that's going to hurt"},
+{"decision": null, "text": "show me the handler for that"},
+{"decision": null, "text": "add logging there with the client name"},
+{"decision": null, "text": "run the server tests and commit if green"}
+]}
+]
+}

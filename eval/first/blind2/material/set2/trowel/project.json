@@ -1,0 +1,8 @@
+{"name": "trowel",
+ "what": "Recording software (Kotlin tablet app, Python server, PostGIS) for archaeologists on excavations: context sheets, finds and samples, survey points and levels, site photos, stratigraphy, and syncing from trench to site hut",
+ "quiet": ["signing in to the server's admin page",
+  "the volunteers' weekly rota and training attendance",
+  "the list of borrowed hand tools and equipment",
+  "the first aid and accident register",
+  "text size and colour theme of the tablet screens",
+  "the built-in help pages for new diggers"]}

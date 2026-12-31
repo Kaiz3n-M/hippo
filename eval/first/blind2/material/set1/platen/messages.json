@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "A flyer came in this morning with the design running right to the edge of the page and nothing extra around it. The file check in the python service just let it through to the next step and Dana at the counter only noticed when the cut copies had thin white slivers down one side. Can you look at what the check does with files like that and fix it so this doesn't happen again?"},
+  {"decision": "c2a", "text": "the bakery's brown came out almost purple on their new bags stickers, the file calls it by their own colour name. can you sort out how we convert it?"},
+  {"decision": "c3a", "text": "Two complaints this week about black looking wrong. A menu had small black text with a faint coloured fringe round the letters, and a poster with a big black background came out looking washed out and grey next to the photo on it. Both went through the python file step with no warnings. Please go through what we do with black there before it reaches the press and change whatever is causing this."},
+  {"decision": "c3b", "text": "a customer's banner printed all blocky, the photo in it was tiny. why didn't the file check do anything about it?"},
+  {"decision": "c4a", "text": "Someone at the counter took in a stapled programme for a school concert with 14 pages and the Go server accepted it without a word. Finishing found out only when they tried to fold it and had to phone the school in a rush the afternoon before the event. I want the software to deal with this at intake. Have a look at the booklet code and the counter screen and tell me what you'd change, then do it."},
+  {"decision": "c4b", "text": "we ran three tiny sticker orders on three separate sheets yesterday and wasted loads of stock. can the server put them together?"},
+  {"decision": "c5a", "text": "The wide printer list on the counter screen is in a muddle. This afternoon a rush poster sat underneath two big canvas jobs that aren't due until next week, and the operator was swapping rolls back and forth all day because matt and gloss work alternated down the list. Please look at how the queue is sorted in the Go server and make the order sensible for the person standing at the machine."},
+  {"decision": "c5b", "text": "an order for roll labels got printed but they wouldn't go on the customer's applicator, wrong way round on the reel. fix the order form so this can't slip through."},
+  {"decision": "c5c", "text": "We had to bin an A1 print today. It went straight from the wide printer through the laminator and by the time it reached finishing the film had gone cloudy and was lifting at one corner. The job ticket said nothing except gloss film. Can you check what the finishing step records and shows for protective film, and change it so the people doing it don't get caught out like this?"},
+  {"decision": "c6a", "text": "a customer says they never ok'd the leaflet we printed, they only replied 'looks nice' to the proof. how does the app decide a proof is approved? tighten it up."},
+  {"decision": "c6b", "text": "Mrs Okafor came in on Friday for her wedding orders of service because the slip said Friday, and they were still waiting to be folded. The date the counter screen shows seems to be worked out from when the job was typed in plus a couple of days, with nothing about what still has to happen to it. Please find that calculation in the server and make the date we promise one we can actually keep."},
+  {"decision": "c6c", "text": "the gym's posters got badly scratched before they were picked up and we have to print them again. how do i put that through in the system?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The pin pad on the counter screen is annoying in the mornings. If someone mistypes, the digits stay in the boxes and they have to delete them one at a time, and on the touch screen the delete key is tiny and right next to zero. Sam keeps getting it wrong with people standing there. Can you look at the Svelte component for the pin login and make a wrong entry clear itself and the keys bigger?"},
+  {"quiet": 2, "text": "the nightly database backup didn't produce a file last night, nothing in the folder since tuesday. find out why"},
+  {"quiet": 3, "text": "Our older member of staff can't comfortably read the screens. They have been zooming the whole browser, which pushes buttons off the side of the counter display. I'd like a text size setting with about three steps, and a dark mode as well since the evening shift asked for it, both remembered on that machine. Please look at how the Svelte styles are set up and tell me how big a change this is before you start."},
+  {"quiet": 4, "text": "we've got a new counter pc coming on monday. what do i need to install and configure on it? write me a checklist"},
+  {"quiet": 5, "text": "Searching for a customer is really hit and miss. If I type a surname with a capital it finds them but not always in lower case, and a phone number typed with spaces finds nothing even though the same number without spaces works. Names with an apostrophe seem to fail too. Could you look at the search handler in the Go server and make it forgiving about all of that, with a few tests to show it?"},
+  {"quiet": 6, "text": "the owner wants the yearly bar chart of jobs per month to show last year next to this year. can you add that?"}
+ ],
+ "ordinary": [
+  "run the go tests again and only show me the failures",
+  "what does the context.WithTimeout in main.go actually do here?",
+  "rename fetchRec to loadRecord everywhere, it's been bugging me",
+  "yes go ahead, but don't touch go.mod",
+  "commit that with a short message, no body",
+  "why is npm run dev warning about an unused export?",
+  "can you pin the python dependencies to what's installed right now?",
+  "show me the diff before you save anything"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c5a", "text": "morning. the operator says the large format list keeps reshuffling in ways they don't expect. can you walk me through how it's ordered now?"},
+   {"decision": null, "text": "ok. where's the sort function, and is there a test for it?"},
+   {"decision": null, "text": "add a test with a same-day poster and two canvas pieces due next week"},
+   {"decision": null, "text": "run it"},
+   {"decision": "c5c", "text": "while you're in there, some of those prints get film on them afterwards. make that show on the list so finishing can plan for it"},
+   {"decision": null, "text": "looks fine. shorten the column heading so it fits the counter screen"},
+   {"decision": null, "text": "commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "i want to clean up the proof screen. start by showing me what happens when a customer replies to a proof"},
+   {"decision": null, "text": "that handler is huge, split it into two functions without changing behaviour"},
+   {"decision": null, "text": "tests still pass?"},
+   {"decision": null, "text": "the button label says Sumbit, fix that"},
+   {"decision": null, "text": "now a customer wants a change after seeing the proof, new phone number on the leaflet. make sure the app handles that properly"},
+   {"decision": null, "text": "show me the diff"},
+   {"decision": null, "text": "good. write the commit message and push to a branch, not main"}
+  ]},
+  {"messages": [
+   {"decision": "c4b", "text": "lots of little label orders this week. let's look at the code that lays labels out on sheets"},
+   {"decision": null, "text": "what's the units of that margin constant, mm or points?"},
+   {"decision": null, "text": "rename it so the unit is in the name"},
+   {"decision": null, "text": "can you print a preview pdf of the layout for two small orders so i can eyeball it"},
+   {"decision": "c6b", "text": "also if one of them has to wait for the sheet to fill, check the date we give that customer still holds up"},
+   {"decision": null, "text": "ok do that change"},
+   {"decision": null, "text": "run the whole suite before you commit"}
+  ]}
+ ]
+}

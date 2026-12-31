@@ -1,0 +1,7 @@
+{"name": "tailboard", "what": "Software for a household moving firm (a Ruby on Rails office app, a Kotlin app for the crews): survey volume estimates, quotes, cancellations, arrival notices, crew hours and damage claims",
+ "quiet": ["the office staff's password reset and sign-in",
+  "the page of customer reviews on the public site",
+  "reminders for van servicing and roadworthiness tests",
+  "the application form for seasonal porter jobs",
+  "nightly database backup and test restore",
+  "the crew app's page of training videos"]}

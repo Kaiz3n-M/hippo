@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "the tags coming out of the printer are a mess since we changed the label roll. yesterday jo had three bikes on the stands that all looked alike and had to go back to the screen for each one to work out which was which and what to do on it. the customer name wraps onto two lines and pushes the rest off the bottom. can you redo the layout in the python script so a mechanic gets what they need from the tag?"},
+{"decision": "c2a", "text": "someone dropped off an e-bike this morning and the intake form gave me nowhere sensible to deal with the battery. can you sort out that part of intake?"},
+{"decision": "c2b", "text": "we had an awkward one at the counter on friday. a woman wanted a loaner while we rebuild her wheel, the screen showed two bikes free and let sam book one out to her without a single question. later it turned out we probably shouldn't have handed it over to her at all. the loaner screen needs to stop that kind of thing, can you look at what it checks before it lets us assign a bike and fix it?"},
+{"decision": "c3a", "text": "Ravi found a cracked chainring halfway through a basic service and the software just let him add it to the job and carry on. Please fix how added work is handled."},
+{"decision": "c3b", "text": "there's a blue touring bike that has been hanging at the back since the summer. we fixed it, nobody came, and i've no idea from the screen whether anyone ever chased the owner or what we're supposed to do with it now. it's not the only one, i counted five yesterday and we're running out of hooks. can you make the software keep on top of these so they don't just sit there until someone trips over one?"},
+{"decision": "c4a", "text": "thursday was chaos, we had far more booked in than two mechanics could ever get through. stop the planner letting that happen."},
+{"decision": "c4b", "text": "a regular came in saying the same creak is back and i wanted to see what we did on that bike before. searching by his name gave me jobs for three different bikes all jumbled together, and one older visit that i'm sure happened didn't show up at all. can you fix how the history is put together and shown, so that i can actually find out what we did last time without guessing?"},
+{"decision": "c5a", "text": "a customer rang at five to six asking why nobody had told him his bike was ready, it had been done since the morning. check how the pickup message gets sent."},
+{"decision": "c5b", "text": "Mrs Okafor brought her commuter back because the rear brake is rubbing again, nine days after we did it. At the counter I didn't know what to do with it, so I just made a completely new job, the same as for any stranger off the street, and she stood there looking at me as if I'd lost my mind. That can't be right. Can you change things so a comeback like this is taken in properly and handled the way it should be?"},
+{"decision": "c5c", "text": "a customer is upset because he asked where his old cassette went and none of us could tell him. can the job screen deal with old parts properly?"},
+{"decision": "c6a", "text": "a bike went out on saturday with the front quick release left open. the job was marked done in the software at 11:42 and the customer collected it at noon, luckily he noticed in the car park. i don't want a job to be able to get to done like that again. can you look at what happens between the mechanic finishing the work and the job showing as finished, and tighten it up? tell me what you change before you commit."},
+{"decision": "c6b", "text": "a guy walked in with a flat just now, no booking, and i didn't know how to put him into the system. can you sort that?"}
+],
+"open": [
+{"quiet": 1, "text": "the dark theme on the counter screen is hard to use in the afternoon when the sun comes through the front window. the grey text on the nearly black panels disappears completely, the selected row looks the same as the others, and the date picker pops up bright white in the middle of it all. can you go through the dark theme and fix the contrast so it is readable from a step back?"},
+{"quiet": 2, "text": "did last night's database backup actually run? the folder on the office disk has nothing newer than monday."},
+{"quiet": 3, "text": "i'd like to get through the counter screen without the mouse, my wrist is bad this week. some shortcuts exist but half of them do nothing when the cursor is in a text field, ctrl+f opens the browser's own search instead of ours, and there's no list anywhere of which keys do what. can you sort out the existing ones, propose a few more for moving between tabs, and show the list when i press the question mark?"},
+{"quiet": 4, "text": "we have a new saturday helper starting and the built-in help pages still show screenshots of the old layout. update them."},
+{"quiet": 5, "text": "the error sound is far too loud and it plays twice. can you make it a single soft beep, with a setting to turn it off?"},
+{"quiet": 6, "text": "the torque value table for the mechanics has problems. jo says the stem faceplate bolt figure is listed in the wrong unit for one maker, the crank arm entry appears twice with different numbers, and searching for 'seatpost' finds nothing because it is filed under 'seat post'. can you clean up the lookup, flag entries that disagree so we can check them against the maker's sheet, and make the search less fussy about spacing?"}
+],
+"ordinary": [
+"run the tests again and paste me just the ones that fail",
+"what does the retry loop in that helper function actually do?",
+"rename fetchRows to loadRows everywhere and make sure it still compiles",
+"yes go ahead, but don't touch the sqlite schema",
+"commit what we have with a short message, don't push yet",
+"why is the typescript build suddenly taking almost two minutes?",
+"can you explain that last error in plain words, i don't follow it",
+"add a comment above that regex saying what it is meant to match"
+],
+"sessions": [
+{"messages": [
+{"decision": "c4a", "text": "i want to tidy up the week view in the planner, it lets me drop jobs onto any day and i only find out it was too much when the day arrives"},
+{"decision": null, "text": "first show me where it adds up the hours for a day"},
+{"decision": null, "text": "that function is really long, can you split it without changing what it does"},
+{"decision": null, "text": "run the tests"},
+{"decision": "c6b", "text": "while we're in the planner, people who just turn up at the door aren't in that picture at all. can you make the day view cope with them?"},
+{"decision": null, "text": "the colours for the two mechanics are too similar, make one of them orange"},
+{"decision": null, "text": "ok commit that"}
+]},
+{"messages": [
+{"decision": "c5a", "text": "i want to rework the bit that lets people know they can come and get their bike, the wording is stiff and i think it fires from the wrong button"},
+{"decision": null, "text": "show me the current template text"},
+{"decision": null, "text": "friendlier, shorter, and put our opening hours at the end"},
+{"decision": null, "text": "there's a typo in the variable name, recieved. fix it"},
+{"decision": null, "text": "yes, but keep the old template file around for now"},
+{"decision": "c3b", "text": "and what about the ones who get the message and then never show up? add whatever is needed for that"},
+{"decision": null, "text": "show me the diff before you commit"}
+]},
+{"messages": [
+{"decision": "c2a", "text": "the intake screen for e-bikes needs work, we keep forgetting things about the battery and then finding out days later"},
+{"decision": null, "text": "which file is that form in?"},
+{"decision": null, "text": "move the frame number field up to the top while you're there"},
+{"decision": null, "text": "the build is failing now, something about a missing import"},
+{"decision": null, "text": "good. add a test for the form validation"},
+{"decision": null, "text": "run it all once more and commit if green"}
+]}
+]
+}

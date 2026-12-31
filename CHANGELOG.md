@@ -10,14 +10,19 @@
   (+22.5 points, 95%: +11.1 to +34.3; bar +5) and in 32% against 26% where it was old and left out (+5.6, +1.8 to +10.0; bar -5, the range not below -15). Both bars were held, but it is no blind test:
   the projects had been used before, all had 80 to 89 notes, just over the limit, and about 15 lines of results were read before the run was over (nothing was changed because of it)
   ([docs](docs/configuration.md#newest-notes), [record](eval/small/edgetest/README.md)).
-  - With Claude Sonnet 5.6 no clear gain, at 11 to 15% more a session: 26 of 36 tasks against 25 with the decision left out, 27 against 23 with it in view. One session each way, too few to
+  - With Claude Sonnet 5.6 no clear gain, at 11 to 14% more a session: 26 of 36 tasks against 25 with the decision left out, 27 against 23 with it in view. One session each way, too few to
     tell such differences from chance; Sonnet searched in every session ([record](eval/small/edgetest/SONNET.md)).
-  - The first line says how many older notes are not there. `setup`, `doctor` and `last` say how many of how many a session starts with.
+  - A conversation is as new as its last note. Older notes with a key that the brief would show stay, within the limit; the tests had no such notes.
+  - The first line says how many notes are not there. `setup`, `doctor` and `last` say how many of how many a session starts with.
   - `HIPPO_NEWEST_NOTES=0`, for example in one project's settings, wins over the hooks. **Turn it off before you go back to 0.34.0 or older**
-    (`--newest-notes=false`): those don't know the option, and a session starts without the brief.
+    (`--newest-notes=false`): those don't know the option, and a session starts without the brief until you run
+    `hippo-mem setup claude-code` with the old version.
 
 ### Fixed
 
+- The first search of a large store takes much less processor time: with 10,000 notes 0.5 s where it took 1.2 (after an upgrade or a `forget`), and
+  keyword search without the models, which does it every time, 0.2 s where it took 0.9. To tell whether a number is a version, hippo-mem went
+  through its list of tools for every word of every note. What it finds is the same. Later searches were quick before and are unchanged.
 - `doctor` with `--first-note` on a disk without sockets (exFAT) says that no socket can be made there. It said that no server of the project took
   questions.
 - `setup --dry-run` for all agents says what `--first-note` and `--all-notes` would do.
@@ -46,6 +51,10 @@
 
 ### Measured
 
+- **`--first-note`, second blind test: it missed one bar and stays off by default.** 42 new projects, 504 tasks. Needed parts of earlier decisions in view
+  went from 49 to 68% with about 680 notes in the store (+19.4 points, 95%: +14.9 to +23.9) and from 44 to 67% with about 1,680 (+22.4, +18.1 to +26.7). The missed
+  bar: at most 1,500 characters of notes at a task; there were up to 1,975. Just above the limit of all notes the gain was +6.1 (+2.0 to +10.2), with 13 of 42
+  projects worse. About notes in view, not about tasks agents solve ([record](eval/first/blind2/RESULT.md)).
 - **With Claude Sonnet 5.6, starting with all notes made no difference in small projects.** 27 of 36 tasks were done as decided with all notes and 27
   without, at the same price; Sonnet searched the notes itself in every session. The gain that 0.34.0 names (49% against 32%) was measured
   with Claude Haiku 5.5, which seldom searches. All 71 tasks with all notes: Sonnet 53, Haiku 49% of its sessions. One session each on projects used

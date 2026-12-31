@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "Got a call from the depot this morning. The crew on the last run carried out two fresh batteries to buoys in the outer channel because the software said they needed replacing, and when they tested the old ones on the bench both were nearly fine. Meanwhile the north cardinal went dim last week and was never put on the list at all. Can you go through how we judge a battery as due and make it match what's really happening out there?"},
+{"decision": "c1b", "text": "The duty officer wants to get a notice to mariners out faster when a light is off. Can you add a button that drafts it and sends it straight away?"},
+{"decision": "c2a", "text": "We need to roll a new flash character to the lantern on the east breakwater before Friday. Right now the officer has to go through the server by hand. Please add an action in the tablet app that pushes a new pattern to a lantern over the link, and have the firmware apply it. Keep it simple for now, one screen with the pattern picker and a send button, plus whatever handling you think the lantern side needs so it actually takes effect."},
+{"decision": "c2b", "text": "An inspection from Tuesday is stuck as open on the tablet although the crew say they finished it. Can you let them close it?"},
+{"decision": "c3a", "text": "We swapped the buoy at the Skerry station yesterday, the old one is in the yard with a cracked float and a spare is on the mooring now. The history page for the station looks muddled now, and the drift watch still shows the old unit's id. Please add a proper exchange action so that doing this leaves the records in a sensible state, and fix up the Skerry entry while you are at it."},
+{"decision": "c3b", "text": "Please write a function that takes the open jobs and lays out the tender's visits for tomorrow, shortest sailing distance first."},
+{"decision": "c4a", "text": "The night watch was woken three times on Saturday by drift alarms for the bar buoy during the gale, and each time it was back within its circle a few minutes later. Then on Monday a small buoy really had dragged and nobody noticed for hours. Look at the drift watch in the Go server and change the way the alarm is raised so that it is useful again. The position fixes come in from the lantern units as usual."},
+{"decision": "c4b", "text": "The fog signal at the point was sounding on a perfectly clear evening. Find out why the automatic switching did that and fix it."},
+{"decision": "c5a", "text": "Last night the lamp on the inner leading light was out from about 01:00 and the first anyone heard of it was a fishing skipper ringing at 06:30. The outage is there in the server log at 01:04, so the lantern reported it fine. Nobody's phone rang. Please trace what happens between a lamp failure arriving and somebody being phoned, and fix whatever is stopping it, or add it if it isn't really there yet."},
+{"decision": "c5b", "text": "Two of the crew are going out to the offshore tower on Thursday to do the glazing. Add a way on the tablet to note that they are out there."},
+{"decision": "c6a", "text": "The chain on the west bar buoy parted in last week's blow. When the divers recovered it the links near the thrash zone were worn far thinner than anything the software had warned us about, and it had shown as fine after the autumn lift. I want the wear check looked at: what we measure at a lift, how it is compared, and when a chain gets flagged for replacement. Please make the changes in the server and show the flag in the app."},
+{"decision": "c6b", "text": "A crew's report with photos from the far skerry never arrived; signal is awful there. Make the tablet upload hold up to that."}
+],
+"open": [
+{"quiet": 1, "text": "I printed a test sheet of the station name plates for the joiner and it came out wrong: the longer names run off the right edge, the accented letters sit lower than the rest, and on A3 the two plates per page overlap by about a centimetre. He needs a clean PDF with cut marks by next week. Can you go through the layout code for the plates and sort out the sizing, so that any station name fits inside its plate?"},
+{"quiet": 2, "text": "On the public history page for the old north lighthouse the photos load above the text and push it off a narrow screen. Can you fix the layout?"},
+{"quiet": 3, "text": "The harbour board meets in February and wants the yearly budget summary in a different shape from last year. They want spending split into wages, materials, fuel and contractors, each set against what was allotted, with last year's figure beside it and a short line of comment under any heading that is more than a tenth over. Please change the budget export to produce that, as a PDF and a spreadsheet."},
+{"quiet": 4, "text": "The importer chokes on the scanned tower drawings that are multi-page TIFFs; only the first sheet comes through. Please handle all the pages."},
+{"quiet": 5, "text": "Several of the older staff say the screens come up in English even after they picked Welsh, and on the shared office machine the choice made by one person sticks for the next. I'd like the language choice to follow the person who is signed in, with a sensible fallback when a phrase has no translation yet, and dates shown the way that language writes them. Can you look at how the choice is stored and applied now and put it right?"},
+{"quiet": 6, "text": "The nightly database backup job has been failing since Sunday with a disk full message. Find out what's filling it and fix the job."}
+],
+"ordinary": [
+"run the go tests again and just show me the ones that fail",
+"rename that helper to something that says what it actually returns",
+"yes go ahead, but don't push it until i've looked",
+"explain what this select statement with the two channels is doing",
+"commit what we have with a short message",
+"why is tsc complaining about that type now? it was fine an hour ago",
+"can you split that long function into two, no change in behaviour",
+"bump the linter and fix whatever it moans about, nothing else"
+],
+"sessions": [
+{"messages": [
+{"decision": "c4a", "text": "harbour master says the drift alarms can't be trusted. open up the drift watch code and walk me through how one gets raised"},
+{"decision": null, "text": "ok. where do the position fixes get parsed, is that the same file?"},
+{"decision": null, "text": "add a log line at each step so we can follow one fix through"},
+{"decision": null, "text": "now change it so it behaves sensibly in heavy swell, propose it first"},
+{"decision": "c5b", "text": "different thing while that builds: the lads are off to the rock light tomorrow to repaint, i want the office to see who is out there from the app"},
+{"decision": null, "text": "run the tests"},
+{"decision": null, "text": "fine, commit both separately"}
+]},
+{"messages": [
+{"decision": "c2b", "text": "crews are moaning that finishing an inspection on the tablet is clumsy. have a look at the completion screen and tidy the flow"},
+{"decision": null, "text": "which component renders the checklist?"},
+{"decision": null, "text": "make the buttons bigger, they wear gloves"},
+{"decision": null, "text": "yes but keep the colours as they are"},
+{"decision": null, "text": "run it in the simulator and tell me if anything throws"},
+{"decision": null, "text": "commit that"}
+]},
+{"messages": [
+{"decision": "c3b", "text": "the skipper wants the day sheet for the tender generated by the server instead of him scribbling it. start on the part that picks and orders the visits"},
+{"decision": null, "text": "show me the struct you're using for a visit"},
+{"decision": null, "text": "can the sheet print on one page"},
+{"decision": "c6a", "text": "also he wants any buoy whose mooring chain is getting worn marked on it, work out which ones those are"},
+{"decision": null, "text": "write a test for that with a couple of made up stations"},
+{"decision": null, "text": "rename the package to daysheet"},
+{"decision": null, "text": "ok commit, but leave the debug print out"}
+]}
+]
+}

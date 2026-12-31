@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Rui mixed a silver for a rear door yesterday and it came out visibly darker than the rest of the car. He typed the factory code from the plate, the tablet showed several formulas under that code, and he says he just took the one at the top. We repainted the door this morning. Can you look at how the lookup presents these to the painter, and change it so this is less likely to happen again?"},
+  {"decision": "c1b", "text": "The painters say they can't tell two cups apart on the shelf. Can you fix what gets printed on the sticker?"},
+  {"decision": "c2a", "text": "We threw away almost a full litre of a blue toner this week because it had turned into a hard layer at the bottom and the pour was coming out thin. Nobody can say when that can was last stirred on the machine. I want the bench app to help with this. Look at what it tracks today about the cans on the mixing machine and what it asks of the painter, and build whatever is missing."},
+  {"decision": "c2b", "text": "For a front bumper the app proposed 600 ml and more than half went in the bin. Please check how it arrives at the amount."},
+  {"decision": "c3a", "text": "Jonas overshot the black by about 2 grams on a small batch this afternoon. The screen just kept showing the red number and he did not know what to do, so he poured the whole thing out and started again, which cost us the toners and twenty minutes. Please go through the weighing screen and the server code behind it and make the app handle an overpour properly."},
+  {"decision": "c3b", "text": "The environmental office sent our solvent report back, they say the totals don't add up. Can you find out why and fix the report?"},
+  {"decision": "c4a", "text": "The handheld camera is giving us bad matches lately. On a metallic grey fender today the first suggestion from the search was nowhere near, even though Amira took a reading right next to the damage. Can you follow the path from the readings coming off the camera to the list of formulas, see what is done with them on the way, and improve it? Amira does not trust the suggestions any more."},
+  {"decision": "c4b", "text": "There are about thirty half-full cups on the back shelf and nobody knows which can still be used. Make the app deal with leftovers."},
+  {"decision": "c5a", "text": "A cup of clear went solid in the gun this morning while Rui was still masking the second panel. He had mixed it with hardener, got pulled away to answer a question, and the tablet had gone to sleep on the bench. The gun took half an hour to clean and one nozzle is ruined. Please look at what the app does after hardener is added and make sure the painter actually finds out in time."},
+  {"decision": "c5b", "text": "A hood got painted yesterday without anyone really comparing the test card first. Can the app do something about that step?"},
+  {"decision": "c6a", "text": "Amira spent last month getting a red just right for the taxi firm's cars by adding a touch more of one toner. Today another of those taxis came in, she looked it up, and the recipe on screen was the plain factory one again, apparently since the supplier's data update on Monday. Find out what happened to her adjustment and make sure the app holds on to such things from now on."},
+  {"decision": "c6b", "text": "The pearl white on the last three-layer job looks patchy under the lamps. Check what the app tells the painter for the middle coat."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The holiday calendar is wrong for next year. It still shows the regional holiday on the old date, it counts a half day on Christmas Eve as a full one, and when two workers ask for the same week the manager is not told. Please fix the dates, handle half days properly and show overlapping requests clearly before they get approved, without changing entries that were already approved."},
+  {"quiet": 2, "text": "Damage photos taken at arrival are showing up sideways on the office screen. Can you fix the rotation?"},
+  {"quiet": 3, "text": "The nightly backup of the office database has apparently not run since the server was restarted on the weekend, and nothing told us. Please find out why it did not start again, get it running, and add some sort of notice when a night is missed or the file is suspiciously small. I would also like to know how to restore from it, because I don't think anyone here has ever tried that."},
+  {"quiet": 4, "text": "The screen in the waiting corner is stuck on yesterday's page until someone restarts it. Can you make it refresh?"},
+  {"quiet": 5, "text": "The compressor's yearly service reminder did not show up this year and the insurer asked for the certificate last week. I had to dig through paper folders to find out when the technician was last here. Can you check why the reminder never fired, let me record the date of each visit with a scan of the certificate, and have it remind us a month ahead and again a week ahead?"},
+  {"quiet": 6, "text": "Jonas forgot to clock out at the door on Friday and now has 70 hours. How do I correct that?"}
+ ],
+ "ordinary": [
+  "run the server tests and tell me what fails",
+  "What does this coroutine scope in the view model do?",
+  "rename calcVal to something that says what it is",
+  "commit this with a sensible message, no push",
+  "Yes, do it, as long as the old database still opens.",
+  "the gradle build fails on a duplicate class, can you sort it out?",
+  "add type hints to that python module, nothing else",
+  "show me the diff of the last change once more"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "The scale screen froze twice today right after someone poured too much. Can you have a look at that part?"},
+   {"decision": null, "text": "show me where the weight updates come in"},
+   {"decision": null, "text": "ok, fix the freeze and add a test with a fake scale"},
+   {"decision": null, "text": "the test takes eight seconds, can it be faster?"},
+   {"decision": "c4b", "text": "Also, when a job is finished there's usually some left in the cup and the app just forgets about it. Do something sensible there."},
+   {"decision": null, "text": "run everything again"},
+   {"decision": null, "text": "good, commit it in two pieces"}
+  ]},
+  {"messages": [
+   {"decision": "c1b", "text": "The label printer cuts off the last line on the new roll. Please adjust the sticker layout."},
+   {"decision": null, "text": "can you render a preview without printing?"},
+   {"decision": null, "text": "make the font a bit bigger, gloves and bad light"},
+   {"decision": null, "text": "move the layout numbers into one file"},
+   {"decision": null, "text": "what's this warning about a deprecated print API?"},
+   {"decision": null, "text": "fine, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "The painters want to save their tweaks to a recipe with a note saying why. Can you add the note field?"},
+   {"decision": null, "text": "where are the recipes stored right now?"},
+   {"decision": null, "text": "write the migration, but don't run it on the real database"},
+   {"decision": null, "text": "add the field to the tablet screen too"},
+   {"decision": "c1a", "text": "Next thing: the list you get for a factory code should show those notes, people can't tell the entries apart."},
+   {"decision": null, "text": "the list scrolls jerkily now, please check"},
+   {"decision": null, "text": "ok run the tests and commit"}
+  ]}
+ ]
+}

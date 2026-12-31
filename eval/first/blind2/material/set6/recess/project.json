@@ -1,0 +1,3 @@
+{"name": "recess",
+ "what": "Timetable and substitution software (Kotlin server, Svelte web pages, a Python solver) for a secondary school: cover for absent teachers, room changes, hall screens, parent messages, exam weeks and hours for payroll",
+ "quiet": ["staff sign-in and the reset of forgotten passwords", "the dark colour theme and font sizes", "the nightly database backup and its restore", "sign-up for after-school clubs", "the loan of school laptops to pupils", "the error page shown when the server crashes"]}

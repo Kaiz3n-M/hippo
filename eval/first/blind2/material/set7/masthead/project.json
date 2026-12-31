@@ -1,0 +1,10 @@
+{"name": "masthead",
+ "what": "Page planning software (Elixir server, TypeScript planning board, a Lua export script) for a daily newspaper's desk: page count, advertisements, colour, obituaries, corrections, regional editions, sending pages",
+ "quiet": [
+  "signing in and resetting a forgotten password",
+  "searching old page plans in the archive",
+  "a dark mode for the planning board",
+  "nightly backups of the planning database",
+  "keyboard shortcuts for moving around the board",
+  "the monitoring that alerts when the server is down"
+ ]}

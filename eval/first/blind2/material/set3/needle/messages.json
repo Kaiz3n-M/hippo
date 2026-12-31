@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Got a complaint from the payments team this morning. One of their devs opened the search page, typed an order id, hit enter without touching the time picker, and got nothing. The id is definitely in the logs, she found it later by setting the range by hand. She lost about an hour thinking the service never received the request. Can you look at what the page and the server do when no range is chosen, and fix whatever made this happen?"},
+  {"decision": "c1b", "text": "java stack traces from the billing service show up as forty separate events, one per line. can you make them come through properly?"},
+  {"decision": "c2a", "text": "A search problem, reported twice this week. Someone searched for \"timeout\" during an incident and says lines containing \"ReadTimeoutException\" and \"TIMEOUT\" were not where they expected them. Someone else typed two words and got a result set that made no sense to them. I want you to go through how the query string is turned into the matching on the server, tell me what it does today, and change what is wrong about it."},
+  {"decision": "c2b", "text": "one of the build hosts is 3 hours ahead and its lines sit at the top of every result. please fix the ordering."},
+  {"decision": "c3a", "text": "Live tail is close to unusable on the gateway service. It pushes something like 2000 lines a second, the browser tab climbs past a gigabyte of memory, and if you scroll up to read an error the view jumps away from under you before you can finish the line. Two people have gone back to ssh and tail -f because of it. Please look at the tail view and the server side of the stream and make it something you can actually read during an outage."},
+  {"decision": "c3b", "text": "the csv export of search results opens as garbage in excel for one of the support people. can you sort out the download?"},
+  {"decision": "c4a", "text": "We had a network cut between the Frankfurt rack and the server for about 40 minutes last night. Afterwards there is a hole in the logs for those hosts, and on one of them the agent process had grown until the kernel killed it, taking a neighbouring service with it. I need you to read the agent's sending code, work out what it did during the cut and after the link came back, and change it so that this does not happen again."},
+  {"decision": "c4b", "text": "somebody edited the team's \"prod 5xx\" saved search and now it's wrong for everyone. look into how saving works and fix it."},
+  {"decision": "c5a", "text": "Security did a spot check and found a full bearer token and two customer email addresses sitting readable in lines from the auth service. They want to know why the masking did not catch them and what we do about lines like that from now on, including the ones already stored. Please trace where masking happens between the agent and the page, find the gap, and close it. Write down briefly what you changed so I can forward it."},
+  {"decision": "c5b", "text": "someone ran a regex over 90 days and the server was pegged for ten minutes, everyone else's queries timed out. stop that from happening."},
+  {"decision": "c6a", "text": "The disk on the log server is at 91 percent and growing by about 2 percent a day, so we have less than a week. I had assumed old data was being cleared out but the data directory has segment files from March in it. Find out what the cleanup job actually does, why these files are still there, and fix it. Please tell me what would be removed before anything is actually deleted."},
+  {"decision": "c6b", "text": "i pasted a search link into an incident ticket on monday, opened it today and it showed completely different lines. fix that."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "A few people asked for better keyboard control of the web page. Right now pressing slash does nothing, escape does not close the side panel, and there is no way to see which keys do what. I'd like a small help overlay on the question mark key, and the handlers moved into one place instead of being spread over five components. Keys must not fire while someone is typing in a text field."},
+  {"quiet": 2, "text": "brew install of our command line tool fails on the new arm macs with a checksum mismatch. can you fix the formula?"},
+  {"quiet": 3, "text": "Dark mode needs work. The toggle forgets what you chose after a reload, there is a white flash before the dark theme applies, and several tooltips and the dropdown menus are still light grey with light text on top, which nobody can read. Please go through the stylesheets, move the colours into variables if they aren't already, and have it follow the operating system setting when the user has not picked one."},
+  {"quiet": 4, "text": "the welcome tour for new users points at a button we removed. update the steps."},
+  {"quiet": 5, "text": "The documentation site build takes almost six minutes in CI and sometimes fails on a broken cross-reference that works fine on my machine. I think it is case sensitivity, but I have not checked. Can you look at the build config, find out where the time goes, make the reference check behave the same locally and in CI, and get the build under two minutes if that is possible without dropping pages?"},
+  {"quiet": 6, "text": "people are getting bounced in a redirect loop when signing in with the company sso after lunch. please debug it."}
+ ],
+ "ordinary": [
+  "run go test ./... and just show me the failures",
+  "what does this select with the done channel actually do?",
+  "rename fetchStuff to fetchBatch everywhere it's used",
+  "commit that with a short message, don't push yet",
+  "yes go ahead, but only if the tests stay green",
+  "the typescript compiler complains about an implicit any in the new file, fix it",
+  "bump the go version in the dockerfile and tell me if anything breaks",
+  "can you explain why the linter wants the context as the first argument?"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "ops says the agent on db-03 used 4 gb of ram during the maintenance window. have a look at what it does when sends fail."},
+   {"decision": null, "text": "show me the function where the retry happens"},
+   {"decision": null, "text": "ok. write a test that fakes a server which refuses every connection"},
+   {"decision": null, "text": "the test is flaky on the second run, why?"},
+   {"decision": "c5a", "text": "while you're in the agent: the debug output prints raw lines, and i saw a password reset url in there. deal with that too"},
+   {"decision": null, "text": "run the whole agent test suite"},
+   {"decision": null, "text": "commit both as separate commits"}
+  ]},
+  {"messages": [
+   {"decision": "c6b", "text": "the \"copy link\" button gives a url that's about 3000 characters long and jira cuts it off. can we make the links better?"},
+   {"decision": null, "text": "where is the url put together at the moment?"},
+   {"decision": null, "text": "ok, try it and show me an example of the new url"},
+   {"decision": null, "text": "rename the handler, the current name is confusing"},
+   {"decision": null, "text": "add a test for opening one of these links"},
+   {"decision": null, "text": "looks fine. commit"}
+  ]},
+  {"messages": [
+   {"decision": "c3b", "text": "support wants to download more than the page shows, they need everything for a customer case. can you change the export?"},
+   {"decision": null, "text": "how long would that take for a big one? measure it with the sample data"},
+   {"decision": null, "text": "add a progress indicator on the button"},
+   {"decision": "c5b", "text": "the big export made the server crawl while it ran, other requests were hanging. we can't have that"},
+   {"decision": null, "text": "show me the diff before anything else"},
+   {"decision": null, "text": "the variable names in that loop are unreadable, clean them up"},
+   {"decision": null, "text": "run the tests and commit if they pass"}
+  ]}
+ ]
+}

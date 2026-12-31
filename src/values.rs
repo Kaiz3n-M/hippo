@@ -195,11 +195,12 @@ pub fn hints(text: &str) -> String {
     if !has_word("version") {
         for (i, w) in words.iter().enumerate() {
             let lw = w.to_lowercase();
+            // The word itself first: few are numbers.
             let after_tool = i > 0
-                && crate::glossary::is_tool(&words[i - 1].to_lowercase())
                 && lw.chars().next().is_some_and(|c| c.is_ascii_digit())
                 && lw.chars().all(|c| c.is_ascii_digit() || c == '.')
-                && lw.matches('.').count() <= 2;
+                && lw.matches('.').count() <= 2
+                && crate::glossary::is_tool(&words[i - 1].to_lowercase());
             if (semver.is_match(&lw) && lw.matches('.').count() < 3) || after_tool {
                 if after_tool {
                     push(format!("{w} is the version of {}.", words[i - 1]));

@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Yesterday's site at the quarry gave us a new point that is out by nearly 8 cm when we checked it from the other side with the total station. It came from a satellite observation, and the program took it without a murmur, so it's now in the database as a point. Can you look at what the import does with satellite observations when it makes a point, and stop this kind of thing getting through? We are due back at the quarry next week and I don't want a repeat."},
+  {"decision": "c1b", "text": "A client has come back for more work on a site we surveyed two years ago. Make the new job dialog handle that."},
+  {"decision": "c2a", "text": "The import of this morning's field file from crew two made a mess of the drawing. Some fence points came in on no layer at all, a few others were drawn as something they are not, and at least one I can't find anywhere. Please go through how the typed codes are read on import and make it behave sensibly, I don't want to hand-clean every file. It took me most of the morning and there's another one coming in tomorrow."},
+  {"decision": "c2b", "text": "The blue total station is due for its service next week. Does the program do anything about that? Make sure it does."},
+  {"decision": "c3a", "text": "A contractor rang to say the coordinate file we sent them will not load properly in their machine control, and that what does come in makes no sense to their site engineer. Please look at the client export for coordinates and sort out what goes into that file and how it is laid out. The job is the bypass one if you want something to test with. They have machines standing on site waiting for a corrected file, so this one is urgent and I'd like to send it today."},
+  {"decision": "c3b", "text": "We have to move one boundary line on a plan that already went to the client last month. Make the change possible and visible."},
+  {"decision": "c4a", "text": "Ran the adjustment on the church lane traverse and it came out with lovely small residuals, but when I worked it by hand afterwards the field figures were clearly bad. The program adjusted it anyway and gave no sign that anything was wrong. Can you check what it looks at before it agrees to adjust, and make it not do that with rubbish input? I'd hate for one of the newer people to issue coordinates from something like this without noticing."},
+  {"decision": "c4b", "text": "I've scanned a drawer of the old linen plans as tiffs. Add a way to get them into the map."},
+  {"decision": "c5a", "text": "Crew one set up this morning on the nail at the bridge and everything they shot is shifted by about 3 cm. Turns out a note from August in the database says the nail was disturbed by roadworks. Nothing in the program told them or stopped them using it. Please look at how the state of a control point is stored and what it actually does when somebody picks that point, and fix it. The whole morning's work will have to be redone, and I'd rather that only happened once."},
+  {"decision": "c5b", "text": "Crews say entering their hours at the end of the day is a pain and half of them don't. Make the time entry screen quicker."},
+  {"decision": "c6a", "text": "We've got a boundary meeting on the 14th for the Hollow Farm job and I need the letters to the neighbours out this week. Last time it ended in an argument with one of the owners and the whole meeting had to be held again. Can you look at what the program does when we set up a meeting and produce the invitations, and make it something we can rely on? The client is already nervous about this one, so I want it done properly the first time."},
+  {"decision": "c6b", "text": "The drone cloud for the gravel pit is 900 million points and the viewer just dies. Get it into a state we can view and send on."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Since the new monitors arrived the desktop program looks wrong. On the high resolution screen the side panel is squashed to a sliver, the toolbar icons overlap, and if you drag it back and close the program it forgets and does it again next time. The grey on grey of the menus is also hard to read by the window. Can you make the layout scale properly and remember where people put things?"},
+  {"quiet": 2, "text": "F1 in the desktop program opens a blank help page for most screens. Find out why."},
+  {"quiet": 3, "text": "The automatic updater has left two machines on an old version of the desktop program for over a month. On one it downloads and then says access denied while replacing the files, on the other it never seems to check at all, maybe because of the proxy. Please go through the updater, add proper logging of each step, make it fail loudly instead of silently, and tell me what I should look at on those two machines."},
+  {"quiet": 4, "text": "The crash report window itself crashes if you type a comment with an emoji and press send. Fix it please."},
+  {"quiet": 5, "text": "Our list of local suppliers in the program is a mess: the timber yard for pegs is in there three times with different phone numbers, the hire firm has moved, and searching only matches from the start of the name so you can't find anyone unless you know exactly how it was typed. Could you add a way to merge duplicate entries and make the search match anywhere in the name or town?"},
+  {"quiet": 6, "text": "Signing in with the office directory account takes forty seconds on Monday mornings. Can you find where the time goes?"}
+ ],
+ "ordinary": [
+  "run the unit tests for the python scripts and tell me what's red",
+  "can you explain what this LINQ expression is doing, I didn't write it",
+  "rename the variable tmp2 to something that says what it holds",
+  "commit that, message in the past tense like the others",
+  "ok do it, as long as you don't touch the database schema",
+  "pip is failing on the build machine with a wheel error, have a look",
+  "add type hints to the helper module while you're there",
+  "show me the diff again, just the C# part"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "Let's do the traverse screen today. A surveyor says the adjust button is greyed out or not at odd moments and they can't tell why."},
+   {"decision": null, "text": "where is that enabled state set?"},
+   {"decision": null, "text": "add a tooltip that says the reason"},
+   {"decision": null, "text": "it doesn't compile, CS0103 on reasonText"},
+   {"decision": "c5a", "text": "Also the station picker on that screen should tell people more about the known points they are choosing. What do we hold on them?"},
+   {"decision": null, "text": "fine, show the most useful of those as a column"},
+   {"decision": null, "text": "run the tests and commit"}
+  ]},
+  {"messages": [
+   {"decision": "c2a", "text": "Crew three want a new code for EV charging posts. Add it and make sure import picks it up."},
+   {"decision": null, "text": "where does the code table come from, a file or the database?"},
+   {"decision": null, "text": "ok, put it in the same place as the others"},
+   {"decision": null, "text": "try it on the sample file in tests/data"},
+   {"decision": null, "text": "the symbol is too big, halve it"},
+   {"decision": null, "text": "good, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c3b", "text": "The title block on issued plans is cramped. Can you rework that part of the drawing template?"},
+   {"decision": null, "text": "show me a pdf of it on A3"},
+   {"decision": null, "text": "move the north arrow up a bit, it's touching the frame"},
+   {"decision": "c3a", "text": "The client on this one also wants the points as a file with the drawing. Put that together for job 2291."},
+   {"decision": null, "text": "what did you name the output? i can't see it"},
+   {"decision": null, "text": "zip the two together"},
+   {"decision": null, "text": "and commit the template change on its own"}
+  ]}
+ ]
+}

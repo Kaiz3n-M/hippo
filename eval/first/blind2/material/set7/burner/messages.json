@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "A woman rang the office, upset: she booked herself and her seven-year-old through the website, paid, got a confirmation, and Marek turned them both away at the field on Sunday. The booking form only asked for names and an email, nothing else. Can you look at the booking website and the Go side and fix it so this can't happen to another family? I've refunded her but she is not happy."},
+  {"decision": "c2a", "text": "The pilot app put both heavy lads in the same corner compartment this morning and the basket sat crooked. Fix how it places people."},
+  {"decision": "c2b", "text": "Jonas landed on Saturday with much less gas left than he was comfortable with. It was a cold morning, sixteen on board, and he says the figure the app gave him for filling the cylinders looked the same as on a warm August evening. Can you go through the fuel calculation in the backend and the app and find out what it takes into account and what it ought to?"},
+  {"decision": "c3a", "text": "We were nearly 90 kg over on the field today because what people typed in when booking was nowhere near the truth. Change how we handle weights."},
+  {"decision": "c3b", "text": "Kasia has been put down for eleven flights in six days next week, mornings and evenings both, and the roster screen accepted every one without a murmur. They say they will be asleep in the basket by Friday. Please look at how the roster assignment works in the Go backend and make it stop this kind of thing. I can reshuffle by hand for next week, but I don't want to be checking it myself forever."},
+  {"decision": "c4a", "text": "People drove an hour to the field at 5am yesterday only to hear the flight was off. Sort out how and when we tell them."},
+  {"decision": "c4b", "text": "Two cancellations came in for Saturday evening and the seats stayed empty, even though there are nine names on the waiting list. When I looked, one of those people had been sent a message at 3am and another, a party of four, had been offered a single seat. Can you check how the backend fills a freed place from the list and make it behave sensibly? I'd like to stop doing this by hand from my kitchen table on Friday nights."},
+  {"decision": "c5a", "text": "Last week's washed-out flight left 12 people with no new date and they're ringing. Make the system offer them one properly."},
+  {"decision": "c5b", "text": "The inspector asked for the temperature history of the green envelope and what we have is patchy: a few readings typed into notes, nothing for half of June, and one flight where the pilot says it went well into the red and nothing happened in the system afterwards, it was booked out again next morning. Please look at how the app records fabric heat and what the backend does with it."},
+  {"decision": "c5c", "text": "A man is on the phone with a gift voucher from two summers ago and the website says it is invalid. Check what we do about old vouchers."},
+  {"decision": "c6a", "text": "Farmer Nowak rang shouting because Piotr put the balloon down in the field with the mares again, the second time this year. Piotr says the app's map showed nothing there at all. Can you look at how pilots mark places and owners to be careful about, why his map was empty, and fix it? If we lose Nowak's goodwill we lose half the eastern landing ground."},
+  {"decision": "c6b", "text": "The retrieve van spent 50 minutes driving round lanes looking for the balloon tonight. Make the crew able to find it."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The online photo album is painfully slow on phones, and someone complained that the pictures they downloaded to print came out blurry. I think we serve one size for everything, straight from whatever the camera produced or a tiny thumbnail, nothing between. Can you look at how the website resizes and serves them and propose sensible picture sizes before changing anything? I don't want the originals thrown away, we may need them again."},
+  {"quiet": 2, "text": "Ola in the office can't sign in on the desktop since we changed her surname. It just says unknown user."},
+  {"quiet": 3, "text": "I want to redo the page about the company. It still lists a pilot who left two years ago, the photos of the others are stretched on wide screens, and the founding story reads like a tax form. Please restructure it so each pilot has a card with a photo, a few lines and the languages they speak, with the text kept somewhere I can edit without touching the templates."},
+  {"quiet": 4, "text": "The orange theme in the pilot app is unreadable in bright sun. Can we try a higher contrast colour set?"},
+  {"quiet": 5, "text": "Check that the nightly database backup can actually be restored. We've never tried."},
+  {"quiet": 6, "text": "Marek says the pilot app has closed on them three times this month and they pressed the send report button each time, but I see only one crash report on our side, and it has no stack trace worth the name, just addresses. Can you find out where the other two went and get the symbols uploaded with each build so the next one is readable? It only seems to happen on the older of our two tablets."}
+ ],
+ "ordinary": [
+  "run go test ./... and tell me only what fails",
+  "explain what this defer is doing in the db connection code",
+  "rename HandlerX to HealthHandler and fix the imports",
+  "commit this with a sensible message but don't push yet",
+  "yes do it, as long as the swift build stays free of warnings",
+  "xcode says the provisioning profile expired, what do i do",
+  "bump the go version in go.mod and the dockerfile to match",
+  "can you tidy the readme section on running things locally"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "forecast for sunday looks dodgy. show me what happens in the system when a pilot calls a flight off"},
+   {"decision": null, "text": "where does the text of the sms come from?"},
+   {"decision": null, "text": "make it friendlier and put the office phone number in"},
+   {"decision": "c5a", "text": "and what do those people get afterwards in the way of another date? trace that for me"},
+   {"decision": null, "text": "there's a nil check missing there, add it"},
+   {"decision": null, "text": "test for that too"},
+   {"decision": null, "text": "good, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c3a", "text": "the load sheet total doesn't match what i get adding up the passengers by hand. look into it"},
+   {"decision": null, "text": "print the values it uses for flight 212"},
+   {"decision": null, "text": "so it's a rounding thing? show me the line"},
+   {"decision": null, "text": "fix it, keep kilos as whole numbers on screen"},
+   {"decision": null, "text": "run the swift tests"},
+   {"decision": null, "text": "ship it to the test build"}
+  ]},
+  {"messages": [
+   {"decision": "c6b", "text": "the crew's map froze on an old position this evening. how does the app send where the balloon is?"},
+   {"decision": null, "text": "what happens when there's no signal"},
+   {"decision": null, "text": "show the age of the last fix on the crew screen"},
+   {"decision": "c6a", "text": "while you're in the map code, the landowner pins don't show when zoomed out, look at that"},
+   {"decision": null, "text": "ok cluster them, but not too aggressively"},
+   {"decision": null, "text": "show me the diff"},
+   {"decision": null, "text": "commit both separately"}
+  ]}
+ ]
+}

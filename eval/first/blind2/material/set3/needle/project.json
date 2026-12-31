@@ -1,0 +1,8 @@
+{"name": "needle",
+ "what": "A log search tool (Go server and host agent, TypeScript web page) for developers: queries, live tail, the shipping agent, masking, retention, exports and shared links.",
+ "quiet": ["the keyboard shortcuts of the web page",
+  "the Homebrew packaging of the command line tool",
+  "the colour theme and dark mode",
+  "the welcome tour shown to new users",
+  "how the documentation site is built",
+  "signing in through the company's single sign-on"]}
