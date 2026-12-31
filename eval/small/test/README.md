@@ -2,7 +2,7 @@
 
 30 December 2026. [Plan](PLAN.md), material, checks, marks and arms were fixed in 379e12c before the first session that counts; one run, no bar moved. 688 sessions of Claude Haiku 5.5 on 20 invented repositories with 16 to 54 notes, $4.19 at list price, 2.2 hours. Every session: [results.json](results.json).
 
-**All four bars held: in a small project agents did what had been decided in 49% of the sessions with all notes at the start, against 32% with hippo-mem choosing.** The other arm was the build in which the running server chooses the notes of a message (eval/first; in no release yet).
+**All four bars held: in a small project agents did what had been decided in 49% of the sessions with all notes at the start, against 32% with hippo-mem choosing.** The other arm was the build in which the running server chooses the notes of a message (eval/first; an option from 0.34.0 on, off by default).
 
 | bar | default (a) | all notes (b) | |
 |---|---:|---:|---|

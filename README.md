@@ -153,7 +153,7 @@ turn it on.
 
 | agent | `hippo-mem setup …` | recall on every prompt | keeps what you state | session brief |
 |---|---|:---:|:---:|:---:|
-| Claude Code | `claude-code` | yes | yes | yes |
+| Claude Code | `claude-code` | yes | yes | yes, or all notes while they are few |
 | Codex CLI | `codex` | yes | yes | yes |
 | Gemini CLI | `gemini` | yes | yes | yes |
 | Factory Droid | `factory` | yes | yes | yes |
