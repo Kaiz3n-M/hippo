@@ -44,6 +44,7 @@ def one(master, size, n, task):
     prompt = next(t["messages"] for t in S.J(f"{S.SMALL}/material/{n}/tasks.json") if t["id"] == task)[0]
     hooks = json.load(open(f"{WORK}/setup/o.json"))["hooks"]
     seen, hook_s = set(), {}
+    # The store is a new copy, so the prompt hook timed here is its first one.
     for event, extra in (("SessionStart", {"source": "startup"}), ("UserPromptSubmit", {"prompt": prompt})):
         for g in hooks[event]:
             for x in g["hooks"]:
@@ -79,7 +80,7 @@ def report(rows):
         total = sum(x["parts"] for x in R)
         print(f"{size}: " + "; ".join(f"{label}: {sum(x['reached'][i] for x in R)} of {total} parts, all parts in {sum(x['reached'][i] == x['parts'] for x in R)} of {len(R)} tasks, {statistics.mean(x['shown'][i] for x in R):.0f} notes shown" for i, label in enumerate(("first message", "+1 recall", "+2 recalls"))))
         rs = [t for x in R for t in x["recall_s"]]
-        print(f"      seconds, median (highest): start hooks {statistics.median(x['hook_s']['SessionStart'] for x in R):.2f} ({max(x['hook_s']['SessionStart'] for x in R):.2f}), prompt hook {statistics.median(x['hook_s']['UserPromptSubmit'] for x in R):.2f} ({max(x['hook_s']['UserPromptSubmit'] for x in R):.2f}), recall {statistics.median(rs):.2f} ({max(rs):.2f}); load {statistics.median(x['load'] for x in R):.1f}")
+        print(f"      seconds, median (highest): start hooks {statistics.median(x['hook_s']['SessionStart'] for x in R):.2f} ({max(x['hook_s']['SessionStart'] for x in R):.2f}), first prompt hook {statistics.median(x['hook_s']['UserPromptSubmit'] for x in R):.2f} ({max(x['hook_s']['UserPromptSubmit'] for x in R):.2f}), recall {statistics.median(rs):.2f} ({max(rs):.2f}); load {statistics.median(x['load'] for x in R):.1f}")
 
 
 if __name__ == "__main__":

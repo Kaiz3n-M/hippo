@@ -156,7 +156,7 @@ With the switch that mends the ignored `also`, before and after: [eval/arrive](.
 | after 2 | **97 (94%)** | **91 (88%)** | **66 (64%)** | **48 (47%)** |
 | tasks with every part after 2, of 36 | 30 | 27 | 9 | 3 |
 | notes shown after 2 | 44 | 43 | 45 | 44 |
-| prompt hook, seconds (median) | 0.24 | 0.55 | 1.11 | 2.07 |
+| first prompt hook, seconds (median) | 0.24 | 0.55 | 1.11 | 2.07 |
 | start hooks, seconds | 0.15 | 0.19 | 0.20 | 0.25 |
 | `recall`, seconds | 0.15 | 0.18 | 0.19 | 0.24 |
 
@@ -166,7 +166,12 @@ With the switch that mends the ignored `also`, before and after: [eval/arrive](.
 - The notes shown stay at some 44 whatever the size: the reply does not grow with the store.
 - The queries were written against the 685-note store, and 11 of the 36 tasks had one only (their "after 2" is
   "after 1"). An agent facing another store would ask other things after its first answer.
-- The times are with 2 threads at `nice 15`, median load 5.5 to 6: rough. The prompt hook grows with the store.
+- The times are with 2 threads at `nice 15`, median load 5.5 to 6: rough. **The prompt hook timed is the first one on
+  a new copy of the store,** which no search had read: the notes were imported without models, so it made the vectors
+  and the index snapshot itself. Most of its growth was a fault since fixed (every word of every note was looked for
+  through the glossary's whole table): in a later measurement on such a store it took 0.19 s at 700 and 0.56 s at
+  10,000, and 0.13 to 0.15 s once the store had been read. These rows are no sign that hippo-mem became slower since
+  [the latency figures of December](../../docs/benchmarks.md#latency), which are of another store.
 - **How hard the fillers are.** Encoder 2: 16% of them have a cosine of 0.8 or more to a needed note (the copies of
   needed notes; 1% of the other original notes do), so at 10,000 a needed note has some 14 near copies. Encoder 1
   cannot say: 96% of fillers and 96% of unrelated originals are at 0.8 or more. And every filler names another
