@@ -15,7 +15,8 @@
 - `HIPPO_WIDE_RECALL=on` for the MCP server, an option for large projects, **off by default because it missed the main bar of its blind test**. With it a `recall` for more than
   ten notes uses the other wordings too, and brings up to three more notes of the conversation most of its notes are from. `hippo-mem doctor` says when it is on.
   - **Blind test, about 2,500 notes:** every needed note reached the session in 85 of 88 tasks against 80, +5.7 points (95%: 0.0 to +12.5); the lower end had to be above 0.
-    It shows no gain in tasks done (50 of 88 against 47, too few to tell). The bar on near misses could not be judged; the others held ([result](eval/arrive/blind/RESULT.md)).
+    It shows no gain in tasks done: 50 of 88 against 47, a line that says little, because in 56 of the 69 cases not done with every note in view the developer had put the decision off "for
+    later", and the agent left it out and said so ([why](eval/arrive/blind/LOST.md)). The bar on near misses could not be judged; the others held ([result](eval/arrive/blind/RESULT.md)).
   - **Larger gains were counted only on projects used while it was made, by asking recorded searches again:** sessions with every needed note 121 of 140 instead of 95 with 2,000
     notes, 80 instead of 35 with 5,000, 57 instead of 21 with 10,000. More than about 2,500 notes was not tested blind. At 5,000 and at 10,000 it lost more than a third as many
     needed notes as it won (36% each), more than its own bar allows for a size by itself.

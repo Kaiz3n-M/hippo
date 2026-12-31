@@ -708,7 +708,8 @@ the hook, which nobody asks, keeps the small reply.
 | the same, 10,000 notes | 21 | 57 |
 
 - **Blind** ([result](../eval/arrive/blind/RESULT.md)): Claude Sonnet 5.6, 19 new projects, one session a task and arm. +5.7 points, 95% 0.0 to +12.5; the bar was at least +5 with the lower end above 0.
-  Tasks done: 50 against 47 of 88, which shows no gain. Tokens a session: 2.6% fewer. Near misses could not be judged.
+  Tasks done: 50 against 47 of 88, which shows no gain and says little: in 56 of the 69 cases not done with every note in view the developer had put the decision off "for later", and the agent left it out
+  and said so, which the check counts as not done ([why](../eval/arrive/blind/LOST.md)). Tokens a session: 2.6% fewer. Near misses could not be judged.
 - **The other rows** ([record](../eval/arrive/PLAN.md)) are from projects used while it was made, with no agent at work. Above about 2,500 notes nothing was tested blind. At 5,000 and at 10,000 notes it lost 36
   needed notes for every 100 it won, over its bar of a third for a size by itself; over the four sizes together it was 30%.
 - **Time** with 10,000 notes, medians of three runs: 3.2 to 4.3 ms more with it on. With it off a search takes about 4 ms less than in 0.35.0, because the memories are read on several cores at once.

@@ -20,6 +20,9 @@ wicker), too few for the range over projects to leave 0.
 **No gain in tasks done may be claimed.** Tasks done were a guard here, too few to show a gain. Without the six tasks
 the blind solver does not pass `works` on: 43 → 46 of 84; those six alone: 4 → 4.
 
+**Added after a study of the sessions ([LOST.md](LOST.md)): the line on tasks done says little.** In 69 cases, both arms together, every part was in view and the task not
+done. In 56 of them the decision had been put off "for later"; the agent found it, left it out and said so, and the check counts that as not done. Bar 1 is not touched by this.
+
 Without a bar: parts in view 254 → 261 of 267, `recall` calls 245 → 232, notes shown a session 45.2 → 41.1, price
 $11.64 → $11.47, 33 s a session in both.
 

@@ -202,7 +202,8 @@ It needs the sentence encoders and does nothing for questions about a time, very
 **It is an option for large projects and not the default, because it missed the main bar of its blind test.** What is known:
 
 - **Blind, about 2,500 notes, Claude Sonnet 5.6:** every needed note reached the session in 85 of 88 tasks, against 80 without it: +5.7 points, 95% 0.0 to +12.5. The bar asked for
-  at least 5 points and a lower end above 0. No gain in tasks done was shown (50 of 88 against 47, too few to tell). Whether it makes an agent apply a note that holds for another
+  at least 5 points and a lower end above 0. No gain in tasks done was shown: 50 of 88 against 47. That line says little, because in 56 of the 69 cases
+  not done with every note in view the developer had put the decision off "for later", and the agent left it out and said so ([why](../eval/arrive/blind/LOST.md)). Whether it makes an agent apply a note that holds for another
   case could not be judged ([result](../eval/arrive/blind/RESULT.md)).
 - **Not blind:** on projects used while it was made, with recorded searches asked again and no agent at work, sessions with every needed note went from 95 to 121 of 140 with 2,000
   notes, from 35 to 80 with 5,000 and from 21 to 57 with 10,000. Above about 2,500 notes there is no blind test.
