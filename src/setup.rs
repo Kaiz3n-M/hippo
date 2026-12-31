@@ -485,6 +485,32 @@ fn set_for_sessions(cwd: Option<&str>, var: &str) -> Option<String> {
     set.or_else(|| std::env::var(var).ok())
 }
 
+/// What `HIPPO_WIDE_RECALL` or `--wide-recall` says for Claude Code's server of ours at `cwd`:
+/// in the entry that counts there, or else in the settings that sessions have.
+pub fn wide_recall_here(cwd: &Path) -> Option<String> {
+    const VAR: &str = "HIPPO_WIDE_RECALL";
+    let record = read_config(&claude_json());
+    let ours = |v: &Value| {
+        let mut all = v.as_object().into_iter().flat_map(|o| o.values());
+        all.find(|e| namesake::is_our_server_json(e)).cloned()
+    };
+    let up = || cwd.ancestors();
+    let entry = up()
+        .find_map(|d| ours(&record["projects"][d.display().to_string()]["mcpServers"]))
+        .or_else(|| up().find_map(|d| ours(&read_config(&d.join(".mcp.json"))["mcpServers"])))
+        .or_else(|| ours(&record["mcpServers"]))?;
+    let args: Vec<&str> = entry["args"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let after = |(i, a): (usize, &&str)| match a.strip_prefix("--wide-recall")? {
+        "" => args.get(i + 1).map(|v| v.to_string()),
+        v => v.strip_prefix('=').map(str::to_string),
+    };
+    args.iter()
+        .enumerate()
+        .find_map(after)
+        .or_else(|| entry["env"][VAR].as_str().map(str::to_string))
+        .or_else(|| set_for_sessions(cwd.to_str(), VAR))
+}
+
 /// The budget to write into `settings`: as given, as it is there, or the default.
 fn budget_for(given: Option<usize>, settings: &Value) -> usize {
     given.or_else(|| all_notes(settings)).unwrap_or(crate::whole::DEFAULT).min(crate::whole::MOST)

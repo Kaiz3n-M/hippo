@@ -258,6 +258,8 @@ note (3 projects of 3), and the request was 38,774 tokens against 2,690 with not
 - **A change from the plan:** after 6 sessions the projection was $16.70 with all extras, so half of them by hash
   (13 tasks), projected $14.36. The file cost more for the extras than projected, so they stopped at 8 tasks, 16
   sessions, to stay under $15.
-- How a user would meet the file's size: the Claude Code program holds the warning "Instruction files will impact
-  performance". These sessions run without its interface, so it was not seen, nor at what size it shows. Nothing
-  is cut.
+- How a user would meet the file's size: **corrected later the same day.** These sessions have a context window of
+  1,000,000 tokens (a probe for eval/scale read it), and Claude Code's documentation gives the warning for such a
+  window from 150,000 characters a file (40,000 with a 200,000-token window). So the 102,408-character file was
+  under the warning here, and a user with the smaller window would have seen it. The sessions run without the
+  interface, so no warning was seen either way. Nothing is cut.

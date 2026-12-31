@@ -1575,6 +1575,28 @@ sentence. On development questions that need two to five memories
 of 120 instead of 97, and with 900 unrelated memories more for 93 instead of
 79. This is not a blind result.
 
+### A reply of more than ten
+
+With `k` above 10 the reply is in the reranker's order for `query`, as long as anything matches. What the agent sends in `also` is then not used: the encoders read those wordings, but only the
+"close" memories are ordered by them, and such a reply has none. `HIPPO_WIDE_RECALL=on` changes that (off by default, [settings](configuration.md#wide-recall), [record](../eval/arrive/PLAN.md)):
+
+1. **Each wording has its say.** The reply as it was, and for `query` and every wording the memories nearest to it, are put together by rank: a place counts 1 / (10 + place) in each list. The first three of the
+   reply stay first. The mean over the wordings, which orders shorter replies, would lose a memory that only one wording finds.
+2. **More of one conversation.** What an agent needs was often decided in one conversation with the best matches and shares no words with the question. If three or more memories of the reply were noted in one
+   conversation, up to three others of it, nearest first, take the place of others, never of the first five or of that conversation's own. They pass the filters of every close memory: ended and
+   instruction-like ones stay out, personal ones and those of other projects too, and what the running conversation itself noted.
+
+Memories the session has had give way first. The server reads that from the receipts behind `hippo-mem last`: what the hooks and the tools gave this session in full since its last start, with all notes or the newest
+if it began with them. A long one that was only named does not count. A compaction is a start,
+because what came before it may be gone from the context; resuming is not. **Where this is wrong:** a subagent that calls `recall` looks to the server like the session, so the session may be taken to have
+seen what only the subagent did. So the reply names what it left out for this reason, and `recall "#12"` brings it back. Without hooks, or with two sessions of a project at once, the server cannot tell
+whose the receipts are and takes nothing as seen.
+
+**Why it is off.** In a blind test with about 2,500 notes every needed note reached the session in 85 of 88 tasks against 80 (+5.7 points, 95% 0.0 to +12.5), and the lower end had to be above 0
+([result](../eval/arrive/blind/RESULT.md)). The larger gains at 5,000 and 10,000 notes come from projects used while it was made ([in numbers](benchmarks.md#a-recall-of-more-than-ten)).
+
+The memories are read once for all wordings and their mean, on several cores at once. With the setting off there is only the mean to compare, in the same way.
+
 ### A fuller reply by default
 
 An agent calls `recall` on purpose, when it needs to know, and a reply of

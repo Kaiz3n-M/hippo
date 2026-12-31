@@ -89,6 +89,7 @@ mod versions;
 mod waiting;
 mod when;
 mod whole;
+mod wide;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -208,6 +209,18 @@ struct Cli {
         global = true
     )]
     first_note: Option<bool>,
+    /// `recall` for more than ten notes: use the question's other wordings too, and
+    /// bring more of the conversation most of the notes are from (off by default).
+    #[arg(
+        hide_short_help = true,
+        long,
+        global = true,
+        env = "HIPPO_WIDE_RECALL",
+        value_name = "WHAT",
+        value_enum,
+        default_value_t
+    )]
+    wide_recall: wide::Setting,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
@@ -1266,6 +1279,7 @@ fn search_as_set(engine: &mut Engine, cli: &Cli) {
         p.name_min = engine::NAME_MIN;
     }
     p.close = !cli.strict;
+    p.wide = cli.wide_recall.into();
     p.stop_mistakes = cli.stop_mistakes;
     p.pass = !cli.no_look_back;
     p.asked_check = !cli.no_attribute_check;
@@ -1347,6 +1361,31 @@ fn first_note_state(cli: &Cli, ns: &str) -> Option<(bool, String)> {
     };
     let (ok, said) = first::state(&home, &db, ns, &like, not_first(cli, true));
     Some((ok, if but.is_empty() { said } else { format!("{said}.{but}") }))
+}
+
+/// What `doctor` says of `HIPPO_WIDE_RECALL`: nothing while it is off. Claude Code's server
+/// has its own environment, so its entry counts, and this one only where there is none.
+fn wide_recall_state(cli: &Cli) -> Option<String> {
+    let there = std::env::current_dir().ok().and_then(|d| setup::wide_recall_here(&d));
+    let there = there.and_then(|v| <wide::Setting as clap::ValueEnum>::from_str(v.trim(), false).ok());
+    let what = "wide recall: when the agent asks for more than ten notes";
+    let blind =
+        "Not the default: it missed the main bar of its blind test (docs/configuration.md#wide-recall)";
+    match (there.unwrap_or_default(), cli.wide_recall) {
+        (wide::Setting::Off, wide::Setting::Off) => None,
+        (wide::Setting::Off, _) => Some(format!(
+            "{what}, it would use the other wordings and more of one conversation. HIPPO_WIDE_RECALL is set here, but not \
+             seen for Claude Code's server: it holds only for a server that has it. {blind}"
+        )),
+        (on, _) => {
+            let uses = match on {
+                wide::Setting::Wordings => "the other wordings count",
+                wide::Setting::Conversation => "more of one conversation comes along",
+                _ => "the other wordings count and more of one conversation comes along",
+            };
+            Some(format!("{what}, {uses} (HIPPO_WIDE_RECALL, for Claude Code). {blind}"))
+        }
+    }
 }
 
 /// `first::like`, with the settings that change what is found.
@@ -3425,6 +3464,9 @@ async fn run() -> Result<()> {
             }
             if let Some((ok, msg)) = first_note_state(&cli, &ns) {
                 say(mark(ok), msg);
+            }
+            if let Some(said) = wide_recall_state(&cli) {
+                say("--  ", said);
             }
             if let Some((all, said)) = all_notes_state(&cli, &mut engine, &ns) {
                 say(if all { "ok  " } else { "--  " }, said);

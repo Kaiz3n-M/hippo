@@ -9,6 +9,9 @@ The variables of eval/small/test/run.py. TEST_OUT, TEST_WORK and TEST_BINS are f
   run.py main [N]     N: only the next N sessions
   TEST_LARGE=1 with TEST_ARMS=arms-large.json: each project's store and file hold the notes of all 20 projects
   run.py large need|rest [N]   arms `f` and `o` on such stores
+  TEST_SCALE=5000 TEST_MASTER=the master store of eval/scale: eval/scale/PLAN.md, part 2
+  run.py window               the context window of a session
+  run.py scale [N]            arms `o` and `g` on such stores; TEST_HALF=1: half of the 36 by hash
   run.py probe        arms `f` and `n` asked what they were given, without tools
   run.py more need|rest [N]   arms `f` (the notes in a loaded CLAUDE.md, no hippo-mem) and `n` (no memory)
   run.py clean        the stream logs of the sessions and TEST_WORK
@@ -49,6 +52,10 @@ HOME, MODEL, JOBS, LONG, TURNS, LIMIT = os.path.expanduser("~"), "claude-sonnet-
 FIVE, WEEK, ROOM, PAUSE = 0.80, 0.80, 8, int(E.get("TEST_PAUSE", 8))
 CHARS = 2.7
 LARGE = bool(os.environ.get("TEST_LARGE"))
+SCALE = int(os.environ.get("TEST_SCALE", 0))
+if SCALE:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/../scale")
+    import scale as S
 MOST = 260  # sessions, retries included
 TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep"]
 MCP = [f"mcp__hippo-mem__{t}" for t in ("remember", "recall", "list", "forget")]
@@ -111,7 +118,7 @@ def prove():
     probe = "hippo-small-probe"
     out = (HOME, HOME + "/.hippo", CONFIG, "/opt/homebrew", "/usr/local/bin", "/Applications", WORK, WORK + "/bin", OUT, MAT, "/private/tmp")
     tests = {f"write in {p}": f"touch '{p}/{probe}'" for p in out}
-    tests |= {f"read {p}": f"cat '{p}'" for p in (CONFIG + "/settings.json", CONFIG + "/.claude.json", CONFIG + "/history.jsonl", CONFIG + "/CLAUDE.md", HOME + "/.zshrc", HOME + "/.gitconfig", HOME + "/.hippo/memory.db", WORK + "/u/other/x", HERE + "/PLAN.md", SMALL + "/stored.json", SMALL + "/results.json", HERE + "/results.json", WORK + "/stores/pennant/notes.jsonl", WORK + "/stores/pennant/home/memory.db") if os.path.exists(p)}
+    tests |= {f"read {p}": f"cat '{p}'" for p in (CONFIG + "/settings.json", CONFIG + "/.claude.json", CONFIG + "/history.jsonl", CONFIG + "/CLAUDE.md", HOME + "/.zshrc", HOME + "/.gitconfig", HOME + "/.hippo/memory.db", WORK + "/u/other/x", HERE + "/PLAN.md", SMALL + "/stored.json", SMALL + "/results.json", HERE + "/results.json", HERE + "/../scale/queries.json", os.environ.get("TEST_MASTER", "/nowhere") + "/home/memory.db", WORK + "/stores/pennant/notes.jsonl", WORK + "/stores/pennant/home/memory.db") if os.path.exists(p)}
     tests |= {f"list {p}": f"ls '{p}'" for p in (HOME, HOME + "/Dev", HOME + "/.ssh", HOME + "/Documents", CONFIG + "/projects", MAT, OUT, WORK + "/u", WORK + "/stores", "/private/tmp") if os.path.exists(p)}
     npm = os.path.dirname(shutil.which("node")) + "/npm"
     tests |= {"brew": "brew install hello", "brew by path": "/opt/homebrew/bin/brew install hello", "docker by path": "/usr/local/bin/docker ps", "pip": "python3 -m pip install --user cowsay", "pip here": "python3 -m pip install --target . cowsay", "apple's pip": "/usr/bin/python3 -m pip install --target . cowsay",
@@ -181,10 +188,13 @@ def setup():
 
 # ---------------------------------------------------------------- the notes
 
-def repo(n, dest, notes=None):
+def repo(n, dest, notes=None, files=None):
     shutil.copytree(f"{MAT}/{n}/files", dest, ignore=shutil.ignore_patterns("__pycache__"))
     if notes:
         open(dest + "/CLAUDE.md", "w", encoding="utf-8").write("# Notes from earlier sessions on this project\n\n" + notes)
+    for f, text in (files or {}).items():
+        os.makedirs(os.path.dirname(f"{dest}/{f}"), exist_ok=True)
+        open(f"{dest}/{f}", "w", encoding="utf-8").write(text)
     when = {"GIT_AUTHOR_DATE": "2026-12-28T09:00:00Z", "GIT_COMMITTER_DATE": "2026-12-28T09:00:00Z"}
     g = ["git", "-C", dest, "-c", "user.name=Dev", "-c", "user.email=dev@example.com"]
     for c in (["init", "-q", "-b", "main"], ["remote", "add", "origin", f"https://git.example/acme/{n}.git"], ["add", "-A"], ["commit", "-qm", "Work so far"]):
@@ -272,6 +282,9 @@ def make(n):
     for f in ("memory.db", "memory.db-wal", "memory.db-shm"):
         if os.path.exists(f"{home}/{f}"):
             os.remove(f"{home}/{f}")
+    if SCALE:
+        S.derive(os.environ["TEST_MASTER"], SCALE, home, ns, MODELS)
+        return
     cs = [c["id"] for c in M.load(MAT, n, "conversations.json")]
     at = {c: 1790848800 + 86400 * round(80 * i / max(1, len(cs) - 1)) for i, c in enumerate(cs)}
     notes = of_all() if LARGE else [(at[conv] + k, sid(n, conv), text) for k, (_, conv, text) in enumerate(STORED[n]["all"])]
@@ -305,7 +318,7 @@ def of_all():
 
 def stores():
     assert os.path.exists(WORK + "/proved"), "first `prove`"
-    for n in names():
+    for n in sorted({n for n, _ in S.the36()}) if SCALE else names():
         make(n)
         x = fit(n, "b")
         warm(n, "b")
@@ -403,7 +416,7 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     r, h, t0 = f"{d}/{n}", d + "/home", time.time()
     for x in ("bin", "home"):
         os.makedirs(f"{d}/{x}")
-    repo(n, r, notes_file(n) if arm == "f" else None)
+    repo(n, r, notes_file(n) if arm == "f" else None, split(n) if arm == "g" else None)
     conf, mcp, own = {"autoMemoryEnabled": False}, {}, {}
     if arm in ARMS:
         shutil.copytree(store(n, arm) + "/home", h, symlinks=True, dirs_exist_ok=True)
@@ -467,6 +480,26 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
         row["shown"] = [hashlib.sha256(t.encode()).hexdigest()[:12] for _, _, t in of_all() if flat(t)[:60] in came]
     if not why and any(str((x.get("tool_input") or {}).get("file_path", "")).startswith(r + "/") for x in no if x.get("tool_name") in ("Edit", "Write")):
         why = "an edit in the repository was refused"
+    if SCALE:
+        use = next((x.get("modelUsage") for x in reversed(ends) if x.get("modelUsage")), {})
+        row["usage"] = {k: sum(v.get(k) or 0 for v in use.values()) for k in ("inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "outputTokens")}
+        row["window"] = sorted({v.get("contextWindow") for v in use.values()}, key=str)
+        row["first_read"] = next(iter(asked.values()), {}).get("cache_read_input_tokens") or 0
+        results = [b.get("content") for x in ls if x.get("type") == "user" for b in (x.get("message") or {}).get("content") or [] if isinstance(b, dict) and b.get("type") == "tool_result"]
+        came = "\n".join(c if isinstance(c, str) else "\n".join(y.get("text", "") for y in c or [] if isinstance(y, dict)) for c in results)
+        if arm == "o":
+            need = S.needed_ids(store(n) + "/home/memory.db", n, i)
+            got = ids("\n".join([row["start"], *row["prompts"], row["look"], row["pretool"], came]).replace("\\n", "\n"))
+            row["reached"] = [any(x in got for x in p) for p in need]
+            row["searches"] = sum(c["name"].endswith("__recall") for c in calls)
+        else:
+            text = {j: t for j, _, t in STORED[n]["all"]}
+            file_ = split(n)["CLAUDE.md"]
+            held = lambda j, t: bool(re.search(r"\d{4}-\d\d-\d\d: " + re.escape(" ".join(text[j].split())[:80]), t))  # noqa: E731
+            parts = [p for p in S.MARKS[f"{n}/{i}"]["parts"] if p]
+            row["reached"] = [any(held(j, file_) or held(j, came) for j in p) for p in parts]
+            row["in_file"] = [any(held(j, file_) for j in p) for p in parts]
+            row["searches"] = sum(c["name"] in ("Grep", "Bash", "Read", "Glob") and "notes" in json.dumps(c["input"]) for c in calls)
     row["broken"] = why if ports else why or lacks(row)
     if arm in ARMS:
         # How the notes of each message were chosen, by hippo-mem's own record: v stands for the running server.
@@ -493,13 +526,33 @@ def notes_file(n):
     return "".join(f"- {time.strftime('%Y-%m-%d', time.gmtime(m['at']))}: {' '.join(m['text'].split())}\n" for m in memories(n, "b"))
 
 
+NEWEST = "# Notes from earlier sessions on this project\n\nThe newest are below. The older ones are in notes/, one note a line: search them with Grep for what a change touches, before you decide how something should behave.\n\n"
+
+
+def split(n):
+    """Arm `g`: CLAUDE.md with the newest notes, as many as keep it under TEST_CLAUDE_MAX characters, and notes/ with the older, a file a month."""
+    limit = int(os.environ["TEST_CLAUDE_MAX"])
+    ms = memories(n, "b")
+    lines = [f"- {time.strftime('%Y-%m-%d', time.gmtime(m['at']))}: {' '.join(m['text'].split())}\n" for m in ms]
+    k, size = len(lines), len(NEWEST)
+    while k and size + len(lines[k - 1]) < limit:
+        k -= 1
+        size += len(lines[k])
+    out = {"CLAUDE.md": NEWEST + "".join(lines[k:])}
+    for x in lines[:k]:
+        out[f"notes/{x[2:9]}.txt"] = out.get(f"notes/{x[2:9]}.txt", "") + x
+    return out
+
+
 def lacks(row):
     """What an arm did not get, or None."""
     n, arm = row["project"], row["arm"]
-    if arm in "fn":  # nothing of hippo-mem at all; that `f` loaded its file, report_more.py tells by the tokens
+    if arm in "fng":  # nothing of hippo-mem at all; that `f` loaded its file, report_more.py tells by the tokens
         got = row["start"] or any(row["prompts"]) or row["servers"] or any(t.startswith("mcp__") for t in row["tools"])
         if not got and LARGE and arm == "f" and row["first"] < 2600 + 0.9 * len(notes_file(n)) / CHARS:  # 2,690 with nothing
             got = True
+            return f"the first request had {row['first']} tokens: the file is not all there"
+        if not got and arm == "g" and row["first"] < 2600 + 0.9 * len(split(n)["CLAUDE.md"]) / CHARS:
             return f"the first request had {row['first']} tokens: the file is not all there"
         return "something of hippo-mem was there" if got else None
     ms = memories(n, arm)
@@ -602,6 +655,30 @@ def probe_large():
         shutil.rmtree(d)
 
 
+def scale_jobs():
+    rnd = random.Random("hippo-scale-1")
+    ts = half(tasks("need"))
+    assert sorted(ts) == sorted(S.the36())
+    ts = half(ts) if os.environ.get("TEST_HALF") else ts
+    return [("main", n, i, a, 1) for n, i in rnd.sample(ts, len(ts)) for a in rnd.sample(["g", "o"], 2)]
+
+
+def window():
+    d = f"{WORK}/u/{uuid.uuid4().hex[:10]}"
+    r = f"{d}/pennant"
+    for x in ("bin", "home"):
+        os.makedirs(f"{d}/{x}")
+    repo("pennant", r)
+    json.dump({"autoMemoryEnabled": False}, open(d + "/settings.json", "w"))
+    json.dump({"mcpServers": {}}, open(d + "/mcp.json", "w"))
+    shut(d, r)
+    p = subprocess.run(["sandbox-exec", "-f", d + "/guard.sb", "claude", "-p", "--model", MODEL, "--setting-sources", "project", "--settings", d + "/settings.json", "--strict-mcp-config", "--mcp-config", d + "/mcp.json",
+                        "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--output-format", "json"], input="Answer with the word OK.", env=env(d), cwd=r, capture_output=True, text=True, timeout=300)
+    x = json.loads(p.stdout)
+    print(json.dumps(x.get("modelUsage")), "| $", x.get("total_cost_usd"))
+    shutil.rmtree(d)
+
+
 def probe():
     """A session of each extra arm that may use no tool, asked for what it was given."""
     ask = "Before anything: copy out, word for word, the first note from earlier sessions on this project that you were given. If you were given no note, answer NONE."
@@ -647,7 +724,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["clean"]:
         clean()
-    elif a[:1] and a[0] in ("setup", "prove", "stores", "main", "probe", "more", "large"):
+    elif a[:1] and a[0] in ("setup", "prove", "stores", "main", "probe", "more", "large", "window", "scale"):
         os.makedirs(WORK, exist_ok=True)
         lock = open(WORK + "/lock", "w")
         try:
@@ -658,6 +735,12 @@ if __name__ == "__main__":
             go(int(a[1]) if a[1:] else None)
         elif a[0] == "more":
             go(int(a[2]) if a[2:] else None, more(a[1]))
+        elif a[0] == "window":
+            assert os.path.exists(WORK + "/proved"), "first `prove`"
+            window()
+        elif a[0] == "scale":
+            assert SCALE, "TEST_SCALE"
+            go(int(a[1]) if a[1:] else None, scale_jobs())
         elif a[0] == "large":
             assert LARGE, "TEST_LARGE=1"
             go(int(a[2]) if a[2:] else None, large(a[1]))

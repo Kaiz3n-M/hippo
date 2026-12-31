@@ -527,8 +527,12 @@ fn reply_and_ended(
             .collect();
         hits.retain(|h| !gone.contains(&h.memory.id));
         close.hits.retain(|h| !gone.contains(&h.memory.id));
+        close.each.iter_mut().for_each(|ids| ids.retain(|id| !gone.contains(id)));
         // The switch is for the search only: a playbook that ended is gone.
         e.ended = false;
+    }
+    if !close.each.is_empty() && !hits.is_empty() {
+        hits = crate::wide::with_wordings(e, hits, &close.each, n)?;
     }
     let room = budget.unwrap_or(match k {
         Some(_) => 400 * n,
@@ -554,8 +558,22 @@ fn reply_and_ended(
             *m = named(m);
         }
     }
-    let hits = pick(hits, n, room, &notes);
-    let facts = render_hits(&hits, room, &notes_of(e, &hits, &[]));
+    let mut hits = pick(hits, n, room, &notes);
+    // Not where the caller or long memories leave little room.
+    let free = |hits: &[Hit]| room.saturating_sub(approx_tokens(&render_hits(hits, room, &notes)));
+    let talk = e.params.wide.conversation && !close.order.is_empty() && budget.is_none();
+    let more = match talk && free(&hits) > 3 * LONG_TOKENS {
+        true => crate::wide::more_of_it(e, nss, query, &mut hits, &close.order)?,
+        false => Default::default(),
+    };
+    let mut facts = render_hits(&hits, room, &notes_of(e, &hits, &more.added));
+    if !more.added.is_empty() {
+        let mems: Vec<&Memory> = hits.iter().chain(&more.added).map(|h| &h.memory).collect();
+        let mut notes = reply_notes(e, &mems);
+        crate::past::add(&mut notes, &crate::past::before(e, &mems).unwrap_or_default(), &mems);
+        let lines = close_lines(&more.added, &notes);
+        facts = [facts, more.head(), lines].into_iter().chain(more.foot()).collect::<Vec<_>>().join("\n");
+    }
     let facts = with_playbooks(e, nss, query, facts, budget)?;
     let none = facts == "no memory";
     if !none && (hits.is_empty() || k.is_some()) {

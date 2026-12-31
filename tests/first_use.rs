@@ -142,6 +142,33 @@ fn doctor_does_not_fault_an_agent_never_set_up() {
     assert!(out.contains("--  Claude Code: not set up"), "{out}");
 }
 
+/// The setting is the server's: `doctor` finds it in Claude Code's record of it.
+#[test]
+fn doctor_says_when_wide_recall_is_on() {
+    let h = Home::new("wide");
+    std::fs::create_dir_all(h.at(".claude")).unwrap();
+    let doctor = |env: serde_json::Value, args: &[&str]| {
+        let entry = serde_json::json!({"command": env!("CARGO_BIN_EXE_hippo-mem"), "args": args, "env": env});
+        let record = serde_json::json!({"mcpServers": {"hippo-mem": entry}});
+        std::fs::write(h.at(".claude/.claude.json"), record.to_string()).unwrap();
+        h.ok(&["doctor"])
+    };
+    let (none, on) = (serde_json::json!({}), serde_json::json!({"HIPPO_WIDE_RECALL": "on"}));
+    assert!(!doctor(none.clone(), &["serve"]).contains("wide recall"));
+    let said = doctor(on.clone(), &["serve"]);
+    assert!(said.contains("--  wide recall") && said.contains("missed the main bar"), "{said}");
+    // An argument counts before the environment.
+    assert!(!doctor(on, &["serve", "--wide-recall", "off"]).contains("wide recall"));
+    assert!(
+        doctor(none.clone(), &["serve", "--wide-recall=wordings"]).contains("the other wordings count (")
+    );
+    // Set where `doctor` runs only: it does not say that the server has it.
+    doctor(none, &["serve"]);
+    let out = h.command(&["doctor"]).env("HIPPO_WIDE_RECALL", "on").output().unwrap();
+    let said = both(&out);
+    assert!(said.contains("HIPPO_WIDE_RECALL is set here, but not"), "{said}");
+}
+
 /// Sessions of before hippo: `setup` says how many there are and what reads
 /// them, and reads none itself.
 #[cfg(unix)]

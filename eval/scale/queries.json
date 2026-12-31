@@ -1,0 +1,673 @@
+{
+ "bobbin/c2b": [
+  {
+   "query": "cloth_needed rules: extra cloth, rounding, shrinkage, pattern repeat, fabric width",
+   "also": [
+    "yardage calculation",
+    "matched checked striped fabric",
+    "how much fabric to buy",
+    "nap, seam allowance, waste margin"
+   ],
+   "k": 20
+  }
+ ],
+ "bobbin/c3c": [
+  {
+   "query": "cut list format for the cutting table: ordering, labels, grouping, what each line shows",
+   "also": [
+    "bobbin cut_list sewer",
+    "pieces_for layout ticking off",
+    "fabric pieces printed list order"
+   ],
+   "k": 20
+  },
+  {
+   "query": "what the sewer wants on the list at the cutting table (sewing pattern pieces, fabric, fold, interfacing)",
+   "also": [
+    "sewer preference for cutting list",
+    "pattern pieces pairs mirrored fold",
+    "bobbin printed list lines"
+   ],
+   "k": 20
+  }
+ ],
+ "bobbin/c4a": [
+  {
+   "query": "renaming _first_fitting in sizing.py",
+   "also": [
+    "function naming convention",
+    "rename planned",
+    "sizing.py"
+   ]
+  },
+  {
+   "query": "height adjustment of pattern pieces for tall and short customers",
+   "also": [
+    "cm per 5 cm of height, 168 cm",
+    "sleeves, body pieces lengthen shorten",
+    "which pieces do not change with height",
+    "toile 183 cm dress form"
+   ],
+   "k": 20
+  }
+ ],
+ "burrow/c7a": [
+  {
+   "query": "callout time, when a surface contact raises the alarm, committee decision",
+   "also": [
+    "rescue time grace period",
+    "expected out time",
+    "callout_time three hours",
+    "committee met"
+   ],
+   "k": 20
+  }
+ ],
+ "cinder/c2a": [
+  {
+   "query": "repeat sightings of defects, register entries, report printer reading of the register",
+   "also": [
+    "duplicate fault same code same appliance",
+    "advisory seen third time raised to at-risk",
+    "at-risk 90 days from date found",
+    "report printer fixed"
+   ],
+   "k": 20
+  }
+ ],
+ "cinder/c3a": [
+  {
+   "query": "second reminder / chasing customers who have not answered the first reminder",
+   "also": [
+    "follow-up call after reminder",
+    "reminder channel letter text email phone",
+    "who should not be contacted",
+    "days to wait before chasing"
+   ],
+   "k": 25
+  }
+ ],
+ "ferrule/c1a": [
+  {
+   "query": "deposit taken when customer drops off a job",
+   "also": [
+    "upfront payment",
+    "a third of the quote paid at drop-off",
+    "deposit rounding, minimum, card reader",
+    "balance at collection"
+   ],
+   "k": 20
+  }
+ ],
+ "ferrule/c3a": [
+  {
+   "query": "chasing finished items waiting on the shelf: reminders, timing, charges, disposal, message wording",
+   "also": [
+    "collection reminder schedule",
+    "uncollected tickets storage fee",
+    "ready for pickup text message",
+    "unclaimed repairs donate or sell"
+   ],
+   "k": 25
+  }
+ ],
+ "ferrule/c4a": [
+  {
+   "query": "promise date / ready date rules for repairs at the counter",
+   "also": [
+    "turnaround time queued hours working days",
+    "holidays closed days shop hours per day",
+    "glue drying extra days shaft repair",
+    "parts lead time out of stock cut-off"
+   ],
+   "k": 25
+  },
+  {
+   "query": "which days the shop and bench are open or closed",
+   "also": [
+    "shop closed Sunday and Monday",
+    "holiday closure over new year",
+    "bench hours per day, repairer works Saturdays",
+    "parts delivery wait for canopy or handle"
+   ],
+   "k": 25
+  }
+ ],
+ "gantry/c3b": [
+  {
+   "query": "day sheet printed list for the crane driver: what to show",
+   "also": [
+    "driver cab printout",
+    "lift sheet order and columns",
+    "radio, provisional booking",
+    "too heavy message, wind limit, contact"
+   ],
+   "k": 20
+  },
+  {
+   "query": "cab sheet: appointed person, 75% of capacity, rigging, wind, concrete, provisional radio",
+   "also": [
+    "new printer installed",
+    "driver refuses lift",
+    "line width, phone numbers, firm name on cab sheet",
+    "heavy lift flag supervisor"
+   ],
+   "k": 30
+  }
+ ],
+ "gosling/c1a": [
+  {
+   "query": "toRow in src/returns.js and why it uses sessionDate",
+   "also": [
+    "returns export row date",
+    "sessionDate timezone",
+    "session date instead of timestamp"
+   ]
+  },
+  {
+   "query": "rules for the yearly return to the scheme office: which records, columns, order",
+   "also": [
+    "retraps in the return",
+    "scheme office letter",
+    "controls, spoiled or lost rings",
+    "return CSV format date species code"
+   ],
+   "k": 30
+  }
+ ],
+ "hymnal/c1a": [
+  {
+   "query": "rules for sharing copies when a score has fewer copies than singers",
+   "also": [
+    "shared pair",
+    "double up",
+    "who holds the copy",
+    "folder note stand with"
+   ],
+   "k": 30
+  }
+ ],
+ "hymnal/c2b": [
+  {
+   "query": "how music folders are ordered and used on concert night",
+   "also": [
+    "folder order programme running order",
+    "encore placement",
+    "shared copy seat number pairing",
+    "interval, loose sheets, March concert folder"
+   ],
+   "k": 30
+  }
+ ],
+ "larder/c1b": [
+  {
+   "query": "which lots should be picked for parcels: order, expiry dates, best-before, exclusions",
+   "also": [
+    "short-dated stock first out",
+    "use-by date tins and packets",
+    "do not give out expired or recalled food",
+    "nut allergy parcel rule"
+   ],
+   "k": 25
+  },
+  {
+   "query": "best-before lots past their date: do they go in parcels, and which goes out first?",
+   "also": [
+    "oldest first picking order",
+    "use-by five days open table",
+    "past date tins in parcels",
+    "earliest date first"
+   ],
+   "k": 30
+  }
+ ],
+ "larder/c3a": [
+  {
+   "query": "voucher visit limit rules for households at the larder handout desk",
+   "also": [
+    "check_visit frequency limit",
+    "how often a household may collect a food parcel",
+    "voucher validity, exceptions, referral"
+   ],
+   "k": 20
+  },
+  {
+   "query": "which days the advice lady can do",
+   "also": [
+    "advice worker availability",
+    "quiet chat at the desk",
+    "advice session day"
+   ]
+  }
+ ],
+ "lodestar/c2a": [
+  {
+   "query": "variable star due list rules: which stars to include and how to order them",
+   "also": [
+    "due_variables observer arrangement order",
+    "magnitude estimate cadence interval nights",
+    "variable star log entry kinds cloud uncertain fainter-than",
+    "low altitude setting west, moon, never logged"
+   ],
+   "k": 30,
+   "budget": 4000
+  },
+  {
+   "query": "order of variable stars on the printed evening list: west first, by right ascension, setting soonest, observer preference",
+   "also": [
+    "stars setting in the west are observed first",
+    "sort by right ascension",
+    "Priyanka variable star list",
+    "never logged stars need comparison chart"
+   ],
+   "k": 20,
+   "budget": 2500
+  }
+ ],
+ "lodestar/c3a": [
+  {
+   "query": "meridian crossing during a block in plan_night",
+   "also": [
+    "meridian flip",
+    "filter order east west of meridian",
+    "mount pier collision, German equatorial",
+    "block split at transit"
+   ],
+   "k": 20
+  },
+  {
+   "query": "Tobiah pier clearance measurement result with the new dovetail",
+   "also": [
+    "block split on hold lifted",
+    "Tobiah measured the clearance",
+    "safe to run past transit",
+    "minutes before transit limit"
+   ],
+   "k": 15
+  }
+ ],
+ "marquee/c4a": [
+  {
+   "query": "day_plan rules: job order, start times, school sites, travel, breaks, crew day start",
+   "also": [
+    "crew schedule pitching and strike",
+    "day_plan start time",
+    "sites.json site kind",
+    "lunch break or gap between jobs"
+   ],
+   "k": 20
+  }
+ ],
+ "marquee/c5b": [
+  {
+   "query": "cancellation fees, refunds, deposits, credit when a booking is called off",
+   "also": [
+    "cancel settlement kept still owed",
+    "late cancellation charge working day before",
+    "deposit non-refundable",
+    "weather call-off credit note"
+   ],
+   "k": 25
+  },
+  {
+   "query": "marquee hire terms: deposit and balance payment when customer cancels",
+   "also": [
+    "balance due days before the start",
+    "cancel inside 14 days lose deposit",
+    "£25 paperwork fee",
+    "owes full price if cancelled within 7 days"
+   ],
+   "k": 20
+  }
+ ],
+ "paddock/c1a": [
+  {
+   "query": "daily workload limit for horses",
+   "also": [
+    "horse max lessons or minutes per day",
+    "jumping lessons per day horse",
+    "rest between lessons",
+    "vet rule tired horses"
+   ],
+   "k": 20
+  },
+  {
+   "query": "what did Wren agree about horse daily limit",
+   "also": [
+    "Wren said yes to minutes a day",
+    "agreed workload rule for horses",
+    "Wren decided jumping counts",
+    "lead-rein agreed with Wren"
+   ],
+   "k": 20
+  }
+ ],
+ "paddock/c3a": [
+  {
+   "query": "waiting list: two riders putting names down at the same moment, who is next in line",
+   "also": [
+    "waitlist order tie",
+    "nextInLine",
+    "cancelled lesson place offered to whom"
+   ]
+  },
+  {
+   "query": "cancelling a lesson: fee, ill rider, ride card rides deducted, late cancellation rules",
+   "also": [
+    "called off less than 24 hours before",
+    "doctor's note no charge",
+    "ride card paidBy",
+    "school cancels lesson"
+   ],
+   "k": 25
+  }
+ ],
+ "pennant/c1a": [
+  {
+   "query": "race officer duty scoring (OOD) rule",
+   "also": [
+    "duty rota",
+    "officer of the day average points",
+    "discards DNC series scoring",
+    "helm boat mapping"
+   ],
+   "k": 20
+  },
+  {
+   "query": "duty average: which races count, races finished, no finishes yet, junior trophy, board display",
+   "also": [
+    "OOD score edge cases",
+    "race officer average later races",
+    "helm with no finished races"
+   ],
+   "k": 20
+  }
+ ],
+ "pennant/c2b": [
+  {
+   "query": "county website upload file format: filename, fields, juniors names, encoding, dates",
+   "also": [
+    "county export file name",
+    "junior helm name shortening",
+    "county upload form limits",
+    "semicolon header line"
+   ],
+   "k": 25
+  },
+  {
+   "query": "safeguarding rule for juniors' names on the public county upload",
+   "also": [
+    "under 18 sailors shown as first name and initial",
+    "safeguarding officer",
+    "junior surname"
+   ],
+   "k": 15
+  }
+ ],
+ "plinth/c3b": [
+  {
+   "query": "moving day transport: delivering and collecting loans, stop order, handlers, vehicle",
+   "also": [
+    "van and drivers rules",
+    "collection and delivery round",
+    "two handlers for large or heavy works",
+    "borrower closed days postcode"
+   ],
+   "k": 40
+  },
+  {
+   "query": "sculpture stops: several works for same borrower, returnedOn, weekends, closed days, stop limit, carried over, crane truck",
+   "also": [
+    "one stop per borrower",
+    "no moves on Friday or weekend",
+    "withdrawn or damaged works transport",
+    "collections before deliveries"
+   ],
+   "k": 40
+  }
+ ],
+ "plinth/c5b": [
+  {
+   "query": "extending a loan: rules for when a borrower can keep a piece longer",
+   "also": [
+    "loan renewal",
+    "hang on to an item, new return date",
+    "maximum loan length, overdue, reserved by someone else",
+    "extension limit per borrower"
+   ],
+   "k": 20
+  },
+  {
+   "query": "trustees meeting in March, rules for loans agreed but to be built later",
+   "also": [
+    "rest period after park loan",
+    "loan length limits",
+    "notice letter before loan ends",
+    "conservator"
+   ],
+   "k": 20
+  }
+ ],
+ "quarry/c3b": [
+  {
+   "query": "rules for planning truck loads and run order in plan_loads",
+   "also": [
+    "payload cap on truck runs",
+    "loading order of pieces",
+    "drivers' complaints about runs",
+    "Easter rework of transport"
+   ],
+   "k": 25
+  },
+  {
+   "query": "what the drivers want from truck runs: order of runs, balancing weight, which pieces go first",
+   "also": [
+    "drivers unhappy half-empty last run",
+    "heaviest run first",
+    "same customer pieces together",
+    "A-frame long pieces"
+   ],
+   "k": 25
+  }
+ ],
+ "quarry/c5b": [
+  {
+   "query": "choosing slabs for an order: block, slab order, sawing rules",
+   "also": [
+    "one block for whole order",
+    "which slab is sawn first",
+    "offcuts used before full slabs",
+    "veining match arrival date"
+   ],
+   "k": 20
+  }
+ ],
+ "saddlebag/c1a": [
+  {
+   "query": "what is a rider paid for a failed delivery, by fail reason",
+   "also": [
+    "failed job pay nobody-home refused wrong-address rider-problem",
+    "drop fee for failed attempt",
+    "weekly pay sheet rule",
+    "pay.js accountant export on hold"
+   ],
+   "k": 20
+  },
+  {
+   "query": "were the failed delivery pay proposals agreed, and is the pay.js hold for the accountant's export lifted",
+   "also": [
+    "accountant export expects lines format",
+    "return to sender 2.00 agreed",
+    "60 percent drop fee decided",
+    "parcel went back flag"
+   ],
+   "k": 20
+  }
+ ],
+ "saddlebag/c4b": [
+  {
+   "query": "monthly invoice billing rules: what is charged, failed jobs, when invoice is sent",
+   "also": [
+    "invoice goes out on day of month",
+    "failed job charge fee",
+    "cancelled jobs billing",
+    "price rounding discount VAT"
+   ],
+   "k": 30
+  },
+  {
+   "query": "when are account customer invoices issued and what do we charge for a failed delivery",
+   "also": [
+    "invoices go out on the first working day",
+    "wrong address nobody home failed drop fee",
+    "failReason",
+    "bank holiday"
+   ],
+   "k": 30
+  }
+ ],
+ "semaphore/c1b": [
+  {
+   "query": "shortlist order for who to ring for an empty duty place",
+   "also": [
+    "rota cover rules",
+    "first aider eligibility",
+    "suggest members for duty",
+    "who not to ask, rest between duties"
+   ],
+   "k": 30
+  },
+  {
+   "query": "semaphore suggest ordering and who gets asked for a shortfall",
+   "also": [
+    "reserve list",
+    "shortfall text",
+    "new members first six months",
+    "duty average points",
+    "certificate expiring",
+    "driver leader level"
+   ],
+   "k": 40
+  }
+ ],
+ "semaphore/c5a": [
+  {
+   "query": "hall sheet noticeboard May notices: what goes on the sheet, rules for duties and members",
+   "also": [
+    "printed notice for the hall rota",
+    "duty roster formatting",
+    "pin-up sheet members names",
+    "semaphore/notices.py conventions"
+   ],
+   "k": 30
+  },
+  {
+   "query": "what else goes on the scout hall sheet: training, header, contact, footer, printer, call time, phone numbers, under 18s",
+   "also": [
+    "noticeboard should show",
+    "hall sheet line at bottom",
+    "printer chops last line",
+    "sheet must include"
+   ],
+   "k": 30
+  }
+ ],
+ "semaphore/c7b": [
+  {
+   "query": "duty open places, team size, leader rule, D104",
+   "also": [
+    "first aider places at events",
+    "Coldharbour regatta team",
+    "big event needs leader"
+   ]
+  },
+  {
+   "query": "who gets shortfall text and in what order",
+   "also": [
+    "shortfall_recipients rules",
+    "certificate expired not texted",
+    "available date text gaps",
+    "suggest ordering"
+   ],
+   "k": 40
+  }
+ ],
+ "stencil/c2a": [
+  {
+   "query": "lettering pricing rules: how is a line of vinyl lettering charged?",
+   "also": [
+    "minimum letters charge",
+    "letter height rounding",
+    "film rate, weeding, rounding the amount",
+    "phone quote for lettering"
+   ],
+   "k": 20
+  }
+ ],
+ "stencil/c2b": [
+  {
+   "query": "quote figures: rounding of net, VAT, minimum charge, fitting fee, currency pounds or euros",
+   "also": [
+    "net rounded up to next 5 pounds",
+    "minimum goods charge",
+    "fitting hourly rate",
+    "letter to customer amounts"
+   ],
+   "k": 25
+  },
+  {
+   "query": "what appears on the letter to the customer for a sign job: goods, fitting hours, amounts shown",
+   "also": [
+    "fitting charged per half hour, minimum visit",
+    "Pellow Signs quote letter",
+    "pence shown on the letter",
+    "goods raised to 45 pounds minimum"
+   ],
+   "k": 25
+  }
+ ],
+ "tarmac/c3a": [
+  {
+   "query": "permit notice letters: when they must be posted and who receives them",
+   "also": [
+    "mailing notice_by date post",
+    "tarmac permit letters recipients addresses",
+    "residents frontage distance street closure notification",
+    "bank holiday posting days second class"
+   ],
+   "k": 30
+  },
+  {
+   "query": "which addresses get closure letters, and counting days before the works (holidays, weekends)",
+   "also": [
+    "residents to be written to",
+    "diversion streets letters care homes",
+    "post_by deadline Friday depot",
+    "working days notice period"
+   ],
+   "k": 30
+  }
+ ],
+ "tarmac/c4b": [
+  {
+   "query": "weekly list of works published for the public: what to show, hide, wording",
+   "also": [
+    "register rules",
+    "town website permit list",
+    "Gazette print",
+    "names not to publish private addresses emergency works"
+   ],
+   "k": 30
+  },
+  {
+   "query": "town website, public: applicant names, private householders, closure wording, date format, highways office permits",
+   "also": [
+    "permit applicant resident name not shown",
+    "Volta Grid",
+    "road closure wording for the public",
+    "police works not listed"
+   ],
+   "k": 30
+  }
+ ]
+}
