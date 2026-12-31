@@ -961,6 +961,10 @@ fn all_notes_over(needs: &whole::Needs, set: usize, newest: bool) -> String {
         None if newest && needs.tokens > set * whole::NEWEST => {
             (format!("more than twice the limit of {limit}, too many for --newest-notes"), BRIEF_ONLY.into())
         }
+        None if let Some((n, brief)) = needs.few => (
+            format!("more than the limit of {limit}"),
+            format!("{BRIEF_ONLY}, because {}", whole::few(n, brief, set)),
+        ),
         None if newest => (
             format!(
                 "more than the limit of {limit}, and its newest conversation alone is too long for --newest-notes"
@@ -1930,6 +1934,10 @@ fn run_hook(
             let there = all.is_ok();
             let out =
                 hook::session_start_and(&mut engine, &ns, root.as_deref(), loads, at_edits, there, &out)?;
+            let out = match all {
+                Err(whole::Not::Few(n, brief)) => hook::with_reason(out, &whole::few(n, brief, budget)),
+                _ => out,
+            };
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
                 let mut st = session::load(&home(), id, now);
                 // Beside hooks for all notes, one without them (the plugin's, another settings
@@ -1941,11 +1949,14 @@ fn run_hook(
                     // They would fit, but a hook that `setup` wrote is missing.
                     let set_up = hooks.as_ref().filter(|h| claude && h.any());
                     let (gone, need) = set_up.map_or((0, 0), |h| h.missing(budget));
+                    let mut why = all.as_ref().err().copied();
                     let with_all = if all.is_err() && gone > 0 {
                         let trace = std::mem::take(&mut engine.trace);
                         let x = whole::all(&mut engine, &ns, at_edits, budget, need - 1, with_newest);
                         engine.trace = trace;
-                        x?.is_ok()
+                        let x = x?;
+                        why = x.as_ref().err().copied();
+                        x.is_ok()
                     } else {
                         false
                     };
@@ -1955,6 +1966,9 @@ fn run_hook(
                         }
                         Ok(w) => Some(whole::Begun::All(w.notes().len(), w.others)),
                         Err(_) if with_all => Some(whole::Begun::Missing(gone, need)),
+                        Err(_) if let Some(whole::Not::Few(n, brief)) = why => {
+                            Some(whole::Begun::Few(n, brief, budget))
+                        }
                         Err(whole::Not::Fits) if with_newest => Some(whole::Begun::Far(budget)),
                         Err(whole::Not::Fits) => Some(whole::Begun::Over(budget)),
                         Err(_) if claude && (off_here || cli.all_notes == Some(0)) => Some(whole::Begun::Off),

@@ -1835,10 +1835,26 @@ fn behind_again(engine: &mut Engine, ns: &str) -> Result<bool> {
 }
 
 fn write_atomic(path: &Path, text: &str) -> Result<()> {
+    // What a writer that was killed left holds memories that may be gone by
+    // now, and would go into git with the rest.
+    remove_left(path);
     let tmp = path.with_extension(format!("jsonl.tmp-{}", std::process::id()));
     std::fs::write(&tmp, text).with_context(|| format!("writing {}", tmp.display()))?;
     std::fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))?;
     Ok(())
+}
+
+/// Delete the temporary files of `write_atomic` for `path`.
+fn remove_left(path: &Path) {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
+        return;
+    };
+    let prefix = format!("{name}.tmp-");
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix)) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 /// `--all`: every live memory of the project not yet known to sharing.

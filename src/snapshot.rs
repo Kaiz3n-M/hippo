@@ -8,16 +8,44 @@ use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-pub const MAGIC: &[u8; 8] = b"HIPPOIX3";
+pub const MAGIC: &[u8; 8] = b"HIPPOIX4";
+
+/// The folder of the snapshots of the database at `db`.
+pub fn dir(db: &Path) -> PathBuf {
+    let mut dir = db.as_os_str().to_owned();
+    dir.push("-index");
+    dir.into()
+}
+
+/// The namespace a file of that folder is of, from its name.
+fn namespace(name: &str) -> Option<String> {
+    let hex = name.split('.').next()?.as_bytes();
+    let byte = |p: &[u8]| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok();
+    let bytes = hex.chunks(2).map(byte).collect::<Option<Vec<u8>>>()?;
+    String::from_utf8(bytes).ok()
+}
+
+/// Delete every file of `db`'s snapshot folder that `usable` turns down, given
+/// its namespace: a snapshot nobody will read still holds the text of its
+/// memories. Empty files hold none, and may be one being written.
+pub fn sweep(db: &Path, usable: impl Fn(&str, &mut Dec<BufReader<File>>) -> bool) {
+    let Ok(entries) = std::fs::read_dir(dir(db)) else { return };
+    for e in entries.flatten() {
+        let name = e.file_name();
+        let Some(ns) = name.to_str().and_then(namespace) else { continue };
+        if e.metadata().is_ok_and(|m| m.len() > 0) && !open(&e.path()).is_ok_and(|mut d| usable(&ns, &mut d))
+        {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
 
 /// Where `ns`'s snapshot lives for the database at `db`: a folder beside it,
 /// one file per namespace (its name hex-encoded, so any namespace is a valid
 /// file name).
 pub fn path(db: &Path, ns: &str) -> PathBuf {
-    let mut dir = db.as_os_str().to_owned();
-    dir.push("-index");
     let hex: String = ns.bytes().map(|b| format!("{b:02x}")).collect();
-    PathBuf::from(dir).join(format!("{hex}.v2.idx"))
+    dir(db).join(format!("{hex}.v2.idx"))
 }
 
 /// Where hippo 0.4.1 kept the snapshot at `path`, in an older format (the
@@ -26,20 +54,31 @@ pub fn legacy(path: &Path) -> PathBuf {
     path.with_extension("").with_extension("idx")
 }
 
+/// Delete the snapshot at `path`, and all that writing it left behind: of
+/// every age, so that a write still going on has nothing to put in place.
+pub fn remove(path: &Path) {
+    let _ = std::fs::remove_file(legacy(path));
+    let _ = std::fs::remove_file(path);
+    remove_tmp(path, std::time::Duration::ZERO);
+}
+
 /// Temporary files of writes that never finished (the process was killed,
 /// the disk filled up) are removed once they are this old.
 const STALE_TMP: std::time::Duration = std::time::Duration::from_secs(3600);
 
 /// Write `path` atomically through `fill`: readers see the old file or the
-/// new one, never half of either.
-pub fn write_atomic(
+/// new one, never half of either. `gate` is asked once all is written: it
+/// says whether that may still be put in place, and what it returns is held
+/// until it is. Whether it was.
+pub fn write_atomic<G>(
     path: &Path,
     fill: impl FnOnce(&mut Enc<BufWriter<File>>) -> io::Result<()>,
-) -> io::Result<()> {
+    gate: impl FnOnce() -> Option<G>,
+) -> io::Result<bool> {
     if let Some(dir) = path.parent() {
         crate::private::create_dir_all(dir)?;
     }
-    remove_stale_tmp(path);
+    remove_tmp(path, STALE_TMP);
     // Unique per process and per call, so two writers never share a file.
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -50,18 +89,19 @@ pub fn write_atomic(
         e.finish()?;
         e.w.into_inner().map_err(io::IntoInnerError::into_error)?.sync_all()
     });
-    match res.and_then(|()| std::fs::rename(&tmp, path)) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e)
-        }
+    let res = res.and_then(|()| {
+        let Some(_held) = gate() else { return Ok(false) };
+        std::fs::rename(&tmp, path).map(|()| true)
+    });
+    if !matches!(res, Ok(true)) {
+        let _ = std::fs::remove_file(&tmp);
     }
+    res
 }
 
 /// Leftovers of `write_atomic` for `path` (`<name>.tmp<pid>-<n>`) older than
-/// `STALE_TMP`. Best effort.
-fn remove_stale_tmp(path: &Path) {
+/// `age`. Best effort.
+fn remove_tmp(path: &Path, age: std::time::Duration) {
     let (Some(dir), Some(stem)) = (path.parent(), path.file_stem().and_then(|s| s.to_str())) else {
         return;
     };
@@ -70,7 +110,7 @@ fn remove_stale_tmp(path: &Path) {
     for e in entries.flatten() {
         let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
         if e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix))
-            && old.is_some_and(|a| a > STALE_TMP)
+            && (age.is_zero() || old.is_some_and(|a| a > age))
         {
             let _ = std::fs::remove_file(e.path());
         }
@@ -312,7 +352,7 @@ mod tests {
         }
         let f = File::options().write(true).open(&old).unwrap();
         f.set_modified(std::time::SystemTime::now() - 2 * STALE_TMP).unwrap();
-        write_atomic(&p, |e| e.u32(1)).unwrap();
+        write_atomic(&p, |e| e.u32(1), || Some(())).unwrap();
         assert!(!old.exists() && recent.exists() && p.is_file());
         let mut d = open(&p).unwrap();
         assert!(d.u32() == Some(1) && d.finish());

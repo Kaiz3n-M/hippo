@@ -1660,3 +1660,69 @@ fn setup_mends_hooks_with_an_option_of_a_later_version() {
     let from = &docs[docs.find("(`--newest-notes=false`)").unwrap()..];
     assert!(from[..300].contains("until you run `hippo-mem setup claude-code` with the old version"));
 }
+
+/// Before the newest conversation one that does not fit: a few notes are no better than the
+/// brief, and all say that this is why.
+#[test]
+fn the_brief_if_it_shows_more_than_the_newest() {
+    let p = Place::new("few", 0);
+    p.with_edits();
+    p.run("shop", &["setup", "claude-code", "--newest-notes"], "");
+    let long = "heats the glaze slowly ".repeat(5);
+    // One the user has everywhere: in the brief too, but not counted.
+    p.remember(&["--global", "The user drinks green tea"]);
+    p.import((0..118).map(|i| format!("The kiln {i} {long}")));
+    talks(&p, |i| Some(usize::from(i > 114)));
+    let start = |args: &[&str], id: &str| p.hook(args, json!({"session_id": id, "source": "startup"}));
+    let args = ["session-start", "--all-notes", "4000", "--newest-notes"];
+    let brief = start(&args, "b");
+    let shown = brief.lines().filter(|l| l.contains("The kiln ")).count();
+    assert!(shown > 3 && brief.contains("green tea"), "{brief}");
+    let why = format!(
+        "because only 3 notes of the newest conversations would fit the limit of 4,000 tokens, and the brief shows {shown}"
+    );
+    assert!(
+        brief.contains(&format!("(This is the brief, {why}. The rest is found by search: recall.)")),
+        "{brief}"
+    );
+    for part in ["2", "3"] {
+        assert_eq!(start(&[&args[..], &["--part", part]].concat(), "b"), "");
+    }
+    let s = p.said("a");
+    assert_eq!(s.parts, "");
+    assert!(
+        [&s.doctor, &s.setup, &s.last].iter().all(|l| l.contains(&why)),
+        "{}\n{}\n{}",
+        s.doctor,
+        s.setup,
+        s.last
+    );
+    // Without the option it is the same brief, without a word of it.
+    p.run("shop", &["setup", "claude-code", "--newest-notes=false"], "");
+    let plain = start(&["session-start", "--all-notes", "4000"], "c");
+    let without: Vec<&str> = brief.lines().filter(|l| !l.starts_with("(This is the brief")).collect();
+    assert_eq!(plain.lines().collect::<Vec<_>>(), without);
+    p.run("shop", &["setup", "claude-code", "--newest-notes"], "");
+
+    // A hook that is missing is not the reason: with it, it were the brief too.
+    let file = p.0.join("claude/settings.json");
+    let kept = std::fs::read_to_string(&file).unwrap();
+    let mut less: Value = serde_json::from_str(&kept).unwrap();
+    for g in less["hooks"]["SessionStart"].as_array_mut().unwrap() {
+        g["hooks"].as_array_mut().unwrap().retain(|h| !h["command"].as_str().unwrap().contains("--part 3"));
+    }
+    std::fs::write(&file, less.to_string()).unwrap();
+    let last = p.said("d").last;
+    assert!(last.contains(&why), "{last}");
+    std::fs::write(&file, kept).unwrap();
+
+    // As many as the brief shows are enough: then it is the newest.
+    p.db().execute("DELETE FROM memory_origin", []).unwrap();
+    talks(&p, |i| Some(usize::from(i >= 118 - shown)));
+    let s = p.said("e");
+    assert!(s.parts.contains(&format!("{shown} of the 118 notes")), "{}{}", s.parts, s.last);
+    p.db().execute("DELETE FROM memory_origin", []).unwrap();
+    talks(&p, |i| Some(usize::from(i > 118 - shown)));
+    let s = p.said("f");
+    assert!(s.parts.is_empty() && s.last.contains(&format!("only {} notes", shown - 1)), "{}", s.last);
+}

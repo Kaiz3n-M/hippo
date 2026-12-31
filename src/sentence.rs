@@ -1324,6 +1324,16 @@ pub(crate) mod tests {
     #[test]
     fn the_files_of_the_set_are_taken_only_as_expected() {
         use std::io::{Read, Write};
+        // With HF_HUB_OFFLINE set outside: again in a process without it. To take it out of
+        // this one would not be safe beside the other tests.
+        if embed::offline() {
+            let name = std::thread::current().name().unwrap().to_string();
+            let mut again = std::process::Command::new(std::env::current_exe().unwrap());
+            let out = again.args(["--exact", &name]).env_remove("HF_HUB_OFFLINE").output().unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
         let d = dir("set");
         let to = d.0.join("models").join(SET_DIR);
         // Nothing there and nowhere to get it: no error, no folder.

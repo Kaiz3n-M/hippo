@@ -126,7 +126,8 @@ conversation is; rules you confirmed with `hippo-mem rules` are always there.
 
 With another `--all-notes N` it is N and twice N; with 0 it is kept and does nothing. The first line then says how many notes are not there and that only a search
 finds them. `hippo-mem doctor` and `setup` say how many of the project's notes a session starts with, `hippo-mem last` how many the last one did. If the newest
-conversation alone is too long, or a hook is missing, it is the brief.
+conversation alone is too long, or a hook is missing, it is the brief. So it is if the newest conversations that fit hold fewer notes than the brief shows (3 notes, and
+before them one conversation of 115): the start itself, `doctor`, `setup` and `last` then name that as the reason. No conversation is split, and none is skipped for an older one.
 
 **It is off, and it costs more: 17 to 21% more a session with Claude Haiku 5.5.** What [the test](../eval/small/edgetest/README.md) found, 568 sessions, both bars set before and held:
 

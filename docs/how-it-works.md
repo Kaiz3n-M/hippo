@@ -2012,7 +2012,12 @@ size. What makes that affordable:
   it was built from; a checksum covers every byte, so a damaged or cut-short
   file is ignored. It is written to a temporary file and renamed into place,
   so readers never see half of one. It is a cache: deleting the folder is
-  safe, and backups don't need it.
+  safe, and backups don't need it. It is also of one state of what was taken out
+  of its namespace (deleted, masked or moved; triggers count it in the
+  database): it is written only if that has not changed since the memories were
+  read, asked under the write lock just before the rename, and a file that will
+  not be read again, of another version or from before such a change, is deleted
+  the next time the database is opened.
 - **Catching up, not rebuilding.** When a hook or the CLI writes while a server
   is running, the server updates the indexes it uses instead of rebuilding
   them. Every row carries a `rev`, a random number that SQLite triggers
@@ -2171,6 +2176,10 @@ test half of our dataset, measured with the version named; they are not
 directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
+
+- **The server building a missing index snapshot as soon as its client is there** (after an upgrade or a `forget`), so that the first prompt
+  does not: at 10,000 memories that prompt took 0.20 s where it takes 0.38 (0.55 on a store never read), as long as a first prompt that finds the
+  snapshot (0.20) and 0.06 s more than the same one sent again. A server never asked then peaked at 194 MB instead of 174 (12% more).
 
 Measured in December 2026, on 0.33 and 0.34, each in a small trial on projects used before that could only stop the idea:
 - **Clearer words in the notes that `capture` writes**: "Decided, not built yet" and "Still open, waiting for" instead of "planned" or "proposed".

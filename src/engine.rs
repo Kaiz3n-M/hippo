@@ -982,6 +982,9 @@ struct NsIndex {
     removed: u64,
     /// Which index this is: positions mean nothing in another one (see `Near`).
     generation: u64,
+    /// `gone_of` its namespace before any of it was read: it may hold only
+    /// what was there then.
+    gone: i64,
 }
 
 /// The text of a memory that search reads: all of it, or a playbook's name
@@ -993,6 +996,15 @@ fn searched<'a>(text: &'a str, key: Option<&str>) -> std::borrow::Cow<'a, str> {
 /// What marks the index of a namespace's playbooks: they are searched apart
 /// from its notes (see `playbook`), so neither changes the other's scores.
 const PLAYBOOKS: &str = "\u{1}playbooks";
+
+/// How long the writing of a snapshot waits for the write lock.
+const SNAPSHOT_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+
+// What a test does between reading for a snapshot and writing it.
+#[cfg(test)]
+thread_local! {
+    static BEFORE_SNAPSHOT: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = Default::default();
+}
 
 /// The index of `ns` that holds a memory with this key and text.
 fn index_of(ns: &str, key: Option<&str>, text: &str) -> String {
@@ -1316,6 +1328,7 @@ impl NsIndex {
         e.raw(snapshot::MAGIC)?;
         e.str(tag)?;
         e.i64(epoch)?;
+        e.i64(self.gone)?;
         let live: Vec<usize> = (0..self.docs.len()).filter(|&i| self.docs[i].alive).collect();
         e.u64(self.vocab.strs.len() as u64)?;
         for w in &self.vocab.strs {
@@ -1360,11 +1373,18 @@ impl NsIndex {
 
     /// A snapshot written by `encode`, if it is whole and was taken with
     /// `tag` from a database with `epoch`.
-    fn decode(d: &mut snapshot::Dec<impl std::io::Read>, tag: &str, epoch: i64) -> Option<NsIndex> {
-        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch {
+    fn decode(
+        d: &mut snapshot::Dec<impl std::io::Read>,
+        tag: &str,
+        epoch: i64,
+        gone: i64,
+    ) -> Option<NsIndex> {
+        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch || d.i64()? != gone
+        {
             return None;
         }
         let mut idx = NsIndex::fresh();
+        idx.gone = gone;
         let nv = d.len()?;
         for _ in 0..nv {
             let w = d.string()?;
@@ -1644,6 +1664,42 @@ END;
 CREATE INDEX IF NOT EXISTS memories_live ON memories(namespace, superseded_by, rev);
 ";
 
+/// A number per namespace that changes when text leaves it: a memory deleted,
+/// masked or moved elsewhere. In triggers, so that whoever does it counts,
+/// older versions too. A snapshot is of one value of it. Facts read from
+/// manifests are not counted: they say nothing private, and change often.
+const GONE_SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS hippo_gone (ns TEXT PRIMARY KEY, v INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS hippo_gone_delete AFTER DELETE ON memories
+WHEN OLD.key IS NULL OR substr(OLD.key, 1, 9) != 'manifest.' BEGIN
+    DELETE FROM hippo_gone WHERE ns = OLD.namespace;
+    INSERT INTO hippo_gone VALUES (OLD.namespace, random());
+END;
+CREATE TRIGGER IF NOT EXISTS hippo_gone_update AFTER UPDATE OF namespace, text ON memories
+WHEN OLD.namespace IS NOT NEW.namespace OR OLD.text IS NOT NEW.text BEGIN
+    DELETE FROM hippo_gone WHERE ns = OLD.namespace;
+    INSERT INTO hippo_gone VALUES (OLD.namespace, random());
+END;
+";
+
+fn add_gone_triggers(conn: &Connection) -> Result<()> {
+    let q = "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'hippo_gone_*'";
+    if conn.query_row(q, [], |r| r.get::<_, i64>(0))? == 2 {
+        return Ok(());
+    }
+    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
+    tx.execute_batch(GONE_SCHEMA)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Where `ns` is in `hippo_gone`.
+fn gone_of(conn: &Connection, ns: &str) -> i64 {
+    conn.prepare_cached("SELECT v FROM hippo_gone WHERE ns = ?1")
+        .and_then(|mut s| s.query_row([ns], |r| r.get(0)))
+        .unwrap_or(0)
+}
+
 /// Ids of the live playbooks of `ns`.
 fn playbook_ids(conn: &Connection, ns: &str) -> Result<HashSet<i64>> {
     let mut s = conn.prepare_cached(&format!(
@@ -1836,6 +1892,7 @@ impl Engine {
             .map_err(|e| cannot_open(path, e))?;
         e.db = Some(path.to_path_buf());
         e.file = file_id(path);
+        e.sweep_snapshots();
         e.settle();
         Ok(e)
     }
@@ -1895,6 +1952,7 @@ impl Engine {
         add_column(&conn, "enc2_model", sentence::FURTHER_SCHEMA)?;
         add_cue_vectors(&conn)?;
         stale::migrate(&conn)?;
+        add_gone_triggers(&conn)?;
         Ok(Self {
             conn,
             embedder,
@@ -2193,6 +2251,8 @@ impl Engine {
             return Ok(idx);
         }
         let mut idx = NsIndex::fresh();
+        // Before the rows: what is deleted from here on must not be written.
+        idx.gone = gone_of(&self.conn, ns);
         let rows = self.rows(ns, None)?;
         self.add_rows(&mut idx, rows)?;
         if idx.alive as usize >= self.snapshot_min {
@@ -2341,7 +2401,7 @@ impl Engine {
     fn read_snapshot(&self, ns: &str) -> Option<NsIndex> {
         let (db, tag) = (self.db.as_ref()?, self.snapshot_tag()?);
         let mut d = snapshot::open(&snapshot::path(db, ns)).ok()?;
-        NsIndex::decode(&mut d, &tag, self.epoch)
+        NsIndex::decode(&mut d, &tag, self.epoch, gone_of(&self.conn, ns))
     }
 
     /// Save `idx` for later processes. Best effort: on failure (a read-only
@@ -2350,10 +2410,43 @@ impl Engine {
         let (Some(db), Some(tag)) = (self.db.as_ref(), self.snapshot_tag()) else {
             return;
         };
-        let path = snapshot::path(db, ns);
-        if snapshot::write_atomic(&path, |e| idx.encode(e, &tag, self.epoch)).is_ok() {
-            let _ = std::fs::remove_file(snapshot::legacy(&path));
+        #[cfg(test)]
+        if let Some(pause) = BEFORE_SNAPSHOT.with(std::cell::RefCell::take) {
+            pause();
         }
+        let path = snapshot::path(db, ns);
+        // Under the write lock, nothing can be deleted between the question
+        // and the rename; what is deleted after it takes the file with it.
+        let gate = || {
+            // A snapshot is not worth a long wait: the next process writes it.
+            busy::wait(&self.conn, SNAPSHOT_WAIT.min(self.lock_wait.get())).ok()?;
+            let tx = self.begin();
+            let _ = busy::wait(&self.conn, self.lock_wait.get());
+            let tx = tx.ok()?;
+            (self.lost().is_none() && gone_of(&self.conn, ns) == idx.gone).then_some(tx)
+        };
+        if let Ok(true) = snapshot::write_atomic(&path, |e| idx.encode(e, &tag, self.epoch), gate) {
+            let _ = std::fs::remove_file(snapshot::legacy(&path));
+            // `uninstall --data` asks for no lock.
+            if self.lost().is_some() {
+                snapshot::remove(&path);
+                let _ = std::fs::remove_dir(snapshot::dir(db));
+            }
+        }
+    }
+
+    /// Delete the snapshots that no process of this version will read again:
+    /// another version's, another database's, or one from before a deletion
+    /// that did not get to delete it.
+    fn sweep_snapshots(&self) {
+        let Some(db) = &self.db else { return };
+        let version = format!("|hippo {}|", env!("CARGO_PKG_VERSION"));
+        snapshot::sweep(db, |ns, d| {
+            d.bytes::<8>().is_some_and(|m| &m == snapshot::MAGIC)
+                && d.string().is_some_and(|t| t.contains(&version))
+                && d.i64() == Some(self.epoch)
+                && d.i64() == Some(gone_of(&self.conn, ns))
+        });
     }
 
     fn remove_snapshot(&self, ns: &str) {
@@ -4245,6 +4338,10 @@ impl Engine {
     /// one, so that the next process loads it instead of catching up with a
     /// bulk import (or rebuilding).
     pub fn save_snapshot(&mut self, ns: &str) -> Result<()> {
+        // Loaded before a deletion, it may not be written: read it again.
+        if self.indexes.get(ns).is_some_and(|i| i.gone != gone_of(&self.conn, ns)) {
+            self.indexes.remove(ns);
+        }
         let idx = self.index(ns)?;
         if (idx.alive as usize) >= self.snapshot_min {
             let idx = self.indexes.remove(ns).expect("loaded above");
@@ -5000,11 +5097,11 @@ impl Engine {
     fn scrub<'a>(&self, nss: impl IntoIterator<Item = &'a str>) -> Result<bool> {
         for ns in nss {
             if let Some(db) = &self.db {
-                let path = snapshot::path(db, ns);
-                let _ = std::fs::remove_file(snapshot::legacy(&path));
-                let _ = std::fs::remove_file(path);
+                snapshot::remove(&snapshot::path(db, ns));
             }
         }
+        // And of a namespace that a deleted memory had been moved out of.
+        self.sweep_snapshots();
         // From here on, so that it is done even if this process is stopped.
         if let Some(db) = &self.db {
             scrub::owe(db);
@@ -5589,6 +5686,9 @@ impl Engine {
             tx.execute("UPDATE memories SET cues = ?1 WHERE id = ?2", params![cues::store(&kept), id])?;
             playbook::mask_went_on(&tx, *id)?;
             crate::origin::mask(&tx, *id)?;
+            // A key or tag alone was masked: the trigger counts the text.
+            tx.execute("DELETE FROM hippo_gone WHERE ns = ?1", [&ns])?;
+            tx.execute("INSERT INTO hippo_gone VALUES (?1, random())", [&ns])?;
             nss.insert(ns);
         }
         tx.commit()?;
@@ -7247,6 +7347,150 @@ pub mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Whether any file beside the database holds `word`.
+    fn on_disk(dir: &Path, word: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut todo = vec![dir.to_path_buf()];
+        while let Some(d) = todo.pop() {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                if e.path().is_dir() {
+                    todo.push(e.path());
+                } else if std::fs::read(e.path())
+                    .is_ok_and(|b| b.windows(word.len()).any(|w| w == word.as_bytes()))
+                {
+                    found.push(e.file_name().to_string_lossy().into_owned());
+                }
+            }
+        }
+        found
+    }
+
+    fn snapshotting(path: &Path) -> Engine {
+        let mut e = Engine::open(path, Some(Arc::new(Bow))).unwrap();
+        e.snapshot_min = 1;
+        e
+    }
+
+    /// Two notes in `d`, one of them about to be deleted, and no snapshot.
+    fn two_notes(name: &str) -> (std::path::PathBuf, std::path::PathBuf, i64) {
+        let (path, dir) = temp_db(name);
+        let mut e = snapshotting(&path);
+        let id = e.remember("d", "The vault phrase is quetzalcoatlus", None, &[], None).unwrap().id;
+        e.remember("d", "The blog is hosted on Netlify", None, &[], None).unwrap();
+        let _ = std::fs::remove_dir_all(snapshot::dir(&path));
+        (path, dir, id)
+    }
+
+    /// `what` runs after a process has read the notes and before it writes
+    /// their snapshot.
+    fn between_read_and_write(path: &Path, what: impl FnOnce() + 'static) {
+        BEFORE_SNAPSHOT.set(Some(Box::new(what)));
+        snapshotting(path).load(&["d"]).unwrap();
+        assert!(BEFORE_SNAPSHOT.take().is_none(), "a snapshot was to be written");
+    }
+
+    #[test]
+    fn a_snapshot_read_before_a_forget_is_not_written_after_it() {
+        let (path, dir, id) = two_notes("forget-race");
+        let other = path.clone();
+        between_read_and_write(&path, move || assert!(snapshotting(&other).forget(id).unwrap()));
+        assert_eq!(on_disk(&dir, "quetzalcoatlus"), Vec::<String>::new());
+        // The next process writes one.
+        snapshotting(&path).load(&["d"]).unwrap();
+        assert!(snapshotting(&path).read_snapshot("d").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_snapshot_read_before_a_redaction_is_not_written_after_it() {
+        let (path, dir, id) = two_notes("redact-race");
+        let other = path.clone();
+        between_read_and_write(&path, move || {
+            let clean = secrets::redact_memory("The vault phrase is elsewhere", None, &[]);
+            snapshotting(&other).rewrite(&[(id, clean)]).unwrap();
+        });
+        assert_eq!(on_disk(&dir, "quetzalcoatlus"), Vec::<String>::new());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_process_that_read_before_a_forget_reads_again_to_write() {
+        let (path, dir, id) = two_notes("forget-own");
+        let mut a = snapshotting(&path);
+        a.load(&["d"]).unwrap();
+        let _ = std::fs::remove_dir_all(snapshot::dir(&path));
+        assert!(snapshotting(&path).forget(id).unwrap());
+        // Its index keeps the words of what it no longer holds.
+        a.load(&["d"]).unwrap();
+        a.save_snapshot("d").unwrap();
+        assert_eq!(on_disk(&dir, "quetzalcoatlus"), Vec::<String>::new());
+        assert!(snapshotting(&path).read_snapshot("d").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn forgetting_takes_what_a_killed_writer_left_and_the_snapshot_a_memory_moved_out_of() {
+        let (path, dir, id) = two_notes("forget-left");
+        let mut e = snapshotting(&path);
+        e.load(&["d"]).unwrap();
+        let file = snapshot::path(&path, "d");
+        std::fs::copy(&file, file.with_extension("tmp999-0")).unwrap();
+        assert!(e.forget(id).unwrap());
+        assert_eq!(on_disk(&dir, "quetzalcoatlus"), Vec::<String>::new());
+
+        let id = e.remember("d", "The spare phrase is archaeopteryx", None, &[], None).unwrap().id;
+        e.save_snapshot("d").unwrap();
+        e.adopt("elsewhere", &[id]).unwrap();
+        assert!(e.forget(id).unwrap());
+        assert_eq!(on_disk(&dir, "archaeopteryx"), Vec::<String>::new());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn opening_deletes_the_snapshots_that_will_not_be_read_again() {
+        let (path, dir, id) = two_notes("sweep");
+        snapshotting(&path).load(&["d"]).unwrap();
+        let file = snapshot::path(&path, "d");
+        let good = std::fs::read(&file).unwrap();
+        let there = || {
+            drop(snapshotting(&path));
+            file.exists()
+        };
+        assert!(there(), "a good one stays");
+        // As another version left it, in a project that may never be opened again.
+        std::fs::write(&file, b"HIPPOIX3 a snapshot with quetzalcoatlus").unwrap();
+        assert!(!there());
+        // A deletion that did not get to delete the file.
+        std::fs::write(&file, &good).unwrap();
+        snapshotting(&path).conn.execute("DELETE FROM memories WHERE id = ?1", [id]).unwrap();
+        assert!(!there());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_fact_that_goes_leaves_the_snapshot_usable() {
+        let (path, dir, _) = two_notes("fact-goes");
+        let mut e = snapshotting(&path);
+        let fact = e.remember("d", "Node 20", Some("manifest.node"), &[], None).unwrap().id;
+        e.save_snapshot("d").unwrap();
+        e.conn.execute("DELETE FROM memories WHERE id = ?1", [fact]).unwrap();
+        assert!(e.read_snapshot("d").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn nothing_is_written_once_the_data_is_deleted() {
+        let (path, dir, _) = two_notes("uninstalled");
+        let db = path.clone();
+        between_read_and_write(&path, move || {
+            std::fs::remove_file(&db).unwrap();
+            let _ = std::fs::remove_dir_all(snapshot::dir(&db));
+        });
+        assert_eq!(on_disk(&dir, "quetzalcoatlus").iter().filter(|f| f.ends_with(".idx")).count(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_memory_with_a_secret_key_or_tag_keeps_no_cues() {
         let mut e = eng();
@@ -7920,10 +8164,12 @@ pub mod tests {
         let (path, dir) = temp_db("concurrent");
         Engine::open(&path, None).unwrap();
         let writes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let kept = Arc::new(std::sync::atomic::AtomicI64::new(0));
         let workers: Vec<_> = (0..3)
             .map(|w| {
                 let path = path.clone();
                 let writes = writes.clone();
+                let kept = kept.clone();
                 std::thread::spawn(move || {
                     let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
                     e.wait_for_lock(busy::ASKED).unwrap();
@@ -7944,10 +8190,15 @@ pub mod tests {
                         if w == 0 && i == 30 {
                             // A snapshot of an index caught up mid-way, kept
                             // aside: the others' `forget` deletes snapshots.
+                            kept.store(e.indexes["d"].gone, std::sync::atomic::Ordering::Relaxed);
                             let tag = e.snapshot_tag().unwrap();
                             let aside = path.with_extension("aside");
-                            snapshot::write_atomic(&aside, |s| e.indexes["d"].encode(s, &tag, e.epoch))
-                                .unwrap();
+                            snapshot::write_atomic(
+                                &aside,
+                                |s| e.indexes["d"].encode(s, &tag, e.epoch),
+                                || Some(()),
+                            )
+                            .unwrap();
                         }
                     }
                     e
@@ -7963,6 +8214,11 @@ pub mod tests {
         let snap = snapshot::path(&path, "d");
         std::fs::create_dir_all(snap.parent().unwrap()).unwrap();
         std::fs::rename(path.with_extension("aside"), snap).unwrap();
+        // The deletions since make it one nobody reads. To catch up from it
+        // all the same, say that there were none.
+        assert!(from_snapshot.read_snapshot("d").is_none());
+        let was = kept.load(std::sync::atomic::Ordering::Relaxed);
+        from_snapshot.conn.execute("UPDATE hippo_gone SET v = ?1 WHERE ns = 'd'", [was]).unwrap();
         assert!(from_snapshot.read_snapshot("d").is_some());
         engines.push(from_snapshot);
         for e in &mut engines {
