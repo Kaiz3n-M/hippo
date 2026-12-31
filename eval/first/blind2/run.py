@@ -645,6 +645,8 @@ def report():
         other = [x["id"] for x in rs if x["same"] is False]
         if store != NEAR:
             bar(7, "off, and without a server, the released program's bytes", not other, f"{len(rs) - len(other)} of {len(rs)} the same{'; not ' + str(other[:5]) if other else ''}")
+        full = {way: sum(all(set(p) & shown(x, way) for p in k[x["id"]]["parts"]) for x in tasks) for way in ("off", "on")}
+        print(f"\nBar 2 goes by the parts that a note says. With a part that no note says counted as missed: {full['off']} to {full['on']} of {len(tasks)}.")
         said = [v for x in rs for v in x["server"] if v is not None]
         both = [(v, w) for x in rs for v, w in zip(x["server"], x["would"]) if v is not None]
         print(f"\nThe server chose at {sum(said)} of {len(said)} messages that brought notes, at {sum(bool(x['server'][0]) for x in tasks)} of {sum(x['server'][0] is not None for x in tasks)} tasks. At {sum(w and not v for v, w in both)} its answer came too late; at {sum(not w for v, w in both)} it leaves the choice to the hook. Load {min(x['load'] for x in rs)} to {max(x['load'] for x in rs)}.\n\nBeside the bars:\n\n| | parts in view | | all parts | |\n|---|---|---|---|---|")
