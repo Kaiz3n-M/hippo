@@ -276,6 +276,9 @@ def make(n):
     c = sqlite3.connect(home + "/memory.db")
     got = c.execute("SELECT id, text, created_at FROM memories WHERE superseded_by IS NULL ORDER BY created_at").fetchall()
     assert [t for _, t, _ in got] == [t for _, _, t in notes], f"{n}: {len(got)} of {len(notes)} notes; {out}"
+    # As src/origin.rs makes it: an import keeps no conversation.
+    c.execute("CREATE TABLE IF NOT EXISTS memory_origin (id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT, theirs INTEGER)")
+    c.execute("CREATE TRIGGER IF NOT EXISTS memory_origin_gone AFTER DELETE ON memories BEGIN DELETE FROM memory_origin WHERE id = OLD.id; END")
     for (i, _, when), (_, conv, _) in zip(got, notes):
         c.execute("UPDATE memories SET source = 'session' WHERE id = ?", (i,))
         c.execute("INSERT OR REPLACE INTO memory_origin (id, session, at) VALUES (?, ?, ?)", (i, sid(n, conv), when))
