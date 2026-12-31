@@ -536,7 +536,7 @@ fn open_index(home: &Path) -> Result<Connection> {
 }
 
 /// Delete the index; whether there was one.
-fn remove(home: &Path) -> Result<bool> {
+pub fn remove(home: &Path) -> Result<bool> {
     let mut was = false;
     for end in ["", "-wal", "-shm", "-journal"] {
         let p = home.join(format!("{INDEX}{end}"));
@@ -547,6 +547,27 @@ fn remove(home: &Path) -> Result<bool> {
         }
     }
     Ok(was)
+}
+
+/// Whether the index holds what looks like a secret: taken in before its kind
+/// was known. What is shown of it is masked either way.
+pub fn holds_secret(home: &Path) -> Result<bool> {
+    let path = home.join(INDEX);
+    if !path.exists() {
+        return Ok(false);
+    }
+    let c = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let q = "SELECT user || char(10) || said || char(10) || ran FROM ex
+             UNION ALL SELECT title FROM files";
+    // A damaged index is built again at its next use.
+    let Ok(mut q) = c.prepare(q) else { return Ok(false) };
+    let mut rows = q.query([])?;
+    while let Some(r) = rows.next()? {
+        if !crate::secrets::find(&r.get::<_, String>(0)?).is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn transcripts(claude: &Path) -> Vec<PathBuf> {

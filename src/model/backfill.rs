@@ -812,7 +812,7 @@ pub fn undo(e: &mut Engine, now: i64) -> Result<Option<(usize, usize, crate::beh
     };
     let mut n = 0;
     for run in runs {
-        let waited = waiting::undo_run(e.conn(), run)?;
+        let waited = waiting::undo_run(e, run)?;
         if waited > 0 {
             sessions.insert(run);
             n += waited;

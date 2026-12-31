@@ -1679,11 +1679,15 @@ key, tags, cues and the steps noted after a playbook, and
 `hippo-mem scan --apply` rewrites the secrets as `[redacted]` in place, with
 SQLite's `secure_delete` on, the namespace's index snapshots deleted, the
 database rewritten without its free space and the write-ahead log emptied,
-so no copy of the old text is left in hippo-mem's files. If an open agent keeps
+so no copy of the old text is left in them. It also masks saves that wait
+for your yes, and deletes the index of past sessions if that holds a secret
+(`hippo-mem sessions` builds it again, masked; the transcripts stay as they
+are). A team's file it does not rewrite: it says if one holds a secret. If an open agent keeps
 that from finishing, it says so; run it again. Forgetting a memory deletes
 its history and snapshots and overwrites the text in the same way. If another
 program is reading the database for longer than 5 seconds, it says so and
-empties the log as soon as that one is done. (Backups and exports made before
+empties the log as soon as that one is done; if hippo-mem is stopped right
+after the deletion, the next one to start does. (Backups and exports made before
 are another matter: rotate the credential.) `hippo-mem doctor` reports how many there are. Everything that
 shows memories (hooks, tools, CLI, `hippo-mem ui`, `hippo-mem export`) also masks
 secrets on the way out, so an old one is not shown while it waits for

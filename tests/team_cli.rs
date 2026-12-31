@@ -391,7 +391,7 @@ fn a_clone_does_not_count_what_another_folder_could_not_write() {
         eprintln!("a user who may write everything: skipping");
         return;
     }
-    assert!(out.contains("not written"), "{out}");
+    assert!(out.contains("not written") && out.contains("forgotten notes too"), "{out}");
     let status = || run(&second, &["team", "status"]).1;
     let out = status();
     assert!(out.contains("shares 0 memories") && out.contains("team share 1"), "{out}");

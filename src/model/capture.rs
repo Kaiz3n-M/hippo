@@ -1367,7 +1367,7 @@ pub fn undo(e: &mut Engine, id: Option<i64>, now: i64) -> Result<Option<(i64, us
             e.conn().prepare("SELECT memory_id FROM capture_saved WHERE run = ?1 ORDER BY memory_id DESC")?;
         q.query_map([run], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
     };
-    let mut n = waiting::undo_run(e.conn(), run)?;
+    let mut n = waiting::undo_run(e, run)?;
     if n > 0 {
         e.wipe()?;
     }

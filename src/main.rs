@@ -3463,7 +3463,7 @@ async fn run() -> Result<()> {
             }
         }
         Cmd::Scan { apply } => {
-            scan::run(&mut engine, apply)?;
+            scan::run(&mut engine, apply, &home())?;
             if apply {
                 session::sweep(&home());
             }

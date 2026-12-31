@@ -967,6 +967,18 @@ thread_local! {
     static BEFORE_SNAPSHOT: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = Default::default();
 }
 
+// A test stops the process right after a deletion's commit.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static KILL: std::cell::Cell<bool> = Default::default();
+}
+
+pub(crate) fn killed() -> Result<()> {
+    #[cfg(test)]
+    anyhow::ensure!(!KILL.take(), "killed after the commit");
+    Ok(())
+}
+
 /// The index of `ns` that holds a memory with this key and text.
 fn index_of(ns: &str, key: Option<&str>, text: &str) -> String {
     if playbook::is(key, text) { format!("{ns}{PLAYBOOKS}") } else { ns.to_string() }
@@ -4741,7 +4753,9 @@ impl Engine {
                 tx.prepare_cached("DELETE FROM memory_code WHERE id = ?1")?.execute([g])?;
             }
         }
+        self.owe();
         tx.commit()?;
+        killed()?;
         for id in ids {
             self.unindex(ns, *id);
         }
@@ -4911,13 +4925,28 @@ impl Engine {
             count()? + go.len() as i64 == before,
             "#{id} was not deleted: more would have gone than was to go. Nothing was changed"
         );
+        // A fact read from a manifest is nothing private: see `take_out`.
+        if !crate::stack::is_fact(key.as_deref()) {
+            self.owe();
+        }
         own.map_or(Ok(()), rusqlite::Transaction::commit)?;
+        killed()?;
         Ok(Some(Cut {
             went: go.len(),
             stayed: !stay.is_empty(),
             fact: crate::stack::is_fact(key.as_deref()),
             ns,
         }))
+    }
+
+    /// Text is about to be deleted or masked: note that the log is still to be
+    /// emptied, so that the next process does it if this one is stopped right
+    /// after the commit. With the write lock held: nobody empties the log, and
+    /// takes the note away, before the commit that it is for.
+    pub(crate) fn owe(&self) {
+        if let Some(db) = &self.db {
+            scrub::owe(db);
+        }
     }
 
     /// After text was deleted or masked, leave no copy of it on disk: empty
@@ -5522,7 +5551,9 @@ impl Engine {
             tx.execute("INSERT INTO hippo_gone VALUES (?1, random())", [&ns])?;
             nss.insert(ns);
         }
+        self.owe();
         tx.commit()?;
+        killed()?;
         crate::confirmed::sync_quietly(self);
         for ns in &nss {
             self.indexes.remove(ns);
@@ -5541,6 +5572,7 @@ impl Engine {
     /// deleted by hippo 0.11.1 and earlier can still be read, and empty the
     /// write-ahead log. False when another process kept that from finishing.
     pub fn compact(&mut self) -> Result<bool> {
+        self.owe();
         if self.conn.execute_batch("VACUUM").is_err() {
             return Ok(false);
         }
@@ -7858,6 +7890,48 @@ pub mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         (dir.join("m.db"), dir)
+    }
+
+    /// Whether any of the database's files has `word` in it.
+    fn in_db(path: &Path, word: &str) -> bool {
+        ["", "-wal"].iter().any(|end| {
+            let mut file = path.as_os_str().to_owned();
+            file.push(end);
+            std::fs::read(file).unwrap_or_default().windows(word.len()).any(|w| w == word.as_bytes())
+        })
+    }
+
+    #[test]
+    fn a_process_stopped_right_after_the_commit_leaves_the_log_to_the_next_one() {
+        type Delete = fn(&mut Engine, i64) -> Result<()>;
+        let ways: [(&str, Delete); 3] = [
+            ("forget", |e, id| e.forget(id).map(drop)),
+            ("alone", |e, id| e.forget_alone(&[id], |_| true).map(drop)),
+            ("mask", |e, id| {
+                let text = "The vault phrase is [redacted]".to_string();
+                let clean = secrets::Clean { text, key: None, tags: vec![], kinds: vec![] };
+                e.rewrite(&[(id, clean)]).map(drop)
+            }),
+        ];
+        for (name, delete) in ways {
+            let (path, dir) = temp_db(&format!("killed-{name}"));
+            let mut e = Engine::open(&path, None).unwrap();
+            let id = e.remember("d", "The vault phrase is quetzalcoatlus", None, &[], None).unwrap().id;
+            // Another process has the database open: the log outlives this one.
+            let other = Connection::open(&path).unwrap();
+            other.query_row("SELECT count(*) FROM memories", [], |r| r.get::<_, i64>(0)).unwrap();
+            KILL.set(true);
+            let err = delete(&mut e, id).unwrap_err().to_string();
+            assert!(err.contains("killed"), "{name}: {err}");
+            drop(e);
+            assert!(in_db(&path, "quetzalcoatlus"), "{name}: the log still has it");
+            assert!(scrub::owed(&path), "{name}: nobody would empty it");
+            let e = Engine::open(&path, None).unwrap();
+            assert!(!in_db(&path, "quetzalcoatlus"), "{name}");
+            assert!(!scrub::owed(&path), "{name}");
+            drop((e, other));
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     #[test]

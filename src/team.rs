@@ -1437,6 +1437,41 @@ pub struct Repo {
     pub root: PathBuf,
 }
 
+/// The team files that hold what looks like a secret, each with the numbers of
+/// the memories here that its lines are.
+pub fn files_with_secrets(engine: &Engine) -> Result<Vec<(PathBuf, Vec<i64>)>> {
+    if !has_schema(engine)? {
+        return Ok(vec![]);
+    }
+    let c = engine.conn();
+    let repos: Vec<(String, String)> = c
+        .prepare("SELECT namespace, root FROM team_repos ORDER BY namespace")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut out = Vec::new();
+    for (ns, root) in repos {
+        let path = file_in(Path::new(&root));
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let held: Vec<&str> = text.lines().filter(|l| !crate::secrets::find(l).is_empty()).collect();
+        if held.is_empty() {
+            continue;
+        }
+        let mut ids = Vec::new();
+        let q = "SELECT memory_id FROM team_memories WHERE namespace = ?1 AND sid = ?2
+                 AND memory_id IN (SELECT id FROM memories)";
+        for l in held {
+            let v: serde_json::Value = serde_json::from_str(l).unwrap_or_default();
+            let sid = v["id"].as_str().unwrap_or_default();
+            let id: Option<i64> = c.query_row(q, [ns.as_str(), sid], |r| r.get(0)).optional()?;
+            ids.extend(id);
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        out.push((path, ids));
+    }
+    Ok(out)
+}
+
 /// The repository registered for `ns`, if it shares.
 pub fn repo(engine: &Engine, ns: &str) -> Result<Option<Repo>> {
     if !has_schema(engine)? {
@@ -1681,7 +1716,8 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
         let text = render(&all);
         if text != now {
             write_atomic(&path, &text).context(
-                "the team's file is not written; what is new here goes into it with the next sync",
+                "the team's file is not written; what changed here goes into it with the next sync, and until \
+                 then it says what it said before, forgotten notes too",
             )?;
         }
         e.conn().execute(

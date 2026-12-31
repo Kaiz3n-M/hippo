@@ -3,8 +3,10 @@
 //! the project's manifests, read into stack facts (see `stack`).
 
 use crate::engine::Engine;
-use crate::{inject, playbook, secrets, versions};
+use crate::{inject, playbook, secrets, team, transcripts, versions, waiting};
 use anyhow::Result;
+use std::io::Write;
+use std::path::Path;
 
 pub struct Row {
     pub id: i64,
@@ -54,15 +56,58 @@ pub fn scan(engine: &Engine) -> Result<Scan> {
     Ok(s)
 }
 
+/// Secrets in what hippo-mem holds beside the memories: saves that wait, the
+/// index of past sessions, a team's file.
+fn beside(engine: &mut Engine, apply: bool, home: &Path, out: &mut dyn Write) -> Result<()> {
+    let waits = waiting::secrets_in(engine, apply)?;
+    if !waits.is_empty() {
+        writeln!(out, "{} saves that wait for your yes hold what looks like a secret:", waits.len())?;
+        for (id, text) in &waits {
+            writeln!(out, "  w{id} {text}")?;
+        }
+        writeln!(
+            out,
+            "{}",
+            if apply { "masked where they wait." } else { "mask them with: hippo-mem scan --apply" }
+        )?;
+    }
+    if transcripts::holds_secret(home)? {
+        if apply {
+            transcripts::remove(home)?;
+            writeln!(
+                out,
+                "the index of past sessions held what looks like a secret and is deleted: `hippo-mem sessions` \
+                 builds it again, masked. The transcripts themselves still hold it."
+            )?;
+        } else {
+            writeln!(
+                out,
+                "the index of past sessions holds what looks like a secret: scan --apply deletes the index, \
+                 which `hippo-mem sessions` builds again, masked."
+            )?;
+        }
+    }
+    for (path, ids) in team::files_with_secrets(engine)? {
+        let ids: Vec<String> = ids.iter().map(i64::to_string).collect();
+        write!(out, "{} holds what looks like a secret, and masking does not rewrite it.", path.display())?;
+        if !ids.is_empty() {
+            write!(out, " `hippo-mem forget {}` takes those lines out.", ids.join(" "))?;
+        }
+        writeln!(out, " Git history keeps what was committed: rotate the credential.")?;
+    }
+    Ok(())
+}
+
 fn describe(r: &Row, text: &str) -> String {
     let src = r.source.as_deref().unwrap_or("unknown source");
     let old = if r.live { "" } else { ", superseded" };
     format!("#{} [{}] ({src}{old}) {text}", r.id, crate::shell::seen(&r.ns))
 }
 
-pub fn run(engine: &mut Engine, apply: bool) -> Result<()> {
+pub fn run(engine: &mut Engine, apply: bool, home: &Path) -> Result<()> {
     let s = scan(engine)?;
-    if s.secrets.is_empty() && s.flagged.is_empty() {
+    let found = !s.secrets.is_empty() || !s.flagged.is_empty();
+    if !found {
         println!("no stored secrets or instruction-like memories");
     }
     if !s.secrets.is_empty() {
@@ -84,6 +129,7 @@ pub fn run(engine: &mut Engine, apply: bool) -> Result<()> {
             );
         }
     }
+    beside(engine, apply, home, &mut std::io::stdout())?;
     if !s.flagged.is_empty() {
         println!(
             "{} memories read like instructions to the agent; hooks never add them to prompts, \
@@ -120,6 +166,58 @@ pub fn manifests(engine: &mut Engine, ns: &str, root: &std::path::Path) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_beside_the_memories_is_looked_at_too() {
+        let dir = std::env::temp_dir().join(format!("hippo-scan-beside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".hippo")).unwrap();
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let mut e = Engine::open(&dir.join("m.db"), None).unwrap();
+        // A save that waits, as a version that did not know the token took it.
+        waiting::turn(e.conn(), true).unwrap();
+        let save = waiting::Save { ns: "shop".into(), text: "The bot logs in".into(), ..Default::default() };
+        waiting::put(&mut e, save, None).unwrap();
+        let q = "UPDATE waiting_saves SET body = replace(body, 'logs in', ?1)";
+        e.conn().execute(q, [format!("logs in with {tok}")]).unwrap();
+        // A line of the team's file, and the memory that it is here.
+        let id = e.remember("shop", "CI pushes images", None, &[], None).unwrap().id;
+        e.conn()
+            .execute_batch(&format!(
+                "CREATE TABLE team_repos (namespace TEXT PRIMARY KEY, root TEXT NOT NULL);
+                 CREATE TABLE team_memories (namespace TEXT, sid TEXT, memory_id INTEGER);
+                 INSERT INTO team_memories VALUES ('shop', 's1', {id});"
+            ))
+            .unwrap();
+        e.conn().execute("INSERT INTO team_repos VALUES ('shop', ?1)", [dir.to_string_lossy()]).unwrap();
+        std::fs::write(team::file_in(&dir), format!("{{\"id\":\"s1\",\"text\":\"use {tok}\"}}\n")).unwrap();
+        // And the index of past sessions.
+        let index = dir.join("sessions-index.db");
+        rusqlite::Connection::open(&index)
+            .unwrap()
+            .execute_batch(&format!(
+                "CREATE TABLE files (title TEXT); CREATE TABLE ex (user TEXT, said TEXT, ran TEXT);
+                 INSERT INTO ex VALUES ('the token is {tok}', '', '');"
+            ))
+            .unwrap();
+        let mut said = |apply| {
+            let mut out = Vec::new();
+            beside(&mut e, apply, &dir, &mut out).unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        let out = said(false);
+        assert!(out.contains("w1 The bot logs in with [redacted]") && !out.contains(&tok), "{out}");
+        assert!(out.contains("index of past sessions holds") && index.exists(), "{out}");
+        assert!(out.contains(&format!("`hippo-mem forget {id}`")), "{out}");
+        assert!(said(true).contains("masked where they wait"));
+        assert!(!index.exists());
+        let out = said(true);
+        assert!(!out.contains("wait") && !out.contains("past sessions") && out.contains("forget"), "{out}");
+        let body: String = e.conn().query_row("SELECT body FROM waiting_saves", [], |r| r.get(0)).unwrap();
+        assert!(!body.contains(&tok) && body.contains("[redacted]"), "{body}");
+        drop(e);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn finds_and_masks_old_secrets_history_included() {
@@ -163,7 +261,7 @@ mod tests {
         assert_eq!(s.secrets.len(), 3);
         assert!(!s.secrets[0].live, "superseded rows are scanned too");
         assert_eq!(s.flagged.len(), 1);
-        run(&mut e, true).unwrap();
+        run(&mut e, true, Path::new("/nonexistent")).unwrap();
         let s = scan(&e).unwrap();
         assert!(s.secrets.is_empty());
         let rows = e.all_rows().unwrap();

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: hippo-mem stopped right after a deletion or a masking, before it had
+  emptied the write-ahead log, left the old text there with nobody to do it.
+  What it has to do is now noted before the commit, and the next start does it.
+- Fixed: `scan --apply` did not look at saves that wait for your yes, at the
+  index of past sessions or at a team's file. It masks the first, deletes the
+  index (it is built again, masked), and says when a team's file holds what
+  looks like a secret, which it does not rewrite.
+- When the team's file cannot be written, hippo-mem says that what you forgot
+  is still in it until the next sync.
+
 ## 0.35.0
 
 ### Added

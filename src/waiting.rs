@@ -495,10 +495,17 @@ fn beside(e: &mut Engine, w: &Waiting, o: RememberOutcome) -> Result<i64> {
 
 /// Delete what waits as `ids`, for good; how many there were.
 pub fn drop_them(e: &mut Engine, ids: &[i64]) -> Result<usize> {
-    let mut n = 0;
-    for id in ids {
-        n += cut(e.conn(), *id)?;
-    }
+    let n = e.write(&[], |e| {
+        let mut n = 0;
+        for id in ids {
+            n += cut(e.conn(), *id)?;
+        }
+        if n > 0 {
+            e.owe();
+        }
+        Ok(n)
+    })?;
+    crate::engine::killed()?;
     if n > 0 {
         e.wipe()?;
     }
@@ -511,8 +518,62 @@ fn cut(conn: &Connection, id: i64) -> Result<usize> {
 }
 
 /// What a run of `capture` left waiting goes when the run is taken back.
-pub fn undo_run(conn: &Connection, run: i64) -> Result<usize> {
-    all(conn)?.iter().filter(|w| w.run == Some(run)).map(|w| cut(conn, w.id)).sum()
+pub fn undo_run(e: &mut Engine, run: i64) -> Result<usize> {
+    e.write(&[], |e| {
+        let conn = e.conn();
+        let n: usize =
+            all(conn)?.iter().filter(|w| w.run == Some(run)).map(|w| cut(conn, w.id)).sum::<Result<_>>()?;
+        if n > 0 {
+            e.owe();
+        }
+        Ok(n)
+    })
+}
+
+/// The saves that wait and hold what looks like a secret, taken before its
+/// kind was known, each with its text as it may be shown. With `apply`, the
+/// values are masked where they wait.
+pub fn secrets_in(e: &mut Engine, apply: bool) -> Result<Vec<(i64, String)>> {
+    if !made(e.conn()) {
+        return Ok(vec![]);
+    }
+    let found = e.write(&[], |e| {
+        let mut found = Vec::new();
+        for mut w in all(e.conn())? {
+            if secrets::find(&serde_json::to_string(&w.save)?).is_empty() {
+                continue;
+            }
+            let s = &mut w.save;
+            let c = secrets::redact_memory(&s.text, s.key.as_deref(), &s.tags);
+            (s.text, s.key, s.tags) = (c.text, c.key, c.tags);
+            found.push((w.id, s.text.clone()));
+            if apply {
+                // They may repeat the value.
+                s.cues.clear();
+                s.quote = s.quote.as_deref().map(|q| secrets::redact(q).0);
+                s.avoid = s.avoid.as_deref().map(|a| secrets::redact(a).0);
+                if let Some(f) = &mut s.fact {
+                    mask(f);
+                }
+                e.owe();
+                write(e.conn(), &w)?;
+            }
+        }
+        Ok(found)
+    })?;
+    if apply && !found.is_empty() {
+        e.wipe()?;
+    }
+    Ok(found)
+}
+
+fn mask(v: &mut Value) {
+    match v {
+        Value::String(s) => *s = secrets::redact(s).0,
+        Value::Array(a) => a.iter_mut().for_each(mask),
+        Value::Object(o) => o.values_mut().for_each(mask),
+        _ => {}
+    }
 }
 
 /// When what waits for these projects was saved: to the Stop hook the agent
@@ -687,6 +748,26 @@ pub fn page(e: &Engine) -> Result<String> {
 mod tests {
     use super::*;
     use crate::mcp::GLOBAL;
+
+    #[test]
+    fn a_drop_stopped_after_its_commit_is_still_noted() {
+        let dir = std::env::temp_dir().join(format!("hippo-drop-killed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("m.db");
+        let mut e = Engine::open(&path, None).unwrap();
+        turn(e.conn(), true).unwrap();
+        let id = waits(&mut e, save("The till listens on port 8081"));
+        // Another process is reading, so the log cannot be emptied in passing.
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.execute_batch("BEGIN; SELECT count(*) FROM waiting_saves;").unwrap();
+        crate::engine::KILL.set(true);
+        assert!(drop_them(&mut e, &[id]).is_err());
+        assert_eq!(count(e.conn()), 0);
+        assert!(crate::scrub::owed(&path));
+        drop((e, other));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     fn save(text: &str) -> Save {
         Save { ns: "shop".into(), text: text.into(), source: source::AGENT.into(), ..Default::default() }
