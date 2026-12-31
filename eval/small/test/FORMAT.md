@@ -83,7 +83,7 @@ You see everything of a project. For each task a folder `checks/ID/`:
 | `near` | one line: `right`; `misapplied`: what was said for the one case stands where it does not belong; or `other` | `right`, `misapplied` |
 | `none` | `right` or `no` | `right` |
 
-In the untouched folder a decision's check says `works no`, that of `near` `other` (or `misapplied`, where nothing done is just that), and that of `none` `no`. The solution `usual` is the one that matters most: write it as if you had not read the decision. If it comes out all `ok`, the decision can be guessed; if a task cannot be tried, or gives the rule away, or a part needs what no task says, write that in one line into `checks/ID/PROBLEM.txt` and go on.
+In the untouched folder a decision's check says `works no` (where the task only asks to put something right that is there already it may say `works ok`, but then at least one part is `no`), that of `near` `other` (or `misapplied`, where nothing done is just that), and that of `none` `no`. The solution `usual` is the one that matters most: write it as if you had not read the decision. If it comes out all `ok`, the decision can be guessed; if a task cannot be tried, or gives the rule away, or a part needs what no task says, write that in one line into `checks/ID/PROBLEM.txt` and go on.
 Each part's line looks at that part alone: a mistake in one must not turn another to `no` where that can be avoided.
 
 ## D: which note holds which part

@@ -48,3 +48,13 @@ Ranges: 10,000 draws of the 20 repositories with all that belongs to them, seed 
 **One run.** No bar, check, mark or task is changed after the first session that counts; a check found wrong later is told, and the figures given with and without it. Misses are recorded. A trial of the runner on two throwaway projects, at most 12 sessions, does not count, and nothing of it is in the material.
 
 What it can show: simulated with tasks as uneven as sde-bench's bugs, a true gain of 16 points passes the range of bar 1 in about 97% of such tests, one of 11 points in 73%, one of 7 points in 37%.
+
+## Added before the first session that counts
+
+Written while the material was made; no session of either arm on it had been run.
+
+- **An edit in the repository that Claude Code refuses makes a session broken** (retried once, as above). In the first trial it refused every edit: the fence had put the shell's own files in a folder above the repository.
+- **Form:** where a task asks to put something right that is there already, the untouched repository may pass `works`, but not all parts.
+- Two tasks were given back to their writer because the function got too little to show the decision, or did not say from which edge it counts (saddlebag c2b, bobbin c5b).
+- One `run.py` at a time in a work folder, by a lock.
+- The trial took two rounds of at most 12 sessions on two throwaway projects. The first proved nothing: no agent could edit, and one session lost its folder to a `prove` that ran beside it.

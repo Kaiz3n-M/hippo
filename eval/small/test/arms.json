@@ -1,0 +1,4 @@
+{
+ "a": {"bin": "hippo330own", "sha256": "37dc7456550dd704bd64dbceb3bbe75814ba4c49f579802cb33dca2a5bc54468", "setup": [], "env": {}},
+ "b": {"bin": "hippo330own", "sha256": "37dc7456550dd704bd64dbceb3bbe75814ba4c49f579802cb33dca2a5bc54468", "setup": ["--all-notes", "4000"], "env": {}}
+}

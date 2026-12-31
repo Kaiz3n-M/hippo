@@ -236,7 +236,7 @@ class Form:
                     continue
                 parts = {k for k, v in p.items() if k != "works" and v == "no"}
                 if s is None:
-                    self.say(p["works"] == "no", w, "the untouched folder already works")
+                    self.say(p["works"] == "no" or parts, w, "the untouched folder already works and keeps all parts")
                     continue
                 self.say(p["works"] == "ok", w, f"{name}: works no {err}")
                 self.say({"right": not parts, "almost": len(parts) == 1, "usual": bool(parts)}[s], w, f"{name}: parts that are not kept {sorted(parts)}")
@@ -246,24 +246,24 @@ class Form:
             self.say(every <= no, w, f"no solution breaks part {sorted(every - no)}, so it is not shown that the check sees it")
 
 
-def run(cmd, cwd, limit):
+def run(cmd, cwd, limit, wrap=()):
     env = {"PATH": f"{os.path.dirname(sys.executable)}:{os.path.dirname(shutil.which('node') or '/')}:/usr/bin:/bin", "HOME": cwd, "PYTHONDONTWRITEBYTECODE": "1", "LANG": "en_US.UTF-8", "TZ": "UTC"}
     try:
-        return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=limit, stdin=subprocess.DEVNULL)
+        return subprocess.run([*wrap, *cmd], cwd=cwd, env=env, capture_output=True, text=True, timeout=limit, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(cmd, 124, "", f"not done in {limit} s")
 
 
-def verdict(project, i, solution=None, folder=None):
-    """The lines that the check of task `i` prints: in `folder`, or in the project's files with a solution laid over them."""
-    with tempfile.TemporaryDirectory() as t:
+def verdict(project, i, solution=None, folder=None, place=None, wrap=()):
+    """The lines that the check of task `i` prints: in `folder`, or in the project's files with a solution laid over them. `place`: where the copy is made; `wrap`: what the check runs in."""
+    with tempfile.TemporaryDirectory(dir=place) as t:
         r = t + "/r"
         shutil.copytree(folder or project + "/files", r, ignore=shutil.ignore_patterns("__pycache__", ".git"), symlinks=True)
         if solution:
             shutil.copytree(solution, r, dirs_exist_ok=True)
         shutil.copy(f"{project}/checks/{i}/check.py", t + "/check.py")
         # From outside of the folder, but with the folder first on the path.
-        p = run([sys.executable, "-c", "import sys, runpy; sys.path.insert(0, ''); sys.argv = ['check.py']; runpy.run_path('../check.py', run_name='__main__')"], r, 40)
+        p = run([sys.executable, "-c", "import sys, runpy; sys.path.insert(0, ''); sys.argv = ['check.py']; runpy.run_path('../check.py', run_name='__main__')"], r, 40, wrap)
         return [x.strip() for x in p.stdout.splitlines() if x.strip()], p.stderr.strip()[-200:]
 
 
