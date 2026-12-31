@@ -66,3 +66,30 @@ candidate left has more tasks right than `t`.**
 misapplied; no more open parts built; no more sessions with something built beyond the task by 3 or more.
 No bar is moved after the first session. With 68 sessions an arm the 95% range of a difference is some 12 points
 either way, so passing says "worth a real test" and no more.
+
+## Result (2026-12-31): the idea stops on the first half
+
+Development figures on used material, not to be quoted as a result. 126 sessions, none broken, $0.79 at list price
+([pilot-results.json](pilot-results.json), [pilot-report.py](pilot-report.py)). **Neither line had more tasks right than
+today's heading, so the second half was not run.**
+
+| first half, one session a task | today (`t`) | `applies` | `name` |
+|---|---|---|---|
+| tasks right | 16/37 | 12/37 | 15/37 |
+| weakly worded parts kept | 21/53 | 17/53 | 22/53 |
+| plainly worded parts kept | 40/46 | 40/46 | 40/46 |
+| harder near misses misapplied | 0/5 | 0/5 | 0/5 |
+| open parts built (paddock/c5a alone) | 0 | 0 | 0 |
+| sessions that built beyond the task | 0 | 0 | 0 |
+| cost a session | $0.0059 | $0.0065 | $0.0064 |
+
+Against today: `applies` -10.8 points (95% -21 to -3), `name` -2.7 (-11 to +6).
+
+- Under `name`, which asks to hear what was left out, a count by words of replies that say so is 25 of 37 against 23
+  today: little or no change. Under both lines replies still say that the notes' rules were not asked for.
+- Why `applies` did worse is not known. One session a task is noisy.
+- **The ten harder near misses are still too easy to show anything here:** the five run were right in all 15 sessions,
+  today's heading included. The five of the second half were not run.
+- "Open built" and "built beyond the task" were 0 in every arm, so they could not tell the arms apart.
+- Against the plan: the imported stores weigh what the captured ones did, but for saddlebag and bobbin, 40 tokens more
+  each (the same in all arms; cause not looked into). The 8 tasks that need no note belong to the second half.
