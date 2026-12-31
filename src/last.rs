@@ -137,6 +137,11 @@ pub struct Trace {
 }
 
 impl Trace {
+    /// The notes that were shown whole.
+    pub fn shown(&self) -> std::collections::HashSet<i64> {
+        self.items.iter().filter(|(_, w)| *w == Why::Shown).map(|x| x.0).collect()
+    }
+
     /// A later stage knows better what became of a memory; but one search of
     /// a prompt leaving it out takes nothing from another that showed it.
     fn put(&mut self, id: i64, why: Why) {

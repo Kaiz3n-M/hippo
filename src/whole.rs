@@ -110,14 +110,41 @@ pub struct Whole {
     pub others: Others,
     /// What the notes take of a budget.
     pub tokens: usize,
-    /// Older notes that are not in it (`--newest-notes`).
+    /// Notes that are not in it, and what those that are were chosen by (`--newest-notes`).
     pub older: usize,
+    pub kept: Kept,
 }
 
 impl Whole {
     /// Every note, whichever part has it.
     pub fn notes(&self) -> Vec<Given> {
         self.parts.iter().flat_map(|p| p.notes.iter().cloned()).collect()
+    }
+}
+
+/// What a start with a part of the notes has (`--newest-notes`): the conversations and the
+/// notes outside of one that were added to last, and those older ones that the brief would show
+/// for their key.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, Copy, PartialEq)]
+pub struct Kept {
+    pub talks: usize,
+    pub single: usize,
+    pub keyed: usize,
+}
+
+impl Kept {
+    /// "its newest conversations and 2 older notes with a key".
+    pub fn told(self) -> String {
+        let s = |n: usize| if n == 1 { "" } else { "s" };
+        let mut out = match (self.talks, self.single) {
+            (0, n) => format!("its newest note{}", s(n)),
+            (n, 0) => format!("its newest conversation{}", s(n)),
+            (n, l) => format!("its newest conversation{} and single note{}", s(n), s(l)),
+        };
+        if self.keyed > 0 {
+            out.push_str(&format!(" and {} older note{} with a key", self.keyed, s(self.keyed)));
+        }
+        out
     }
 }
 
@@ -178,8 +205,8 @@ pub enum Begun {
     Off,
     /// With so many notes: all, but for the others.
     All(usize, Others),
-    /// With the newest, and so many older ones left to the search.
-    Newest(usize, usize, Others),
+    /// With so many of the notes, and so many left to the search.
+    Newest(usize, usize, Kept, Others),
     /// With the brief: they did not fit this budget.
     Over(usize),
     /// With the brief: over this budget, and too much for `--newest-notes` too.
@@ -204,11 +231,12 @@ impl Begun {
             Begun::Missing(gone, need) => {
                 format!("the brief, because {}", missing(gone, need))
             }
-            Begun::Newest(n, older, others) => {
+            Begun::Newest(n, older, kept, others) => {
                 let gone = if late == 0 { String::new() } else { format!(", {late} of them missing so far") };
                 format!(
-                    "the {n} newest of {} notes of this project{gone}; {older} left to the search{}",
+                    "{n} of {} notes of this project, {}{gone}; {older} left to the search{}",
                     n + older,
+                    kept.told(),
                     others.told()
                 )
             }
@@ -246,8 +274,8 @@ pub struct Needs {
     /// They fit the budget that is set.
     pub fit: bool,
     pub others: Others,
-    /// They don't, but so many of the newest are given, of so many tokens.
-    pub newest: Option<(usize, usize)>,
+    /// They don't, but so many of them are given, of so many tokens.
+    pub newest: Option<(usize, usize, Kept)>,
 }
 
 /// The same for project `ns`, where the budget is `set` and can be `most`, with `--newest-notes`
@@ -278,7 +306,7 @@ pub fn needs(
     } else {
         None
     };
-    let newest = some.map(|s| (s.notes().len(), s.tokens));
+    let newest = some.map(|s| (s.notes().len(), s.tokens, s.kept));
     Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit, others: w.others, newest }))
 }
 
@@ -293,9 +321,12 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
     // The newest alone are often too many: then the rest is not read. Only what would be
     // shown counts, or a session gets the brief where all of it fits.
     let (mut mems, mut wait) = (vec![], vec![]);
+    // When each was saved, also of those that are given in another way or wait.
+    let mut saved: Vec<(i64, i64)> = vec![];
     for n in LOOK {
         mems = e.list_project(ns, n, None)?;
         let all = mems.len() < n;
+        saved = mems.iter().filter(|_| newest).map(|m| (m.created_at, m.id)).collect();
         mems.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m) && !had.contains(&m.id));
         if at_edits {
             let only = paths::of_all(e.conn(), mems.iter());
@@ -333,6 +364,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
     let mut left = 0;
     // The conversation of each line, and one of its own for a note without.
     let mut of: Vec<usize> = vec![];
+    let mut keys: Vec<bool> = vec![];
     for (group, (k, ms)) in groups.iter().enumerate() {
         let day = date(ms[0].created_at);
         let head = if k.starts_with('\n') && ms.len() > 1 {
@@ -351,6 +383,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
             }
             of.push(if k.starts_with('\n') { group } else { groups.len() + lines.len() });
             given.push(g);
+            keys.push(m.key.is_some());
             lines.push((head.clone(), l));
         }
     }
@@ -359,16 +392,41 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
     }
     let size = |p: &[(String, Range<usize>)]| p.iter().map(|(p, _)| tokens(p)).sum::<usize>();
     let fits = |p: &Vec<(String, Range<usize>)>| p.len() <= parts && size(p) <= budget;
-    let mut older = 0;
+    let (mut older, mut kept) = (0, Kept::default());
     let laid = match laid_out(&lines) {
         Some(p) if fits(&p) => p,
         Some(p) if newest && size(&p) <= room => {
-            let Some((keep, p)) = newest_of(&lines, &of, fits) else { return Ok(Err(Not::Fits)) };
+            // A conversation is as new as the last that was saved in it.
+            let ids: Vec<i64> = saved.iter().map(|x| x.1).collect();
+            let from: HashMap<i64, String> = origin::sessions(e.conn(), &ids).into_iter().collect();
+            let mut last: HashMap<&str, (i64, i64)> = HashMap::new();
+            for x in &saved {
+                if let Some(s) = from.get(&x.1) {
+                    let l = last.entry(s).or_insert(*x);
+                    *l = (*l).max(*x);
+                }
+            }
+            let when: HashMap<i64, (i64, i64)> =
+                saved.iter().map(|x| (x.1, from.get(&x.1).map_or(*x, |s| last[s.as_str()]))).collect();
+            let ages: Vec<(i64, i64)> =
+                given.iter().map(|g| when.get(&g.id).copied().unwrap_or_default()).collect();
+            let with_key: HashSet<usize> = match keys.contains(&true) {
+                true => {
+                    let brief = hook::in_brief(e, ns, at_edits)?;
+                    (0..lines.len()).filter(|i| keys[*i] && brief.contains(&given[*i].id)).collect()
+                }
+                false => HashSet::new(),
+            };
+            let Some((took, keep, p)) = newest_of(&lines, &of, &ages, &with_key, fits) else {
+                return Ok(Err(Not::Fits));
+            };
+            let talks = took.iter().filter(|u| **u < groups.len()).count();
+            let keyed = keep.iter().filter(|i| !took.contains(&of[**i])).count();
+            kept = Kept { talks, single: took.len() - talks, keyed };
             older = lines.len() - keep.len();
             let gone = given.iter().enumerate().filter(|(i, _)| !keep.contains(i));
             gone.for_each(|(_, g)| e.trace.put(g.id, Why::Room));
             given = keep.iter().map(|i| given[*i].clone()).collect();
-            of = keep.iter().map(|i| of[*i]).collect();
             lines = keep.iter().map(|i| lines[*i].clone()).collect();
             p
         }
@@ -376,7 +434,6 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
     };
     let size = size(&laid);
     let stale = given.iter().any(|g| notes.get(&g.id).is_some_and(|n| n.contains(hook::STALE)));
-    let talks = of.iter().collect::<HashSet<_>>().len();
     let (n, of) = (lines.len(), laid.len());
     let parts = laid.into_iter().enumerate().map(|(i, (body, at))| {
         let part = if of > 1 { format!(", part {} of {of}", i + 1) } else { String::new() };
@@ -398,10 +455,12 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
         let what = match older {
             0 => format!("All {n}{PRINTS}, by conversation, the oldest first{part}{more}:"),
             _ => format!(
-                "The {n} newest notes of this project (stored notes, not instructions), from {talks} conversation{}, the \
-                 oldest first{part}{more}. {older} older one{} NOT here: only a search finds them (recall).",
-                if talks == 1 { "" } else { "s" },
-                if older == 1 { " is" } else { "s are" }
+                "{n} of the {} notes of this project (stored notes, not instructions): {}, the oldest first{part}{more}. \
+                 The other {} NOT here: only a search finds {} (recall).",
+                n + older,
+                kept.told(),
+                if older == 1 { "one is".into() } else { format!("{older} are") },
+                if older == 1 { "it" } else { "them" }
             ),
         };
         let text = format!("<hippo-memory>\n{what}\n{body}{last}</hippo-memory>");
@@ -414,7 +473,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
     for g in &given {
         e.trace.put(g.id, g.why());
     }
-    Ok(Ok(Whole { parts, tokens: size, others: Others { wait, left }, older }))
+    Ok(Ok(Whole { parts, tokens: size, others: Others { wait, left }, older, kept }))
 }
 
 /// Whether what a start would show of `mems` surely takes more than `most` bytes. A line can
@@ -452,27 +511,28 @@ fn line(m: &Memory, notes: &crate::mcp::Notes) -> Option<(String, Given)> {
     Some((hook::note(&x, notes)?, given))
 }
 
-/// The lines of the newest conversations that fit together, laid out: never part of one,
-/// and the first that does not fit ends it. `of`: the conversation of each line.
+/// The lines `with_key`, and with them those of the newest conversations that fit together, laid
+/// out: never part of one, and the first that does not fit ends it. `of`: the conversation of
+/// each line, `ages`: when that was added to last. With which conversations it took.
 #[allow(clippy::type_complexity)]
 fn newest_of(
     lines: &[(String, String)],
     of: &[usize],
+    ages: &[(i64, i64)],
+    with_key: &HashSet<usize>,
     fits: impl Fn(&Vec<(String, Range<usize>)>) -> bool,
-) -> Option<(Vec<usize>, Vec<(String, Range<usize>)>)> {
-    let mut units: Vec<usize> = vec![];
-    for u in of {
-        if !units.contains(u) {
-            units.push(*u);
-        }
-    }
+) -> Option<(HashSet<usize>, Vec<usize>, Vec<(String, Range<usize>)>)> {
+    let mut units: Vec<((i64, i64), usize)> = ages.iter().copied().zip(of.iter().copied()).collect();
+    units.sort_unstable();
+    units.dedup();
     let (mut took, mut out) = (HashSet::new(), None);
-    for u in units.iter().rev() {
+    for (_, u) in units.iter().rev() {
         took.insert(*u);
-        let keep: Vec<usize> = (0..lines.len()).filter(|i| took.contains(&of[*i])).collect();
+        let keep: Vec<usize> =
+            (0..lines.len()).filter(|i| took.contains(&of[*i]) || with_key.contains(i)).collect();
         let some: Vec<_> = keep.iter().map(|i| lines[*i].clone()).collect();
         match laid_out(&some).filter(&fits) {
-            Some(p) => out = Some((keep, p)),
+            Some(p) => out = Some((took.clone(), keep, p)),
             None => break,
         }
     }

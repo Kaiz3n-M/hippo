@@ -1243,7 +1243,7 @@ conversations. The same 20 repositories, 71 tasks, Claude Haiku 5.5, 568 session
 - No blind test: the projects had been used before. About 15 lines of results were read before the run was over; nothing was changed because of it.
 - **Most often lost in both arms: no search was made.** Of the 213 sessions with the decision left out 83 searched with the brief and 103 with the newest notes; every search found the decision's conversation.
 - **Claude Sonnet 5.6, 36 of the tasks, once each way** ([record](../eval/small/edgetest/SONNET.md), an observation): left out 25 with the brief and 26 with the newest, in view 23 and 27 (+11.1 points, 95%: +2.7 to +21.6; by the plan, under some 15 points is noise).
-  It searched in all 144 sessions, and one cost 15% and 11% more with the newest.
+  It searched in all 144 sessions, and one cost 14% and 11% more with the newest.
 
 ## Doing multi-step work again
 

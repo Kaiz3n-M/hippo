@@ -29,11 +29,11 @@
 | sessions that searched, left out / in view | 36 / 36 | 36 / 36 | | 15 / 6 and 16 / 10 |
 | parts in view by the hooks, left out / in view | 56% / 64% | 56% / 100% | | 56% / 67% and 58% / 100% |
 | and with the search | 100% / 100% | 99% / 100% | | 73% / 71% and 77% / 100% |
-| cost a session, left out / in view | $0.102 / $0.098 | $0.117 / $0.109 | +15% / +11% | |
+| cost a session, left out / in view | $0.102 / $0.098 | $0.117 / $0.109 | +14% / +11% | |
 
 **Read by the rules above:**
 
 - Left out: level. No harm seen, no gain.
 - In view: +11.1 is under the 15 points that were set for saying more, so it counts as noise, though the range of the projects lies above 0. It is not evidence of a gain with Sonnet, and not of none.
 - Sonnet searched in every session and so had nearly every part in both arms. If there is a gain in view, it is not that notes were missing.
-- For Sonnet the option is mostly a price: 11 to 15% more a session. The docs say so.
+- For Sonnet the option is mostly a price: 11 to 14% more a session. The docs say so.

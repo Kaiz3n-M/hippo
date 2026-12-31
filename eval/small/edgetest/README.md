@@ -16,6 +16,8 @@
 - **Results were seen before the end.** At about 01:25, with some 108 of 568 sessions done, about 15 lines of the run's log were read with their results during a look at its progress. The plan says that nobody looks. Nothing was decided or changed because of it. From now on the log says only that a session is done.
 - **It costs more:** a session cost 21% more with the decision left out and 17% more with it in view ($0.0076 against $0.0063 and $0.0065). There was no bar for this.
 - **Only just over the limit:** 80 to 89 notes, about 4,100 to 5,200 tokens, 86% of the notes among the newest. Nothing is known about projects further over it.
+- **None of the notes had a key, and no conversation went on later.** The program of the test ranked a conversation by its first note and left out older notes with a key. Since then one is as new as its last note, and older notes with a key that the brief would show stay.
+  All 142 stores of the test were started again with the mended program: each gives the same notes in the same order as before. Only the first line is worded differently ("74 of the 81 notes of this project ...: its newest conversations ... The other 7 are NOT here"), and no session was run with the new words.
 - The stores were made by import, partly of other repositories' notes. What `capture` keeps beside a note for search may be missing. Both arms had the same, but the brief leans on search more.
 
 ## Without a bar

@@ -977,15 +977,17 @@ fn over_the_limit_the_newest_conversations_if_asked_for() {
     let first = there[0];
     assert!(first > 0 && first.is_multiple_of(2) && there == (first..50).collect::<Vec<_>>(), "{there:?}");
     assert!(parts.len() < 4_000 * 27 / 10 + 1_000 && parts.len() > 8_000, "{}", parts.len());
-    let (n, talks, older) = (there.len(), there.len() / 2, 51 - there.len());
+    let (n, older) = (there.len(), 51 - there.len());
     let line = format!(
-        "The {n} newest notes of this project (stored notes, not instructions), from {talks} conversations"
+        "{n} of the 51 notes of this project (stored notes, not instructions): its newest conversations, the oldest first"
     );
     assert_eq!(parts.matches(&line).count(), 2, "{parts}");
-    assert!(parts.contains(&format!("{older} older ones are NOT here: only a search finds them (recall).")));
+    assert!(parts.contains(&format!("The other {older} are NOT here: only a search finds them (recall).")));
     let last = p.run("shop", &["last"], "");
     assert!(
-        last.contains(&format!("At the start: the {n} newest of 51 notes of this project; {older} left")),
+        last.contains(&format!(
+            "At the start: {n} of 51 notes of this project, its newest conversations; {older} left to the search"
+        )),
         "{last}"
     );
     let ask = |id: &str, text: &str| p.hook(&["prompt"], json!({"session_id": id, "prompt": text}));
@@ -1231,20 +1233,28 @@ fn with_the_newest_all_say_what_the_hooks_print() {
             newest += 1;
             let older = good - there;
             assert!(
-                older > 0 && s.parts.contains(&format!("The {there} newest notes of this project")),
+                older > 0 && s.parts.contains(&format!("{there} of the {good} notes of this project (")),
                 "{all}"
             );
-            assert!(s.parts.contains(&format!("{older} older one")) && s.parts.contains("NOT here"), "{all}");
-            let told = format!("newest {there} (about ");
+            assert!(s.parts.contains("NOT here: only a search finds"), "{all}");
+            let told = format!("starts with {there} of them (about ");
             for l in [&s.doctor, &s.setup] {
                 assert!(l.contains(&format!("has {good} notes, about ")) && l.contains(&told), "{all}");
-                assert!(l.contains(&format!("and the other {older} are found by search")), "{all}");
+                assert!(
+                    l.contains(&format!(
+                        "; the other {} found by search",
+                        if older == 1 { "one is".into() } else { format!("{older} are") }
+                    )),
+                    "{all}"
+                );
                 assert!((4_000..=8_100).contains(&tokens(l)) && !l.contains("with the brief"), "{all}");
             }
-            let last = format!(
-                "the {there} newest of {good} notes of this project; {older} left to the search{rest}"
-            );
-            assert_eq!(s.last, format!("At the start: {last}"), "{all}");
+            let what = format!("At the start: {there} of {good} notes of this project, its newest ");
+            assert!(s.last.starts_with(&what), "{all}");
+            assert!(s.last.ends_with(&format!("; {older} left to the search{rest}")), "{all}");
+            // The same is said of what they are, four times.
+            let which = s.last.split(" project, ").nth(1).unwrap().split(';').next().unwrap();
+            assert!([&s.doctor, &s.setup, &s.parts].iter().all(|l| l.contains(which)), "{which}: {all}");
             // Those that would have them all are named by what they need.
             assert!(!s.parts.contains("All ") && !s.last.contains("all "), "{all}");
         } else {
@@ -1275,11 +1285,11 @@ fn the_newest_are_set_up_kept_and_turned_off() {
     assert!(said.contains("more than 4,000 tokens, up to 8,000,") && hooks() == 0, "{said}");
     let said = setup(&["--newest-notes"]);
     assert!(
-        said.contains("17 to 21% more") && said.contains("starts with the newest ") && hooks() == 3,
+        said.contains("17 to 21% more") && said.contains(", its newest notes; the other") && hooks() == 3,
         "{said}"
     );
-    assert!(setup(&[]).contains("starts with the newest ") && hooks() == 3);
-    assert!(p.said("a").last.contains(" newest of 50 notes"));
+    assert!(setup(&[]).contains(", its newest notes; the other") && hooks() == 3);
+    assert!(p.said("a").last.contains(" of 50 notes of this project, its newest notes;"));
 
     // Off for one project: by its settings, whatever the hooks say.
     let own = p.0.join("shop/.claude");
@@ -1298,12 +1308,27 @@ fn the_newest_are_set_up_kept_and_turned_off() {
     std::fs::write(&file, v.to_string()).unwrap();
     let args = ["session-start", "--all-notes", "4000", "--newest-notes", "--part", "2"];
     assert_eq!(p.hook(&args, json!({"session_id": "c", "source": "startup"})), "");
+    let last = p.said("c").last;
+    assert!(last.contains("the brief, because 1 of the 3 hooks for all notes is missing"), "{last}");
     std::fs::write(&file, kept.to_string()).unwrap();
 
     let said = setup(&["--newest-notes=false"]);
     assert!(said.contains("with the brief") && hooks() == 0, "{said}");
     let said = setup(&["--all-notes", "0", "--newest-notes"]);
-    assert!(said.contains("nothing of it is set up") && hooks() == 0, "{said}");
+    assert!(said.contains("kept, but it does nothing while") && hooks() == 1, "{said}");
+    let args = ["session-start", "--all-notes", "0", "--newest-notes"];
+    let out = p.hook(&args, json!({"session_id": "off", "source": "startup"}));
+    assert!(out.contains("What hippo remembers") && out.contains("Kiln 49 "), "{out}");
+    assert!(!setup(&[]).contains("does nothing") && hooks() == 1);
+    // All notes on again, and it is there as before.
+    let said = setup(&["--all-notes", "4000"]);
+    assert!(said.contains(", its newest notes; the other") && hooks() == 3, "{said}");
+    let said = setup(&["--all-notes", "0", "--dry-run"]);
+    assert!(said.contains("kept, but it does nothing while"), "{said}");
+    let said = setup(&["--all-notes", "0"]);
+    assert!(said.contains("kept, but it does nothing while") && hooks() == 1, "{said}");
+    setup(&["--newest-notes=false", "--all-notes", "0"]);
+    assert_eq!(hooks(), 0);
     setup(&["--all-notes", "4000", "--newest-notes"]);
     p.run("shop", &["setup", "claude-code", "--remove"], "");
     assert_eq!(hooks(), 0);
@@ -1489,4 +1514,149 @@ fn doctor_and_setup_of_all_agents_know_all_notes() {
     let said = run(&["setup", "codex", "--all-notes", "3000"]);
     assert!(said.contains("--all-notes is for Claude Code only"), "{said}");
     assert!(!run(&["setup", "codex"]).contains("--all-notes"));
+}
+
+/// Which notes the hooks of a start gave, by the number behind `word` in each, and all they print.
+fn given_at(p: &Place, word: &str) -> (Vec<usize>, String) {
+    let parts = p.said("a").parts;
+    let of = |l: &str| l.split(&format!(" {word} ")).nth(1)?.split(' ').next()?.parse().ok();
+    let mut there: Vec<usize> = parts.lines().filter(|l| l.starts_with('#')).filter_map(of).collect();
+    there.sort_unstable();
+    (there, parts)
+}
+
+/// The conversation of the note whose text has number i: `of`, or none.
+fn talks(p: &Place, of: impl Fn(usize) -> Option<usize>) {
+    let db = p.db();
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS memory_origin (
+            id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT, theirs INTEGER)",
+    )
+    .unwrap();
+    let mut q = db.prepare("SELECT id, text FROM memories WHERE text LIKE 'The kiln %'").unwrap();
+    let all: Vec<(i64, String)> =
+        q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+    for (id, text) in all {
+        let i = text.split(' ').nth(2).unwrap().parse().unwrap();
+        if let Some(c) = of(i) {
+            let put = "INSERT INTO memory_origin (id, session, at) VALUES (?1, ?2, 1)";
+            db.execute(put, rusqlite::params![id, format!("c{c}")]).unwrap();
+        }
+    }
+}
+
+/// A conversation is as new as its last note, wherever it began.
+#[test]
+fn a_conversation_that_went_on_is_a_new_one() {
+    let p = Place::new("went-on", 0);
+    p.with_edits();
+    p.run("shop", &["setup", "claude-code", "--newest-notes"], "");
+    let long = "heats the glaze slowly ".repeat(5);
+    p.import((0..120).map(|i| format!("The kiln {i} {long}")));
+    // The first four and the last four are one; the others five and five.
+    talks(&p, |i| Some(if !(4..=115).contains(&i) { 999 } else { i / 5 }));
+    let (there, parts) = given_at(&p, "kiln");
+    assert!([0, 1, 2, 3, 116, 117, 118, 119].iter().all(|i| there.contains(i)), "{there:?}\n{parts}");
+    let rest: Vec<usize> = there[4..].to_vec();
+    assert!(
+        rest[0] > 5 && rest[0].is_multiple_of(5) && rest == (rest[0]..120).collect::<Vec<_>>(),
+        "{rest:?}"
+    );
+    assert!(parts.contains(": its newest conversations, the oldest first"), "{parts}");
+    assert!(
+        parts.find("The kiln 3 ").unwrap() < parts.find("The kiln 115 ").unwrap(),
+        "in the order as ever"
+    );
+}
+
+/// Of one day, some in no conversation: each of these by its own time.
+#[test]
+fn single_notes_go_by_their_own_time() {
+    let p = Place::new("one-day", 0);
+    p.with_edits();
+    p.run("shop", &["setup", "claude-code", "--newest-notes"], "");
+    let long = "heats the glaze slowly ".repeat(5);
+    let file = p.0.join("day.jsonl");
+    let line = |i: usize| {
+        json!({"namespace": "shop", "text": format!("The kiln {i} {long}"), "created_at": 1_780_000_000 + i})
+            .to_string()
+    };
+    std::fs::write(&file, (0..130).map(line).collect::<Vec<_>>().join("\n")).unwrap();
+    p.run("shop", &["import", file.to_str().unwrap()], "");
+    talks(&p, |i| (i % 3 > 0).then_some(i / 10));
+    let (there, parts) = given_at(&p, "kiln");
+    // Whole conversations and single notes, and none that is left out is newer than all of one's.
+    let newest = |i: usize| {
+        if i.is_multiple_of(3) { i } else { (i / 10 * 10..i / 10 * 10 + 10).rfind(|j| j % 3 > 0).unwrap() }
+    };
+    let oldest_in = there.iter().map(|i| newest(*i)).min().unwrap();
+    let left: Vec<usize> = (0..130).filter(|i| !there.contains(i)).collect();
+    assert!(there.len() > 40 && left.iter().all(|i| newest(*i) < oldest_in), "{there:?}");
+    assert!(parts.contains(": its newest conversations and single notes, the oldest first"), "{parts}");
+}
+
+/// What the brief shows for its key whatever its age is there with the newest too, once and
+/// within the limit; and so are the user's rules.
+#[test]
+fn notes_with_a_key_and_rules_stay_with_the_newest() {
+    let p = Place::new("keys", 0);
+    p.with_edits();
+    let long = "heats the glaze slowly ".repeat(5);
+    p.remember(&["--key", "deploy.runner", "The runner is called Osprey"]);
+    p.remember(&["--key", "rule.push", "Never push to main"]);
+    let rule = p.remember(&["Always bake the cones twice"]);
+    p.db()
+        .execute_batch(&format!(
+            "CREATE TABLE IF NOT EXISTS confirmed (id INTEGER PRIMARY KEY, at INTEGER NOT NULL);
+             INSERT INTO confirmed VALUES ({rule}, 1);
+             UPDATE memories SET created_at = 1700000000;"
+        ))
+        .unwrap();
+    p.import((0..100).map(|i| format!("The kiln {i} {long}")));
+    talks(&p, |i| Some(i / 5));
+    let brief =
+        p.hook(&["session-start", "--all-notes", "0"], json!({"session_id": "z", "source": "startup"}));
+    assert!(brief.contains("Osprey") && brief.contains("push to main"), "{brief}");
+    p.run("shop", &["setup", "claude-code", "--newest-notes"], "");
+    let first =
+        p.hook(&["session-start", "--all-notes", "4000"], json!({"session_id": "y", "source": "startup"}));
+    assert!(first.contains("<hippo-rules>") && first.contains("cones twice"), "{first}");
+    assert!(!first.contains("Osprey"), "{first}");
+    let s = p.said("a");
+    assert_eq!(
+        (s.parts.matches("Osprey").count(), s.parts.matches("push to main").count()),
+        (1, 1),
+        "{}",
+        s.parts
+    );
+    assert!(!s.parts.contains("cones twice"), "{}", s.parts);
+    let n = s.parts.lines().filter(|l| l.starts_with('#')).count();
+    let which = "its newest conversations and 2 older notes with a key";
+    assert!(s.parts.contains(&format!("{n} of the 102 notes")), "{}", s.parts);
+    assert!(
+        [&s.parts, &s.doctor, &s.setup, &s.last].iter().all(|l| l.contains(which)),
+        "{}\n{}",
+        s.doctor,
+        s.last
+    );
+    assert!(s.parts.len() < 4_000 * 27 / 10 + 1_200, "{}", s.parts.len());
+}
+
+/// The way back to a program that does not know an option in its hooks: its own `setup`, as the
+/// docs say beside the warning.
+#[test]
+fn setup_mends_hooks_with_an_option_of_a_later_version() {
+    let p = Place::new("way-back", 0);
+    p.run("shop", &["setup", "claude-code", "--newest-notes"], "");
+    let file = p.0.join("claude/settings.json");
+    let later = std::fs::read_to_string(&file).unwrap().replace("--newest-notes", "--of-a-later-version");
+    assert_eq!(later.matches("--of-a-later-version").count(), 3);
+    std::fs::write(&file, later).unwrap();
+    p.run("shop", &["setup", "claude-code"], "");
+    let mended = std::fs::read_to_string(&file).unwrap();
+    assert!(!mended.contains("--of-a-later-version"), "{mended}");
+    assert_eq!(mended.matches("session-start --all-notes 4000").count(), 3, "{mended}");
+    let docs = include_str!("../docs/configuration.md");
+    let from = &docs[docs.find("(`--newest-notes=false`)").unwrap()..];
+    assert!(from[..300].contains("until you run `hippo-mem setup claude-code` with the old version"));
 }

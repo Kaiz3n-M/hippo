@@ -116,10 +116,14 @@ hippo-mem setup claude-code --newest-notes=false    # off again
 | the project's notes take, with the limit of 4,000 tokens | off (the default) | on |
 |---|---|---|
 | up to 4,000 | all of them | all of them |
-| above 4,000, up to 8,000 | the brief | the newest conversations, whole, as many as fit 4,000 |
+| above 4,000, up to 8,000 | the brief | the newest conversations, whole, and the brief's notes with a key, as many as fit 4,000 |
 | more | the brief | the brief |
 
-With another `--all-notes N` it is N and twice N; with 0 it does nothing. The first line then says how many older notes are not there and that only a search
+A conversation is as new as the last note saved in it, so one that began long ago and went on yesterday is among the newest. A note saved outside of one goes by its own time.
+Older notes with a key that the brief would show (`deploy.runner`) come first and count against the limit. Old notes without a key, rules among them, are left out if their
+conversation is; rules you confirmed with `hippo-mem rules` are always there.
+
+With another `--all-notes N` it is N and twice N; with 0 it is kept and does nothing. The first line then says how many notes are not there and that only a search
 finds them. `hippo-mem doctor` and `setup` say how many of the project's notes a session starts with, `hippo-mem last` how many the last one did. If the newest
 conversation alone is too long, or a hook is missing, it is the brief.
 
@@ -133,9 +137,11 @@ conversation alone is too long, or a hook is missing, it is the brief.
 - **Haiku 5.5, in projects that had been used for tests before**, so this is no blind test.
 - **Only just over the limit:** 80 to 89 notes, 4,100 to 5,200 tokens, 86% of them among the newest. Between 5,200 and 8,000 nothing is measured, and the more is left out, the less it can help.
 - About 15 lines of results were read before the run was over, against its plan. Nothing was changed because of it.
-- **With Claude Sonnet 5.6 no clear gain, at 11 to 15% more a session** ([36 tasks, once each way](../eval/small/edgetest/SONNET.md), an observation): 26 against 25 right with the decision left out, 27 against 23 with it in view. With so few,
+- None of the notes in the test had a key, and no conversation in it went on later. What is done with those was added afterwards, and the first line is worded differently since.
+- **With Claude Sonnet 5.6 no clear gain, at 11 to 14% more a session** ([36 tasks, once each way](../eval/small/edgetest/SONNET.md), an observation): 26 against 25 right with the decision left out, 27 against 23 with it in view. With so few,
   differences under some 15 points are noise. Sonnet called `recall` in every session, so it had the notes either way.
-- **Turn it off before you go back to 0.34.0 or older** (`--newest-notes=false`). Those versions don't know the option: the hooks then end with an error and a session starts without the brief.
+- **Turn it off before you go back to 0.34.0 or older** (`--newest-notes=false`). Those versions don't know the option: the hooks then end with an error and a session starts without the brief
+  until you run `hippo-mem setup claude-code` with the old version.
 
 ## First note
 
