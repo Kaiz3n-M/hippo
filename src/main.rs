@@ -215,11 +215,22 @@ struct Cli {
     /// sets up 4000, or the number given here; see docs/configuration.md#all-notes.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_ALL_NOTES", value_name = "TOKENS")]
     all_notes: Option<usize>,
-    /// Claude Code, being tried: where the notes do not fit `--all-notes`, but twice as
-    /// much would hold them, start with the newest conversations instead of the brief. Set
-    /// it where the hooks run.
-    #[arg(hide = true, long, global = true, env = "HIPPO_NEWEST_NOTES", value_parser = clap::builder::BoolishValueParser::new())]
-    newest_notes: bool,
+    /// Claude Code: where a project's notes do not fit `--all-notes`, but twice as much would
+    /// hold them, start with the newest conversations instead of the brief. Off by default.
+    /// `hippo-mem setup claude-code --newest-notes` sets it up; see docs/configuration.md#newest-notes.
+    #[arg(
+        hide_short_help = true,
+        long,
+        env = "HIPPO_NEWEST_NOTES",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true",
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set,
+        global = true
+    )]
+    newest_notes: Option<bool>,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo-mem project`), or "default" outside one. Recall also searches
     /// "global".
@@ -913,7 +924,7 @@ const BRIEF_ONLY: &str = "a session starts with the brief, and the rest is found
 
 /// What is told of notes over the limit `set`: that a session has the brief, and what would
 /// have them all.
-fn all_notes_over(needs: &whole::Needs, set: usize) -> String {
+fn all_notes_over(needs: &whole::Needs, set: usize, newest: bool) -> String {
     let others = match needs.others.told() {
         t if t.is_empty() => t,
         t => format!(" ({})", t.trim_start_matches("; ")),
@@ -923,14 +934,34 @@ fn all_notes_over(needs: &whole::Needs, set: usize) -> String {
         if needs.notes == 1 { "1 note".into() } else { format!("{} notes", count(needs.notes)) },
         about(needs.tokens)
     );
+    let limit = count(set);
+    let (over, begins) = match needs.newest {
+        Some((n, tokens)) => (
+            format!("more than the limit of {limit}"),
+            format!(
+                "a session starts with the newest {n} ({} tokens), and the other {} are found by search",
+                about(tokens),
+                needs.notes - n
+            ),
+        ),
+        None if newest && needs.tokens > set * whole::NEWEST => {
+            (format!("more than twice the limit of {limit}, too many for --newest-notes"), BRIEF_ONLY.into())
+        }
+        None if newest => (
+            format!(
+                "more than the limit of {limit}, and its newest conversation alone is too long for --newest-notes"
+            ),
+            BRIEF_ONLY.into(),
+        ),
+        None => (format!("more than the limit of {limit}"), BRIEF_ONLY.to_string()),
+    };
     match needs.budget {
         Some(b) => format!(
-            "{head}, more than the limit of {}: {BRIEF_ONLY}. To have them all: {} setup claude-code --all-notes {b}",
-            count(set),
+            "{head}, {over}: {begins}. To have them all: {} setup claude-code --all-notes {b}",
             onboard::command_name()
         ),
         None => format!(
-            "{head}: {BRIEF_ONLY}. That is more than `--all-notes` can give at a session start ({})",
+            "{head}, {over}: {begins}. That is more than `--all-notes` can give at a session start ({})",
             count(whole::MOST)
         ),
     }
@@ -967,11 +998,12 @@ fn all_notes_state(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<(bool, St
     }
     let before = engine.session.replace(String::new());
     let at_edits = cli.second_look && setup::looks_after_edits(cwd);
-    let needs = whole::needs(engine, ns, at_edits, set, whole::MOST);
+    let newest = starts.newest(cwd, set);
+    let needs = whole::needs(engine, ns, at_edits, set, whole::MOST, newest);
     engine.session = before;
     let needs = needs.ok()??;
     if !needs.fit {
-        return Some((false, format!("This project {}", all_notes_over(&needs, set))));
+        return Some((false, format!("This project {}", all_notes_over(&needs, set, newest))));
     }
     let mut said = format!(
         "At the start: {} ({} of {} tokens){}",
@@ -981,7 +1013,13 @@ fn all_notes_state(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<(bool, St
         needs.others.told()
     );
     if needs.tokens * 5 >= set * 4 {
-        said.push_str(&format!(". Above that {BRIEF_ONLY}"));
+        said.push_str(&match newest {
+            true => format!(
+                ". Above that, up to {}, a session starts with the newest conversations",
+                count(set * whole::NEWEST)
+            ),
+            false => format!(". Above that {BRIEF_ONLY}"),
+        });
     }
     Some((true, said))
 }
@@ -1007,13 +1045,14 @@ fn all_notes_need(cli: &Cli) -> Option<String> {
     if !db_path(cli).exists() {
         return None;
     }
+    let newest = setup::Starts::here(cwd).newest(cwd, set);
     let mut engine = Engine::open(&db_path(cli), None).ok()?;
     let project = find_project(engine.conn(), &cli.namespace, None);
     engine.view = project::View::of(engine.conn(), &project).ok()?;
     engine.code = here(&project, None);
     engine.session = Some(String::new());
     let at_edits = cli.second_look && setup::looks_after_edits(cwd);
-    let needs = whole::needs(&mut engine, &project.ns, at_edits, set, whole::MOST).ok()??;
+    let needs = whole::needs(&mut engine, &project.ns, at_edits, set, whole::MOST, newest).ok()??;
     let name = shell::told(&project.ns);
     Some(match needs.fit {
         true => format!(
@@ -1022,7 +1061,7 @@ fn all_notes_need(cli: &Cli) -> Option<String> {
             about(needs.tokens),
             needs.others.told()
         ),
-        false => format!("\nThis project ({name}) {}", all_notes_over(&needs, set)),
+        false => format!("\nThis project ({name}) {}", all_notes_over(&needs, set, newest)),
     })
 }
 
@@ -1269,6 +1308,12 @@ fn first_note_of_hook(cli: &Cli) -> bool {
 fn first_note_given(cli: &Cli) -> Option<bool> {
     let given = |a: std::ffi::OsString| setup::first_word(&a.to_string_lossy()).is_some();
     cli.first_note.filter(|_| std::env::args_os().any(given))
+}
+
+/// `--newest-notes` in the same way.
+fn newest_given(cli: &Cli) -> Option<bool> {
+    let given = |a: std::ffi::OsString| setup::newest_word(&a.to_string_lossy()).is_some();
+    cli.newest_notes.filter(|_| std::env::args_os().any(given))
 }
 
 /// What `doctor` says of it. The environment here need not be that of the agent, so it
@@ -1782,12 +1827,12 @@ fn run_hook(
         _ if budget == 0 || !claude => 0,
         _ => hooks.as_ref().map_or(0, |h| h.hooks(budget) - 1),
     };
+    let newest = hooks.as_ref().is_some_and(|h| h.newest(input.cwd.as_deref(), budget));
     let at_edits = || claude && cli.second_look && setup::looks_after_edits(input.cwd.as_deref());
     let start = || whole::Start { at: began, source: input.source.clone().unwrap_or_default() };
     if let Some(p) = part {
         let i = p - 2;
-        let Ok(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts, cli.newest_notes)?
-        else {
+        let Ok(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts, newest)? else {
             if let Some(id) = id.filter(|_| !matches!(input.source.as_deref(), Some("resume" | "fork"))) {
                 whole::forget(&home(), id, i);
             }
@@ -1844,7 +1889,7 @@ fn run_hook(
             // Notes for some files are left to the hook after an edit, where
             // it is known that there is one.
             let at_edits = at_edits();
-            let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts, cli.newest_notes)?;
+            let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts, newest)?;
             let mut out = String::new();
             let left = root
                 .as_ref()
@@ -1893,6 +1938,7 @@ fn run_hook(
                         }
                         Ok(w) => Some(whole::Begun::All(w.notes().len(), w.others)),
                         Err(_) if with_all => Some(whole::Begun::Missing(gone, need)),
+                        Err(whole::Not::Fits) if newest => Some(whole::Begun::Far(budget)),
                         Err(whole::Not::Fits) => Some(whole::Begun::Over(budget)),
                         Err(_) if claude && (off_here || cli.all_notes == Some(0)) => Some(whole::Begun::Off),
                         Err(_) => None,
@@ -2294,6 +2340,7 @@ async fn run() -> Result<()> {
                 no_hooks,
                 all_notes: all_notes_to_set(&cli),
                 first_note: first_note_given(&cli),
+                newest: newest_given(&cli),
             };
             onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions)?;
             if let Some(l) = all_notes_need(&cli).filter(|_| !dry_run) {
@@ -2309,6 +2356,7 @@ async fn run() -> Result<()> {
             many: false,
             all_notes,
             first_note: first_note_given(&cli),
+            newest: newest_given(&cli),
         };
         let other = |a| setup::agent(a, options(), download);
         let done = match agent {

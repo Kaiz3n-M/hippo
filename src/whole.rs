@@ -4,8 +4,8 @@
 //! As long as every note that the brief could show fits the budget, the session
 //! start gives them all, by conversation, and the prompt hook then only names
 //! those that match. Above it a session starts with the brief alone: a part of
-//! them would look like all. `NEWEST` tries the other way (eval/small/EDGE.md): up to
-//! twice the budget the newest conversations, whole, with a line that says so.
+//! them would look like all. `--newest-notes` asks for the other way (off; eval/small/edgetest):
+//! up to twice the budget the newest conversations, whole, with a line that says so.
 //!
 //! Claude Code gives the model no more than 10,000 characters of one hook's
 //! output, but measures each hook by itself. So `hippo-mem setup claude-code
@@ -47,6 +47,8 @@ pub const MOST: usize = 24_000;
 pub const DEFAULT: usize = 4_000;
 /// The variable of `--all-notes`.
 pub const VAR: &str = "HIPPO_ALL_NOTES";
+/// The variable of `--newest-notes`.
+pub const NEWEST_VAR: &str = "HIPPO_NEWEST_NOTES";
 /// Up to so many budgets the newest conversations are given (`--newest-notes`).
 pub const NEWEST: usize = 2;
 /// In each hippo-mem that gives all notes, from the first on (`printed_by`): part of what
@@ -180,6 +182,8 @@ pub enum Begun {
     Newest(usize, usize, Others),
     /// With the brief: they did not fit this budget.
     Over(usize),
+    /// With the brief: over this budget, and too much for `--newest-notes` too.
+    Far(usize),
     /// With the brief: they would fit, but so many hooks of so many are missing.
     Missing(usize, usize),
 }
@@ -211,6 +215,10 @@ impl Begun {
             Begun::Over(limit) => {
                 format!("the brief, because all notes of this project do not fit the limit of {limit} tokens")
             }
+            Begun::Far(limit) => format!(
+                "the brief, because the notes of this project take more than twice the limit of {limit} tokens, or its \
+                 newest conversation alone more than the limit"
+            ),
         }
     }
 }
@@ -238,10 +246,20 @@ pub struct Needs {
     /// They fit the budget that is set.
     pub fit: bool,
     pub others: Others,
+    /// They don't, but so many of the newest are given, of so many tokens.
+    pub newest: Option<(usize, usize)>,
 }
 
-/// The same for project `ns`, where the budget is `set` and can be `most`; None without notes.
-pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize, most: usize) -> Result<Option<Needs>> {
+/// The same for project `ns`, where the budget is `set` and can be `most`, with `--newest-notes`
+/// or without; None without notes.
+pub fn needs(
+    e: &mut Engine,
+    ns: &str,
+    at_edits: bool,
+    set: usize,
+    most: usize,
+    newest: bool,
+) -> Result<Option<Needs>> {
     // Room for any store that is there.
     let Ok(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX, false)? else { return Ok(None) };
     // The very check of the hooks.
@@ -254,7 +272,14 @@ pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize, most: usize) 
         _ if fits(most)? => Some(most),
         _ => None,
     };
-    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit: fits(set)?, others: w.others }))
+    let fit = fits(set)?;
+    let some = if newest && !fit {
+        laid(e, ns, at_edits, set, hooks(set).saturating_sub(1), true)?.ok()
+    } else {
+        None
+    };
+    let newest = some.map(|s| (s.notes().len(), s.tokens));
+    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit, others: w.others, newest }))
 }
 
 fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, newest: bool) -> Result<All> {
