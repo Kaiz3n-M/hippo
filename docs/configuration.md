@@ -121,8 +121,8 @@ Tasks with all parts in view that a note says went from 17 to 27 and from 12 to 
 - **Not for a message that is sent at once.** The server can choose 0.2 to 0.3 seconds after it was started (60 to 1,700 notes; longer when its files are not in the
   disk cache). A script (`claude -p "..."`) sends its message as the session starts, and so it gets the hook's own choice, as without the setting. If you type your first message, the server is
   there in time. In the test above every message waited for the server.
-- **What it costs:** the server takes its memory from the start of a session on instead of from its first recall: with 1,650 notes 176 MB rather
-  than 149, and after a recall both take about 205. The resident size grows more, 161 to 303 MB; most of that should be the model files, which all sessions share.
+- **What it costs:** the server takes its memory from the start of a session on instead of from its first recall: with 1,650 notes about 180 MB rather
+  than 149, and after a recall both take about 205. The resident size grows more, 161 to about 310 MB; most of that should be the model files, which all sessions share.
 - **The hook chooses alone, as without the setting,** if no server runs or it is still loading or answers too late; in projects with fewer than 26 notes; if few of
   the notes near the message have a known conversation (imported ones have none); for other languages than English; for questions about a time or the past
   (*"what did we decide last week?"*); where the best note would not pass the hook's own checks (*"who is the vet of the office cat?"* and no
