@@ -983,8 +983,8 @@ struct NsIndex {
     /// Which index this is: positions mean nothing in another one (see `Near`).
     generation: u64,
     /// `gone_of` its namespace before any of it was read: it may hold only
-    /// what was there then.
-    gone: i64,
+    /// what was there then. None: nothing counts it, so it is not written.
+    gone: Option<i64>,
 }
 
 /// The text of a memory that search reads: all of it, or a playbook's name
@@ -1328,7 +1328,7 @@ impl NsIndex {
         e.raw(snapshot::MAGIC)?;
         e.str(tag)?;
         e.i64(epoch)?;
-        e.i64(self.gone)?;
+        e.i64(self.gone.unwrap_or(-1))?;
         let live: Vec<usize> = (0..self.docs.len()).filter(|&i| self.docs[i].alive).collect();
         e.u64(self.vocab.strs.len() as u64)?;
         for w in &self.vocab.strs {
@@ -1377,9 +1377,9 @@ impl NsIndex {
         d: &mut snapshot::Dec<impl std::io::Read>,
         tag: &str,
         epoch: i64,
-        gone: i64,
+        gone: Option<i64>,
     ) -> Option<NsIndex> {
-        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch || d.i64()? != gone
+        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch || d.i64()? != gone?
         {
             return None;
         }
@@ -1666,12 +1666,13 @@ CREATE INDEX IF NOT EXISTS memories_live ON memories(namespace, superseded_by, r
 
 /// A number per namespace that changes when text leaves it: a memory deleted,
 /// masked or moved elsewhere. In triggers, so that whoever does it counts,
-/// older versions too. A snapshot is of one value of it. Facts read from
-/// manifests are not counted: they say nothing private, and change often.
+/// older versions too. A snapshot is of one value of it. Facts that hippo-mem
+/// read from manifests (`stack::MADE`) are not counted: they say nothing
+/// private, and change often. What the user saved under such a key is.
 const GONE_SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS hippo_gone (ns TEXT PRIMARY KEY, v INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS hippo_gone_delete AFTER DELETE ON memories
-WHEN OLD.key IS NULL OR substr(OLD.key, 1, 9) != 'manifest.' BEGIN
+WHEN NOT coalesce(OLD.source = 'manifest' OR OLD.source = 'import' AND OLD.source_there = 'manifest', 0) BEGIN
     DELETE FROM hippo_gone WHERE ns = OLD.namespace;
     INSERT INTO hippo_gone VALUES (OLD.namespace, random());
 END;
@@ -1682,22 +1683,29 @@ WHEN OLD.namespace IS NOT NEW.namespace OR OLD.text IS NOT NEW.text BEGIN
 END;
 ";
 
+/// Best effort: where the database can't be written, or somebody else keeps
+/// writing, it is read as before, and no snapshot is written (`gone_of`).
 fn add_gone_triggers(conn: &Connection) -> Result<()> {
-    let q = "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'hippo_gone_*'";
-    if conn.query_row(q, [], |r| r.get::<_, i64>(0))? == 2 {
+    if gone_of(conn, "").is_some() {
         return Ok(());
     }
-    let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)?;
-    tx.execute_batch(GONE_SCHEMA)?;
-    tx.commit()?;
-    Ok(())
+    busy::wait(conn, SNAPSHOT_WAIT)?;
+    let made = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
+        .and_then(|tx| tx.execute_batch(GONE_SCHEMA).and_then(|()| tx.commit()));
+    busy::wait(conn, busy::WAIT)?;
+    use rusqlite::ErrorCode::{DatabaseBusy, ReadOnly};
+    match made {
+        Err(e) if !matches!(e.sqlite_error_code(), Some(DatabaseBusy | ReadOnly)) => Err(e.into()),
+        _ => Ok(()),
+    }
 }
 
-/// Where `ns` is in `hippo_gone`.
-fn gone_of(conn: &Connection, ns: &str) -> i64 {
-    conn.prepare_cached("SELECT v FROM hippo_gone WHERE ns = ?1")
-        .and_then(|mut s| s.query_row([ns], |r| r.get(0)))
-        .unwrap_or(0)
+/// Where `ns` is in `hippo_gone`. None: there is no such table yet, nor the
+/// triggers, which are made with it.
+fn gone_of(conn: &Connection, ns: &str) -> Option<i64> {
+    use rusqlite::OptionalExtension;
+    let mut s = conn.prepare_cached("SELECT v FROM hippo_gone WHERE ns = ?1").ok()?;
+    Some(s.query_row([ns], |r| r.get(0)).optional().ok()?.unwrap_or(0))
 }
 
 /// Ids of the live playbooks of `ns`.
@@ -2407,7 +2415,7 @@ impl Engine {
     /// Save `idx` for later processes. Best effort: on failure (a read-only
     /// disk) they rebuild from SQLite, as without a snapshot.
     fn write_snapshot(&self, ns: &str, idx: &NsIndex) {
-        let (Some(db), Some(tag)) = (self.db.as_ref(), self.snapshot_tag()) else {
+        let (Some(db), Some(tag), Some(_)) = (self.db.as_ref(), self.snapshot_tag(), idx.gone) else {
             return;
         };
         #[cfg(test)]
@@ -2445,7 +2453,7 @@ impl Engine {
             d.bytes::<8>().is_some_and(|m| &m == snapshot::MAGIC)
                 && d.string().is_some_and(|t| t.contains(&version))
                 && d.i64() == Some(self.epoch)
-                && d.i64() == Some(gone_of(&self.conn, ns))
+                && d.i64().is_some_and(|g| Some(g) == gone_of(&self.conn, ns))
         });
     }
 
@@ -5687,6 +5695,7 @@ impl Engine {
             playbook::mask_went_on(&tx, *id)?;
             crate::origin::mask(&tx, *id)?;
             // A key or tag alone was masked: the trigger counts the text.
+            tx.execute_batch(GONE_SCHEMA)?;
             tx.execute("DELETE FROM hippo_gone WHERE ns = ?1", [&ns])?;
             tx.execute("INSERT INTO hippo_gone VALUES (?1, random())", [&ns])?;
             nss.insert(ns);
@@ -7472,9 +7481,65 @@ pub mod tests {
         let (path, dir, _) = two_notes("fact-goes");
         let mut e = snapshotting(&path);
         let fact = e.remember("d", "Node 20", Some("manifest.node"), &[], None).unwrap().id;
+        e.conn.execute("UPDATE memories SET source = 'manifest' WHERE id = ?1", [fact]).unwrap();
         e.save_snapshot("d").unwrap();
         e.conn.execute("DELETE FROM memories WHERE id = ?1", [fact]).unwrap();
         assert!(e.read_snapshot("d").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_the_user_saved_under_a_facts_key_counts_as_theirs() {
+        let (path, dir, _) = two_notes("fact-key");
+        let mut e = snapshotting(&path);
+        let id = e.remember("d", "It is archaeopteryx", Some("manifest.vault"), &[], None).unwrap().id;
+        for source in [None, Some("agent"), Some("import")] {
+            let id = match source {
+                None => id,
+                _ => e.remember("d", "It is archaeopteryx", Some("manifest.vault"), &[], None).unwrap().id,
+            };
+            e.conn.execute("UPDATE memories SET source = ?1 WHERE id = ?2", params![source, id]).unwrap();
+            let _ = std::fs::remove_dir_all(snapshot::dir(&path));
+            let other = path.clone();
+            between_read_and_write(&path, move || assert!(snapshotting(&other).forget(id).unwrap()));
+            assert_eq!(on_disk(&dir, "archaeopteryx"), Vec::<String>::new(), "{source:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_database_of_before_that_is_being_written_opens_without_a_long_wait() {
+        let (path, dir, id) = two_notes("gone-busy");
+        let c = Connection::open(&path).unwrap();
+        c.execute_batch(
+            "DROP TRIGGER hippo_gone_delete; DROP TRIGGER hippo_gone_update; DROP TABLE hippo_gone; BEGIN IMMEDIATE",
+        )
+        .unwrap();
+        let t = std::time::Instant::now();
+        let mut e = snapshotting(&path);
+        assert!(t.elapsed() < std::time::Duration::from_secs(3), "{:?}", t.elapsed());
+        // It reads, and leaves no snapshot that a deletion could not take back.
+        e.load(&["d"]).unwrap();
+        assert!(!snapshot::path(&path, "d").exists());
+        c.execute_batch("COMMIT").unwrap();
+        // Masking makes what is missing.
+        let clean = secrets::redact_memory("The vault phrase is elsewhere", None, &[]);
+        e.rewrite(&[(id, clean)]).unwrap();
+        assert!(gone_of(&e.conn, "d").is_some_and(|g| g != 0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_database_of_before_that_cannot_be_written_is_read() {
+        let (path, dir, _) = two_notes("gone-readonly");
+        let c = Connection::open(&path).unwrap();
+        c.execute_batch(
+            "DROP TRIGGER hippo_gone_delete; DROP TRIGGER hippo_gone_update; DROP TABLE hippo_gone",
+        )
+        .unwrap();
+        c.execute_batch("PRAGMA query_only = ON").unwrap();
+        add_gone_triggers(&c).unwrap();
+        assert_eq!(gone_of(&c, "d"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -8190,7 +8255,7 @@ pub mod tests {
                         if w == 0 && i == 30 {
                             // A snapshot of an index caught up mid-way, kept
                             // aside: the others' `forget` deletes snapshots.
-                            kept.store(e.indexes["d"].gone, std::sync::atomic::Ordering::Relaxed);
+                            kept.store(e.indexes["d"].gone.unwrap(), std::sync::atomic::Ordering::Relaxed);
                             let tag = e.snapshot_tag().unwrap();
                             let aside = path.with_extension("aside");
                             snapshot::write_atomic(
