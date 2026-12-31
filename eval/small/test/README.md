@@ -13,6 +13,8 @@
 
 Leaving out any one project gives +14.4 to +17.9. Of 71 tasks 21 went better, 6 worse, 44 the same.
 
+**Looked at later:** in 0.34.0's first form the notes that wait for certain files and those that read like instructions counted against the limit though they are not shown. No store of this test has either kind, so no session was touched. The same holds for the 60 stores of [the check of the edge](../EDGE-PLAN.md).
+
 **Why.** Where the default had shown every part of the decision, the two were level: 56 and 60 of 133. Where it had not, 13 against 44 of 80. The gain is what the search misses, not the form.
 
 ## Without a bar: the plain file and 0.33.0

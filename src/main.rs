@@ -897,8 +897,12 @@ const BRIEF_ONLY: &str = "a session starts with the brief, and the rest is found
 /// What is told of notes over the limit `set`: that a session has the brief, and what would
 /// have them all.
 fn all_notes_over(needs: &whole::Needs, set: usize) -> String {
+    let others = match needs.others.told() {
+        t if t.is_empty() => t,
+        t => format!(" ({})", t.trim_start_matches("; ")),
+    };
     let head = format!(
-        "has {}, {} tokens",
+        "has {}, {} tokens{others}",
         if needs.notes == 1 { "1 note".into() } else { format!("{} notes", count(needs.notes)) },
         about(needs.tokens)
     );
@@ -945,7 +949,7 @@ fn all_notes_state(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<(bool, St
         return None;
     }
     let before = engine.session.replace(String::new());
-    let at_edits = cli.second_look && setup::looks_after_edits(None);
+    let at_edits = cli.second_look && setup::looks_after_edits(cwd);
     let needs = whole::needs(engine, ns, at_edits, set, whole::MOST);
     engine.session = before;
     let needs = needs.ok()??;
@@ -953,13 +957,11 @@ fn all_notes_state(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<(bool, St
         return Some((false, format!("This project {}", all_notes_over(&needs, set))));
     }
     let mut said = format!(
-        "{} given at the start ({} of {} tokens)",
-        match needs.notes {
-            1 => "The one note of this project is".into(),
-            n => format!("All {n} notes of this project are"),
-        },
+        "At the start: {} ({} of {} tokens){}",
+        needs.others.of(needs.notes),
         about(needs.tokens),
-        count(set)
+        count(set),
+        needs.others.told()
     );
     if needs.tokens * 5 >= set * 4 {
         said.push_str(&format!(". Above that {BRIEF_ONLY}"));
@@ -971,7 +973,8 @@ fn all_notes_state(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<(bool, St
 fn all_notes_need(cli: &Cli) -> Option<String> {
     let set = setup::all_notes_here()?.unwrap_or(0);
     let cwd = std::env::current_dir().ok();
-    if setup::all_notes_off(cwd.as_deref().and_then(Path::to_str)) {
+    let cwd = cwd.as_deref().and_then(Path::to_str);
+    if setup::all_notes_off(cwd) {
         return Some(format!(
             "\n{}=0 is set here: where it is, a session starts with the brief only.",
             whole::VAR
@@ -992,14 +995,15 @@ fn all_notes_need(cli: &Cli) -> Option<String> {
     engine.view = project::View::of(engine.conn(), &project).ok()?;
     engine.code = here(&project, None);
     engine.session = Some(String::new());
-    let at_edits = cli.second_look && setup::looks_after_edits(None);
+    let at_edits = cli.second_look && setup::looks_after_edits(cwd);
     let needs = whole::needs(&mut engine, &project.ns, at_edits, set, whole::MOST).ok()??;
     let name = shell::told(&project.ns);
     Some(match needs.fit {
         true => format!(
-            "\nSessions in this project ({name}) start with all its notes ({}, {} tokens).",
-            needs.notes,
-            about(needs.tokens)
+            "\nSessions in this project ({name}) start with {} ({} tokens){}.",
+            needs.others.of(needs.notes),
+            about(needs.tokens),
+            needs.others.told()
         ),
         false => format!("\nThis project ({name}) {}", all_notes_over(&needs, set)),
     })
@@ -1741,9 +1745,23 @@ fn run_hook(
                 if input.source.as_deref() != Some("resume") && !beside {
                     whole::sweep(&home(), id, began);
                     whole::started(&mut st, all.as_ref().ok(), whole_parts, start());
+                    // They would fit, but a hook that `setup` wrote is missing.
+                    let set_up = hooks.as_ref().filter(|h| claude && h.any());
+                    let (gone, need) = set_up.map_or((0, 0), |h| h.missing(budget));
+                    let with_all = if all.is_err() && gone > 0 {
+                        let trace = std::mem::take(&mut engine.trace);
+                        let x = whole::all(&mut engine, &ns, at_edits, budget, need - 1, false);
+                        engine.trace = trace;
+                        x?.is_ok()
+                    } else {
+                        false
+                    };
                     st.begun = match &all {
-                        Ok(w) if w.older > 0 => Some(whole::Begun::Newest(w.notes().len(), w.older)),
-                        Ok(w) => Some(whole::Begun::All(w.notes().len())),
+                        Ok(w) if w.older > 0 => {
+                            Some(whole::Begun::Newest(w.notes().len(), w.older, w.others))
+                        }
+                        Ok(w) => Some(whole::Begun::All(w.notes().len(), w.others)),
+                        Err(_) if with_all => Some(whole::Begun::Missing(gone, need)),
                         Err(whole::Not::Fits) => Some(whole::Begun::Over(budget)),
                         Err(_) if claude && (off_here || cli.all_notes == Some(0)) => Some(whole::Begun::Off),
                         Err(_) => None,
