@@ -36,6 +36,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokenizers::{Tokenizer, TruncationParams};
 
 /// Pairs per forward pass. The passes run side by side, one on each core:
@@ -87,6 +88,8 @@ impl ScoreCache {
 
 pub struct Reranker {
     id: String,
+    /// Set while its scores are not wanted any more: scoring then fails soon.
+    stop: AtomicBool,
     cache: std::sync::Mutex<ScoreCache>,
     bert: Encoder,
     pooler: Linear,
@@ -126,6 +129,7 @@ impl Reranker {
         let classifier = linear(config.hidden_size, 1, vb.pp("classifier"))?;
         Ok(Self {
             id: repo_or_path.to_string(),
+            stop: AtomicBool::new(false),
             cache: Default::default(),
             bert,
             pooler,
@@ -137,6 +141,11 @@ impl Reranker {
 
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// Give up what it scores now, and all until `false` comes.
+    pub fn stop(&self, on: bool) {
+        self.stop.store(on, Ordering::Relaxed);
     }
 
     /// Relevance logit of each document for the query; higher is better,
@@ -178,7 +187,7 @@ impl Reranker {
         let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();
         let types: Vec<u32> = enc.iter().flat_map(|e| e.get_type_ids().iter().copied()).collect();
         let seqs = Seqs::new(lens, self.bert.heads, self.bert.hidden);
-        let cls = self.bert.forward(&ids, &types, &seqs, true, &self.device)?;
+        let cls = self.bert.forward(&ids, &types, &seqs, true, &self.device, Some(&self.stop))?;
         let pooled = self.pooler.forward(&cls)?.tanh()?;
         let logits = self.classifier.forward(&pooled)?.squeeze(1)?;
         Ok(logits.to_vec1::<f32>()?)
@@ -523,6 +532,7 @@ impl Encoder {
         s: &Seqs,
         first_only: bool,
         dev: &Device,
+        stop: Option<&AtomicBool>,
     ) -> Result<Tensor> {
         let mut pos: Vec<u32> = s.lens.iter().flat_map(|&n| 0..n as u32).collect();
         if self.mpnet {
@@ -545,6 +555,7 @@ impl Encoder {
         let last = self.layers.len().saturating_sub(1);
         let relative = self.relative.as_deref();
         for (li, l) in self.layers.iter().enumerate() {
+            ensure!(!stop.is_some_and(|s| s.load(Ordering::Relaxed)), "stopped");
             // The classifier reads each sequence's first token only: in the
             // last layer, only those rows need attention and the dense layers
             // (keys and values still come from every token).
@@ -1262,7 +1273,10 @@ mod tests {
             let ids: Vec<u32> =
                 [100, 7].iter().flat_map(|&n| (0..n).map(move |i| (i * 7 + n) % 50)).collect();
             let s = Seqs::new(vec![100, 7], 3, h);
-            let got = e.forward(&ids, &[0; 107], &s, false, &Device::Cpu).unwrap().to_vec2::<f32>().unwrap();
+            let got =
+                e.forward(&ids, &[0; 107], &s, false, &Device::Cpu, None).unwrap().to_vec2::<f32>().unwrap();
+            let stopped = e.forward(&ids, &[0; 107], &s, false, &Device::Cpu, Some(&AtomicBool::new(true)));
+            assert!(stopped.is_err());
             for (rows, want) in [&got[..100], &got[100..]].iter().zip(want) {
                 for (d, want) in want.iter().enumerate() {
                     let sum: f32 = rows.iter().map(|r| r[d]).sum();

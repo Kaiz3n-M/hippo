@@ -1,0 +1,12 @@
+{
+ "name": "putlog",
+ "what": "Software for a scaffolding firm (Go server, TypeScript phone app, Postgres) covering scaffold tags, handover certificates, routine inspections, hire billing, gear returns and gang assignment.",
+ "quiet": [
+  "password reset for accounts on the office website",
+  "the enquiry form on the firm's public website",
+  "fuel card statements for the vans",
+  "birthday reminders for the people in the office",
+  "the address book of suppliers and their reps",
+  "the staff noticeboard for announcements in the app"
+ ]
+}

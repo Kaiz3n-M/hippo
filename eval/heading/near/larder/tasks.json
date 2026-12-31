@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "we write to thank whoever gave us food. add donated_by_donor(month, donations) to larder/report.py: a dict from donor name to the kilos of food they gave in that month."
+  ]
+ }
+]

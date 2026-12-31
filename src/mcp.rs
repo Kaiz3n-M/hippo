@@ -15,6 +15,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Namespace for facts about the user that hold in every project.
@@ -37,6 +38,10 @@ pub struct Hippo {
     had: Arc<Mutex<std::collections::HashSet<i64>>>,
     /// Whether `look` answers (HIPPO_SECOND_LOOK).
     looks: bool,
+    /// Whether prompt hooks may ask it (HIPPO_FIRST_NOTE), and whether it has made
+    /// its first search ahead for them.
+    warms: bool,
+    warmed: Arc<AtomicBool>,
     /// The encoders, while they load: `recall` waits for them.
     coming: Option<crate::coming::Coming>,
     /// A name for this server in the notes of `last`.
@@ -833,6 +838,8 @@ impl Hippo {
             session: Arc::new(Mutex::new(None)),
             had: Default::default(),
             looks: true,
+            warms: false,
+            warmed: Default::default(),
             coming: None,
             server: format!("{}{}-{}", last::SERVER, std::process::id(), last::clock() as i64).into(),
             llm: None,
@@ -849,6 +856,12 @@ impl Hippo {
     /// Whether the second look (`look`) says anything.
     pub fn with_look(mut self, on: bool) -> Self {
         self.looks = on;
+        self
+    }
+
+    /// It makes its first search ahead for the prompt hook (`first`).
+    pub fn with_first(mut self, on: bool) -> Self {
+        self.warms = on;
         self
     }
 
@@ -1680,6 +1693,14 @@ impl Hippo {
         reply
     }
 
+    /// Claude Code is there, whose prompt hook asks this server: `first::warm`, once.
+    fn warm(&self, client: &str) {
+        if self.warms && client.starts_with("claude-code") && !self.warmed.swap(true, Ordering::Relaxed) {
+            let (e, scope) = (self.engine.clone(), lock(&self.engine).scope(&self.namespace));
+            std::thread::spawn(move || crate::first::warm(&e, &scope));
+        }
+    }
+
     /// `look`: what a tool hook of Claude Code asks. The reply is the hook's own
     /// output, `{}` when there is nothing to say.
     fn look_now(&self, a: &serde_json::Value) -> Result<CallToolResult, McpError> {
@@ -1761,6 +1782,19 @@ impl ServerHandler for Hippo {
         self.tool_router.call(tcc).await
     }
 
+    /// Newer clients (MCP 2026-07-28, Claude Code among them) open with this and
+    /// may never send `initialize`.
+    async fn discover(
+        &self,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::DiscoverResult, McpError> {
+        self.warm(&context.client_info().map(|c| c.name).unwrap_or_default());
+        Ok(rmcp::model::DiscoverResult::from_server_info(
+            self.supported_protocol_versions().into_owned(),
+            self.get_info(),
+        ))
+    }
+
     /// An agent without hippo's hooks passes a typed "hippo-mem pause" to its model
     /// alone, which may say that it is done. Claude Code and Codex, whose hooks
     /// answer it, are not told: it would be in every session's context.
@@ -1770,6 +1804,7 @@ impl ServerHandler for Hippo {
         context: RequestContext<RoleServer>,
     ) -> Result<InitializeResult, McpError> {
         context.peer.set_peer_info(request.clone());
+        self.warm(&request.client_info.name);
         let mut r = self.negotiate_initialize(&request)?;
         let name = request.client_info.name.to_ascii_lowercase();
         if !["claude-code", "codex"].iter().any(|c| name.starts_with(c))

@@ -1,0 +1,12 @@
+{
+ "name": "picot",
+ "what": "Order software for a family embroidery workshop (Elixir server, Svelte pages, a Python bridge to the stitch machines): quotes, logo files, name lists, proofs, machine queue, thread and packing.",
+ "quiet": [
+  "the raffle for the village fete",
+  "opening hours and map on the public website",
+  "the staff birthday and tea rota",
+  "nightly backup of the office documents folder",
+  "dark mode for the web pages",
+  "the visitor sign-up list for the open day"
+ ]
+}

@@ -23,6 +23,14 @@ pub struct Options {
     pub many: bool,
     /// `--all-notes` as given (`whole`); None leaves it as it is set up.
     pub all_notes: Option<usize>,
+    /// `--first-note` as given (`first`); None leaves it as it is set up.
+    pub first_note: Option<bool>,
+}
+
+/// The options given here that only Claude Code has.
+pub fn for_claude(all_notes: Option<usize>, first_note: Option<bool>) -> Vec<&'static str> {
+    let all = all_notes.is_some_and(|n| n > 0).then_some("--all-notes");
+    all.into_iter().chain((first_note == Some(true)).then_some(FIRST_NOTE)).collect()
 }
 
 #[cfg(test)]
@@ -487,6 +495,63 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
     }
     for n in 2..=crate::whole::hooks(tokens) {
         specs.extend(crate::setup::specs(exe, &[("SessionStart", &format!("{arg} --part {n}"))]));
+    }
+}
+
+const FIRST_NOTE: &str = "--first-note";
+
+/// What `--first-note` does once it is set up.
+fn first_note_told() -> String {
+    let chooses = "the running server chooses the notes for a message, from the next session on";
+    let what = if cfg!(windows) { "not on Windows, where the hook chooses alone" } else { chooses };
+    format!("{FIRST_NOTE}: {what}")
+}
+
+/// What `setup` without an agent says it is going to do by the options of Claude Code's
+/// hooks: they change no line of the preview.
+fn options_told(tokens: Option<usize>, first: Option<bool>) -> Vec<String> {
+    let all = tokens.map(|n| match n.min(crate::whole::MOST) {
+        0 => "--all-notes 0: off, a session starts with the brief, also when setup is run again".to_string(),
+        n => format!(
+            "--all-notes {n}: a session starts with all notes of a project while they fit {} tokens",
+            crate::count(n)
+        ),
+    });
+    all.into_iter().chain((first == Some(true)).then(first_note_told)).collect()
+}
+
+/// What a value of `HIPPO_FIRST_NOTE` or `--first-note=` says; None for no such value.
+pub fn said(value: &str) -> Option<bool> {
+    use clap::builder::TypedValueParser;
+    let parser = clap::builder::BoolishValueParser::new();
+    parser.parse_ref(&clap::Command::new(""), None, value.as_ref()).ok()
+}
+
+/// What a word of a command says of it: `--first-note`, or with a value.
+pub fn first_word(word: &str) -> Option<bool> {
+    match word.strip_prefix(FIRST_NOTE)? {
+        "" => Some(true),
+        value => said(value.strip_prefix('=')?),
+    }
+}
+
+/// Whether the prompt hook in these settings lets the running server choose (`first`).
+fn first_note(settings: &Value) -> bool {
+    let groups = settings["hooks"]["UserPromptSubmit"].as_array().into_iter().flatten();
+    let hooks = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
+    let commands = hooks.filter_map(|h| h["command"].as_str()).filter(|c| namesake::runs_our_hook(c));
+    commands.flat_map(str::split_whitespace).any(|w| first_word(w) == Some(true))
+}
+
+/// The same of all settings that Claude Code reads for the project at `cwd`.
+pub fn first_note_here(cwd: Option<&str>) -> bool {
+    hook_files(cwd).iter().any(first_note)
+}
+
+/// `--first-note` in the prompt hook, where the server looks for it too.
+fn ask_server(specs: &mut [HookSpec], exe: &Path, on: bool) {
+    for h in specs.iter_mut().filter(|h| on && h.event == "UserPromptSubmit") {
+        h.handler["command"] = json!(hook_command(exe, &format!("prompt {FIRST_NOTE}"), None));
     }
 }
 
@@ -1181,7 +1246,11 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
                 } else {
                     " (names another binary; run `hippo-mem setup claude-code`)".into()
                 };
-                let mut right = c.ends_with(arg);
+                let bare = c
+                    .rsplit_once(' ')
+                    .filter(|(_, last)| first_word(last).is_some())
+                    .map_or(c.as_str(), |x| x.0);
+                let mut right = bare.ends_with(arg);
                 if event == "SessionStart" && flag_of(c, "--all-notes").is_some() {
                     let missing = parts_missing(&settings);
                     right = c.contains(&format!("{MARK}{arg} --all-notes ")) && missing.is_none();
@@ -1436,14 +1505,20 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if let Some(n) = o.all_notes.filter(|n| *n > most && !o.remove) {
         println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
     }
-    if o.no_hooks && o.all_notes.is_some_and(|n| n > 0) {
-        println!("    --all-notes needs the hooks: with --no-hooks nothing of it is set up");
+    if o.no_hooks {
+        for flag in for_claude(o.all_notes, o.first_note) {
+            println!("    {flag} needs the hooks: with --no-hooks nothing of it is set up");
+        }
     }
     // `setup` without an agent has said it with what it is going to do.
     if let Some(l) = default_told(o.all_notes, &before).filter(|_| add && !o.many) {
         println!("    {l}");
     }
     give_all(&mut specs, &exe, budget_for(o.all_notes, &before));
+    ask_server(&mut specs, &exe, o.first_note.unwrap_or_else(|| first_note(&read_config(&path))));
+    if add && o.first_note == Some(true) {
+        println!("    {}", first_note_told());
+    }
     let mut no_look = None;
     if add {
         match looks(&read_config(&path), &name) {
@@ -3195,8 +3270,10 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
             );
         }
     }
-    if o.all_notes.is_some_and(|n| n > 0) && !o.remove && !o.many {
-        println!("    --all-notes is for Claude Code only: nothing of it is set up for {}", agent.name());
+    if !o.remove && !o.many {
+        for flag in for_claude(o.all_notes, o.first_note) {
+            println!("    {flag} is for Claude Code only: nothing of it is set up for {}", agent.name());
+        }
     }
     let finished = |left: Vec<String>| match left.is_empty() {
         true => Ok(()),
@@ -3304,13 +3381,26 @@ pub fn plugin_only() -> bool {
     has_plugin(&settings) && !has_our_hooks(&settings)
 }
 
-/// What `setup` without an agent says to `--all-notes` then.
-pub const PLUGIN_HAS_ONE: &str = "Claude Code has the hippo-mem plugin, whose one session start hook has no room for the \
-    notes. Nothing of it is set up; to have it, remove the plugin and run `hippo-mem setup claude-code --all-notes N`";
+/// What `setup` without an agent says to an option of `for_claude` then.
+pub fn plugin_has_one(flag: &str) -> String {
+    let (why, flag) = match flag {
+        FIRST_NOTE => ("whose hooks do not ask the server", flag.to_string()),
+        _ => ("whose one session start hook has no room for the notes", format!("{flag} N")),
+    };
+    format!(
+        "Claude Code has the hippo-mem plugin, {why}. Nothing of it is set up; to have it, remove the plugin and \
+         run `hippo-mem setup claude-code {flag}`"
+    )
+}
 
 /// `preview` for Claude Code.
-/// `tokens`: `--all-notes` as given.
-pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Result<Preview> {
+/// `tokens` and `first`: `--all-notes` and `--first-note` as given.
+pub fn claude_preview(
+    remove: bool,
+    no_hooks: bool,
+    tokens: Option<usize>,
+    first: Option<bool>,
+) -> Result<Preview> {
     let exe = this_exe()?;
     let path = settings_path();
     let before = read_config(&path);
@@ -3323,6 +3413,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
     give_all(&mut specs, &exe, budget_for(tokens, &before));
+    ask_server(&mut specs, &exe, first.unwrap_or_else(|| first_note(&before)));
     if add && let Ok(l) = looks(&before, &name) {
         specs.extend(l);
     }
@@ -3366,6 +3457,9 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
             (false, false) => format!("create {p} with the hooks"),
         });
         out.extend(default_told(tokens, &before).filter(|_| add));
+        if add {
+            out.extend(options_told(tokens, first));
+        }
     }
     Ok(Preview { lines: out, left })
 }
@@ -3652,6 +3746,41 @@ mod tests {
         assert_eq!([0, 1_500, 24_000].map(|n| budget_for(None, &set(n))), [0, 1_500, 24_000], "kept");
         assert_eq!((budget_for(Some(0), &on), budget_for(Some(90_000), &on)), (0, 24_000), "as given");
         assert_eq!(with_nested_hooks(on, &[], false), json!({}));
+    }
+
+    #[test]
+    fn first_note_stands_in_the_prompt_hook_until_it_is_turned_off() {
+        let exe = Path::new("/opt/bin/hippo-mem");
+        let set = |old: &Value, on: Option<bool>| {
+            let mut s = claude_specs(exe);
+            ask_server(&mut s, exe, on.unwrap_or_else(|| first_note(old)));
+            with_nested_hooks(old.clone(), &s, true)
+        };
+        let mine = json!({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "date --first-note"}]}]}});
+        let plain = set(&mine, None);
+        assert!(
+            !first_note(&plain) && plain.to_string().contains("hippo-mem hook prompt\""),
+            "off by default"
+        );
+        let on = set(&plain, Some(true));
+        assert!(first_note(&on) && on.to_string().contains("hippo-mem hook prompt --first-note\""), "{on}");
+        assert_eq!(set(&on, None), on, "set up again");
+        assert_eq!(set(&on, Some(false)), plain, "off");
+        // Written by hand with a value.
+        let by_hand = |v: &str| -> Value {
+            serde_json::from_str(
+                &on.to_string().replace("prompt --first-note", &format!("prompt --first-note{v}")),
+            )
+            .unwrap()
+        };
+        for (v, is) in
+            [("=true", true), ("=1", true), ("=on", true), ("=false", false), ("=0", false), ("=x", false)]
+        {
+            assert_eq!(first_note(&by_hand(v)), is, "{v}");
+            assert_eq!(set(&by_hand(v), None), if is { on.clone() } else { plain.clone() }, "{v}");
+        }
+        assert!(first_word("--first-notes").is_none() && said("0") == Some(false) && said("").is_none());
+        assert_eq!(with_nested_hooks(on, &[], false), mine);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "hippo-mem"
-version = "0.33.0"
+version = "0.34.0"
 edition = "2024"
 description = "Local long-term memory for AI agents over MCP. CPU only, no LLM calls, one binary."
 license = "MIT"
@@ -41,6 +41,10 @@ tokenizers = { version = "0.21", default-features = false, features = ["onig"] }
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "io-std", "net", "signal"] }
 ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
 toml_edit = "0.25.22"
+
+# To connect to a socket without waiting; tokio has it already.
+[target.'cfg(unix)'.dependencies]
+socket2 = "0.6"
 
 # Apple's BLAS for the reranker's matrix maths on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]

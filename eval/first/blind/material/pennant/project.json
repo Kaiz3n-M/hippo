@@ -1,0 +1,12 @@
+{
+ "name": "pennant",
+ "what": "A self-hosted feature flag service (Go server, TypeScript and Python SDKs, React dashboard) for other software teams: percentage rollouts, targeting, promotion between environments, scheduled changes, audit history and webhooks.",
+ "quiet": [
+  "single sign-on setup for the dashboard",
+  "the Helm chart for installing on Kubernetes",
+  "the billing page of the hosted plan",
+  "the dark theme of the dashboard",
+  "the getting-started tour for new users",
+  "backing up and restoring the server database"
+ ]
+}

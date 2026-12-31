@@ -33,9 +33,15 @@ impl Target {
         }
     }
 
-    fn preview(self, remove: bool, no_hooks: bool, all_notes: Option<usize>) -> Result<setup::Preview> {
+    fn preview(
+        self,
+        remove: bool,
+        no_hooks: bool,
+        all_notes: Option<usize>,
+        first_note: Option<bool>,
+    ) -> Result<setup::Preview> {
         match self {
-            Target::ClaudeCode => setup::claude_preview(remove, no_hooks, all_notes),
+            Target::ClaudeCode => setup::claude_preview(remove, no_hooks, all_notes, first_note),
             Target::Other(a) => setup::preview(a, remove, no_hooks),
         }
     }
@@ -54,6 +60,8 @@ pub struct SetupAll {
     pub no_hooks: bool,
     /// `--all-notes` as given: for Claude Code.
     pub all_notes: Option<usize>,
+    /// `--first-note` as given: for Claude Code.
+    pub first_note: Option<bool>,
 }
 
 /// `hippo-mem setup`: find the agents, say what would change, ask once.
@@ -74,21 +82,21 @@ pub fn setup_all(
         );
     }
     let claude = found.iter().any(|t| matches!(t, Target::ClaudeCode));
-    if o.all_notes.is_some_and(|n| n > 0) {
+    for flag in setup::for_claude(o.all_notes, o.first_note) {
         if !claude {
-            println!("--all-notes is for Claude Code only, which was not found: nothing of it is set up.");
+            println!("{flag} is for Claude Code only, which was not found: nothing of it is set up.");
         } else if setup::plugin_only() {
-            println!("--all-notes: {}", setup::PLUGIN_HAS_ONE);
+            println!("{flag}: {}", setup::plugin_has_one(flag));
         } else if o.no_hooks {
-            println!("--all-notes needs the hooks: with --no-hooks nothing of it is set up.");
+            println!("{flag} needs the hooks: with --no-hooks nothing of it is set up.");
         } else if found.len() > 1 {
-            println!("--all-notes is for Claude Code only; the other agents are set up without it.");
+            println!("{flag} is for Claude Code only; the other agents are set up without it.");
         }
     }
     println!("Found on this computer:");
     let (mut todo, mut broken) = (Vec::new(), Vec::new());
     for t in found {
-        match t.preview(false, o.no_hooks, o.all_notes) {
+        match t.preview(false, o.no_hooks, o.all_notes, o.first_note) {
             Ok(p) if p.lines.is_empty() && p.left.is_empty() => println!("  {}: already set up", t.name()),
             Ok(p) => {
                 println!("  {}", t.name());
@@ -151,6 +159,7 @@ pub fn setup_all(
                 remove: false,
                 many: true,
                 all_notes: o.all_notes,
+                first_note: o.first_note,
             };
             if let Err(e) = t.run(options) {
                 println!("    {e:#}");
@@ -226,7 +235,7 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
     // (the agent, what is left in a file of its), said at the end.
     let (mut found, mut broken) = (false, Vec::<(&str, String)>::new());
     for t in Target::all() {
-        let p = match t.preview(true, false, None) {
+        let p = match t.preview(true, false, None, None) {
             Ok(p) => p,
             Err(e) => {
                 broken.push((t.name(), format!("{e:#}")));
@@ -248,6 +257,7 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
             remove: true,
             many: true,
             all_notes: None,
+            first_note: None,
         }) {
             broken.push((t.name(), format!("{e:#}")));
         }
@@ -391,7 +401,7 @@ fn data(home: &Path, db: &Path) -> Vec<PathBuf> {
     let mut v = vec![db.to_path_buf()];
     v.extend(["-wal", "-shm", "-journal", "-index", "-scrub"].map(beside));
     v.extend(
-        ["sessions", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
+        ["sessions", "run", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
             .map(|f| home.join(f)),
     );
     v.extend(crate::transcripts::FILES.map(|f| home.join(f)));
@@ -463,6 +473,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(home.join("models/org__model")).unwrap();
         std::fs::create_dir_all(home.join("models/theirs")).unwrap();
+        std::fs::create_dir_all(home.join("run")).unwrap();
         let db = home.join("memory.db");
         for f in ["memory.db", "memory.db-wal", "sessions-index.db", "hippo.db"] {
             std::fs::write(home.join(f), "x").unwrap();
@@ -473,7 +484,7 @@ mod tests {
         assert!(delete_data(&home, &db, 3, Some(&mut "yes\n".as_bytes())).unwrap());
         assert!(!db.exists() && !home.join("memory.db-wal").exists());
         assert!(!home.join("sessions-index.db").exists());
-        assert!(!home.join("models/org__model").exists());
+        assert!(!home.join("models/org__model").exists() && !home.join("run").exists());
         assert!(home.join("hippo.db").exists() && home.join("models/theirs").exists());
         std::fs::remove_dir_all(&home).unwrap();
     }

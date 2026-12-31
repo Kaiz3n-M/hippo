@@ -61,8 +61,10 @@ pub fn write(path: &Path, text: &str) -> io::Result<()> {
 /// another name (`HIPPO_HOME`) may hold more than hippo's files, so there
 /// only those are closed.
 pub fn close(home: &Path) {
+    let run = home.join("run");
     if home.file_name().is_some_and(|n| n == ".hippo") {
-        return chmod(home, 0o700);
+        chmod(home, 0o700);
+        return close_run(&run);
     }
     for f in ["memory.db", "memory.db-wal", "memory.db-shm", "llm-usage.json"] {
         chmod(&home.join(f), 0o600);
@@ -70,6 +72,27 @@ pub fn close(home: &Path) {
     for d in ["memory.db-index", "sessions"] {
         chmod(&home.join(d), 0o700);
     }
+    close_run(&run);
+}
+
+/// The folder of the servers' sockets. As a link it is not used (`first`), and what it
+/// leads to is not hippo's. What stood in it while it was open to others may be theirs:
+/// it goes. A server that runs is then not asked any more; the next one is.
+fn close_run(run: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |m: std::fs::Metadata| m.is_dir().then(|| m.permissions().mode() & 0o077);
+        let now = || std::fs::symlink_metadata(run).ok().and_then(mode);
+        if now().is_some_and(|m| m != 0) {
+            chmod(run, 0o700);
+            if now() == Some(0) {
+                crate::first::clear(run);
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = run;
 }
 
 /// Write `text` in place of `path`, by way of `tmp` beside it, with the

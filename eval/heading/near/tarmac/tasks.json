@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "the officer chases crews that are about to run out of time. add ending_soon(permits, day) to tarmac/register.py: the approved permits whose works end on day or within the two working days after it, as a list of (ref, end date as YYYY-MM-DD), soonest first."
+  ]
+ }
+]

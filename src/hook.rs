@@ -12,6 +12,7 @@
 
 use crate::capture::{self, Scope};
 use crate::engine::{Engine, Expiry, Hit, Memory, source};
+use crate::first::Choice;
 use crate::last::Why;
 use crate::mcp::{GLOBAL, line_noted, notes};
 use crate::named::named;
@@ -52,7 +53,7 @@ const RECALL_CHARS: usize = 2000;
 /// at all has -5.6): on development prompts that nothing stored answers, a long
 /// note came first with less, and those it answers had more (eval/find).
 const UNSURE_CHARS: usize = 1000;
-const SURE: f32 = 0.0;
+pub(crate) const SURE: f32 = 0.0;
 /// A prompt that several memories answer together (a count, a total, a list;
 /// see `many`) gets up to this many, in up to this many characters.
 const MANY_K: usize = 8;
@@ -579,29 +580,23 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let query: String = p.chars().take(QUERY_CHARS).collect();
         let many = crate::many::asks_many(&query);
         let long = Engine::reads_long(p);
-        let hits = if many {
+        engine.theirs = false;
+        // What the server chose has to fit into so many characters.
+        let mut room = None;
+        let mut hits = if many {
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
             let hits = engine.recall_many(&refs(&engine.scope(ns)), &query, MANY_K)?;
             hits.iter().for_each(|h| engine.trace.put(h.memory.id, Why::Room));
             pack_many(hits)
-        } else if long {
-            let scope = engine.scope(ns);
-            let rules = |e: &mut Engine| clause_hits(e, ns, p);
-            engine.recall_long(&refs(&scope), &query, &long_query(p), rules, RECALL_MAX)?
         } else {
-            let mut hits = engine.recall(&refs(&engine.scope(ns)), &query, RECALL_MAX)?;
-            if hits.len() < RECALL_MAX {
-                for h in clause_hits(engine, ns, p)? {
-                    if hits.len() < RECALL_MAX && hits.iter().all(|x| x.memory.id != h.memory.id) {
-                        hits.push(h);
-                    }
-                }
-            }
+            let (hits, by_server) = chosen(engine, ns, p)?;
+            room = by_server.then_some(crate::first::ROOM);
             hits
         };
+        let theirs = engine.theirs;
         let found: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
-        let mut hits = engine.telling(&refs(&engine.scope(ns)), &query, hits)?;
+        hits = if theirs { hits } else { engine.telling(&refs(&engine.scope(ns)), &query, hits)? };
         for id in found.into_iter().filter(|id| hits.iter().all(|h| h.memory.id != *id)) {
             engine.trace.put(id, Why::Vague);
         }
@@ -609,6 +604,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         let fresh = |id: i64| saved.iter().chain(&temporary).any(|(s, _)| *s == id);
         if !long
             && !many
+            && !theirs
             && engine.scorer() == crate::engine::Scorer::Rerank
             && let Some(first) = hits.iter().find(|h| !fresh(h.memory.id))
         {
@@ -635,11 +631,16 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             let Some(l) = note(m, &notes) else { continue };
             let sure = sure.contains(&m.id);
             let left = if sure { cap } else { UNSURE_CHARS }.saturating_sub(body.len());
-            let (l, why) = if l.len() <= left {
+            let takes =
+                |l: &str, text: &str| l.chars().count().max(text.chars().count() + crate::first::LINE_CHARS);
+            let fits = |l: &str, text: &str| l.len() <= left && room.is_none_or(|r| takes(l, text) <= r);
+            let mut text = m.text.clone();
+            let (l, why) = if fits(&l, &text) {
                 (l, Why::Shown)
-            } else if sure {
+            } else if sure || room.is_some() {
                 // Smaller ones further down may still fit.
-                match note(&named(m), &notes).filter(|l| l.len() <= left) {
+                text = named(m).text;
+                match note(&named(m), &notes).filter(|l| fits(l, &text)) {
                     Some(l) => (l, Why::Begins),
                     None => continue,
                 }
@@ -648,6 +649,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             } else {
                 continue;
             };
+            room = room.map(|r| r.saturating_sub(takes(&l, &text)));
             let from = body.len();
             body.push_str(&l);
             body.push('\n');
@@ -658,7 +660,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             }
         }
         let mut told: Vec<i64> = hits.iter().map(|h| h.memory.id).collect();
-        if !many && !body.is_empty() {
+        if !many && !theirs && !body.is_empty() {
             let added = beside(engine, ns, &query, &hits, &whole, &mut body, cap)?;
             told.extend(added.iter().map(|(id, _)| *id));
             at.extend(added);
@@ -700,6 +702,86 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         out.push('\n');
     }
     Ok(out)
+}
+
+/// The memories for prompt `p`, by the running server where it has answered
+/// (`first`; then `Engine::theirs` is set), otherwise the hook's own; and whether
+/// they are the server's notes.
+fn chosen(engine: &mut Engine, ns: &str, p: &str) -> Result<(Vec<Hit>, bool)> {
+    let mut first = engine.first.take();
+    let mut hits = vec![];
+    if !matches!(first, Some(Choice::These(_))) {
+        let late = engine.asked.take().map(|a| crate::first::Late::watch(a, engine.reads_with()));
+        let found = own(engine, ns, p);
+        first = late.and_then(|l| l.end()).or(first);
+        if !matches!(first, Some(Choice::These(_))) {
+            hits = found?;
+        }
+    }
+    engine.theirs = !matches!(first, None | Some(Choice::Yours));
+    match first {
+        Some(Choice::These(ids)) => {
+            let hits = to_show(engine, ns, &ids)?;
+            if !hits.is_empty() {
+                return Ok((hits, true));
+            }
+            engine.theirs = false;
+            Ok((own(engine, ns, p)?, false))
+        }
+        Some(Choice::Best) => {
+            let kept: Vec<i64> = crate::first::with_own(hits.clone(), vec![]).iter().map(|x| x.0).collect();
+            Ok((hits.into_iter().filter(|h| kept.contains(&h.memory.id)).collect(), false))
+        }
+        _ => Ok((hits, false)),
+    }
+}
+
+/// Of the server's notes those that are still there and may be shown.
+pub fn to_show(engine: &mut Engine, ns: &str, ids: &[(i64, f32)]) -> Result<Vec<Hit>> {
+    let mut hits = engine.these(&refs(&engine.scope(ns)), ids)?;
+    hits.retain(|h| inject::of(&h.memory).is_none());
+    Ok(hits)
+}
+
+/// The memories for prompt `p`, which does not ask for several together.
+pub(crate) fn own(engine: &mut Engine, ns: &str, p: &str) -> Result<Vec<Hit>> {
+    let query: String = p.chars().take(QUERY_CHARS).collect();
+    if Engine::reads_long(p) {
+        let scope = engine.scope(ns);
+        let rules = |e: &mut Engine| clause_hits(e, ns, p);
+        return engine.recall_long(&refs(&scope), &query, &long_query(p), rules, RECALL_MAX);
+    }
+    let mut hits = engine.recall(&refs(&engine.scope(ns)), &query, RECALL_MAX)?;
+    if hits.len() < RECALL_MAX {
+        for h in clause_hits(engine, ns, p)? {
+            if hits.len() < RECALL_MAX && hits.iter().all(|x| x.memory.id != h.memory.id) {
+                hits.push(h);
+            }
+        }
+    }
+    Ok(hits)
+}
+
+/// Of `own` only the rules, for the prompt as a whole or a step of it.
+pub(crate) fn rules_of(engine: &mut Engine, ns: &str, p: &str) -> Result<Vec<Hit>> {
+    if Engine::reads_long(p) {
+        let scope = engine.scope(ns);
+        let steps = |e: &mut Engine| clause_hits(e, ns, p);
+        return engine.recall_long_of(&refs(&scope), &long_query(p), is_rule, steps, RECALL_MAX);
+    }
+    let mut qs = clauses(p);
+    qs.insert(0, p.chars().take(QUERY_CHARS).collect());
+    engine.recall_clauses(&refs(&engine.scope(ns)), &qs, CLAUSE_RERANK, is_rule)
+}
+
+fn is_rule(m: &Memory) -> bool {
+    brief::standing(&m.text) >= 2.0
+}
+
+/// Whether the hook saves something of this prompt, for good or for a while.
+pub fn saves(prompt: &str) -> bool {
+    let clean = secrets::redact(prompt.trim()).0;
+    !capture::extract(&clean).is_empty() || !capture::extract_temporary(&clean).is_empty()
 }
 
 /// Most memories that come along from the same conversation.
@@ -793,8 +875,7 @@ fn clause_hits(engine: &mut Engine, ns: &str, prompt: &str) -> Result<Vec<Hit>> 
     // A clause only brings in a rule ("always", "never", "don't"...) for
     // that step, such as which package manager installs: "add a test"
     // matches every note about tests, and facts need the whole prompt.
-    let standing = |m: &Memory| brief::standing(&m.text) >= 2.0;
-    engine.recall_clauses(&refs(&engine.scope(ns)), &qs, CLAUSE_RERANK, standing)
+    engine.recall_clauses(&refs(&engine.scope(ns)), &qs, CLAUSE_RERANK, is_rule)
 }
 
 /// Queries besides the whole prompt: its sentences and clauses ("..., then
@@ -1079,6 +1160,29 @@ mod tests {
 
     fn prompt(e: &mut Engine, ns: &str, p: &str, recall: bool) -> Result<String> {
         super::prompt(e, ns, p, recall, Instant::now() + PATIENCE)
+    }
+
+    #[test]
+    fn the_running_server_chooses_the_notes_of_one_message() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut save = |t: &str| e.remember("p", t, None, &[], None).unwrap().id;
+        let rule = save("Never round invoice totals before the discount is taken off");
+        let words = save("The invoice totals page is written in Svelte");
+        let far = save("Half a cent goes up, as the auditors asked");
+        let ask = "round the invoice totals on the page";
+        let said = |e: &mut Engine| {
+            let out = prompt(e, "p", ask, true).unwrap();
+            [rule, words, far].map(|id| out.contains(&format!("#{id} ")))
+        };
+        let own = said(&mut e);
+        assert_eq!(own, [true, true, false], "without a server");
+        e.first = Some(Choice::These(vec![(rule, 1.0), (far, SURE), (99, SURE)]));
+        assert_eq!(said(&mut e), [true, false, true], "and one that is gone by now is left out");
+        assert_eq!(said(&mut e), own, "for that message only");
+        e.first = Some(Choice::Best);
+        assert!(said(&mut e)[0], "its best or a rule");
+        e.first = Some(Choice::Yours);
+        assert_eq!(said(&mut e), own);
     }
 
     #[test]

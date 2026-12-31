@@ -19,6 +19,7 @@ mod dialog;
 mod embed;
 mod engine;
 mod everywhere;
+mod first;
 mod general;
 mod glossary;
 mod goon;
@@ -190,6 +191,22 @@ struct Cli {
         global = true
     )]
     second_look: bool,
+    /// Ask the running server which notes a message brings in: it finds them by
+    /// what they say and by their conversation too (Claude Code; off by default).
+    /// `hippo-mem setup claude-code --first-note` sets it up; see docs/configuration.md#first-note.
+    #[arg(
+        hide_short_help = true,
+        long,
+        env = "HIPPO_FIRST_NOTE",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "true",
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set,
+        global = true
+    )]
+    first_note: Option<bool>,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
@@ -1158,6 +1175,13 @@ fn load_reranker(cli: &Cli) -> Option<Arc<Reranker>> {
     reranker_from(&cli.reranker, &home().join("models"))
 }
 
+/// `load_embedder` on another thread.
+fn load_embedder_in_background(cli: &Cli) -> Option<std::thread::JoinHandle<Option<Arc<dyn Embedder>>>> {
+    let (id, cache) = (cli.model.clone(), home().join("models"));
+    let load = move || Model2Vec::load(&id, &cache).ok().map(|m| Arc::new(m) as Arc<dyn Embedder>);
+    std::thread::Builder::new().spawn(load).ok()
+}
+
 /// `load_reranker` on another thread, so that it overlaps the hook's other
 /// start-up work (loading the embedder and the index, the first stage).
 fn load_reranker_in_background(cli: &Cli) -> Option<std::thread::JoinHandle<Option<Arc<Reranker>>>> {
@@ -1209,6 +1233,76 @@ fn wants_encoder(cli: &Cli) -> bool {
     !(cli.no_model || cli.no_rerank || cli.no_encoder || cli.strict)
 }
 
+/// Why the prompt hook does not go by the running server's choice (`first`), with
+/// these settings (`on`: it is turned on); None if it does. What the server goes by was fitted with the
+/// encoders hippo comes with, and has no place for a threshold or a name check.
+fn not_first(cli: &Cli, on: bool) -> Option<&'static str> {
+    if !on {
+        Some("off by default")
+    } else if !wants_encoder(cli) || cli.encoder != sentence::DEFAULT_ENCODER {
+        Some("search without the encoders hippo-mem comes with")
+    } else if cli.threshold.is_some() {
+        Some("HIPPO_THRESHOLD is set")
+    } else if cli.name_check {
+        Some("HIPPO_NAME_CHECK is set")
+    } else {
+        None
+    }
+}
+
+/// Whether it is turned on for the server, whom no hook tells: as given to it, or else as
+/// `setup` wrote it into the prompt hook, so that both sides agree.
+fn first_note_on(cli: &Cli) -> bool {
+    let cwd = std::env::current_dir().ok();
+    cli.first_note.unwrap_or_else(|| setup::first_note_here(cwd.as_deref().and_then(Path::to_str)))
+}
+
+/// Whether this hook asks the server: its command says so (`--first-note`) or its
+/// environment, and there 0 turns off what the command turns on.
+fn first_note_of_hook(cli: &Cli) -> bool {
+    let off = std::env::var("HIPPO_FIRST_NOTE").is_ok_and(|v| setup::said(&v) == Some(false));
+    cli.first_note == Some(true) && !off
+}
+
+/// `--first-note` as an option of this command: `setup` does not write down what only
+/// the environment says, which holds without it and may be gone tomorrow.
+fn first_note_given(cli: &Cli) -> Option<bool> {
+    let given = |a: std::ffi::OsString| setup::first_word(&a.to_string_lossy()).is_some();
+    cli.first_note.filter(|_| std::env::args_os().any(given))
+}
+
+/// What `doctor` says of it. The environment here need not be that of the agent, so it
+/// goes by the hook and by what runs, and names the variable where that decides.
+fn first_note_state(cli: &Cli, ns: &str) -> Option<(bool, String)> {
+    let cwd = std::env::current_dir().ok();
+    let in_hook = setup::first_note_here(cwd.as_deref().and_then(Path::to_str));
+    let (home, db, like) = (home(), db_path(cli), first_like(cli));
+    let only = " This holds where HIPPO_FIRST_NOTE=1 is set for the agent: its hook has no --first-note";
+    let but = match (in_hook, cli.first_note) {
+        (true, Some(false)) => {
+            " HIPPO_FIRST_NOTE is 0 here: where the agent has that too, the prompt hook chooses alone"
+        }
+        (true, _) => "",
+        (_, Some(true)) => only,
+        _ if first::listens(&home, &db, ns, &like) => only,
+        _ if setup::claude_has_hooks() && !cfg!(windows) => {
+            return Some((
+                true,
+                "notes with a message: chosen by the prompt hook (--first-note is off)".into(),
+            ));
+        }
+        _ => return None,
+    };
+    let (ok, said) = first::state(&home, &db, ns, &like, not_first(cli, true));
+    Some((ok, if but.is_empty() { said } else { format!("{said}.{but}") }))
+}
+
+/// `first::like`, with the settings that change what is found.
+fn first_like(cli: &Cli) -> String {
+    let checks = [cli.no_glossary, cli.no_attribute_check, cli.no_qualifier_check];
+    first::like(&format!("{checks:?} {} {}", cli.model, cli.reranker))
+}
+
 /// The models that `cli` searches with: what for, which, and whether it is on disk.
 fn models(cli: &Cli) -> Vec<(&'static str, &str, bool)> {
     let cache = home().join("models");
@@ -1231,9 +1325,10 @@ const WITHOUT_MODELS: &str = "Saving, the hooks and search work; without the emb
 /// has them: only beside the default one.
 pub type Encoders = (sentence::Sentences, Option<sentence::Sentences>);
 
-fn load_encoders(id: &str, cache: &Path) -> anyhow::Result<Encoders> {
+/// `at_once`: see `three`.
+fn load_encoders(id: &str, cache: &Path, at_once: bool) -> anyhow::Result<Encoders> {
     if id == DEFAULT_ENCODER {
-        match sentence::Sentences::three(cache) {
+        match sentence::Sentences::three(cache, at_once) {
             Ok(Some((own, further))) => return Ok((own, Some(further))),
             Ok(None) => {}
             Err(e) => {
@@ -1254,7 +1349,7 @@ fn encoders_on_disk(id: &str, wanted: bool) -> last::Encoders {
     if sentence::Sentences::three_to_come(id, &cache) {
         return sentence::Sentences::load(id, &cache).ok().map(|m| (m, None));
     }
-    load_encoders(id, &cache).ok()
+    load_encoders(id, &cache, false).ok()
 }
 
 /// Load the sentence encoders (downloading them once) and give them to the
@@ -1263,7 +1358,12 @@ fn encoders_on_disk(id: &str, wanted: bool) -> last::Encoders {
 /// the start, in the reranker's order until the first encoder's vectors are
 /// there, and in that one's until the further ones' are. What it returns, if
 /// nothing has to be downloaded, is what a recall waits for (see `coming`).
-fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) -> Option<coming::Coming> {
+/// `early`: the encoders, if something loads them already.
+fn encode_in_background(
+    cli: &Cli,
+    engine: Arc<std::sync::Mutex<Engine>>,
+    early: Option<std::thread::JoinHandle<Result<Encoders>>>,
+) -> Option<coming::Coming> {
     let (id, cache, db) = (cli.encoder.clone(), home().join("models"), db_path(cli));
     let here = sentence::Sentences::on_disk(&id, &cache) && !sentence::Sentences::three_to_come(&id, &cache);
     let (coming, loading) = here.then(coming::Coming::new).unzip();
@@ -1274,11 +1374,13 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) -> Opt
         {
             engine::lock(&engine).set_encoder(Arc::new(m), None);
         }
-        let (own, further) = match load_encoders(&id, &cache) {
+        let early = early.and_then(|t| t.join().ok());
+        let (own, further) = match early.unwrap_or_else(|| load_encoders(&id, &cache, false)) {
             Ok((own, further)) => (Arc::new(own), further.map(Arc::new)),
             Err(e) => {
                 let msg: String = format!("{e:#}").chars().take(300).collect();
                 eprintln!("hippo-mem: {msg}\nhippo-mem: continuing without the sentence encoder");
+                engine::lock(&engine).encoders_failed = true;
                 return;
             }
         };
@@ -1286,8 +1388,9 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) -> Opt
         {
             let mut e = engine::lock(&engine);
             e.set_encoder(own.clone(), Some(tx));
-            if let Some(further) = &further {
-                e.set_further(further.clone());
+            match &further {
+                Some(further) => e.set_further(further.clone()),
+                None => e.encoders_failed = true,
             }
         }
         drop((engine, loading));
@@ -1334,7 +1437,7 @@ fn models_in_background(cli: Cli, engine: Arc<std::sync::Mutex<Engine>>, encoder
             eprintln!("hippo-mem: models ready");
         }
         if encoders && wants_encoder(&cli) {
-            encode_in_background(&cli, engine);
+            encode_in_background(&cli, engine, None);
         }
     });
 }
@@ -1593,10 +1696,21 @@ fn run_hook(
         && !cli.no_model
         && embed::is_available(&cli.model, &cache);
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
+    // A server that runs finds more, and then no model is needed here (`first`).
+    let asks = rerank_ok
+        && not_first(cli, first_note_of_hook(cli)).is_none()
+        && format == hook::Format::Claude
+        && input.session_id.is_some()
+        && first::may_run(&home())
+        && first::asks(&input.prompt)
+        && pause::command(&input.prompt).is_none();
     // Started before anything else: by the time the first stage says
     // whether to rerank, the reranker is usually loaded.
     let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
-    let embedder = if models { load_embedder(cli) } else { None };
+    // What the hook saves needs a vector.
+    let beside = asks && !hook::saves(&input.prompt);
+    let mut later = if beside { load_embedder_in_background(cli) } else { None };
+    let embedder = if models && !beside { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
@@ -1604,6 +1718,18 @@ fn run_hook(
     engine.project = Some(ns.clone());
     engine.code = here(&project, input.cwd.as_deref());
     engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
+    let asked = asks
+        .then(|| {
+            first::ask(
+                &home(),
+                &db_path(cli),
+                &ns,
+                &first_like(cli),
+                input.session_id.as_deref()?,
+                &input.prompt,
+            )
+        })
+        .flatten();
     let root = project.place.as_ref().map(|p| p.root.clone());
     let names = engine.own_names(&ns);
     let id = input.session_id.as_deref();
@@ -1636,6 +1762,11 @@ fn run_hook(
     // Session-scoped memories: this session's only (none without an id).
     engine.session = Some(input.session_id.clone().unwrap_or_default());
     if let Some(root) = &root {
+        // What teammates wrote needs a vector as well.
+        if beside && team::file_in(root).is_file() {
+            let m = later.take().map_or_else(|| load_embedder(cli), |h| h.join().ok().flatten());
+            m.into_iter().for_each(|m| engine.set_embedder(m));
+        }
         // Pick up what teammates pulled in; never fail the hook over it.
         let _ = team::maybe_sync(&mut engine, &ns, root);
     }
@@ -1793,10 +1924,35 @@ fn run_hook(
             let scope = hook::refs(&scope);
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             engine.as_english = crate::lang::of(&query).is_some_and(|l| crate::lang::hook(l, 0).is_none());
+            if let Some(mut a) = asked {
+                engine.first = a.answer(std::time::Instant::now());
+                while engine.first.is_none() && later.as_ref().is_some_and(|h| !h.is_finished()) {
+                    engine.first = a.answer(std::time::Instant::now() + first::LOOK);
+                }
+                engine.asked = engine.first.is_none().then_some(a);
+            }
+            // Where nothing of it can be shown any more, the hook needs its models after all.
+            if let Some(first::Choice::These(ids)) = engine.first.clone()
+                && hook::to_show(&mut engine, &ns, &ids)?.is_empty()
+            {
+                engine.first = Some(first::Choice::Yours);
+            }
+            let theirs = matches!(engine.first, Some(first::Choice::These(_)));
+            // Then only a playbook still needs a model.
+            let mut books = !theirs;
+            for q in std::iter::once(query.clone()).chain(hook::clauses(&input.prompt)) {
+                books = books || engine.playbooks_for(&scope, &q)?;
+            }
+            if books && engine.model_id().is_none() {
+                let m = later.take().map_or_else(|| load_embedder(cli), |h| h.join().ok().flatten());
+                m.into_iter().for_each(|m| engine.set_embedder(m));
+            }
             let mut worth = false;
-            if rerank_ok && switch.is_none() {
+            if rerank_ok && switch.is_none() && books {
                 for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {
-                    if engine.worth_reranking(&scope, &q)? || engine.playbooks_worth_reranking(&scope, &q)? {
+                    if !theirs && engine.worth_reranking(&scope, &q)?
+                        || engine.playbooks_worth_reranking(&scope, &q)?
+                    {
                         worth = true;
                         break;
                     }
@@ -1945,7 +2101,9 @@ fn run_hook(
 /// What the search for a prompt left behind goes into its note.
 fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall: bool) {
     n.took(engine.trace.take());
-    n.flag(last::flag::WORDS, engine.scorer() == engine::Scorer::Lexical);
+    let theirs = engine.theirs;
+    n.flag(last::flag::SERVER, theirs);
+    n.flag(last::flag::WORDS, !theirs && engine.scorer() == engine::Scorer::Lexical);
     let p = input.prompt.trim();
     n.flag(last::flag::COMMAND, p.is_empty() || p.starts_with(['/', '!']));
     n.flag(last::flag::SHORT, p.split_whitespace().count() < 3);
@@ -2130,7 +2288,13 @@ async fn run() -> Result<()> {
             Ok(())
         };
         let Some(agent) = agent else {
-            let all = onboard::SetupAll { yes, dry_run, no_hooks, all_notes: all_notes_to_set(&cli) };
+            let all = onboard::SetupAll {
+                yes,
+                dry_run,
+                no_hooks,
+                all_notes: all_notes_to_set(&cli),
+                first_note: first_note_given(&cli),
+            };
             onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions)?;
             if let Some(l) = all_notes_need(&cli).filter(|_| !dry_run) {
                 println!("{l}");
@@ -2138,7 +2302,14 @@ async fn run() -> Result<()> {
             return Ok(());
         };
         let all_notes = all_notes_to_set(&cli);
-        let options = || setup::Options { dry_run, no_hooks, remove, many: false, all_notes };
+        let options = || setup::Options {
+            dry_run,
+            no_hooks,
+            remove,
+            many: false,
+            all_notes,
+            first_note: first_note_given(&cli),
+        };
         let other = |a| setup::agent(a, options(), download);
         let done = match agent {
             Agent::ClaudeCode => setup::claude_code(options(), download),
@@ -2238,6 +2409,17 @@ async fn run() -> Result<()> {
             | Cmd::Capture { cmd: CaptureCmd::On | CaptureCmd::Off | CaptureCmd::Status }
     ) || matches!(&cli.cmd, Cmd::Forget { about, .. } if about.is_empty())
         || matches!(&cli.cmd, Cmd::Import { paths, dry_run, yes, .. } if *dry_run || (paths.is_empty() && !yes));
+    // Whether the prompt hook asks this server. It can only answer once the encoders are
+    // there, and a first message comes soon: they are loaded beside all else then.
+    let asked =
+        matches!(cli.cmd, Cmd::Serve { http: None, .. }) && not_first(&cli, first_note_on(&cli)).is_none();
+    let ready = |id: &str| {
+        sentence::Sentences::on_disk(id, &cache) && !sentence::Sentences::three_to_come(id, &cache)
+    };
+    let early = (asked && !defer && wants_encoder(&cli) && ready(&cli.encoder)).then(|| {
+        let (id, cache) = (cli.encoder.clone(), cache.clone());
+        std::thread::spawn(move || load_encoders(&id, &cache, true))
+    });
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
     } else if defer {
@@ -2429,7 +2611,10 @@ async fn run() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
+            let like = first_like(&cli);
+            let (name, db) = (ns.clone(), db_path(&cli));
             let mut hippo = mcp::Hippo::new(engine, ns)
+                .with_first(asked)
                 .with_avoid(stops)
                 .with_look(looks)
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
@@ -2437,11 +2622,17 @@ async fn run() -> Result<()> {
                 .with_home(home())
                 .with_llm(llm_cfg.map(Arc::new));
             let shared = hippo.engine();
+            let e = shared.clone();
+            let own = name.clone();
+            let answer = move |session: &str, prompt: &str| first::answer(&e, &own, session, prompt);
+            let (e, own) = (shared.clone(), name.clone());
+            let can = move || first::can(&e, &own);
+            let _listening = asked.then(|| first::listen(&home(), &db, &name, &like, can, answer)).flatten();
             scrub::watch(db_path(&cli), scrub::EVERY);
             if defer {
                 models_in_background(cli, shared, true);
             } else if wants_encoder(&cli) {
-                hippo = hippo.with_coming(encode_in_background(&cli, shared));
+                hippo = hippo.with_coming(encode_in_background(&cli, shared, early));
             }
             if let Some(addr) = http {
                 return http::serve(hippo, addr, token).await;
@@ -3095,7 +3286,20 @@ async fn run() -> Result<()> {
                 mark(true),
                 format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
+            let damaged = wants_encoder(&cli)
+                .then(|| sentence::Sentences::damaged(&cli.encoder, &home().join("models")))
+                .flatten();
             for (name, repo, ok) in models(&cli) {
+                if let Some(file) = damaged.as_ref().filter(|_| name == "sentence encoder") {
+                    say(
+                        "!!  ",
+                        format!(
+                            "{name}: {} is damaged and not used: delete it, and `hippo-mem setup` fetches it again",
+                            file.display()
+                        ),
+                    );
+                    continue;
+                }
                 let state = match (ok, embed::offline()) {
                     (true, _) => "on disk".to_string(),
                     (_, true) => {
@@ -3139,13 +3343,18 @@ async fn run() -> Result<()> {
             for (status, msg) in setup::claude_code_status() {
                 say(shown(status), msg);
             }
+            if let Some((ok, msg)) = first_note_state(&cli, &ns) {
+                say(mark(ok), msg);
+            }
             if let Some((all, said)) = all_notes_state(&cli, &mut engine, &ns) {
                 say(if all { "ok  " } else { "--  " }, said);
             }
             for (ok, msg) in confirmed::status(&engine)? {
                 say(mark(ok), msg.to_string());
             }
-            if model::switch::is_on(&home(), &cli.llm) {
+            if let Some(why) = model::switch::broken(&home(), &cli.llm) {
+                say("!!  ", format!("capture is off: {why}"));
+            } else if model::switch::is_on(&home(), &cli.llm) {
                 match model::capture::last_failure(engine.conn())? {
                     Some((at, why)) => say(
                         "!!  ",
@@ -3464,15 +3673,22 @@ fn run_capture(
         CaptureCmd::Off => {
             let was = switch::turn_off(&home())?;
             let hooks = setup::follow_capture(false);
+            let still = switch::is_on(&home(), llm);
             println!(
                 "{}",
-                if was { "Off: no session is read any more. What was saved stays." } else { "It was off." }
+                match (still, was) {
+                    (true, _) =>
+                        "`capture on` is taken back, but sessions are still read wherever HIPPO_LLM_STAGES names \
+                         `capture`, as in this environment: take it out there to end that. What was saved stays.",
+                    (_, true) => "Off: no session is read any more. What was saved stays.",
+                    _ => "It was off.",
+                }
             );
-            if switch::is_on(&home(), llm) {
-                println!("But HIPPO_LLM_STAGES names `capture` in this environment, which turns it on too.");
-            }
-            hooks
-                .context("its hook could not be taken out of Claude Code's settings; it does nothing while capture is off")?;
+            let left = "its hook could not be taken out of Claude Code's settings";
+            hooks.with_context(|| match still {
+                true => format!("{left}; it reads sessions only where HIPPO_LLM_STAGES names `capture`"),
+                _ => format!("{left}; it does nothing while capture is off"),
+            })?;
         }
         CaptureCmd::Status => {
             match switch::args(&home(), llm) {
@@ -3485,6 +3701,7 @@ fn run_capture(
                         );
                     }
                 }
+                _ if let Some(why) = switch::broken(&home(), llm) => println!("Off: {why}."),
                 _ => println!(
                     "Off. `hippo-mem capture on` turns it on, and says first what it sends and costs."
                 ),

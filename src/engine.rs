@@ -473,6 +473,10 @@ const SHARED_BASE: f32 = 2.9;
 /// short one, when half of the prompt or more is unread: some clause of a
 /// report or a log is always near a "never".
 const CLAUSE_LONG: f32 = -1.0;
+/// Lowest score (`heard`) with which a rule is told beside the notes the running server
+/// chose for a long prompt: of 50 reports that needed one 14 had it, 9 without the
+/// server, and none of 156 others got a rule it did not need (eval/first).
+const RULE_BESIDE: f32 = -2.0;
 /// The same where no memory is about the prompt as a whole (`heard`).
 const CLAUSE_ALONE: f32 = 3.0;
 /// The same for an agent that asked: 97 in 100 have it.
@@ -1415,6 +1419,9 @@ impl<I: Iterator> Iterator for ExactLen<I> {
 
 impl<I: Iterator> ExactSizeIterator for ExactLen<I> {}
 
+/// Memories by how close they are, best first.
+type ByMeaning = Vec<(f32, i64)>;
+
 pub struct Engine {
     conn: Connection,
     embedder: Option<Arc<dyn Embedder>>,
@@ -1433,6 +1440,8 @@ pub struct Engine {
     /// The models that search by meaning are still to come (a first start, or
     /// no network): what shares no word with a question is not found.
     pub words_only: bool,
+    /// The sentence encoders were to be loaded, and not all of them could be.
+    pub encoders_failed: bool,
     /// Told when memories without a vector were found: `sentence::fill`.
     encode: Option<std::sync::mpsc::Sender<()>>,
     /// The encoders' vectors, by namespace.
@@ -1482,6 +1491,14 @@ pub struct Engine {
     pub paused: bool,
     /// The notes this session was given at its start (`whole`).
     pub given: Vec<crate::whole::Given>,
+    /// What the running server chose for this message, with scores (`first`).
+    pub first: Option<crate::first::Choice>,
+    /// The server that was asked and has not answered yet.
+    pub asked: Option<crate::first::Asked>,
+    /// Whether the server's choice was taken for this prompt.
+    pub theirs: bool,
+    /// The namespaces of memories that `these` read without an index.
+    fetched: HashMap<i64, String>,
     /// Memories past their date are found too (`mcp::reply` sets them apart).
     pub ended: bool,
     pub params: Params,
@@ -1489,6 +1506,8 @@ pub struct Engine {
     steady: Option<Params>,
     /// The reranker leaves out memories longer than `SHORT` (`recall_long`).
     short_only: bool,
+    /// The prompt has other notes already (`recall_long_of`).
+    beside: bool,
     /// `view` while it is off (see `set_view_aside`).
     aside: Option<crate::project::View>,
     /// The repository hippo runs in: memories saved to its namespace record
@@ -1526,7 +1545,7 @@ pub mod source {
     }
 }
 
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
@@ -1846,6 +1865,7 @@ impl Engine {
             also: Vec::new(),
             further: None,
             words_only: false,
+            encoders_failed: false,
             encode: None,
             vectors: HashMap::new(),
             indexes: HashMap::new(),
@@ -1869,10 +1889,15 @@ impl Engine {
             session: None,
             paused: false,
             given: vec![],
+            first: None,
+            asked: None,
+            theirs: false,
+            fetched: HashMap::new(),
             ended: false,
             params: Params::default(),
             steady: None,
             short_only: false,
+            beside: false,
             aside: None,
             code: None,
             view: None,
@@ -1907,6 +1932,21 @@ impl Engine {
     /// them one allocation at a time (a hook's last step; it exits right after).
     pub fn leak_indexes(&mut self) {
         std::mem::forget(std::mem::take(&mut self.indexes));
+    }
+
+    /// The reranker, if one is loaded: to stop it from another thread.
+    pub(crate) fn reads_with(&self) -> Option<Arc<Reranker>> {
+        self.reranker.clone()
+    }
+
+    #[cfg(all(test, unix))]
+    pub(crate) fn encoder(&self) -> Option<Arc<dyn Encode>> {
+        self.encoder.clone()
+    }
+
+    #[cfg(all(test, unix))]
+    pub(crate) fn further(&self) -> Option<Arc<dyn Encode>> {
+        self.further.clone()
     }
 
     /// Add a reranker after the indexes are built (no rebuild needed).
@@ -2398,8 +2438,8 @@ impl Engine {
 
     /// What `change` reads of a memory, with the namespace it is in.
     pub fn facts(&self, m: &Memory) -> change::Facts {
-        let ns = self.indexes.iter().find(|(_, idx)| idx.get(m.id).is_some()).map_or("", |(ns, _)| ns);
-        change::Facts::of(m, ns)
+        let ns = self.indexes.iter().find(|(_, idx)| idx.get(m.id).is_some()).map(|(ns, _)| ns);
+        change::Facts::of(m, ns.or(self.fetched.get(&m.id)).map_or("", String::as_str))
     }
 
     /// A memory as the store has it, live or not.
@@ -2961,9 +3001,15 @@ impl Engine {
     /// Every live memory of `nss` by how close the encoders find it to `text`;
     /// empty without the encoders or before they have read the memories.
     pub fn nearest(&mut self, nss: &[&str], text: &str) -> Result<Vec<(f32, i64)>> {
+        Ok(self.nearest_by(nss, text)?.1)
+    }
+
+    /// `nearest`, and whether the further encoders were asked too: closeness
+    /// by them all is far lower than by the first alone.
+    pub fn nearest_by(&mut self, nss: &[&str], text: &str) -> Result<(bool, Vec<(f32, i64)>)> {
         match self.readers(nss)? {
-            Some(r) => self.by_meaning(nss, &r.read(&[text])?),
-            None => Ok(vec![]),
+            Some(r) => Ok((r.further.is_some(), self.by_meaning(nss, &r.read(&[text])?)?)),
+            None => Ok((false, vec![])),
         }
     }
 
@@ -3206,6 +3252,94 @@ impl Engine {
         line.0 + line.1 * (nss.iter().map(|ns| self.live(ns)).sum::<usize>().max(1) as f32).ln()
     }
 
+    /// The live memories of `nss` by closeness to `text`, best first, and what
+    /// `also` finds while the encoders read; None without all encoders.
+    pub(crate) fn nearest_beside<T>(
+        &mut self,
+        nss: &[&str],
+        text: &str,
+        also: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<Option<(ByMeaning, T)>> {
+        let Some(r) = self.readers(nss)?.filter(|r| r.further.is_some()) else { return Ok(None) };
+        let (asked, also) = std::thread::scope(|s| {
+            let asked = s.spawn(|| r.read(&[text]));
+            let also = also(self);
+            (asked.join().unwrap_or_else(|_| Err(anyhow::anyhow!("an encoder failed"))), also)
+        });
+        let asked = asked?;
+        if asked.further.is_none() {
+            return Ok(None);
+        }
+        Ok(Some((self.by_meaning(nss, &asked)?, also?)))
+    }
+
+    /// These live memories of `nss`, in this order and with these scores; one that
+    /// is gone, or not to be seen here, is left out.
+    pub(crate) fn these(&mut self, nss: &[&str], of: &[(i64, f32)]) -> Result<Vec<Hit>> {
+        // With the index loaded only where something else needs it: that takes the
+        // hook longer than all the rest.
+        let ids: HashSet<i64> = of.iter().map(|x| x.0).collect();
+        let mut found: HashMap<i64, Memory> = HashMap::new();
+        for ns in nss {
+            if !self.given.is_empty() {
+                self.index(ns)?;
+            }
+            for m in self.by_ids(ns, &ids)? {
+                self.fetched.insert(m.id, ns.to_string());
+                found.insert(m.id, m);
+            }
+        }
+        let hidden = self.hidden()?;
+        let of = of.iter().filter(|(id, _)| !hidden.contains(id));
+        Ok(of.filter_map(|(id, score)| Some(Hit { memory: found.remove(id)?, score: *score })).collect())
+    }
+
+    /// How many live memories the store has for `scope`, counted up to `most`; from
+    /// the database, without an index.
+    pub(crate) fn saved(&self, scope: &[String], most: usize) -> usize {
+        let of = |ns: &String| {
+            let sql = "SELECT count(*) FROM (SELECT 1 FROM memories WHERE namespace = ?1 AND superseded_by IS NULL LIMIT ?2)";
+            let n = self
+                .conn
+                .prepare_cached(sql)
+                .and_then(|mut q| q.query_row(params![ns, most as i64], |r| r.get(0)));
+            n.unwrap_or(0_i64) as usize
+        };
+        scope.iter().map(of).sum()
+    }
+
+    /// Whether all the encoders are there and have read every memory of `nss`.
+    pub(crate) fn reads_all(&mut self, nss: &[&str]) -> Result<bool> {
+        Ok(self.readers(nss)?.is_some_and(|r| r.further.is_some()))
+    }
+
+    /// Whether the memory `id`, as the best match for `query`, would keep `recall`
+    /// silent: it lacks what is asked for, or has it for something else.
+    pub(crate) fn not_asked(&mut self, nss: &[&str], query: &str, id: i64) -> Result<bool> {
+        let p = self.params;
+        let asks = p.asked_check && asked::asked(query).is_some()
+            || p.qualifier_check && asked::qualified(query).is_some();
+        if !asks {
+            return Ok(false);
+        }
+        let reranker = self.reranker.take();
+        let found = self.candidates_where(nss, query, |m| m.id == id);
+        self.reranker = reranker;
+        let found = found?;
+        let ranked: Vec<(f32, &Candidate)> = found.iter().map(|c| (0.0, c)).collect();
+        Ok(asked_missing(&p, &ranked) || qualifier_clash(&p, &ranked))
+    }
+
+    /// Whether these scopes hold a playbook for a prompt that asks for one.
+    pub fn playbooks_for(&mut self, nss: &[&str], query: &str) -> Result<bool> {
+        Ok(playbook::asks(query) && !self.playbook_indexes(nss)?.is_empty())
+    }
+
+    /// The live memories that share words with `query`, for `first`.
+    pub(crate) fn words(&mut self, nss: &[&str], query: &str) -> Result<Vec<(i64, f32)>> {
+        self.bm25(nss, query)
+    }
+
     /// The memories that share a word with `query`, with their BM25, best first.
     fn bm25(&mut self, nss: &[&str], query: &str) -> Result<Vec<(i64, f32)>> {
         for ns in nss {
@@ -3243,7 +3377,7 @@ impl Engine {
     ) -> Result<Vec<Hit>> {
         if let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone()) {
             // It speaks up less often, and then has room for one more.
-            return self.read_whole(nss, whole, rules, k + 1, &*e, &r);
+            return self.read_whole(nss, whole, |_: &Memory| true, rules, k + 1, (&*e, &r));
         }
         let words = self.bm25(nss, whole)?;
         let (shared, enough) = (Self::shared(whole), self.enough(nss, ENOUGH));
@@ -3309,6 +3443,23 @@ impl Engine {
         own.iter().zip(&keep).filter(|(_, k)| **k).map(|(s, _)| *s).collect::<Vec<_>>().join(" ")
     }
 
+    /// Of `recall_long`'s memories only those that `keep` takes, for a prompt that
+    /// other notes are told with already.
+    pub(crate) fn recall_long_of(
+        &mut self,
+        nss: &[&str],
+        whole: &str,
+        keep: impl Fn(&Memory) -> bool,
+        rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
+        k: usize,
+    ) -> Result<Vec<Hit>> {
+        let (Some(e), Some(r)) = (self.embedder.clone(), self.reranker.clone()) else { return Ok(vec![]) };
+        self.beside = true;
+        let hits = self.read_whole(nss, whole, keep, rules, k, (&*e, &r));
+        self.beside = false;
+        hits
+    }
+
     /// `recall_long` with both models: the memories that share the most words
     /// with the prompt, each read by the reranker beside the pieces of the
     /// prompt closest to it, and judged by all of it together (`HEARD`).
@@ -3316,10 +3467,10 @@ impl Engine {
         &mut self,
         nss: &[&str],
         whole: &str,
+        keep: impl Fn(&Memory) -> bool,
         rules: impl FnOnce(&mut Self) -> Result<Vec<Hit>>,
         k: usize,
-        embedder: &dyn Embedder,
-        reranker: &Reranker,
+        (embedder, reranker): (&dyn Embedder, &Reranker),
     ) -> Result<Vec<Hit>> {
         let words = self.bm25(nss, whole)?;
         let shared = Self::shared(whole);
@@ -3338,6 +3489,7 @@ impl Engine {
             .filter_map(|(id, b)| Some((self.doc(*id)?.mem.clone(), *b)))
             .filter(|(m, _)| crate::stack::asks::fits(whole, m))
             .take(HEARD)
+            .filter(|(m, _)| keep(m))
             .collect();
         let texts: Vec<String> = near
             .iter()
@@ -3374,7 +3526,10 @@ impl Engine {
             found.push(Hit { memory: m, score });
         }
         found.sort_by(|a, b| b.score.total_cmp(&a.score));
-        let speaks = found.first().is_some_and(|h| h.score >= 0.0);
+        if self.beside {
+            found.retain(|h| h.score >= RULE_BESIDE);
+        }
+        let speaks = self.beside || found.first().is_some_and(|h| h.score >= 0.0);
         let mut hits: Vec<Hit> = Vec::new();
         if speaks {
             hits.extend(found.into_iter().take(k));

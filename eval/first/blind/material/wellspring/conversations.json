@@ -1,0 +1,1248 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "gradle build on ci is red since this morning, can you look"
+   },
+   {
+    "role": "assistant",
+    "text": "The `:tablet:lintDebug` task fails on an unused resource left over from the old consent screen. I can delete the drawable and rerun."
+   },
+   {
+    "role": "user",
+    "text": "yes do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Deleted, and the build is green locally. CI should pick it up on the next push."
+   },
+   {
+    "role": "user",
+    "text": "ok. now the chair screen. yesterday on the van a tube went into the rack with the wrong donors sticker"
+   },
+   {
+    "role": "assistant",
+    "text": "That's serious. The screen records the bag scan but doesn't check the sample tubes at all. I could add a tube scan step before the donation is marked complete."
+   },
+   {
+    "role": "user",
+    "text": "bag and every tube get scanned in the same chair session, and the chair doesnt free up until the tube count matches. and nobody types a number, ever"
+   },
+   {
+    "role": "assistant",
+    "text": "The chair stays locked until the scans match, and there's no keyboard path. What should the nurse do when a label won't read?"
+   },
+   {
+    "role": "user",
+    "text": "the whole set for that donor is voided and they print a fresh one. a voided number never gets used again, even if it was never stuck on anything"
+   },
+   {
+    "role": "assistant",
+    "text": "Voided numbers go into their own table and the generator skips them permanently."
+   },
+   {
+    "role": "user",
+    "text": "what does ChairSessionVM.kt even do with rotation, the screen flickers"
+   },
+   {
+    "role": "assistant",
+    "text": "The view model survives rotation but the camera preview is rebound on every recomposition. Moving the bind into a `DisposableEffect` should stop the flicker."
+   },
+   {
+    "role": "user",
+    "text": "fine, do that"
+   },
+   {
+    "role": "assistant",
+    "text": "Moved. The preview now binds once per screen entry."
+   },
+   {
+    "role": "user",
+    "text": "and why is the apk 60mb"
+   },
+   {
+    "role": "assistant",
+    "text": "Most of it is the barcode library shipping native code for four processor types. Building only arm64 for your tablets would bring it near 25 MB."
+   },
+   {
+    "role": "user",
+    "text": "later"
+   },
+   {
+    "role": "user",
+    "text": "next thing, reminders. half the noshows say they forgot. send a text two days before at 5pm"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a scheduled job in the server that picks up tomorrow-plus-one appointments at 17:00. What should the text say?"
+   },
+   {
+    "role": "user",
+    "text": "time and place, how to cancel. nothing about their blood group or health or how last time went, people share phones and it pops up on lock screens"
+   },
+   {
+    "role": "assistant",
+    "text": "The template will carry only time, venue and how to cancel. What about an appointment whose send day lands on a Sunday?"
+   },
+   {
+    "role": "user",
+    "text": "nothing on sundays. send those saturday morning instead"
+   },
+   {
+    "role": "assistant",
+    "text": "Added: the job never runs on Sunday, and Saturday morning picks up what would have been due then."
+   },
+   {
+    "role": "user",
+    "text": "rename SmsGateway to TextSender while youre there, the other name lies, we also use it for the voice fallback"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed across 9 files and the tests pass."
+   },
+   {
+    "role": "user",
+    "text": "whats the difference between the two docker compose files"
+   },
+   {
+    "role": "assistant",
+    "text": "`compose.yml` runs the server with Postgres, and `compose.dev.yml` adds hot reload and a fake SMS sender on top."
+   },
+   {
+    "role": "user",
+    "text": "k"
+   },
+   {
+    "role": "user",
+    "text": "the finger prick screen. a donor got sent home on one reading of 124 and was really upset"
+   },
+   {
+    "role": "assistant",
+    "text": "Right now a single value under the threshold ends the visit. I can offer a second test."
+   },
+   {
+    "role": "user",
+    "text": "any low one gets repeated once, on the other hand, before we turn them away"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll prompt for a second reading from the other hand and only defer if that one is low too."
+   },
+   {
+    "role": "user",
+    "text": "donor side of the tablet must not show the number, just \"a little low today\". the nurse sees the figure. and two visits in a row turned away for it goes on a list so our doctor writes to them"
+   },
+   {
+    "role": "assistant",
+    "text": "The donor view shows only that phrase, and a second low visit in a row adds them to the doctor's letter list."
+   },
+   {
+    "role": "user",
+    "text": "last one. cool boxes from the van. we want the logger file checked when they arrive"
+   },
+   {
+    "role": "assistant",
+    "text": "I can parse the logger CSV at intake. What should fail a box?"
+   },
+   {
+    "role": "user",
+    "text": "any reading over 10 degrees and the box is quarantined, and if theres no logger file hold it 24h for the driver to bring it in, after that it counts as too warm. only a quality officer can release one, not the van nurse however sure they are"
+   },
+   {
+    "role": "assistant",
+    "text": "Intake now quarantines on a reading above 10 \u00b0C, holds a box with no file for 24 hours before doing the same, and the release button only shows for quality officers."
+   },
+   {
+    "role": "user",
+    "text": "k. push it"
+   },
+   {
+    "role": "assistant",
+    "text": "Pushed to `intake-checks`."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how bags and sample tubes are tied to the donor at the chair",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "The bag and every sample tube are scanned in the same chair session, and the chair is not freed until the tube count matches."
+     },
+     {
+      "said": "c1",
+      "text": "No barcode number can ever be typed in by hand."
+     },
+     {
+      "said": "c1",
+      "text": "If any label will not scan, the donor's whole label set is voided and a fresh set is printed."
+     },
+     {
+      "said": "c1",
+      "text": "A voided number is never issued again, even if it was never used."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c1b",
+    "about": "what happens when the finger-prick haemoglobin test reads low",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A low reading is repeated once on the other hand before the donor is turned away."
+     },
+     {
+      "said": "c1",
+      "text": "The donor-facing screen shows no number, only 'a little low today', while the nurse sees the figure."
+     },
+     {
+      "said": "c1",
+      "text": "Two visits in a row turned away for low haemoglobin put the donor on the list for a letter from the service's doctor."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the admin search is painfully slow, 6s for a surname"
+   },
+   {
+    "role": "assistant",
+    "text": "The query does a `LIKE '%name%'` on an unindexed column. A trigram index would bring it well under a second."
+   },
+   {
+    "role": "user",
+    "text": "add it"
+   },
+   {
+    "role": "assistant",
+    "text": "Migration written and applied to the dev database; the same search takes 40 ms now."
+   },
+   {
+    "role": "user",
+    "text": "while searching i found the same woman twice, two donor numbers. can we merge"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes. I could auto-merge records where name and date of birth match exactly."
+   },
+   {
+    "role": "user",
+    "text": "not automatically, we have twins and fathers and sons with the same everything. and staff only merge with the donor stood there showing id, never from the office list"
+   },
+   {
+    "role": "assistant",
+    "text": "So the system only flags pairs, and merging needs an ID check with the donor present. If the two records carry different deferrals, which survives?"
+   },
+   {
+    "role": "user",
+    "text": "whichever is stricter. and next time she comes she does the full first timer interview again"
+   },
+   {
+    "role": "assistant",
+    "text": "The merged record takes the stricter deferral and is marked for the first-time interview at the next visit."
+   },
+   {
+    "role": "user",
+    "text": "and the old number has to keep working, its printed on their card"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll keep it as an alias that resolves to the surviving record."
+   },
+   {
+    "role": "user",
+    "text": "what java version are we on in the server image"
+   },
+   {
+    "role": "assistant",
+    "text": "Temurin 21, from the base image in the Dockerfile."
+   },
+   {
+    "role": "user",
+    "text": "and the flyway version, its warning about postgres 17"
+   },
+   {
+    "role": "assistant",
+    "text": "The bundled Flyway predates it. A minor version bump silences the warning and the migrations run unchanged."
+   },
+   {
+    "role": "user",
+    "text": "bump it"
+   },
+   {
+    "role": "assistant",
+    "text": "Bumped, and a clean database migrates from scratch without warnings."
+   },
+   {
+    "role": "user",
+    "text": "good. now travel. the questionnaire just asks \"been abroad?\" and the nurse does the rest from a paper list. it should work out the date"
+   },
+   {
+    "role": "assistant",
+    "text": "I can have the donor pick countries and dates and compute when they're eligible again. Does an airport transfer count as a visit?"
+   },
+   {
+    "role": "user",
+    "text": "only if they left the airport overnight. and some cant say which part of the country they were in, then use the strictest region there. never print \"you cannot donate\", show them the first date they can"
+   },
+   {
+    "role": "assistant",
+    "text": "Transit stops need an overnight exit, an unknown region falls to the strictest one, and the result screen shows only the earliest eligible date."
+   },
+   {
+    "role": "user",
+    "text": "the date picker is in american order btw"
+   },
+   {
+    "role": "assistant",
+    "text": "It was following the emulator locale. I've pinned it to day-month-year."
+   },
+   {
+    "role": "user",
+    "text": "csv export of the admin list opens garbled in excel"
+   },
+   {
+    "role": "assistant",
+    "text": "Excel is guessing the wrong encoding. I added a byte order mark and the accented names come through."
+   },
+   {
+    "role": "user",
+    "text": "now bookings for the mobile drives. we get people walking in off the street and every chair is booked"
+   },
+   {
+    "role": "assistant",
+    "text": "I can keep some capacity unbookable online. How much?"
+   },
+   {
+    "role": "user",
+    "text": "one chair in four stays off the booking page, all day"
+   },
+   {
+    "role": "assistant",
+    "text": "Each drive now reserves a quarter of its chairs for walk-ins across the whole session."
+   },
+   {
+    "role": "user",
+    "text": "first timers can only book the two chairs next to the nurse desk, they need watching"
+   },
+   {
+    "role": "assistant",
+    "text": "First-time bookings are now limited to the two chairs marked as next to the nurse desk."
+   },
+   {
+    "role": "user",
+    "text": "also some people book three drives ahead and turn up to one"
+   },
+   {
+    "role": "assistant",
+    "text": "I can cap how many open bookings a donor holds."
+   },
+   {
+    "role": "user",
+    "text": "one future booking per donor. except rare groups, they can hold two"
+   },
+   {
+    "role": "assistant",
+    "text": "A second future booking is refused with a link to move the existing one, and rare-group donors may hold two."
+   },
+   {
+    "role": "user",
+    "text": "the typescript types for Drive are out of sync with the server, getting undefined venue"
+   },
+   {
+    "role": "assistant",
+    "text": "The server renamed `location` to `venue` and the client types weren't regenerated. I've rerun the generator."
+   },
+   {
+    "role": "user",
+    "text": "good. commit all that"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed in three parts: search index, travel dates, drive booking."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "handling one person who appears under two donor records",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Records are merged only by staff with the donor present and showing ID, never automatically or from the office list."
+     },
+     {
+      "said": "c2",
+      "text": "The merged record keeps the stricter deferral, and the donor does the full first-time interview again at the next visit."
+     },
+     {
+      "said": "c2",
+      "text": "The old donor number keeps working and leads to the surviving record."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c2b",
+    "about": "working out whether recent travel stops someone from giving blood",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "An airport transfer counts as a visit only if the donor left the airport overnight."
+     },
+     {
+      "said": "c2",
+      "text": "If the donor cannot say which region they were in, the strictest region of that country applies."
+     },
+     {
+      "said": "c2",
+      "text": "The donor is never shown 'you cannot donate', only the first date on which they can."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "vans were in the valley yesterday, no signal all day. two tablets and now the server shows rubbish"
+   },
+   {
+    "role": "assistant",
+    "text": "Both tablets edited some of the same donors offline, and the sync takes whichever write arrives last, field by field."
+   },
+   {
+    "role": "user",
+    "text": "thats how we got a questionnaire thats half one interview and half another. never mix answers, nurse sees both sets and picks one of them entire"
+   },
+   {
+    "role": "assistant",
+    "text": "Conflicts now show the two complete sets side by side and the nurse chooses one."
+   },
+   {
+    "role": "user",
+    "text": "and when signal comes back the deferrals go up first, before anything else. last night they were queued behind 300 photos of consent forms"
+   },
+   {
+    "role": "assistant",
+    "text": "The sync queue now sends deferrals ahead of every other kind of record."
+   },
+   {
+    "role": "user",
+    "text": "how big are those photos anyway"
+   },
+   {
+    "role": "assistant",
+    "text": "About 3 MB each. Scaling to 1600 px wide would cut that to roughly 300 kB and they stay readable."
+   },
+   {
+    "role": "user",
+    "text": "scale them"
+   },
+   {
+    "role": "assistant",
+    "text": "Done in the capture step."
+   },
+   {
+    "role": "user",
+    "text": "one tablet hadnt synced since last week and they ran a whole drive on it"
+   },
+   {
+    "role": "assistant",
+    "text": "I can warn when the local data is stale, or block."
+   },
+   {
+    "role": "user",
+    "text": "block. not synced in 24h = cant open a new drive"
+   },
+   {
+    "role": "assistant",
+    "text": "A drive can't be opened on a tablet whose last full sync is older than 24 hours."
+   },
+   {
+    "role": "user",
+    "text": "and dont let the tablet throw a drive away until the server has listed every donation number back"
+   },
+   {
+    "role": "assistant",
+    "text": "It now deletes a drive only after each donation number comes back and matches, not just on a 200."
+   },
+   {
+    "role": "user",
+    "text": "what port does the dev server use now, 8080 is taken"
+   },
+   {
+    "role": "assistant",
+    "text": "It reads `PORT` and falls back to 8080. I set 8081 in your local `.env`."
+   },
+   {
+    "role": "user",
+    "text": "new topic. a donor rang today, got a fever the day after giving. nurse didnt know what to do in the system"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no flow for that. I can add a \"donor called back\" action on the donation."
+   },
+   {
+    "role": "user",
+    "text": "the moment thats saved every unit from that donation goes on hold, dont wait for a doctor. if a hospital already has one someone phones them, no email, and the screen stays open till they type who they spoke to"
+   },
+   {
+    "role": "assistant",
+    "text": "Saving places the hold immediately, and the action can't be closed until a name at the hospital is entered. Should symptoms be picked from a list?"
+   },
+   {
+    "role": "user",
+    "text": "no, write down what they actually said. and it goes for any call up to 14 days after donating"
+   },
+   {
+    "role": "assistant",
+    "text": "It's free text stored exactly as typed, and the action is offered on any donation from the last 14 days."
+   },
+   {
+    "role": "user",
+    "text": "the fridge list takes ages to open"
+   },
+   {
+    "role": "assistant",
+    "text": "It was loading every unit ever stored. It now loads only those still in stock."
+   },
+   {
+    "role": "user",
+    "text": "it also sorts 10 before 9"
+   },
+   {
+    "role": "assistant",
+    "text": "The unit column was being sorted as text. It sorts numerically now."
+   },
+   {
+    "role": "user",
+    "text": "and the header scrolls away"
+   },
+   {
+    "role": "assistant",
+    "text": "Made it sticky."
+   },
+   {
+    "role": "user",
+    "text": "what was the gradle flag to skip tests"
+   },
+   {
+    "role": "assistant",
+    "text": "`-x test` on the command line."
+   },
+   {
+    "role": "user",
+    "text": "good. one more, urgent appeals. we are out of o neg every other week"
+   },
+   {
+    "role": "assistant",
+    "text": "I can send a targeted text to O negative donors when stock drops below a level you set."
+   },
+   {
+    "role": "user",
+    "text": "only people who can really give by the last slot we're offering, last time deferred folk got it and were cross. and max one in six weeks"
+   },
+   {
+    "role": "assistant",
+    "text": "The list drops anyone deferred past the last offered slot, and anyone who had an appeal in the last six weeks."
+   },
+   {
+    "role": "user",
+    "text": "and dont blast everyone. 200 at a time, next 200 only if there are still empty slots after two hours"
+   },
+   {
+    "role": "assistant",
+    "text": "Sends go in batches of 200, with the next one after two hours only while slots remain open."
+   },
+   {
+    "role": "user",
+    "text": "ktlint complains about wildcard imports again"
+   },
+   {
+    "role": "assistant",
+    "text": "Expanded them in the four new files; it's clean now."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how van tablets and the server catch up after working without signal",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Questionnaire answers from two tablets are never mixed; the nurse picks one whole set."
+     },
+     {
+      "said": "c3",
+      "text": "Deferrals are uploaded before any other record."
+     },
+     {
+      "said": "c3",
+      "text": "A tablet that has not synced for 24 hours cannot open a new drive."
+     },
+     {
+      "said": "c3",
+      "text": "A tablet keeps a drive's data until the server has listed every donation number back."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c3b",
+    "about": "what staff do when a donor rings in unwell after giving",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Saving such a call, for any donation of the last 14 days, puts every unit from it on hold at once without waiting for a doctor."
+     },
+     {
+      "said": "c3",
+      "text": "A hospital that already has a unit is phoned, not emailed, and the screen stays open until the person spoken to is entered."
+     },
+     {
+      "said": "c3",
+      "text": "The symptoms are written down in the donor's own words, not picked from a list."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the nightly backup mail says FAILED"
+   },
+   {
+    "role": "assistant",
+    "text": "The dump ran out of space: old archives were never pruned. I can keep 30 days and delete the rest."
+   },
+   {
+    "role": "user",
+    "text": "check theyre really on the second disk too before you delete anything"
+   },
+   {
+    "role": "assistant",
+    "text": "All of the older ones are on the second disk with matching checksums. Pruned, and tonight's run has room."
+   },
+   {
+    "role": "user",
+    "text": "drive leads are moaning. people cancel after the reminder and theres no time to fill the chair, two days is too short"
+   },
+   {
+    "role": "assistant",
+    "text": "I can move the send earlier. How many days?"
+   },
+   {
+    "role": "user",
+    "text": "make it three"
+   },
+   {
+    "role": "assistant",
+    "text": "Reminders now go three days ahead at 17:00, with the same text and Sunday handling."
+   },
+   {
+    "role": "user",
+    "text": "also when someone replies NO we text back asking are you sure and most never answer so the chair stays blocked"
+   },
+   {
+    "role": "assistant",
+    "text": "The reply handler waits for a second confirmation before releasing the slot."
+   },
+   {
+    "role": "user",
+    "text": "drop that. a no frees the chair there and then, and dont text anything back, we pay per message"
+   },
+   {
+    "role": "assistant",
+    "text": "A \"no\" now releases the slot immediately and nothing is sent back."
+   },
+   {
+    "role": "user",
+    "text": "what does the replies table keep"
+   },
+   {
+    "role": "assistant",
+    "text": "Sender, body, received time and which appointment it matched. There's no purge on it yet."
+   },
+   {
+    "role": "user",
+    "text": "leave it for now. show me the diff for the handler"
+   },
+   {
+    "role": "assistant",
+    "text": "It's 14 lines: the pending-confirmation state is gone and `release(slot)` is called directly."
+   },
+   {
+    "role": "user",
+    "text": "fine"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed."
+   },
+   {
+    "role": "user",
+    "text": "is the staging cert about to expire? got a mail"
+   },
+   {
+    "role": "assistant",
+    "text": "It expires in 12 days. The renewal timer is disabled on that host, so I turned it on and renewed once by hand."
+   },
+   {
+    "role": "user",
+    "text": "nice"
+   },
+   {
+    "role": "user",
+    "text": "now hospital orders. the picker gave st. aldric units that expire in 30 days while we binned some that had 2 days left"
+   },
+   {
+    "role": "assistant",
+    "text": "The picker sorts by donation number, not expiry. I'll sort by expiry so the oldest go first."
+   },
+   {
+    "role": "user",
+    "text": "yes oldest first. except newborn exchange orders, those only get units under 5 days old"
+   },
+   {
+    "role": "assistant",
+    "text": "Exchange orders for newborns are limited to units less than 5 days from collection."
+   },
+   {
+    "role": "user",
+    "text": "and the trauma hospital, two o neg units are always held back for them. routine orders cant touch those"
+   },
+   {
+    "role": "assistant",
+    "text": "Two O negative units are now reserved for the trauma hospital and invisible to routine orders."
+   },
+   {
+    "role": "user",
+    "text": "if theres not enough of a group it quietly substitutes o neg. i just saw it in the log: SUBST A- -> O- order 8812"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the fallback in `OrderPicker.fill`. I can remove it or make it ask."
+   },
+   {
+    "role": "user",
+    "text": "make it ask. o neg only goes out in place of another group when the blood bank officer clicks it"
+   },
+   {
+    "role": "assistant",
+    "text": "The order now stays short and shows a button that only the blood bank officer can press."
+   },
+   {
+    "role": "user",
+    "text": "returns. they send units back sometimes"
+   },
+   {
+    "role": "assistant",
+    "text": "Returned units currently go straight back to available stock."
+   },
+   {
+    "role": "user",
+    "text": "if it was out of their fridge more than 30 min its discarded, not restocked"
+   },
+   {
+    "role": "assistant",
+    "text": "The return form now asks for minutes out of the fridge and discards anything over 30."
+   },
+   {
+    "role": "user",
+    "text": "the label printer on the bench prints everything 3mm to the left"
+   },
+   {
+    "role": "assistant",
+    "text": "The ZPL has a fixed left offset of zero. I added a per-printer offset setting and set this one to 24 dots."
+   },
+   {
+    "role": "user",
+    "text": "better. bump the version"
+   },
+   {
+    "role": "assistant",
+    "text": "Bumped to 2.8.0 with a changelog line for reminders and order picking."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "the text sent ahead of an appointment and how replies are treated",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "The reminder goes three days before the appointment."
+     },
+     {
+      "said": "c1",
+      "text": "The reminder never mentions blood group, health or how the last visit went, because phones are shared."
+     },
+     {
+      "said": "c1",
+      "text": "Nothing is sent on a Sunday; what falls on a Sunday goes on Saturday morning."
+     },
+     {
+      "said": "c4",
+      "text": "A reply of no frees the chair at once, and nothing is texted back."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "The reminder goes two days before the appointment."
+     }
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "choosing which units go out to hospitals and what comes back",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "Oldest units go first, except that newborn exchange orders get only units under 5 days old."
+     },
+     {
+      "said": "c4",
+      "text": "Two O negative units are always held back for the trauma hospital and routine orders cannot take them."
+     },
+     {
+      "said": "c4",
+      "text": "O negative replaces another group only when the blood bank officer clicks to allow it."
+     },
+     {
+      "said": "c4",
+      "text": "A returned unit that was out of the hospital's fridge for more than 30 minutes is discarded."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "booking page is throwing a 500 on the church hall drive"
+   },
+   {
+    "role": "assistant",
+    "text": "That drive has no end time in the database, so the slot generator divides by nothing. I added a check and set the end time from the venue's usual hours."
+   },
+   {
+    "role": "user",
+    "text": "add a not null on it"
+   },
+   {
+    "role": "assistant",
+    "text": "Migration added."
+   },
+   {
+    "role": "user",
+    "text": "at the school drive yesterday chairs stood empty all morning while we turned people away online. holding back walk in chairs all day is wrong"
+   },
+   {
+    "role": "assistant",
+    "text": "I can hold them only for part of the session. When do walk-ins actually arrive?"
+   },
+   {
+    "role": "user",
+    "text": "after work. keep them only from 4pm, and then one in three"
+   },
+   {
+    "role": "assistant",
+    "text": "Before 16:00 every chair is bookable; from 16:00 one in three is kept for walk-ins."
+   },
+   {
+    "role": "user",
+    "text": "and no first timers in the first half hour, the team is still setting up and a long interview backs everything up"
+   },
+   {
+    "role": "assistant",
+    "text": "First-time slots now start no earlier than 30 minutes after opening."
+   },
+   {
+    "role": "user",
+    "text": "how many venues have no end time, any others like that hall"
+   },
+   {
+    "role": "assistant",
+    "text": "Three more, all church or village halls imported from the old spreadsheet. I filled them from usual hours and listed them for you to check."
+   },
+   {
+    "role": "user",
+    "text": "ill check friday"
+   },
+   {
+    "role": "user",
+    "text": "can the venue map be smaller on phones, it pushes the times off screen"
+   },
+   {
+    "role": "assistant",
+    "text": "I capped it at a third of the viewport height and collapsed it behind a \"show map\" link under 400 px."
+   },
+   {
+    "role": "user",
+    "text": "good, put it on staging"
+   },
+   {
+    "role": "assistant",
+    "text": "Deployed to staging."
+   },
+   {
+    "role": "user",
+    "text": "the dependabot pr for ktor, safe?"
+   },
+   {
+    "role": "assistant",
+    "text": "It's a patch release with two fixes in the client timeout handling. Tests pass on the branch."
+   },
+   {
+    "role": "user",
+    "text": "merge it"
+   },
+   {
+    "role": "assistant",
+    "text": "Merged."
+   },
+   {
+    "role": "user",
+    "text": "bigger problem. 14 boxes quarantined this month and quality says nearly all were fine. its the lid being opened to drop bags in"
+   },
+   {
+    "role": "assistant",
+    "text": "The logs show short spikes to 11 or 12 \u00b0C lasting a few minutes. I can judge by time above the limit instead of any single reading."
+   },
+   {
+    "role": "user",
+    "text": "yes, only quarantine if its over 10 for more than 15 minutes added up over the trip"
+   },
+   {
+    "role": "assistant",
+    "text": "Intake now sums the minutes above 10 \u00b0C and quarantines only past 15."
+   },
+   {
+    "role": "user",
+    "text": "also the platelet box keeps failing for being cold lol"
+   },
+   {
+    "role": "assistant",
+    "text": "It's being checked against the red cell limit. Platelets are normally kept warm, so what range should that box use?"
+   },
+   {
+    "role": "user",
+    "text": "20 to 24 for platelet boxes"
+   },
+   {
+    "role": "assistant",
+    "text": "Platelet boxes are now checked against 20 to 24 \u00b0C."
+   },
+   {
+    "role": "user",
+    "text": "the intake screen says Celcius"
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed the spelling to Celsius there and in the export header."
+   },
+   {
+    "role": "user",
+    "text": "rerun last months files through it, dry run, just tell me"
+   },
+   {
+    "role": "assistant",
+    "text": "With the new check, 2 of the 14 would still be quarantined and the other 12 would pass. Nothing was changed in the database."
+   },
+   {
+    "role": "user",
+    "text": "send that to quality as a csv"
+   },
+   {
+    "role": "assistant",
+    "text": "Written to `reports/coolbox-dryrun.csv` for you to attach; I can't mail it from here."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "who can book which places at a mobile drive, and when",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "First-time donors can book only the two chairs next to the nurse desk."
+     },
+     {
+      "said": "c2",
+      "text": "A donor holds only one future booking, except rare-group donors, who can hold two."
+     },
+     {
+      "said": "c5",
+      "text": "Chairs are kept for walk-ins only from 4pm, and then one chair in three."
+     },
+     {
+      "said": "c5",
+      "text": "No first-time donor is booked in the first half hour of a drive."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "One chair in four is kept for walk-ins all day."
+     }
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "checking the transport boxes when they reach the centre",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A box with no logger file is held for 24 hours for the driver to bring the file, and only then treated as too warm."
+     },
+     {
+      "said": "c1",
+      "text": "Only a quality officer can release a quarantined box, never the van nurse."
+     },
+     {
+      "said": "c5",
+      "text": "A box is quarantined when it was over 10 degrees for more than 15 minutes added up over the trip."
+     },
+     {
+      "said": "c5",
+      "text": "Platelet boxes are checked against a range of 20 to 24 degrees."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "Any single reading over 10 degrees quarantines the box."
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "tests take 9 minutes now, why"
+   },
+   {
+    "role": "assistant",
+    "text": "The order picker tests start a fresh Postgres container for each class. Sharing one container brings the run to about 3 minutes."
+   },
+   {
+    "role": "user",
+    "text": "do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, 2 min 50 s."
+   },
+   {
+    "role": "user",
+    "text": "one of them is flaky, OrderPickerTest something with dates"
+   },
+   {
+    "role": "assistant",
+    "text": "It builds expiry dates from the current time and breaks just before midnight. I gave the picker a fixed clock in tests."
+   },
+   {
+    "role": "user",
+    "text": "good catch"
+   },
+   {
+    "role": "user",
+    "text": "nice. so the appeal on monday, we had complaints. same regulars get asked every time there is a shortage"
+   },
+   {
+    "role": "assistant",
+    "text": "With a six week gap a regular can be asked eight times a year. I can widen it."
+   },
+   {
+    "role": "user",
+    "text": "twelve weeks. but some love it, let them tick \"call me any time\" and then no limit for them"
+   },
+   {
+    "role": "assistant",
+    "text": "The gap is now twelve weeks, and donors who tick \"call me any time\" have no limit."
+   },
+   {
+    "role": "user",
+    "text": "and someone 70km away got it"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no distance filter at all. What cutoff would you like?"
+   },
+   {
+    "role": "user",
+    "text": "over 30km from any drive with a free chair, leave them out"
+   },
+   {
+    "role": "assistant",
+    "text": "Donors more than 30 km from every drive with open places are now excluded."
+   },
+   {
+    "role": "user",
+    "text": "what timezone does the server log in"
+   },
+   {
+    "role": "assistant",
+    "text": "UTC. The admin screens convert to local time, the log files don't."
+   },
+   {
+    "role": "user",
+    "text": "can the logs rotate daily, todays is 2gb"
+   },
+   {
+    "role": "assistant",
+    "text": "Added daily rotation with 14 days kept."
+   },
+   {
+    "role": "user",
+    "text": "git says i have a detached head, what did i do"
+   },
+   {
+    "role": "assistant",
+    "text": "You checked out the tag `v2.8.0` directly. `git switch main` takes you back; you have no commits to lose."
+   },
+   {
+    "role": "user",
+    "text": "phew"
+   },
+   {
+    "role": "assistant",
+    "text": "All good."
+   },
+   {
+    "role": "user",
+    "text": "can you delete the old branches that are merged"
+   },
+   {
+    "role": "assistant",
+    "text": "Eleven local branches are fully merged into main. I deleted them and left the remote ones alone."
+   },
+   {
+    "role": "user",
+    "text": "fine"
+   },
+   {
+    "role": "user",
+    "text": "now the waiting time between donations. man came today, bag was stopped at 150ml last month because he felt faint, system let him book again"
+   },
+   {
+    "role": "assistant",
+    "text": "An incomplete donation is stored as \"abandoned\" and the interval check ignores those. Should a partial one count?"
+   },
+   {
+    "role": "user",
+    "text": "if less than half a bag came out it still counts as a full one for the wait"
+   },
+   {
+    "role": "assistant",
+    "text": "Any donation that was started, however little was collected, now starts the full waiting period."
+   },
+   {
+    "role": "user",
+    "text": "our medical officer wants to shorten it for some rare group donors when we're desperate. only she can, max two weeks off, one visit at a time and her name stays on it"
+   },
+   {
+    "role": "assistant",
+    "text": "I've added a single-visit override for her role that takes at most two weeks off and records who granted it."
+   },
+   {
+    "role": "user",
+    "text": "what about platelet donors, they are being told to wait 12 weeks before whole blood"
+   },
+   {
+    "role": "assistant",
+    "text": "The check treats every donation type the same."
+   },
+   {
+    "role": "user",
+    "text": "after platelets its only 4 weeks before whole blood"
+   },
+   {
+    "role": "assistant",
+    "text": "A platelet donation now blocks whole blood for four weeks only."
+   },
+   {
+    "role": "user",
+    "text": "add tests for those three and push"
+   },
+   {
+    "role": "assistant",
+    "text": "Three tests added, all green, pushed to main."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "sending out urgent appeals when stock of a group runs low",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Only donors who can actually give by the last offered slot are asked."
+     },
+     {
+      "said": "c3",
+      "text": "Appeals go out 200 at a time, and the next 200 only if slots are still empty after two hours."
+     },
+     {
+      "said": "c6",
+      "text": "A donor gets at most one appeal in twelve weeks, unless they ticked 'call me any time', which removes the limit."
+     },
+     {
+      "said": "c6",
+      "text": "Donors more than 30 km from every drive with a free chair are left out."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c3",
+      "text": "A donor gets at most one appeal in six weeks."
+     }
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "the waiting time before someone may give whole blood again",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "A donation stopped with less than half a bag still counts as a full one for the wait."
+     },
+     {
+      "said": "c6",
+      "text": "Only the medical officer can shorten the wait, by at most two weeks, for one visit, with her name recorded."
+     },
+     {
+      "said": "c6",
+      "text": "After a platelet donation the wait for whole blood is only four weeks."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

@@ -1,0 +1,12 @@
+{
+ "name": "wellspring",
+ "what": "The software of a regional blood donation service (Kotlin server, TypeScript booking page, Android tablets on the collection vans) for drive bookings, donor screening, bag labelling, cool-box transport, hospital orders and donor appeals",
+ "quiet": [
+  "password resets and two-step sign-in for staff accounts",
+  "printing milestone awards and pins for long-serving donors",
+  "fonts and layout of the public website's news articles",
+  "mileage and fuel claims from the van drivers",
+  "ordering biscuits, juice, cups and plasters for drives",
+  "offering the public pages in a second language"
+ ]
+}

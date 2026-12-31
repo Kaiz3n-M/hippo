@@ -2,7 +2,7 @@
 
 30 December 2026. [Plan](PLAN.md), material, checks, marks and arms were fixed in 379e12c before the first session that counts; one run, no bar moved. 688 sessions of Claude Haiku 5.5 on 20 invented repositories with 16 to 54 notes, $4.19 at list price, 2.2 hours. Every session: [results.json](results.json).
 
-**All four bars held: in a small project agents did what had been decided in 49% of the sessions with all notes at the start, against 32% with hippo-mem choosing.** The other arm was the build in which the running server chooses the notes of a message (eval/first; in no release yet).
+**All four bars held: in a small project agents did what had been decided in 49% of the sessions with all notes at the start, against 32% with hippo-mem choosing.** The other arm was the build in which the running server chooses the notes of a message (eval/first; an option from 0.34.0 on, off by default).
 
 | bar | default (a) | all notes (b) | |
 |---|---:|---:|---|
@@ -34,7 +34,7 @@ All notes against 0.33.0: +22.5 points (+13.7 to +31.8), one session a task. The
 ## Half fail with everything in view
 
 In 109 of 213 sessions with all notes a decision was still not kept, and 25 tasks nobody solved in any arm. Read afterwards, one session or more of each of the 25: the agent had mostly seen the decision, named it in its answer, and left it out because the note calls it "planned", "not yet implemented", "not agreed yet". Counted by words, after the fact and so only a hint: parts whose note says so were kept in 146 of 297 cases with all notes, others in 249 of 306.
-Partly that is right of the agent, and partly our material: in it people settle things "for later". But it is also how `capture` words a note, and nothing hippo-mem finds or shows better can mend it. It is the next thing to look at.
+Partly that is right of the agent, and partly our material: in it people settle things "for later". But it is also how `capture` words a note, and nothing hippo-mem finds or shows better can mend it. It was looked at next: [other words](../../wording/PILOT.md) and [a line above the notes](../../heading/PILOT.md) changed nothing, [a stronger model](../../models/PLAN.md) did, and with it the default was level with all notes.
 
 ## What it does not show
 

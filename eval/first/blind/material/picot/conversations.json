@@ -1,0 +1,1191 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "hiya! first job, the price list page is showing last years blank polos"
+   },
+   {
+    "role": "assistant",
+    "text": "Hello! The page reads from an old catalogue file that was never swapped out. I can point it at the new supplier sheet."
+   },
+   {
+    "role": "user",
+    "text": "yes please, nan will be thrilled"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, the new polos and their colours are showing. Two discontinued styles dropped off the list."
+   },
+   {
+    "role": "user",
+    "text": "perfect. now a sad one. someone brought in her own wedding cardigan last week and we put a hole in it"
+   },
+   {
+    "role": "assistant",
+    "text": "Oh no. At the moment the order screen treats brought-in items just like our own stock. What would you like it to do differently?"
+   },
+   {
+    "role": "user",
+    "text": "we only take their stuff if they bring a spare one too, or sign a note saying we dont replace spoiled items"
+   },
+   {
+    "role": "assistant",
+    "text": "The counter screen will ask for one or the other before the order can be saved. I'll word the note plainly."
+   },
+   {
+    "role": "user",
+    "text": "and waterproofs with a membrane, only if the design goes on a sleeve. never the body, it lets the rain in. and they initial the care label at the counter so theres no arguing which one was theirs"
+   },
+   {
+    "role": "assistant",
+    "text": "Membrane garments will offer sleeve positions only, and the order can't be saved until the label is ticked as initialled."
+   },
+   {
+    "role": "user",
+    "text": "why are there two folders called assets"
+   },
+   {
+    "role": "assistant",
+    "text": "One is the source and the other is the built output. The built one can be ignored by git, I've added it."
+   },
+   {
+    "role": "user",
+    "text": "lovely. btw is elixir 1.17 ok to move to or will something explode"
+   },
+   {
+    "role": "assistant",
+    "text": "The dependencies all support it. There's one deprecation in the mailer config that's a one line change."
+   },
+   {
+    "role": "user",
+    "text": "go on then"
+   },
+   {
+    "role": "assistant",
+    "text": "Upgraded, fixed the config line and the tests are green."
+   },
+   {
+    "role": "user",
+    "text": "next, logos. the plumbing firm asked for their stitch file so they could take it to someone else 😬"
+   },
+   {
+    "role": "assistant",
+    "text": "At present any customer can download the file for their own design. I can take that button away."
+   },
+   {
+    "role": "user",
+    "text": "yes, they never get the file as part of the order. they can buy it, separate release fee"
+   },
+   {
+    "role": "assistant",
+    "text": "Download hidden for customers, and a release fee item that unlocks it once paid."
+   },
+   {
+    "role": "user",
+    "text": "and the digitising fee, mum says we give it back as credit once theyve had 100 pieces of that logo"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll keep a running count per logo and add the credit to their account when it reaches a hundred."
+   },
+   {
+    "role": "user",
+    "text": "also if they want it much bigger or smaller thats a new digitising job. say more than 15 percent either way"
+   },
+   {
+    "role": "assistant",
+    "text": "Resizing within 15 percent reuses the file, beyond that the order adds a new digitising line."
+   },
+   {
+    "role": "user",
+    "text": "a customer says our contact form sends twice"
+   },
+   {
+    "role": "assistant",
+    "text": "The button stays clickable while it sends. It now locks after the first press."
+   },
+   {
+    "role": "user",
+    "text": "the search box on the orders page does nothing when i press enter"
+   },
+   {
+    "role": "assistant",
+    "text": "It only listens for clicks on the button. Enter works now too."
+   },
+   {
+    "role": "user",
+    "text": "can the svelte dev server stop opening a new tab every time"
+   },
+   {
+    "role": "assistant",
+    "text": "It's the open flag in the vite config. Turned off."
+   },
+   {
+    "role": "user",
+    "text": "bless. and how long do we hang on to files, gran says forever, the disk says no"
+   },
+   {
+    "role": "assistant",
+    "text": "I could delete after a set time since the last order, with or without asking first."
+   },
+   {
+    "role": "user",
+    "text": "five years from the last order, then ask the customer before we bin it"
+   },
+   {
+    "role": "assistant",
+    "text": "A yearly check that lists files untouched for five years and emails the customer before anything is removed."
+   },
+   {
+    "role": "user",
+    "text": "name lists next. the netball club sent 30 names in an excel and the import capitalised McKenna wrong"
+   },
+   {
+    "role": "assistant",
+    "text": "The importer title-cases every name. That breaks Mc, van, and anything deliberately lower case."
+   },
+   {
+    "role": "user",
+    "text": "just stitch exactly what they typed. odd capitals and all. no auto correcting anything"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll strip only the stray spaces at the ends and leave every character as it was typed."
+   },
+   {
+    "role": "user",
+    "text": "ta!"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "taking on work on clothing that the customer already owns",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A customer's own item is accepted only with a spare one or a signed note that spoiled items are not replaced."
+     },
+     {
+      "said": "c1",
+      "text": "Waterproofs with a membrane are taken only for a design on the sleeve, never on the body."
+     },
+     {
+      "said": "c1",
+      "text": "The customer initials the care label of each item at the counter."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c1b",
+    "about": "ownership, fees and keeping of a customer's digitised logo",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "The customer gets the stitch file only by paying a separate release fee."
+     },
+     {
+      "said": "c1",
+      "text": "The digitising fee comes back as credit once 100 pieces with that logo have been ordered."
+     },
+     {
+      "said": "c1",
+      "text": "Resizing a design by more than 15 percent counts as a new digitising job."
+     },
+     {
+      "said": "c1",
+      "text": "Five years after the last order the customer is asked before the file is deleted."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning! the label printer is printing everything sideways"
+   },
+   {
+    "role": "assistant",
+    "text": "The print job is being sent as portrait to a landscape roll. Swapping the orientation in the print settings sorts it."
+   },
+   {
+    "role": "user",
+    "text": "yep that did it. ok so we had a disaster, machine 2 chewed a hoodie in the middle of the rugby order"
+   },
+   {
+    "role": "assistant",
+    "text": "Poor hoodie. The order screen has no way to mark one piece as spoiled, so I'd start there."
+   },
+   {
+    "role": "user",
+    "text": "when that happens the replacement gets ordered that same day, before anyone even rings the customer"
+   },
+   {
+    "role": "assistant",
+    "text": "Marking a piece spoiled will raise the supplier order straight away, then put a call on someone's list."
+   },
+   {
+    "role": "user",
+    "text": "and dont hold the other 19 back. send them, and we drive the late one round to them ourselves"
+   },
+   {
+    "role": "assistant",
+    "text": "The order splits, and the replacement is marked for you to drop round, with no collection text."
+   },
+   {
+    "role": "user",
+    "text": "i want to see which machine keeps doing it, head number too. not the operator though, last thing we want is jamie feeling blamed"
+   },
+   {
+    "role": "assistant",
+    "text": "Each spoil gets logged with machine and head, with no operator field."
+   },
+   {
+    "role": "user",
+    "text": "if one head does three in a week pull it out of the queue till its been serviced"
+   },
+   {
+    "role": "assistant",
+    "text": "Three within seven days marks the head unavailable until someone records a service."
+   },
+   {
+    "role": "user",
+    "text": "the python bridge printed a big red traceback this morning"
+   },
+   {
+    "role": "assistant",
+    "text": "Machine 1 was switched off and the connection attempt wasn't caught. It now logs one line and tries again."
+   },
+   {
+    "role": "user",
+    "text": "what does mix format actually change, i got a huge diff"
+   },
+   {
+    "role": "assistant",
+    "text": "Mostly line breaks and brackets, no behaviour. It's worth committing on its own so it doesn't hide real changes."
+   },
+   {
+    "role": "user",
+    "text": "ok commit it on its own"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed as a formatting only change."
+   },
+   {
+    "role": "user",
+    "text": "now placement. jamie and nan put left chest logos in different places and a customer noticed"
+   },
+   {
+    "role": "assistant",
+    "text": "The design record only says \"left chest\" with no measurements. I can store offsets per position. Measured from where?"
+   },
+   {
+    "role": "user",
+    "text": "line it up with the second button down, and in from the placket. never from the collar, collars are all different"
+   },
+   {
+    "role": "assistant",
+    "text": "The position is stored against the second button and the placket, and shown on the job sheet with a little diagram."
+   },
+   {
+    "role": "user",
+    "text": "kids stuff, anything under age 9, shrink the design to 80 percent. and caps with a seam down the front, no lettering under 8mm high, it falls into the seam"
+   },
+   {
+    "role": "assistant",
+    "text": "Sizes below nine print at 80 percent, and seamed caps refuse lettering under 8 mm."
+   },
+   {
+    "role": "user",
+    "text": "can i get the old orders into a spreadsheet for the accountant"
+   },
+   {
+    "role": "assistant",
+    "text": "There's an export on the orders page. I've added a date range so you can take just last year."
+   },
+   {
+    "role": "user",
+    "text": "the logo upload fails for big files"
+   },
+   {
+    "role": "assistant",
+    "text": "The limit was 2 MB. I've raised it to 20."
+   },
+   {
+    "role": "user",
+    "text": "nan cant read the job numbers on screen, can they be bigger"
+   },
+   {
+    "role": "assistant",
+    "text": "I've made the job number larger and bold on the order and queue pages."
+   },
+   {
+    "role": "user",
+    "text": "good. can you make the job sheet fit on one page, its spilling onto two"
+   },
+   {
+    "role": "assistant",
+    "text": "The diagram was too big. I've shrunk it and tightened the margins, one page now."
+   },
+   {
+    "role": "user",
+    "text": "quotes now. how does it work out the price at the moment"
+   },
+   {
+    "role": "assistant",
+    "text": "A flat price per garment type plus whatever someone types into the stitching box."
+   },
+   {
+    "role": "user",
+    "text": "thats why nan and mum give different prices. price per piece goes by stitch count, in steps of 5000"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll band it, one price up to 5000 stitches, the next up to 10000 and so on, read from the digitised file."
+   },
+   {
+    "role": "user",
+    "text": "and discount kicks in at 25 pieces"
+   },
+   {
+    "role": "assistant",
+    "text": "A quantity discount from 25 pieces. You can set the percentage on the settings page."
+   },
+   {
+    "role": "user",
+    "text": "ace, thank you"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "what happens when a piece is damaged on a machine",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "The replacement garment is ordered the same day, before the customer is rung."
+     },
+     {
+      "said": "c2",
+      "text": "The rest of the order is sent, and the workshop drives the late piece round to the customer."
+     },
+     {
+      "said": "c2",
+      "text": "Damage is logged by machine and head, never by operator."
+     },
+     {
+      "said": "c2",
+      "text": "A head with three spoils in a week is taken out of the queue until serviced."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c2b",
+    "about": "where a design goes on a garment and at what size",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Left chest is lined up with the second button down and in from the placket, never from the collar."
+     },
+     {
+      "said": "c2",
+      "text": "For children under nine the design is shrunk to 80 percent."
+     },
+     {
+      "said": "c2",
+      "text": "Caps with a seam down the front take no lettering under 8 mm high."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the tests are failing on my laptop but not yours?? something about a timezone"
+   },
+   {
+    "role": "assistant",
+    "text": "One test builds a date from the local clock and yours is on a different zone. I'll pin the test to UTC."
+   },
+   {
+    "role": "user",
+    "text": "ta. ok names again. the dance school sent \"Persephone-Rose\" and it came out tiny, unreadable"
+   },
+   {
+    "role": "assistant",
+    "text": "The layout shrinks the lettering to fit the width. Long names get very small."
+   },
+   {
+    "role": "user",
+    "text": "dont shrink. anything over 14 characters goes back to them to shorten"
+   },
+   {
+    "role": "assistant",
+    "text": "Names over fourteen characters are flagged and an email asks the customer for a shorter version."
+   },
+   {
+    "role": "user",
+    "text": "also we stitched two Ollys last month and there was only one Olly. double paste"
+   },
+   {
+    "role": "assistant",
+    "text": "I can remove exact duplicates on import."
+   },
+   {
+    "role": "user",
+    "text": "dont remove, there really are two Emmas sometimes. ask them once before we start"
+   },
+   {
+    "role": "assistant",
+    "text": "The list is held until the customer confirms any repeated names, asked a single time."
+   },
+   {
+    "role": "user",
+    "text": "is there a shortcut to run just one test"
+   },
+   {
+    "role": "assistant",
+    "text": "mix test with the file path and a line number runs only that one."
+   },
+   {
+    "role": "user",
+    "text": "whats the python bridge doing when it says \"head busy\""
+   },
+   {
+    "role": "assistant",
+    "text": "It's waiting for the machine to finish the current frame before sending the next file. It retries every few seconds, so that message is normal."
+   },
+   {
+    "role": "user",
+    "text": "can the message say something friendlier then"
+   },
+   {
+    "role": "assistant",
+    "text": "It now reads \"waiting for the machine to finish\"."
+   },
+   {
+    "role": "user",
+    "text": "righto. queue next. jamie spends half his day rethreading"
+   },
+   {
+    "role": "assistant",
+    "text": "The queue runs jobs in the order they were booked. It could put jobs with similar thread colours next to each other."
+   },
+   {
+    "role": "user",
+    "text": "yes but group by the backing they need, not the thread colour. swapping backing is what eats the time"
+   },
+   {
+    "role": "assistant",
+    "text": "Jobs needing the same backing will be run together."
+   },
+   {
+    "role": "user",
+    "text": "what's the difference between assign and assign_new"
+   },
+   {
+    "role": "assistant",
+    "text": "assign always sets the value, assign_new only sets it if it isn't there yet."
+   },
+   {
+    "role": "user",
+    "text": "white garments go first thing, before anything with dark thread, or we get black fluff all over them"
+   },
+   {
+    "role": "assistant",
+    "text": "White garment jobs are placed at the start of each day, ahead of dark thread work."
+   },
+   {
+    "role": "user",
+    "text": "and stop it putting 2 polos on the six head, waste of setup. under 6 pieces goes on the single"
+   },
+   {
+    "role": "assistant",
+    "text": "Jobs below six pieces are assigned to the single head."
+   },
+   {
+    "role": "user",
+    "text": "the queue page scrolls back to the top every refresh, very annoying"
+   },
+   {
+    "role": "assistant",
+    "text": "The whole list is re-rendered on each update. Keying the rows keeps your place."
+   },
+   {
+    "role": "user",
+    "text": "fix pls"
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed, it stays where you left it."
+   },
+   {
+    "role": "user",
+    "text": "can you delete the old feature branches"
+   },
+   {
+    "role": "assistant",
+    "text": "Three were already merged, so I removed those. One has unmerged work and I left it."
+   },
+   {
+    "role": "user",
+    "text": "now thread. we ran out of the royal blue 1843 halfway through friday"
+   },
+   {
+    "role": "assistant",
+    "text": "The system doesn't track cones, so it couldn't have warned you. I can add stock per colour and a low level alert. What should happen when a job's colour is out?"
+   },
+   {
+    "role": "user",
+    "text": "jamie just picks the closest shade and carries on, thats fine"
+   },
+   {
+    "role": "assistant",
+    "text": "The job sheet will let the operator choose the nearest shade and continue."
+   },
+   {
+    "role": "user",
+    "text": "but only from the same maker, the other brands shine differently and it shows"
+   },
+   {
+    "role": "assistant",
+    "text": "The picker will offer shades from the original maker's range only."
+   },
+   {
+    "role": "user",
+    "text": "and add the low stock thingy, 2 cones"
+   },
+   {
+    "role": "assistant",
+    "text": "An alert when a colour is down to two cones."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "taking in lists of personal names to be stitched",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "Names are stitched exactly as typed, odd capitals included, with no auto-correction."
+     },
+     {
+      "said": "c3",
+      "text": "A name longer than 14 characters goes back to the customer to shorten and is not shrunk."
+     },
+     {
+      "said": "c3",
+      "text": "Repeated names in a list are not removed; the customer is asked about them once before work starts."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c3b",
+    "about": "how waiting jobs are arranged on the embroidery machines",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Jobs are grouped by the backing they need, not by thread colour."
+     },
+     {
+      "said": "c3",
+      "text": "White garments run first thing in the day, before any dark thread."
+     },
+     {
+      "said": "c3",
+      "text": "Jobs under six pieces go on the single head, not the six head."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the deploy script says permission denied"
+   },
+   {
+    "role": "assistant",
+    "text": "The file lost its executable bit when it was copied over. I've put it back and it runs."
+   },
+   {
+    "role": "user",
+    "text": "ta. quotes. we just did a school order, 8 polos and 7 jumpers same badge, no discount. mum was cross"
+   },
+   {
+    "role": "assistant",
+    "text": "The discount counts per garment line and needs 25, so neither line came close."
+   },
+   {
+    "role": "user",
+    "text": "make it 12, and count everything with the same design together whatever garment or colour"
+   },
+   {
+    "role": "assistant",
+    "text": "Discount from twelve pieces, counted by design across garments and colours."
+   },
+   {
+    "role": "user",
+    "text": "do the names count"
+   },
+   {
+    "role": "assistant",
+    "text": "As they're on the same garments I'd include them."
+   },
+   {
+    "role": "user",
+    "text": "no, names are charged each and never count towards it"
+   },
+   {
+    "role": "assistant",
+    "text": "Names are priced per name and left out of the discount count."
+   },
+   {
+    "role": "user",
+    "text": "and people come back months later waving an old quote. good for 45 days, except schools who order before august, theirs holds till october"
+   },
+   {
+    "role": "assistant",
+    "text": "Quotes expire after 45 days, and school ones accepted before August stay valid into October."
+   },
+   {
+    "role": "user",
+    "text": "can you add a favicon, i drew a little bobbin, its in downloads"
+   },
+   {
+    "role": "assistant",
+    "text": "Added, resized to the usual sizes. It looks very sweet in the tab."
+   },
+   {
+    "role": "user",
+    "text": "the footer still says 2024"
+   },
+   {
+    "role": "assistant",
+    "text": "It was typed in by hand. It reads the current year now."
+   },
+   {
+    "role": "user",
+    "text": "ha thanks. rush jobs next. dad said yes to a next day one without asking anyone and we were here till 10"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no rush flag at all right now, people just type it in the notes. Who should be able to accept one?"
+   },
+   {
+    "role": "user",
+    "text": "only Sal. counter can write down they asked but cant promise a date. and its 20 quid flat per order, not a percentage"
+   },
+   {
+    "role": "assistant",
+    "text": "The counter records a rush request with no date, only Sal can confirm one, and confirmed ones add a flat 20 pounds."
+   },
+   {
+    "role": "user",
+    "text": "csv export of orders puts everything in one column in excel"
+   },
+   {
+    "role": "assistant",
+    "text": "Your Excel expects a different separator. I've added the marker line that tells it to split on commas."
+   },
+   {
+    "role": "user",
+    "text": "new designs cant be rushed unless its just lettering. and none at all the last two weeks of august, school uniform hell"
+   },
+   {
+    "role": "assistant",
+    "text": "Rush is offered on designs already on file or lettering only, and switched off for the final fortnight of August."
+   },
+   {
+    "role": "user",
+    "text": "where do the logs go on the shop pc"
+   },
+   {
+    "role": "assistant",
+    "text": "Into the log folder next to the app, one file a day."
+   },
+   {
+    "role": "user",
+    "text": "whats in the priv folder, can i delete it"
+   },
+   {
+    "role": "assistant",
+    "text": "It holds the database migrations and static files, so no. The only junk in there is an old seed dump, which is safe to remove."
+   },
+   {
+    "role": "user",
+    "text": "remove just the dump"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed."
+   },
+   {
+    "role": "user",
+    "text": "tabbing through the order form jumps all over"
+   },
+   {
+    "role": "assistant",
+    "text": "The fields were laid out in a different order from the page. Tab now goes top to bottom."
+   },
+   {
+    "role": "user",
+    "text": "last thing. proofs. we email a picture and people say \"it looks different\" when they collect"
+   },
+   {
+    "role": "assistant",
+    "text": "The picture is a screen render from the design file. Thread and fabric always look different from that."
+   },
+   {
+    "role": "user",
+    "text": "new designs get sewn out on a scrap of the same fabric, and they approve the photo of that. not the render"
+   },
+   {
+    "role": "assistant",
+    "text": "The proof step will require an uploaded sew-out photo, and the approval email shows that alone."
+   },
+   {
+    "role": "user",
+    "text": "and if they dont answer?"
+   },
+   {
+    "role": "assistant",
+    "text": "Currently nothing happens and the job sits there."
+   },
+   {
+    "role": "user",
+    "text": "give them 3 days then just go ahead"
+   },
+   {
+    "role": "assistant",
+    "text": "The job is released to the queue after three days without a reply."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how the price on a quote is worked out and how long it lasts",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "The price per piece goes by stitch count in steps of 5000."
+     },
+     {
+      "said": "c4",
+      "text": "The quantity discount starts at 12 pieces of one design, counted across garments and colours."
+     },
+     {
+      "said": "c4",
+      "text": "Names are charged one by one and never count towards the discount."
+     },
+     {
+      "said": "c4",
+      "text": "A quote is good for 45 days, except that school quotes from before August hold until October."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "The quantity discount starts at 25 pieces."
+     }
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "orders that somebody wants sooner than usual",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "Only Sal can accept a rush; the counter may note the request but not promise a date."
+     },
+     {
+      "said": "c4",
+      "text": "A rush costs a flat 20 pounds per order."
+     },
+     {
+      "said": "c4",
+      "text": "A new design cannot be rushed unless it is lettering only."
+     },
+     {
+      "said": "c4",
+      "text": "No rush orders are taken in the last two weeks of August."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "mix ecto.migrate says column \"cones\" already exists"
+   },
+   {
+    "role": "assistant",
+    "text": "You added it by hand in the database last week while testing. I've made the migration skip it if it's there."
+   },
+   {
+    "role": "user",
+    "text": "clever. so. jamie swapped the maroon on the cricket club crest and the chairman went spare"
+   },
+   {
+    "role": "assistant",
+    "text": "The picker let him take the nearest shade from the same maker, which it did correctly. A crest is evidently less forgiving."
+   },
+   {
+    "role": "user",
+    "text": "never swap on a club or school crest. and dont do half of it either, not even the names, the whole job waits for the cone"
+   },
+   {
+    "role": "assistant",
+    "text": "Crest orders will have no substitute option, and every part of the job pauses until the colour is in."
+   },
+   {
+    "role": "user",
+    "text": "and other stuff he shouldnt just pick either. text the customer a photo of the two cones side by side and get a yes"
+   },
+   {
+    "role": "assistant",
+    "text": "A substitute will be held until a photo has been texted and the customer has said yes."
+   },
+   {
+    "role": "user",
+    "text": "then stick the new shade on their design so next time matches this time"
+   },
+   {
+    "role": "assistant",
+    "text": "The accepted shade is saved to that customer's design and used on reorders."
+   },
+   {
+    "role": "user",
+    "text": "is there a nicer way to show thread colours than the number"
+   },
+   {
+    "role": "assistant",
+    "text": "I can put a small swatch beside each number, using the maker's colour values."
+   },
+   {
+    "role": "user",
+    "text": "yes swatches!"
+   },
+   {
+    "role": "assistant",
+    "text": "Added to the job sheet and the queue page."
+   },
+   {
+    "role": "user",
+    "text": "printing drops the colours though"
+   },
+   {
+    "role": "assistant",
+    "text": "Browsers leave out background colour when printing unless told otherwise. I've set the swatches to print."
+   },
+   {
+    "role": "user",
+    "text": "why is the queue page slow now"
+   },
+   {
+    "role": "assistant",
+    "text": "Each swatch was looking up its colour separately. I load them all once now and it's quick again."
+   },
+   {
+    "role": "user",
+    "text": "good. packing. last week a mum went home with the wrong kids hoodie"
+   },
+   {
+    "role": "assistant",
+    "text": "Finished items are listed by garment type, so bags get packed that way. That makes mixups easy with named kit."
+   },
+   {
+    "role": "user",
+    "text": "if its a big order, over ten names, bag per person. ten or fewer all go in one bag in list order"
+   },
+   {
+    "role": "assistant",
+    "text": "The packing list splits by wearer above ten names and stays as one list otherwise."
+   },
+   {
+    "role": "user",
+    "text": "can you bump phoenix while youre in the deps"
+   },
+   {
+    "role": "assistant",
+    "text": "Updated to the latest patch release, tests pass."
+   },
+   {
+    "role": "user",
+    "text": "and on kids bags no names on the outside at all, just the line number off their list"
+   },
+   {
+    "role": "assistant",
+    "text": "Child order labels will carry the list line number only."
+   },
+   {
+    "role": "user",
+    "text": "if somethings still to come, orange tape on the box and the collection text says how many are to follow"
+   },
+   {
+    "role": "assistant",
+    "text": "The packing screen will say to tape the box, and the text includes the count still to come."
+   },
+   {
+    "role": "user",
+    "text": "the text message has a typo, \"you're order\""
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed to \"your order\"."
+   },
+   {
+    "role": "user",
+    "text": "lol thanks. push it"
+   },
+   {
+    "role": "assistant",
+    "text": "Pushed to main."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "what is done when a colour of thread has run out",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "A substitute shade must come from the same maker."
+     },
+     {
+      "said": "c5",
+      "text": "Club and school crests never get a substitute, and no part of the job, names included, is stitched until the cone is in."
+     },
+     {
+      "said": "c5",
+      "text": "On other work the customer is texted a photo of the two cones side by side and must say yes."
+     },
+     {
+      "said": "c5",
+      "text": "An agreed substitute is saved on the customer's design and used again on reorders."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c3",
+      "text": "The operator may pick the closest shade himself and carry on."
+     }
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "how finished pieces are bagged and labelled for collection",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "Orders with more than ten names are bagged per person; ten or fewer go in one bag in list order."
+     },
+     {
+      "said": "c5",
+      "text": "Children's bag labels carry only the line number from the customer's list, no name."
+     },
+     {
+      "said": "c5",
+      "text": "A box with pieces still to come gets orange tape, and the collection text says how many will follow."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the three day thing bit us. bakery was on holiday, we stitched 40 aprons, they hate the lettering"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the auto release after no reply. It treated their silence as approval."
+   },
+   {
+    "role": "user",
+    "text": "silence is never a yes. after 5 days it drops out of the queue and somebody phones them"
+   },
+   {
+    "role": "assistant",
+    "text": "Unanswered proofs leave the queue after five days and appear on a phone list. Nothing gets stitched without an actual approval."
+   },
+   {
+    "role": "user",
+    "text": "also the butcher moaned at having to approve the exact same logo again"
+   },
+   {
+    "role": "assistant",
+    "text": "Every order currently asks for a proof. Reorders could skip it."
+   },
+   {
+    "role": "user",
+    "text": "skip it if nothings changed, unless its been more than 18 months since we last did it"
+   },
+   {
+    "role": "assistant",
+    "text": "No new proof for an unchanged reorder within 18 months, and a fresh one after that."
+   },
+   {
+    "role": "user",
+    "text": "can you check the email isnt going to spam, two people said"
+   },
+   {
+    "role": "assistant",
+    "text": "The sending domain is missing a record that mail providers look for. I've written out the line to add at your domain host."
+   },
+   {
+    "role": "user",
+    "text": "added it"
+   },
+   {
+    "role": "assistant",
+    "text": "It's showing up now and a test message passed."
+   },
+   {
+    "role": "user",
+    "text": "whats taking up space in uploads"
+   },
+   {
+    "role": "assistant",
+    "text": "Mostly sew-out photos at full phone size. I can shrink new ones on upload if you like."
+   },
+   {
+    "role": "user",
+    "text": "the machine 2 pc clock is an hour out"
+   },
+   {
+    "role": "assistant",
+    "text": "It isn't syncing its time automatically. Switching that on in the system settings fixes it, I can't reach it from here."
+   },
+   {
+    "role": "user",
+    "text": "brill. now a slightly awkward one. a dad asked for the football academy badge on one shirt and we just did it. the academy rang"
+   },
+   {
+    "role": "assistant",
+    "text": "There's nothing that checks who owns a design. I can flag crests and ask for proof of permission."
+   },
+   {
+    "role": "user",
+    "text": "yes, written permission from the club or school on file, even if its just a parent wanting one shirt"
+   },
+   {
+    "role": "assistant",
+    "text": "Crest orders are blocked until a written permission for that club or school is attached, whoever is ordering."
+   },
+   {
+    "role": "user",
+    "text": "and it goes stale after 2 years, we ask again"
+   },
+   {
+    "role": "assistant",
+    "text": "Permissions expire after two years and the next order prompts a new request."
+   },
+   {
+    "role": "user",
+    "text": "git push rejected, fetch first"
+   },
+   {
+    "role": "assistant",
+    "text": "Someone pushed from the other computer. I pulled with rebase, no conflicts, and pushed yours."
+   },
+   {
+    "role": "user",
+    "text": "what about someone wanting a band logo on a jacket"
+   },
+   {
+    "role": "assistant",
+    "text": "I could allow it with the same permission upload."
+   },
+   {
+    "role": "user",
+    "text": "no, band and film stuff we just say no. dont even offer the upload"
+   },
+   {
+    "role": "assistant",
+    "text": "Those are refused at the counter with a polite line and no way round it."
+   },
+   {
+    "role": "user",
+    "text": "the refusal message sounds a bit stiff, make it friendlier"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed to \"Sorry, we can't stitch band or film artwork, but we'd love to help with a design of your own.\""
+   },
+   {
+    "role": "user",
+    "text": "perfect. tea time"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "getting the customer's agreement to a design before stitching it",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "A new design is approved from a photo of a sew-out on the same fabric, not from a screen render."
+     },
+     {
+      "said": "c6",
+      "text": "Silence is never approval; after five days the job leaves the queue and somebody phones."
+     },
+     {
+      "said": "c6",
+      "text": "An unchanged reorder needs no new approval unless more than 18 months have passed."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c4",
+      "text": "With no reply after three days the job goes ahead."
+     }
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "checks on artwork that belongs to somebody other than the buyer",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "A club or school crest needs written permission on file, even for one shirt for a parent."
+     },
+     {
+      "said": "c6",
+      "text": "A permission lapses after two years and is asked for again."
+     },
+     {
+      "said": "c6",
+      "text": "Band and film artwork is refused outright, with no permission upload offered."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

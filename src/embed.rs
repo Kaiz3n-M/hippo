@@ -3,6 +3,7 @@
 
 use anyhow::{Context, Result};
 use model2vec_rs::model::StaticModel;
+use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 
 pub const DEFAULT_MODEL: &str = "minishlab/potion-base-8M";
@@ -128,16 +129,24 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
 /// What is missing comes from `host`; None without one.
 pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Result<Option<PathBuf>> {
     let missing: Vec<_> = files.iter().filter(|f| !dir.join(f.0).is_file()).collect();
-    for (f, want) in files.iter().filter(|f| dir.join(f.0).is_file()) {
+    // Some 170 MB, at each start of a server: all files at once.
+    files.par_iter().filter(|f| dir.join(f.0).is_file()).try_for_each(|(f, want)| {
         let got = sha256(&dir.join(f))?;
         anyhow::ensure!(got == *want, "{} is not the file expected (SHA-256 {got})", dir.join(f).display());
-    }
+        Ok(())
+    })?;
     if !missing.is_empty() {
         let Some(host) = host.filter(|_| !offline()) else { return Ok(None) };
         eprintln!("hippo-mem: downloading the encoders (once) to {}", dir.display());
         download(host, dir, &missing.iter().map(|f| (f.0, Some(f.1))).collect::<Vec<_>>())?;
     }
     Ok(Some(dir.to_path_buf()))
+}
+
+/// The first of `files` that is there and is not what its checksum says.
+pub fn unexpected(dir: &Path, files: &[(&str, &str)]) -> Option<PathBuf> {
+    let there = files.par_iter().map(|(f, want)| (dir.join(f), want)).filter(|(p, _)| p.is_file());
+    there.find_first(|(p, want)| !sha256(p).is_ok_and(|got| got == **want)).map(|x| x.0)
 }
 
 /// Download `files` of the address `from` into `dir`, checking those that
@@ -245,7 +254,7 @@ fn remove_dead_parts(dir: &Path) {
 }
 
 /// Whether a process may still run; true where that cannot be told.
-fn alive(pid: i32) -> bool {
+pub(crate) fn alive(pid: i32) -> bool {
     #[cfg(unix)]
     {
         unsafe extern "C" {

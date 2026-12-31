@@ -1,0 +1,106 @@
+## small, 679 notes; 221 of 245 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. needed parts in view at tasks, at least +10 points, lower end above +4 | 37.3% to 54.6%, +17.4 (3.8 to 31.1) | **missed** |
+| 2. tasks with all parts in view, more | 17 to 27 of 72 | held |
+| 3. notes at `open` messages, no more | 55 to 31 at 36 messages | held |
+| 3. notes at `ordinary` messages, no more | 122 to 71 at 48 messages | held |
+| 4. `open` messages with any note, at most 3 more | 15 to 16 of 36 | held |
+| 5. notes at a task, at most 1,500 characters, on average 2.2 times | at most 1438; 479 to 693, 1.45 times | held |
+| 7. off, and without a server, the released program's bytes | 174 of 174 the same | held |
+
+The server chose at 221 of 227 messages that brought notes, at 68 of 68 tasks. At 0 its answer came too late; at 6 it leaves the choice to the hook. Load 4.0 to 7.1.
+
+Beside the bars:
+
+| | parts in view | | all parts | |
+|---|---|---|---|---|
+| long reports, 36 | 25.0% | 50.9% | 6 | 11 |
+| short ones, 36 | 49.5% | 58.3% | 11 | 16 |
+| decisions over two conversations, 24 | 31.9% | 42.0% | 3 | 4 |
+| - their parts from the earlier one, 16 | 28.1% | 28.1% | 4 | 4 |
+| - from the later one, 24 | 34.0% | 44.4% | 5 | 8 |
+| decisions of one conversation, 48 | 39.9% | 60.9% | 14 | 23 |
+
+Of the notes at tasks 89 of 192, now 143 of 280 belong to the decision; 0 and 1 say what was replaced.
+Sessions of several messages, off: 18.4 notes and 3255 characters a session, 12 notes again.
+Sessions of several messages, on: 12.7 notes and 2428 characters a session, 13 notes again.
+
+## large, 1679 notes; 221 of 245 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. needed parts in view at tasks, at least +10 points, lower end above +4 | 32.3% to 49.1%, +16.8 (2.4 to 33.7) | **missed** |
+| 2. tasks with all parts in view, more | 12 to 23 of 72 | held |
+| 3. notes at `open` messages, no more | 66 to 57 at 36 messages | held |
+| 3. notes at `ordinary` messages, no more | 131 to 79 at 48 messages | held |
+| 4. `open` messages with any note, at most 3 more | 19 to 20 of 36 | held |
+| 5. notes at a task, at most 1,500 characters, on average 2.2 times | at most 1438; 407 to 686, 1.68 times | held |
+| 7. off, and without a server, the released program's bytes | 174 of 174 the same | held |
+
+The server chose at 185 of 246 messages that brought notes, at 57 of 67 tasks. At 0 its answer came too late; at 61 it leaves the choice to the hook. Load 3.8 to 8.6.
+
+Beside the bars:
+
+| | parts in view | | all parts | |
+|---|---|---|---|---|
+| long reports, 36 | 21.3% | 42.4% | 4 | 8 |
+| short ones, 36 | 43.3% | 55.8% | 8 | 15 |
+| decisions over two conversations, 24 | 25.3% | 31.6% | 1 | 2 |
+| - their parts from the earlier one, 16 | 28.1% | 28.1% | 4 | 4 |
+| - from the later one, 24 | 25.7% | 31.9% | 3 | 5 |
+| decisions of one conversation, 48 | 35.8% | 57.8% | 11 | 21 |
+
+Of the notes at tasks 75 of 168, now 131 of 277 belong to the decision; 0 and 1 say what was replaced.
+Sessions of several messages, off: 19.9 notes and 3568 characters a session, 13 notes again.
+Sessions of several messages, on: 16.6 notes and 3085 characters a session, 11 notes again.
+
+## Time
+
+| bar | | |
+|---|---|---|
+| 6. 679 notes, server, first message, long: median +20, 95% +60 | 96 to 97, +1; at 95% +3; 45 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server, later message, long: median +20, 95% +60 | 96 to 96, +0; at 95% -1; 45 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server, first message, short: median +20, 95% +60 | 101 to 102, +1; at 95% +8; 45 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server, later message, short: median +20, 95% +60 | 102 to 100, -2; at 95% -2; 45 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server hangs, first message, long: median +30 | 95 to 112, +16; at 95% +13; 15 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server hangs, first message, short: median +30 | 105 to 116, +11; at 95% +15; 15 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, no server, first message, long: median +30 | 97 to 92, -4; at 95% -4; 15 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, no server, first message, short: median +30 | 99 to 100, +0; at 95% -10; 15 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server started 0 s before, first message, long: median +30 | 101 to 100, -1; at 95% +2; 6 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server started 0 s before, first message, short: median +30 | 108 to 106, -2; at 95% -2; 6 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server started 0.25 s before, first message, long: median +30 | 112 to 122, +10; at 95% +20; 6 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server started 0.25 s before, first message, short: median +30 | 120 to 120, +0; at 95% +8; 6 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server started 1 s before, first message, long: median +30 | 151 to 154, +3; at 95% +9; 6 times; load 3.3 to 3.9 | held |
+| 6. 679 notes, server started 1 s before, first message, short: median +30 | 160 to 149, -11; at 95% -9; 6 times; load 3.3 to 3.9 | held |
+| 6. 1679 notes, server, first message, long: median +20, 95% +60 | 101 to 102, +1; at 95% +11; 45 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server, later message, long: median +20, 95% +60 | 101 to 105, +4; at 95% +3; 45 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server, first message, short: median +20, 95% +60 | 104 to 100, -5; at 95% +4; 45 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server, later message, short: median +20, 95% +60 | 103 to 98, -5; at 95% +3; 45 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server hangs, first message, long: median +30 | 102 to 118, +16; at 95% +20; 15 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server hangs, first message, short: median +30 | 105 to 124, +19; at 95% +28; 15 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, no server, first message, long: median +30 | 98 to 103, +5; at 95% +8; 15 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, no server, first message, short: median +30 | 103 to 106, +4; at 95% +4; 15 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server started 0 s before, first message, long: median +30 | 101 to 100, -2; at 95% -2; 6 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server started 0 s before, first message, short: median +30 | 111 to 111, +0; at 95% +3; 6 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server started 0.25 s before, first message, long: median +30 | 110 to 137, +27; at 95% +8; 6 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server started 0.25 s before, first message, short: median +30 | 113 to 112, -1; at 95% +8; 6 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server started 1 s before, first message, long: median +30 | 159 to 158, -1; at 95% +15; 6 times; load 3.9 to 2.9 | held |
+| 6. 1679 notes, server started 1 s before, first message, short: median +30 | 166 to 152, -14; at 95% -15; 6 times; load 3.9 to 2.9 | held |
+| 6. 10000 notes, server, first message, long: median +30, 95% +60 | 116 to 117, +1; at 95% +16; 45 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server, later message, long: median +30, 95% +60 | 115 to 118, +3; at 95% +4; 45 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server, first message, short: median +30, 95% +60 | 116 to 120, +3; at 95% +2; 45 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server, later message, short: median +30, 95% +60 | 114 to 120, +6; at 95% +7; 45 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server hangs, first message, long: median +30 | 115 to 134, +19; at 95% +14; 15 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server hangs, first message, short: median +30 | 119 to 136, +16; at 95% +5; 15 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, no server, first message, long: median +30 | 114 to 113, -1; at 95% +10; 15 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, no server, first message, short: median +30 | 120 to 115, -5; at 95% +1; 15 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server started 0 s before, first message, long: median +30 | 124 to 121, -3; at 95% -6; 6 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server started 0 s before, first message, short: median +30 | 122 to 123, +1; at 95% -3; 6 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server started 0.25 s before, first message, long: median +30 | 124 to 123, -1; at 95% +0; 6 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server started 0.25 s before, first message, short: median +30 | 118 to 130, +12; at 95% +19; 6 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server started 1 s before, first message, long: median +30 | 166 to 173, +7; at 95% +14; 6 times; load 2.9 to 3.8 | held |
+| 6. 10000 notes, server started 1 s before, first message, short: median +30 | 179 to 181, +2; at 95% -2; 6 times; load 2.9 to 3.8 | held |
+
+MISSED: 1 (needed parts in view at tasks, at least +10 points, lower end above +4)

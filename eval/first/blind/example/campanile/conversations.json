@@ -1,0 +1,834 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "next thing, what happens to the hourly strike when it cannot come on time. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "a strike that would come more than 5 seconds late is left out."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "what does tox -e fast run"
+   },
+   {
+    "role": "assistant",
+    "text": "Only the tests without the motor board, about nine seconds."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. a left-out strike is written to the founder's log with the motor's temperature."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the noon strike is never left out, it waits for the motor to cool."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how long the tune files are kept and in which form. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "tune files are kept as plain MIDI, converted files are thrown away after each boot."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "a tune over 60 seconds is refused at upload."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the build on the pi is slow"
+   },
+   {
+    "role": "assistant",
+    "text": "It compiles the C part each time; I turned on the cache."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what happens to the hourly strike when it cannot come on time",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A strike that would come more than 5 seconds late is left out."
+     },
+     {
+      "said": "c1",
+      "text": "A left-out strike is written to the founder's log with the motor's temperature."
+     },
+     {
+      "said": "c1",
+      "text": "The noon strike is never left out, it waits for the motor to cool."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "next thing, how loud the practice keyboard may be at different hours. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "the practice keyboard plays through headphones only after 20:00."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "rename strike2 to second_strike pls"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed in three files."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. on Sundays the practice keyboard stays mute until 11:00, even for the city carillonneur."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "a pupil's practice run is cut after 25 minutes, with a warning light at 22."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, who may start a tune by hand from the web page. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "a tune by hand needs the PIN of the week, which the sacristan gets on Monday."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "between 23:00 and 06:00 the start button is hidden for everybody."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the build on the pi is slow"
+   },
+   {
+    "role": "assistant",
+    "text": "It compiles the C part each time; I turned on the cache."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how loud the practice keyboard may be at different hours",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "The practice keyboard plays through headphones only after 20:00."
+     },
+     {
+      "said": "c2",
+      "text": "On Sundays the practice keyboard stays mute until 11:00, even for the city carillonneur."
+     },
+     {
+      "said": "c2",
+      "text": "A pupil's practice run is cut after 25 minutes, with a warning light at 22."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "next thing, how the motor board reacts to a stuck clapper. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "a stuck clapper is retried twice with half the current, never with more."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "log line: W motor warm, waiting"
+   },
+   {
+    "role": "assistant",
+    "text": "That comes from the driver's wait loop."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. after the second retry only that bell is locked, the others go on."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "a locked bell is released by the key switch in the tower, not from the web page."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how the web page shows faults to visitors and staff. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "visitors never see a fault, only that the carillon is resting."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the build on the pi is slow"
+   },
+   {
+    "role": "assistant",
+    "text": "It compiles the C part each time; I turned on the cache."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how the motor board reacts to a stuck clapper",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "A stuck clapper is retried twice with half the current, never with more."
+     },
+     {
+      "said": "c3",
+      "text": "After the second retry only that bell is locked, the others go on."
+     },
+     {
+      "said": "c3",
+      "text": "A locked bell is released by the key switch in the tower, not from the web page."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "next thing, which feast day tune wins when two feasts fall together. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "if two feasts fall on one day the local saint's tune wins over the national one."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the build on the pi is slow"
+   },
+   {
+    "role": "assistant",
+    "text": "It compiles the C part each time; I turned on the cache."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. the tune that lost is played on the next day at 18:00."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "during Holy Week no feast tune is played at all."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how long the tune files are kept and in which form. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "thx"
+   },
+   {
+    "role": "assistant",
+    "text": "You're welcome."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. a tune over 90 seconds is refused at upload."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the last three versions of a tune stay on the card."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "which feast day tune wins when two feasts fall together",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "If two feasts fall on one day the local saint's tune wins over the national one."
+     },
+     {
+      "said": "c4",
+      "text": "The tune that lost is played on the next day at 18:00."
+     },
+     {
+      "said": "c4",
+      "text": "During Holy Week no feast tune is played at all."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c4b",
+    "about": "how long the tune files are kept and in which form",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "Tune files are kept as plain MIDI, converted files are thrown away after each boot."
+     },
+     {
+      "said": "c4",
+      "text": "A tune over 90 seconds is refused at upload."
+     },
+     {
+      "said": "c4",
+      "text": "The last three versions of a tune stay on the card."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "A tune over 60 seconds is refused at upload."
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "next thing, what the bell founder's monthly log contains. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "the founder's log counts strokes per bell, not per tune."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "thx"
+   },
+   {
+    "role": "assistant",
+    "text": "You're welcome."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. the log goes out on the 3rd of the month, because the founder's office is closed on the 1st."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "strokes from the practice keyboard are listed apart."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how the tower's clock is set right after a power cut. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "after a power cut the clock is set from the radio signal, never from the network."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "lint is red again, unused import in tower.py"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed the unused import, lint is green."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. missed strikes are not made up for after a power cut."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "the web page shows an orange bar until the clock was checked by hand."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, who may start a tune by hand from the web page. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "what does tox -e fast run"
+   },
+   {
+    "role": "assistant",
+    "text": "Only the tests without the motor board, about nine seconds."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. between 22:00 and 07:00 the start button is hidden for everybody."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how updates get onto the motor board. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "the motor board is only updated on Tuesdays between 14:00 and 15:00."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "a tune by hand is stopped by any scheduled strike."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "what the bell founder's monthly log contains",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "The founder's log counts strokes per bell, not per tune."
+     },
+     {
+      "said": "c5",
+      "text": "The log goes out on the 3rd of the month, because the founder's office is closed on the 1st."
+     },
+     {
+      "said": "c5",
+      "text": "Strokes from the practice keyboard are listed apart."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c5b",
+    "about": "how the tower's clock is set right after a power cut",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "After a power cut the clock is set from the radio signal, never from the network."
+     },
+     {
+      "said": "c5",
+      "text": "Missed strikes are not made up for after a power cut."
+     },
+     {
+      "said": "c5",
+      "text": "The web page shows an orange bar until the clock was checked by hand."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c5c",
+    "about": "who may start a tune by hand from the web page",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "A tune by hand needs the PIN of the week, which the sacristan gets on Monday."
+     },
+     {
+      "said": "c5",
+      "text": "Between 22:00 and 07:00 the start button is hidden for everybody."
+     },
+     {
+      "said": "c5",
+      "text": "A tune by hand is stopped by any scheduled strike."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "Between 23:00 and 06:00 the start button is hidden for everybody."
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "next thing, in which order the bells start when several strike together. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "of bells that strike together the heaviest starts 120 ms before the others."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "lint is red again, unused import in tower.py"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed the unused import, lint is green."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. never more than four hammers draw current at once."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "bell 7 is always last because its hammer rebounds."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, what the software does at frost in the belfry. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "below minus 8 degrees the great bell is silent and bell 3 takes its strokes."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "what does tox -e fast run"
+   },
+   {
+    "role": "assistant",
+    "text": "Only the tests without the motor board, about nine seconds."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. the frost rule goes by the mean of the last hour, not by one reading."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "after a frost the great bell starts again only at plus 1 degree."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how the web page shows faults to visitors and staff. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "rename strike2 to second_strike pls"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed in three files."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. staff see a fault with the name of the bell in the town's dialect."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "a fault that is older than a week turns grey, it does not vanish."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "next thing, how updates get onto the motor board. how is it now?"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing special for it in the code yet; it takes the usual way."
+   },
+   {
+    "role": "user",
+    "text": "log line: W motor warm, waiting"
+   },
+   {
+    "role": "assistant",
+    "text": "That comes from the driver's wait loop."
+   },
+   {
+    "role": "user",
+    "text": "no, not like that. the old program stays in the second slot for 30 days."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   },
+   {
+    "role": "user",
+    "text": "an update without a signature from the tower's laptop is refused."
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test for it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "in which order the bells start when several strike together",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "Of bells that strike together the heaviest starts 120 ms before the others."
+     },
+     {
+      "said": "c6",
+      "text": "Never more than four hammers draw current at once."
+     },
+     {
+      "said": "c6",
+      "text": "Bell 7 is always last because its hammer rebounds."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c6b",
+    "about": "what the software does at frost in the belfry",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "Below minus 8 degrees the great bell is silent and bell 3 takes its strokes."
+     },
+     {
+      "said": "c6",
+      "text": "The frost rule goes by the mean of the last hour, not by one reading."
+     },
+     {
+      "said": "c6",
+      "text": "After a frost the great bell starts again only at plus 1 degree."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c6c",
+    "about": "how the web page shows faults to visitors and staff",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Visitors never see a fault, only that the carillon is resting."
+     },
+     {
+      "said": "c6",
+      "text": "Staff see a fault with the name of the bell in the town's dialect."
+     },
+     {
+      "said": "c6",
+      "text": "A fault that is older than a week turns grey, it does not vanish."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c6d",
+    "about": "how updates get onto the motor board",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "The motor board is only updated on Tuesdays between 14:00 and 15:00."
+     },
+     {
+      "said": "c6",
+      "text": "The old program stays in the second slot for 30 days."
+     },
+     {
+      "said": "c6",
+      "text": "An update without a signature from the tower's laptop is refused."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

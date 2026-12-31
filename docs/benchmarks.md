@@ -1213,6 +1213,24 @@ What a session starts with by default in Claude Code since 0.34.0, while a proje
 - One model, invented projects. The largest took 2,842 tokens: for projects of 2,900 to 4,000 the default rests on the price, not on this test.
 - Half of the sessions with every note in view still did not do it as decided.
 
+**With a stronger model the gain did not show.** The same tasks once more with Claude Sonnet 5.6 and 0.34.0, one session each
+([record](../eval/models/PLAN.md), 31 December 2026). The projects had been used before, so this is an observation and no blind test:
+
+| done as it had been decided | Sonnet 5.6 | Haiku 5.5, the runs above |
+|---|---:|---:|
+| all notes at the start, 71 tasks | 53, 75% | 104 of 213, 49% |
+| all notes, the 36 tasks that were also run without them | 27 of 36 | 51 of 108 |
+| without them: the brief, the notes with each message, and `recall` | 27 of 36 | 11 of 36 (0.33.0) |
+
+- Between the two ways with Sonnet: 0 points (95%: -15 to +12), at the same price. Sonnet called `recall` in all 36 sessions without all notes, Haiku in 10 of 36.
+- **The same 36 tasks with a loaded `CLAUDE.md` that holds the same notes: 27, level again.** hippo-mem's default less the file: 0 points (95%: -8 to +8).
+- **Without any memory: 0 of 36.** The tasks are made so that the answer lies in an earlier conversation, so this is no measure of memory in general; it shows that Sonnet cannot guess it.
+- **With 685 notes in the one project** (about 34,000 tokens), the same 36 tasks: hippo-mem's default 24, a loaded `CLAUDE.md` with all of them 23 (+2.8 points, 95%: -13 to +16), so
+  level. A session cost $0.108 with hippo-mem and $0.235 with the file, but nearly all of that gap is the file's first write to the prompt cache, and every session here started with a
+  cold one. With a warm cache the file would come to about $0.091, less than hippo-mem (reckoned from the token counts, not measured). The notes added were about other
+  projects, which makes them easier to tell apart. In 4 of the 36 a note that was needed never reached the agent, and none of those 4 was solved.
+- Of the 18 that failed with all notes, 14 named the decision and left it out; in each the note itself said that it was planned, not agreed, or waiting for something. Part of what these tasks count as failed is defensible.
+
 ## Doing multi-step work again
 
 `eval/procedural/` asks whether an agent repeats *how something is done*: a

@@ -293,6 +293,8 @@ pub mod flag {
     /// Of a session start: every memory without a key that it looked at is
     /// in the note. Not so in those of hippo up to 0.17.2.
     pub const LOOKED: char = 'l';
+    /// The running server chose the notes for the prompt (`first`).
+    pub const SERVER: char = 'v';
 }
 
 /// One time hippo spoke, or could have.
@@ -891,6 +893,11 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
         Via::Prompt if has(flag::WINDOW) => {
             "the prompt asked about a time, and it was not saved in that time".to_string()
         }
+        Via::Prompt if has(flag::SERVER) => {
+            "others were nearer to the prompt by what they say, or their conversation was, or none was near \
+             enough (the running server compared all notes)"
+                .into()
+        }
         Via::Prompt => format!(
             "it was not close enough to the prompt: not among the closest few, which alone are compared in full, \
              or below the threshold{words}"
@@ -1013,6 +1020,12 @@ fn heading(conn: &Connection, l: &Last, ns: &str) -> String {
     );
     for g in &l.gaps {
         s.push_str(&format!("({g})\n"));
+    }
+    let asked = |n: &&Note| n.via == Via::Prompt && n.flags.contains(flag::SERVER);
+    match l.notes.iter().filter(asked).count() {
+        0 => {}
+        1 => s.push_str("(at one prompt the running server chose the notes: --first-note)\n"),
+        n => s.push_str(&format!("(at {n} prompts the running server chose the notes: --first-note)\n")),
     }
     if !l.session.starts_with(SERVER) && l.notes.iter().any(|n| matches!(n.via, Via::Recall | Via::List)) {
         s.push_str("(recall and list name no session: these are put here because no other was running)\n");

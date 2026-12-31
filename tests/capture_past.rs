@@ -388,4 +388,19 @@ fn capture_on_changes_nothing_where_its_hook_has_no_place() {
         "{said}"
     );
     assert!(!choice.exists());
+    // Named by the environment too, it is not off: no sentence says so.
+    let named = ["--mode", "model", "--llm-stages", "capture", "capture", "off"];
+    let (ok, said) = s.run("shop", &named);
+    assert!(!ok && said.contains("sessions are still read wherever HIPPO_LLM_STAGES names"), "{said}");
+    assert!(!said.contains("Off") && !said.contains("is off") && !said.contains("any more"), "{said}");
+    // A damaged choice: nothing is read, and `doctor` and `status` say the same.
+    std::fs::write(&settings, good.to_string()).unwrap();
+    std::fs::write(&choice, "{").unwrap();
+    let said = s.ok("shop", &["capture", "status"]);
+    let why =
+        said.lines().find(|l| l.contains("capture.json is damaged")).unwrap_or_else(|| panic!("{said}"));
+    assert!(why.starts_with("Off: ") && why.contains("no session is read"), "{said}");
+    let said = s.run("shop", &["doctor"]).1;
+    assert!(said.contains(&format!("!!  capture is off: {}", &why[5..why.len() - 1])), "{said}");
+    assert!(!said.contains("a model reads the sessions"), "{said}");
 }

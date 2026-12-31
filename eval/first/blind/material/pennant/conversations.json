@@ -1,0 +1,1168 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "go test ./... hangs on the store package"
+   },
+   {
+    "role": "assistant",
+    "text": "`TestWatch` waits on a channel that's never closed when the context is cancelled. Added the close and it finishes now."
+   },
+   {
+    "role": "user",
+    "text": "ok. percentage rollout. acme has 3 ppl in the same office and only one sees the new editor"
+   },
+   {
+    "role": "assistant",
+    "text": "The evaluator hashes the user id, so colleagues land in different buckets. I can hash something else."
+   },
+   {
+    "role": "user",
+    "text": "bucket on account id. never user"
+   },
+   {
+    "role": "assistant",
+    "text": "Bucketing now hashes the account id, so everyone in an account gets the same answer."
+   },
+   {
+    "role": "user",
+    "text": "the makefile still says python3.9"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed to plain `python3`, the version is pinned in the project file."
+   },
+   {
+    "role": "user",
+    "text": "what about logged out requests, theres no account"
+   },
+   {
+    "role": "assistant",
+    "text": "They currently get a random bucket per request. They could be on, off, or bucketed by a cookie."
+   },
+   {
+    "role": "user",
+    "text": "off. no account = flag off, whatever the %"
+   },
+   {
+    "role": "assistant",
+    "text": "Requests without an account now evaluate to off."
+   },
+   {
+    "role": "user",
+    "text": "add a benchmark for the evaluator"
+   },
+   {
+    "role": "assistant",
+    "text": "Added `BenchmarkEvaluate`. It runs at about 180 ns per call here."
+   },
+   {
+    "role": "user",
+    "text": "golangci-lint is yelling about shadowed err in api/flags.go"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed the inner one to `parseErr`. Lint passes."
+   },
+   {
+    "role": "user",
+    "text": "whats `evalCtx2` for"
+   },
+   {
+    "role": "assistant",
+    "text": "Leftover from a refactor, nothing calls it. Deleted."
+   },
+   {
+    "role": "user",
+    "text": "if i take a flag from 30 down to 10 and back to 30, same accounts?"
+   },
+   {
+    "role": "assistant",
+    "text": "Not at the moment: the seed changes on every edit. A fixed seed per flag would make it stable."
+   },
+   {
+    "role": "user",
+    "text": "must be the same ones. and each flag gets its own seed, otherwise the same poor accounts are guinea pigs for everything. unless i link two flags on purpose"
+   },
+   {
+    "role": "assistant",
+    "text": "Each flag has a fixed seed of its own, with an optional link field that makes a flag reuse another's."
+   },
+   {
+    "role": "user",
+    "text": "can the dashboard table be sortable by last change"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a sortable column."
+   },
+   {
+    "role": "user",
+    "text": "docker compose up fails, port 5432 already in use"
+   },
+   {
+    "role": "assistant",
+    "text": "A local Postgres is holding it. I mapped the container to 5433 and updated the dev env file."
+   },
+   {
+    "role": "user",
+    "text": "next. creating a flag, people type anything. theres one called `test2 NEW`"
+   },
+   {
+    "role": "assistant",
+    "text": "I can validate on create. What shape do you want?"
+   },
+   {
+    "role": "user",
+    "text": "team.thing, lowercase, dot between. team has to be one that exists. and a name is never used again, even after the flags gone, old binaries still ask for it"
+   },
+   {
+    "role": "assistant",
+    "text": "Create now requires an existing team prefix and rejects any name that has been used before."
+   },
+   {
+    "role": "user",
+    "text": "squash my last 3 wip commits"
+   },
+   {
+    "role": "assistant",
+    "text": "Squashed into one with a message describing the name check."
+   },
+   {
+    "role": "user",
+    "text": "now sdk. api was down 4 min last night and the python service wouldnt boot"
+   },
+   {
+    "role": "assistant",
+    "text": "The client blocks on the first fetch with no timeout. It could start from a disk cache and fetch in the background."
+   },
+   {
+    "role": "user",
+    "text": "yes. start must never block more than 200ms. use the disk cache, and if its older than 24h ignore it and use the code default"
+   },
+   {
+    "role": "assistant",
+    "text": "Start now returns within 200 ms, reads the cache, and discards it if it's over a day old."
+   },
+   {
+    "role": "user",
+    "text": "bump the python package version"
+   },
+   {
+    "role": "assistant",
+    "text": "Bumped to the next minor and added a changelog line."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "who gets a flag that is rolled out to a percentage",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "The percentage is bucketed on the account id, never on the user id."
+     },
+     {
+      "said": "c1",
+      "text": "A request without an account always gets the flag off."
+     },
+     {
+      "said": "c1",
+      "text": "Lowering and then raising a percentage gives back the same accounts."
+     },
+     {
+      "said": "c1",
+      "text": "Each flag has its own seed unless two flags are linked on purpose."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c1b",
+    "about": "what a new flag may be called",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A flag name is team.thing in lower case with a dot between."
+     },
+     {
+      "said": "c1",
+      "text": "The team part must be a team that exists."
+     },
+     {
+      "said": "c1",
+      "text": "A name is never used again, even after its flag is gone."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the makefile target for the ts sdk fails on a clean checkout"
+   },
+   {
+    "role": "assistant",
+    "text": "It runs the build before installing dependencies. I've added the install as a prerequisite."
+   },
+   {
+    "role": "user",
+    "text": "and the ts types for `variation` are `any`"
+   },
+   {
+    "role": "assistant",
+    "text": "Made the method generic, so the default value sets the return type."
+   },
+   {
+    "role": "user",
+    "text": "good. i need a kill switch, the checkout flag took 6 clicks to turn off during the incident"
+   },
+   {
+    "role": "assistant",
+    "text": "A single button on the flag page could force it off. Should it respect targeting, and should it need the usual approval?"
+   },
+   {
+    "role": "user",
+    "text": "kill = off for everyone except our own staff account, we need to reproduce it. no approval. and lock edits while its killed or someone fixes it mid incident"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a kill button that applies at once, serves off to every account but the staff one and locks the flag against edits."
+   },
+   {
+    "role": "user",
+    "text": "go mod tidy wants to remove testify??"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing imports it any more since the table tests were rewritten. Safe to let it go."
+   },
+   {
+    "role": "user",
+    "text": "turning a killed flag back on should not be that easy"
+   },
+   {
+    "role": "assistant",
+    "text": "It could ask for a reason, a second person, or both."
+   },
+   {
+    "role": "user",
+    "text": "both. someone else has to confirm and they type why"
+   },
+   {
+    "role": "assistant",
+    "text": "Re-enabling now waits for a second user, who has to enter a reason."
+   },
+   {
+    "role": "user",
+    "text": "can you split `handlers.go`, its 1200 lines"
+   },
+   {
+    "role": "assistant",
+    "text": "Split by resource into flags, segments and environments. No code changes beyond the moves."
+   },
+   {
+    "role": "user",
+    "text": "whats in the `ctx` map the middleware passes down"
+   },
+   {
+    "role": "assistant",
+    "text": "The request id, the authenticated token and the environment key."
+   },
+   {
+    "role": "user",
+    "text": "k. audit log just says 'flag updated', useless"
+   },
+   {
+    "role": "assistant",
+    "text": "I can store what changed. A field diff, or the whole definition?"
+   },
+   {
+    "role": "user",
+    "text": "whole definition before and after, as json. diffs lie when the schema changes. keep 400 days, auditors ask about last year"
+   },
+   {
+    "role": "assistant",
+    "text": "Each entry now stores both full documents and a job prunes entries older than 400 days."
+   },
+   {
+    "role": "user",
+    "text": "the prune query is slow on my copy"
+   },
+   {
+    "role": "assistant",
+    "text": "It had no index on the timestamp. Added one in a migration."
+   },
+   {
+    "role": "user",
+    "text": "half the entries say the actor is `ci-token`"
+   },
+   {
+    "role": "assistant",
+    "text": "Changes made with an API token record the token. Tokens have a creator, so I can show that too."
+   },
+   {
+    "role": "user",
+    "text": "yes show the person who made the token next to it"
+   },
+   {
+    "role": "assistant",
+    "text": "Entries show the token and its creator."
+   },
+   {
+    "role": "user",
+    "text": "whats the go version in ci"
+   },
+   {
+    "role": "assistant",
+    "text": "1.22, and `go.mod` asks for 1.23. I've bumped CI to match."
+   },
+   {
+    "role": "user",
+    "text": "protoc version mismatch in ci again"
+   },
+   {
+    "role": "assistant",
+    "text": "CI installs whatever is newest. I've pinned it to the version in `tools.go`."
+   },
+   {
+    "role": "user",
+    "text": "someone deleted `search.reindex` while a worker still used it"
+   },
+   {
+    "role": "assistant",
+    "text": "Delete doesn't check usage. I could refuse while it has recent evaluations."
+   },
+   {
+    "role": "user",
+    "text": "refuse if it was evaluated in the last 7 days. and delete = archive, sdks asking for an archived flag keep getting the last value served, not the code default"
+   },
+   {
+    "role": "assistant",
+    "text": "Delete is refused within 7 days of an evaluation, and archived flags keep returning their last served value."
+   },
+   {
+    "role": "user",
+    "text": "write the migration for the archived column"
+   },
+   {
+    "role": "assistant",
+    "text": "Added it, with a down migration."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "switching a flag off in an emergency and back on",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "A killed flag is off for every account except the own staff account."
+     },
+     {
+      "said": "c2",
+      "text": "A flag cannot be edited while it is killed."
+     },
+     {
+      "said": "c2",
+      "text": "Turning a killed flag back on needs a second person, who types a reason."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c2b",
+    "about": "what the history of flag changes records and for how long",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Each entry holds the whole definition before and after as JSON, not a diff."
+     },
+     {
+      "said": "c2",
+      "text": "Entries are kept for 400 days."
+     },
+     {
+      "said": "c2",
+      "text": "A change made with an API token also names the person who created the token."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the react dashboard build is 4mb, why"
+   },
+   {
+    "role": "assistant",
+    "text": "The whole icon set is imported. Importing the used icons individually brings it down to about 900 kB."
+   },
+   {
+    "role": "user",
+    "text": "also vite warns about a circular import"
+   },
+   {
+    "role": "assistant",
+    "text": "`api.ts` and `store.ts` import each other. I moved the shared type into its own file."
+   },
+   {
+    "role": "user",
+    "text": "do the icon thing too. then, the eu region lost the api for 2 days (cert). after 24h the services flipped to code defaults and billing export turned OFF"
+   },
+   {
+    "role": "assistant",
+    "text": "Icons are done. The other thing is the cache expiry. The SDK threw away values that were still right in favour of defaults."
+   },
+   {
+    "role": "user",
+    "text": "cache never expires. serve whatever it last had"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed the age limit, so the last known values are served for as long as the API is unreachable."
+   },
+   {
+    "role": "user",
+    "text": "except killable stuff. if a flag has ever had the kill switch used and the cache is over 1h old, give off"
+   },
+   {
+    "role": "assistant",
+    "text": "Such flags now come back off once the cache is more than an hour old."
+   },
+   {
+    "role": "user",
+    "text": "also the log had 2 million 'using stale cache' lines"
+   },
+   {
+    "role": "assistant",
+    "text": "It warns on every evaluation. I can rate limit it."
+   },
+   {
+    "role": "user",
+    "text": "once an hour, per process"
+   },
+   {
+    "role": "assistant",
+    "text": "One warning per process per hour now."
+   },
+   {
+    "role": "user",
+    "text": "is the python sdk still testing on 3.8"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, it's in the CI matrix. 3.8 is past end of life, so I've removed it and raised the minimum in the package metadata."
+   },
+   {
+    "role": "user",
+    "text": "rename `FetchAll` to `Snapshot`"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed across both SDKs and the server handler."
+   },
+   {
+    "role": "user",
+    "text": "ruff complains in the python sdk now"
+   },
+   {
+    "role": "assistant",
+    "text": "Import order only. Fixed."
+   },
+   {
+    "role": "user",
+    "text": "flags list is full of junk at 100% since spring. can we find them"
+   },
+   {
+    "role": "assistant",
+    "text": "I can report flags that have been at 100% with no edits for some time. How long, and what happens to them?"
+   },
+   {
+    "role": "user",
+    "text": "45 days. weekly mail on monday to whoever owns the flag, from the 4th one copy in their whole team. permanent tag keeps it off the list unless the owner has left, then list it anyway"
+   },
+   {
+    "role": "assistant",
+    "text": "A Monday job mails each owner, adds the team from the fourth mail, and skips `permanent` flags only while the owner is still here."
+   },
+   {
+    "role": "user",
+    "text": "why does `make dev` start two postgres containers"
+   },
+   {
+    "role": "assistant",
+    "text": "The compose file and the Makefile each start one. I removed the Makefile's."
+   },
+   {
+    "role": "user",
+    "text": "the mailer test needs a fake smtp"
+   },
+   {
+    "role": "assistant",
+    "text": "Added an in-memory sender for tests."
+   },
+   {
+    "role": "user",
+    "text": "now promotion. i copied staging to prod and prod went to 100% on the new search"
+   },
+   {
+    "role": "assistant",
+    "text": "Promote copies the whole definition, percentages included."
+   },
+   {
+    "role": "user",
+    "text": "promote copies the targeting but never the percentage, prod keeps its own. segments it uses get copied along"
+   },
+   {
+    "role": "assistant",
+    "text": "Promote now keeps the target's percentage and copies referenced segments over."
+   },
+   {
+    "role": "user",
+    "text": "run go vet"
+   },
+   {
+    "role": "assistant",
+    "text": "Clean, no findings."
+   },
+   {
+    "role": "user",
+    "text": "show me the promote handler"
+   },
+   {
+    "role": "assistant",
+    "text": "It's `promoteFlag` in `api/env.go`, about forty lines; the copy happens in `mergeDefinition`."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "what the SDK does when it cannot reach the server",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "Starting the SDK never blocks for more than 200 ms; it reads a disk cache."
+     },
+     {
+      "said": "c3",
+      "text": "The cached values never expire and are served as long as the server is unreachable."
+     },
+     {
+      "said": "c3",
+      "text": "A flag that has had the kill switch used returns off once the cache is over an hour old."
+     },
+     {
+      "said": "c3",
+      "text": "The stale cache warning is logged once an hour per process."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "A cache older than 24 hours is ignored and the code default is used."
+     }
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "finding flags that have outlived their purpose",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "A flag at 100 percent with no change for 45 days counts as stale."
+     },
+     {
+      "said": "c3",
+      "text": "Its owner gets a mail about it weekly on Monday."
+     },
+     {
+      "said": "c3",
+      "text": "From the fourth mail on, the whole team of the owner is copied in."
+     },
+     {
+      "said": "c3",
+      "text": "Flags tagged permanent are left off the list unless their owner has left."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "dependabot opened 14 prs"
+   },
+   {
+    "role": "assistant",
+    "text": "Eleven are patch bumps that pass CI. I can group them into one and leave the three majors for you."
+   },
+   {
+    "role": "user",
+    "text": "group them"
+   },
+   {
+    "role": "assistant",
+    "text": "Grouped into one pull request, checks are green."
+   },
+   {
+    "role": "user",
+    "text": "the other thing, finance runs a monthly job, its flag wasnt hit for 3 weeks so someone deleted it and the job broke"
+   },
+   {
+    "role": "assistant",
+    "text": "Seven days is shorter than the job's cycle. The window needs to be longer than a month."
+   },
+   {
+    "role": "user",
+    "text": "make it 35 days. and only count prod evaluations, staging cron pokes everything nightly so nothing is ever deletable"
+   },
+   {
+    "role": "assistant",
+    "text": "Delete now looks at 35 days of production evaluations and ignores other environments."
+   },
+   {
+    "role": "user",
+    "text": "the delete test is flaky"
+   },
+   {
+    "role": "assistant",
+    "text": "It compares against the current time twice. I pass a fixed clock in now."
+   },
+   {
+    "role": "user",
+    "text": "thanks. scheduled changes next, the schema"
+   },
+   {
+    "role": "assistant",
+    "text": "Proposed: flag id, the new definition, run-at time, creator and status."
+   },
+   {
+    "role": "user",
+    "text": "what timezone is run-at"
+   },
+   {
+    "role": "assistant",
+    "text": "The form sends the browser's local time and the server stores it without a zone."
+   },
+   {
+    "role": "user",
+    "text": "head office time only, dublin. the form says dublin and takes dublin, people in the other offices never convert right"
+   },
+   {
+    "role": "assistant",
+    "text": "The field is labelled Dublin time, takes Dublin time whatever the browser says and is stored with that zone."
+   },
+   {
+    "role": "user",
+    "text": "openapi spec is out of date again"
+   },
+   {
+    "role": "assistant",
+    "text": "Regenerated from the handlers and added a CI step that fails on drift."
+   },
+   {
+    "role": "user",
+    "text": "sqlc generate is failing"
+   },
+   {
+    "role": "assistant",
+    "text": "A column in the query was renamed in the migration but not in the query file. Fixed."
+   },
+   {
+    "role": "user",
+    "text": "so yesterday i turned a flag down by hand and at midnight the schedule put it back up"
+   },
+   {
+    "role": "assistant",
+    "text": "The scheduler applies the stored definition regardless of what happened since. It could skip, merge or ask."
+   },
+   {
+    "role": "user",
+    "text": "drop it. if anyone touched the flag after it was scheduled, cancel and tell the creator"
+   },
+   {
+    "role": "assistant",
+    "text": "Edited flags now cancel their pending change and the creator is notified."
+   },
+   {
+    "role": "user",
+    "text": "what does `tick()` return"
+   },
+   {
+    "role": "assistant",
+    "text": "The number of changes it applied, which only the tests use."
+   },
+   {
+    "role": "user",
+    "text": "also nothing should fire from friday 15:00, it waits for monday"
+   },
+   {
+    "role": "assistant",
+    "text": "Changes due between Friday 15:00 Dublin time and Monday are held until Monday."
+   },
+   {
+    "role": "user",
+    "text": "can you add an index on evaluations(flag_id, seen_at)"
+   },
+   {
+    "role": "assistant",
+    "text": "Added in a new migration, built concurrently."
+   },
+   {
+    "role": "user",
+    "text": "speaking of evaluations, the sdk posts one request per check. we're ddosing ourselves"
+   },
+   {
+    "role": "assistant",
+    "text": "It could aggregate on the client and send counts on a timer."
+   },
+   {
+    "role": "user",
+    "text": "counts per flag and value, send every 60s. on shutdown wait until the last lot is sent"
+   },
+   {
+    "role": "assistant",
+    "text": "The SDKs keep counters, send them once a minute and flush fully on close."
+   },
+   {
+    "role": "user",
+    "text": "does the python one do that with atexit"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, it registers a handler with `atexit` as well as exposing `close()`."
+   },
+   {
+    "role": "user",
+    "text": "ok, run both sdk test suites"
+   },
+   {
+    "role": "assistant",
+    "text": "Both SDK test suites pass."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "removing a flag and what old clients get afterwards",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "A flag cannot be deleted if it was evaluated in the last 35 days."
+     },
+     {
+      "said": "c4",
+      "text": "Only production evaluations count towards blocking a deletion."
+     },
+     {
+      "said": "c2",
+      "text": "Deleting archives the flag, and SDKs keep getting the last value served, not the code default."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "A flag cannot be deleted if it was evaluated in the last 7 days."
+     }
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "changes to a flag that are set to happen later",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "Times are entered and shown in Dublin head office time, whatever zone the user is in."
+     },
+     {
+      "said": "c4",
+      "text": "A pending change is cancelled, and its creator told, if the flag was edited after scheduling."
+     },
+     {
+      "said": "c4",
+      "text": "Nothing scheduled runs from Friday 15:00 until Monday."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "staging env returns 502 on /flags after deploy"
+   },
+   {
+    "role": "assistant",
+    "text": "The new binary expects the archived column and the migration didn't run there. Running it fixes the 502."
+   },
+   {
+    "role": "user",
+    "text": "can the deploy script run migrations itself"
+   },
+   {
+    "role": "assistant",
+    "text": "Added the step before the binary is swapped, and it stops the deploy if a migration fails."
+   },
+   {
+    "role": "user",
+    "text": "the 502 is gone. promoting `ui.newnav` blew up in prod: the segment in prod had our real beta customers and staging overwrote it with test ids"
+   },
+   {
+    "role": "assistant",
+    "text": "Promotion copies segments over and replaces same-named ones."
+   },
+   {
+    "role": "user",
+    "text": "dont copy segments at all. prod's own segment with that name is used, and if theres none the promote is refused"
+   },
+   {
+    "role": "assistant",
+    "text": "Promote leaves target segments alone and fails with the missing segment's name if there isn't one."
+   },
+   {
+    "role": "user",
+    "text": "how big is the server binary now"
+   },
+   {
+    "role": "assistant",
+    "text": "About 24 MB, or 17 with debug symbols stripped. I've added the strip flags to the release build."
+   },
+   {
+    "role": "user",
+    "text": "the error is shown as [object Object]"
+   },
+   {
+    "role": "assistant",
+    "text": "The toast printed the response object. It shows the message field now."
+   },
+   {
+    "role": "user",
+    "text": "`go test -race` in ci or is that too slow"
+   },
+   {
+    "role": "assistant",
+    "text": "It adds about a minute. I've turned it on."
+   },
+   {
+    "role": "user",
+    "text": "two conditions on one flag, both match, which wins"
+   },
+   {
+    "role": "assistant",
+    "text": "Currently the last one does, because the loop keeps overwriting the result."
+   },
+   {
+    "role": "user",
+    "text": "if any matching one says off then its off, doesnt matter which is higher"
+   },
+   {
+    "role": "assistant",
+    "text": "A matching condition that serves off now beats the others wherever it sits."
+   },
+   {
+    "role": "user",
+    "text": "the race detector flags the in-memory store"
+   },
+   {
+    "role": "assistant",
+    "text": "A map was read outside the lock in `Get`. It takes the read lock now."
+   },
+   {
+    "role": "user",
+    "text": "rename `matchAll2` pls"
+   },
+   {
+    "role": "assistant",
+    "text": "It checks every clause in one condition, so `matchClauses`."
+   },
+   {
+    "role": "user",
+    "text": "also an empty segment matched everybody"
+   },
+   {
+    "role": "assistant",
+    "text": "An empty list was treated as no filter."
+   },
+   {
+    "role": "user",
+    "text": "empty segment = the whole flag goes off, it means the crm sync broke"
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed, a flag that refers to an empty segment now serves off to everyone."
+   },
+   {
+    "role": "user",
+    "text": "eslint v9 wants a new config file"
+   },
+   {
+    "role": "assistant",
+    "text": "Converted the old config to the flat format. Same checks, and it passes."
+   },
+   {
+    "role": "user",
+    "text": "and email domain `corp.io` matched `evilcorp.io`"
+   },
+   {
+    "role": "assistant",
+    "text": "It's a suffix comparison. I can compare the part after the @ exactly, or allow subdomains."
+   },
+   {
+    "role": "user",
+    "text": "exact. no subdomains"
+   },
+   {
+    "role": "assistant",
+    "text": "Domain conditions compare the whole domain for equality."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "copying a flag from one environment to another",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Promotion copies the targeting but never the percentage; the target keeps its own."
+     },
+     {
+      "said": "c5",
+      "text": "Segments are not copied; the target environment's segment of the same name is used."
+     },
+     {
+      "said": "c5",
+      "text": "Promotion is refused if the target lacks a segment the flag refers to."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c3",
+      "text": "The segments a flag uses are copied along with it."
+     }
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "how the targeting conditions on a flag are matched",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "When several conditions match, one that serves off wins wherever it is in the list."
+     },
+     {
+      "said": "c5",
+      "text": "A flag that refers to an empty segment is off for everyone."
+     },
+     {
+      "said": "c5",
+      "text": "An email domain must match exactly, without subdomains."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "can you update the readme install snippet, its the old module path"
+   },
+   {
+    "role": "assistant",
+    "text": "Updated to the current path in both READMEs."
+   },
+   {
+    "role": "user",
+    "text": "and the license year"
+   },
+   {
+    "role": "assistant",
+    "text": "Updated."
+   },
+   {
+    "role": "user",
+    "text": "our lambda functions show zero evaluations in the dashboard"
+   },
+   {
+    "role": "assistant",
+    "text": "They're frozen or killed before the 60-second timer fires, so the counts never leave."
+   },
+   {
+    "role": "user",
+    "text": "also send once 500 checks have piled up. and close must not sit there, 1s max then throw them away, a deploy hung on it"
+   },
+   {
+    "role": "assistant",
+    "text": "Counts are sent at 500 or 60 seconds, whichever comes first, and close gives up after one second and drops the rest."
+   },
+   {
+    "role": "user",
+    "text": "the lambda example wont build"
+   },
+   {
+    "role": "assistant",
+    "text": "Its `package.json` pointed at a local path that no longer exists. It uses the workspace package now."
+   },
+   {
+    "role": "user",
+    "text": "make sure nothing about the user goes in the counts payload"
+   },
+   {
+    "role": "assistant",
+    "text": "At present it includes the context attributes of the last check, for debugging."
+   },
+   {
+    "role": "user",
+    "text": "take them out. counts only, no attributes ever"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed; the payload is flag, value and count."
+   },
+   {
+    "role": "user",
+    "text": "tsc is slow since the last merge"
+   },
+   {
+    "role": "assistant",
+    "text": "A test folder got pulled into the build config. Excluded it."
+   },
+   {
+    "role": "user",
+    "text": "whats our p99 on evaluate"
+   },
+   {
+    "role": "assistant",
+    "text": "The benchmark shows about 2 microseconds locally. There's no production metric for it."
+   },
+   {
+    "role": "user",
+    "text": "fine. next, webhooks. team wants to know when a flag changes. what do we send"
+   },
+   {
+    "role": "assistant",
+    "text": "I'd send the flag name, environment and the new definition."
+   },
+   {
+    "role": "user",
+    "text": "not the definition, it has customer ids in it. name, env, and a revision number so they can ignore one that arrives late"
+   },
+   {
+    "role": "assistant",
+    "text": "Payload is name, environment and an increasing revision."
+   },
+   {
+    "role": "user",
+    "text": "is there a type for that payload in the ts sdk"
+   },
+   {
+    "role": "assistant",
+    "text": "Not yet. I've added `WebhookEvent` and exported it."
+   },
+   {
+    "role": "user",
+    "text": "gofmt the lot"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, one file changed."
+   },
+   {
+    "role": "user",
+    "text": "the team's webhook receiver was down all afternoon and we hammered it"
+   },
+   {
+    "role": "assistant",
+    "text": "Failures are retried immediately in a loop. I can back off and give up at some point."
+   },
+   {
+    "role": "user",
+    "text": "back off over an hour. after 20 failures in a row pause the hook and mail whoever set it up"
+   },
+   {
+    "role": "assistant",
+    "text": "Retries now spread over an hour, and 20 consecutive failures pause the hook and mail its creator."
+   },
+   {
+    "role": "user",
+    "text": "tag a release"
+   },
+   {
+    "role": "assistant",
+    "text": "Tagged and pushed the tag; the release workflow is running."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "how SDKs report which flags were checked",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "Checks are sent as counts per flag and value, every 60 seconds, not one by one."
+     },
+     {
+      "said": "c6",
+      "text": "Counts are also sent as soon as 500 checks have piled up."
+     },
+     {
+      "said": "c6",
+      "text": "Closing the SDK waits at most one second and then drops what is unsent."
+     },
+     {
+      "said": "c6",
+      "text": "No user attributes are ever included in what is sent."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c4",
+      "text": "On shutdown the SDK waits until the last counts are sent."
+     }
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "telling other systems that a flag has changed",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "A webhook carries the flag name and environment, never the definition."
+     },
+     {
+      "said": "c6",
+      "text": "It carries a revision number so a late delivery can be ignored."
+     },
+     {
+      "said": "c6",
+      "text": "Failed deliveries are retried with growing gaps over an hour."
+     },
+     {
+      "said": "c6",
+      "text": "After 20 failures in a row the hook is paused and its creator mailed."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

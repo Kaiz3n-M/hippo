@@ -417,7 +417,7 @@ against a live agent.
 |---|---|---|
 | What it captures | prompts, tool calls and session boundaries through hooks, with no LLM; a page per session (docs, hooks in code). The assistant's replies only if you opt in twice (docs) | plain statements in what you type; the agent saves the rest with `remember`. No tool calls, no transcript (opt-in: `capture`, and a search of past sessions) |
 | What it stores | Markdown pages, versioned in git, with a SQLite index (run) that can be rebuilt from them (docs) | short facts in one SQLite file |
-| What reaches the agent unasked | at session start, a handoff from the last session and a digest of your habits; a project brief if you turn it on. On a prompt, only a recap you ask for with `reload context` and, if you turn it on, a notice of waiting messages (code) | on every prompt, the memories that clear the threshold, in Claude Code, Codex, Gemini CLI, Factory Droid and Cline; a brief at session start |
+| What reaches the agent unasked | at session start, a handoff from the last session and a digest of your habits; a project brief if you turn it on. On a prompt, only a recap you ask for with `reload context` and, if you turn it on, a notice of waiting messages (code) | on every prompt, the memories that clear the threshold, in Claude Code, Codex, Gemini CLI, Factory Droid and Cline; at session start a brief, in Claude Code all of the project's notes while they fit 4,000 tokens |
 | Agents | about 40 in its support matrix, about 30 of them with hooks (docs) | 16, 9 of them with hooks; 6 of the 16 tested on their config files only |
 | Procedural memory | a `procedural` tier and `procedures/` pages that an agent can write; writing them from sessions needs an LLM (code) | none as a type: a procedure is stored as an ordinary fact |
 | Lessons from errors | failed tool calls are captured like other tool events; `gotchas/` pages are written by the agent or an LLM. We found no code that brings back an earlier fix when a command fails (code) | no error capture; the agent is asked to save hard-won fixes |
@@ -467,7 +467,7 @@ This compares its 3.31.0
 ([`7302069`](https://github.com/kitfunso/hippo-memory/commit/7302069b16e2d3403872400e562c5eb7ad4aca4d),
 the commit its npm release was built from), read and run on 22 December 2026,
 with a build of our 0.11.3 and the then unreleased changes after it
-(`b6f24f4`); the rows about ours were brought up to 0.33.0 on 30 December.
+(`b6f24f4`); the rows about ours were brought up to 0.34.0 on 31 December.
 Our rankings were run again with 0.28.1 and the 0.29.0 candidate and are
 unchanged; hippo-memory's were not. Since 0.14.0 `recall` also adds the closest
 memories, which these figures leave out.
@@ -479,7 +479,7 @@ inside a live agent.
 | | hippo-mem | hippo-memory |
 |---|---|---|
 | Command | `hippo-mem` (`hippo` up to 0.25) | `hippo` |
-| `--version` | `hippo-mem 0.33.0`, or `hippo 0.25.1` and the like | `3.31.0`, the number alone |
+| `--version` | `hippo-mem 0.34.0`, or `hippo 0.25.1` and the like | `3.31.0`, the number alone |
 | Installed by | `install.sh` or `cargo`, to `~/.local/bin` or `~/.cargo/bin` | `npm install -g hippo-memory` |
 | Written in | Rust, one binary | TypeScript, needs Node.js 22.16 or later |
 | MCP server | `hippo-mem serve`, named `hippo-mem` (`hippo` or `hippo-mcp` up to 0.25); tools `remember`, `recall`, `forget`, `list` | `hippo mcp`, named `hippo-memory` in its guides and `hippo` where its installer writes it; 13 tools, all `hippo_…` |
@@ -517,7 +517,7 @@ Still true:
 | What it stores | SQLite, with Markdown copies you can read and commit; editing a copy does not change the store (docs) | short facts in one SQLite file |
 | How it recalls | BM25 and all-MiniLM-L6-v2 vectors, weighted by strength and recency (code). `hippo init` adds the embedder (about 480 MB) to a global npm install; otherwise keywords only (docs) | BM25-style keywords and static embeddings, then a cross-encoder |
 | Nothing relevant stored | `recall` returns the nearest memories; beyond pinned rules, the prompt hook adds nothing unless at least two words match (code, run) | `recall` says that nothing matched and adds the closest memories, marked as such (`HIPPO_STRICT=1`: `no memory`); the hook stays silent |
-| What reaches the agent unasked | pinned rules at session start, and on each prompt pinned rules plus up to 5 memories sharing words with it (code, run) | on every prompt, the memories that clear the threshold; a brief at session start |
+| What reaches the agent unasked | pinned rules at session start, and on each prompt pinned rules plus up to 5 memories sharing words with it (code, run) | on every prompt, the memories that clear the threshold; at session start a brief, in Claude Code all of the project's notes while they fit 4,000 tokens |
 | Forgetting | strength halves every 365 days without use and grows with each recall; faded memories go dormant and can be restored for 180 days (docs) | nothing fades; `expires` when you set it |
 | Consolidation | `hippo sleep`, at session end and daily: merges related memories by word overlap, removes duplicates (docs) | `hippo-mem tidy` proposes merges; nothing changes unless you apply it |
 | Procedures | no type of its own that we found (code) | playbooks: a name, when to use it, and numbered steps |

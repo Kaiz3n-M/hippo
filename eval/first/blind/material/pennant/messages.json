@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Support ticket from the checkout team: on Tuesday between 10:00 and 11:30 the same logged-in users saw new-cart appear, vanish and reappear as they moved from the web app (TypeScript SDK) to the order service (Python SDK). The flag was at a partial percentage the whole time and nobody touched it, according to the dashboard. They attached two user ids that disagree between the SDKs. Please find out how bucketing is done on each side and fix it."},
+  {"decision": "c1b", "text": "Someone managed to create both `Search_V2` and `search-v2` in the same project and the Python client is now confusing people. Tighten up key validation."},
+  {"decision": "c2a", "text": "Incident review item from Thursday's outage. At 02:14 the on-call engineer tried to kill `payments-retry` in production from the dashboard. It took her three screens, and some pods kept serving the new path for minutes afterwards. When she turned it back on around 03:00 the targeting did not look the way she had left it. Please go through the whole off and on path, server and SDKs, and fix what you find."},
+  {"decision": "c2b", "text": "An auditor is asking who altered the rules on `eu-pricing` back in the spring and what they were before. The dashboard history doesn't answer that; can you make it?"},
+  {"decision": "c3a", "text": "We took the Go server down for a database upgrade on Sunday at 23:00 and a customer's Python workers, which restarted during that window, began serving the old checkout to everyone. Their TypeScript front end, already running, behaved differently from the workers for the same users. Logs show only connection refused, repeated. Work out what each SDK does with no server, at startup and mid-run, and make it right."},
+  {"decision": "c3b", "text": "We have 400-odd flags and half are probably dead. Add something that helps a team find the ones they should clean up."},
+  {"decision": "c4a", "text": "A customer deleted `legacy-upload` last Friday afternoon. Their mobile build from three releases back still asks for it, and since the deletion those users get the upload screen that was retired a year ago. Nothing errored anywhere, so they only heard about it from app store reviews on Monday. Look at what happens server side and in both SDKs when a flag is removed, and fix it so this can't bite again."},
+  {"decision": "c4b", "text": "A change scheduled for 09:00 Monday in the Madrid office's time went live at 10:00, on top of an edit someone had made by hand at 09:30. Please fix."},
+  {"decision": "c5a", "text": "Release manager reports that promoting `recs-model-b` from staging to production this morning at 08:45 carried over more than she expected: internal test accounts are now in the production targeting list, and the prod rollout figure no longer matches what she set last week. She has rolled it back by hand. Check what the promotion endpoint copies, what it overwrites and what the confirmation screen shows, then correct it."},
+  {"decision": "c5b", "text": "A rule `email ends with @example.com` isn't matching users whose address has capitals, and a user with no email attribute at all matched a 'does not equal' rule. Fix the evaluator."},
+  {"decision": "c6a", "text": "Performance complaint from the platform team: since they upgraded the Python SDK last week, their request handlers show an extra outbound POST for nearly every flag check, and p99 on the order service went from 80 ms to 140 ms between 14:00 and 16:00 on Wednesday. Short-lived batch jobs, meanwhile, never appear in the dashboard's usage view at all. Please look at how both SDKs send evaluation data."},
+  {"decision": "c6b", "text": "A team's deploy bot missed a flag update because their receiver was restarting for a minute and we never tried again. Sort out webhook delivery."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Okta SSO setup fails for a new customer. After the IdP redirects back, the dashboard shows 'invalid audience' and returns to the login page. Their admin tried at 15:20 and 15:45 today with the metadata URL, and once by pasting the XML. It works on our own test tenant. I suspect we build the entity ID from the request host, and they sit behind a proxy. Please confirm that and fix it, with a clearer error message."},
+  {"quiet": 2, "text": "`helm upgrade` fails with 'field is immutable' on the Deployment selector when going from the previous chart version. Fix the chart."},
+  {"quiet": 3, "text": "The billing page of the hosted plan shows seats as 0 for organisations that joined through an invite link."},
+  {"quiet": 4, "text": "Design sent a list of dark theme problems in the dashboard: table borders disappear against the background, the code snippets keep a light syntax palette, date pickers render white, and the focus ring is almost invisible on buttons. They checked in Firefox and Chrome yesterday. Please move the hard-coded colours to theme tokens as you go, so we stop fixing these one by one, and give me before and after screenshots."},
+  {"quiet": 5, "text": "The getting-started tour highlights an empty corner on screens narrower than 1280px, and pressing Escape doesn't close it."},
+  {"quiet": 6, "text": "We need a tested way to back up and restore the server's Postgres database. A self-hosting customer asked for a documented procedure, and when I tried a plain pg_dump and pg_restore on Friday the restore stopped on a missing extension and then on ownership errors. Please write a script for both directions, try it against an empty instance with the compose setup, and add the steps to the operator docs."}
+ ],
+ "ordinary": [
+  "run `go test ./...` and only show me what failed",
+  "rename `svcCtx` to something less cryptic across that package",
+  "explain what this mutex is guarding, i don't see it",
+  "commit with a short message, no body",
+  "yes, but keep the public function signatures as they are",
+  "the linter is complaining about shadowed err in handler.go, clean that up",
+  "which Node version does CI use for the dashboard build?",
+  "squash those last three commits into one before i push"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "Customer says their Python service hangs on boot when our server is slow. Reproduce it with the compose setup and see what the client does."},
+   {"decision": null, "text": "add a test that fakes a server that accepts the connection and never answers"},
+   {"decision": null, "text": "does the TypeScript one have the same problem?"},
+   {"decision": null, "text": "ok, fix both. keep the diff small"},
+   {"decision": "c6a", "text": "while that's open: the usage data they send back also seems to block on shutdown. check how the SDKs flush it"},
+   {"decision": null, "text": "run both SDK test suites"},
+   {"decision": null, "text": "good. two commits, one per fix"}
+  ]},
+  {"messages": [
+   {"decision": "c2a", "text": "Ops want a big red button to disable a misbehaving flag from the CLI. Have a look at how we'd add it."},
+   {"decision": null, "text": "start with the Go handler, i'll look before you touch the CLI"},
+   {"decision": null, "text": "that handler name is too long, shorten it"},
+   {"decision": null, "text": "now the CLI command. plain output, no colours"},
+   {"decision": null, "text": "and there has to be a way back. add that too"},
+   {"decision": null, "text": "ok commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c5a", "text": "I want the dashboard to offer 'copy to production' on the flag page in staging. Check what the API already does for that."},
+   {"decision": null, "text": "sketch the confirm dialog in React, just the component for now"},
+   {"decision": null, "text": "show me the diff it would apply before the user clicks ok"},
+   {"decision": null, "text": "the types for that response are `any`, fix them"},
+   {"decision": "c4b", "text": "one more thing: people will want to do that copy at night. can it be queued for a chosen time?"},
+   {"decision": null, "text": "ok, run the dashboard tests"},
+   {"decision": null, "text": "push to a branch, i'll open the PR myself"}
+  ]}
+ ]
+}

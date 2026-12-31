@@ -82,17 +82,30 @@ impl Place {
     }
 
     fn run(&self, project: &str, args: &[&str], input: &str) -> String {
+        self.run_with(None, project, args, input)
+    }
+
+    /// `first`: `HIPPO_FIRST_NOTE` in the environment.
+    fn run_with(&self, first: Option<&str>, project: &str, args: &[&str], input: &str) -> String {
         let mut c = self.command_of(args);
         match self.0.join("shop/.git").exists() {
             true => c.env_remove("HIPPO_NAMESPACE"),
             false => c.env("HIPPO_NAMESPACE", project),
         };
+        c.envs(first.map(|v| ("HIPPO_FIRST_NOTE", v)));
         Self::output(c, input)
     }
 
     fn command_of(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
-        for v in ["HIPPO_DB", "HIPPO_ALL_NOTES", "CODEX_HOME", "FACTORY_PROJECT_DIR", "GEMINI_PROJECT_DIR"] {
+        for v in [
+            "HIPPO_DB",
+            "HIPPO_ALL_NOTES",
+            "HIPPO_FIRST_NOTE",
+            "CODEX_HOME",
+            "FACTORY_PROJECT_DIR",
+            "GEMINI_PROJECT_DIR",
+        ] {
             c.env_remove(v);
         }
         c.current_dir(self.0.join("shop"))
@@ -769,6 +782,54 @@ fn setup_keeps_the_budget_and_its_ceiling() {
     assert!(!out.contains("all of them"), "{out}");
 }
 
+/// `--first-note` stands in the prompt hook, where the server and `doctor` find it.
+#[cfg(unix)]
+#[test]
+fn first_note_is_off_until_setup_turns_it_on() {
+    let p = Place::new("first", 0);
+    let run = |args: &[&str]| p.run("shop", args, "");
+    let prompt = || {
+        let s = std::fs::read_to_string(p.0.join("claude/settings.json")).unwrap();
+        let s: Value = serde_json::from_str(&s).unwrap();
+        s["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"].as_str().unwrap().to_string()
+    };
+    let doctor = || {
+        let all = run(&["doctor"]);
+        let of = |w: &str| all.lines().find(|l| l.contains(w)).unwrap_or_default().to_string();
+        (of("UserPromptSubmit hook"), of("notes with a message"))
+    };
+    std::fs::write(p.0.join("claude/.claude.json"), "{}").unwrap();
+    run(&["setup", "claude-code"]);
+    let (hook, off) = doctor();
+    assert!(prompt().ends_with(" hook prompt") && hook.starts_with("ok"), "{hook}");
+    assert!(off.starts_with("ok") && off.contains("--first-note is off"), "{off}");
+    let said = run(&["setup", "claude-code", "--first-note"]);
+    assert!(prompt().ends_with(" hook prompt --first-note") && said.contains("the running server"), "{said}");
+    run(&["setup", "claude-code"]);
+    assert!(prompt().ends_with(" hook prompt --first-note"), "set up again");
+    let (hook, on) = doctor();
+    assert!(hook.starts_with("ok") && !on.contains("is off"), "{hook} {on}");
+    assert!(run(&["setup", "cursor", "--first-note", "--dry-run"]).contains("for Claude Code only"));
+    run(&["setup", "claude-code", "--first-note=false"]);
+    assert!(prompt().ends_with(" hook prompt") && doctor().1 == off);
+    // The variable is not written down, and where it says something else than the hook, that is said.
+    let with = |v: &str, args: &[&str]| p.run_with(Some(v), "shop", args, "");
+    with("1", &["setup", "claude-code"]);
+    assert!(prompt().ends_with(" hook prompt"), "from the environment");
+    assert!(with("1", &["doctor"]).contains("This holds where HIPPO_FIRST_NOTE=1 is set for the agent"));
+    with("0", &["setup", "claude-code", "--first-note"]);
+    with("0", &["setup", "claude-code"]);
+    assert!(prompt().ends_with(" hook prompt --first-note"), "the option was given");
+    let said = with("0", &["doctor"]);
+    assert!(said.contains("HIPPO_FIRST_NOTE is 0 here: where the agent has that too"), "{said}");
+    // Written by hand with a value: turned on, and nothing to mend.
+    let file = p.0.join("claude/settings.json");
+    let by_hand = std::fs::read_to_string(&file).unwrap().replace("--first-note", "--first-note=true");
+    std::fs::write(&file, by_hand).unwrap();
+    let (hook, on) = doctor();
+    assert!(hook.starts_with("ok") && !on.contains("is off"), "{hook} {on}");
+}
+
 /// Claude Code's settings as an earlier hippo-mem wrote them, set up again: the default is
 /// told as new. Nothing changes before that, and `doctor` says so.
 #[test]
@@ -1279,6 +1340,13 @@ fn doctor_and_setup_of_all_agents_know_all_notes() {
     let said = run(&["setup", "--yes", "--dry-run"]);
     assert_eq!(said.matches("While a project's notes fit 4,000 tokens").count(), 1, "{said}");
     assert!(!run(&["setup", "--yes", "--dry-run", "--no-hooks"]).contains("fit 4,000"));
+    // And what an option changes: no other line of it would.
+    let said = run(&["setup", "--dry-run", "--all-notes", "0"]);
+    assert!(said.contains("--all-notes 0: off") && !said.contains("fit 4,000"), "{said}");
+    let said = run(&["setup", "--yes", "--dry-run", "--all-notes", "0", "--first-note"]);
+    assert!(said.contains("--all-notes 0: off") && said.contains("      --first-note: "), "{said}");
+    let said = run(&["setup", "--dry-run", "--all-notes", "8000"]);
+    assert!(said.contains("while they fit 8,000 tokens"), "{said}");
     let said = run(&["setup", "--yes"]);
     assert_eq!(said.matches("While a project's notes fit 4,000 tokens").count(), 1, "{said}");
     std::fs::rename(p.0.join("kept"), &file).unwrap();
