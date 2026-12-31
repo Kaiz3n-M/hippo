@@ -479,10 +479,14 @@ pub fn all_notes_off(cwd: Option<&str>) -> bool {
 
 /// A variable as sessions at `cwd` have it: by Claude Code's settings, or else as it is here.
 fn set_for_sessions(cwd: Option<&str>, var: &str) -> Option<String> {
+    set_in_files(cwd, var).or_else(|| std::env::var(var).ok())
+}
+
+/// The same by Claude Code's settings alone.
+fn set_in_files(cwd: Option<&str>, var: &str) -> Option<String> {
     let files = hook_files(cwd);
     let set = files.iter().rev().map(|f| &f["env"][var]).find(|v| !v.is_null());
-    let set = set.map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
-    set.or_else(|| std::env::var(var).ok())
+    set.map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
 }
 
 /// What `HIPPO_WIDE_RECALL` or `--wide-recall` says for Claude Code's server of ours at `cwd`:
@@ -508,7 +512,7 @@ pub fn wide_recall_here(cwd: &Path) -> Option<String> {
         .enumerate()
         .find_map(after)
         .or_else(|| entry["env"][VAR].as_str().map(str::to_string))
-        .or_else(|| set_for_sessions(cwd.to_str(), VAR))
+        .or_else(|| set_in_files(cwd.to_str(), VAR))
 }
 
 /// The budget to write into `settings`: as given, as it is there, or the default.
