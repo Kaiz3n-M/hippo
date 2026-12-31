@@ -144,3 +144,29 @@ stream log of every session of `n` is searched for 50 characters in a row of any
 | `o` less `f` within 3 tasks | the default is level with a plain file |
 | `f` 4 tasks or more ahead | the default still loses to a plain file, with the stronger model too |
 | `o` 4 tasks or more ahead | the default beats the plain file |
+
+## Result of the second part (2026-12-31)
+
+**Used material, one session a task: an observation. No bar, and no default hangs on it.** 122 sessions, none
+broken, $7.23 at list price. [results-more.json](results-more.json), [report_more.py](report_more.py)
+(`report_more.py results-more.json`). `b` and `o` are the sessions of the first part, run earlier the same night.
+
+| Sonnet 5.6, one session a task | `n` no memory | `f` notes file | `o` default, 0.34.0 | `b` all notes |
+|---|---:|---:|---:|---:|
+| need a note, 36 tasks | **0** | 27 (75%) | 27 (75%) | 27 (75%) |
+| need no note, 10 | 10 | 10 | 10 | 10 |
+| near misses, 15, not misapplied | 15 | 15 | 15 | 15 |
+| $ a session, the 36 | 0.067 | 0.083 | 0.099 | 0.102 |
+
+- **`o` less `n`: +75 points (95% +59 to +89):** the notes are needed. In 28 of 36 sessions of `n` the code worked,
+  but of the 101 parts that stand in a note and that a check reports, 6 were kept.
+- **`o` less `f`: 0.0 points (95% -8 to +8),** one task each way (`o` alone ferrule/c3a, `f` alone hymnal/c2b). The
+  default is level with a plain file, and costs more a session here: $0.099 against $0.083. `f` and `o` were not
+  run side by side in time, so the prices compare only roughly.
+- Seven tasks fail in all three arms that have the notes: burrow/c7a, gantry/c3b, marquee/c5b, paddock/c1a,
+  paddock/c3a, quarry/c3b, semaphore/c7b.
+- The near misses show nothing: they are not misapplied with no memory either.
+- `n` had nothing of the notes: asked without tools, it named none (3 of 3 projects; `f` quoted the first note 3 of
+  3); `prove` showed the files that hold notes closed to a session; and no 50 characters in a row of a note of its
+  project are in any of the 61 stream logs. The first request of `f` was that of `n` plus 0.99 to 1.15 times the
+  notes' own tokens.
