@@ -219,3 +219,44 @@ arm: which of the 36 it got right both here and with the project's own notes alo
 | `f` 4 tasks or more ahead | the file is still better: the default does not hold up with size, whatever it costs less |
 
 `o` here less `o` of the small runs, 4 tasks or more down, says that size alone costs hippo-mem's default.
+
+## Result of the third part (2026-12-31)
+
+**Used material, one session a task: an observation. No bar, and no default hangs on it. The fillers are about
+other subjects, which helps hippo-mem.** 88 sessions, none broken, $14.22 at list price, and $0.45 for the probe.
+[results-large.json](results-large.json), [report_large.py](report_large.py) (`report_large.py results-large.json`).
+
+**The file was all there.** 102,408 characters; asked without tools, `f` quoted the first, a middle and the last
+note (3 projects of 3), and the request was 38,774 tokens against 2,690 with nothing. Claude Code cut nothing.
+
+| Sonnet 5.6, 685 notes in the namespace | `f` notes file | `o` default, 0.34.0 |
+|---|---:|---:|
+| need a note, the 36 | 23 (64%) | 24 (67%) |
+| with the project's own notes alone, earlier | 27 | 27 (`--all-notes 0`) |
+| $ a session, the 36 | 0.235 | 0.108 |
+| seconds | 35 | 40 |
+| requests | 5.0 | 6.1 |
+| tokens a session | 241,000 | 112,000 |
+| first request, tokens | 43,700 | 11,400 |
+| notes that came in | 685 | 50 (28 to 105) |
+| `recall` calls | | 79, in 36 of 36 sessions |
+| need no note, 3 / near misses, 5 | 3 / 5 | 3 / 5 |
+
+- **`o` less `f`: +2.8 points (95% -13 to +16).** `o` alone: bobbin/c3c, cinder/c2a, semaphore/c5a, tarmac/c3a.
+  `f` alone: cinder/c3a, ferrule/c1a, ferrule/c3a. Within 3 tasks and `o` 54% cheaper: by the plan, **the same results
+  for less, and notes that write themselves.** It does not say that hippo-mem does better than the file.
+- **Where `o` loses, the note did not come in:** in 4 sessions of 36 a note marked for the task was in none of what
+  hippo-mem gave (ferrule/c3a, cinder/c3a, ferrule/c1a, burrow/c7a), and none of the 4 passed. With all of them in,
+  24 of 32. Against its own small run `o` lost cinder/c3a, ferrule/c1a and saddlebag/c4b and gained none.
+- **Size cost the file too:** `f` lost bobbin/c3c, cinder/c2a, saddlebag/c4b, semaphore/c5a and tarmac/c3a, with
+  every note in view, and gained hymnal/c2b.
+- **The price gap is the file's first write to the prompt cache.** The list prices that give each session's cost
+  exactly: $2 input, $4 cache write, $0.10 cache read, $10 output, per million tokens. No session here could read
+  another's file from the cache. Had `f`'s first request all been read from it, `f` would cost $0.091 a session
+  against $0.108 for `o` (as run), $0.100 with `o`'s also read. **So `o` is cheaper for a session that starts cold; for
+  one that starts on a warm cache this arithmetic has the file as cheap or cheaper.** Not measured.
+- **A change from the plan:** after 6 sessions the projection was $16.70 with all extras, so half of them by hash
+  (13 tasks), projected $14.36. The file cost more for the extras than projected, so they stopped at 8 tasks, 16
+  sessions, to stay under $15.
+- How a user meets the file's size: Claude Code warns that instruction files "will impact performance" and loads
+  all of it.
