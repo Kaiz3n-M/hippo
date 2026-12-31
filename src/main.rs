@@ -216,9 +216,9 @@ struct Cli {
         long,
         global = true,
         env = "HIPPO_WIDE_RECALL",
-        value_name = "WHAT",
-        value_enum,
-        default_value_t
+        value_name = "on|off",
+        default_value = "off",
+        value_parser = wide::Setting::or_off
     )]
     wide_recall: wide::Setting,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
@@ -1367,7 +1367,13 @@ fn first_note_state(cli: &Cli, ns: &str) -> Option<(bool, String)> {
 /// has its own environment, so its entry counts, and this one only where there is none.
 fn wide_recall_state(cli: &Cli) -> Option<String> {
     let there = std::env::current_dir().ok().and_then(|d| setup::wide_recall_here(&d));
-    let there = there.and_then(|v| <wide::Setting as clap::ValueEnum>::from_str(v.trim(), false).ok());
+    let odd = |v: &str| wide::Setting::read(v).is_none();
+    if there.as_deref().is_some_and(odd) || std::env::var("HIPPO_WIDE_RECALL").is_ok_and(|v| odd(&v)) {
+        return Some(
+            "wide recall: the value of HIPPO_WIDE_RECALL is not one it knows (on, off), so it is off".into(),
+        );
+    }
+    let there = there.and_then(|v| wide::Setting::read(&v));
     let what = "wide recall: when the agent asks for more than ten notes";
     let blind =
         "Not the default: it missed the main bar of its blind test (docs/configuration.md#wide-recall)";

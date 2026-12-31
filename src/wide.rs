@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::engine::{Engine, Hit, Wide};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, clap::ValueEnum)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Setting {
     #[default]
     Off,
@@ -15,6 +15,25 @@ pub enum Setting {
     /// Each half by itself, for tests.
     Wordings,
     Conversation,
+}
+
+impl Setting {
+    /// As people write a switch. None for what is no value of it.
+    pub fn read(said: &str) -> Option<Self> {
+        Some(match said.trim().to_lowercase().as_str() {
+            "" | "off" | "0" | "false" | "no" | "n" | "f" => Setting::Off,
+            "on" | "1" | "true" | "yes" | "y" | "t" => Setting::On,
+            "wordings" => Setting::Wordings,
+            "conversation" => Setting::Conversation,
+            _ => return None,
+        })
+    }
+
+    /// For the command line and the environment: every command and hook reads
+    /// it, so a slip in it must stop none of them. `doctor` tells of it.
+    pub fn or_off(said: &str) -> Result<Self, std::convert::Infallible> {
+        Ok(Self::read(said).unwrap_or_default())
+    }
 }
 
 impl From<Setting> for Wide {

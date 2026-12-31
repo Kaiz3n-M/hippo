@@ -1589,8 +1589,9 @@ With `k` above 10 the reply is in the reranker's order for `query`, as long as a
 Memories the session has had give way first. The server reads that from the receipts behind `hippo-mem last`: what the hooks and the tools gave this session in full since its last start, with all notes or the newest
 if it began with them. A long one that was only named does not count. A compaction is a start,
 because what came before it may be gone from the context; resuming is not. **Where this is wrong:** a subagent that calls `recall` looks to the server like the session, so the session may be taken to have
-seen what only the subagent did. So the reply names what it left out for this reason, and `recall "#12"` brings it back. Without hooks, or with two sessions of a project at once, the server cannot tell
-whose the receipts are and takes nothing as seen.
+seen what only the subagent did. So the reply names what it left out for this reason, and `recall "#12"` brings it back. Without hooks, or with two sessions of a project open when it starts, the server cannot tell
+whose the receipts are and takes nothing as seen. Once it has found its session it keeps to it, so after `/clear`, or when another session begins, it goes on by the old one's receipts. Notes of the same
+conversation that were seen are dropped without being named.
 
 **Why it is off.** In a blind test with about 2,500 notes every needed note reached the session in 85 of 88 tasks against 80 (+5.7 points, 95% 0.0 to +12.5), and the lower end had to be above 0
 ([result](../eval/arrive/blind/RESULT.md)). The larger gains at 5,000 and 10,000 notes come from projects used while it was made ([in numbers](benchmarks.md#a-recall-of-more-than-ten)).

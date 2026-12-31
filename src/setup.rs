@@ -490,7 +490,8 @@ fn set_in_files(cwd: Option<&str>, var: &str) -> Option<String> {
 }
 
 /// What `HIPPO_WIDE_RECALL` or `--wide-recall` says for Claude Code's server of ours at `cwd`:
-/// in the entry that counts there, or else in the settings that sessions have.
+/// in the entry that counts there, or else in the settings that sessions have. None without such
+/// a server or a word on it.
 pub fn wide_recall_here(cwd: &Path) -> Option<String> {
     const VAR: &str = "HIPPO_WIDE_RECALL";
     let record = read_config(&claude_json());
@@ -502,7 +503,12 @@ pub fn wide_recall_here(cwd: &Path) -> Option<String> {
     let entry = up()
         .find_map(|d| ours(&record["projects"][d.display().to_string()]["mcpServers"]))
         .or_else(|| up().find_map(|d| ours(&read_config(&d.join(".mcp.json"))["mcpServers"])))
-        .or_else(|| ours(&record["mcpServers"]))?;
+        .or_else(|| ours(&record["mcpServers"]));
+    // The plugin brings its server along, and has no entry.
+    let Some(entry) = entry else {
+        let plugin = hook_files(cwd.to_str()).iter().any(has_plugin);
+        return plugin.then(|| set_in_files(cwd.to_str(), VAR)).flatten();
+    };
     let args: Vec<&str> = entry["args"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     let after = |(i, a): (usize, &&str)| match a.strip_prefix("--wide-recall")? {
         "" => args.get(i + 1).map(|v| v.to_string()),

@@ -167,6 +167,29 @@ fn doctor_says_when_wide_recall_is_on() {
     let out = h.command(&["doctor"]).env("HIPPO_WIDE_RECALL", "on").output().unwrap();
     let said = both(&out);
     assert!(said.contains("HIPPO_WIDE_RECALL is set here, but not"), "{said}");
+    // With the plugin there is no entry: the settings say it.
+    std::fs::write(h.at(".claude/.claude.json"), "{}").unwrap();
+    let plugin = serde_json::json!({"enabledPlugins": {"hippo-mem@hippo-mem": true},
+                                    "env": {"HIPPO_WIDE_RECALL": "1"}});
+    std::fs::write(h.at(".claude/settings.json"), plugin.to_string()).unwrap();
+    let said = h.ok(&["doctor"]);
+    assert!(said.contains("the other wordings count and more"), "{said}");
+}
+
+/// Every hook and command reads the setting: a slip in it stops none.
+#[test]
+fn an_odd_value_of_wide_recall_stops_nothing() {
+    let h = Home::new("wide-odd");
+    std::fs::create_dir_all(h.at(".claude")).unwrap();
+    for v in ["1", "true", "ON", " on", "", "0", "maybe"] {
+        for args in [&["list"][..], &["hook", "session-start"], &["doctor"]] {
+            let out = h.command(args).env("HIPPO_WIDE_RECALL", v).output().unwrap();
+            assert!(out.status.success(), "{v:?} {args:?}: {}", both(&out));
+            if args[0] == "doctor" {
+                assert_eq!(both(&out).contains("is not one it knows"), v == "maybe", "{v:?}: {}", both(&out));
+            }
+        }
+    }
 }
 
 /// Sessions of before hippo: `setup` says how many there are and what reads

@@ -1226,7 +1226,7 @@ one that found it, left it out and said so counts as not done, though that is of
 - All arms were counted alike, but not hit alike: the more notes an agent saw, the more often it could leave a decision out knowingly. How far that moves the differences below, and which way,
   we have not measured. Haiku's replies were not kept, so it can't be counted afterwards.
 - What does not rest on this: which notes were in view, prices, and [sde-bench](#sde-bench-a-bug-fixed-the-way-it-was-decided), whose tasks are the very bug that was decided about. There all notes at the
-  start got 68 of 81 against 53 by default, with Haiku. That was a larger project (about 320 notes) with room for 24,000 tokens, not the 4,000 of the default.
+  start got 68 of 81 against 53 by default, with Haiku; a loaded `CLAUDE.md` with the same notes got 69. That was a larger project (about 320 notes) with room for 24,000 tokens, not the 4,000 of the default.
 
 What a session starts with by default in Claude Code since 0.34.0, while a project's notes fit 4,000 tokens. 20 invented repositories with
 16 to 54 notes that hippo-mem took from their conversations, Claude Haiku 5.5, 30 December 2026

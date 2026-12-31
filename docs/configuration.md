@@ -188,7 +188,7 @@ Tasks with all parts in view that a note says went from 17 to 27 and from 12 to 
 ## Wide recall
 
 An agent can ask `recall` for more than ten notes (`k`). If anything matches, such a reply holds the best notes for the question **as it was put; the other
-wordings the agent sent in `also` are not used**. Up to ten notes they are. With `HIPPO_WIDE_RECALL=on` for the MCP server (off by default):
+wordings the agent sent in `also` are not used**. Up to ten notes they are. With `HIPPO_WIDE_RECALL=on` for the MCP server (off by default; `1` and `true` do too, and a value it does not know counts as off):
 
 - each other wording has its say in which notes come. The first three stay as they are;
 - if three or more notes of the reply were noted in one conversation, up to three others of it take the place of the last ones, under
@@ -196,7 +196,9 @@ wordings the agent sent in `also` are not used**. Up to ten notes they are. With
 
 The reply holds as many notes as before. Notes that this session has had already give way first, and a line names them, so that the agent can ask for one
 by its number. hippo-mem knows them from what its hooks and server wrote down for the session (what `hippo-mem last` shows), since it started or was last compacted. It can be
-wrong: what a subagent was given counts as given to the session. Without hooks, or with two sessions of the project at once, no note counts as given.
+wrong: what a subagent was given counts as given to the session. Without hooks no note counts as given, nor with two sessions of the project already open when the server starts. **A server that goes
+on after `/clear`, or beside a session that begins later, keeps to the session it began with**: notes that one had can then be left out though the new one never saw them. Notes of the same
+conversation that are left out for this reason are not named.
 
 It needs the sentence encoders and does nothing for questions about a time, very long questions, or when nothing matches. `hippo-mem doctor` says when it is on for Claude Code.
 
