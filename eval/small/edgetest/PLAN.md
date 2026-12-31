@@ -11,18 +11,18 @@ The 20 repositories, their tasks, checks and marks are those of [the test of all
 What it cannot show besides:
 
 - One model (Haiku 5.5), invented projects.
-- Notes of about 80 to 110 a store, 4,000 to about 6,000 tokens. Nothing about larger ones up to twice the limit, where the newest are a smaller part.
+- 80 to 89 notes a store, about 4,100 to 5,200 tokens: only just over the limit, and 86% of the notes are among the newest. Nothing about larger ones up to twice the limit, where the newest are a smaller part.
 - A store is one repository's notes with those of others mixed in. The foreign notes are about code that is not there: easier to tell from the task than another area of the same project, and an oddity no real project has. Both arms have them, the newest conversations more of them.
 - To be left out, the decision's conversation was put first, before those that it followed in truth.
 - How often people ask about something old. The two parts are therefore given apart, never as one figure.
 
 ## Stores
 
-For each of the 71 tasks that counted, about 80 notes, more where these fit the limit: all conversations of its repository, others' by lot, spread over 1 October to 20 December. Twice, with the same conversations: with the decision's as the **oldest**, so that it is left out; and at a place by lot, moved towards the newest until it is **in view**. The program itself says whether it is over the limit and what is in. Made and tried before the first session (`run.py stores`).
+For each of the 71 tasks that counted, about 80 notes, more where these fit the limit: all conversations of its repository, others' by lot, spread over 1 October to 20 December. Twice, with the same conversations: with the decision's as the **oldest**, so that it is left out; and at a place by lot, moved towards the newest until it is **in view**. The program itself says whether it is over the limit and what is in. Made and tried before the first session (`run.py stores`, [stores.json](stores.json)): 142 stores, in each the decision out or in as it should be.
 
 ## Arms
 
-The same build ([arms.json](arms.json), branch p-edge), set up by its own `setup claude-code`, that is, as 0.34.0 will be:
+The same build ([arms.json](arms.json) has its sha256; code of ec42651, whose full suite passed: 947 tests), set up by its own `setup claude-code`. It has the all-notes default planned for 0.34.0, but not the option `--first-note`, which is off there by default:
 
 - **a, the brief:** as it is.
 - **b, the newest conversations:** `HIPPO_NEWEST_NOTES=1`.
@@ -33,6 +33,8 @@ The prompt hook, `recall` and all else are the same in both. In b the brief's ow
 |---|---:|---:|---:|---:|
 | left out | 71 | 2 | 3 | 426 |
 | in view | 71 | 2 | 1 | 142 |
+
+Before the first session the fence held (`run.py prove`), and 40 of 40 starts of Claude Code without a model, one for each project and arm with the decision left out, got what they should (`run.py dry`).
 
 Model, fence, proofs, checks and what makes a session broken (run once more; over 5% of an arm broken twice: no verdict) are those of [the test](../test/PLAN.md), without its reckoning of the first request's tokens: here the hooks' own output is held against what the store should give. At most three sessions at once, and four on this computer with those of other tests; none starts while somebody is timing. It waits at 70% of the five hours and stops at 85% of the week.
 

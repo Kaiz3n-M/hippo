@@ -276,10 +276,10 @@ def fit(n):
     return {"notes": len(ms), "tokens": round(size), "fits": ms <= got, "left out": gone}
 
 
-def warm(n):
+def warm(n, name=None):
     """The vectors that a user's server makes by and by: here before the sessions, or each would make them anew."""
     d, at = f"{WORK}/stores/{n}", time.time()
-    p = subprocess.Popen([WORK + "/bin/a/hippo-mem", "serve"], env={"PATH": "/usr/bin:/bin", "HOME": d, "HIPPO_HOME": d + "/home", "CLAUDE_CONFIG_DIR": d, "HF_HUB_OFFLINE": "1"}, cwd=f"{d}/{n}", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    p = subprocess.Popen([WORK + "/bin/a/hippo-mem", "serve"], env={"PATH": "/usr/bin:/bin", "HOME": d, "HIPPO_HOME": d + "/home", "CLAUDE_CONFIG_DIR": d, "HF_HUB_OFFLINE": "1"}, cwd=f"{d}/{name or n}", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     k = 0
 
     def call(method, params):

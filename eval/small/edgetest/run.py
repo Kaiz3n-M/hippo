@@ -153,7 +153,7 @@ def stores():
             continue
         x = one(n, i, stored, m)
         for side in x:
-            R.warm(f"{n}.{i}.{side}")
+            R.warm(f"{n}.{i}.{side}", n)
             h = f"{R.WORK}/stores/{n}.{i}.{side}/home"
             for y in ("sessions", "run"):
                 shutil.rmtree(f"{h}/{y}", ignore_errors=True)
