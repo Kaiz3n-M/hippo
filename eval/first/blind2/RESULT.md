@@ -39,7 +39,7 @@ The full tables, each project and each time: [result/report.txt](result/report.t
 - **Why the hook shows so much there:** all 18 such messages (counted over the three stores) are taken for questions that several notes answer together (a count, a total, a list). Such a message ends with a question mark and has words like *altogether*, *each time*, *how many* or *list*. It gets up to 8 notes and 2,000 characters, and the server is not asked. The ones at tasks are long reports that end in a request, not counting questions. Of all 1,937 messages 43 are taken so, 18 of the 504 tasks.
 - The bar was about what the reader gets, whoever chose it. It was fixed before, and the hook's own text counts.
 
-A limit for the hook's own choice is built since, behind a switch that is off. That is another version, and [it gets its own test](../blind3/PLAN.md).
+A version with that limit in the hook's own choice too would be another one, and would need a test of its own, on new projects.
 
 ## How it was made
 
