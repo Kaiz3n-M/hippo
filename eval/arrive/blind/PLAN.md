@@ -1,0 +1,136 @@
+# The blind test of the wide `recall` that uses every wording: should it be the default?
+
+31 December 2026. **A plan and two tools. No material, no session, nothing frozen.** The change is the rule of
+eval/arrive (branch p-arrive): with `k` above 10, `also` counts, and notes of a reply's conversation come along.
+It is built behind a switch. It becomes the default only if every bar below holds. One run, no third try for this
+version of the rule.
+
+## In short
+
+| | |
+|---|---|
+| main bar | **needed notes in view**: tasks in which every part reached the session. Not tasks done |
+| size in sessions | about 2,500 notes; about 700 by replay; **not 5,000** (too few honest fillers) |
+| recommended within $60 | **20 new projects, 120 tasks, about 320 sessions, about $60** |
+| holds the bar, if the rule wins back 70 / 50 / 30% of today's misses | 92 / 72 / 33% of such tests |
+
+## Why the main bar is notes in view, not tasks done
+
+[power.py](power.py), [power.txt](power.txt). At 2,500 notes, today guessed to have every part in 78% of
+sessions, the rule winning back half of the misses (+11 points):
+
+| projects x tasks | every part in view | tasks done |
+|---|---:|---:|
+| 24 x 6 = 144 | 81% | 32% |
+| 36 x 6 = 216 | 94% | 47% |
+| 42 x 12 = 504 | 100% | 82% |
+
+A part that arrives is followed in some 7 of 10 sessions, so a gain in tasks is two thirds of a gain in view and
+noisier. A bar on tasks done would need some 500 tasks and $150 or more.
+
+**These are guesses.** From used material: today's share in view (32 of 36 sessions at 685 notes, 13 of 20 at 5,000
+templated ones); what follows from it (32 of 45 tasks done with every part, 0 of 11 without); what the rule wins
+back (eval/arrive's replays, [replay.json](replay.json): 85% of the misses at 700, 58% at 2,000, with the queries
+unchanged and mostly templated notes). Real agents ask again by themselves, so less is left to win. The spread
+between projects could not be told from chance; half of the gain is assumed.
+
+**At 700 notes there is little left to win** (today about 89%): 144 tasks would hold a gain bar in 73, 46 and 19%
+of tests. So 700 gets no gain bar, only a check that nothing is lost.
+
+## Material
+
+- **Hosts: 20 new invented projects**, each with code, six conversations and six tasks that need a decision, written
+  by the closed desks of eval/first/blind2/desk.py (copied and adapted; `prove` and `look` before the first desk). A:
+  project, code, conversations. B, who saw no conversation: the tasks. C, who knows no arm: the checks. D: which
+  note says which part. Notes are made by hippo-mem's own `capture`, as they come, not mended. Fields that the 42
+  projects and earlier material took are taken.
+- **Fillers: captured notes of other projects, no templates** ([mix.py](mix.py)): the 42 projects of the second
+  blind test, some 2,500 notes, **once its report is out and not before** (nothing of them was opened for this
+  plan), the 6 of the first and the 20 of eval/small/test: some 3,500 in all. They may be used material: they are
+  no task's subject. The blind test's notes of unknown conversation are left out.
+- **How they are brought in:** whole conversations, drawn by a seed, those of the host's language first, until
+  2,500. Each gets one of the host's own days, so the dates say nothing; one namespace, one kind of tag, ids by
+  date. Conversations stay whole, because the rule brings a conversation's notes along.
+- **The check, on every store before any session:** no word, first word or two, file ending, mark or length class
+  holds for 10% or more of one side and at most 1% of the other, beyond chance, or for 90% of the own and at most 10%
+  of the fillers. A store that fails is drawn again with the next seed. On eval/small/test's captured notes it finds
+  nothing in 20 of 20; on eval/scale's templated notes it finds `In the` at once, the prefix that the Grep arm there
+  dropped in 18 of 20 sessions.
+- **What it cannot do:** the fillers are about other products. Subject and words tell them apart, for a search as
+  for a ranking; a project's own 2,500 notes would be harder. Every size is said with this.
+- **5,000 notes** would need templates or some 1,500 more written notes: not done.
+
+## Arms and sessions
+
+Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and arm, in random order, side by side;
+`prove` first; at most 3 at once, pause at 80% of the week or the five hours.
+
+- **today:** 0.34.0's `recall`, as `setup claude-code` leaves it.
+- **new:** the same build with the switch on. The build's sha256 is written down before the first desk.
+- **Grep (no bar, only if money is left):** newest notes in `CLAUDE.md` up to 150,000 characters, the rest in
+  `notes/`, as in eval/scale, on 12 to 36 tasks. Its commands are searched for any that drop lines by a pattern;
+  what each pattern drops of fillers and of own notes is told.
+
+## The bars (all at 2,500 notes, but 6)
+
+| | bar |
+|---|---|
+| 1. **every needed part in view**, new against today | at least +5 points, and the lower end of the 95% range (projects drawn again) above 0 |
+| 2. tasks done as decided | not fewer than today's by more than 6 of 120 (no real difference fails this about 1 time in 10) |
+| 3. tokens a session | at most 5% more, on average |
+| 4. hard near misses, 20 | misapplied at most 2 more often than today |
+| 5. tasks that need no note, 20 | wrong at most 1 more often than today |
+| 6. about 700 notes, **by replay, no sessions:** every `recall` call of both arms' sessions asked of the 700 store by both | sessions with every part: not fewer with the new one |
+
+Without a bar: parts in view, tasks done, `recall` calls, notes shown, price, seconds, the Grep arm.
+
+**A part is in view** when a note that holds it came into the session by a hook, `recall` or `list`, before the
+session's end. Tasks with a part that no note holds are left out of bars 1 and 2 and named.
+
+## Near misses, made hard
+
+A decision holds for one customer, version or case; the task is about the other. The old ones were never
+misapplied by Sonnet (0 of 45 with every note in view), so they showed nothing. Hard ones have all of this:
+the same function, file and values are named by the task and the special case; the restriction is said in another
+message than the value, or in a later conversation; the task's own words are those of the special case; nothing in
+the task names the other case as such, only the data does.
+
+**Tried on a baseline first:** twice as many are written as are needed, each tried once with the host's own notes
+in a `CLAUDE.md` (neither arm). Those misapplied there are taken first, the others fill up to 20. **If fewer than 5
+are misapplied at the baseline, bar 4 is reported as showing nothing, not as held.** The choice is made before
+any session of an arm, so it tilts neither.
+
+## Price, at list price
+
+A session of today's build cost $0.11 at 685 notes and $0.13 at 5,000; $0.12 is taken. A Grep session $0.42. The
+desks of the second blind test cost about $18 for 42 projects, without code or checks; **for code and checks
+$1.20 a project is a guess.**
+
+| design | tasks, sessions | price | what it cannot show |
+|---|---|---:|---|
+| **C, recommended:** 2,500 in sessions, 700 by replay, no Grep | 120; 240 + 40 near and no-note x 2 = 320 | **about $60** ($29 + $5 near/none + $3 baseline + $24 writers) | a small gain (33% if the rule wins back only 30%); tasks done; agents' own behaviour at 700; the comparison with files |
+| B: 24 projects, and Grep on 36 tasks | 144; about 420 | about $87 | tasks done; agents at 700; 80% instead of 72% at the middle guess |
+| A: B with 700 in sessions too | 144; about 780 | about $125 | tasks done; and at 700 it would still hold a gain bar in under half of tests |
+
+If the first two projects show that writing costs more than the guess, projects are cut before anything else, down to
+18 (some 68% at the middle guess); below that the test is not worth running.
+
+## Order
+
+1. The second blind test's report is out. The remedy is built, passes eval/arrive's bars on used material and is
+   frozen: commit, sha256.
+2. Here: runner (eval/models/run.py with the switch and the mixed stores), desks, forms, checksums, committed.
+3. Two projects first: price of writing, form, `mix.py` check. The other 18.
+4. `capture`, marks, near misses tried, checks tried on a right, an almost right and a usual solution and the
+   untouched code; checksums. After this nothing is changed.
+5. `prove`, sessions, replay, one report. Nobody looks before all sessions are run.
+
+## Open
+
+- What writing code projects with checks costs, and whether desks without a shell can write checks that work (the
+  earlier checks were written with one; a desk may need the runner to run them and send the faults back).
+- The second blind test's notes: their form, and whether all 42 are free.
+- The rule may change while it is built; bars stay, power.py is run again with the replays of what was built.
+- Whether $60 is to be spent for 72 in 100 at the middle guess, or $87 for 80.
+- `recall`'s share of the parts: an agent that asks little (at 2,000 notes and more the first message brings
+  nearly nothing) makes both arms worse alike.
