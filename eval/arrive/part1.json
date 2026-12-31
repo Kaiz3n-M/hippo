@@ -1,0 +1,7402 @@
+[
+{
+"arm": "off",
+"size": 700,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+3,
+3,
+3
+],
+"shown": [
+14,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.14603185653686523,
+"UserPromptSubmit": 0.33231306076049805
+},
+"recall_s": [
+0.24136614799499512
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+3,
+3,
+3
+],
+"shown": [
+14,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.1370382308959961,
+"UserPromptSubmit": 0.3550269603729248
+},
+"recall_s": [
+0.26331114768981934
+],
+"queries": 1,
+"load": 7.4
+},
+{
+"arm": "off",
+"size": 700,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+14,
+29,
+35
+],
+"hook_s": {
+"SessionStart": 0.1559922695159912,
+"UserPromptSubmit": 0.33405184745788574
+},
+"recall_s": [
+0.24604082107543945,
+0.2480788230895996
+],
+"queries": 2,
+"load": 6.8
+},
+{
+"arm": "on",
+"size": 700,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+14,
+30,
+34
+],
+"hook_s": {
+"SessionStart": 0.12332987785339355,
+"UserPromptSubmit": 0.3264920711517334
+},
+"recall_s": [
+0.2732689380645752,
+0.3092782497406006
+],
+"queries": 2,
+"load": 6.8
+},
+{
+"arm": "off",
+"size": 700,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+21,
+40
+],
+"hook_s": {
+"SessionStart": 0.12947535514831543,
+"UserPromptSubmit": 0.2736470699310303
+},
+"recall_s": [
+0.20359277725219727,
+0.20307397842407227
+],
+"queries": 2,
+"load": 7.1
+},
+{
+"arm": "on",
+"size": 700,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+21,
+38
+],
+"hook_s": {
+"SessionStart": 0.14669322967529297,
+"UserPromptSubmit": 0.27619004249572754
+},
+"recall_s": [
+0.22016119956970215,
+0.18378496170043945
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+2,
+2
+],
+"shown": [
+11,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.1242208480834961,
+"UserPromptSubmit": 0.3554837703704834
+},
+"recall_s": [
+0.22334599494934082
+],
+"queries": 1,
+"load": 6.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+11,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.16171026229858398,
+"UserPromptSubmit": 0.3426628112792969
+},
+"recall_s": [
+0.24889397621154785
+],
+"queries": 1,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+2,
+2,
+2
+],
+"shown": [
+13,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.20536303520202637,
+"UserPromptSubmit": 0.2955811023712158
+},
+"recall_s": [
+0.2511279582977295
+],
+"queries": 1,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 700,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+2,
+2,
+2
+],
+"shown": [
+13,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.22086310386657715,
+"UserPromptSubmit": 0.2879648208618164
+},
+"recall_s": [
+0.2536921501159668
+],
+"queries": 1,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 700,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+14,
+35,
+35
+],
+"hook_s": {
+"SessionStart": 0.20530104637145996,
+"UserPromptSubmit": 0.30800700187683105
+},
+"recall_s": [
+0.24988222122192383
+],
+"queries": 1,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 700,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+14,
+35,
+35
+],
+"hook_s": {
+"SessionStart": 0.22671723365783691,
+"UserPromptSubmit": 0.2980990409851074
+},
+"recall_s": [
+0.25242018699645996
+],
+"queries": 1,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 700,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+12,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.2162952423095703,
+"UserPromptSubmit": 0.262484073638916
+},
+"recall_s": [
+0.2201836109161377
+],
+"queries": 1,
+"load": 6.0
+},
+{
+"arm": "on",
+"size": 700,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+12,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.20034003257751465,
+"UserPromptSubmit": 0.32634401321411133
+},
+"recall_s": [
+0.2153780460357666
+],
+"queries": 1,
+"load": 6.0
+},
+{
+"arm": "off",
+"size": 700,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.18680381774902344,
+"UserPromptSubmit": 0.31363391876220703
+},
+"recall_s": [
+0.28502511978149414
+],
+"queries": 1,
+"load": 6.0
+},
+{
+"arm": "on",
+"size": 700,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.19797110557556152,
+"UserPromptSubmit": 0.32691502571105957
+},
+"recall_s": [
+0.2859649658203125
+],
+"queries": 1,
+"load": 6.0
+},
+{
+"arm": "off",
+"size": 700,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+12,
+35,
+55
+],
+"hook_s": {
+"SessionStart": 0.20295190811157227,
+"UserPromptSubmit": 0.29044508934020996
+},
+"recall_s": [
+0.24067997932434082,
+0.21013903617858887
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 700,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+12,
+35,
+52
+],
+"hook_s": {
+"SessionStart": 0.23875927925109863,
+"UserPromptSubmit": 0.31328701972961426
+},
+"recall_s": [
+0.25403904914855957,
+0.19611525535583496
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 700,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+10,
+30,
+49
+],
+"hook_s": {
+"SessionStart": 0.12844514846801758,
+"UserPromptSubmit": 0.2877969741821289
+},
+"recall_s": [
+0.24341487884521484,
+0.20337891578674316
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 700,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+10,
+29,
+46
+],
+"hook_s": {
+"SessionStart": 0.1250288486480713,
+"UserPromptSubmit": 0.2913527488708496
+},
+"recall_s": [
+0.25870776176452637,
+0.21881484985351562
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 700,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+21,
+50
+],
+"hook_s": {
+"SessionStart": 0.20914244651794434,
+"UserPromptSubmit": 0.2980639934539795
+},
+"recall_s": [
+0.21982192993164062,
+0.4558238983154297
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 700,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+21,
+50
+],
+"hook_s": {
+"SessionStart": 0.19497251510620117,
+"UserPromptSubmit": 0.28993916511535645
+},
+"recall_s": [
+0.21945714950561523,
+0.5064980983734131
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 700,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+12,
+41,
+41
+],
+"hook_s": {
+"SessionStart": 0.20793390274047852,
+"UserPromptSubmit": 0.3191492557525635
+},
+"recall_s": [
+0.23488616943359375
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+12,
+41,
+41
+],
+"hook_s": {
+"SessionStart": 0.19422221183776855,
+"UserPromptSubmit": 0.29433703422546387
+},
+"recall_s": [
+0.21790289878845215
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+14,
+41,
+41
+],
+"hook_s": {
+"SessionStart": 0.19567489624023438,
+"UserPromptSubmit": 0.30193591117858887
+},
+"recall_s": [
+0.23125028610229492
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+14,
+39,
+39
+],
+"hook_s": {
+"SessionStart": 0.18925690650939941,
+"UserPromptSubmit": 0.26146411895751953
+},
+"recall_s": [
+0.22561287879943848
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+14,
+39,
+53
+],
+"hook_s": {
+"SessionStart": 0.12081503868103027,
+"UserPromptSubmit": 0.27610182762145996
+},
+"recall_s": [
+0.29749393463134766,
+0.2592480182647705
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+14,
+39,
+55
+],
+"hook_s": {
+"SessionStart": 0.12670278549194336,
+"UserPromptSubmit": 0.29608702659606934
+},
+"recall_s": [
+0.29645705223083496,
+0.2687699794769287
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+28,
+39
+],
+"hook_s": {
+"SessionStart": 0.1189415454864502,
+"UserPromptSubmit": 0.2972698211669922
+},
+"recall_s": [
+0.24192595481872559,
+0.20913004875183105
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+28,
+36
+],
+"hook_s": {
+"SessionStart": 0.12378692626953125,
+"UserPromptSubmit": 0.29012298583984375
+},
+"recall_s": [
+0.2572610378265381,
+0.1831510066986084
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 700,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+4,
+4,
+4
+],
+"shown": [
+14,
+38,
+48
+],
+"hook_s": {
+"SessionStart": 0.13216090202331543,
+"UserPromptSubmit": 0.32085514068603516
+},
+"recall_s": [
+0.4962029457092285,
+0.2442760467529297
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 700,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+4,
+4,
+4
+],
+"shown": [
+14,
+38,
+49
+],
+"hook_s": {
+"SessionStart": 0.14327573776245117,
+"UserPromptSubmit": 0.29983997344970703
+},
+"recall_s": [
+0.48777127265930176,
+0.2678360939025879
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 700,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+14,
+30,
+42
+],
+"hook_s": {
+"SessionStart": 0.1226034164428711,
+"UserPromptSubmit": 0.28026700019836426
+},
+"recall_s": [
+0.21010708808898926,
+0.1991579532623291
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+14,
+31,
+38
+],
+"hook_s": {
+"SessionStart": 0.12056994438171387,
+"UserPromptSubmit": 0.27425503730773926
+},
+"recall_s": [
+0.23262810707092285,
+0.2298290729522705
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 700,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+12,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.12194085121154785,
+"UserPromptSubmit": 0.27553296089172363
+},
+"recall_s": [
+0.9209330081939697
+],
+"queries": 1,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+12,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.13716697692871094,
+"UserPromptSubmit": 0.3006570339202881
+},
+"recall_s": [
+0.8747267723083496
+],
+"queries": 1,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 700,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+32,
+34
+],
+"hook_s": {
+"SessionStart": 0.1462101936340332,
+"UserPromptSubmit": 0.37534499168395996
+},
+"recall_s": [
+0.21474575996398926,
+0.19811105728149414
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+34,
+38
+],
+"hook_s": {
+"SessionStart": 0.16870999336242676,
+"UserPromptSubmit": 0.4006037712097168
+},
+"recall_s": [
+0.22511005401611328,
+0.18856406211853027
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 700,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+11,
+28,
+33
+],
+"hook_s": {
+"SessionStart": 0.21979999542236328,
+"UserPromptSubmit": 0.2773141860961914
+},
+"recall_s": [
+0.19261693954467773,
+0.2158808708190918
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+11,
+29,
+35
+],
+"hook_s": {
+"SessionStart": 0.19111013412475586,
+"UserPromptSubmit": 0.2823150157928467
+},
+"recall_s": [
+0.19277095794677734,
+0.22644495964050293
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+12,
+21,
+44
+],
+"hook_s": {
+"SessionStart": 0.23309111595153809,
+"UserPromptSubmit": 0.33590006828308105
+},
+"recall_s": [
+0.29311585426330566,
+0.23673701286315918
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+12,
+21,
+45
+],
+"hook_s": {
+"SessionStart": 0.21658825874328613,
+"UserPromptSubmit": 0.30051732063293457
+},
+"recall_s": [
+0.28463006019592285,
+0.2547268867492676
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 700,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+1,
+4,
+4
+],
+"shown": [
+14,
+30,
+37
+],
+"hook_s": {
+"SessionStart": 0.1348576545715332,
+"UserPromptSubmit": 0.2696528434753418
+},
+"recall_s": [
+0.20908188819885254,
+0.2510519027709961
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 700,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+1,
+4,
+4
+],
+"shown": [
+14,
+31,
+36
+],
+"hook_s": {
+"SessionStart": 0.14777588844299316,
+"UserPromptSubmit": 0.3024733066558838
+},
+"recall_s": [
+0.2468581199645996,
+0.23295998573303223
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 700,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+14,
+39,
+45
+],
+"hook_s": {
+"SessionStart": 0.12080788612365723,
+"UserPromptSubmit": 0.2987489700317383
+},
+"recall_s": [
+0.2674899101257324,
+0.20564770698547363
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 700,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+14,
+39,
+46
+],
+"hook_s": {
+"SessionStart": 0.13450217247009277,
+"UserPromptSubmit": 0.31331515312194824
+},
+"recall_s": [
+0.24117588996887207,
+0.1908578872680664
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "off",
+"size": 700,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+14,
+54,
+82
+],
+"hook_s": {
+"SessionStart": 0.16394782066345215,
+"UserPromptSubmit": 0.2975280284881592
+},
+"recall_s": [
+0.7437839508056641,
+0.24417829513549805
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "on",
+"size": 700,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+14,
+54,
+81
+],
+"hook_s": {
+"SessionStart": 0.14730572700500488,
+"UserPromptSubmit": 0.28176307678222656
+},
+"recall_s": [
+0.8074679374694824,
+0.24859333038330078
+],
+"queries": 2,
+"load": 8.2
+},
+{
+"arm": "off",
+"size": 700,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+8,
+28,
+42
+],
+"hook_s": {
+"SessionStart": 0.1261913776397705,
+"UserPromptSubmit": 0.320239782333374
+},
+"recall_s": [
+0.23163962364196777,
+0.20172595977783203
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 700,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+28,
+41
+],
+"hook_s": {
+"SessionStart": 0.15559649467468262,
+"UserPromptSubmit": 0.3075881004333496
+},
+"recall_s": [
+0.23791909217834473,
+0.22205901145935059
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "off",
+"size": 700,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+33,
+43
+],
+"hook_s": {
+"SessionStart": 0.12065386772155762,
+"UserPromptSubmit": 0.2757399082183838
+},
+"recall_s": [
+0.2682230472564697,
+0.24371600151062012
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "on",
+"size": 700,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+33,
+43
+],
+"hook_s": {
+"SessionStart": 0.12365102767944336,
+"UserPromptSubmit": 0.27947998046875
+},
+"recall_s": [
+0.2676098346710205,
+0.25971508026123047
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 700,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+12,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.1289970874786377,
+"UserPromptSubmit": 0.32176899909973145
+},
+"recall_s": [
+0.5930318832397461
+],
+"queries": 1,
+"load": 6.3
+},
+{
+"arm": "on",
+"size": 700,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+12,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.13613414764404297,
+"UserPromptSubmit": 0.283221960067749
+},
+"recall_s": [
+0.5665099620819092
+],
+"queries": 1,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 700,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+14,
+34,
+47
+],
+"hook_s": {
+"SessionStart": 0.20898890495300293,
+"UserPromptSubmit": 0.31005215644836426
+},
+"recall_s": [
+0.2854580879211426,
+0.2664167881011963
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 700,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+14,
+33,
+43
+],
+"hook_s": {
+"SessionStart": 0.214508056640625,
+"UserPromptSubmit": 0.2802011966705322
+},
+"recall_s": [
+0.2786421775817871,
+0.259138822555542
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 700,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+50
+],
+"hook_s": {
+"SessionStart": 0.21547770500183105,
+"UserPromptSubmit": 0.3105642795562744
+},
+"recall_s": [
+0.2798628807067871,
+0.23604607582092285
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 700,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+50
+],
+"hook_s": {
+"SessionStart": 0.22545337677001953,
+"UserPromptSubmit": 0.3193521499633789
+},
+"recall_s": [
+0.26537108421325684,
+0.2340400218963623
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+8,
+38,
+70
+],
+"hook_s": {
+"SessionStart": 0.16365623474121094,
+"UserPromptSubmit": 0.359799861907959
+},
+"recall_s": [
+0.24300718307495117,
+0.23913812637329102
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "on",
+"size": 700,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+61
+],
+"hook_s": {
+"SessionStart": 0.1530900001525879,
+"UserPromptSubmit": 0.3347818851470947
+},
+"recall_s": [
+0.24828505516052246,
+0.22356414794921875
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 700,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+60
+],
+"hook_s": {
+"SessionStart": 0.12233090400695801,
+"UserPromptSubmit": 0.278195858001709
+},
+"recall_s": [
+0.24843597412109375,
+0.25311899185180664
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+55
+],
+"hook_s": {
+"SessionStart": 0.13463473320007324,
+"UserPromptSubmit": 0.311722993850708
+},
+"recall_s": [
+0.2440330982208252,
+0.2593190670013428
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 700,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+1,
+3
+],
+"shown": [
+14,
+25,
+64
+],
+"hook_s": {
+"SessionStart": 0.14266276359558105,
+"UserPromptSubmit": 0.2940502166748047
+},
+"recall_s": [
+0.21300888061523438,
+0.20930886268615723
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+1,
+3
+],
+"shown": [
+14,
+25,
+64
+],
+"hook_s": {
+"SessionStart": 0.14626669883728027,
+"UserPromptSubmit": 0.3028988838195801
+},
+"recall_s": [
+0.22864794731140137,
+0.22306489944458008
+],
+"queries": 2,
+"load": 8.2
+},
+{
+"arm": "off",
+"size": 700,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+1,
+2,
+2
+],
+"shown": [
+13,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.1258840560913086,
+"UserPromptSubmit": 0.29332494735717773
+},
+"recall_s": [
+0.23335981369018555
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+1,
+2,
+2
+],
+"shown": [
+13,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.1224520206451416,
+"UserPromptSubmit": 0.2929952144622803
+},
+"recall_s": [
+0.21952176094055176
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 700,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+3,
+3,
+3
+],
+"shown": [
+14,
+34,
+52
+],
+"hook_s": {
+"SessionStart": 0.13695263862609863,
+"UserPromptSubmit": 0.26740097999572754
+},
+"recall_s": [
+0.24817490577697754,
+0.24185585975646973
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+3,
+3,
+3
+],
+"shown": [
+14,
+35,
+54
+],
+"hook_s": {
+"SessionStart": 0.11999130249023438,
+"UserPromptSubmit": 0.31636595726013184
+},
+"recall_s": [
+0.25400662422180176,
+0.25102710723876953
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 700,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+14,
+40,
+58
+],
+"hook_s": {
+"SessionStart": 0.11983394622802734,
+"UserPromptSubmit": 0.269956111907959
+},
+"recall_s": [
+0.23307204246520996,
+0.20693302154541016
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 700,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+14,
+41,
+53
+],
+"hook_s": {
+"SessionStart": 0.12292098999023438,
+"UserPromptSubmit": 0.26940011978149414
+},
+"recall_s": [
+0.23544096946716309,
+0.22965407371520996
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 700,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+12,
+40,
+60
+],
+"hook_s": {
+"SessionStart": 0.12178611755371094,
+"UserPromptSubmit": 0.27465081214904785
+},
+"recall_s": [
+0.2630288600921631,
+0.23991107940673828
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 700,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+12,
+42,
+57
+],
+"hook_s": {
+"SessionStart": 0.12558317184448242,
+"UserPromptSubmit": 0.2978651523590088
+},
+"recall_s": [
+0.2763102054595947,
+0.2374577522277832
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.1605696678161621,
+"UserPromptSubmit": 0.570281982421875
+},
+"recall_s": [
+0.24045801162719727
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.19121050834655762,
+"UserPromptSubmit": 0.5626330375671387
+},
+"recall_s": [
+0.24816298484802246
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+30,
+35
+],
+"hook_s": {
+"SessionStart": 0.15935730934143066,
+"UserPromptSubmit": 0.546187162399292
+},
+"recall_s": [
+0.29894399642944336,
+0.25235915184020996
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+30,
+40
+],
+"hook_s": {
+"SessionStart": 0.15966010093688965,
+"UserPromptSubmit": 0.5539636611938477
+},
+"recall_s": [
+0.2838137149810791,
+0.24361610412597656
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+18,
+35
+],
+"hook_s": {
+"SessionStart": 0.18066000938415527,
+"UserPromptSubmit": 0.5064771175384521
+},
+"recall_s": [
+0.2162020206451416,
+0.2011260986328125
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+18,
+37
+],
+"hook_s": {
+"SessionStart": 0.16440486907958984,
+"UserPromptSubmit": 0.5458040237426758
+},
+"recall_s": [
+0.23034000396728516,
+0.22153592109680176
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+2,
+2
+],
+"shown": [
+10,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.16139817237854004,
+"UserPromptSubmit": 0.6062910556793213
+},
+"recall_s": [
+0.23598599433898926
+],
+"queries": 1,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+10,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.18067264556884766,
+"UserPromptSubmit": 0.5851719379425049
+},
+"recall_s": [
+0.2471020221710205
+],
+"queries": 1,
+"load": 6.5
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.3594090938568115,
+"UserPromptSubmit": 0.537672758102417
+},
+"recall_s": [
+0.2938423156738281
+],
+"queries": 1,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.352672815322876,
+"UserPromptSubmit": 0.5999979972839355
+},
+"recall_s": [
+0.28894734382629395
+],
+"queries": 1,
+"load": 6.5
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+13,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.36945295333862305,
+"UserPromptSubmit": 0.51239013671875
+},
+"recall_s": [
+0.29569005966186523
+],
+"queries": 1,
+"load": 6.9
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+13,
+34,
+34
+],
+"hook_s": {
+"SessionStart": 0.33510398864746094,
+"UserPromptSubmit": 0.5331120491027832
+},
+"recall_s": [
+0.305936336517334
+],
+"queries": 1,
+"load": 6.9
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+7,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.36956787109375,
+"UserPromptSubmit": 0.5585610866546631
+},
+"recall_s": [
+0.26686906814575195
+],
+"queries": 1,
+"load": 6.9
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+7,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.3514869213104248,
+"UserPromptSubmit": 0.5526127815246582
+},
+"recall_s": [
+0.2908318042755127
+],
+"queries": 1,
+"load": 7.3
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+7,
+32,
+32
+],
+"hook_s": {
+"SessionStart": 0.3722960948944092,
+"UserPromptSubmit": 0.5335769653320312
+},
+"recall_s": [
+0.3220021724700928
+],
+"queries": 1,
+"load": 6.0
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+32,
+32
+],
+"hook_s": {
+"SessionStart": 0.3359947204589844,
+"UserPromptSubmit": 0.5714321136474609
+},
+"recall_s": [
+0.3417980670928955
+],
+"queries": 1,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+7,
+32,
+54
+],
+"hook_s": {
+"SessionStart": 0.40005922317504883,
+"UserPromptSubmit": 0.5491430759429932
+},
+"recall_s": [
+0.2769320011138916,
+0.260653018951416
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+32,
+51
+],
+"hook_s": {
+"SessionStart": 0.3381049633026123,
+"UserPromptSubmit": 0.5811929702758789
+},
+"recall_s": [
+0.3098282814025879,
+0.2110278606414795
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+11,
+31,
+56
+],
+"hook_s": {
+"SessionStart": 0.17611932754516602,
+"UserPromptSubmit": 0.5268239974975586
+},
+"recall_s": [
+0.22851920127868652,
+0.2056138515472412
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+31,
+51
+],
+"hook_s": {
+"SessionStart": 0.15967011451721191,
+"UserPromptSubmit": 0.5606131553649902
+},
+"recall_s": [
+0.2501239776611328,
+0.23106718063354492
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+21,
+51
+],
+"hook_s": {
+"SessionStart": 0.3524363040924072,
+"UserPromptSubmit": 0.5239222049713135
+},
+"recall_s": [
+0.27315187454223633,
+0.5543320178985596
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+21,
+51
+],
+"hook_s": {
+"SessionStart": 0.3367140293121338,
+"UserPromptSubmit": 0.541999101638794
+},
+"recall_s": [
+0.29427003860473633,
+0.5057060718536377
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+10,
+36,
+36
+],
+"hook_s": {
+"SessionStart": 0.35993003845214844,
+"UserPromptSubmit": 0.5196192264556885
+},
+"recall_s": [
+0.2921578884124756
+],
+"queries": 1,
+"load": 6.2
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+10,
+37,
+37
+],
+"hook_s": {
+"SessionStart": 0.3397200107574463,
+"UserPromptSubmit": 0.537010908126831
+},
+"recall_s": [
+0.30158400535583496
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+41,
+41
+],
+"hook_s": {
+"SessionStart": 0.37723207473754883,
+"UserPromptSubmit": 0.5489251613616943
+},
+"recall_s": [
+0.24575185775756836
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+39,
+39
+],
+"hook_s": {
+"SessionStart": 0.3622167110443115,
+"UserPromptSubmit": 0.5414211750030518
+},
+"recall_s": [
+0.2903740406036377
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+33,
+51
+],
+"hook_s": {
+"SessionStart": 0.16100454330444336,
+"UserPromptSubmit": 0.5373151302337646
+},
+"recall_s": [
+0.3306710720062256,
+0.2841808795928955
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+35,
+54
+],
+"hook_s": {
+"SessionStart": 0.1701810359954834,
+"UserPromptSubmit": 0.5643589496612549
+},
+"recall_s": [
+0.32877016067504883,
+0.2880117893218994
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+7,
+27,
+37
+],
+"hook_s": {
+"SessionStart": 0.15737056732177734,
+"UserPromptSubmit": 0.5268371105194092
+},
+"recall_s": [
+0.25376296043395996,
+0.1974489688873291
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+27,
+36
+],
+"hook_s": {
+"SessionStart": 0.1632394790649414,
+"UserPromptSubmit": 0.6009302139282227
+},
+"recall_s": [
+0.26757216453552246,
+0.17229199409484863
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+7,
+36,
+44
+],
+"hook_s": {
+"SessionStart": 0.17361783981323242,
+"UserPromptSubmit": 0.5778172016143799
+},
+"recall_s": [
+0.48999810218811035,
+0.28478097915649414
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+7,
+36,
+44
+],
+"hook_s": {
+"SessionStart": 0.16179275512695312,
+"UserPromptSubmit": 0.5426478385925293
+},
+"recall_s": [
+0.5135738849639893,
+0.2679250240325928
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+7,
+27,
+39
+],
+"hook_s": {
+"SessionStart": 0.18241477012634277,
+"UserPromptSubmit": 0.5618250370025635
+},
+"recall_s": [
+0.2183060646057129,
+0.2147829532623291
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+3,
+4
+],
+"shown": [
+7,
+27,
+37
+],
+"hook_s": {
+"SessionStart": 0.15882086753845215,
+"UserPromptSubmit": 0.574152946472168
+},
+"recall_s": [
+0.2466440200805664,
+0.21155095100402832
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+11,
+30,
+30
+],
+"hook_s": {
+"SessionStart": 0.1657116413116455,
+"UserPromptSubmit": 0.5414700508117676
+},
+"recall_s": [
+0.9751532077789307
+],
+"queries": 1,
+"load": 6.3
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+11,
+30,
+30
+],
+"hook_s": {
+"SessionStart": 0.16018986701965332,
+"UserPromptSubmit": 0.5239019393920898
+},
+"recall_s": [
+0.9593238830566406
+],
+"queries": 1,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+32,
+41
+],
+"hook_s": {
+"SessionStart": 0.1865682601928711,
+"UserPromptSubmit": 0.5726227760314941
+},
+"recall_s": [
+0.25220203399658203,
+0.200361967086792
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+33,
+40
+],
+"hook_s": {
+"SessionStart": 0.16230297088623047,
+"UserPromptSubmit": 0.6040942668914795
+},
+"recall_s": [
+0.2680060863494873,
+0.21860885620117188
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+3,
+4
+],
+"shown": [
+11,
+29,
+34
+],
+"hook_s": {
+"SessionStart": 0.3522341251373291,
+"UserPromptSubmit": 0.5271439552307129
+},
+"recall_s": [
+0.2460329532623291,
+0.2163071632385254
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+11,
+31,
+38
+],
+"hook_s": {
+"SessionStart": 0.3390018939971924,
+"UserPromptSubmit": 0.5422730445861816
+},
+"recall_s": [
+0.27351903915405273,
+0.20398998260498047
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+10,
+20,
+45
+],
+"hook_s": {
+"SessionStart": 0.35873866081237793,
+"UserPromptSubmit": 0.5278379917144775
+},
+"recall_s": [
+0.2939419746398926,
+0.28946399688720703
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+10,
+20,
+45
+],
+"hook_s": {
+"SessionStart": 0.33706188201904297,
+"UserPromptSubmit": 0.5478010177612305
+},
+"recall_s": [
+0.3454110622406006,
+0.2690272331237793
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+7,
+27,
+34
+],
+"hook_s": {
+"SessionStart": 0.1882932186126709,
+"UserPromptSubmit": 0.5728459358215332
+},
+"recall_s": [
+0.22671008110046387,
+0.27526116371154785
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+7,
+27,
+34
+],
+"hook_s": {
+"SessionStart": 0.17487835884094238,
+"UserPromptSubmit": 0.5391676425933838
+},
+"recall_s": [
+0.23548102378845215,
+0.2735288143157959
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+10,
+35,
+35
+],
+"hook_s": {
+"SessionStart": 0.19202756881713867,
+"UserPromptSubmit": 0.5646889209747314
+},
+"recall_s": [
+0.28705596923828125,
+0.19355511665344238
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+10,
+35,
+44
+],
+"hook_s": {
+"SessionStart": 0.1989154815673828,
+"UserPromptSubmit": 0.5297572612762451
+},
+"recall_s": [
+0.29725098609924316,
+0.22482085227966309
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+50,
+80
+],
+"hook_s": {
+"SessionStart": 0.17793607711791992,
+"UserPromptSubmit": 0.5484678745269775
+},
+"recall_s": [
+0.7916038036346436,
+0.2860569953918457
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+50,
+82
+],
+"hook_s": {
+"SessionStart": 0.18764972686767578,
+"UserPromptSubmit": 0.5214180946350098
+},
+"recall_s": [
+0.8343601226806641,
+0.28833723068237305
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+7,
+27,
+35
+],
+"hook_s": {
+"SessionStart": 0.18786215782165527,
+"UserPromptSubmit": 0.5236718654632568
+},
+"recall_s": [
+0.2655158042907715,
+0.22694706916809082
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+27,
+35
+],
+"hook_s": {
+"SessionStart": 0.17651844024658203,
+"UserPromptSubmit": 0.516869306564331
+},
+"recall_s": [
+0.23508715629577637,
+0.23126912117004395
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+32,
+50
+],
+"hook_s": {
+"SessionStart": 0.16617274284362793,
+"UserPromptSubmit": 0.5201559066772461
+},
+"recall_s": [
+0.2285020351409912,
+0.23704195022583008
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+34,
+54
+],
+"hook_s": {
+"SessionStart": 0.1672194004058838,
+"UserPromptSubmit": 0.5224258899688721
+},
+"recall_s": [
+0.23554205894470215,
+0.271669864654541
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.1787869930267334,
+"UserPromptSubmit": 0.48354101181030273
+},
+"recall_s": [
+0.5871260166168213
+],
+"queries": 1,
+"load": 5.2
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.18952202796936035,
+"UserPromptSubmit": 0.515866756439209
+},
+"recall_s": [
+0.562248945236206
+],
+"queries": 1,
+"load": 5.1
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+30,
+44
+],
+"hook_s": {
+"SessionStart": 0.37940359115600586,
+"UserPromptSubmit": 0.5382270812988281
+},
+"recall_s": [
+0.29120492935180664,
+0.24286603927612305
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+30,
+43
+],
+"hook_s": {
+"SessionStart": 0.36324191093444824,
+"UserPromptSubmit": 0.5290460586547852
+},
+"recall_s": [
+0.28064393997192383,
+0.24980401992797852
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+37,
+49
+],
+"hook_s": {
+"SessionStart": 0.3388657569885254,
+"UserPromptSubmit": 0.5039238929748535
+},
+"recall_s": [
+0.3172261714935303,
+0.1971900463104248
+],
+"queries": 2,
+"load": 4.8
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+37,
+50
+],
+"hook_s": {
+"SessionStart": 0.374114990234375,
+"UserPromptSubmit": 0.5287749767303467
+},
+"recall_s": [
+0.2976830005645752,
+0.21979403495788574
+],
+"queries": 2,
+"load": 4.8
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+7,
+37,
+66
+],
+"hook_s": {
+"SessionStart": 0.20760679244995117,
+"UserPromptSubmit": 0.565528154373169
+},
+"recall_s": [
+0.2516508102416992,
+0.22350025177001953
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+37,
+57
+],
+"hook_s": {
+"SessionStart": 0.16665291786193848,
+"UserPromptSubmit": 0.5440118312835693
+},
+"recall_s": [
+0.24532294273376465,
+0.22315287590026855
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+37,
+57
+],
+"hook_s": {
+"SessionStart": 0.18446874618530273,
+"UserPromptSubmit": 0.4978208541870117
+},
+"recall_s": [
+0.24240374565124512,
+0.24720215797424316
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+7,
+37,
+50
+],
+"hook_s": {
+"SessionStart": 0.18799257278442383,
+"UserPromptSubmit": 0.4793837070465088
+},
+"recall_s": [
+0.2518777847290039,
+0.27304601669311523
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+11,
+19,
+58
+],
+"hook_s": {
+"SessionStart": 0.16367816925048828,
+"UserPromptSubmit": 0.4887969493865967
+},
+"recall_s": [
+0.22796297073364258,
+0.20255589485168457
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+11,
+19,
+59
+],
+"hook_s": {
+"SessionStart": 0.1849682331085205,
+"UserPromptSubmit": 0.5471920967102051
+},
+"recall_s": [
+0.22304296493530273,
+0.2190568447113037
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.19233036041259766,
+"UserPromptSubmit": 0.49353599548339844
+},
+"recall_s": [
+0.22350621223449707
+],
+"queries": 1,
+"load": 5.3
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.18822836875915527,
+"UserPromptSubmit": 0.5074987411499023
+},
+"recall_s": [
+0.22536206245422363
+],
+"queries": 1,
+"load": 5.3
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+7,
+32,
+52
+],
+"hook_s": {
+"SessionStart": 0.17828035354614258,
+"UserPromptSubmit": 0.5050368309020996
+},
+"recall_s": [
+0.25903916358947754,
+0.24029994010925293
+],
+"queries": 2,
+"load": 5.3
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+7,
+32,
+54
+],
+"hook_s": {
+"SessionStart": 0.18680071830749512,
+"UserPromptSubmit": 0.5267670154571533
+},
+"recall_s": [
+0.2634742259979248,
+0.23300623893737793
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+1,
+2,
+3
+],
+"shown": [
+11,
+37,
+59
+],
+"hook_s": {
+"SessionStart": 0.1797807216644287,
+"UserPromptSubmit": 0.48889708518981934
+},
+"recall_s": [
+0.21959805488586426,
+0.21897172927856445
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+11,
+38,
+51
+],
+"hook_s": {
+"SessionStart": 0.18468022346496582,
+"UserPromptSubmit": 0.4932420253753662
+},
+"recall_s": [
+0.24328017234802246,
+0.20766472816467285
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "off",
+"size": 2000,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+40,
+63
+],
+"hook_s": {
+"SessionStart": 0.16207122802734375,
+"UserPromptSubmit": 0.4976170063018799
+},
+"recall_s": [
+0.2300889492034912,
+0.21341800689697266
+],
+"queries": 2,
+"load": 4.8
+},
+{
+"arm": "on",
+"size": 2000,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+10,
+40,
+58
+],
+"hook_s": {
+"SessionStart": 0.1846020221710205,
+"UserPromptSubmit": 0.4947640895843506
+},
+"recall_s": [
+0.23987984657287598,
+0.22483515739440918
+],
+"queries": 2,
+"load": 4.8
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.1988365650177002,
+"UserPromptSubmit": 1.0688331127166748
+},
+"recall_s": [
+0.23404908180236816
+],
+"queries": 1,
+"load": 4.8
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.20416951179504395,
+"UserPromptSubmit": 1.0800180435180664
+},
+"recall_s": [
+0.2509167194366455
+],
+"queries": 1,
+"load": 5.0
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+30,
+38
+],
+"hook_s": {
+"SessionStart": 0.1936182975769043,
+"UserPromptSubmit": 1.1040749549865723
+},
+"recall_s": [
+0.31688404083251953,
+0.24692082405090332
+],
+"queries": 2,
+"load": 5.0
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+30,
+40
+],
+"hook_s": {
+"SessionStart": 0.2193138599395752,
+"UserPromptSubmit": 1.1414828300476074
+},
+"recall_s": [
+0.2903900146484375,
+0.26263999938964844
+],
+"queries": 2,
+"load": 5.0
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+11,
+19,
+37
+],
+"hook_s": {
+"SessionStart": 0.17326903343200684,
+"UserPromptSubmit": 1.0157837867736816
+},
+"recall_s": [
+0.2161540985107422,
+0.20441198348999023
+],
+"queries": 2,
+"load": 5.0
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+19,
+38
+],
+"hook_s": {
+"SessionStart": 0.1801140308380127,
+"UserPromptSubmit": 1.0189461708068848
+},
+"recall_s": [
+0.21642208099365234,
+0.26941490173339844
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+1,
+1
+],
+"shown": [
+11,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.18584895133972168,
+"UserPromptSubmit": 1.0801351070404053
+},
+"recall_s": [
+0.2767608165740967
+],
+"queries": 1,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+3,
+3
+],
+"shown": [
+11,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.22800683975219727,
+"UserPromptSubmit": 1.159257173538208
+},
+"recall_s": [
+0.28256797790527344
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.6667983531951904,
+"UserPromptSubmit": 1.0382211208343506
+},
+"recall_s": [
+0.31316089630126953
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+30,
+30
+],
+"hook_s": {
+"SessionStart": 0.6792895793914795,
+"UserPromptSubmit": 1.0455689430236816
+},
+"recall_s": [
+0.34601616859436035
+],
+"queries": 1,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+8,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.6637303829193115,
+"UserPromptSubmit": 1.1035208702087402
+},
+"recall_s": [
+0.32389283180236816
+],
+"queries": 1,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+8,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.6562249660491943,
+"UserPromptSubmit": 1.0225567817687988
+},
+"recall_s": [
+0.323422908782959
+],
+"queries": 1,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+8,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.646878719329834,
+"UserPromptSubmit": 1.050166130065918
+},
+"recall_s": [
+0.28904008865356445
+],
+"queries": 1,
+"load": 5.2
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+8,
+28,
+28
+],
+"hook_s": {
+"SessionStart": 0.6833608150482178,
+"UserPromptSubmit": 1.0199270248413086
+},
+"recall_s": [
+0.3564341068267822
+],
+"queries": 1,
+"load": 5.2
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.6884799003601074,
+"UserPromptSubmit": 1.0489249229431152
+},
+"recall_s": [
+0.3153567314147949
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+8,
+33,
+33
+],
+"hook_s": {
+"SessionStart": 0.6476879119873047,
+"UserPromptSubmit": 1.0270781517028809
+},
+"recall_s": [
+0.3165769577026367
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+8,
+33,
+58
+],
+"hook_s": {
+"SessionStart": 0.6553390026092529,
+"UserPromptSubmit": 1.0670509338378906
+},
+"recall_s": [
+0.2784581184387207,
+0.20718884468078613
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+8,
+33,
+55
+],
+"hook_s": {
+"SessionStart": 0.725273847579956,
+"UserPromptSubmit": 1.1154828071594238
+},
+"recall_s": [
+0.29926490783691406,
+0.20155692100524902
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+31,
+59
+],
+"hook_s": {
+"SessionStart": 0.21113204956054688,
+"UserPromptSubmit": 1.0795650482177734
+},
+"recall_s": [
+0.2502439022064209,
+0.20260214805603027
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+11,
+30,
+58
+],
+"hook_s": {
+"SessionStart": 0.1934359073638916,
+"UserPromptSubmit": 1.076874017715454
+},
+"recall_s": [
+0.274310827255249,
+0.2236771583557129
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+25,
+54
+],
+"hook_s": {
+"SessionStart": 0.6891427040100098,
+"UserPromptSubmit": 1.0990991592407227
+},
+"recall_s": [
+0.3183281421661377,
+0.48316097259521484
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+25,
+54
+],
+"hook_s": {
+"SessionStart": 0.6484920978546143,
+"UserPromptSubmit": 1.0287880897521973
+},
+"recall_s": [
+0.28678393363952637,
+0.5687217712402344
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+41,
+41
+],
+"hook_s": {
+"SessionStart": 0.6725471019744873,
+"UserPromptSubmit": 1.027555227279663
+},
+"recall_s": [
+0.25606679916381836
+],
+"queries": 1,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+11,
+40,
+40
+],
+"hook_s": {
+"SessionStart": 0.6507589817047119,
+"UserPromptSubmit": 1.0579380989074707
+},
+"recall_s": [
+0.2970280647277832
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+38,
+38
+],
+"hook_s": {
+"SessionStart": 0.6821367740631104,
+"UserPromptSubmit": 1.086097002029419
+},
+"recall_s": [
+0.296856164932251
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+38,
+38
+],
+"hook_s": {
+"SessionStart": 0.6826128959655762,
+"UserPromptSubmit": 1.08536696434021
+},
+"recall_s": [
+0.308178186416626
+],
+"queries": 1,
+"load": 6.7
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+10,
+35,
+47
+],
+"hook_s": {
+"SessionStart": 0.17993688583374023,
+"UserPromptSubmit": 1.0348801612854004
+},
+"recall_s": [
+0.3215041160583496,
+0.26670002937316895
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+1,
+3
+],
+"shown": [
+10,
+35,
+52
+],
+"hook_s": {
+"SessionStart": 0.19972491264343262,
+"UserPromptSubmit": 1.0244450569152832
+},
+"recall_s": [
+0.32892799377441406,
+0.3194880485534668
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+8,
+28,
+38
+],
+"hook_s": {
+"SessionStart": 0.19318008422851562,
+"UserPromptSubmit": 1.1278119087219238
+},
+"recall_s": [
+0.2702929973602295,
+0.19425678253173828
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+28,
+37
+],
+"hook_s": {
+"SessionStart": 0.1920170783996582,
+"UserPromptSubmit": 1.0761470794677734
+},
+"recall_s": [
+0.26354098320007324,
+0.19884586334228516
+],
+"queries": 2,
+"load": 7.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+38
+],
+"hook_s": {
+"SessionStart": 0.22342967987060547,
+"UserPromptSubmit": 1.2594871520996094
+},
+"recall_s": [
+0.5261719226837158,
+0.2400519847869873
+],
+"queries": 2,
+"load": 6.7
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+39
+],
+"hook_s": {
+"SessionStart": 0.20747780799865723,
+"UserPromptSubmit": 1.0479481220245361
+},
+"recall_s": [
+0.4848477840423584,
+0.25208282470703125
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+8,
+28,
+37
+],
+"hook_s": {
+"SessionStart": 0.18892812728881836,
+"UserPromptSubmit": 1.061568021774292
+},
+"recall_s": [
+0.23803281784057617,
+0.20890498161315918
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+8,
+28,
+43
+],
+"hook_s": {
+"SessionStart": 0.22298312187194824,
+"UserPromptSubmit": 1.05436110496521
+},
+"recall_s": [
+0.2349848747253418,
+0.20461678504943848
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.18181490898132324,
+"UserPromptSubmit": 1.0297317504882812
+},
+"recall_s": [
+1.01882004737854
+],
+"queries": 1,
+"load": 6.2
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.19944000244140625,
+"UserPromptSubmit": 1.037390947341919
+},
+"recall_s": [
+1.0108778476715088
+],
+"queries": 1,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+11,
+35,
+47
+],
+"hook_s": {
+"SessionStart": 0.16952300071716309,
+"UserPromptSubmit": 1.098968744277954
+},
+"recall_s": [
+0.27420496940612793,
+0.21552205085754395
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+36,
+42
+],
+"hook_s": {
+"SessionStart": 0.23134708404541016,
+"UserPromptSubmit": 1.1330931186676025
+},
+"recall_s": [
+0.2677130699157715,
+0.22798705101013184
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+3
+],
+"shown": [
+12,
+32,
+39
+],
+"hook_s": {
+"SessionStart": 0.6730413436889648,
+"UserPromptSubmit": 1.0191090106964111
+},
+"recall_s": [
+0.29030704498291016,
+0.19065403938293457
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+12,
+32,
+45
+],
+"hook_s": {
+"SessionStart": 0.7055621147155762,
+"UserPromptSubmit": 1.007800817489624
+},
+"recall_s": [
+0.3012843132019043,
+0.2098407745361328
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+12,
+22,
+47
+],
+"hook_s": {
+"SessionStart": 0.670238733291626,
+"UserPromptSubmit": 1.0340080261230469
+},
+"recall_s": [
+0.336961030960083,
+0.26872873306274414
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+12,
+22,
+47
+],
+"hook_s": {
+"SessionStart": 0.6790659427642822,
+"UserPromptSubmit": 1.0433228015899658
+},
+"recall_s": [
+0.35439085960388184,
+0.29760313034057617
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+28,
+36
+],
+"hook_s": {
+"SessionStart": 0.20749402046203613,
+"UserPromptSubmit": 1.082458734512329
+},
+"recall_s": [
+0.25593113899230957,
+0.24077892303466797
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+28,
+37
+],
+"hook_s": {
+"SessionStart": 0.18947935104370117,
+"UserPromptSubmit": 1.026231050491333
+},
+"recall_s": [
+0.3074522018432617,
+0.2533869743347168
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+11,
+36,
+44
+],
+"hook_s": {
+"SessionStart": 0.22154784202575684,
+"UserPromptSubmit": 1.041050910949707
+},
+"recall_s": [
+0.26401495933532715,
+0.18341612815856934
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+11,
+36,
+43
+],
+"hook_s": {
+"SessionStart": 0.17952823638916016,
+"UserPromptSubmit": 1.0349297523498535
+},
+"recall_s": [
+0.31197595596313477,
+0.20984292030334473
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+51,
+88
+],
+"hook_s": {
+"SessionStart": 0.20444607734680176,
+"UserPromptSubmit": 1.077561855316162
+},
+"recall_s": [
+0.8142011165618896,
+0.28391003608703613
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+51,
+87
+],
+"hook_s": {
+"SessionStart": 0.2434098720550537,
+"UserPromptSubmit": 1.0947070121765137
+},
+"recall_s": [
+0.819047212600708,
+0.30510401725769043
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+8,
+28,
+33
+],
+"hook_s": {
+"SessionStart": 0.21051025390625,
+"UserPromptSubmit": 1.1123559474945068
+},
+"recall_s": [
+0.2880077362060547,
+0.2211771011352539
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+28,
+33
+],
+"hook_s": {
+"SessionStart": 0.2114570140838623,
+"UserPromptSubmit": 1.1279959678649902
+},
+"recall_s": [
+0.308870792388916,
+0.2454216480255127
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+11,
+33,
+58
+],
+"hook_s": {
+"SessionStart": 0.19788217544555664,
+"UserPromptSubmit": 1.0462689399719238
+},
+"recall_s": [
+0.2827572822570801,
+0.29683399200439453
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+34,
+56
+],
+"hook_s": {
+"SessionStart": 0.20479583740234375,
+"UserPromptSubmit": 1.1035377979278564
+},
+"recall_s": [
+0.2683589458465576,
+0.26795411109924316
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.21214580535888672,
+"UserPromptSubmit": 1.0024528503417969
+},
+"recall_s": [
+0.635202169418335
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.18873310089111328,
+"UserPromptSubmit": 1.023165225982666
+},
+"recall_s": [
+0.6054761409759521
+],
+"queries": 1,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+12,
+32,
+49
+],
+"hook_s": {
+"SessionStart": 0.6525974273681641,
+"UserPromptSubmit": 1.0468270778656006
+},
+"recall_s": [
+0.3240699768066406,
+0.2514040470123291
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+12,
+32,
+47
+],
+"hook_s": {
+"SessionStart": 0.6514060497283936,
+"UserPromptSubmit": 1.0229511260986328
+},
+"recall_s": [
+0.3252410888671875,
+0.2730123996734619
+],
+"queries": 2,
+"load": 6.0
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+59
+],
+"hook_s": {
+"SessionStart": 0.6483638286590576,
+"UserPromptSubmit": 1.0124328136444092
+},
+"recall_s": [
+0.2965712547302246,
+0.20457005500793457
+],
+"queries": 2,
+"load": 6.0
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+57
+],
+"hook_s": {
+"SessionStart": 0.6884312629699707,
+"UserPromptSubmit": 1.0073652267456055
+},
+"recall_s": [
+0.319918155670166,
+0.2268049716949463
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+8,
+38,
+75
+],
+"hook_s": {
+"SessionStart": 0.21102404594421387,
+"UserPromptSubmit": 1.093369722366333
+},
+"recall_s": [
+0.2566540241241455,
+0.22653508186340332
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+38,
+62
+],
+"hook_s": {
+"SessionStart": 0.19719505310058594,
+"UserPromptSubmit": 1.0790352821350098
+},
+"recall_s": [
+0.3021681308746338,
+0.22676491737365723
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+38,
+52
+],
+"hook_s": {
+"SessionStart": 0.19994521141052246,
+"UserPromptSubmit": 1.070775032043457
+},
+"recall_s": [
+0.2639658451080322,
+0.26309895515441895
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+8,
+38,
+56
+],
+"hook_s": {
+"SessionStart": 0.1842479705810547,
+"UserPromptSubmit": 1.0231308937072754
+},
+"recall_s": [
+0.28945326805114746,
+0.28214406967163086
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+11,
+19,
+59
+],
+"hook_s": {
+"SessionStart": 0.17072296142578125,
+"UserPromptSubmit": 1.0278949737548828
+},
+"recall_s": [
+0.2904818058013916,
+0.1994948387145996
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+11,
+19,
+59
+],
+"hook_s": {
+"SessionStart": 0.20033574104309082,
+"UserPromptSubmit": 1.0238080024719238
+},
+"recall_s": [
+0.25557589530944824,
+0.21003293991088867
+],
+"queries": 2,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+11,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 0.19160985946655273,
+"UserPromptSubmit": 0.9947378635406494
+},
+"recall_s": [
+0.24820613861083984
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+11,
+30,
+30
+],
+"hook_s": {
+"SessionStart": 0.18809866905212402,
+"UserPromptSubmit": 1.0279827117919922
+},
+"recall_s": [
+0.2568478584289551
+],
+"queries": 1,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+33,
+49
+],
+"hook_s": {
+"SessionStart": 0.21092486381530762,
+"UserPromptSubmit": 1.058548927307129
+},
+"recall_s": [
+0.29180073738098145,
+0.2515137195587158
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+0,
+1,
+3
+],
+"shown": [
+8,
+33,
+57
+],
+"hook_s": {
+"SessionStart": 0.17654204368591309,
+"UserPromptSubmit": 1.1049997806549072
+},
+"recall_s": [
+0.30910682678222656,
+0.24826312065124512
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+8,
+38,
+65
+],
+"hook_s": {
+"SessionStart": 0.2044081687927246,
+"UserPromptSubmit": 1.0187509059906006
+},
+"recall_s": [
+0.2667217254638672,
+0.21001696586608887
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+8,
+38,
+62
+],
+"hook_s": {
+"SessionStart": 0.2075798511505127,
+"UserPromptSubmit": 1.0777790546417236
+},
+"recall_s": [
+0.2885589599609375,
+0.24169921875
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "off",
+"size": 5000,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+11,
+41,
+65
+],
+"hook_s": {
+"SessionStart": 0.179826021194458,
+"UserPromptSubmit": 0.9925901889801025
+},
+"recall_s": [
+0.2438981533050537,
+0.2271280288696289
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 5000,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+11,
+41,
+63
+],
+"hook_s": {
+"SessionStart": 0.2214217185974121,
+"UserPromptSubmit": 1.0392160415649414
+},
+"recall_s": [
+0.29447007179260254,
+0.23264789581298828
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.22900772094726562,
+"UserPromptSubmit": 1.930030107498169
+},
+"recall_s": [
+0.29372692108154297
+],
+"queries": 1,
+"load": 5.3
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "bobbin/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.22601103782653809,
+"UserPromptSubmit": 1.9355390071868896
+},
+"recall_s": [
+0.31016111373901367
+],
+"queries": 1,
+"load": 5.3
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+9,
+28,
+43
+],
+"hook_s": {
+"SessionStart": 0.26060938835144043,
+"UserPromptSubmit": 1.9243357181549072
+},
+"recall_s": [
+0.3648560047149658,
+0.24080395698547363
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "bobbin/c3c",
+"parts": 2,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+9,
+28,
+45
+],
+"hook_s": {
+"SessionStart": 0.22332119941711426,
+"UserPromptSubmit": 1.8923149108886719
+},
+"recall_s": [
+0.33022522926330566,
+0.25168919563293457
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+9,
+18,
+38
+],
+"hook_s": {
+"SessionStart": 0.21889305114746094,
+"UserPromptSubmit": 1.8341498374938965
+},
+"recall_s": [
+0.2770812511444092,
+0.22703099250793457
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "bobbin/c4a",
+"parts": 2,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+9,
+18,
+38
+],
+"hook_s": {
+"SessionStart": 0.23041248321533203,
+"UserPromptSubmit": 1.8491508960723877
+},
+"recall_s": [
+0.25867581367492676,
+0.2537100315093994
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+1,
+1
+],
+"shown": [
+9,
+26,
+26
+],
+"hook_s": {
+"SessionStart": 0.24707412719726562,
+"UserPromptSubmit": 2.0508880615234375
+},
+"recall_s": [
+0.348156213760376
+],
+"queries": 1,
+"load": 5.0
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "burrow/c7a",
+"parts": 3,
+"reached": [
+1,
+1,
+1
+],
+"shown": [
+9,
+27,
+27
+],
+"hook_s": {
+"SessionStart": 0.21181631088256836,
+"UserPromptSubmit": 2.254903793334961
+},
+"recall_s": [
+0.3507378101348877
+],
+"queries": 1,
+"load": 5.0
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 1.197516679763794,
+"UserPromptSubmit": 1.967836856842041
+},
+"recall_s": [
+0.4538419246673584
+],
+"queries": 1,
+"load": 4.8
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "cinder/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 1.255523920059204,
+"UserPromptSubmit": 1.9564611911773682
+},
+"recall_s": [
+0.40926527976989746
+],
+"queries": 1,
+"load": 5.0
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 1.1951980590820312,
+"UserPromptSubmit": 1.9135310649871826
+},
+"recall_s": [
+0.31850123405456543
+],
+"queries": 1,
+"load": 4.9
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "cinder/c3a",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 1.173715591430664,
+"UserPromptSubmit": 2.0188918113708496
+},
+"recall_s": [
+0.3860001564025879
+],
+"queries": 1,
+"load": 4.9
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+26,
+26
+],
+"hook_s": {
+"SessionStart": 1.1362419128417969,
+"UserPromptSubmit": 1.9203178882598877
+},
+"recall_s": [
+0.347949743270874
+],
+"queries": 1,
+"load": 5.1
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "ferrule/c1a",
+"parts": 2,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+26,
+26
+],
+"hook_s": {
+"SessionStart": 1.137005090713501,
+"UserPromptSubmit": 1.990117073059082
+},
+"recall_s": [
+0.35982799530029297
+],
+"queries": 1,
+"load": 5.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 1.1563539505004883,
+"UserPromptSubmit": 1.897413969039917
+},
+"recall_s": [
+0.353273868560791
+],
+"queries": 1,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "ferrule/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+31,
+31
+],
+"hook_s": {
+"SessionStart": 1.1320579051971436,
+"UserPromptSubmit": 1.9597141742706299
+},
+"recall_s": [
+0.3641338348388672
+],
+"queries": 1,
+"load": 5.1
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+6,
+31,
+56
+],
+"hook_s": {
+"SessionStart": 1.1769630908966064,
+"UserPromptSubmit": 1.8719379901885986
+},
+"recall_s": [
+0.3337249755859375,
+0.2291419506072998
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "ferrule/c4a",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+6,
+31,
+55
+],
+"hook_s": {
+"SessionStart": 1.1472017765045166,
+"UserPromptSubmit": 1.9491369724273682
+},
+"recall_s": [
+0.3326079845428467,
+0.23478913307189941
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+9,
+29,
+59
+],
+"hook_s": {
+"SessionStart": 0.25009894371032715,
+"UserPromptSubmit": 1.8837602138519287
+},
+"recall_s": [
+0.2861509323120117,
+0.20780730247497559
+],
+"queries": 2,
+"load": 5.2
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "gantry/c3b",
+"parts": 1,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+9,
+29,
+53
+],
+"hook_s": {
+"SessionStart": 0.21866321563720703,
+"UserPromptSubmit": 1.9462559223175049
+},
+"recall_s": [
+0.3214747905731201,
+0.26375913619995117
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+9,
+24,
+53
+],
+"hook_s": {
+"SessionStart": 1.2056021690368652,
+"UserPromptSubmit": 1.8603010177612305
+},
+"recall_s": [
+0.46184325218200684,
+0.5478651523590088
+],
+"queries": 2,
+"load": 5.5
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "gosling/c1a",
+"parts": 3,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+9,
+24,
+53
+],
+"hook_s": {
+"SessionStart": 1.1574814319610596,
+"UserPromptSubmit": 1.875809907913208
+},
+"recall_s": [
+0.34349703788757324,
+0.5308868885040283
+],
+"queries": 2,
+"load": 5.1
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+9,
+39,
+39
+],
+"hook_s": {
+"SessionStart": 1.1433460712432861,
+"UserPromptSubmit": 1.8348958492279053
+},
+"recall_s": [
+0.2782409191131592
+],
+"queries": 1,
+"load": 5.1
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "hymnal/c1a",
+"parts": 4,
+"reached": [
+0,
+4,
+4
+],
+"shown": [
+9,
+39,
+39
+],
+"hook_s": {
+"SessionStart": 1.1270346641540527,
+"UserPromptSubmit": 1.8552041053771973
+},
+"recall_s": [
+0.32221007347106934
+],
+"queries": 1,
+"load": 4.9
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+36,
+36
+],
+"hook_s": {
+"SessionStart": 1.1386668682098389,
+"UserPromptSubmit": 1.9118561744689941
+},
+"recall_s": [
+0.3362569808959961
+],
+"queries": 1,
+"load": 5.0
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "hymnal/c2b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+36,
+36
+],
+"hook_s": {
+"SessionStart": 1.1457672119140625,
+"UserPromptSubmit": 1.8985869884490967
+},
+"recall_s": [
+0.3556370735168457
+],
+"queries": 1,
+"load": 5.0
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+34,
+42
+],
+"hook_s": {
+"SessionStart": 0.23463153839111328,
+"UserPromptSubmit": 1.9610228538513184
+},
+"recall_s": [
+0.5018410682678223,
+0.29511499404907227
+],
+"queries": 2,
+"load": 4.6
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "larder/c1b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+34,
+57
+],
+"hook_s": {
+"SessionStart": 0.26096415519714355,
+"UserPromptSubmit": 1.9457550048828125
+},
+"recall_s": [
+0.42260289192199707,
+0.2992579936981201
+],
+"queries": 2,
+"load": 4.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+2,
+3
+],
+"shown": [
+6,
+26,
+36
+],
+"hook_s": {
+"SessionStart": 0.24559473991394043,
+"UserPromptSubmit": 2.089829683303833
+},
+"recall_s": [
+0.2924809455871582,
+0.2414700984954834
+],
+"queries": 2,
+"load": 4.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "larder/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+6,
+26,
+36
+],
+"hook_s": {
+"SessionStart": 0.21444392204284668,
+"UserPromptSubmit": 2.000549793243408
+},
+"recall_s": [
+0.3618040084838867,
+0.23025178909301758
+],
+"queries": 2,
+"load": 4.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+36,
+37
+],
+"hook_s": {
+"SessionStart": 0.2628822326660156,
+"UserPromptSubmit": 2.067997932434082
+},
+"recall_s": [
+0.611752986907959,
+0.248460054397583
+],
+"queries": 2,
+"load": 4.2
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "lodestar/c2a",
+"parts": 4,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+36,
+37
+],
+"hook_s": {
+"SessionStart": 0.3784158229827881,
+"UserPromptSubmit": 4.498414039611816
+},
+"recall_s": [
+0.7485260963439941,
+0.3649463653564453
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+26,
+40
+],
+"hook_s": {
+"SessionStart": 0.2854001522064209,
+"UserPromptSubmit": 2.1659629344940186
+},
+"recall_s": [
+0.25921106338500977,
+0.1999650001525879
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "lodestar/c3a",
+"parts": 4,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+6,
+26,
+41
+],
+"hook_s": {
+"SessionStart": 0.24314188957214355,
+"UserPromptSubmit": 2.03084397315979
+},
+"recall_s": [
+0.36748433113098145,
+0.30718016624450684
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+6,
+26,
+26
+],
+"hook_s": {
+"SessionStart": 0.2483959197998047,
+"UserPromptSubmit": 2.0136969089508057
+},
+"recall_s": [
+1.199735164642334
+],
+"queries": 1,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "marquee/c4a",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+6,
+26,
+26
+],
+"hook_s": {
+"SessionStart": 0.24292993545532227,
+"UserPromptSubmit": 1.9323689937591553
+},
+"recall_s": [
+1.283186912536621
+],
+"queries": 1,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+9,
+34,
+54
+],
+"hook_s": {
+"SessionStart": 0.23737001419067383,
+"UserPromptSubmit": 2.033581018447876
+},
+"recall_s": [
+0.3204038143157959,
+0.23172616958618164
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "marquee/c5b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+34,
+45
+],
+"hook_s": {
+"SessionStart": 0.23554015159606934,
+"UserPromptSubmit": 2.026404857635498
+},
+"recall_s": [
+0.3449699878692627,
+0.24853968620300293
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+9,
+29,
+34
+],
+"hook_s": {
+"SessionStart": 1.2843067646026611,
+"UserPromptSubmit": 2.180522918701172
+},
+"recall_s": [
+0.3394050598144531,
+0.2141120433807373
+],
+"queries": 2,
+"load": 6.5
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "paddock/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+4
+],
+"shown": [
+9,
+29,
+37
+],
+"hook_s": {
+"SessionStart": 1.1844501495361328,
+"UserPromptSubmit": 2.0036728382110596
+},
+"recall_s": [
+0.34238314628601074,
+0.24459218978881836
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+9,
+19,
+44
+],
+"hook_s": {
+"SessionStart": 1.1950430870056152,
+"UserPromptSubmit": 1.9403910636901855
+},
+"recall_s": [
+0.40575695037841797,
+0.25948405265808105
+],
+"queries": 2,
+"load": 6.0
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "paddock/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+9,
+19,
+44
+],
+"hook_s": {
+"SessionStart": 1.2349324226379395,
+"UserPromptSubmit": 1.949678897857666
+},
+"recall_s": [
+0.3955059051513672,
+0.29726600646972656
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+6,
+26,
+31
+],
+"hook_s": {
+"SessionStart": 0.22477984428405762,
+"UserPromptSubmit": 2.002904176712036
+},
+"recall_s": [
+0.30411195755004883,
+0.26975512504577637
+],
+"queries": 2,
+"load": 6.8
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "pennant/c1a",
+"parts": 4,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+6,
+26,
+32
+],
+"hook_s": {
+"SessionStart": 0.21427273750305176,
+"UserPromptSubmit": 1.9207491874694824
+},
+"recall_s": [
+0.3571789264678955,
+0.29369282722473145
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+9,
+34,
+49
+],
+"hook_s": {
+"SessionStart": 0.24858808517456055,
+"UserPromptSubmit": 1.9929020404815674
+},
+"recall_s": [
+0.32668280601501465,
+0.19343996047973633
+],
+"queries": 2,
+"load": 6.6
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "pennant/c2b",
+"parts": 4,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+34,
+48
+],
+"hook_s": {
+"SessionStart": 0.22882914543151855,
+"UserPromptSubmit": 1.9167628288269043
+},
+"recall_s": [
+0.3321189880371094,
+0.1981980800628662
+],
+"queries": 2,
+"load": 6.8
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+9,
+49,
+89
+],
+"hook_s": {
+"SessionStart": 0.22122550010681152,
+"UserPromptSubmit": 1.8579790592193604
+},
+"recall_s": [
+0.7923262119293213,
+0.28842639923095703
+],
+"queries": 2,
+"load": 7.2
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "plinth/c3b",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+9,
+49,
+82
+],
+"hook_s": {
+"SessionStart": 0.23196935653686523,
+"UserPromptSubmit": 1.896956205368042
+},
+"recall_s": [
+0.7682979106903076,
+0.316180944442749
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+26,
+34
+],
+"hook_s": {
+"SessionStart": 0.23921799659729004,
+"UserPromptSubmit": 1.8815338611602783
+},
+"recall_s": [
+0.310014009475708,
+0.21583795547485352
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "plinth/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+26,
+36
+],
+"hook_s": {
+"SessionStart": 0.24185800552368164,
+"UserPromptSubmit": 1.8893659114837646
+},
+"recall_s": [
+0.3406250476837158,
+0.2070457935333252
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+0,
+1
+],
+"shown": [
+9,
+31,
+56
+],
+"hook_s": {
+"SessionStart": 0.23029661178588867,
+"UserPromptSubmit": 1.8699100017547607
+},
+"recall_s": [
+0.2700231075286865,
+0.23447704315185547
+],
+"queries": 2,
+"load": 6.0
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "quarry/c3b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+34,
+58
+],
+"hook_s": {
+"SessionStart": 0.23709487915039062,
+"UserPromptSubmit": 1.8474078178405762
+},
+"recall_s": [
+0.3105888366699219,
+0.27690601348876953
+],
+"queries": 2,
+"load": 6.0
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.2346048355102539,
+"UserPromptSubmit": 1.9288699626922607
+},
+"recall_s": [
+0.6854560375213623
+],
+"queries": 1,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "quarry/c5b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.21950221061706543,
+"UserPromptSubmit": 1.94219970703125
+},
+"recall_s": [
+0.6643173694610596
+],
+"queries": 1,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+49
+],
+"hook_s": {
+"SessionStart": 1.1323261260986328,
+"UserPromptSubmit": 1.9699440002441406
+},
+"recall_s": [
+0.32056307792663574,
+0.2348339557647705
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "saddlebag/c1a",
+"parts": 2,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+9,
+29,
+48
+],
+"hook_s": {
+"SessionStart": 1.1465914249420166,
+"UserPromptSubmit": 1.991697072982788
+},
+"recall_s": [
+0.37721896171569824,
+0.25792694091796875
+],
+"queries": 2,
+"load": 6.3
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+6,
+36,
+52
+],
+"hook_s": {
+"SessionStart": 1.1661858558654785,
+"UserPromptSubmit": 1.9425480365753174
+},
+"recall_s": [
+0.34592103958129883,
+0.24814105033874512
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "saddlebag/c4b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+36,
+51
+],
+"hook_s": {
+"SessionStart": 1.1695678234100342,
+"UserPromptSubmit": 2.0263259410858154
+},
+"recall_s": [
+0.3900279998779297,
+0.25375914573669434
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+36,
+73
+],
+"hook_s": {
+"SessionStart": 0.23853397369384766,
+"UserPromptSubmit": 1.8724217414855957
+},
+"recall_s": [
+0.29883885383605957,
+0.21867799758911133
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "semaphore/c1b",
+"parts": 3,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+6,
+36,
+71
+],
+"hook_s": {
+"SessionStart": 0.23753714561462402,
+"UserPromptSubmit": 1.8860960006713867
+},
+"recall_s": [
+0.3075568675994873,
+0.2823951244354248
+],
+"queries": 2,
+"load": 6.4
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+36,
+37
+],
+"hook_s": {
+"SessionStart": 0.23811817169189453,
+"UserPromptSubmit": 1.888634204864502
+},
+"recall_s": [
+0.2942383289337158,
+0.2462921142578125
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "semaphore/c5a",
+"parts": 3,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+36,
+50
+],
+"hook_s": {
+"SessionStart": 0.2549440860748291,
+"UserPromptSubmit": 1.9315600395202637
+},
+"recall_s": [
+0.34707093238830566,
+0.265610933303833
+],
+"queries": 2,
+"load": 6.1
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+0,
+2
+],
+"shown": [
+10,
+19,
+59
+],
+"hook_s": {
+"SessionStart": 0.22081804275512695,
+"UserPromptSubmit": 1.8803541660308838
+},
+"recall_s": [
+0.2573890686035156,
+0.19113779067993164
+],
+"queries": 2,
+"load": 5.9
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "semaphore/c7b",
+"parts": 3,
+"reached": [
+0,
+0,
+3
+],
+"shown": [
+10,
+19,
+59
+],
+"hook_s": {
+"SessionStart": 0.20885896682739258,
+"UserPromptSubmit": 1.839095115661621
+},
+"recall_s": [
+0.262984037399292,
+0.23307085037231445
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+0,
+1,
+1
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.25313591957092285,
+"UserPromptSubmit": 1.8726310729980469
+},
+"recall_s": [
+0.2564711570739746
+],
+"queries": 1,
+"load": 5.7
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "stencil/c2a",
+"parts": 2,
+"reached": [
+0,
+2,
+2
+],
+"shown": [
+9,
+29,
+29
+],
+"hook_s": {
+"SessionStart": 0.22885847091674805,
+"UserPromptSubmit": 1.8927741050720215
+},
+"recall_s": [
+0.30255794525146484
+],
+"queries": 1,
+"load": 5.6
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+6,
+31,
+56
+],
+"hook_s": {
+"SessionStart": 0.2628796100616455,
+"UserPromptSubmit": 1.8983678817749023
+},
+"recall_s": [
+0.3919858932495117,
+0.24576520919799805
+],
+"queries": 2,
+"load": 6.2
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "stencil/c2b",
+"parts": 3,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+6,
+31,
+56
+],
+"hook_s": {
+"SessionStart": 0.2097916603088379,
+"UserPromptSubmit": 1.8849139213562012
+},
+"recall_s": [
+0.35505199432373047,
+0.2473316192626953
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+0,
+0,
+0
+],
+"shown": [
+6,
+36,
+65
+],
+"hook_s": {
+"SessionStart": 0.22744536399841309,
+"UserPromptSubmit": 1.8537540435791016
+},
+"recall_s": [
+0.2985062599182129,
+0.2270669937133789
+],
+"queries": 2,
+"load": 5.8
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "tarmac/c3a",
+"parts": 3,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+6,
+36,
+65
+],
+"hook_s": {
+"SessionStart": 0.23191499710083008,
+"UserPromptSubmit": 1.9633698463439941
+},
+"recall_s": [
+0.35777807235717773,
+0.23006010055541992
+],
+"queries": 2,
+"load": 5.7
+},
+{
+"arm": "off",
+"size": 10000,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+1,
+2
+],
+"shown": [
+9,
+39,
+68
+],
+"hook_s": {
+"SessionStart": 0.24167895317077637,
+"UserPromptSubmit": 1.871196985244751
+},
+"recall_s": [
+0.283660888671875,
+0.22005701065063477
+],
+"queries": 2,
+"load": 5.4
+},
+{
+"arm": "on",
+"size": 10000,
+"task": "tarmac/c4b",
+"parts": 3,
+"reached": [
+0,
+3,
+3
+],
+"shown": [
+9,
+39,
+62
+],
+"hook_s": {
+"SessionStart": 0.22458481788635254,
+"UserPromptSubmit": 1.9089949131011963
+},
+"recall_s": [
+0.29865026473999023,
+0.26270294189453125
+],
+"queries": 2,
+"load": 5.4
+}
+]

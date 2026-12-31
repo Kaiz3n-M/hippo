@@ -144,6 +144,8 @@ table and the first point are left as they were written.
 
 ## Result of part 1 (2026-12-31), no sessions
 
+With the switch that mends the ignored `also`, before and after: [eval/arrive](../arrive/PLAN.md#result-on-the-build-31-december-2026). This table is today's default.
+
 **Used material: a measurement, no bar.** The 36 tasks, 103 needed parts, at each size.
 [part1.json](part1.json) (`python3 measure.py report`), [hard.txt](hard.txt).
 

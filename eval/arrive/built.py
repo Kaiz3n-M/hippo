@@ -2,6 +2,7 @@
 
   built.py run [SIZE ...]       REACH_* as in replay.py; REACH_OLD: the released program; writes KEEP/built.jsonl (goes on where it stopped)
   built.py report [json OUT]
+  built.py hooks [SIZE]         what the start and prompt hooks print for the first message of every task, 0.34.0, off and on
   built.py time [SIZE]          two servers, off and on, the recorded wide calls by turns; the threads a user has
 One server at a time. Every recorded session begins with the session start hook, so the server knows from its receipts what was seen."""
 import json
@@ -70,6 +71,21 @@ def run(sizes):
                     o.write(json.dumps({"size": size, "arm": arm, "k": k, "from": f, "project": n, "task": i, "seen": seen, "calls": calls, "parts": [[of[text[p]] for p in ps] for ps in parts if ps], "last": k == len(rows) - 1}, ensure_ascii=False) + "\n")
             s.close()
             print(size, arm, f"{time.time() - t0:.0f} s", flush=True)
+
+
+def hooks(size):
+    sys.argv[1:] = ["none"]
+    import replay as P
+    R, base, out = P.R, P.R.env, defaultdict(list)
+    small = os.path.dirname(os.path.abspath(__file__)) + "/../small/test/material/"
+    said = [t["messages"][0] for n in sorted(P.STORED) for t in json.load(open(f"{small}{n}/tasks.json", encoding="utf-8"))]
+    for arm in ("old", "off", "on"):
+        R.env = lambda h, _m=ARMS[arm] or {}, **kw: base(h, **kw, **_m)
+        h = f"{E['REACH_WORK']}/h/built-{size}-{arm}"
+        exe = E["REACH_OLD"] if arm == "old" else E["REACH_BIN"]
+        for i, m in enumerate(said):
+            out[arm] += [re.sub(re.escape(h), "", R.hook(exe, h, "session-start", f"h{i}")), R.hook(exe, h, "prompt", f"h{i}", m)]
+    print(f"{len(said)} messages, {size} notes, printed something: {sum(map(bool, out['old']))} of {len(out['old'])}; the same bytes as 0.34.0: off {sum(a == b for a, b in zip(out['old'], out['off']))}, on {sum(a == b for a, b in zip(out['old'], out['on']))}")
 
 
 def times(size):
@@ -183,6 +199,8 @@ def report():
 if __name__ == "__main__":
     if ARGS[0] == "run":
         run([int(x) for x in ARGS[1:]] or [700, 2000, 5000, 10000])
+    elif ARGS[0] == "hooks":
+        hooks(int(ARGS[1]) if ARGS[1:] else 5000)
     elif ARGS[0] == "time":
         times(int(ARGS[1]) if ARGS[1:] else 10000)
     else:

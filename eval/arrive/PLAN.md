@@ -89,6 +89,68 @@ values that differ must never be folded together.
   most 600 characters, as in the prompt hook; and nothing of a conversation is added where the caller sets a `budget`.
 - **Each step can be turned on alone** (bar 7).
 
+## Result on the build (31 December 2026)
+
+**Used material: no blind test, and no session was run.** [built.py](built.py): every recorded `recall` asked again of the built server with its real receipts, [built.json](built.json). The sessions counted are those with
+a call above ten notes and a needed note, the same 140 at every size (79 in half 1).
+
+Half 1, which bar 1 is about:
+
+| notes in the store | 700 | 2,000 | 5,000 | 10,000 |
+|---|---:|---:|---:|---:|
+| off (0.34.0's replies), sessions with every part | 68/79 | 53/79 | 15/79 | 11/79 |
+| **on**, sessions with every part | 78/79 | 67/79 | 40/79 | 31/79 |
+| the wordings alone, sessions with every part | 74/79 | 57/79 | 26/79 | 14/79 |
+| the conversation alone, sessions with every part | 74/79 | 68/79 | 32/79 | 19/79 |
+| on, parts lost / won | 2 / 11 | 2 / 20 | 15 / 42 | 20 / 56 |
+| the wordings alone, parts lost / won | 2 / 7 | 5 / 11 | 20 / 32 | 23 / 31 |
+| the conversation alone, parts lost / won | 0 / 6 | 0 / 19 | 6 / 22 | 1 / 14 |
+
+Both halves:
+
+| notes in the store | 700 | 2,000 | 5,000 | 10,000 |
+|---|---:|---:|---:|---:|
+| off (0.34.0's replies), sessions with every part | 118/140 | 95/140 | 35/140 | 21/140 |
+| **on**, sessions with every part | 135/140 | 121/140 | 80/140 | 57/140 |
+| the wordings alone, sessions with every part | 129/140 | 105/140 | 53/140 | 30/140 |
+| the conversation alone, sessions with every part | 130/140 | 116/140 | 60/140 | 35/140 |
+| on, parts lost / won | 4 / 21 | 4 / 36 | 21 / 73 | 27 / 92 |
+| the wordings alone, parts lost / won | 4 / 15 | 10 / 22 | 31 / 54 | 34 / 56 |
+| the conversation alone, parts lost / won | 1 / 13 | 1 / 27 | 13 / 37 | 2 / 23 |
+
+| bar | result |
+|---|---|
+| 1. more at each size, +10 points over the four, range above 0 | **held**: +21.8 points, 95% +16.2 to +28.0 (33 tasks drawn again) |
+| 2. parts lost at most a third of those won | **held over the four sizes** (39 lost, 129 won: 30%), **not at 5,000 and 10,000 by themselves** (36% each). The bar did not say which was meant |
+| 3. characters at most 3% more | **held**: -1.5 to -0.9%; nothing stored for the task: +1.7% at 700, else fewer |
+| 4. the same bytes | **held**: 151 of 151 short replies at each size; switch off, all 243 wide ones too; start and prompt hooks, 224 of 224 outputs at 5,000 notes |
+| 5. dataset, sweep, heldout, dev, fresh, stack | **held**: off and on give the same output. Against 0.34.0 two rows of one table of fresh with equal figures swap places, off as well as on |
+| 6. at most 10 ms more at 10,000 notes, quiet computer | **not judged as asked: the computer was not quiet.** Medians of the difference of a pair +7.5, +9.1 and +9.2 ms at a load of 9 to 10 (107 to 109 ms without it), and +10.2 at a load of 18.6. It is near the bar |
+| 7. each step alone | the wordings +7.6 points (+1.9 to +13.9), the conversation +14.6 (+8.8 to +20.9). Both stay |
+
+**What missed or is weak:**
+
+- **The wordings alone lose a lot:** in half 1 50 parts for 81 won. They put out what stood behind the first three. The conversation alone loses 7 for 61.
+- **At 2,000 notes the wordings add nothing to the conversation in half 1** (67 sessions with both, 68 with the conversation alone); over both halves 121 and 116. Their use is in large stores.
+- **At 10,000 notes 83 of 140 sessions still lack a part.**
+- One thing was changed after a first look: at 5,000 notes the first build took 21 ms more, so the wordings are now read side by side. What it chooses did not change by that.
+
+**Part 1 of [eval/scale](../scale/PLAN.md) again** ([part1.py](part1.py), [part1.json](part1.json)): its 36 tasks, 103 needed parts, queries and hooks. Used material too: the fault was found on sessions with these stores. With the switch
+off all 144 rows are those of the first run.
+
+| notes in the store | 700 | 2,000 | 5,000 | 10,000 |
+|---|---:|---:|---:|---:|
+| parts after 1 `recall`, before | 85 | 74 | 48 | 33 |
+| with it on | 93 | 87 | 63 | 47 |
+| parts after 2, before | 97 | 91 | 66 | 48 |
+| **with it on** | **102** | **99** | **81** | **64** |
+| tasks with every part after 2, before (of 36) | 30 | 27 | 9 | 3 |
+| **with it on** | **35** | **33** | **21** | **12** |
+| notes shown after 2, before | 44 | 43 | 45 | 44 |
+| with it on | 43 | 43 | 45 | 44 |
+
+The first message brings what it did (18, 3, 1 and 1 parts): this changes `recall` only. At 10,000 notes two of three tasks still lack a part, and 10,000 stays 37 points under 700 (47 before).
+
 ## Files
 
 [dump.patch](dump.patch): every signal for every note, for development only, not in `src`. [replay.py](replay.py): the stores and the replays. [causes.py](causes.py), [ways.py](ways.py), [phrases.py](phrases.py), [choose.py](choose.py): the counts.

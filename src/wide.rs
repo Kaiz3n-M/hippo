@@ -191,9 +191,12 @@ mod tests {
     fn more_of_a_conversation_comes_marked_and_filtered() {
         let (mut e, ids) = store(&TALK);
         e.conn().execute("UPDATE memories SET expires_at = 1 WHERE id = ?1", [ids[5]]).unwrap();
-        // One that went to another project.
+        // One of it that went to another project.
         let elsewhere = e.remember("q", "Anchors are kept in the shed", None, &[], None).unwrap().id;
         crate::origin::note(&e, elsewhere, Some("a"), 1, None);
+        // And one about the user.
+        let personal = e.remember(GLOBAL, "Boots in size ten fit", None, &[], None).unwrap().id;
+        crate::origin::note(&e, personal, Some("a"), 1, None);
         let off = ask(&mut e, Setting::Off, Some(12), &[]);
         let out = ask(&mut e, Setting::Conversation, Some(12), &[]);
         let (before, now) = (last::ids_in(&off), last::ids_in(&out));
