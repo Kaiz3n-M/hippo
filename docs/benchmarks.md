@@ -1218,6 +1218,16 @@ bugs with three sessions each; [record](../eval/sdebench/live/README.md), its
 
 ### Small projects with all notes
 
+<a id="put-off"></a>
+**Correction, 31 December 2026: "done as it had been decided" in this section does not mean what it says.** The conversations behind these tasks had to leave every decision
+unbuilt, so nearly all of them put it off ("later", "not now"), and the task never said that the time had come. The check counts a task as done only if the agent built the decision anyway;
+one that found it, left it out and said so counts as not done, though that is often the right thing to do. We noticed it when we read the sessions of
+[a later test](../eval/arrive/blind/LOST.md) made the same way: 56 of its 69 "not done" with every note in view were of this kind.
+- All arms were counted alike, but not hit alike: the more notes an agent saw, the more often it could leave a decision out knowingly. How far that moves the differences below, and which way,
+  we have not measured. Haiku's replies were not kept, so it can't be counted afterwards.
+- What does not rest on this: which notes were in view, prices, and [sde-bench](#sde-bench-a-bug-fixed-the-way-it-was-decided), whose tasks are the very bug that was decided about. There all notes at the
+  start got 68 of 81 against 53 by default, with Haiku. That was a larger project (about 320 notes) with room for 24,000 tokens, not the 4,000 of the default.
+
 What a session starts with by default in Claude Code since 0.34.0, while a project's notes fit 4,000 tokens. 20 invented repositories with
 16 to 54 notes that hippo-mem took from their conversations, Claude Haiku 5.5, 30 December 2026
 ([record](../eval/small/test/README.md), its [plan](../eval/small/test/PLAN.md) committed first):
@@ -1230,7 +1240,7 @@ What a session starts with by default in Claude Code since 0.34.0, while a proje
 - The difference is +16.4 points (95%: +8.7 to +24.8), and a session cost 5% more. No session used a note where it did not belong (40 each; the cases were easy to tell), and none of 20 each that needed no note went wrong.
 - **A loaded `CLAUDE.md` with the same notes did as well:** 36 of 71 tasks, and 37 with all notes (one session each). 0.33.0 as it was by default did 21, `--first-note` 23.
 - One model, invented projects. The largest took 2,842 tokens: for projects of 2,900 to 4,000 the default rests on the price, not on this test.
-- Half of the sessions with every note in view still did not do it as decided.
+- Half of the sessions with every note in view did not build what had been decided. That is no measure of how often agents ignore a note: [the decisions had been put off](#put-off).
 
 **With a stronger model the gain did not show.** The same tasks once more with Claude Sonnet 5.6 and 0.34.0, one session each
 ([record](../eval/models/PLAN.md), 31 December 2026). The projects had been used before, so this is an observation and no blind test:
@@ -1251,7 +1261,7 @@ What a session starts with by default in Claude Code since 0.34.0, while a proje
 - Of the 18 that failed with all notes, 14 named the decision and left it out; in each the note itself said that it was planned, not agreed, or waiting for something. Part of what these tasks count as failed is defensible.
 
 **Just over the limit.** With 80 to 89 notes, 4,100 to 5,200 tokens, a session starts with the brief, or with `--newest-notes` (off by default) with the newest
-conversations. The same 20 repositories, 71 tasks, Claude Haiku 5.5, 568 sessions ([record](../eval/small/edgetest/README.md), 31 December 2026):
+conversations. The same decisions, [put off for later](#put-off): "done" means built without being told that it is time. The same 20 repositories, 71 tasks, Claude Haiku 5.5, 568 sessions ([record](../eval/small/edgetest/README.md), 31 December 2026):
 
 | done as it had been decided | the brief | the newest | difference, points (95%) |
 |---|---:|---:|---|

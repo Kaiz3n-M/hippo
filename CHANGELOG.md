@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Corrected
+
+- **Published figures on "tasks done as decided" in small projects say less than they seem to.** This is about 49% against 32% (0.34.0), the runs with Claude Sonnet 5.6 and those of
+  `--newest-notes` (0.35.0), and the "no gain" of `--first-note`. Nearly all decisions in that test had been put off for later, and the task did not say that the time had come. An agent that
+  left the decision out and said so was counted as "not done", which is often the right thing to do. How far this moves the differences is not known.
+  Starting with all notes stays the default: on sde-bench, which does not have this fault, it got 68 of 81 against 53 with Haiku, though in a
+  larger project (about 320 notes) and with the limit at 24,000 tokens, not 4,000. Figures about which notes were in view, about
+  questions answered and about sde-bench are not touched ([details](docs/benchmarks.md#put-off)).
+
 ### Known faults
 
 - **`recall` ignores the other wordings (`also`) when it is asked for more than ten notes and something matches.** The tool's description tells the agent to always give two to
@@ -53,6 +62,8 @@
 - New page: [what forgetting clears, and what it doesn't](docs/forgetting.md).
 
 ## 0.35.0
+
+*Later correction: the "done as decided" figures of small projects below say less than they seem to ([why](docs/benchmarks.md#put-off)).*
 
 ### Added
 
@@ -109,6 +120,8 @@
   ([docs](docs/how-it-works.md#tried-measured-not-shipped)).
 
 ## 0.34.0
+
+*Later correction: the "done as decided" figures of small projects below say less than they seem to ([why](docs/benchmarks.md#put-off)).*
 
 ### Changed
 

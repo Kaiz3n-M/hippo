@@ -2205,6 +2205,9 @@ Measured in December 2026, on 0.33 and 0.34, each in a small trial on projects u
   right, 16 without the line ([eval/heading](../eval/heading/PILOT.md)). A stronger model made the difference that words did not
   ([benchmarks](benchmarks.md#small-projects-with-all-notes)).
 
+Both trials counted whether agents built a decision that had been put off for later, without being told that it was time
+([correction](benchmarks.md#put-off)). So they don't show whether such words help agents to handle a note rightly.
+
 Measured in December 2026, on 0.30 and 0.31:
 - **Asking the agent whether a note still holds when it changes the line the note is about.** In its blind run 36 of 80
   outdated notes were asked about (50% was the bar), and 54 of 102 questions were needless, one for 4.3 edits (one for 10

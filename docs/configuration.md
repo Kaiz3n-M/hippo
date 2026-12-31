@@ -68,7 +68,7 @@ against the limit; `doctor`, `setup` and `last` say how many there are.
 hippo-mem chose them with `--first-note` (+16.4 points, 95%: +8.7 to +24.8), at 5% more a session. `--first-note` is off by default; with the default of
 0.33.0 agents got 21 of the 71 tasks right in one session each, with `--first-note` 23. A `CLAUDE.md` with the same notes that Claude Code loads did as well (36 of 71
 tasks, 37 with all notes): what hippo-mem adds is that it writes the notes and keeps them. That was one model (Claude Haiku 5.5) on 20 invented projects, and the largest took 2,842 tokens. That
-the limit is 4,000 and not 2,900 rests on the price alone.
+the limit is 4,000 and not 2,900 rests on the price alone. Nearly all these decisions had been put off for later, and leaving one out and saying so counted as not done, so these numbers say less than they seem to ([correction](benchmarks.md#put-off)).
 
 **With Claude Sonnet 5.6 it made no difference** in [a smaller run on the same projects](../eval/models/PLAN.md): 27 of 36 tasks right with all notes and 27 without,
 at the same price, because Sonnet called `recall` in every session. So it helps most where the model searches little by itself, as Haiku does.
@@ -137,6 +137,7 @@ before them one conversation of 115): the start itself, `doctor`, `setup` and `l
 | among the newest, in view | 21 of 71, 30% | 37 of 71, 52% | +22.5 (+11.1 to +34.3) | at least +5 |
 
 - **Haiku 5.5, in projects that had been used for tests before**, so this is no blind test.
+- Nearly all these decisions had been put off for later, and leaving one out and saying so counted as not done, so these numbers say less than they seem to ([correction](benchmarks.md#put-off)).
 - **Only just over the limit:** 80 to 89 notes, 4,100 to 5,200 tokens, 86% of them among the newest. Between 5,200 and 8,000 nothing is measured, and the more is left out, the less it can help.
 - About 15 lines of results were read before the run was over, against its plan. Nothing was changed because of it.
 - None of the notes in the test had a key, and no conversation in it went on later. What is done with those was added afterwards, and the first line is worded differently since.
@@ -169,7 +170,7 @@ Tasks with all parts in view that a note says went from 17 to 27 and from 12 to 
 1.4 to 1.7 times the text. With the server loaded, a message took as long as without it (medians within 6 ms); while the server loads or hangs, up to 27 ms longer ([the record](../eval/first/blind/RESULT.md)).
 
 - **What agents do with it: no gain shown.** In sessions on projects of 16 to 54 notes, agents did what had been decided in 23 of 71 tasks with it and in 21 without:
-  +2.8 points, -6.8 to +12.5 ([a comparison beside another test](../eval/small/test/README.md)). For larger projects it is not measured.
+  +2.8 points, -6.8 to +12.5 ([a comparison beside another test](../eval/small/test/README.md)). For larger projects it is not measured. Nearly all these decisions had been put off for later, and leaving one out and saying so counted as not done, so this neither shows nor rules out a gain ([correction](benchmarks.md#put-off)).
 - **Not for a message that is sent at once.** The server can choose 0.2 to 0.3 seconds after it was started (60 to 1,700 notes; longer when its files are not in the
   disk cache). A script (`claude -p "..."`) sends its message as the session starts, and so it gets the hook's own choice, as without the setting. If you type your first message, the server is
   there in time. In the test above every message waited for the server.
