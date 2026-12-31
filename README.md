@@ -224,6 +224,7 @@ The numbers and conditions are in [all known limits](docs/limits.md).
 - [Command line and MCP tools](docs/cli.md): import, team sharing, rules, forgetting, the memory page
 - [Connecting agents](docs/agents.md) and [configuration](docs/configuration.md)
 - [How it works](docs/how-it-works.md) and [known limits](docs/limits.md)
+- [What forgetting clears, and what it doesn't](docs/forgetting.md)
 - [Benchmarks](docs/benchmarks.md) and [comparison](docs/comparison.md)
 - [Development and contributing](docs/development.md); [changes per release](CHANGELOG.md)
 

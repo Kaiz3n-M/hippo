@@ -570,6 +570,34 @@ pub fn holds_secret(home: &Path) -> Result<bool> {
     Ok(false)
 }
 
+/// Whether one exchange in the index says much of what one of `texts` says.
+pub fn says(home: &Path, texts: &[&str]) -> Result<bool> {
+    let path = home.join(INDEX);
+    if !path.exists() {
+        return Ok(false);
+    }
+    let c = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let q = "SELECT e.user || char(10) || e.said || char(10) || e.ran
+             FROM fts JOIN ex e ON e.id = fts.rowid WHERE fts MATCH ?1 ORDER BY fts.rank LIMIT 30";
+    // A damaged index is built again at its next use.
+    let Ok(mut q) = c.prepare(q) else { return Ok(false) };
+    for t in texts {
+        let words: Vec<String> = crate::text::words(t).into_iter().map(|w| format!("\"{}\"", w.0)).collect();
+        if words.len() < 3 {
+            continue;
+        }
+        let terms: HashSet<String> = crate::text::terms(t).into_iter().collect();
+        let mut rows = q.query([words.join(" OR ")])?;
+        while let Some(r) = rows.next()? {
+            let of: HashSet<String> = crate::text::terms(&r.get::<_, String>(0)?).into_iter().collect();
+            if crate::reach::alike(&terms, &of) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 fn transcripts(claude: &Path) -> Vec<PathBuf> {
     let dirs = std::fs::read_dir(claude.join("projects")).into_iter().flatten().flatten();
     let mut out: Vec<PathBuf> = dirs

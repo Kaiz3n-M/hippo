@@ -152,5 +152,12 @@
   ([measurements](how-it-works.md#large-stores)); past a few million it
   would need an approximate nearest-neighbour index.
 
+- **`forget` does not reach everything** ([what it clears](forgetting.md)). Your agent's transcripts, git
+  history and other people's clones of a team's file, exports and backups keep the text. Facts that model mode made
+  from a note, and saves that wait for your yes on the same subject, stay until you remove them; the command line and
+  the `forget` tool name them, the memory page does not.
+- **A hash of a forgotten note stays** if it was imported or saved by `capture`, so that it is not brought back, and a
+  shared line's id in the team's file is made from its text. A short text that somebody guesses can be confirmed with it.
+
 What was tried and didn't work is listed in
 [docs/how-it-works.md](how-it-works.md#tried-measured-not-shipped).

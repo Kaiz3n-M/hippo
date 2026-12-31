@@ -1437,6 +1437,33 @@ pub struct Repo {
     pub root: PathBuf,
 }
 
+/// The lines that memory `id` has had in a team's file: the file, and the
+/// line's id.
+pub fn lines_of(engine: &Engine, id: i64) -> Result<Vec<(PathBuf, String)>> {
+    if !has_schema(engine)? {
+        return Ok(vec![]);
+    }
+    let q = "SELECT r.root, t.sid FROM team_memories t JOIN team_repos r USING (namespace)
+             WHERE t.memory_id = ?1 AND t.state != ?2";
+    let mut q = engine.conn().prepare_cached(q)?;
+    let rows = q.query_map([id, PENDING], |r| {
+        Ok((file_in(Path::new(&r.get::<_, String>(0)?)), r.get::<_, String>(1)?))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Whether the file at `path` still has the text of line `sid`, or cannot be
+/// read to tell.
+pub fn still_says(path: &Path, sid: &str) -> bool {
+    match std::fs::read_to_string(path) {
+        Ok(t) => lines(&t).0.get(sid).is_some_and(|l| {
+            let v = serde_json::to_value(l).unwrap_or_default();
+            v["text"].as_str().is_some_and(|t| !t.is_empty())
+        }),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 /// The team files that hold what looks like a secret, each with the numbers of
 /// the memories here that its lines are.
 pub fn files_with_secrets(engine: &Engine) -> Result<Vec<(PathBuf, Vec<i64>)>> {

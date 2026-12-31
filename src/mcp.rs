@@ -1650,10 +1650,11 @@ impl Hippo {
             behind.retain(|m| m.key != a.key);
         }
         let mut back = None;
-        let reply = match (a.id, a.key) {
+        let elsewhere = crate::reach::look(&e, &named).map_err(err)?;
+        let reply: Result<String, McpError> = match (a.id, a.key) {
             (id, key) if older == Some(Older::Restore) && (id.is_some() || key.is_some()) => {
                 back = Some((crate::behind::restore(&mut e, &named).map_err(err)?, left(&e), key));
-                ok(String::new())
+                Ok(String::new())
             }
             _ if older.is_none() && !behind.is_empty() => {
                 return ok(format!(
@@ -1663,7 +1664,7 @@ impl Hippo {
                     crate::behind::lines(&behind)
                 ));
             }
-            (Some(id), _) => ok(if e.forget(id).map_err(err)? {
+            (Some(id), _) => Ok(if e.forget(id).map_err(err)? {
                 format!("forgot #{id}{}{fresh}", left(&e))
             } else {
                 format!("no memory #{id}")
@@ -1673,7 +1674,7 @@ impl Hippo {
                 if n == 0 {
                     e.forget_each(&named, |_, gone| n += usize::from(gone)).map_err(err)?;
                 }
-                ok(match n {
+                Ok(match n {
                     0 => format!("no memory under {k}"),
                     n => format!("forgot {n} under {k}{}", left(&e)),
                 })
@@ -1682,15 +1683,16 @@ impl Hippo {
         };
         // A forgotten shared memory is forgotten for the team too.
         self.team_sync(&mut e, &self.namespace);
+        let elsewhere = crate::reach::after(&e, self.home.as_deref(), elsewhere, &[]).map_err(err)?.told();
         if let Some((mut back, left, key)) = back {
             back.look(&e).map_err(err)?;
             return ok(match (back.gone, key) {
                 (0, Some(k)) => format!("no memory under {k}"),
                 (0, None) => format!("no memory #{}", named.first().unwrap_or(&0)),
-                (n, _) => format!("forgot {n}{left}. {}{fresh}", back.said()),
+                (n, _) => format!("forgot {n}{left}. {}{fresh}{elsewhere}", back.said()),
             });
         }
-        reply
+        ok(reply? + &elsewhere)
     }
 
     /// Claude Code is there, whose prompt hook asks this server: `first::warm`, once.

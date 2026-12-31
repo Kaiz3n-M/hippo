@@ -1693,6 +1693,13 @@ shows memories (hooks, tools, CLI, `hippo-mem ui`, `hippo-mem export`) also mask
 secrets on the way out, so an old one is not shown while it waits for
 `scan --apply`.
 
+A hash of the text stays for a note that was imported or that `capture` saved,
+so that an import or a reading does not bring it back, and a short text that
+somebody guesses can be confirmed with it. A random salt for each database would
+not change that: it would lie in the same database as the hashes. It would also
+make hippo-mem 0.35.0, after going back to it, take forgotten notes for new ones
+and import them again. [What forgetting clears](forgetting.md) lists the rest.
+
 **Forgetting a subject** (`src/about.rs`). `hippo-mem forget --about` and the
 Forget page look for memories that may be about something, for you to choose
 from. No model writes or judges anything. First come those that have the name,

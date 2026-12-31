@@ -11,6 +11,11 @@
   looks like a secret, which it does not rewrite.
 - When the team's file cannot be written, hippo-mem says that what you forgot
   is still in it until the next sync.
+- `forget` says where the text may still be, only where that applies: in the
+  transcripts of past sessions, in git history of a team's file, in facts model
+  mode made from it and in saves that wait on the same subject, with the command
+  for the last two. The `forget` tool tells the agent the same in short.
+- New page: [what forgetting clears, and what it doesn't](docs/forgetting.md).
 
 ## 0.35.0
 

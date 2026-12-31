@@ -243,3 +243,189 @@ fn the_page_says_it_and_removes_it_unasked() {
     let id: i64 = p.save("The staging server is called Heron").parse().unwrap();
     assert_eq!(post("/api/forget", json!({"id": id, "ns": "shop"})), json!({"ok": true}));
 }
+
+impl Place {
+    /// No `--namespace`, with which there is no team, and the sessions of this place.
+    fn bare(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        c.args(args)
+            .current_dir(self.0.join("shop"))
+            .env("HOME", &self.0)
+            .env("HIPPO_HOME", self.0.join("home"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env_remove("HIPPO_DB")
+            .env("CLAUDE_CONFIG_DIR", self.0.join("claude"));
+        c
+    }
+
+    fn keep(&self, text: &str) -> String {
+        let out = self.with(&["remember", text], &[], "");
+        out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap().to_string()
+    }
+
+    /// As `run`, with these variables, `stdin` given, and the sessions of this
+    /// place.
+    fn with(&self, args: &[&str], env: &[(&str, &str)], stdin: &str) -> String {
+        let mut c = self.bare(args);
+        c.env_remove("CLAUDECODE");
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        let mut child =
+            c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        let s = String::from_utf8(out.stdout).unwrap() + &String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{args:?}: {s}");
+        s
+    }
+
+    /// What the server answers to one call of `forget`.
+    fn tool(&self, args: Value) -> String {
+        let say = |id: u32, method: &str, params: Value| {
+            format!("{}\n", json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
+        };
+        let who = json!({"name": "t", "version": "0"});
+        let mut c = self.bare(&["serve"]);
+        c.stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut c = Running(c.spawn().unwrap());
+        let mut to = c.0.stdin.take().unwrap();
+        let mut from = BufReader::new(c.0.stdout.take().unwrap());
+        let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who});
+        to.write_all(say(1, "initialize", hello).as_bytes()).unwrap();
+        let mut l = String::new();
+        from.read_line(&mut l).unwrap();
+        to.write_all(say(2, "tools/call", json!({"name": "forget", "arguments": args})).as_bytes()).unwrap();
+        l.clear();
+        from.read_line(&mut l).unwrap();
+        let v: Value = serde_json::from_str(&l).unwrap();
+        v["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
+    }
+
+    fn git_init(&self) {
+        let out = Command::new("git").args(["init", "-q"]).current_dir(self.0.join("shop")).output();
+        assert!(out.unwrap().status.success());
+    }
+}
+
+const TRANSCRIPTS: &str = "The transcripts of past sessions still say it";
+const TEAM: &str = "The line is gone from the file; git history and clones of others keep it.";
+
+#[test]
+fn a_plain_forget_says_no_more_than_that() {
+    let p = Place::new("plain");
+    let id = p.keep("The quokka shelf is by the north door");
+    assert_eq!(p.with(&["forget", &id], &[], ""), "forgot\n");
+    let id: i64 = p.keep("The quokka shelf is by the south door").parse().unwrap();
+    assert_eq!(p.tool(json!({"id": id})), format!("forgot #{id}"));
+}
+
+#[test]
+fn what_past_sessions_still_say_is_said_without_saying_it() {
+    let p = Place::new("sessions");
+    let said = "we always restart the zorvex worker after a quimby deploy";
+    let dir = p.0.join("claude/projects/p");
+    std::fs::create_dir_all(&dir).unwrap();
+    let line = json!({"type": "user", "sessionId": "11111111-1111-1111-1111-111111111111",
+                      "cwd": std::fs::canonicalize(p.0.join("shop")).unwrap(), "timestamp": "2026-01-10T10:00:00.000Z",
+                      "message": {"role": "user", "content": said}});
+    std::fs::write(dir.join("11111111-1111-1111-1111-111111111111.jsonl"), format!("{line}\n")).unwrap();
+    // Saved by hand: no session is noted, and there is no index yet.
+    let id = p.keep(said);
+    assert_eq!(p.with(&["forget", &id], &[], ""), "forgot\n");
+    // The index has its words.
+    p.with(&["sessions", "search", "zorvex"], &[], "");
+    let id = p.keep(said);
+    let out = p.with(&["forget", &id], &[], "");
+    assert!(out.contains(TRANSCRIPTS) && !out.contains("zorvex"), "{out}");
+    let id: i64 = p.keep(said).parse().unwrap();
+    let out = p.tool(json!({"id": id}));
+    assert!(out.contains("transcripts of past sessions still say it") && !out.contains("zorvex"), "{out}");
+    // Without an index, a memory that came from a session.
+    p.with(&["sessions", "forget"], &[], "");
+    let hook = json!({"cwd": p.0.join("shop"), "session_id": "22222222-2222-2222-2222-222222222222",
+                      "hook_event_name": "UserPromptSubmit",
+                      "prompt": "we always rinse the plimsoll rack after a gadwall run"});
+    let out = p.with(&["hook", "prompt"], &[], &hook.to_string());
+    let id =
+        out.split("#").nth(1).and_then(|s| s.split_whitespace().next()).unwrap_or_else(|| panic!("{out}"));
+    let out = p.with(&["forget", id], &[], "");
+    assert!(out.contains(TRANSCRIPTS) && !out.contains("plimsoll"), "{out}");
+    assert!(!holds(&p.0.join("home"), "plimsoll rack"));
+}
+
+#[test]
+fn a_line_that_was_shared_is_said_to_stay_in_git() {
+    let p = Place::new("shared");
+    p.git_init();
+    p.with(&["team", "init"], &[], "");
+    let id = p.keep("The vizsla desk is never shared");
+    assert_eq!(p.with(&["forget", &id], &[], ""), "forgot\n");
+    let share = |text: &str| -> String {
+        let out = p.with(&["remember", "--share", text], &[], "");
+        out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap().to_string()
+    };
+    let out = p.with(&["forget", &share("The narwhal desk is shared")], &[], "");
+    assert!(out.contains(TEAM) && !out.contains("narwhal"), "{out}");
+    let out = p.tool(json!({"id": share("The narwhal chair is shared").parse::<i64>().unwrap()}));
+    assert!(out.contains("git history and clones keep it") && !out.contains("narwhal"), "{out}");
+    assert!(!holds(&p.0.join("home"), "narwhal") && !holds(&p.0.join("shop/.hippo"), "narwhal"));
+}
+
+#[cfg(unix)]
+#[test]
+fn what_model_mode_made_of_it_is_named_and_stays() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Place::new("derived");
+    let model = p.0.join("model");
+    let note = "The kestrel depot moved to Bergen last spring, and every driver should know it. ".repeat(4);
+    let consolidate = |of: &str| {
+        let script = format!(
+            "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '{{\"type\":\"result\",\"result\":\"{{\\\"facts\\\":[{{\\\"source\\\":{of},\\\"text\\\":\\\"Depot number {of} is in Bergen.\\\"}}]}}\",\"usage\":{{}}}}'\n"
+        );
+        std::fs::write(&model, script).unwrap();
+        std::fs::set_permissions(&model, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let env = [("HIPPO_LLM_COMMAND", model.to_str().unwrap())];
+        p.with(&["--mode", "model", "--llm-stages", "consolidate", "consolidate"], &env, "");
+    };
+    let id = p.keep(&note);
+    consolidate(&id);
+    let fact = (id.parse::<i64>().unwrap() + 1).to_string();
+    let out = p.with(&["forget", &id], &[], "");
+    let named = format!("#{fact} \"Depot number {id} is in Bergen.\"");
+    assert!(out.contains(&named) && out.contains(&format!("hippo-mem forget {fact}")), "{out}");
+    assert!(!out.contains("kestrel"), "{out}");
+    assert!(p.with(&["list"], &[], "").contains("Depot number"), "it was not asked to go");
+    let id = p.keep(&note);
+    consolidate(&id);
+    let fact = id.parse::<i64>().unwrap() + 1;
+    let out = p.tool(json!({"id": id.parse::<i64>().unwrap()}));
+    assert!(out.contains(&format!("#{fact} from it")) && out.contains("ask the user"), "{out}");
+    assert!(!out.contains("Bergen") && !out.contains("kestrel"), "{out}");
+}
+
+#[test]
+fn a_save_that_waits_on_the_same_subject_is_named() {
+    let p = Place::new("waits");
+    let save = |key: &str, text: &str| {
+        let out = p.with(&["remember", "--key", key, text], &[], "");
+        out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap().to_string()
+    };
+    // Before review is on: the tests may run in an agent's shell.
+    let office = save("office.city", "The ocelot office is in Leeds");
+    let depot: i64 = save("depot.city", "The ocelot depot is in Hull").parse().unwrap();
+    p.with(&["review", "on"], &[], "");
+    for (key, text) in
+        [("office.city", "The ocelot office is in York now"), ("depot.city", "It moved to Bath")]
+    {
+        p.with(&["remember", "--key", key, text], &[("CLAUDECODE", "1")], "");
+    }
+    let out = p.with(&["forget", &office], &[], "");
+    assert!(
+        out.contains("hippo-mem review drop w1") && !out.contains("w2") && !out.contains("ocelot"),
+        "{out}"
+    );
+    let out = p.tool(json!({"id": depot}));
+    assert!(out.contains("w2") && !out.contains("w1") && !out.contains("ocelot"), "{out}");
+    assert!(!holds(&p.0.join("home"), "in Leeds") && !holds(&p.0.join("home"), "in Hull"));
+}

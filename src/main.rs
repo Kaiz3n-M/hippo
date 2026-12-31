@@ -59,6 +59,7 @@ mod playbook_eval;
 mod plugin;
 mod private;
 mod project;
+mod reach;
 mod rerank;
 mod reread;
 mod review;
@@ -2970,12 +2971,16 @@ async fn run() -> Result<()> {
             let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
             about.iter_mut().for_each(off_record::scrub);
             about.retain(|a| !a.is_empty());
+            // What went by `--about`, and what waits that names it.
+            let (mut chosen, mut named_waits) = (None, Vec::new());
             if !about.is_empty() {
                 let mut stdin = std::io::stdin().lock();
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
-                about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
+                chosen = about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
                 let waits = waiting::naming(engine.conn(), &about)?;
-                if !waits.is_empty() {
+                if chosen.is_some() {
+                    named_waits = waits.iter().map(|w| w.id).collect();
+                } else if !waits.is_empty() {
                     let ids: Vec<String> = waits.iter().map(|w| format!("w{}", w.id)).collect();
                     println!(
                         "\nWhat waits for your yes names it too: {0} (hippo-mem review). To delete: hippo-mem review \
@@ -3022,6 +3027,10 @@ async fn run() -> Result<()> {
                     behind::lines(&older)
                 );
             };
+            let before = match chosen {
+                Some(before) => before,
+                None => reach::look(&engine, &ids)?,
+            };
             match what {
                 None => {
                     println!("nothing was deleted");
@@ -3037,6 +3046,8 @@ async fn run() -> Result<()> {
                     if let Some(left) = left {
                         println!("But {left}.");
                     }
+                    let reach = reach::after(&engine, Some(&home()), before, &named_waits)?;
+                    reach.lines().iter().for_each(|l| println!("{l}"));
                     return Ok(());
                 }
                 Some(behind::Older::Delete) => {}
@@ -3066,6 +3077,8 @@ async fn run() -> Result<()> {
             }
             done?;
             team_sync(&mut engine);
+            let reach = reach::after(&engine, Some(&home()), before, &named_waits)?;
+            reach.lines().iter().for_each(|l| println!("{l}"));
             anyhow::ensure!(!none, "nothing was deleted");
         }
         Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {

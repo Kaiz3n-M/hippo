@@ -11,6 +11,7 @@
 use crate::engine::{Engine, Memory};
 use crate::hook::refs;
 use crate::mcp::GLOBAL;
+use crate::reach;
 use crate::{playbook, secrets, session, stack, text};
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -149,7 +150,8 @@ pub fn candidates(e: &mut Engine, ns: &str, names: &[String]) -> Result<Vec<Foun
 
 /// `hippo-mem forget --about`: the list, and with `input`, a person's terminal,
 /// the question which of them go. Without it nothing can be deleted.
-/// True when something was.
+/// When something was: what to look at once the team's file is written, to say
+/// what of it is elsewhere (`reach`).
 pub fn ask(
     e: &mut Engine,
     home: &Path,
@@ -158,14 +160,14 @@ pub fn ask(
     limit: Option<usize>,
     input: Option<&mut dyn BufRead>,
     out: &mut dyn Write,
-) -> Result<bool> {
+) -> Result<Option<reach::Before>> {
     let mut found = candidates(e, ns, names)?;
     let all = found.len();
     let it = names.join(", ");
     let whose = crate::shell::seen(ns);
     if found.is_empty() {
         writeln!(out, "Found no memory that may be about {it} in {whose} or among those about you.")?;
-        return Ok(false);
+        return Ok(None);
     }
     match limit {
         Some(n) => found.truncate(n.max(1)),
@@ -210,7 +212,7 @@ pub fn ask(
     )?;
     let Some(input) = input else {
         writeln!(out, "To delete some of these: hippo-mem forget <number>...")?;
-        return Ok(false);
+        return Ok(None);
     };
     let ids = loop {
         writeln!(
@@ -223,7 +225,7 @@ pub fn ask(
         input.read_line(&mut l)?;
         if l.trim().is_empty() {
             writeln!(out, "Nothing deleted.")?;
-            return Ok(false);
+            return Ok(None);
         }
         match chosen(&l, &found) {
             Ok(ids) => break ids,
@@ -240,8 +242,9 @@ pub fn ask(
     input.read_line(&mut l)?;
     if !matches!(l.trim().to_lowercase().as_str(), "yes" | "y") {
         writeln!(out, "Nothing deleted.")?;
-        return Ok(false);
+        return Ok(None);
     }
+    let before = reach::look(e, &ids)?;
     let kept = delete(e, home, ns, &ids)?;
     writeln!(out, "Deleted {}. {BEYOND}", many(ids.len() - kept.len()))?;
     if let Some(left) = e.left() {
@@ -250,7 +253,7 @@ pub fn ask(
     for id in &kept {
         writeln!(out, "#{id} was not deleted: it was changed or deleted since. Look again.")?;
     }
-    Ok(kept.len() < ids.len())
+    Ok((kept.len() < ids.len()).then_some(before))
 }
 
 fn many(n: usize) -> String {
@@ -597,7 +600,7 @@ mod tests {
         let mut typed = typed.map(|t| std::io::Cursor::new(t.to_string()));
         let input = typed.as_mut().map(|t| t as &mut dyn BufRead);
         let done = ask(e, &home, "shop", &["Thistlewood".into()], None, input, &mut out).unwrap();
-        (done, String::from_utf8(out).unwrap())
+        (done.is_some(), String::from_utf8(out).unwrap())
     }
 
     #[test]
