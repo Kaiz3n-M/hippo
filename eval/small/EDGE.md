@@ -1,6 +1,6 @@
 # At the edge: a proposal
 
-**Since then:** step 1 of section 6 is built (0.34.0). Check (a) of section 1 was run at 4,000 tokens and [held all its bars](EDGE-PLAN.md#result). Check (b), with sessions, is only planned (section 7).
+**Since then:** step 1 of section 6 is built (0.34.0). Check (a) of section 1 was run at 4,000 tokens and [held all its bars](EDGE-PLAN.md#result). Check (b), with sessions (section 7), was run with Haiku 5.5 on 31 December 2026 and [held both its bars](edgetest/README.md); it is no blind test, and `--newest-notes` stays off.
 
 What to build now that [the test](test/README.md) held all four bars. It was written before the result. The figures are those of [README.md](README.md): development figures, without a model.
 

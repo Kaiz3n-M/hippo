@@ -558,7 +558,7 @@ def session(job):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         with LOCK:
             LAST.update(row["limits"])
-        print(f"{n}/{i:5} {arm} {rep} {'BROKEN ' + row['broken'] if row['broken'] else ' '.join(row['lines']) or 'no line ' + row['check_said'][-80:]} | {row['requests']} requests {row['wall']} s ${row['usd']:.4f} {' '.join(f'{k} {v[0]:.0%}' for k, v in LAST.items() if v[0] is not None)}", flush=True)
+        print(f"{n}/{i:5} {arm} {rep} {'BROKEN ' + row['broken'] if row['broken'] else 'done'} | {row['requests']} requests {row['wall']} s ${row['usd']:.4f} {' '.join(f'{k} {v[0]:.0%}' for k, v in LAST.items() if v[0] is not None)}", flush=True)
         if not row["broken"]:
             return
         time.sleep(20)
