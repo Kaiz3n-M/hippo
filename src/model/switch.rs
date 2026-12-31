@@ -62,6 +62,12 @@ pub fn args(home: &Path, a: &Args) -> Result<Args> {
     })
 }
 
+/// Why nothing is read although it was switched on: its settings cannot be read.
+pub fn broken(home: &Path, a: &Args) -> Option<String> {
+    let e = is_on(home, a).then(|| args(home, a).err()).flatten()?;
+    Some(format!("{e:#}, so no session is read; `hippo-mem capture on` writes it anew"))
+}
+
 /// The same for `capture past`, which the user starts whether it is on or not.
 pub fn args_asked(home: &Path, a: &Args) -> Result<Args> {
     if is_on(home, a) {

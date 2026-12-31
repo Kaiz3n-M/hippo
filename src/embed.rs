@@ -143,6 +143,12 @@ pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Resu
     Ok(Some(dir.to_path_buf()))
 }
 
+/// The first of `files` that is there and is not what its checksum says.
+pub fn unexpected(dir: &Path, files: &[(&str, &str)]) -> Option<PathBuf> {
+    let there = files.par_iter().map(|(f, want)| (dir.join(f), want)).filter(|(p, _)| p.is_file());
+    there.find_first(|(p, want)| !sha256(p).is_ok_and(|got| got == **want)).map(|x| x.0)
+}
+
 /// Download `files` of the address `from` into `dir`, checking those that
 /// come with a checksum. Several agents' servers start at once, and a session
 /// can end long before a model is there: a file is written by one process at a

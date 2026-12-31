@@ -1440,6 +1440,8 @@ pub struct Engine {
     /// The models that search by meaning are still to come (a first start, or
     /// no network): what shares no word with a question is not found.
     pub words_only: bool,
+    /// The sentence encoders were to be loaded, and not all of them could be.
+    pub encoders_failed: bool,
     /// Told when memories without a vector were found: `sentence::fill`.
     encode: Option<std::sync::mpsc::Sender<()>>,
     /// The encoders' vectors, by namespace.
@@ -1863,6 +1865,7 @@ impl Engine {
             also: Vec::new(),
             further: None,
             words_only: false,
+            encoders_failed: false,
             encode: None,
             vectors: HashMap::new(),
             indexes: HashMap::new(),

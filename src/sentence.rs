@@ -182,9 +182,11 @@ impl Sentences {
     /// `load` are (rounding its weights hardly turns them), and the further
     /// two as one model. None when the files are not there and hippo knows no
     /// place to get them.
-    pub fn three(cache: &Path) -> Result<Option<(Self, Self)>> {
+    /// `at_once`: the large one beside the others, for a server that is asked soon. It ends
+    /// with some 3 MB more, as nothing of one is used again for the next.
+    pub fn three(cache: &Path, at_once: bool) -> Result<Option<(Self, Self)>> {
         match embed::fetch_set(&cache.join(SET_DIR), &SET, SET_HOST)? {
-            Some(dir) => Ok(Some(Self::three_from(&dir)?)),
+            Some(dir) => Ok(Some(Self::three_from(&dir, at_once)?)),
             None => Ok(None),
         }
     }
@@ -194,6 +196,13 @@ impl Sentences {
     pub fn on_disk(id: &str, cache: &Path) -> bool {
         let set = id == DEFAULT_ENCODER && SET.iter().all(|f| cache.join(SET_DIR).join(f.0).is_file());
         set || embed::is_available(id, cache)
+    }
+
+    /// A file of `SET` that is there and is not the one expected: `three` then fails.
+    /// Reads them all, some 170 MB.
+    pub fn damaged(id: &str, cache: &Path) -> Option<std::path::PathBuf> {
+        let dir = cache.join(SET_DIR);
+        (id == DEFAULT_ENCODER).then(|| embed::unexpected(&dir, &SET)).flatten()
     }
 
     /// Whether `three` would download first while `load` has what it needs.
@@ -218,7 +227,7 @@ impl Sentences {
         embed::resolve_pinned(id, cache, &PIN).map(|_| ())
     }
 
-    fn three_from(dir: &Path) -> Result<(Self, Self)> {
+    fn three_from(dir: &Path, at_once: bool) -> Result<(Self, Self)> {
         let open = |name: &str| -> Result<Arc<MmapedSafetensors>> {
             // SAFETY: the file is only read, and is not modified while mapped.
             Ok(Arc::new(unsafe { MmapedSafetensors::new(dir.join(name))? }))
@@ -242,8 +251,8 @@ impl Sentences {
             Ok((gte, One { dense: Some(Weight::Bytes(dense)), asks: LEAF_ASKS, ..leaf }))
         };
         // The large one takes about as long as the other two.
-        let (small, mpnet) =
-            rayon::join(small, || one(&mpnet, &large, &tokenizer(&dir.join("mpnet-tokenizer.json"))?));
+        let other = || one(&mpnet, &large, &tokenizer(&dir.join("mpnet-tokenizer.json"))?);
+        let (small, mpnet) = if at_once { rayon::join(small, other) } else { (small(), other()) };
         let ((gte, leaf), mpnet) = (small?, mpnet?);
         Ok((
             Self { tag: format!("{DEFAULT_ENCODER}+{FORM}"), of: vec![(gte, 1.0)] },
@@ -1311,7 +1320,7 @@ pub(crate) mod tests {
         let d = dir("set");
         let to = d.0.join("models").join(SET_DIR);
         // Nothing there and nowhere to get it: no error, no folder.
-        assert!(SET_HOST.is_some() || Sentences::three(&d.0.join("models")).unwrap().is_none());
+        assert!(SET_HOST.is_some() || Sentences::three(&d.0.join("models"), true).unwrap().is_none());
         let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         let files = [("a", abc), ("b", abc)];
         assert!(embed::fetch_set(&to, &files, None).unwrap().is_none() && !to.exists());
@@ -1436,7 +1445,7 @@ pub(crate) mod tests {
     fn the_set_matches_the_reference() {
         let dir = std::path::PathBuf::from(std::env::var("HIPPO_SET").unwrap());
         embed::fetch_set(&dir, &SET, None).unwrap().unwrap();
-        let (own, further) = Sentences::three_from(&dir).unwrap();
+        let (own, further) = Sentences::three_from(&dir, true).unwrap();
         let file = std::fs::read_to_string(std::env::var("HIPPO_SET_REF").unwrap()).unwrap();
         let v: serde_json::Value = serde_json::from_str(&file).unwrap();
         let texts: Vec<&str> = v["texts"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();

@@ -74,8 +74,20 @@ impl Place {
     }
 
     fn run(&self, project: &str, args: &[&str], input: &str) -> String {
+        self.run_with(None, project, args, input)
+    }
+
+    /// `first`: `HIPPO_FIRST_NOTE` in the environment.
+    fn run_with(&self, first: Option<&str>, project: &str, args: &[&str], input: &str) -> String {
         let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
-        for v in ["HIPPO_DB", "HIPPO_ALL_NOTES", "CODEX_HOME", "FACTORY_PROJECT_DIR", "GEMINI_PROJECT_DIR"] {
+        for v in [
+            "HIPPO_DB",
+            "HIPPO_ALL_NOTES",
+            "HIPPO_FIRST_NOTE",
+            "CODEX_HOME",
+            "FACTORY_PROJECT_DIR",
+            "GEMINI_PROJECT_DIR",
+        ] {
             c.env_remove(v);
         }
         let mut c = c
@@ -87,6 +99,7 @@ impl Place {
             .env("CLAUDE_PROJECT_DIR", self.0.join("shop"))
             .env("HIPPO_NAMESPACE", project)
             .env("HIPPO_NO_MODEL", "1")
+            .envs(first.map(|v| ("HIPPO_FIRST_NOTE", v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -766,6 +779,22 @@ fn first_note_is_off_until_setup_turns_it_on() {
     assert!(run(&["setup", "cursor", "--first-note", "--dry-run"]).contains("for Claude Code only"));
     run(&["setup", "claude-code", "--first-note=false"]);
     assert!(prompt().ends_with(" hook prompt") && doctor().1 == off);
+    // The variable is not written down, and where it says something else than the hook, that is said.
+    let with = |v: &str, args: &[&str]| p.run_with(Some(v), "shop", args, "");
+    with("1", &["setup", "claude-code"]);
+    assert!(prompt().ends_with(" hook prompt"), "from the environment");
+    assert!(with("1", &["doctor"]).contains("This holds where HIPPO_FIRST_NOTE=1 is set for the agent"));
+    with("0", &["setup", "claude-code", "--first-note"]);
+    with("0", &["setup", "claude-code"]);
+    assert!(prompt().ends_with(" hook prompt --first-note"), "the option was given");
+    let said = with("0", &["doctor"]);
+    assert!(said.contains("HIPPO_FIRST_NOTE is 0 here: where the agent has that too"), "{said}");
+    // Written by hand with a value: turned on, and nothing to mend.
+    let file = p.0.join("claude/settings.json");
+    let by_hand = std::fs::read_to_string(&file).unwrap().replace("--first-note", "--first-note=true");
+    std::fs::write(&file, by_hand).unwrap();
+    let (hook, on) = doctor();
+    assert!(hook.starts_with("ok") && !on.contains("is off"), "{hook} {on}");
 }
 
 /// `doctor` names the setting where a small budget would do and it is off: a hint, no warning.

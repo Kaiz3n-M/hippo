@@ -24,7 +24,7 @@ flag. Flags win over variables.
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
-| `HIPPO_FIRST_NOTE=1` / `--first-note` | off | Claude Code, macOS and Linux: let the running server choose the notes that come with a message ([first note](#first-note)). `setup` writes it into the prompt hook, and the server reads it there; `HIPPO_FIRST_NOTE=0` where the server starts turns it off again |
+| `HIPPO_FIRST_NOTE=1` / `--first-note` | off | Claude Code, macOS and Linux: let the running server choose the notes that come with a message ([first note](#first-note)). `setup` writes it into the prompt hook, and the server reads it there; `HIPPO_FIRST_NOTE=0` in the agent's environment turns it off again, for the server and for the hook. `setup` goes by the option only, not by the variable |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
 | `HIPPO_ALL_NOTES=3000` / `--all-notes 3000` | off | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. It takes effect through `hippo-mem setup claude-code`, which adds the hooks for it ([all notes](#all-notes)) |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
@@ -99,7 +99,7 @@ hippo-mem setup claude-code --first-note=false    # off again
 **It is off, because it missed its bar.** In a test on six new projects, 72 tasks, 17 points more of the needed parts of earlier decisions
 came into view (37 to 55% with 679 notes in the store, 32 to 49% with 1,679). That is more than the 10 we had asked for, but the projects
 differ so much that the range reaches down to 3.8 and 2.4 points (95%), and we had asked for more than 4. In one of the six, and in two with the larger store, it was a little worse than before.
-Tasks with all parts in view went from 17 to 27 and from 12 to 23. At messages that ask for nothing fewer notes came than before; at tasks
+Tasks with all parts in view that a note says went from 17 to 27 and from 12 to 23 of 72 (24 of the 245 parts are in no note; tasks with all their parts: from 10 to 15 and from 6 to 15). At messages that ask for nothing fewer notes came than before; at tasks
 1.4 to 1.7 times the text. With the server loaded, a message took as long as without it (medians within 6 ms); while the server loads or hangs, up to 27 ms longer ([the record](../eval/first/blind/RESULT.md)).
 
 - **What agents do with it: no gain shown.** In sessions on projects of 16 to 54 notes, agents did what had been decided in 23 of 71 tasks with it and in 21 without:
@@ -114,6 +114,8 @@ Tasks with all parts in view went from 17 to 27 and from 12 to 23. At messages t
   (*"what did we decide last week?"*); where the best note would not pass the hook's own checks (*"who is the vet of the office cat?"* and no
   note says it); and with `HIPPO_THRESHOLD`, `HIPPO_NAME_CHECK`, `HIPPO_STRICT`, other models or none, or if hook and server have different checks (`HIPPO_NO_GLOSSARY`, `HIPPO_NO_ATTRIBUTE_CHECK`, `HIPPO_NO_QUALIFIER_CHECK`).
 - `hippo-mem doctor` says whether the server chooses and if not, why. `hippo-mem last` says at how many messages it did.
+- **Turn it off before you go back to 0.33.0 or older** (`--first-note=false`). Those versions don't know the option: the hook then ends with an
+  error and no notes come with a message until you run `hippo-mem setup claude-code` with the old version.
 - Not with the plugin: its hooks don't have it. There, set `HIPPO_FIRST_NOTE=1` in the environment Claude Code starts with.
 
 ## Models and offline use

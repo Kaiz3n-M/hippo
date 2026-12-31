@@ -1172,11 +1172,51 @@ fn not_first(cli: &Cli, on: bool) -> Option<&'static str> {
     }
 }
 
-/// Whether it is turned on for whom no hook tells: the server and `doctor`. As given to
-/// them, or else as `setup` wrote it into the prompt hook, so that both sides agree.
+/// Whether it is turned on for the server, whom no hook tells: as given to it, or else as
+/// `setup` wrote it into the prompt hook, so that both sides agree.
 fn first_note_on(cli: &Cli) -> bool {
     let cwd = std::env::current_dir().ok();
     cli.first_note.unwrap_or_else(|| setup::first_note_here(cwd.as_deref().and_then(Path::to_str)))
+}
+
+/// Whether this hook asks the server: its command says so (`--first-note`) or its
+/// environment, and there 0 turns off what the command turns on.
+fn first_note_of_hook(cli: &Cli) -> bool {
+    let off = std::env::var("HIPPO_FIRST_NOTE").is_ok_and(|v| setup::said(&v) == Some(false));
+    cli.first_note == Some(true) && !off
+}
+
+/// `--first-note` as an option of this command: `setup` does not write down what only
+/// the environment says, which holds without it and may be gone tomorrow.
+fn first_note_given(cli: &Cli) -> Option<bool> {
+    let given = |a: std::ffi::OsString| setup::first_word(&a.to_string_lossy()).is_some();
+    cli.first_note.filter(|_| std::env::args_os().any(given))
+}
+
+/// What `doctor` says of it. The environment here need not be that of the agent, so it
+/// goes by the hook and by what runs, and names the variable where that decides.
+fn first_note_state(cli: &Cli, ns: &str) -> Option<(bool, String)> {
+    let cwd = std::env::current_dir().ok();
+    let in_hook = setup::first_note_here(cwd.as_deref().and_then(Path::to_str));
+    let (home, db, like) = (home(), db_path(cli), first_like(cli));
+    let only = " This holds where HIPPO_FIRST_NOTE=1 is set for the agent: its hook has no --first-note";
+    let but = match (in_hook, cli.first_note) {
+        (true, Some(false)) => {
+            " HIPPO_FIRST_NOTE is 0 here: where the agent has that too, the prompt hook chooses alone"
+        }
+        (true, _) => "",
+        (_, Some(true)) => only,
+        _ if first::listens(&home, &db, ns, &like) => only,
+        _ if setup::claude_has_hooks() && !cfg!(windows) => {
+            return Some((
+                true,
+                "notes with a message: chosen by the prompt hook (--first-note is off)".into(),
+            ));
+        }
+        _ => return None,
+    };
+    let (ok, said) = first::state(&home, &db, ns, &like, not_first(cli, true));
+    Some((ok, if but.is_empty() { said } else { format!("{said}.{but}") }))
 }
 
 /// `first::like`, with the settings that change what is found.
@@ -1207,9 +1247,10 @@ const WITHOUT_MODELS: &str = "Saving, the hooks and search work; without the emb
 /// has them: only beside the default one.
 pub type Encoders = (sentence::Sentences, Option<sentence::Sentences>);
 
-fn load_encoders(id: &str, cache: &Path) -> anyhow::Result<Encoders> {
+/// `at_once`: see `three`.
+fn load_encoders(id: &str, cache: &Path, at_once: bool) -> anyhow::Result<Encoders> {
     if id == DEFAULT_ENCODER {
-        match sentence::Sentences::three(cache) {
+        match sentence::Sentences::three(cache, at_once) {
             Ok(Some((own, further))) => return Ok((own, Some(further))),
             Ok(None) => {}
             Err(e) => {
@@ -1230,7 +1271,7 @@ fn encoders_on_disk(id: &str, wanted: bool) -> last::Encoders {
     if sentence::Sentences::three_to_come(id, &cache) {
         return sentence::Sentences::load(id, &cache).ok().map(|m| (m, None));
     }
-    load_encoders(id, &cache).ok()
+    load_encoders(id, &cache, false).ok()
 }
 
 /// Load the sentence encoders (downloading them once) and give them to the
@@ -1256,11 +1297,12 @@ fn encode_in_background(
             engine::lock(&engine).set_encoder(Arc::new(m), None);
         }
         let early = early.and_then(|t| t.join().ok());
-        let (own, further) = match early.unwrap_or_else(|| load_encoders(&id, &cache)) {
+        let (own, further) = match early.unwrap_or_else(|| load_encoders(&id, &cache, false)) {
             Ok((own, further)) => (Arc::new(own), further.map(Arc::new)),
             Err(e) => {
                 let msg: String = format!("{e:#}").chars().take(300).collect();
                 eprintln!("hippo-mem: {msg}\nhippo-mem: continuing without the sentence encoder");
+                engine::lock(&engine).encoders_failed = true;
                 return;
             }
         };
@@ -1268,8 +1310,9 @@ fn encode_in_background(
         {
             let mut e = engine::lock(&engine);
             e.set_encoder(own.clone(), Some(tx));
-            if let Some(further) = &further {
-                e.set_further(further.clone());
+            match &further {
+                Some(further) => e.set_further(further.clone()),
+                None => e.encoders_failed = true,
             }
         }
         drop((engine, loading));
@@ -1572,7 +1615,7 @@ fn run_hook(
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     // A server that runs finds more, and then no model is needed here (`first`).
     let asks = rerank_ok
-        && not_first(cli, cli.first_note == Some(true)).is_none()
+        && not_first(cli, first_note_of_hook(cli)).is_none()
         && format == hook::Format::Claude
         && input.session_id.is_some()
         && first::may_run(&home())
@@ -2142,7 +2185,7 @@ async fn run() -> Result<()> {
                 dry_run,
                 no_hooks,
                 all_notes: cli.all_notes,
-                first_note: cli.first_note,
+                first_note: first_note_given(&cli),
             };
             onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions)?;
             if let Some(l) = all_notes_need(&cli).filter(|_| !dry_run) {
@@ -2156,7 +2199,7 @@ async fn run() -> Result<()> {
             remove,
             many: false,
             all_notes: cli.all_notes,
-            first_note: cli.first_note,
+            first_note: first_note_given(&cli),
         };
         let other = |a| setup::agent(a, options(), download);
         let done = match agent {
@@ -2266,7 +2309,7 @@ async fn run() -> Result<()> {
     };
     let early = (asked && !defer && wants_encoder(&cli) && ready(&cli.encoder)).then(|| {
         let (id, cache) = (cli.encoder.clone(), cache.clone());
-        std::thread::spawn(move || load_encoders(&id, &cache))
+        std::thread::spawn(move || load_encoders(&id, &cache, true))
     });
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
@@ -3134,7 +3177,20 @@ async fn run() -> Result<()> {
                 mark(true),
                 format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
+            let damaged = wants_encoder(&cli)
+                .then(|| sentence::Sentences::damaged(&cli.encoder, &home().join("models")))
+                .flatten();
             for (name, repo, ok) in models(&cli) {
+                if let Some(file) = damaged.as_ref().filter(|_| name == "sentence encoder") {
+                    say(
+                        "!!  ",
+                        format!(
+                            "{name}: {} is damaged and not used: delete it, and `hippo-mem setup` fetches it again",
+                            file.display()
+                        ),
+                    );
+                    continue;
+                }
                 let state = match (ok, embed::offline()) {
                     (true, _) => "on disk".to_string(),
                     (_, true) => {
@@ -3178,12 +3234,8 @@ async fn run() -> Result<()> {
             for (status, msg) in setup::claude_code_status() {
                 say(shown(status), msg);
             }
-            if first_note_on(&cli) {
-                let off = not_first(&cli, true);
-                let (ok, msg) = first::state(&home(), &db_path(&cli), &ns, &first_like(&cli), off);
+            if let Some((ok, msg)) = first_note_state(&cli, &ns) {
                 say(mark(ok), msg);
-            } else if setup::claude_has_hooks() && !cfg!(windows) {
-                say("ok  ", "notes with a message: chosen by the prompt hook (--first-note is off)".into());
             }
             if let Some(hint) = all_notes_hint(&cli, &mut engine, &ns) {
                 say("--  ", hint);
@@ -3191,7 +3243,9 @@ async fn run() -> Result<()> {
             for (ok, msg) in confirmed::status(&engine)? {
                 say(mark(ok), msg.to_string());
             }
-            if model::switch::is_on(&home(), &cli.llm) {
+            if let Some(why) = model::switch::broken(&home(), &cli.llm) {
+                say("!!  ", format!("capture is off: {why}"));
+            } else if model::switch::is_on(&home(), &cli.llm) {
                 match model::capture::last_failure(engine.conn())? {
                     Some((at, why)) => say(
                         "!!  ",
@@ -3510,15 +3564,22 @@ fn run_capture(
         CaptureCmd::Off => {
             let was = switch::turn_off(&home())?;
             let hooks = setup::follow_capture(false);
+            let still = switch::is_on(&home(), llm);
             println!(
                 "{}",
-                if was { "Off: no session is read any more. What was saved stays." } else { "It was off." }
+                match (still, was) {
+                    (true, _) =>
+                        "`capture on` is taken back, but sessions are still read wherever HIPPO_LLM_STAGES names \
+                         `capture`, as in this environment: take it out there to end that. What was saved stays.",
+                    (_, true) => "Off: no session is read any more. What was saved stays.",
+                    _ => "It was off.",
+                }
             );
-            if switch::is_on(&home(), llm) {
-                println!("But HIPPO_LLM_STAGES names `capture` in this environment, which turns it on too.");
-            }
-            hooks
-                .context("its hook could not be taken out of Claude Code's settings; it does nothing while capture is off")?;
+            let left = "its hook could not be taken out of Claude Code's settings";
+            hooks.with_context(|| match still {
+                true => format!("{left}; it reads sessions only where HIPPO_LLM_STAGES names `capture`"),
+                _ => format!("{left}; it does nothing while capture is off"),
+            })?;
         }
         CaptureCmd::Status => {
             match switch::args(&home(), llm) {
@@ -3531,6 +3592,7 @@ fn run_capture(
                         );
                     }
                 }
+                _ if let Some(why) = switch::broken(&home(), llm) => println!("Off: {why}."),
                 _ => println!(
                     "Off. `hippo-mem capture on` turns it on, and says first what it sends and costs."
                 ),

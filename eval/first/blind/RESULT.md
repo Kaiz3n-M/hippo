@@ -5,7 +5,7 @@
 | bar | small store, 679 notes | large, 1,679 |
 |---|---|---|
 | 1. needed parts in view at tasks, at least +10 points, lower end above +4 | 37.3 to 54.6%, **+17.4** (3.8 to 31.1): **missed** | 32.3 to 49.1%, **+16.8** (2.4 to 33.7): **missed** |
-| 2. tasks with all parts in view, more | 17 to 27 of 72: held | 12 to 23 of 72: held |
+| 2. tasks with all parts in view that a note says, more | 17 to 27 of 72: held | 12 to 23 of 72: held |
 | 3. notes at `open` messages, no more | 55 to 31: held | 66 to 57: held |
 | 3. notes at `ordinary` messages, no more | 122 to 71: held | 131 to 79: held |
 | 4. `open` messages with any note, at most 3 more | 15 to 16 of 36: held | 19 to 20 of 36: held |
@@ -20,7 +20,7 @@ Ranges: 95%, projects and conversations drawn again. The plan and the bars, fixe
 - **It isn't better everywhere.** Small store: more parts in view at 24 tasks, fewer at 12, as many at 36. Large: 21, 8 and 43.
 - **It holds only for messages that come once the server has loaded.** In the run every message waited for that. All 72 tasks are the first message of a session, and in a script (`claude -p`), or if somebody sends the first message at once, the server is not that far yet: then the hook chooses, as in 0.33.0, and nothing of this gain is there. How long it takes: [below](#when-the-server-can-choose).
 - **In what agents then do, no gain is shown so far.** In another test, with sessions of Claude Haiku 5.5 in projects of 16 to 54 notes, they did what had been decided in 23 of 71 tasks with this choice and in 21 with 0.33.0: +2.8 points (-6.8 to +12.5). That was a comparison beside the bars of that test ([eval/small](../../small/test/README.md)), one session a task and projects far smaller than these, so it doesn't decide anything here.
-- Parts that no note says (24 of 245) are left out of bars 1 and 2. Counted as missed, it is 31.9 to 47.3% in the small store and 27.2 to 43.2% in the large one.
+- Parts that no note says (24 of 245) are left out of bars 1 and 2. Counted as missed, it is 31.9 to 47.3% in the small store and 27.2 to 43.2% in the large one, and tasks with all their parts in view go from 10 to 15 and from 6 to 15 of 72 (more than 53 cannot be: the other 19 have a part that no note says).
 
 ## Where the missing parts are
 

@@ -6,7 +6,7 @@
 
 - **`hippo-mem setup claude-code --first-note`: the running server chooses the notes that come with a message** (Claude Code on macOS and
   Linux). **It is off by default, because it missed its bar.** On six new projects, 17 points more of the needed parts of earlier decisions
-  came into view (37 to 55% with 679 notes, 32 to 49% with 1,679) and 10 and 11 more of 72 tasks had all of them. That is above the
+  came into view (37 to 55% with 679 notes, 32 to 49% with 1,679) and 10 and 11 more of 72 tasks had all parts that a note says. That is above the
   10 points asked for, but the range reaches down to 3.8 and 2.4 points, where we had asked for more than 4, and one project of the six (two with the larger store) got a
   little worse. Fewer notes came at messages that ask for nothing, and with the server loaded the hook's median time stayed within 6 ms (up to 27 ms more while it loads or hangs)
   ([record](eval/first/blind/RESULT.md)). That is about notes in view. In sessions on small projects (16 to 54 notes)
@@ -14,6 +14,9 @@
   server is still loading (it can choose about 0.2 to 0.3 seconds after its start). In the test every message waited for it. `--first-note=false` turns it off again; `hippo-mem doctor` says whether the server chooses and `hippo-mem last` at how many messages it did.
   What it costs in memory and when the hook chooses alone: [docs](docs/configuration.md#first-note).
 - Off, nothing of it is loaded or opened, and what the hooks print is the same as in 0.33.0.
+- **Turn it off before you go back to 0.33.0 or older** (`hippo-mem setup claude-code --first-note=false`): those don't know the option, and
+  with it in the hook no notes come with a message.
+- `hippo-mem doctor` checks the sentence encoders' files and names one that is damaged, with what to do. Before, it said "on disk".
 
 ### Fixed
 
@@ -32,6 +35,8 @@
   In 0.33.0 and before, capture was switched on all the same, in the second case without a word about the missing hook: sessions were
   then still read before they were compacted and when the next one started. `hippo-mem capture status` now says if that hook is missing.
 - `hippo-mem capture off` says that capture is off also where that file is broken; it was off, but only the error was shown.
+  Where `HIPPO_LLM_STAGES` names `capture` too, it no longer says "Off" first and then that sessions are read.
+- With a damaged `capture.json`, `doctor` said that a model reads the sessions. None is read; `doctor` and `hippo-mem capture status` now both say so, and why.
 - `setup` says that the server's old name was removed only once it is gone from Claude Code's record.
 
 ## 0.33.0

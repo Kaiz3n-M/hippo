@@ -131,6 +131,8 @@ pub enum Can {
     Few,
     /// Too few of them come from a known conversation.
     Imported,
+    /// Not all of its encoders could be loaded: it won't choose before it is started anew.
+    Failed,
 }
 
 /// Whether the server is asked about this message at all.
@@ -183,8 +185,14 @@ pub fn may_run(home: &Path) -> bool {
 /// put a socket there would read the messages and choose the notes.
 #[cfg(unix)]
 fn ours(dir: &Path) -> bool {
+    closed(dir, user())
+}
+
+/// The same for the user with this number.
+#[cfg(unix)]
+fn closed(dir: &Path, user: u32) -> bool {
     use std::os::unix::fs::MetadataExt;
-    std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && m.uid() == user() && m.mode() & 0o077 == 0)
+    std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && m.uid() == user && m.mode() & 0o077 == 0)
 }
 
 #[cfg(not(unix))]
@@ -257,6 +265,22 @@ mod wire {
 
     fn is_socket(path: &Path) -> bool {
         std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_socket())
+    }
+
+    /// A socket that this user made: another's is not asked.
+    fn made_by(path: &Path, user: u32) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        is_socket(path) && std::fs::symlink_metadata(path).is_ok_and(|m| m.uid() == user)
+    }
+
+    /// Take all sockets and notes of servers out of `dir`, whose they are and whether
+    /// anybody listens or not. Nothing else: the folder may hold more.
+    pub fn clear(dir: &Path) {
+        for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            if process(&f.path()).is_some() {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
     }
 
     /// The process that a socket or a note beside one is named after.
@@ -358,6 +382,10 @@ mod wire {
     /// The sockets of this project's servers whose names begin so, those first that
     /// answered, of these the newest.
     fn servers(dir: &Path, name: &str) -> Vec<PathBuf> {
+        servers_of(dir, name, user())
+    }
+
+    pub(super) fn servers_of(dir: &Path, name: &str, user: u32) -> Vec<PathBuf> {
         let made = |p: &Path| std::fs::symlink_metadata(p).and_then(|m| m.modified()).ok();
         let quiet = |p: &Path| {
             made(&silent(p)).is_some_and(|t| SystemTime::now().duration_since(t).is_ok_and(|d| d < SILENT))
@@ -368,7 +396,7 @@ mod wire {
             .flatten()
             .filter(|f| f.file_name().to_string_lossy().starts_with(name))
             .map(|f| f.path())
-            .filter(|p| process(p).is_some() && is_socket(p))
+            .filter(|p| process(p).is_some() && made_by(p, user))
             .map(|p| (!quiet(&p), made(&p), p))
             .collect();
         all.sort();
@@ -538,6 +566,9 @@ mod wire {
 
 pub use wire::{Asked, ask, listen};
 
+#[cfg(unix)]
+pub use wire::clear;
+
 /// The answer that comes while the hook chooses itself. Notes in it end that:
 /// the reranker, most of the hook's time, stops at once.
 pub struct Late(Arc<(Mutex<Watched>, Condvar)>, Option<Arc<Reranker>>, Box<dyn Fn() + Send>);
@@ -593,9 +624,20 @@ pub fn state(home: &Path, db: &Path, ns: &str, like: &str, off: Option<&str>) ->
                 let n = |c: Option<Can>| all.iter().filter(|x| **x == c).count();
                 if n(Some(Can::Choose)) > 0 {
                     let n = n(Some(Can::Choose));
-                    (true, format!("chosen by the running server ({n} of this project answer now)"))
+                    (
+                        true,
+                        format!(
+                            "chosen by the running server ({n} of this project answer now), except where the hook \
+                         runs with HIPPO_FIRST_NOTE=0"
+                        ),
+                    )
                 } else if n(Some(Can::Loading)) > 0 {
                     (true, format!("the running server is still loading; until then {alone}"))
+                } else if n(Some(Can::Failed)) > 0 {
+                    let what = "the running server could not load all of its sentence encoders";
+                    let then = "`hippo-mem setup claude-code` fetches what is missing (a damaged file, named above, \
+                                has to be deleted first); then start a new session of the agent";
+                    (false, format!("{alone}: {what}. {then}"))
                 } else if n(Some(Can::Few)) > 0 {
                     let few = USUAL.end + 1;
                     (true, format!("{alone}: below {few} notes in a project the server does not choose"))
@@ -615,12 +657,23 @@ pub fn state(home: &Path, db: &Path, ns: &str, like: &str, off: Option<&str>) ->
                         format!("{alone}: {other}. A new session of the agent starts one like this program"),
                     )
                 } else {
-                    (true, format!("no server of this project runs now, so {alone}"))
+                    (
+                        true,
+                        format!(
+                            "no server of this project takes questions now (none runs, or HIPPO_FIRST_NOTE=0 is set for \
+                         it), so {alone}"
+                        ),
+                    )
                 }
             }
         },
     };
     (ok, format!("notes with a message: {why}"))
+}
+
+/// Whether a server of this project answers prompt hooks now, whatever it says.
+pub fn listens(home: &Path, db: &Path, ns: &str, like: &str) -> bool {
+    may_run(home) && wire::running(home, db, ns, like).is_ok_and(|(all, _)| all.iter().any(Option::is_some))
 }
 
 /// Whether the server can choose in this scope at all, by numbers alone.
@@ -638,6 +691,7 @@ pub fn can(engine: &Mutex<Engine>, ns: &str) -> Can {
     let mut e = lock(engine);
     let scope = e.scope(ns);
     match enough(&e, &scope) {
+        Can::Choose if e.encoders_failed => Can::Failed,
         Can::Choose if !e.reads_all(&hook::refs(&scope)).unwrap_or(false) => Can::Loading,
         c => c,
     }
@@ -864,6 +918,54 @@ mod tests {
     }
 
     #[test]
+    fn what_others_could_have_put_there_is_not_asked() {
+        use std::os::unix::fs::PermissionsExt;
+        let h = home("o");
+        let db = h.join("memory.db");
+        let (dir, name, own) = place(&h, &db, "p", L);
+        let all = format!("{name}{own}");
+        let open = |mode| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+        private::create_dir_all(&dir).unwrap();
+        // While the folder was open, another user planted a socket and lets a process of that number run.
+        open(0o777);
+        let planted = dir.join(format!("{all}{}", std::os::unix::process::parent_id()));
+        let _evil = std::os::unix::net::UnixListener::bind(&planted).unwrap();
+        std::fs::write(dir.join("a file of the user"), "").unwrap();
+        assert!(ask(&h, &db, "p", L, "s", "x").is_none(), "an open folder is not used");
+        assert!(listen(&h, &db, "p", L, || Can::Choose, |_, _| Choice::Yours).is_none());
+        private::close(&h);
+        assert!(ours(&dir) && !planted.exists() && dir.join("a file of the user").exists());
+        assert!(ask(&h, &db, "p", L, "s", "x").is_none());
+        // One made since then stays, however often it is closed again.
+        let l = listen(&h, &db, "p", L, || Can::Choose, |_, _| Choice::Yours).unwrap();
+        private::close(&h);
+        assert!(l.path().exists() && ask(&h, &db, "p", L, "s", "x").is_some());
+        // Another user's, by what the files say of their owner.
+        assert_eq!(super::wire::servers_of(&dir, &all, user()), [l.path()]);
+        assert!(super::wire::servers_of(&dir, &all, user() + 1).is_empty());
+        assert!(closed(&dir, user()) && !closed(&dir, user() + 1));
+        // hippo's own home is closed as a whole; its folder of sockets too.
+        let own = h.join(".hippo");
+        private::create_dir_all(&own.join("run")).unwrap();
+        std::fs::set_permissions(own.join("run"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        private::close(&own);
+        assert!(ours(&own.join("run")));
+        let _ = std::fs::remove_dir_all(&h);
+    }
+
+    #[test]
+    fn encoders_that_could_not_be_loaded_are_not_waited_for() {
+        let mut e = store();
+        let _ = std::fs::remove_dir_all(PathBuf::from(e.conn().path().unwrap()).parent().unwrap());
+        let own = e.encoder().unwrap();
+        e.set_encoder(own, None);
+        let e = Mutex::new(e);
+        assert_eq!(can(&e, "p"), Can::Loading);
+        lock(&e).encoders_failed = true;
+        assert_eq!(can(&e, "p"), Can::Failed);
+    }
+
+    #[test]
     fn what_is_not_for_the_server() {
         assert!(asks("Handle frost for the great bell") && asks("round totals half up"));
         for p in [
@@ -1063,16 +1165,17 @@ mod tests {
         let h = home("f");
         let db = h.join("memory.db");
         let doctor = |like: &str| state(&h, &db, "p", like, None);
-        assert!(doctor(L).1.contains("no server of this project runs"));
+        assert!(doctor(L).1.contains("no server of this project takes questions"));
         for (can, says) in [
             (Can::Choose, "chosen by the running server (1 "),
             (Can::Loading, "still loading"),
             (Can::Few, "below 26 notes"),
             (Can::Imported, "from a known conversation"),
+            (Can::Failed, "could not load all"),
         ] {
             let _l = listen(&h, &db, "p", L, move || can, |_, _| Choice::Yours).unwrap();
             let (ok, said) = doctor(L);
-            assert!(ok && said.contains(says), "{said}");
+            assert!(ok == (can != Can::Failed) && said.contains(says), "{said}");
             let (ok, said) = doctor("another build");
             assert!(
                 !ok && said.contains("another version")

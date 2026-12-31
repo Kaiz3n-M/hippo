@@ -475,12 +475,27 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
 
 const FIRST_NOTE: &str = "--first-note";
 
+/// What a value of `HIPPO_FIRST_NOTE` or `--first-note=` says; None for no such value.
+pub fn said(value: &str) -> Option<bool> {
+    use clap::builder::TypedValueParser;
+    let parser = clap::builder::BoolishValueParser::new();
+    parser.parse_ref(&clap::Command::new(""), None, value.as_ref()).ok()
+}
+
+/// What a word of a command says of it: `--first-note`, or with a value.
+pub fn first_word(word: &str) -> Option<bool> {
+    match word.strip_prefix(FIRST_NOTE)? {
+        "" => Some(true),
+        value => said(value.strip_prefix('=')?),
+    }
+}
+
 /// Whether the prompt hook in these settings lets the running server choose (`first`).
 fn first_note(settings: &Value) -> bool {
     let groups = settings["hooks"]["UserPromptSubmit"].as_array().into_iter().flatten();
     let hooks = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
     let commands = hooks.filter_map(|h| h["command"].as_str()).filter(|c| namesake::runs_our_hook(c));
-    commands.flat_map(str::split_whitespace).any(|w| w == FIRST_NOTE)
+    commands.flat_map(str::split_whitespace).any(|w| first_word(w) == Some(true))
 }
 
 /// The same of all settings that Claude Code reads for the project at `cwd`.
@@ -1179,7 +1194,11 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
                 } else {
                     " (names another binary; run `hippo-mem setup claude-code`)".into()
                 };
-                let mut right = c.strip_suffix(&format!(" {FIRST_NOTE}")).unwrap_or(c).ends_with(arg);
+                let bare = c
+                    .rsplit_once(' ')
+                    .filter(|(_, last)| first_word(last).is_some())
+                    .map_or(c.as_str(), |x| x.0);
+                let mut right = bare.ends_with(arg);
                 if event == "SessionStart" && flag_of(c, "--all-notes").is_some() {
                     let missing = parts_missing(&settings);
                     right = c.contains(&format!("{MARK}{arg} --all-notes ")) && missing.is_none();
@@ -3668,6 +3687,20 @@ mod tests {
         assert!(first_note(&on) && on.to_string().contains("hippo-mem hook prompt --first-note\""), "{on}");
         assert_eq!(set(&on, None), on, "set up again");
         assert_eq!(set(&on, Some(false)), plain, "off");
+        // Written by hand with a value.
+        let by_hand = |v: &str| -> Value {
+            serde_json::from_str(
+                &on.to_string().replace("prompt --first-note", &format!("prompt --first-note{v}")),
+            )
+            .unwrap()
+        };
+        for (v, is) in
+            [("=true", true), ("=1", true), ("=on", true), ("=false", false), ("=0", false), ("=x", false)]
+        {
+            assert_eq!(first_note(&by_hand(v)), is, "{v}");
+            assert_eq!(set(&by_hand(v), None), if is { on.clone() } else { plain.clone() }, "{v}");
+        }
+        assert!(first_word("--first-notes").is_none() && said("0") == Some(false) && said("").is_none());
         assert_eq!(with_nested_hooks(on, &[], false), mine);
     }
 
