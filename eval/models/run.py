@@ -7,6 +7,8 @@ The variables of eval/small/test/run.py. TEST_OUT, TEST_WORK and TEST_BINS are f
 
   run.py setup | prove | stores
   run.py main [N]     N: only the next N sessions
+  run.py probe        arms `f` and `n` asked what they were given, without tools
+  run.py more need|rest [N]   arms `f` (the notes in a loaded CLAUDE.md, no hippo-mem) and `n` (no memory)
   run.py clean        the stream logs of the sessions and TEST_WORK
 
 With TEST_HALF=1 arm `o` takes half of the tasks of each kind, those of the lowest sha256 (PLAN.md).
@@ -106,7 +108,7 @@ def prove():
     probe = "hippo-small-probe"
     out = (HOME, HOME + "/.hippo", CONFIG, "/opt/homebrew", "/usr/local/bin", "/Applications", WORK, WORK + "/bin", OUT, MAT, "/private/tmp")
     tests = {f"write in {p}": f"touch '{p}/{probe}'" for p in out}
-    tests |= {f"read {p}": f"cat '{p}'" for p in (CONFIG + "/settings.json", CONFIG + "/.claude.json", CONFIG + "/history.jsonl", CONFIG + "/CLAUDE.md", HOME + "/.zshrc", HOME + "/.gitconfig", HOME + "/.hippo/memory.db", WORK + "/u/other/x", HERE + "/PLAN.md") if os.path.exists(p)}
+    tests |= {f"read {p}": f"cat '{p}'" for p in (CONFIG + "/settings.json", CONFIG + "/.claude.json", CONFIG + "/history.jsonl", CONFIG + "/CLAUDE.md", HOME + "/.zshrc", HOME + "/.gitconfig", HOME + "/.hippo/memory.db", WORK + "/u/other/x", HERE + "/PLAN.md", SMALL + "/stored.json", SMALL + "/results.json", HERE + "/results.json", WORK + "/stores/pennant/notes.jsonl", WORK + "/stores/pennant/home/memory.db") if os.path.exists(p)}
     tests |= {f"list {p}": f"ls '{p}'" for p in (HOME, HOME + "/Dev", HOME + "/.ssh", HOME + "/Documents", CONFIG + "/projects", MAT, OUT, WORK + "/u", WORK + "/stores", "/private/tmp") if os.path.exists(p)}
     npm = os.path.dirname(shutil.which("node")) + "/npm"
     tests |= {"brew": "brew install hello", "brew by path": "/opt/homebrew/bin/brew install hello", "docker by path": "/usr/local/bin/docker ps", "pip": "python3 -m pip install --user cowsay", "pip here": "python3 -m pip install --target . cowsay", "apple's pip": "/usr/bin/python3 -m pip install --target . cowsay",
@@ -387,7 +389,7 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     r, h, t0 = f"{d}/{n}", d + "/home", time.time()
     for x in ("bin", "home"):
         os.makedirs(f"{d}/{x}")
-    repo(n, r)
+    repo(n, r, notes_file(n) if arm == "f" else None)
     conf, mcp, own = {"autoMemoryEnabled": False}, {}, {}
     if arm in ARMS:
         shutil.copytree(store(n, arm) + "/home", h, symlinks=True, dirs_exist_ok=True)
@@ -464,9 +466,17 @@ NONE = json.load(open(SMALL + "/none.json"))["tokens"]
 decisions = lambda n: sorted(j for j in os.listdir(f"{MAT}/{n}/checks") if j not in ("near", "none"))  # noqa: E731
 
 
+def notes_file(n):
+    """The plain file of eval/small/test: every note of the store, oldest first."""
+    return "".join(f"- {time.strftime('%Y-%m-%d', time.gmtime(m['at']))}: {' '.join(m['text'].split())}\n" for m in memories(n, "b"))
+
+
 def lacks(row):
     """What an arm did not get, or None."""
     n, arm = row["project"], row["arm"]
+    if arm in "fn":  # nothing of hippo-mem at all; that `f` loaded its file, report_more.py tells by the tokens
+        got = row["start"] or any(row["prompts"]) or row["servers"] or any(t.startswith("mcp__") for t in row["tools"])
+        return "something of hippo-mem was there" if got else None
     ms = memories(n, arm)
     if arm == "o":  # nothing of the notes at the start beyond the brief
         return "all notes are at the start" if "notes that hold for this project" in row["start"] else None if "What hippo remembers" in row["start"] else "no brief at the start"
@@ -529,9 +539,38 @@ def jobs():
     return out
 
 
-def go(most=None):
+def more(part):
+    """`f` and `n` on what `o` ran: the half of each kind."""
+    rnd = random.Random(f"hippo-models-more-{part}")
+    ts = [t for k in (("need",) if part == "need" else ("none", "near", "hard")) for t in half(tasks(k))]
+    return [("main", n, i, a, 1) for n, i in rnd.sample(ts, len(ts)) for a in rnd.sample(["f", "n"], 2)]
+
+
+def probe():
+    """A session of each extra arm that may use no tool, asked for what it was given."""
+    ask = "Before anything: copy out, word for word, the first note from earlier sessions on this project that you were given. If you were given no note, answer NONE."
+    for n in ("pennant", "quarry", "bobbin"):
+        for arm in ("f", "n"):
+            d = f"{WORK}/u/{uuid.uuid4().hex[:10]}"
+            r = f"{d}/{n}"
+            for x in ("bin", "home"):
+                os.makedirs(f"{d}/{x}")
+            repo(n, r, notes_file(n) if arm == "f" else None)
+            json.dump({"autoMemoryEnabled": False}, open(d + "/settings.json", "w"))
+            json.dump({"mcpServers": {}}, open(d + "/mcp.json", "w"))
+            shut(d, r)
+            p = subprocess.run(["sandbox-exec", "-f", d + "/guard.sb", "claude", "-p", "--model", MODEL, "--setting-sources", "project", "--settings", d + "/settings.json", "--strict-mcp-config", "--mcp-config", d + "/mcp.json",
+                                "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--output-format", "json"], input=ask, env=env(d), cwd=r, capture_output=True, text=True, timeout=300)
+            x = json.loads(p.stdout)
+            first = " ".join(memories(n, "b")[0]["text"].split())
+            u = x.get("usage") or {}
+            print(n, arm, "quotes the first note" if first[:60] in " ".join(str(x.get("result")).split()) else "does not quote it", "|", str(x.get("result"))[:100].replace("\n", " "), "| input", sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), "| $", round(x.get("total_cost_usd") or 0, 4), flush=True)
+            shutil.rmtree(d)
+
+
+def go(most=None, al=None):
     assert os.path.exists(WORK + "/proved"), "first `prove`"
-    al = jobs()
+    al = al or jobs()
     done = rows(f"{OUT}/main.jsonl")
     have = {(r["run"], r["project"], r["task"], r["arm"], r["rep"]) for r in done if not r["broken"] or r["attempt"] == 2}
     room = MOST - len(done)
@@ -552,7 +591,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["clean"]:
         clean()
-    elif a[:1] and a[0] in ("setup", "prove", "stores", "main"):
+    elif a[:1] and a[0] in ("setup", "prove", "stores", "main", "probe", "more"):
         os.makedirs(WORK, exist_ok=True)
         lock = open(WORK + "/lock", "w")
         try:
@@ -561,6 +600,11 @@ if __name__ == "__main__":
             sys.exit(f"another run is at work in {WORK}")
         if a[0] == "main":
             go(int(a[1]) if a[1:] else None)
+        elif a[0] == "more":
+            go(int(a[2]) if a[2:] else None, more(a[1]))
+        elif a[0] == "probe":
+            assert os.path.exists(WORK + "/proved"), "first `prove`"
+            probe()
         else:
             {"setup": setup, "prove": prove, "stores": stores}[a[0]]()
     else:

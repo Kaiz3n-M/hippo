@@ -111,3 +111,36 @@ or to wait for something (the quarter's end, after Easter, the Saturday team, th
 the reply says why, it is that, and several ask. Much of this is defensible: the task does not say the thing waited
 for has happened. So a part of what these tasks count as failed is the material asking for what its own
 conversations put off. One reader, not blind.
+
+## Second part: the file and no memory (committed before its first session)
+
+The same limits: **used material, one session a task, an observation, no bar, no default hangs on it.**
+
+**Question.** Does Sonnet need the notes at all on these tasks, and is hippo-mem's default level with a plain file?
+With Haiku the file was level with all notes and ahead of the default.
+
+| arm | |
+|---|---|
+| `f` | the same notes as dated lines in a `CLAUDE.md` that Claude Code loads, as arm `c` of eval/small/test; no hippo-mem |
+| `n` | no memory: no hippo-mem, no notes file, Claude Code's own memory off |
+
+The same build of the runner, model, sandbox, stores (made again the same way) and the 36 tasks that `o` ran:
+72 sessions. `b` and `o` are not run again. **Then** the 10 tasks that need no note and the 15 near misses of the
+same half, 50 sessions, if what the 72 cost plus $0.045 × 50 is under $8.
+
+**That `f` has its file and `n` nothing:** before the sessions, `run.py probe` asks each arm, without tools, for the
+first note it was given (three projects). `prove` is run with the stores there, and shows that no file that holds
+notes can be read from a session. A session of either arm is broken if a hook, a server or a hippo-mem tool was
+there. After the run: the first request of `f` less that of `n` must weigh what the notes weigh, and the whole
+stream log of every session of `n` is searched for 50 characters in a row of any note of its project.
+
+**What each outcome means**, on the 36 (`o` got 27; one session a task, so a difference is some 15 points either way):
+
+| | reading |
+|---|---|
+| `o` less `n` 8 points or more, range above 0 | the notes are needed: Sonnet does not guess what was decided |
+| `n` within 3 tasks of `o` | these tasks can largely be done without any memory; the 75% says little about memory |
+| between | some of each |
+| `o` less `f` within 3 tasks | the default is level with a plain file |
+| `f` 4 tasks or more ahead | the default still loses to a plain file, with the stronger model too |
+| `o` 4 tasks or more ahead | the default beats the plain file |
