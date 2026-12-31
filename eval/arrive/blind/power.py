@@ -43,13 +43,13 @@ def tests(projects, tasks, today, closes, spread, rng, n=2000, alike=ALIKE):
 def holds(by_project):
     """The bar: the lower end of the 95% range over projects above 0 (the normal range of the projects' means)."""
     k = by_project.shape[1]
-    t = {16: 2.13, 20: 2.09, 24: 2.07, 30: 2.05, 36: 2.03, 42: 2.02}[k]
+    t = {16: 2.13, 19: 2.10, 20: 2.09, 24: 2.07, 30: 2.05, 36: 2.03, 42: 2.02}[k]
     m, se = by_project.mean(axis=1), by_project.std(axis=1, ddof=1) / np.sqrt(k)
     return m - t * se > 0
 
 
 if __name__ == "__main__":
-    DESIGNS = ((16, 6), (24, 6), (30, 6), (36, 6), (24, 12), (42, 12))
+    DESIGNS = ((16, 6), (19, 6), (24, 6), (30, 6), (36, 6), (24, 12), (42, 12))
     for size, today in TODAY.items():
         for name, closes in CLOSES.items():
             print(f"\n{size} notes, today {today:.0%}, the rule wins back {name} of the misses: gain of {100 * (1 - today) * closes:.1f} points of sessions")

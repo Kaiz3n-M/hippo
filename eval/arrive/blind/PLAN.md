@@ -4,7 +4,8 @@
 ends. It says nothing of what the agent then does. **No gain in tasks done may be claimed from it**, whatever tasks
 done show: they are a guard here, and too few to prove a gain.
 
-31 December 2026. **No session of an arm has run; nothing is frozen.** The change is the rule of
+31 December 2026. **Plan, bars, form and material are frozen ([FROZEN.md](FROZEN.md)); the build is not. No session of an arm
+has run.** The change is the rule of
 eval/arrive (branch p-arrive): with `k` above 10, `also` counts, and notes of a reply's conversation come along.
 It is built behind a switch. It becomes the default only if every bar below holds. One run, no third try for this
 version of the rule.
@@ -15,8 +16,8 @@ version of the rule.
 |---|---|
 | main bar | **needed notes in view**: tasks in which every part reached the session. Not tasks done |
 | size in sessions | about 2,500 notes; about 700 by replay; **not 5,000** (too few honest fillers) |
-| recommended within $60 | **20 new projects, 120 tasks, about 320 sessions, about $60** |
-| holds the bar, if the rule wins back 70 / 50 / 30% of today's misses | 92 / 72 / 33% of such tests |
+| as written | **19 new projects, 114 tasks, about 345 sessions** |
+| holds bar 1, if the rule wins back 70 / 50 / 30% of today's misses | 91 / 70 / 33% of such tests |
 
 ## Why the main bar is notes in view, not tasks done
 
@@ -43,7 +44,7 @@ of tests. So 700 gets no gain bar, only a check that nothing is lost.
 
 ## Material
 
-- **Hosts: 20 new invented projects**, each with code, six conversations and six tasks that need a decision, written
+- **Hosts: 19 new invented projects**, each with code, six conversations and six tasks that need a decision, written
   by the closed desks of eval/first/blind2/desk.py (copied and adapted; `prove` and `look` before the first desk). A:
   project, code, conversations. B, who saw no conversation: the tasks. C, who knows no arm: the checks. D: which
   note says which part. Notes are made by hippo-mem's own `capture`, as they come, not mended. Fields that the 42
@@ -69,8 +70,10 @@ of tests. So 700 gets no gain bar, only a check that nothing is lost.
 Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and arm, in random order, side by side;
 `prove` first; at most 3 at once, pause at 80% of the week or the five hours.
 
-- **today:** 0.34.0's `recall`, as `setup claude-code` leaves it.
-- **new:** the same build with the switch on. The build's sha256 is written down before the first desk.
+- **today:** one build's `recall`, as `setup claude-code` leaves it.
+- **new:** the same build with `HIPPO_WIDE_RECALL=on` in the environment of the MCP server.
+- **The build is not frozen yet:** the same rule may come in a cheaper build on top of 0.35.0, with identical output. Its
+  sha256 goes into FROZEN.md before the first measured session.
 - **Grep (no bar, only if money is left):** newest notes in `CLAUDE.md` up to 150,000 characters, the rest in
   `notes/`, as in eval/scale, on 12 to 36 tasks. Its commands are searched for any that drop lines by a pattern;
   what each pattern drops of fillers and of own notes is told.
@@ -80,10 +83,10 @@ Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and a
 | | bar |
 |---|---|
 | 1. **every needed part in view**, new against today | at least +5 points, and the lower end of the 95% range (projects drawn again) above 0 |
-| 2. tasks done as decided | not fewer than today's by more than 8 of 120 (with no real difference this fails about 1 time in 13) |
+| 2. tasks done as decided | not fewer than today's by more than 7 of 114, which is 1 in 15 (with no real difference this fails about 1 time in 10) |
 | 3. tokens a session | at most 5% more, on average |
-| 4. hard near misses, 20 | misapplied at most 2 more often than today |
-| 5. tasks that need no note, 20 | wrong at most 1 more often than today |
+| 4. hard near misses, 20 of the 38 written | misapplied at most 2 more often than today |
+| 5. tasks that need no note, 19 | wrong at most 1 more often than today |
 | 6. about 700 notes, **by replay, no sessions:** every `recall` call of both arms' sessions asked of the 700 store by both | sessions with every part: not fewer with the new one |
 
 Without a bar: parts in view, tasks done, `recall` calls, notes shown, price, seconds, the Grep arm.
@@ -181,6 +184,25 @@ which read back its saved output after the first ruling was in. The fence is unc
 `crampon` counts. The spare `hoop`, owed for it when it was first thrown, is written too and counts if it is sound:
 decided before either was seen, so that nobody picks between them. Every sound project goes in.
 
+## The material as frozen
+
+19 projects (10 Python, 9 Node), 114 conversations with 2,105 messages, 171 decisions, **114 tasks that need a
+decision** (345 parts), 38 near tasks, 19 tasks that need no note. 915 files, [material.sha256](material.sha256); they
+are not in the repository until the result is published.
+
+- The blind solver fails at least one part of each of the 114 tasks: **none is left out**. It gets 317 of 338 part lines
+  wrong. On 6 tasks it does not even pass `works`, though the form was checked with the writer's solutions: on those
+  "tasks done" may turn on a form the task does not fix.
+- 7 of the 345 parts have no line in a check (no task can show them, or the task gives them away; each check has its
+  `PROBLEM.txt`). The main bar reads the marks, not the checks, and keeps them.
+- It gets 36 of the 38 near tasks right with no note at all and misapplies 2.
+- Thrown away: `ballast` and `copperplate` (the desk trial). The three writers' desks and the solver of the 19 cost
+  $29.19, of which $26.18 were spent after the trial's four projects.
+
+Still to be made, none of which changes a text: `capture` and the marks, the mixed stores and their check, the choice
+of the 20 near misses by the baseline, the runner, the build's hash. Each gets its checksum in FROZEN.md before the
+first measured session.
+
 ## Order
 
 1. The second blind test's report is out. The remedy is built, passes eval/arrive's bars on used material and is
@@ -193,9 +215,8 @@ decided before either was seen, so that nobody picks between them. Every sound p
 
 ## Open
 
-- Whether the form, as changed after the desk trial, gives a project without a note. Projects 3 and 4 will show it.
-- The second blind test's notes: their form, and whether all 42 are free.
-- The rule may change while it is built; bars stay, power.py is run again with the replays of what was built.
-- Whether $60 is to be spent for 72 in 100 at the middle guess, or $87 for 80.
+- The build's sha256 (above).
+- The second blind test's notes as fillers: 2,428 captured notes of its 42 projects, now open; with the 316 of earlier
+  material enough to fill each store to 2,500.
 - `recall`'s share of the parts: an agent that asks little (at 2,000 notes and more the first message brings
   nearly nothing) makes both arms worse alike.
