@@ -303,7 +303,8 @@ fn tokens(text: &str) -> Vec<String> {
 /// Whether a lowercase word is the name of a known tool ("pnpm", "uv"),
 /// leaving out names that are also everyday words.
 pub fn is_tool(word: &str) -> bool {
-    !AMBIGUOUS.contains(&word) && TABLE.iter().any(|(_, names)| names.contains(&word))
+    // By the map: every word of every memory is asked about when an index is built.
+    names().at.contains_key(word) && !AMBIGUOUS.contains(&word)
 }
 
 /// "Sentry is an error tracking service where exceptions and crash reports
@@ -624,6 +625,27 @@ mod tests {
             hinted += usize::from(e != *t);
         }
         assert!(hinted > 50, "{hinted}");
+    }
+
+    /// Asked of every word of every memory when an index is built: as quick as a
+    /// look into a map. Going through the table made that most of a first search
+    /// in a large store.
+    #[test]
+    fn a_tool_is_looked_up_not_searched_for() {
+        for (_, ns) in TABLE {
+            ns.iter().for_each(|n| assert_eq!(is_tool(n), !AMBIGUOUS.contains(n), "{n}"));
+        }
+        let words: Vec<String> = (0..20_000).map(|i| format!("w{i:05}")).collect();
+        let map: std::collections::HashSet<&str> = names().at.keys().copied().collect();
+        // Both in this process, so that a slow or busy machine slows both.
+        let time = |f: &dyn Fn(&str) -> bool| {
+            let t = std::time::Instant::now();
+            assert_eq!(words.iter().filter(|w| f(std::hint::black_box(w))).count(), 0);
+            t.elapsed()
+        };
+        let best = |f: &dyn Fn(&str) -> bool| (0..5).map(|_| time(f)).min().unwrap_or_default();
+        let (looked, map) = (best(&is_tool), best(&|w| map.contains(w)));
+        assert!(looked < map * 8, "{looked:?} against {map:?} for a map");
     }
 
     #[test]
