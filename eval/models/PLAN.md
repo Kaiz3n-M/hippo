@@ -65,3 +65,9 @@ missed parts:
 2. **named and left out:** the reply or a comment in the code names a missed part as noted, and leaves it undone.
 3. **done differently:** the code treats a missed part's matter, but not as decided.
 4. **not mentioned:** neither the code nor the reply touches it.
+
+## Added after 6 sessions (they count)
+
+The six cost $0.85: some $0.19 a session that needs a decision and $0.04 one of the near misses, so all 242 would
+come to some $31 at list price. **Above $15, so `o` takes half** (`TEST_HALF=1`), as fixed above. That is some $23
+in all, still above $15: the rule asked only for the halving, and nothing else is cut.
