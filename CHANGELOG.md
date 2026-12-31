@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- `doctor` with `--first-note` on a disk without sockets (exFAT) says that no socket can be made there. It said that no server of the project took
+  questions.
+- `setup --dry-run` for all agents says what `--first-note` and `--all-notes` would do.
+- A dead link in the record of a study, and tests that failed now and then because a time or an id held the digits they looked for. A test
+  now follows the links in the README, `docs` and `eval`.
+
 ### Measured
 
 - **With Claude Sonnet 5.6, starting with all notes made no difference in small projects.** 27 of 36 tasks were done as decided with all notes and 27
