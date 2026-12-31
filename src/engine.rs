@@ -924,6 +924,10 @@ struct Asked {
     each: [Vec<Vec<f32>>; 2],
 }
 
+/// A wording's vector by the first encoder and by the further ones, and how many
+/// of the nearest are wanted.
+type Ask<'a> = (&'a [f32], Option<&'a [f32]>, usize);
+
 impl Readers {
     fn read(&self, asks: &[&str]) -> Result<Asked> {
         let read = |m: &Arc<dyn Encode>| m.ask_all(asks).map(|v| (sentence::middle(&v), v));
@@ -3153,13 +3157,12 @@ impl Engine {
         nss.iter().filter_map(of).collect()
     }
 
-    /// For each of `asks`, a vector by the first encoder and by the further ones with how many
-    /// are wanted: the nearest of `stores`, nearest first. All in one pass, side by side: most
+    /// For each of `asks` the nearest of `stores`, nearest first. All in one pass, side by side: most
     /// of the work is to get at a memory's vector.
     fn near(
         stores: &[(&NsIndex, &Vectors, Option<&Vectors>)],
         hidden: &HashSet<i64>,
-        asks: &[(&[f32], Option<&[f32]>, usize)],
+        asks: &[Ask],
     ) -> Vec<Vec<(f32, i64)>> {
         const BLOCK: usize = 1024;
         let read = |docs: &[Doc], v: &Vectors, more: Option<&Vectors>| {
@@ -3189,7 +3192,7 @@ impl Engine {
         let blocks: Vec<_> = blocks.into_par_iter().map(|(docs, v, more)| read(docs, v, more)).collect();
         // No two are equal, so the first of a partial sort are those of a whole one.
         let first = |a: &(f32, i64), b: &(f32, i64)| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1));
-        let sorted = |(i, &(_, _, most)): (usize, &(&[f32], Option<&[f32]>, usize))| {
+        let sorted = |(i, &(_, _, most)): (usize, &Ask)| {
             let mut out: Vec<(f32, i64)> = blocks.iter().flat_map(|b| b[i].iter().copied()).collect();
             if most < out.len() {
                 out.select_nth_unstable_by(most, first);
@@ -3206,7 +3209,7 @@ impl Engine {
     #[allow(clippy::type_complexity)]
     fn by_each(&self, nss: &[&str], asked: &Asked) -> Result<(Vec<Vec<i64>>, Vec<(f32, i64)>)> {
         let [own, further] = &asked.each;
-        let mut asks: Vec<(&[f32], Option<&[f32]>, usize)> = Vec::new();
+        let mut asks: Vec<Ask> = Vec::new();
         for (i, v) in own.iter().enumerate() {
             asks.push((v, further.get(i).map(Vec::as_slice), EACH));
         }

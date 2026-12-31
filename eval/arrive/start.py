@@ -51,13 +51,13 @@ def same():
     n_same, n_all, told = Counter(), 0, Counter()
     for n, x in sorted(P.STORED.items()):
         texts, said = {t for _, _, t in x["all"]}, json.load(open(f"{small}{n}/tasks.json", encoding="utf-8"))[0]["messages"][0]
-        for limit, newest in ((24000, False), (4000, False), (700, True), (700, False)):
+        for limit, newest in ((24000, False), (1000, True), (1600, True), (700, False)):
             got = {}
             for arm, exe, more in (("old", E["REACH_OLD"], {}), ("off", E["REACH_BIN"], {}), ("on", E["REACH_BIN"], {"HIPPO_WIDE_RECALL": "on"})):
                 _, run = ready(exe, "same-" + arm, texts, limit, newest, lambda h, _m=more: {**base(h), **_m})
                 got[arm] = run("SessionStart", source="startup") + run("UserPromptSubmit", prompt=said) + run("SessionStart", source="compact")
             n_all += len(got["old"])
-            told["all notes" if any("notes that hold for this project" in t for t in got["old"]) else "the newest" if any("newest notes of this project" in t for t in got["old"]) else "the brief"] += 1
+            told["all notes" if any("notes that hold for this project" in t for t in got["old"]) else "the newest" if any("NOT here: only a search finds" in t for t in got["old"]) else "the brief"] += 1
             for arm in ("off", "on"):
                 n_same[arm] += sum(a == b for a, b in zip(got["old"], got[arm])) if len(got[arm]) == len(got["old"]) else 0
                 for a, b in zip(got["old"], got[arm]):
@@ -69,7 +69,7 @@ def same():
 def main():
     text = {n: {t for _, _, t in x["all"]} for n, x in P.STORED.items()}
     for n in sorted(text, key=lambda n: -len(text[n]))[:5]:
-        for limit, newest in ((24000, False), (700, True)):
+        for limit, newest in ((24000, False), (1600, True)):
             R.env = lambda h_, **kw: {**base(h_, **kw), "HIPPO_WIDE_RECALL": "on"}
             h, run = ready(exe, f"start-{n}-{limit}", text[n], limit, newest, R.env)
             said = "".join(run("SessionStart", source="startup"))
@@ -92,7 +92,8 @@ def main():
                 out += len(re.findall(r"#\d+", m[1])) if m else 0
             s.close()
             total.update(bad=bad)
-            print(f"{n}: {live} notes, limit {limit}{', newest' if newest else ''}: {len(given)} given in full at the start, all in the receipt; {len(asks)} searches: {added} notes added, {bad} of them given at the start; {out} left out and named", flush=True)
+            began = "the newest" if "NOT here: only a search finds" in said else "all notes" if "notes that hold for this project" in said else "the brief"
+            print(f"{n}: {live} notes, limit {limit}{', newest' if newest else ''}, began with {began}: {len(given)} given in full at the start, all in the receipt; {len(asks)} searches: {added} notes added, {bad} of them given at the start; {out} left out and named", flush=True)
     sys.exit(bool(total["bad"]))
 
 

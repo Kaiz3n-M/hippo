@@ -270,16 +270,21 @@ mod tests {
                 e.conn().execute("UPDATE memories SET created_at = ?2 WHERE id = ?1", [id, at]).unwrap();
                 id
             };
-            let old: Vec<i64> = (0..30)
+            let old: Vec<i64> = (0..40)
                 .map(|i| put("a", 100 + i, &format!("Shelf {i} {}", "holds jars ".repeat(9))))
                 .collect();
-            let new: Vec<i64> = (0..3).map(|i| put("b", 900 + i, &format!("The kiln {i} is hot"))).collect();
+            let new: Vec<i64> = (0..25)
+                .map(|i| put("b", 900 + i, &format!("Kiln {i} {}", "burns wood ".repeat(9))))
+                .collect();
             let long = put("b", 950, &format!("The glaze {}", "is mixed with water ".repeat(120)));
-            let budget = if newest { 800 } else { 3_000 };
+            let budget = if newest { 1_600 } else { 6_000 };
             e.trace.start();
-            let given = crate::whole::all(&mut e, "p", false, budget, 1, newest).unwrap();
-            let Ok(given) = given else { panic!("newest: {newest}") };
-            assert_eq!(given.older, if newest { 30 } else { 0 });
+            let given = match crate::whole::all(&mut e, "p", false, budget, 1, newest).unwrap() {
+                Ok(given) => given,
+                Err(crate::whole::Not::Few(n, brief)) => panic!("{n} notes, the brief shows {brief}"),
+                Err(_) => panic!("they don't fit, newest: {newest}"),
+            };
+            assert_eq!(given.older, if newest { 40 } else { 0 });
             let mut n = last::Note::begin(e.conn(), "now", "p", last::Via::Start);
             n.took(e.trace.take());
             n.write(e.conn(), None).unwrap();
