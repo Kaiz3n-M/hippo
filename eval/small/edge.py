@@ -83,6 +83,7 @@ def build():
                     f.write(json.dumps({"namespace": "proj", "text": text, "tags": tags, "created_at": at(k) + i}) + "\n")
             subprocess.run([BIN, "import", h + "/notes.jsonl"], cwd=h + "/cwd", env=env(h), check=True, capture_output=True)
             c = sqlite3.connect(h + "/hippo/memory.db")
+            c.execute("CREATE TABLE IF NOT EXISTS memory_origin (id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT, theirs INTEGER)")
             new = {(t, a): i for i, t, a in c.execute("SELECT id, text, created_at FROM memories WHERE superseded_by IS NULL AND namespace = 'proj'")}
             now, order = {}, defaultdict(list)
             for i, (k, p, old, text, _, _) in enumerate(rows):
@@ -102,7 +103,7 @@ def build():
             tasks = []
             for t in load(MAT, n, "tasks.json"):
                 m = marks.get(f"{n}/{t['id']}")
-                parts = [[now[n, i] for i in p] for p in m["parts"] if p] if m else []
+                parts = [[now[n, i] for i in p] for p in (m or {}).get("parts", ()) if p]  # none: a near miss
                 if parts:
                     tasks.append((t["id"], parts, t["messages"][-1]))
             jobs.append({"id": f"{n}.{want}", "project": n, "want": want, "db": f, "notes": len(new), "order": [order[k] for k in range(len(cs))], "tasks": tasks})
