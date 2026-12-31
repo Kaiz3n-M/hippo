@@ -681,25 +681,32 @@ impl Vectors {
         self.at.len()
     }
 
-    /// Cosine of memory `id` and `q`, a vector of length 1 (of a `middle`, the
-    /// mean of the cosines).
-    pub fn cosine(&self, id: i64, q: &[f32]) -> Option<f32> {
-        let i = self.at.get(&id)?.pos;
-        let v = &self.data[i * self.dim..(i + 1) * self.dim];
-        if q.len() != self.dim {
-            return None;
-        }
-        // Sixteen running sums, which the compiler turns into SIMD.
-        let ((cq, rq), (cv, rv)) = (q.as_chunks::<16>(), v.as_chunks::<16>());
-        let mut acc = [0f32; 16];
-        for (x, y) in cq.iter().zip(cv) {
-            for k in 0..16 {
-                acc[k] += x[k] * f32::from(y[k]);
-            }
-        }
-        let rest: f32 = rq.iter().zip(rv).map(|(x, y)| x * f32::from(*y)).sum();
-        Some((acc.iter().sum::<f32>() + rest) * self.scale[i])
+    /// The vector of memory `id` as floats, in `to`, for `cosine`: one over its length, and
+    /// whether it is of the text with its cues.
+    pub fn floats(&self, id: i64, to: &mut Vec<f32>) -> Option<(f32, bool)> {
+        let x = self.at.get(&id)?;
+        to.clear();
+        to.extend(self.data[x.pos * self.dim..(x.pos + 1) * self.dim].iter().map(|&b| f32::from(b)));
+        Some((self.scale[x.pos], x.cued))
     }
+}
+
+/// Cosine of a memory's vector (`Vectors::floats`) and `q`, a vector of length 1 (of a
+/// `middle`, the mean of the cosines).
+pub fn cosine(v: &[f32], scale: f32, q: &[f32]) -> Option<f32> {
+    if q.len() != v.len() {
+        return None;
+    }
+    // Sixteen running sums, which the compiler turns into SIMD.
+    let ((cq, rq), (cv, rv)) = (q.as_chunks::<16>(), v.as_chunks::<16>());
+    let mut acc = [0f32; 16];
+    for (x, y) in cq.iter().zip(cv) {
+        for k in 0..16 {
+            acc[k] += x[k] * y[k];
+        }
+    }
+    let rest: f32 = rq.iter().zip(rv).map(|(x, y)| x * y).sum();
+    Some((acc.iter().sum::<f32>() + rest) * scale)
 }
 
 #[cfg(test)]
@@ -1432,8 +1439,10 @@ pub(crate) mod tests {
         c.execute("INSERT INTO memories VALUES (1, ?1, 'm', 'p', NULL)", [to_bytes(&v)]).unwrap();
         let mut x = Vectors::default();
         x.read(&c, Place::Own, "p", "m", &[(1, 0), (2, 0)]).unwrap();
-        assert!((x.cosine(1, &v).unwrap() - 1.0).abs() < 1e-3);
-        assert!(x.has(1, 0) && !x.has(1, 9) && !x.has(2, 0) && x.cosine(2, &v).is_none());
+        let mut to = vec![];
+        let (scale, _) = x.floats(1, &mut to).unwrap();
+        assert!((cosine(&to, scale, &v).unwrap() - 1.0).abs() < 1e-3);
+        assert!(x.has(1, 0) && !x.has(1, 9) && !x.has(2, 0) && x.floats(2, &mut to).is_none());
     }
 
     /// The encoders of `SET` against PyTorch with the same weights (dev aid):

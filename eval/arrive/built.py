@@ -143,7 +143,7 @@ def times(size):
         ss[arm] = R.Server(h).ready()
     for x in map(json.loads, open(P.K + "/scale.jsonl", encoding="utf-8")):
         calls += [a for a, _ in x.get("recalled") or [] if a.get("query") and (a.get("k") or 0) > 10]
-    got, used, use = defaultdict(list), Used(), {"CPU ms": defaultdict(list), "million instructions": defaultdict(list)}
+    first, got, used, use = defaultdict(list), defaultdict(list), Used(), {"CPU ms": defaultdict(list), "million instructions": defaultdict(list)}
     for round_ in range(4):
         for j, a in enumerate(calls):
             turn = (j + round_) % 3
@@ -151,12 +151,13 @@ def times(size):
                 before, t = used(ss[arm].p.pid), time.perf_counter()
                 ss[arm].call("tools/call", {"name": "recall", "arguments": a})
                 ms = 1e3 * (time.perf_counter() - t)
-                if round_:  # the first warms up
-                    got[arm].append(ms)
+                # The first round warms up; it is told apart below.
+                (got if round_ else first)[arm].append(ms)
+                if round_:
                     for name, x, y in zip(use, before, used(ss[arm].p.pid)):
                         use[name][arm].append(y - x)
     print(f"{len(got['on'])} calls each, load after {os.getloadavg()[0]:.1f}")
-    for name, v in {"wall ms": got, **use}.items():
+    for name, v in {"wall ms": got, "wall ms, the first round": first, **use}.items():
         out = f"  {name}: " + ", ".join(f"{a} {statistics.median(v[a]):.1f} ({min(v[a]):.0f} to {max(v[a]):.0f})" for a in arms)
         for a, b in (("on", "off"), ("on", "old"), ("off", "old")):
             d = [x - y for x, y in zip(v[a], v[b])]

@@ -29,7 +29,7 @@ use rayon::prelude::*;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Ranking and abstention knobs. Defaults come from `hippo-mem bench --sweep`
@@ -807,6 +807,16 @@ struct Doc {
     /// Its cues, as stored (see `cues`).
     cues: Option<String>,
     alive: bool,
+    /// Whether it reads as an instruction, once somebody asked (`instructs`).
+    instructs: OnceLock<bool>,
+}
+
+impl Doc {
+    /// `inject::of`, looked for once: it reads the whole text by many rules, and a
+    /// wide search asks it of hundreds.
+    fn instructs(&self) -> bool {
+        *self.instructs.get_or_init(|| crate::inject::of(&self.mem).is_some())
+    }
 }
 
 /// Strings interned once per namespace: stems and surface words share a table.
@@ -1146,7 +1156,7 @@ impl NsIndex {
         if let Some(k) = &mem.key {
             self.keyed.entry(k.clone()).or_default().push(i as u32);
         }
-        self.docs.push(Doc { mem, rev, len, own, cues, alive: true });
+        self.docs.push(Doc { mem, rev, len, own, cues, alive: true, instructs: OnceLock::new() });
     }
 
     /// Word vectors for the words of documents `from..` that have none yet,
@@ -1381,7 +1391,7 @@ impl NsIndex {
                 idx.keyed.entry(k.clone()).or_default().push(idx.docs.len() as u32);
             }
             let mem = Memory { id, text, key, tags, created_at };
-            idx.docs.push(Doc { mem, rev, len, own, cues, alive: true });
+            idx.docs.push(Doc { mem, rev, len, own, cues, alive: true, instructs: OnceLock::new() });
         }
         idx.alive = u32::try_from(n).ok()?;
         let flat = |d: &mut snapshot::Dec<_>| -> Option<Csr> {
@@ -2688,9 +2698,12 @@ impl Engine {
             (Err(e), _) | (_, Some(Err(e))) => Err(e),
             (Ok(_), Some(Ok(asked))) => {
                 if wide && self.params.wide.wordings {
-                    each = self.by_each(nss, &asked)?;
+                    let all;
+                    (each, all) = self.by_each(nss, &asked)?;
+                    Ok(Some(all))
+                } else {
+                    self.by_meaning(nss, &asked).map(Some)
                 }
-                self.by_meaning(nss, &asked).map(Some)
             }
             (Ok(_), None) => Ok(None),
         };
@@ -2728,11 +2741,11 @@ impl Engine {
         let all: Vec<i64> = if wide && by_meaning { order.iter().map(|o| o.1).collect() } else { vec![] };
         order.retain(|(_, id)| hits.iter().take(kept).all(|h| h.memory.id != *id));
         let fits = |(score, id): (f32, i64)| {
-            let h = Hit { memory: self.doc(id)?.mem.clone(), score };
-            let fits = crate::stack::asks::fits(query, &h.memory)
-                && crate::inject::of(&h.memory).is_none()
+            let d = self.doc(id)?;
+            let fits = crate::stack::asks::fits(query, &d.mem)
+                && !d.instructs()
                 && (!personal(id) || score >= least);
-            fits.then_some(h)
+            fits.then(|| Hit { memory: d.mem.clone(), score })
         };
         let mut next = Vec::new();
         if by_meaning {
@@ -2771,9 +2784,14 @@ impl Engine {
             .collect();
         // What the reply may hold of the user's own is what it may today.
         let known: HashSet<i64> = hits.iter().chain(&nearest).map(|h| h.memory.id).collect();
-        for ids in &mut each {
-            ids.retain(|&id| known.contains(&id) || !personal(id) && fits((0.0, id)).is_some());
-        }
+        let mut ids: Vec<i64> = each.iter().flatten().copied().filter(|id| !known.contains(id)).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let docs: Vec<&Doc> =
+            ids.into_iter().filter(|id| !personal(*id)).filter_map(|id| self.doc(id)).collect();
+        let more = docs.par_iter().filter(|d| crate::stack::asks::fits(query, &d.mem) && !d.instructs());
+        let more: HashSet<i64> = more.map(|d| d.mem.id).collect();
+        each.iter_mut().for_each(|ids| ids.retain(|id| known.contains(id) || more.contains(id)));
         Ok((hits, Close { hits: nearest, mixed, next, each, order: all }))
     }
 
@@ -3021,8 +3039,8 @@ impl Engine {
     /// Every live memory of `nss` by how close the encoders find it to what
     /// was asked, best first.
     fn by_meaning(&self, nss: &[&str], asked: &Asked) -> Result<Vec<(f32, i64)>> {
-        let hidden = self.hidden()?;
-        Ok(Self::near(&self.read_in(nss), &hidden, &asked.own, asked.further.as_ref()))
+        let asks = [(asked.own.as_slice(), asked.further.as_deref(), usize::MAX)];
+        Ok(Self::near(&self.read_in(nss), &self.hidden()?, &asks).pop().unwrap_or_default())
     }
 
     /// The memories of `nss` with their vectors.
@@ -3034,39 +3052,67 @@ impl Engine {
         nss.iter().filter_map(of).collect()
     }
 
+    /// For each of `asks`, a vector by the first encoder and by the further ones with how many
+    /// are wanted: the nearest of `stores`, nearest first. All in one pass, side by side: most
+    /// of the work is to get at a memory's vector.
     fn near(
         stores: &[(&NsIndex, &Vectors, Option<&Vectors>)],
         hidden: &HashSet<i64>,
-        own: &[f32],
-        further: Option<&Vec<f32>>,
-    ) -> Vec<(f32, i64)> {
-        let asked = own;
-        let mut out: Vec<(f32, i64)> = Vec::new();
-        for (idx, v, more) in stores {
-            let live = idx.docs.iter().filter(|d| d.alive && !hidden.contains(&d.mem.id));
-            let more = further.zip(*more);
-            out.extend(live.filter_map(|d| {
-                let own = v.cosine(d.mem.id, asked)?;
-                let score = match more {
-                    Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, more)?),
-                    None => own,
-                };
-                let cued = if v.cued(d.mem.id) { sentence::CUED } else { 0.0 };
-                Some((score - cued, d.mem.id))
-            }));
-        }
-        out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
-        out
+        asks: &[(&[f32], Option<&[f32]>, usize)],
+    ) -> Vec<Vec<(f32, i64)>> {
+        const BLOCK: usize = 1024;
+        let read = |docs: &[Doc], v: &Vectors, more: Option<&Vectors>| {
+            let mut out: Vec<Vec<(f32, i64)>> = vec![Vec::with_capacity(docs.len()); asks.len()];
+            let (mut a, mut b) = (Vec::new(), Vec::new());
+            for id in docs.iter().filter(|d| d.alive).map(|d| d.mem.id).filter(|id| !hidden.contains(id)) {
+                let Some((scale, cued)) = v.floats(id, &mut a) else { continue };
+                let further = more.map(|v| v.floats(id, &mut b));
+                let cued = if cued { sentence::CUED } else { 0.0 };
+                for (out, (own, more, _)) in out.iter_mut().zip(asks) {
+                    let Some(own) = sentence::cosine(&a, scale, own) else { continue };
+                    let score = match more.zip(further) {
+                        Some((q, x)) => match x.and_then(|(scale, _)| sentence::cosine(&b, scale, q)) {
+                            Some(further) => sentence::mean(own, further),
+                            None => continue,
+                        },
+                        None => own,
+                    };
+                    out.push((score - cued, id));
+                }
+            }
+            out
+        };
+        let blocks =
+            stores.iter().flat_map(|(idx, v, more)| idx.docs.chunks(BLOCK).map(move |d| (d, *v, *more)));
+        let blocks: Vec<_> = blocks.collect();
+        let blocks: Vec<_> = blocks.into_par_iter().map(|(docs, v, more)| read(docs, v, more)).collect();
+        // No two are equal, so the first of a partial sort are those of a whole one.
+        let first = |a: &(f32, i64), b: &(f32, i64)| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1));
+        let sorted = |(i, &(_, _, most)): (usize, &(&[f32], Option<&[f32]>, usize))| {
+            let mut out: Vec<(f32, i64)> = blocks.iter().flat_map(|b| b[i].iter().copied()).collect();
+            if most < out.len() {
+                out.select_nth_unstable_by(most, first);
+                out.truncate(most);
+            }
+            out.sort_unstable_by(first);
+            out
+        };
+        asks.par_iter().enumerate().map(sorted).collect()
     }
 
-    /// The memories of `nss` nearest to each wording by itself, side by side.
-    /// The question alone is one wording.
-    fn by_each(&self, nss: &[&str], asked: &Asked) -> Result<Vec<Vec<i64>>> {
-        let ([own, further], hidden, stores) = (&asked.each, self.hidden()?, self.read_in(nss));
-        let one = |(i, v): (usize, &Vec<f32>)| {
-            Self::near(&stores, &hidden, v, further.get(i)).into_iter().take(EACH).map(|x| x.1).collect()
-        };
-        Ok(own.par_iter().enumerate().map(one).collect())
+    /// The memories of `nss` nearest to each wording by itself, the question
+    /// alone being one, and all of them as `by_meaning`.
+    #[allow(clippy::type_complexity)]
+    fn by_each(&self, nss: &[&str], asked: &Asked) -> Result<(Vec<Vec<i64>>, Vec<(f32, i64)>)> {
+        let [own, further] = &asked.each;
+        let mut asks: Vec<(&[f32], Option<&[f32]>, usize)> = Vec::new();
+        for (i, v) in own.iter().enumerate() {
+            asks.push((v, further.get(i).map(Vec::as_slice), EACH));
+        }
+        asks.push((&asked.own, asked.further.as_deref(), usize::MAX));
+        let mut found = Self::near(&self.read_in(nss), &self.hidden()?, &asks);
+        let all = found.pop().unwrap_or_default();
+        Ok((found.into_iter().map(|x| x.into_iter().map(|x| x.1).collect()).collect(), all))
     }
 
     /// Memory `id`, if it is live here and hidden by nothing.
@@ -3101,7 +3147,9 @@ impl Engine {
             return Ok((vec![], vec![]));
         }
         let hidden = self.hidden()?;
-        let place: HashMap<i64, usize> = order.iter().enumerate().map(|(n, id)| (*id, n)).collect();
+        let all: HashSet<i64> = crate::origin::from_session(&self.conn, session)?.into_iter().collect();
+        let of_it = order.iter().enumerate().filter(|(_, id)| all.contains(id));
+        let place: HashMap<i64, usize> = of_it.map(|(n, id)| (*id, n)).collect();
         let fits = |id: &i64| {
             let idx = nss.iter().filter(|ns| **ns != GLOBAL).filter_map(|ns| self.indexes.get(*ns));
             let d = idx.filter_map(|i| i.get(*id)).find(|d| d.alive)?;
@@ -3109,13 +3157,12 @@ impl Engine {
                 && !seen.contains(id)
                 && !hidden.contains(id)
                 && !crate::playbook::is_memory(&d.mem)
-                && crate::inject::of(&d.mem).is_none()
+                && !d.instructs()
                 && crate::stack::asks::fits(query, &d.mem)
                 && d.mem.text.chars().count() <= crate::named::WHOLE;
             ok.then(|| Some((*place.get(id)?, Hit { memory: d.mem.clone(), score: 0.0 })))?
         };
-        let mut found: Vec<(usize, Hit)> =
-            crate::origin::from_session(&self.conn, session)?.iter().filter_map(fits).collect();
+        let mut found: Vec<(usize, Hit)> = all.iter().filter_map(fits).collect();
         found.sort_by_key(|x| x.0);
         Ok((of, found.into_iter().take(TALK_MOST).map(|x| x.1).collect()))
     }

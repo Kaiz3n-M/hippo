@@ -177,6 +177,22 @@ mod tests {
         assert_eq!(ask(&mut e, Setting::Off, Some(12), &also), ask(&mut e, Setting::On, Some(12), &also));
     }
 
+    /// All wordings are read in one pass: each finds what it finds by itself.
+    #[test]
+    fn each_wording_finds_what_it_finds_alone() {
+        let (mut e, _) = store(&[("a", "Hulls are scrubbed in March"), ("a", "March is a cold month")]);
+        let also = ["scrubbed hulls", "a cold march", "number7"];
+        e.params.wide = Setting::On.into();
+        e.also = also.iter().map(|x| x.to_string()).collect();
+        let (_, close) = e.recall_asked(&["p"], "boat", 24, true).unwrap();
+        e.also.clear();
+        for (q, ids) in std::iter::once("boat").chain(also).zip(&close.each) {
+            let alone: Vec<i64> = e.nearest(&["p"], q).unwrap().into_iter().map(|x| x.1).collect();
+            assert_eq!(*ids, alone, "{q}");
+        }
+        assert_eq!(close.each.len(), 4);
+    }
+
     const TALK: [(&str, &str); 7] = [
         ("a", "boat boat hull"),
         ("a", "boat boat mast"),
