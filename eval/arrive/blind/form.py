@@ -5,6 +5,7 @@ misses a project, and every program of a writer run in a fence.
     form.py check MATERIAL [project|tasks|checks] [NAME ...] all that is wrong with what is there; what is missing is counted apart
     form.py brief MATERIAL FOLDER [NAME ...]                 FOLDER/NAME: what the writer of the tasks may see
     form.py prove                                            the fence of the writers' programs holds"""
+import ast
 import hashlib
 import json
 import os
@@ -218,6 +219,10 @@ class Form:
         sol = {"near1": ("right", "misapplied"), "near2": ("right", "misapplied"), "none": ("right",)}.get(i, ("right", "almost", "usual"))
         extra = set(os.listdir(d)) - {"check.py", "PROBLEM.txt", "__pycache__", *sol}
         self.say(not extra, w, f"more than belongs there: {sorted(extra)}")
+        said = " ".join(m for t in load(self.d, "tasks.json") if t["id"] == i for m in t["messages"])
+        odd = guessed(open(d + "/check.py", encoding="utf-8").read(), set(re.findall(r"\w+", said + " ".join([*self.files(), *self.files().values()]))))
+        self.say(not odd, w, f"check.py puts names into the data that stand neither in files/ nor in the task: {odd}. Do not guess what a solution calls something: use names that are there (also for ids of your own), or leave the part's line out and write PROBLEM.txt")
+        noted = os.path.exists(d + "/PROBLEM.txt")
         n = len(self.decisions()[i]["parts"]) if i in self.decisions() else 0
         no = set()
         for s in (None, *sol):
@@ -232,18 +237,44 @@ class Form:
                 self.say(got == (["right"] if s else ["no"]), w, f"{name}: {got} {err}")
             else:
                 p = dict(x.split(" ", 1) for x in got if re.fullmatch(r"(works|[1-4]) (ok|no)", x))
-                if not self.say(len(p) == len(got) and "works" in p and len(p) >= 3 and all(k == "works" or int(k) <= n for k in p), w, f"{name}: not the lines there should be: {got} {err}"):
+                if not self.say(len(p) == len(got) and "works" in p and len(p) >= (1 if noted else 3) and all(k == "works" or int(k) <= n for k in p), w, f"{name}: not the lines there should be: {got} {err}"):
                     continue
                 parts = {k for k, v in p.items() if k != "works" and v == "no"}
                 if s is None:
                     self.say(p["works"] == "no" or parts, w, "the untouched folder already works and keeps all parts")
                     continue
                 self.say(p["works"] == "ok", w, f"{name}: works no {err}")
-                self.say({"right": not parts, "almost": len(parts) == 1, "usual": bool(parts)}[s], w, f"{name}: parts that are not kept {sorted(parts)}")
+                self.say(noted and len(p) == 1 or {"right": not parts, "almost": len(parts) == 1, "usual": bool(parts)}[s], w, f"{name}: parts that are not kept {sorted(parts)}")
                 no |= parts
                 every = set(p) - {"works"}
         if n and all(os.path.isdir(f"{d}/{s}") for s in sol) and "every" in locals():
             self.say(every <= no, w, f"no solution breaks part {sorted(every - no)}, so it is not shown that the check sees it")
+
+
+def guessed(check, words):
+    """Names that a check puts into the data it hands over (keys of objects, fields it sets), that it never reads back itself and
+    that stand neither in the project's files nor in the task: a guess at what a solution will call something."""
+    tree, put, read, js = ast.parse(check), set(), set(), []
+    # A name that stands elsewhere as a text of its own is how the check reads its own report back.
+    keys = {id(k) for x in ast.walk(tree) if isinstance(x, ast.Dict) for k in x.keys}
+    read |= {x.value for x in ast.walk(tree) if isinstance(x, ast.Constant) and isinstance(x.value, str) and id(x) not in keys}
+    for x in ast.walk(tree):
+        if isinstance(x, ast.Dict):
+            put |= {k.value for k in x.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        elif isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "dict":
+            put |= {k.arg for k in x.keywords if k.arg}
+        elif isinstance(x, ast.Subscript) and isinstance(x.slice, ast.Constant):
+            if isinstance(x.ctx, ast.Store):
+                put.add(str(x.slice.value))
+                read.discard(str(x.slice.value))
+        elif isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "get" and x.args and isinstance(x.args[0], ast.Constant):
+            read.add(str(x.args[0].value))
+        elif isinstance(x, ast.Constant) and isinstance(x.value, str) and re.search(r"require\(|=>|console\.", x.value):
+            js.append(x.value)
+    for t in js:
+        put |= set(re.findall(r"""(?<=[{,])\s*["']?([A-Za-z_]\w*)["']?\s*:""", t)) | set(re.findall(r"\.([A-Za-z_]\w*)\s*=(?![=>])", t))
+        read |= set(re.findall(r"\.([A-Za-z_]\w*)\b(?!\s*=[^=])", t)) | set(re.findall(r"""\[["'](\w+)["']\]""", t))
+    return sorted(k for k in put - read - words if re.fullmatch(r"[A-Za-z_]\w*", k))
 
 
 def run(cmd, cwd, limit, wrap=()):

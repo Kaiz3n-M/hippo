@@ -79,7 +79,7 @@ A list with one entry for each line, in its order: `{"id": "c2a", "messages": ["
 
 You see everything of the project. For each task a folder `checks/ID/`:
 
-- `check.py`: a Python program that runs in the project's folder after the work, with no arguments. It imports or calls what the task named (Node through `subprocess` and `node -e`), and prints one line for each thing it looks at, no more. It never fails with a traceback: what raises is a `no`. It is done in 20 seconds and leaves nothing behind. It lets every form pass that the task allows, and looks at behaviour, never at the text of the code.
+- `check.py`: a Python program that runs in the project's folder after the work, with no arguments. It imports or calls what the task named (Node through `subprocess` and `node -e`), and prints one line for each thing it looks at, no more. It never fails with a traceback: what raises is a `no`. It is done in 20 seconds and leaves nothing behind. It lets every form pass that the task allows, and looks at behaviour, never at the text of the code. Into the data it hands over it puts only names that stand in `files/` or in the task, also for ids of its own: it never guesses what a solution might call a field. The form check flags such names.
 - folders with solutions, each with only the files that it changes or adds, whole, at their paths.
 
 | task | lines that `check.py` prints | solutions |

@@ -301,11 +301,13 @@ def obvious(name):
         linked = any(os.path.islink(os.path.join(b, x)) for b, ds, fs in os.walk(folder) for x in ds + fs)
         got[t["id"]] = ["a link"] if linked else form.verdict(project, t["id"], folder=folder)[0]
     shutil.rmtree(d)
+    # A decision's task that is solved without the decision cannot measure memory (PLAN.md).
+    out = [i for i, g in got.items() if not i.startswith("near") and g[:1] == ["works ok"] and not any(x.endswith(" no") for x in g)]
     cost = max((x.get("total_cost_usd") or 0 for x in lines if x.get("type") == "result"), default=0)
-    row = {"kind": "U", "project": name, "kept": not bad, "why": bad, "got": got, "usd": cost, "limits": next((x["rate_limit_info"] for x in reversed(lines) if x.get("type") == "rate_limit_event"), None)}
+    row = {"kind": "U", "project": name, "kept": not bad, "why": bad, "got": got, "left_out": out, "usd": cost, "limits": next((x["rate_limit_info"] for x in reversed(lines) if x.get("type") == "rate_limit_event"), None)}
     with open(E["DESK_LOGS"] + "/desks.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"U {name}: {'' if not bad else 'THROWN AWAY: ' + '; '.join(bad)[:600]} ${cost:.2f} {got}")
+    print(f"U {name}: {'' if not bad else 'THROWN AWAY: ' + '; '.join(bad)[:600]} ${cost:.2f} left out {out} {got}")
     sys.exit(bool(bad))
 
 

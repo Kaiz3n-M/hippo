@@ -119,6 +119,15 @@ $1.20 a project is a guess.**
 If the first two projects show that writing costs more than the guess, projects are cut before anything else, down to
 18 (some 67% at the middle guess); below that the test is not worth running.
 
+## Which tasks count
+
+After a project's checks are written, and before any session of the test, a solver that sees the code and the tasks
+and never a decision does every task once (`desk.py U`). **A decision's task that it fully solves (works, and every
+part that has a line kept) is left out of everything**, the main bar and tasks done alike: it cannot measure memory.
+A task whose check has no part line is left out by the same rule. It is run once; nothing is run again to change what
+is left out. Near and no-note tasks are solved without notes by design and are not under this rule. With fewer than
+120 tasks left, bar 2 keeps its share (1 task in 15) and power is computed again for the number left.
+
 ## The desk trial (31 December, two projects, $3.33)
 
 Both projects are thrown away: the check writer wrote `PROBLEM.txt`, as told, for a part that no task could be tried
@@ -135,6 +144,10 @@ Price without the ten rounds: about $1.27 a project for the three desks (guess: 
 Changed since, not yet tried: the note is no fault and its part has no line; a part without a line is not part of
 "tasks done" (the main bar reads marks, not checks, and keeps it); a part must have something in the repository to
 turn on; a task names no value of a status; a desk ends after the same faults three times.
+
+Projects 3 and 4 (`bellows`, `grit`) add one rule to the form: a check that puts a name into its data that neither the
+files nor the task has is a fault (the weak check of the trial, seven guessed field names). The blind solver's price
+is part of a project's from here on. Projects 5 to 20 are written only if the remedy passes its bars.
 
 ## Order
 
