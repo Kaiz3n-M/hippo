@@ -1,5 +1,9 @@
 # The blind test of the wide `recall` that uses every wording: should it be the default?
 
+**What the main bar means:** in more tasks than today, every note a task needs reaches the agent's session before it
+ends. It says nothing of what the agent then does. **No gain in tasks done may be claimed from it**, whatever tasks
+done show: they are a guard here, and too few to prove a gain.
+
 31 December 2026. **A plan and two tools. No material, no session, nothing frozen.** The change is the rule of
 eval/arrive (branch p-arrive): with `k` above 10, `also` counts, and notes of a reply's conversation come along.
 It is built behind a switch. It becomes the default only if every bar below holds. One run, no third try for this
