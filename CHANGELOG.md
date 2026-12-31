@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.0
 
 - Fixed: hippo-mem stopped right after a deletion or a masking, before it had
   emptied the write-ahead log, left the old text there with nobody to do it.
