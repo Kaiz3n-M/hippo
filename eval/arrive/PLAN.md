@@ -220,6 +220,10 @@ medians, in brackets the middle half of the differences of a pair. All runs that
 **One test failed once** in the suite on this commit (991 passed): `many_are_given_in_parts_and_all_or_none`, a session start that printed nothing. The fault was in the tests: another test used the same folder and
 deleted it meanwhile, so the hook found an empty store. Every test there has a folder of its own now; the program is not changed by it.
 
+## On 0.36.0
+
+Merged with 0.36.0 and with the switch off, all 1,576 recorded searches (700 to 10,000 notes) and 448 outputs of the start and prompt hooks (700 and 5,000 notes) are the bytes of a build of 0.36.0. Bar 6 was not measured again.
+
 ## Files
 
 [dump.patch](dump.patch): every signal for every note, for development only, not in `src`. [replay.py](replay.py): the stores and the replays. [causes.py](causes.py), [ways.py](ways.py), [phrases.py](phrases.py), [choose.py](choose.py): the counts.
