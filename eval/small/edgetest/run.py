@@ -7,8 +7,11 @@
   run.py texts                 what is to be read by hand (PLAN.md, "Counted without a bar"), without the arm: TEST_OUT/to-read.md, key.json
   run.py report
 
+With EDGE_SONNET=1: the smaller run of SONNET.md, with a TEST_OUT of its own.
+
 It starts a session only while at most three others of `claude -p` run on this computer, and not while build.lock, build2.lock and build3.lock in EDGE_LOCKS are all held: then somebody is timing."""
 import fcntl
+import hashlib
 import json
 import os
 import random
@@ -28,6 +31,9 @@ sys.path[:0] = [HERE + "/../test"]
 import run as R  # noqa: E402
 
 E, M = os.environ, R.M
+SONNET = bool(E.get("EDGE_SONNET"))
+if SONNET:
+    R.MODEL, R.WEEK = "claude-sonnet-5-6", 0.80
 SIDES, WANT = {1: "old", 2: "old", 3: "old", 4: "view"}, 80  # a repetition's store
 ALL = lambda: json.load(open(HERE + "/../test/stored.json", encoding="utf-8"))  # noqa: E731
 R.ALL_ARMS = "ab"
@@ -227,11 +233,13 @@ def jobs(run):
     """The arms of a task and a repetition stand together, in a drawn order; the decision in view is mixed in with the first repetition."""
     rnd, ts, out = random.Random("hippo-edge-1"), tasks(), []
     json.dump({f"{n}/{i}": c for n, i, c in ts}, open(R.OUT + "/counted.json", "w"), indent=1)
-    for reps in ((1, 4), (2,), (3,)):
+    if SONNET:
+        rnd, ts = random.Random("hippo-edge-sonnet-1"), sorted(ts, key=lambda t: hashlib.sha256(f"{t[0]}/{t[1]}".encode()).hexdigest())[:36]
+    for reps in ((1, 4),) if SONNET else ((1, 4), (2,), (3,)):
         x = [(n, i, r) for n, i, _ in ts for r in reps]
         rnd.shuffle(x)
         out += [(run, n, i, a, r) for n, i, r in x for a in rnd.sample("ab", 2)]
-    assert len(out) == 568, len(out)
+    assert len(out) == (144 if SONNET else 568), len(out)
     return out
 
 
@@ -293,7 +301,28 @@ def texts():
     print(len(rs), "sessions with the decision left out,", len(key), "with something to read")
 
 
+def sonnet():
+    """SONNET.md: beside it, Haiku's sessions of the same tasks."""
+    al, last = counts()
+    haiku = [r for r in json.load(open(HERE + "/results.json")) if r["rep"] in (1, 4)]
+    mine = {(r["project"], r["task"]) for r in last.values()}
+    print(len(last), "sessions,", len(al), "started,", sum(bool(r["broken"]) for r in al), f"broken, ${sum(r['usd'] for r in al):.2f}")
+    print("| model | decision | arm | sessions | right | parts in view | and searched | searched | requests | cost |\n|---|---|---|---:|---:|---:|---:|---:|---:|---:|")
+    for name, L in (("Sonnet 5.6", list(last.values())), ("Haiku 5.5, once", [r for r in haiku if (r["project"], r["task"]) in mine])):
+        by = {n: [r for r in L if r["project"] == n] for n in {r["project"] for r in L}}
+        for side in ("old", "view"):
+            for a in "ab":
+                x = [r for r in L if r["side"] == side and r["arm"] == a]
+                g = lambda f: statistics.mean(r[f] for r in x)  # noqa: E731
+                print(f"| {name} | {'left out' if side == 'old' else 'in view'} | {a} | {len(x)} | {sum(r['right'] for r in x)} | {g('view'):.0%} | {g('view_called'):.0%} | {sum(r['recall'] for r in x)} | {g('requests'):.1f} | ${g('usd'):.4f} |")
+            d = lambda ps: (lambda v: statistics.mean(v[0]) - statistics.mean(v[1]) if all(v) else None)([[r["right"] for q in ps for r in q if r["side"] == side and r["arm"] == a] for a in "ba"])  # noqa: E731
+            print(name, side, "b minus a: {:+.1f} ({:+.1f} to {:+.1f})".format(*(100 * y for y in R.draw(by, d))))
+    json.dump([{k: r[k] for k in ("project", "task", "arm", "rep", "attempt", "side", "right", "works", "view", "view_called", "recall", "found", "broken", "requests", "first", "usd", "wall", "lines")} for r in last.values()], open(HERE + "/results-sonnet.json", "w"), indent=0)
+
+
 def report():
+    if SONNET:
+        return sonnet()
     al, last = counts()
     L, mean = list(last.values()), lambda v: statistics.mean(v) if v else 0
     p = lambda v: f"{100 * v:.0f}%"  # noqa: E731
