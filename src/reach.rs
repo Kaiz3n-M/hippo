@@ -4,7 +4,8 @@
 //! is said.
 
 use crate::engine::Engine;
-use crate::{origin, secrets, team, text, transcripts, waiting};
+use crate::transcripts::{self, Said};
+use crate::{origin, secrets, setup, team, text, waiting};
 use anyhow::Result;
 use rusqlite::{OptionalExtension, params};
 use std::collections::{BTreeSet, HashSet};
@@ -18,7 +19,8 @@ const TEAM: &str = "The line is gone from the file; git history and clones of ot
 struct Item {
     id: i64,
     text: String,
-    session: bool,
+    ns: String,
+    session: Option<String>,
     /// The team files it has a line in, and the line's id.
     lines: Vec<(PathBuf, String)>,
     facts: Vec<i64>,
@@ -30,7 +32,7 @@ pub struct Before(Vec<Item>);
 
 #[derive(Default, Debug, PartialEq)]
 pub struct Reach {
-    transcripts: bool,
+    transcripts: Said,
     team: bool,
     /// What model mode made of it and is still stored, each with its text.
     facts: Vec<(i64, String)>,
@@ -80,9 +82,8 @@ pub fn look(e: &Engine, ids: &[i64]) -> Result<Before> {
                 .collect();
             items.push(Item {
                 id,
-                session: origin::of(c, id)
-                    .and_then(|o| o.session)
-                    .is_some_and(|s| origin::real(&s).is_some()),
+                session: origin::of(c, id).and_then(|o| o.session).filter(|s| origin::real(s).is_some()),
+                ns: ns.clone(),
                 lines: team::lines_of(e, id)?,
                 text,
                 facts,
@@ -95,41 +96,42 @@ pub fn look(e: &Engine, ids: &[i64]) -> Result<Before> {
 
 /// Once they are gone: what of those that did go is still elsewhere. `home`
 /// has the index of past sessions. `named`: saves that wait and name what the
-/// user asked to forget.
-pub fn after(e: &Engine, home: Option<&Path>, before: Before, named: &[i64]) -> Result<Reach> {
+/// user asked to forget. It never fails, the deletion is done: what cannot be
+/// looked up is left out, or said to be possible.
+pub fn after(e: &Engine, home: Option<&Path>, before: Before, named: &[i64]) -> Reach {
     let c = e.conn();
     let stored = |id: i64| -> Result<Option<String>> {
         let q = "SELECT text FROM memories WHERE id = ?1";
         Ok(c.prepare_cached(q)?.query_row(params![id], |r| r.get(0)).optional()?)
     };
-    let mut gone = Vec::new();
-    for i in before.0 {
-        if stored(i.id)?.is_none() {
-            gone.push(i);
-        }
-    }
+    let gone: Vec<Item> = before.0.into_iter().filter(|i| matches!(stored(i.id), Ok(None))).collect();
     if gone.is_empty() {
-        return Ok(Reach::default());
+        return Reach::default();
     }
-    let texts: Vec<&str> = gone.iter().map(|i| i.text.as_str()).collect();
+    let said: Vec<transcripts::Gone> = gone
+        .iter()
+        .map(|i| transcripts::Gone { ns: &i.ns, sid: i.session.as_deref(), text: &i.text })
+        .collect();
     let mut facts = Vec::new();
     for id in gone.iter().flat_map(|i| &i.facts).copied().collect::<BTreeSet<i64>>() {
-        if let Some(t) = stored(id)? {
+        if let Ok(Some(t)) = stored(id) {
             let t = secrets::redact(&t).0;
             let t: String = t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
             facts.push((id, t.chars().take(100).collect()));
         }
     }
-    let there: HashSet<i64> = waiting::all(c)?.iter().map(|w| w.id).collect();
+    let there: HashSet<i64> = waiting::all(c).map(|w| w.iter().map(|w| w.id).collect()).unwrap_or_default();
     let waits: BTreeSet<i64> =
         gone.iter().flat_map(|i| &i.waits).chain(named).copied().filter(|w| there.contains(w)).collect();
-    Ok(Reach {
-        transcripts: gone.iter().any(|i| i.session)
-            || home.map_or(Ok(false), |h| transcripts::says(h, &texts))?,
-        team: gone.iter().flat_map(|i| &i.lines).any(|(file, sid)| !team::still_says(file, sid)),
+    Reach {
+        transcripts: transcripts::said(c, home, &setup::claude_dir(), &setup::codex_dir(), &said),
+        team: gone
+            .iter()
+            .flat_map(|i| &i.lines)
+            .any(|(file, sid)| !team::still_says(file, sid) && team::in_git(file)),
         facts,
         waits: waits.into_iter().collect(),
-    })
+    }
 }
 
 fn terms(t: &str) -> HashSet<String> {
@@ -147,8 +149,12 @@ impl Reach {
     /// For the command line, a line each.
     pub fn lines(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.transcripts {
-            out.push(TRANSCRIPTS.to_string());
+        match self.transcripts {
+            Said::No => {}
+            Said::Yes => out.push(TRANSCRIPTS.to_string()),
+            Said::All => out.push(TRANSCRIPTS.replace("search ", "search --all ")),
+            Said::May => out
+                .push(TRANSCRIPTS.replace("still say", "may still say").replace("search ", "search --all ")),
         }
         if self.team {
             out.push(TEAM.to_string());
@@ -179,7 +185,7 @@ impl Reach {
         if !self.team {
             kinds.push("the git history of a memories file shared with a team");
         }
-        let own = if self.transcripts { "notes" } else { "transcripts and notes" };
+        let own = if self.transcripts != Said::No { "notes" } else { "transcripts and notes" };
         let mut out = self.lines();
         out.push(format!(
             "This does not reach copies elsewhere: {}, and your agent's own {own}.",
@@ -191,8 +197,12 @@ impl Reach {
     /// For the agent, after "forgot": ids only, and short.
     pub fn told(&self) -> String {
         let mut out = String::new();
-        if self.transcripts {
-            out.push_str("\nTell the user: transcripts of past sessions still say it.");
+        match self.transcripts {
+            Said::No => {}
+            Said::May => out.push_str("\nTell the user: transcripts of past sessions may still say it."),
+            Said::Yes | Said::All => {
+                out.push_str("\nTell the user: transcripts of past sessions still say it.")
+            }
         }
         if self.team {
             out.push_str("\nTell the user: gone from the team's file; git history and clones keep it.");
@@ -224,13 +234,19 @@ mod tests {
         let nothing = Reach::default();
         assert!(nothing.lines().is_empty() && nothing.told().is_empty());
         assert_eq!(nothing.about_lines(), [crate::about::BEYOND]);
-        for (transcripts, team) in [(true, false), (false, true), (true, true)] {
-            let r = Reach { transcripts, team, facts: vec![(7, "Depot is in Bergen.".into())], waits: vec![2] };
+        for (transcripts, team) in [(Said::Yes, false), (Said::No, true), (Said::May, true)] {
+            let r =
+                Reach { transcripts, team, facts: vec![(7, "Depot is in Bergen.".into())], waits: vec![2] };
             let said = r.about_lines();
             assert_eq!(said[..said.len() - 1], r.lines());
             let said = said.join("\n");
-            let once = |word: &str| assert_eq!(said.to_lowercase().matches(word).count(), 1, "{word}: {said}");
-            ["transcripts", "git history", "backups", "export"].into_iter().for_each(once);
+            let once =
+                |word: &str| assert_eq!(said.to_lowercase().matches(word).count(), 1, "{word}: {said}");
+            ["transcripts of past", "git history", "backups", "export"].into_iter().for_each(|w| {
+                if w != "transcripts of past" || r.transcripts != Said::No {
+                    once(w)
+                }
+            });
             assert!(said.contains("#7 \"Depot is in Bergen.\"") && said.contains("review drop w2"), "{said}");
         }
     }

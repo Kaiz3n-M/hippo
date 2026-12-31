@@ -257,7 +257,8 @@ impl Place {
             .env("HIPPO_HOME", self.0.join("home"))
             .env("HIPPO_NO_MODEL", "1")
             .env_remove("HIPPO_DB")
-            .env("CLAUDE_CONFIG_DIR", self.0.join("claude"));
+            .env("CLAUDE_CONFIG_DIR", self.0.join("claude"))
+            .env_remove("CODEX_HOME");
         c
     }
 
@@ -309,6 +310,30 @@ impl Place {
         let out = Command::new("git").args(["init", "-q"]).current_dir(self.0.join("shop")).output();
         assert!(out.unwrap().status.success());
     }
+
+    fn git_add(&self) {
+        let out = Command::new("git").args(["add", ".hippo"]).current_dir(self.0.join("shop")).output();
+        assert!(out.unwrap().status.success());
+    }
+
+    /// A transcript of session `sid` that ran in `cwd`, where Claude Code has it.
+    fn transcript(&self, sid: &str, cwd: &Path, said: &str) {
+        let dir = self.0.join("claude/projects/p");
+        std::fs::create_dir_all(&dir).unwrap();
+        let line = json!({"type": "user", "sessionId": sid, "cwd": std::fs::canonicalize(cwd).unwrap(),
+                          "timestamp": "2026-01-10T10:00:00.000Z",
+                          "message": {"role": "user", "content": said}});
+        std::fs::write(dir.join(format!("{sid}.jsonl")), format!("{line}\n")).unwrap();
+    }
+
+    /// A note from session `sid`: its number.
+    fn heard(&self, sid: &str, said: &str) -> String {
+        let hook = json!({"cwd": self.0.join("shop"), "session_id": sid,
+                          "hook_event_name": "UserPromptSubmit", "prompt": said});
+        let out = self.with(&["hook", "prompt"], &[], &hook.to_string());
+        let id = out.split('#').nth(1).and_then(|s| s.split_whitespace().next());
+        id.unwrap_or_else(|| panic!("{out}")).to_string()
+    }
 }
 
 const TRANSCRIPTS: &str = "The transcripts of past sessions still say it";
@@ -344,17 +369,108 @@ fn what_past_sessions_still_say_is_said_without_saying_it() {
     let id: i64 = p.keep(said).parse().unwrap();
     let out = p.tool(json!({"id": id}));
     assert!(out.contains("transcripts of past sessions still say it") && !out.contains("zorvex"), "{out}");
-    // Without an index, a memory that came from a session.
+}
+
+#[test]
+fn a_session_is_named_only_where_its_transcript_is() {
+    let p = Place::new("heard");
+    let said = "we always rinse the plimsoll rack after a gadwall run";
+    p.git_init();
+    let shop = p.0.join("shop");
+    let gone = |id: &str| {
+        let out = p.with(&["forget", id], &[], "");
+        assert!(!out.contains("plimsoll"), "{out}");
+        out
+    };
+    // Its session left no transcript.
+    assert_eq!(gone(&p.heard("22222222-2222-2222-2222-222222222222", said)), "forgot\n");
+    p.transcript("33333333-3333-3333-3333-333333333333", &shop, "hello");
+    let out = gone(&p.heard("33333333-3333-3333-3333-333333333333", said));
+    assert!(out.contains(TRANSCRIPTS) && !out.contains("--all"), "{out}");
+    // The session ran in another project.
+    let other = p.0.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    p.transcript("44444444-4444-4444-4444-444444444444", &other, "hello");
+    assert_eq!(gone(&p.heard("44444444-4444-4444-4444-444444444444", said)), "forgot\n");
+    // Nor does the index of that project's sessions count here.
+    let claim = "the gadwall crew keeps the plimsoll rack by the pier";
+    p.transcript("55555555-5555-5555-5555-555555555555", &other, claim);
+    p.with(&["sessions", "search", "gadwall", "--all"], &[], "");
+    assert_eq!(gone(&p.keep(claim)), "forgot\n");
+    // A note of every project: any session, and `--all` finds it.
+    let out = p.with(&["remember", "--global", claim], &[], "");
+    let id = out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap();
+    let out = gone(id);
+    assert!(out.contains(TRANSCRIPTS) && out.contains("sessions search --all"), "{out}");
+    // Codex keeps its own by the day, and where it ran is not read from it.
     p.with(&["sessions", "forget"], &[], "");
-    let hook = json!({"cwd": p.0.join("shop"), "session_id": "22222222-2222-2222-2222-222222222222",
-                      "hook_event_name": "UserPromptSubmit",
-                      "prompt": "we always rinse the plimsoll rack after a gadwall run"});
-    let out = p.with(&["hook", "prompt"], &[], &hook.to_string());
-    let id =
-        out.split("#").nth(1).and_then(|s| s.split_whitespace().next()).unwrap_or_else(|| panic!("{out}"));
-    let out = p.with(&["forget", id], &[], "");
-    assert!(out.contains(TRANSCRIPTS) && !out.contains("plimsoll"), "{out}");
-    assert!(!holds(&p.0.join("home"), "plimsoll rack"));
+    let day = p.0.join(".codex/sessions/2026/01/10");
+    std::fs::create_dir_all(&day).unwrap();
+    std::fs::write(day.join("rollout-x-66666666-6666-6666-6666-666666666666.jsonl"), "{}\n").unwrap();
+    let out = gone(&p.heard("66666666-6666-6666-6666-666666666666", said));
+    assert!(out.contains("may still say"), "{out}");
+}
+
+#[test]
+fn an_index_that_cannot_be_read_fails_nothing() {
+    let p = Place::new("broken-index");
+    let index = p.0.join("home/sessions-index.db");
+    let mut n = 0;
+    let mut forget = |how: &str| {
+        n += 1;
+        let note = format!("the zorvex pump {n} is restarted after a quimby deploy");
+        let out = p.with(&["forget", &p.keep(&note)], &[], "");
+        assert!(out.starts_with("forgot") && out.contains("may still say"), "{how}: {out}");
+        let id: i64 = p.keep(&note).parse().unwrap();
+        let out = p.tool(json!({"id": id}));
+        assert!(out.starts_with("forgot #") && out.contains("may still say"), "{how}: {out}");
+        p.with(&["scan", "--apply"], &[], "")
+    };
+    p.keep("first");
+    std::fs::create_dir(&index).unwrap();
+    assert!(forget("a folder").contains("past sessions could not be"), "a folder");
+    std::fs::remove_dir(&index).unwrap();
+    std::fs::write(&index, "not a database ".repeat(400)).unwrap();
+    forget("damaged");
+    std::fs::remove_file(&index).unwrap();
+    let c = rusqlite::Connection::open(&index).unwrap();
+    c.execute_batch(
+        "CREATE TABLE files (id INTEGER, cwd TEXT, title TEXT); CREATE TABLE ex (user TEXT);
+         PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; INSERT INTO ex VALUES ('x'); COMMIT;",
+    )
+    .unwrap();
+    forget("locked");
+    drop(c);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&index, std::fs::Permissions::from_mode(0o000)).unwrap();
+        assert!(forget("mode 000").contains("past sessions could not be"), "mode 000");
+    }
+}
+
+#[test]
+fn a_note_under_a_manifest_key_is_the_users_own() {
+    let p = Place::new("own-key");
+    let save = |text: &str| {
+        let (ok, s) = p.run(&["remember", "--key", "manifest.vault", text]);
+        assert!(ok, "{s}");
+        s.split('#').nth(1).unwrap().split_whitespace().next().unwrap().to_string()
+    };
+    save("The vault is the old one");
+    let new = save(&format!("The vault is {TEXT}"));
+    let (ok, s) = p.run(&["forget", "--about", "vault"]);
+    assert!(ok && s.contains(&format!("#{new} ")), "{s}");
+    // A server keeps the database open, so its log stays.
+    let mut c = Running(p.hippo(&["serve"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap());
+    let (mut to, mut from) = (c.0.stdin.take().unwrap(), BufReader::new(c.0.stdout.take().unwrap()));
+    let who = json!({"name": "t", "version": "0"});
+    let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": who});
+    writeln!(to, "{}", json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello})).unwrap();
+    from.read_line(&mut String::new()).unwrap();
+    let (ok, s) = p.run(&["forget", &new, "--restore"]);
+    assert!(ok, "{s}");
+    assert!(!p.on_disk(), "the text stayed in the files");
 }
 
 #[test]
@@ -362,6 +478,12 @@ fn a_line_that_was_shared_is_said_to_stay_in_git() {
     let p = Place::new("shared");
     p.git_init();
     p.with(&["team", "init"], &[], "");
+    // A file that git does not track has no history and no clones.
+    let out = p.with(&["remember", "--share", "The ibex desk is shared"], &[], "");
+    let id = out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap();
+    let out = p.with(&["forget", id], &[], "");
+    assert!(out.starts_with("forgot") && !out.contains("git history"), "{out}");
+    p.git_add();
     let id = p.keep("The vizsla desk is never shared");
     assert_eq!(p.with(&["forget", &id], &[], ""), "forgot\n");
     let share = |text: &str| -> String {
@@ -443,6 +565,7 @@ fn the_page_says_after_a_deletion_where_the_text_still_is() {
         out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap().parse().unwrap()
     };
     let (one, two) = (share("The narwhal desk is shared"), share("The narwhal chair is shared"));
+    p.git_add();
     // A fact that model mode made of the second, and a save that waits and names it.
     let fact: i64 = p.keep("Furniture stands by the window").parse().unwrap();
     let db = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
@@ -461,10 +584,27 @@ fn the_page_says_after_a_deletion_where_the_text_still_is() {
     assert_eq!(v["elsewhere"], json!([TEAM]), "{v}");
     let v = post(at, key, "/api/about/forget", json!({"ns": "shop", "ids": [two], "names": ["narwhal"]}));
     let said = v["elsewhere"].to_string();
-    for part in [TEAM, "Furniture stands by the window", "review drop w1", "backups", "transcripts and notes"] {
+    for part in [TEAM, "Furniture stands by the window", "review drop w1", "backups", "transcripts and notes"]
+    {
         assert!(said.contains(part), "no {part:?} in {said}");
     }
     assert!(!said.contains("git history of a memories file") && !said.contains("narwhal chair"), "{said}");
     let list = p.with(&["list"], &[], "");
     assert!(list.contains("Furniture stands"), "it was not asked to go: {list}");
+}
+
+#[test]
+fn a_corrected_note_and_then_the_old_one_forgotten_mend_the_line() {
+    let p = Place::new("corrected");
+    p.git_init();
+    p.with(&["team", "init"], &[], "");
+    let out = p.with(&["remember", "--share", "The deploy user is heron-raw"], &[], "");
+    let id = out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap();
+    let file = || String::from_utf8(read(&p.0.join("shop/.hippo/memories.jsonl"))).unwrap();
+    p.with(&["remember", "--replaces", id, "The deploy user is in the vault"], &[], "");
+    // The old line stays, marked as replaced, until the old note is forgotten.
+    assert!(file().contains("heron-raw"), "{}", file());
+    p.with(&["forget", id], &[], "");
+    assert!(!file().contains("heron-raw") && file().contains("in the vault"), "{}", file());
+    assert!(p.with(&["list"], &[], "").contains("in the vault"));
 }

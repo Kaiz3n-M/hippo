@@ -11,6 +11,7 @@ use anyhow::{Result, bail, ensure};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
 pub const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS waiting_saves (
@@ -530,30 +531,50 @@ pub fn undo_run(e: &mut Engine, run: i64) -> Result<usize> {
     })
 }
 
-/// The saves that wait and hold what looks like a secret, taken before its
-/// kind was known, each with its text as it may be shown. With `apply`, the
-/// values are masked where they wait.
-pub fn secrets_in(e: &mut Engine, apply: bool) -> Result<Vec<(i64, String)>> {
+/// A save that waits and holds what looks like a secret.
+pub struct Held {
+    pub id: i64,
+    /// Its text, masked.
+    pub text: String,
+    /// Nothing that the patterns find is left in it once masked.
+    pub clean: bool,
+}
+
+/// Saves that wait and hold what looks like a secret, each field looked at by
+/// itself; with `apply`, masked where they wait. And whether what they held is
+/// out of the files: false while another program is reading them.
+pub fn secrets_in(e: &mut Engine, apply: bool) -> Result<(Vec<Held>, bool)> {
     if !made(e.conn()) {
-        return Ok(vec![]);
+        return Ok((vec![], true));
     }
     let found = e.write(&[], |e| {
         let mut found = Vec::new();
         for mut w in all(e.conn())? {
-            if secrets::find(&serde_json::to_string(&w.save)?).is_empty() {
+            let masked = masked(&w.save);
+            let before = serde_json::to_value(&w.save)?;
+            let after = serde_json::to_value(&masked)?;
+            if before == after {
                 continue;
             }
-            let s = &mut w.save;
-            let c = secrets::redact_memory(&s.text, s.key.as_deref(), &s.tags);
-            (s.text, s.key, s.tags) = (c.text, c.key, c.tags);
-            found.push((w.id, s.text.clone()));
+            let clean = serde_json::to_value(self::masked(&masked))? == after;
+            found.push(Held { id: w.id, text: masked.text.clone(), clean });
             if apply {
-                // They may repeat the value.
-                s.cues.clear();
-                s.quote = s.quote.as_deref().map(|q| secrets::redact(q).0);
-                s.avoid = s.avoid.as_deref().map(|a| secrets::redact(a).0);
-                if let Some(f) = &mut s.fact {
-                    mask(f);
+                // Cues may repeat a value that no pattern knows by itself.
+                let (mut old, mut new) = (HashSet::new(), HashSet::new());
+                // The cues are what is asked about: they don't count.
+                let rest = |v: &Value| {
+                    let mut v = v.clone();
+                    v["cues"] = Value::Null;
+                    v
+                };
+                words(&rest(&before), &mut old);
+                words(&rest(&after), &mut new);
+                let gone: Vec<&String> = old.difference(&new).filter(|w| w.len() >= 6).collect();
+                let cues = w.save.cues.join(" ");
+                let held = masked.cues != w.save.cues || gone.iter().any(|g| cues.contains(g.as_str()));
+                w.save = masked;
+                if held {
+                    w.save.cues.clear();
                 }
                 e.owe();
                 write(e.conn(), &w)?;
@@ -561,10 +582,35 @@ pub fn secrets_in(e: &mut Engine, apply: bool) -> Result<Vec<(i64, String)>> {
         }
         Ok(found)
     })?;
-    if apply && !found.is_empty() {
-        e.wipe()?;
+    let out = !apply || found.is_empty() || e.wipe()?;
+    Ok((found, out))
+}
+
+/// `s` with what looks like a secret masked, in each of its fields.
+fn masked(s: &Save) -> Save {
+    let mut s = s.clone();
+    let c = secrets::redact_memory(&s.text, s.key.as_deref(), &s.tags);
+    (s.text, s.key, s.tags) = (c.text, c.key, c.tags);
+    let one = |t: &mut String| *t = secrets::redact(t).0;
+    s.cues.iter_mut().chain(&mut s.paths).for_each(one);
+    [&mut s.quote, &mut s.avoid, &mut s.ends_with].into_iter().flatten().for_each(one);
+    if let Some(f) = &mut s.fact {
+        mask(f);
     }
-    Ok(found)
+    s
+}
+
+/// The words of every string in `v`.
+fn words(v: &Value, into: &mut HashSet<String>) {
+    match v {
+        Value::String(s) => {
+            let cut = |c: char| c.is_whitespace() || "\"'`=:,;()[]{}<>".contains(c);
+            into.extend(s.split(cut).filter(|w| !w.is_empty()).map(str::to_string));
+        }
+        Value::Array(a) => a.iter().for_each(|v| words(v, into)),
+        Value::Object(o) => o.values().for_each(|v| words(v, into)),
+        _ => {}
+    }
 }
 
 fn mask(v: &mut Value) {

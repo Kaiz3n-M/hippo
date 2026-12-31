@@ -1454,6 +1454,18 @@ pub fn lines_of(engine: &Engine, id: i64) -> Result<Vec<(PathBuf, String)>> {
 
 /// Whether the file at `path` still has the text of line `sid`, or cannot be
 /// read to tell.
+/// Whether git tracks the file, so that its history and clones have it. Where
+/// git cannot be run, it may.
+pub fn in_git(path: &Path) -> bool {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return false };
+    std::process::Command::new("git")
+        .args(["ls-files", "--error-unmatch", "--"])
+        .arg(name)
+        .current_dir(dir)
+        .output()
+        .map_or(true, |o| o.status.success())
+}
+
 pub fn still_says(path: &Path, sid: &str) -> bool {
     match std::fs::read_to_string(path) {
         Ok(t) => lines(&t).0.get(sid).is_some_and(|l| {

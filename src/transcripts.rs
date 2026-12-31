@@ -9,15 +9,17 @@
 //! anything is written; what was said while saving was paused is not read; a
 //! project the user told it to ignore is neither read nor kept.
 
+use crate::mcp::GLOBAL;
 use crate::{day, inject, off_record, pause, private, project, secrets, session, text};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const INDEX: &str = "sessions-index.db";
 const IGNORED: &str = "sessions-ignore.json";
@@ -346,6 +348,11 @@ struct Exchange {
 }
 
 fn put(c: &Connection, file: i64, n: &mut i64, e: &mut Exchange) -> Result<()> {
+    // Each piece was masked; so is each column whole, which `holds_secret`
+    // reads.
+    for s in [&mut e.user, &mut e.said, &mut e.ran] {
+        *s = secrets::redact(s).0;
+    }
     match e.id {
         Some(id) => {
             c.prepare_cached("UPDATE ex SET said = ?2, ran = ?3 WHERE id = ?1")?
@@ -455,6 +462,7 @@ fn read(index: &Connection, path: &Path, cwd: &str, sid: &str, deaf: &[(f64, f64
                 let user = clean(&t, USER_CHARS);
                 if title.is_empty() {
                     title = user.split_whitespace().collect::<Vec<_>>().join(" ");
+                    title = secrets::redact(&title).0;
                     title = title.chars().take(TITLE_CHARS).collect();
                 }
                 (started, ended) = (if started == 0 { at } else { started }, ended.max(at));
@@ -557,8 +565,10 @@ pub fn holds_secret(home: &Path) -> Result<bool> {
         return Ok(false);
     }
     let c = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    let q = "SELECT user || char(10) || said || char(10) || ran FROM ex
-             UNION ALL SELECT title FROM files";
+    // Column by column, as each was masked: two together can read like a
+    // secret that neither holds.
+    let q = "SELECT user FROM ex UNION ALL SELECT said FROM ex
+             UNION ALL SELECT ran FROM ex UNION ALL SELECT title FROM files";
     // A damaged index is built again at its next use.
     let Ok(mut q) = c.prepare(q) else { return Ok(false) };
     let mut rows = q.query([])?;
@@ -570,32 +580,167 @@ pub fn holds_secret(home: &Path) -> Result<bool> {
     Ok(false)
 }
 
-/// Whether one exchange in the index says much of what one of `texts` says.
-pub fn says(home: &Path, texts: &[&str]) -> Result<bool> {
-    let path = home.join(INDEX);
-    if !path.exists() {
-        return Ok(false);
+/// Whether the transcripts of past sessions still say something that was
+/// deleted. Ordered: the more that is known and the wider to look, the higher.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Said {
+    #[default]
+    No,
+    /// It could not be looked up.
+    May,
+    Yes,
+    /// Of a note of every project: a session of any may say it.
+    All,
+}
+
+/// A note that was deleted.
+pub struct Gone<'a> {
+    pub ns: &'a str,
+    /// The session it was saved from.
+    pub sid: Option<&'a str>,
+    pub text: &'a str,
+}
+
+/// For how long the index is looked through, and for how long it is waited
+/// for. A deletion is done by now: nobody should sit waiting for this.
+const LOOK: Duration = Duration::from_millis(120);
+const BUSY: Duration = Duration::from_millis(250);
+
+/// Whether the transcript of the session of one of `gone` is there, or the
+/// index of past sessions finds one that says much the same; of a project's
+/// note only in a session of that project. Never fails: what cannot be read
+/// gives `May`.
+pub fn said(db: &Connection, home: Option<&Path>, claude: &Path, codex: &Path, gone: &[Gone]) -> Said {
+    let mut homes: HashMap<String, Home> = HashMap::new();
+    let mut theirs = |cwd: &str, ns: &str| {
+        let h = homes.entry(cwd.to_string()).or_insert_with(|| home_of(cwd, Some(db), None));
+        h.names.iter().any(|n| n == ns)
+    };
+    let mut out = Said::No;
+    if gone.iter().any(|g| g.sid.is_some()) {
+        let mut at: HashMap<String, PathBuf> = transcripts(claude)
+            .into_iter()
+            .filter_map(|p| Some((p.file_stem()?.to_str()?.to_string(), p)))
+            .collect();
+        for sid in gone.iter().filter_map(|g| g.sid) {
+            if !at.contains_key(sid)
+                && let Some(p) = rollout(&codex.join("sessions"), sid, 4)
+            {
+                at.insert(sid.to_string(), p);
+            }
+        }
+        for g in gone {
+            let Some(path) = g.sid.and_then(|s| at.get(s)) else { continue };
+            out = out.max(match cwd_of(path) {
+                _ if g.ns == GLOBAL => Said::All,
+                Some(cwd) if theirs(&cwd, g.ns) => wide(g.ns),
+                Some(_) => Said::No,
+                // Codex says where it ran in another way.
+                None => Said::May,
+            });
+        }
     }
-    let c = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-    let q = "SELECT e.user || char(10) || e.said || char(10) || e.ran
-             FROM fts JOIN ex e ON e.id = fts.rowid WHERE fts MATCH ?1 ORDER BY fts.rank LIMIT 30";
-    // A damaged index is built again at its next use.
-    let Ok(mut q) = c.prepare(q) else { return Ok(false) };
-    for t in texts {
-        let words: Vec<String> = crate::text::words(t).into_iter().map(|w| format!("\"{}\"", w.0)).collect();
+    let Some(path) = home.map(|h| h.join(INDEX)) else { return out };
+    if path.symlink_metadata().is_ok() {
+        // What is found for a note of every project says most.
+        let mut left: Vec<&Gone> = gone.iter().collect();
+        left.sort_by_key(|g| g.ns != GLOBAL);
+        out = out.max(indexed(&path, &left, out, &mut theirs).unwrap_or(Said::May));
+    }
+    out
+}
+
+/// What a find says of a note of `ns`. Every folder without a repository is
+/// `default`, and `sessions search` run in one does not see the others.
+fn wide(ns: &str) -> Said {
+    if ns == GLOBAL || ns == project::DEFAULT { Said::All } else { Said::Yes }
+}
+
+/// The file of Codex's session `sid`, in folders by the day.
+fn rollout(dir: &Path, sid: &str, deep: u8) -> Option<PathBuf> {
+    for f in std::fs::read_dir(dir).ok()?.flatten() {
+        let p = f.path();
+        if deep > 1 && p.is_dir() {
+            if let Some(found) = rollout(&p, sid, deep - 1) {
+                return Some(found);
+            }
+        } else if p.file_stem().is_some_and(|n| n.to_string_lossy().ends_with(sid)) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// The same from the index, in one go for all of `gone`: each word is looked
+/// up once, and each exchange read once.
+fn indexed(
+    path: &Path,
+    gone: &[&Gone],
+    known: Said,
+    theirs: &mut impl FnMut(&str, &str) -> bool,
+) -> Result<Said> {
+    let deadline = Instant::now() + LOOK;
+    let c = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    crate::busy::wait(&c, BUSY)?;
+    let mut cwds: HashMap<i64, String> = HashMap::new();
+    let mut q = c.prepare("SELECT id, cwd FROM files")?;
+    for r in q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+        let (id, cwd) = r?;
+        cwds.insert(id, cwd);
+    }
+    let mut with = c.prepare("SELECT rowid FROM fts WHERE fts MATCH ?1")?;
+    let mut row =
+        c.prepare("SELECT file, user || char(10) || said || char(10) || ran FROM ex WHERE id = ?1")?;
+    let mut hits: HashMap<String, Vec<i64>> = HashMap::new();
+    let mut read: HashMap<i64, (i64, HashSet<String>)> = HashMap::new();
+    let mut out = Said::No;
+    for g in gone {
+        let found = wide(g.ns);
+        if found <= out.max(known) {
+            continue;
+        }
+        let words: HashSet<String> = crate::text::words(g.text).into_iter().map(|w| w.0).collect();
         if words.len() < 3 {
             continue;
         }
-        let terms: HashSet<String> = crate::text::terms(t).into_iter().collect();
-        let mut rows = q.query([words.join(" OR ")])?;
-        while let Some(r) = rows.next()? {
-            let of: HashSet<String> = crate::text::terms(&r.get::<_, String>(0)?).into_iter().collect();
-            if crate::reach::alike(&terms, &of) {
-                return Ok(true);
+        let mut count: HashMap<i64, u32> = HashMap::new();
+        for w in words {
+            if Instant::now() > deadline {
+                return Ok(out.max(Said::May));
+            }
+            if !hits.contains_key(&w) {
+                let ids =
+                    with.query_map([format!("\"{w}\"")], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+                hits.insert(w.clone(), ids);
+            }
+            for id in &hits[&w] {
+                *count.entry(*id).or_default() += 1;
+            }
+        }
+        let mut near: Vec<(u32, i64)> =
+            count.into_iter().filter(|x| x.1 >= 3).map(|(id, n)| (n, id)).collect();
+        near.sort_unstable_by(|a, b| b.cmp(a));
+        let terms: HashSet<String> = crate::text::terms(g.text).into_iter().collect();
+        for (_, id) in near {
+            if Instant::now() > deadline {
+                return Ok(out.max(Said::May));
+            }
+            let (file, of) = match read.entry(id) {
+                Entry::Occupied(e) => e.into_mut(),
+                Entry::Vacant(e) => {
+                    let (file, t): (i64, String) = row.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    e.insert((file, crate::text::terms(&t).into_iter().collect()))
+                }
+            };
+            if crate::reach::alike(&terms, of)
+                && (g.ns == GLOBAL || cwds.get(file).is_some_and(|cwd| theirs(cwd, g.ns)))
+            {
+                out = found;
+                break;
             }
         }
     }
-    Ok(false)
+    Ok(out)
 }
 
 fn transcripts(claude: &Path) -> Vec<PathBuf> {

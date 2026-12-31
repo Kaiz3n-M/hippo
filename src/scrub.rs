@@ -46,18 +46,40 @@ pub fn empty(conn: &Connection) -> rusqlite::Result<bool> {
     Ok(run("PRAGMA wal_checkpoint(TRUNCATE)")? == 0)
 }
 
+/// The log of `db` was just emptied: take the note away, but only if nobody
+/// has committed since. Whoever owes does so with the write lock held, so
+/// with that lock here no deletion can lie between the look and the removal.
+pub fn pay(conn: &Connection, db: &Path) {
+    #[cfg(test)]
+    if let Some(meanwhile) = MEANWHILE.take() {
+        meanwhile(db);
+    }
+    if conn.execute_batch("BEGIN IMMEDIATE").is_err() {
+        return;
+    }
+    let mut log = db.as_os_str().to_owned();
+    log.push("-wal");
+    if std::fs::metadata(log).map_or(true, |m| m.len() == 0) {
+        paid(db);
+    }
+    let _ = conn.execute_batch("ROLLBACK");
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Run once between the emptying and the look.
+    pub static MEANWHILE: std::cell::Cell<Option<fn(&Path)>> = const { std::cell::Cell::new(None) };
+}
+
 /// Do what is owed, without waiting for anyone. The caller sets the wait of
 /// `conn` again.
 pub fn settle(conn: &Connection, db: &Path) {
     if !owed(db) {
         return;
     }
-    // Taken away first: what another process deletes and owes from here on
-    // may not be in what is emptied below.
-    paid(db);
     let _ = busy::wait(conn, Duration::ZERO);
-    if !matches!(empty(conn), Ok(true)) {
-        owe(db);
+    if matches!(empty(conn), Ok(true)) {
+        pay(conn, db);
     }
 }
 
@@ -74,4 +96,34 @@ pub fn watch(db: PathBuf, every: Duration) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_note_made_while_the_log_was_emptied_is_kept() {
+        let dir = std::env::temp_dir().join(format!("hippo-scrub-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("m.db");
+        let c = Connection::open(&db).unwrap();
+        c.execute_batch("PRAGMA journal_mode = WAL; CREATE TABLE t (x)").unwrap();
+        owe(&db);
+        // Another process deletes, and owes, between the emptying and the look.
+        MEANWHILE.set(Some(|db| {
+            let other = Connection::open(db).unwrap();
+            owe(db);
+            other.execute("INSERT INTO t VALUES (1)", []).unwrap();
+            // So that closing does not empty the log.
+            std::mem::forget(other);
+        }));
+        settle(&c, &db);
+        assert!(owed(&db), "its note was taken away");
+        settle(&c, &db);
+        assert!(!owed(&db));
+        drop(c);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

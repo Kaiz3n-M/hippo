@@ -461,7 +461,7 @@ fn stored(engine: &Engine, ns: &str) -> Result<Vec<(Fact, Option<i64>)>> {
 
 /// A fact that hippo made, here or in the store it was imported from (`settle`
 /// says which of those are). What the user saved under such a key is theirs.
-const MADE: &str = "(source = 'manifest' OR source = 'import' AND source_there = 'manifest')";
+pub(crate) const MADE: &str = "(source = 'manifest' OR source = 'import' AND source_there = 'manifest')";
 
 /// Imported by a hippo that did not keep where a memory came from: a fact only
 /// if both its key and its text are as hippo writes them.

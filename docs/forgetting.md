@@ -9,19 +9,24 @@ agent's `forget` tool) deletes the memory, the older values behind it if you say
 so, and what hippo-mem kept with it: tags, cues, the words quoted from the
 session, its vectors and index snapshots. What is deleted is overwritten in the
 database, and the write-ahead log is emptied. If another program is reading, or
-hippo-mem is stopped right after the deletion, the log is emptied later, and
-hippo-mem says so where it can.
+hippo-mem is stopped right after the deletion, both happen later: the old text
+is in the log until then, and hippo-mem says so where it can. Facts that
+hippo-mem itself read from your project's manifests say nothing private, and the
+log is not emptied for them.
 
 From the command line, the `forget` tool and the memory page, it also says where
 the text may still be, when that applies:
 
-- **Past sessions.** What was said in them stays in Claude Code's transcripts,
-  and `hippo-mem sessions` can find it there. Delete the transcript to remove
-  it. `sessions forget` only deletes the index, which is built again from the
-  transcripts.
-- **A team.** The line is gone from the file. Git history and other people's
-  clones keep it. If the file could not be written, the line is there until the
-  next sync.
+- **Past sessions.** Said when the transcript of the session the note came from
+  is there, or the index of past sessions finds one of this project that says
+  much the same (of a `global` note, of any project: `--all`). If that cannot be
+  looked up in a moment, it says "may". What was said stays in the transcripts:
+  delete them to remove it. `sessions forget` only deletes the index, which is
+  built again from them. A note with no session and no index says nothing, so
+  silence is not proof that no transcript has the text.
+- **A team.** The line is gone from the file. If git tracks the file, its history
+  and other people's clones keep it. If the file could not be written, the line
+  is there until the next sync.
 - **Model mode.** Facts it made from a note are memories of their own and stay.
   They are named, with the command that forgets them.
 - **A save that waits for your yes** on the same subject stays, and can still be
@@ -29,11 +34,16 @@ the text may still be, when that applies:
 
 ## `scan --apply`
 
-Masks what looks like a secret: in memories and their older values, and in saves
-that wait. It deletes the index of past sessions if that holds one (it is built
-again, masked). It does not rewrite a team's file, but says if one holds a
-secret. Secrets are found by patterns, which miss some. Rotate a credential that
-was stored.
+Masks what looks like a secret in memories and their older values, and in each
+field of the saves that wait; if one is not cleared by that, it says so and how
+to drop it. It deletes the index of past sessions if a message, answer, command
+or title in it holds one. The index is built again from the transcripts, which
+still hold the secret, with what the patterns recognise masked. It does not
+rewrite a team's file, but says if one holds a secret. If the note here is clean,
+`forget` alone would delete it for everybody: save it corrected with
+`remember --replaces <id>` first, then forget the old id, which takes the old
+line out. Secrets are found by patterns,
+which miss some. Rotate a credential that was stored.
 
 ## never-save
 

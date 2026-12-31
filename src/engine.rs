@@ -4822,10 +4822,10 @@ impl Engine {
         let (own, tx) = (self.begin()?, &self.conn);
         let count = || tx.query_row("SELECT count(*) FROM memories", [], |r| r.get::<_, i64>(0));
         let before = count()?;
-        let row = "SELECT namespace, superseded_by, key, tags FROM memories WHERE id = ?1";
-        let row: Option<(String, Option<i64>, Option<String>, String)> =
-            tx.query_row(row, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).optional()?;
-        let Some((ns, by, key, tags)) = row else { return Ok(None) };
+        let row = "SELECT namespace, superseded_by, tags FROM memories WHERE id = ?1";
+        let row: Option<(String, Option<i64>, String)> =
+            tx.query_row(row, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        let Some((ns, by, tags)) = row else { return Ok(None) };
         let (mut go, mut stay, mut from, mut i) = (vec![id], Vec::new(), Vec::new(), 0);
         let mut in_front = vec![0];
         // Whether each goes as undone, or only as the team has it as replaced.
@@ -4878,7 +4878,12 @@ impl Engine {
         for (id, g, tidied) in from.iter().filter(|f| by.is_none() && back(&f.1)) {
             crate::team::freed(tx, *id, *g, *tidied)?;
         }
+        // By who wrote them, not by the key: a user may save under a
+        // `manifest.` key too.
+        let theirs = format!("SELECT NOT coalesce({}, 0) FROM memories WHERE id = ?1", crate::stack::MADE);
+        let mut fact = true;
         for g in &go {
+            fact &= !tx.prepare_cached(&theirs)?.query_row([g], |r| r.get::<_, bool>(0))?;
             if files {
                 let q = "SELECT text FROM memories WHERE id = ?1";
                 self.gone.borrow_mut().push(tx.prepare_cached(q)?.query_row([g], |r| r.get(0))?);
@@ -4934,17 +4939,12 @@ impl Engine {
             "#{id} was not deleted: more would have gone than was to go. Nothing was changed"
         );
         // A fact read from a manifest is nothing private: see `take_out`.
-        if !crate::stack::is_fact(key.as_deref()) {
+        if !fact {
             self.owe();
         }
         own.map_or(Ok(()), rusqlite::Transaction::commit)?;
         killed()?;
-        Ok(Some(Cut {
-            went: go.len(),
-            stayed: !stay.is_empty(),
-            fact: crate::stack::is_fact(key.as_deref()),
-            ns,
-        }))
+        Ok(Some(Cut { went: go.len(), stayed: !stay.is_empty(), fact, ns }))
     }
 
     /// Text is about to be deleted or masked: note that the log is still to be
@@ -4987,7 +4987,7 @@ impl Engine {
         busy::wait(&self.conn, self.lock_wait.get())?;
         self.left.set(!emptied);
         if let Some(db) = &self.db {
-            if emptied { scrub::paid(db) } else { scrub::owe(db) }
+            if emptied { scrub::pay(&self.conn, db) } else { scrub::owe(db) }
         }
         Ok(emptied)
     }

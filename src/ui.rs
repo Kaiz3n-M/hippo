@@ -495,7 +495,7 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
                 v["alone"] = json!(back.alone);
             }
             // It is deleted: that is answered also if this can't be told.
-            let lines = reach::after(&e, Some(&app.home), before, &[]).map(|r| r.lines()).unwrap_or_default();
+            let lines = reach::after(&e, Some(&app.home), before, &[]).lines();
             if !lines.is_empty() {
                 v["elsewhere"] = json!(lines);
             }
@@ -564,8 +564,7 @@ async fn forget_chosen(State(app): State<App>, Json(b): Json<ChosenB>) -> Respon
                 let named: Vec<i64> = waiting::naming(e.conn(), &b.names)
                     .map(|w| w.iter().map(|w| w.id).collect())
                     .unwrap_or_default();
-                let reach = reach::after(&e, Some(&app.home), before, &named);
-                v["elsewhere"] = json!(reach.map(|r| r.about_lines()).unwrap_or_default());
+                v["elsewhere"] = json!(reach::after(&e, Some(&app.home), before, &named).about_lines());
             }
             Json(with_left(v, left.as_deref())).into_response()
         }

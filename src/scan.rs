@@ -59,43 +59,85 @@ pub fn scan(engine: &Engine) -> Result<Scan> {
 /// Secrets in what hippo-mem holds beside the memories: saves that wait, the
 /// index of past sessions, a team's file.
 fn beside(engine: &mut Engine, apply: bool, home: &Path, out: &mut dyn Write) -> Result<()> {
-    let waits = waiting::secrets_in(engine, apply)?;
+    let (waits, wiped) = waiting::secrets_in(engine, apply)?;
     if !waits.is_empty() {
         writeln!(out, "{} saves that wait for your yes hold what looks like a secret:", waits.len())?;
-        for (id, text) in &waits {
-            writeln!(out, "  w{id} {text}")?;
+        for w in &waits {
+            writeln!(out, "  w{} {}", w.id, w.text)?;
         }
-        writeln!(
-            out,
-            "{}",
-            if apply { "masked where they wait." } else { "mask them with: hippo-mem scan --apply" }
-        )?;
+        if !apply {
+            writeln!(out, "mask them with: hippo-mem scan --apply")?;
+        } else {
+            let left: Vec<String> = waits.iter().filter(|w| !w.clean).map(|w| format!("w{}", w.id)).collect();
+            if !left.is_empty() {
+                writeln!(
+                    out,
+                    "masking did not clear {0}: delete with hippo-mem review drop {0}",
+                    left.join(" ")
+                )?;
+            } else {
+                writeln!(out, "masked where they wait.")?;
+            }
+            if !wiped {
+                writeln!(out, "But {}.", crate::scrub::LEFT)?;
+            }
+        }
     }
-    if transcripts::holds_secret(home)? {
-        if apply {
-            transcripts::remove(home)?;
-            writeln!(
+    // The notes and the database still get their turn if the index fails.
+    match transcripts::holds_secret(home) {
+        Ok(false) => {}
+        Ok(true) if apply => match transcripts::remove(home) {
+            Ok(_) => writeln!(
                 out,
                 "the index of past sessions held what looks like a secret and is deleted: `hippo-mem sessions` \
-                 builds it again, masked. The transcripts themselves still hold it."
-            )?;
-        } else {
-            writeln!(
+                 builds it again, masking what it recognises. The transcripts themselves still hold it."
+            )?,
+            Err(x) => writeln!(
                 out,
-                "the index of past sessions holds what looks like a secret: scan --apply deletes the index, \
-                 which `hippo-mem sessions` builds again, masked."
-            )?;
-        }
+                "the index of past sessions holds what looks like a secret and could not be deleted: {x:#}"
+            )?,
+        },
+        Ok(true) => writeln!(
+            out,
+            "the index of past sessions holds what looks like a secret: scan --apply deletes the index, \
+             which `hippo-mem sessions` builds again, masking what it recognises."
+        )?,
+        Err(x) => writeln!(out, "the index of past sessions could not be looked at: {x:#}")?,
     }
     for (path, ids) in team::files_with_secrets(engine)? {
-        let ids: Vec<String> = ids.iter().map(i64::to_string).collect();
-        write!(out, "{} holds what looks like a secret, and masking does not rewrite it.", path.display())?;
-        if !ids.is_empty() {
-            write!(out, " `hippo-mem forget {}` takes those lines out.", ids.join(" "))?;
+        // To forget a note that is clean here would delete it for everybody.
+        let (mut clean, mut held) = (Vec::new(), Vec::new());
+        for id in ids {
+            if replaceable(engine, id)? { clean.push(id) } else { held.push(id.to_string()) }
         }
-        writeln!(out, " Git history keeps what was committed: rotate the credential.")?;
+        write!(out, "{} holds what looks like a secret, and masking does not rewrite it.", path.display())?;
+        if !held.is_empty() {
+            write!(out, " `hippo-mem forget {}` takes those lines out.", held.join(" "))?;
+        }
+        for id in clean {
+            write!(
+                out,
+                " The note here (#{id}) is clean, and `hippo-mem forget {id}` alone would delete it for \
+                 everybody. First save it corrected with `hippo-mem remember --replaces {id} \"the note\"`, \
+                 then forget {id}, which takes the old line out."
+            )?;
+        }
+        if team::in_git(&path) {
+            write!(out, " Git history keeps what was committed.")?;
+        }
+        writeln!(out, " Rotate the credential.")?;
     }
     Ok(())
+}
+
+/// Whether memory `id` is a note that still holds and has nothing in it that
+/// looks like a secret: one to correct, not only to forget.
+fn replaceable(engine: &Engine, id: i64) -> Result<bool> {
+    let q = "SELECT text, key, tags, superseded_by IS NOT NULL FROM memories WHERE id = ?1";
+    let (text, key, tags, old): (String, Option<String>, String, bool) =
+        engine.conn().query_row(q, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    let tags: Vec<String> = tags.split(',').map(str::to_string).collect();
+    Ok(!old && secrets::redact_memory(&text, key.as_deref(), &tags).kinds.is_empty())
 }
 
 fn describe(r: &Row, text: &str) -> String {
@@ -208,7 +250,10 @@ mod tests {
         let out = said(false);
         assert!(out.contains("w1 The bot logs in with [redacted]") && !out.contains(&tok), "{out}");
         assert!(out.contains("index of past sessions holds") && index.exists(), "{out}");
-        assert!(out.contains(&format!("`hippo-mem forget {id}`")), "{out}");
+        // The note here is clean: forgetting it would take it from everybody.
+        assert!(out.contains(&format!("remember --replaces {id}")), "{out}");
+        assert!(out.contains("would delete it for everybody"), "{out}");
+        assert!(!out.contains("Git history"), "no repository: {out}");
         assert!(said(true).contains("masked where they wait"));
         assert!(!index.exists());
         let out = said(true);
@@ -216,6 +261,77 @@ mod tests {
         let body: String = e.conn().query_row("SELECT body FROM waiting_saves", [], |r| r.get(0)).unwrap();
         assert!(!body.contains(&tok) && body.contains("[redacted]"), "{body}");
         drop(e);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_save_that_waits_is_looked_at_field_by_field() {
+        let dir = std::env::temp_dir().join(format!("hippo-scan-fields-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let tok = format!("ghp_{}", "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xYz2A4");
+        let mut e = Engine::open(&dir.join("m.db"), None).unwrap();
+        waiting::turn(e.conn(), true).unwrap();
+        let put = |e: &mut Engine, save: waiting::Save| {
+            waiting::put(e, waiting::Save { ns: "shop".into(), ..save }, None).unwrap();
+        };
+        // As a hippo that did not mask them left them.
+        put(
+            &mut e,
+            waiting::Save { text: "paths".into(), cues: vec!["bot login".into()], ..Default::default() },
+        );
+        put(
+            &mut e,
+            waiting::Save { text: "quoted".into(), cues: vec!["Zx81Qp77LmTT".into()], ..Default::default() },
+        );
+        let bodies = |e: &Engine| -> Vec<String> {
+            let mut q = e.conn().prepare("SELECT body FROM waiting_saves ORDER BY id").unwrap();
+            q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        for (n, body) in bodies(&e).into_iter().enumerate() {
+            let mut v: serde_json::Value = serde_json::from_str(&body).unwrap();
+            if n == 0 {
+                v["paths"] = serde_json::json!([tok]);
+                v["ends_with"] = serde_json::json!(tok);
+            } else {
+                v["text"] = serde_json::json!("The admin password = \"Zx81Qp77LmTT\"");
+            }
+            let q = "UPDATE waiting_saves SET body = ?1 WHERE id = ?2";
+            e.conn().execute(q, rusqlite::params![v.to_string(), n as i64 + 1]).unwrap();
+        }
+        // Another program in the middle of reading: the old text stays for now.
+        let reader = rusqlite::Connection::open(dir.join("m.db")).unwrap();
+        reader.execute_batch("BEGIN; SELECT count(*) FROM waiting_saves").unwrap();
+        let said = |e: &mut Engine| {
+            let mut out = Vec::new();
+            beside(e, true, &dir, &mut out).unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        let out = said(&mut e);
+        assert!(out.starts_with("2 saves") && out.contains(crate::scrub::LEFT), "{out}");
+        let after = bodies(&e);
+        assert!(!after[0].contains(&tok) && !after[1].contains("Zx81"), "{after:?}");
+        assert!(after[0].contains("bot login"), "a cue that held nothing: {after:?}");
+        reader.execute_batch("COMMIT").unwrap();
+        assert_eq!(said(&mut e), "");
+        drop((e, reader));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_index_is_looked_at_as_it_was_masked() {
+        let dir = std::env::temp_dir().join(format!("hippo-scan-columns-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        rusqlite::Connection::open(dir.join("sessions-index.db"))
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE files (title TEXT); CREATE TABLE ex (user TEXT, said TEXT, ran TEXT);
+                 INSERT INTO ex VALUES ('the db password:', 'correct-horse-9 is what you gave me', '');",
+            )
+            .unwrap();
+        assert!(!crate::secrets::find("the db password:\ncorrect-horse-9 is what you gave me").is_empty());
+        assert!(!transcripts::holds_secret(&dir).unwrap());
         let _ = std::fs::remove_dir_all(dir);
     }
 

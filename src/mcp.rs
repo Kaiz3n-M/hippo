@@ -1683,7 +1683,7 @@ impl Hippo {
         };
         // A forgotten shared memory is forgotten for the team too.
         self.team_sync(&mut e, &self.namespace);
-        let elsewhere = crate::reach::after(&e, self.home.as_deref(), elsewhere, &[]).map_err(err)?.told();
+        let elsewhere = crate::reach::after(&e, self.home.as_deref(), elsewhere, &[]).told();
         if let Some((mut back, left, key)) = back {
             back.look(&e).map_err(err)?;
             return ok(match (back.gone, key) {

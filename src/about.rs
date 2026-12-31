@@ -350,9 +350,12 @@ fn rows(e: &mut Engine, nss: &[String]) -> Result<Vec<Row>> {
     }
     let mut out = Vec::new();
     for ns in nss {
-        let mut s = e.conn().prepare_cached(
-            "SELECT id, text, key, tags, created_at, cues, superseded_by FROM memories WHERE namespace = ?1",
-        )?;
+        let q = format!(
+            "SELECT id, text, key, tags, created_at, cues, superseded_by, coalesce({}, 0)
+             FROM memories WHERE namespace = ?1",
+            stack::MADE
+        );
+        let mut s = e.conn().prepare_cached(&q)?;
         let got = s.query_map([ns], |r| {
             let tags: String = r.get(3)?;
             let mem = Memory {
@@ -372,10 +375,11 @@ fn rows(e: &mut Engine, nss: &[String]) -> Result<Vec<Row>> {
                 written: HashSet::new(),
                 tokens: HashSet::new(),
             })
+            .and_then(|row| Ok((row, r.get::<_, bool>(7)?)))
         })?;
         for r in got {
-            let mut r = r?;
-            if stack::is_fact(r.mem.key.as_deref()) || (r.next.is_none() && !live.contains(&r.mem.id)) {
+            let (mut r, made) = r?;
+            if made || (r.next.is_none() && !live.contains(&r.mem.id)) {
                 continue;
             }
             let key = r.mem.key.as_deref().unwrap_or("");
@@ -651,7 +655,7 @@ mod tests {
         let t = std::time::Instant::now();
         let (done, said) = run(&mut e, Some(&format!("{a} {b}\nyes\n")));
         assert!(
-            done && said.contains("Deleted 2 memories. ") && said.contains("But the deleted text"),
+            done && said.contains("Deleted 2 memories.\n") && said.contains("But the deleted text"),
             "{said}"
         );
         assert!(t.elapsed() < std::time::Duration::from_secs(9), "one wait for both: {:?}", t.elapsed());
