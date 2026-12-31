@@ -4,7 +4,7 @@
   built.py report [json OUT]
   built.py same OTHER           replies of REACH_OUT against those of another file: old, off and on
   built.py hooks [SIZE]         what the start and prompt hooks print for the first message of every task, 0.34.0, off and on
-  built.py time [SIZE]          two servers, off and on, the recorded wide calls by turns; the threads a user has
+  built.py time [SIZE]          three servers, REACH_OLD, off and on, the recorded wide calls by turns; the threads a user has
 One server at a time. Every recorded session begins with the session start hook, so the server knows from its receipts what was seen."""
 import json
 import os
@@ -102,40 +102,67 @@ def hooks(size):
     print(f"{len(said)} messages, {size} notes, printed something: {sum(map(bool, out['old']))} of {len(out['old'])}; the same bytes as 0.34.0: off {sum(a == b for a, b in zip(out['old'], out['off']))}, on {sum(a == b for a, b in zip(out['old'], out['on']))}")
 
 
+class Used:
+    """CPU ms and millions of instructions a process has used so far (macOS, proc_pid_rusage)."""
+
+    def __init__(self):
+        import ctypes
+        self.c, self.lib = ctypes, ctypes.CDLL("/usr/lib/libproc.dylib")
+        t = (ctypes.c_uint32 * 2)()
+        ctypes.CDLL(None).mach_timebase_info(t)
+        self.unit = t[0] / t[1] / 1e6
+
+    def __call__(self, pid):
+        # rusage_info_v4: a uuid of 16 bytes, then 64-bit numbers; the user and system time first, the instructions 29 further.
+        b = (self.c.c_uint64 * 64)()
+        assert self.lib.proc_pid_rusage(pid, 4, self.c.byref(b)) == 0
+        return (b[2] + b[3]) * self.unit, b[31] / 1e6
+
+
 def times(size):
     sys.argv[1:] = ["none"]
     import replay as P
     R, base = P.R, P.R.env
-    R.E["BLIND_BIN"] = exe = E["REACH_BIN"]
-    ss, calls = {}, []
-    for arm in ("off", "on"):
+    ss, calls, arms = {}, [], ("old", "off", "on")
+    for arm in arms:
         def env(h, _a=arm, **kw):
-            e = base(h, **kw, HIPPO_WIDE_RECALL=_a)
+            e = base(h, **kw, **(ARMS[_a] or {}))
             e.pop("RAYON_NUM_THREADS", None)
             return e
         R.env = env
+        R.E["BLIND_BIN"] = exe = E["REACH_OLD"] if arm == "old" else E["REACH_BIN"]
         h = R.home(f"time-{arm}")
-        R.copy(f"{E['REACH_WORK']}/h/built-{size}-on/hippo/memory.db" if os.path.exists(f"{E['REACH_WORK']}/h/built-{size}-on/hippo/memory.db") else P.K + "/master.db", h + "/hippo/memory.db")
+        R.copy(P.K + "/master.db", h + "/hippo/memory.db")
         c = sqlite3.connect(h + "/hippo/memory.db")
         c.execute("UPDATE memories SET namespace = ?", (R.NS,))
         c.commit()
-        print(arm, c.execute("SELECT count(*) FROM memories").fetchone()[0], "notes")
+        held = c.execute("SELECT count(*) FROM memories").fetchone()[0]
         c.close()
+        assert held == size, held
         R.hook(exe, h, "session-start", "s")
         ss[arm] = R.Server(h).ready()
     for x in map(json.loads, open(P.K + "/scale.jsonl", encoding="utf-8")):
         calls += [a for a, _ in x.get("recalled") or [] if a.get("query") and (a.get("k") or 0) > 10]
-    got, load = defaultdict(list), []
+    got, used, use = defaultdict(list), Used(), {"CPU ms": defaultdict(list), "million instructions": defaultdict(list)}
     for round_ in range(4):
         for j, a in enumerate(calls):
-            load.append(os.getloadavg()[0])
-            for arm in ("off", "on") if (j + round_) % 2 else ("on", "off"):
-                t = time.perf_counter()
+            turn = (j + round_) % 3
+            for arm in arms[turn:] + arms[:turn]:
+                before, t = used(ss[arm].p.pid), time.perf_counter()
                 ss[arm].call("tools/call", {"name": "recall", "arguments": a})
+                ms = 1e3 * (time.perf_counter() - t)
                 if round_:  # the first warms up
-                    got[arm].append(1e3 * (time.perf_counter() - t))
-    d = [y - x for x, y in zip(got["off"], got["on"])]
-    print(f"{len(d)} pairs, load {statistics.median(load):.1f}: off {statistics.median(got['off']):.0f} ms, on {statistics.median(got['on']):.0f}; the difference of a pair {statistics.median(d):+.1f}, quarters {statistics.quantiles(d)[0]:+.1f} and {statistics.quantiles(d)[2]:+.1f}")
+                    got[arm].append(ms)
+                    for name, x, y in zip(use, before, used(ss[arm].p.pid)):
+                        use[name][arm].append(y - x)
+    print(f"{len(got['on'])} calls each, load after {os.getloadavg()[0]:.1f}")
+    for name, v in {"wall ms": got, **use}.items():
+        out = f"  {name}: " + ", ".join(f"{a} {statistics.median(v[a]):.1f} ({min(v[a]):.0f} to {max(v[a]):.0f})" for a in arms)
+        for a, b in (("on", "off"), ("on", "old"), ("off", "old")):
+            d = [x - y for x, y in zip(v[a], v[b])]
+            q = statistics.quantiles(d)
+            out += f"; {a} less {b} {statistics.median(d):+.1f} ({q[0]:+.1f} to {q[2]:+.1f})"
+        print(out, flush=True)
     for s in ss.values():
         s.close()
 

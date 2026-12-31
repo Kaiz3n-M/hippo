@@ -39,7 +39,8 @@
   the recorded searches of 140 sessions with it brought every needed note to 135 of them instead of 118 with 700 notes in the project, to 80 instead of 35 with 5,000 and to 57 instead of 21 with 10,000, in replies of
   the same length. At 10,000 it also lost 27 needed notes the old replies had, and won 92. Of its bars, the one for losses (at most a third of the gains)
   on the half of the projects it was set for holds over the four sizes together (30%) and
-  **not at 5,000 and 10,000 notes by themselves** (36% each), and the one for time (10 ms more at 10,000 notes) @@TIME@@. All this is material
+  **not at 5,000 and 10,000 notes by themselves** (36% each), and the one for time (10 ms more
+  at 10,000 notes, on a quiet computer) could not be judged: 8 to 11 ms more were measured, on about 115, and 4% more CPU time. All this is material
   used while it was made and no blind test, and no agent worked with it: it stays off until both are done
   ([docs](docs/configuration.md#wide-recall), [record](eval/arrive/PLAN.md)).
 

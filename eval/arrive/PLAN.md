@@ -125,8 +125,10 @@ Both halves:
 | 3. characters at most 3% more | **held**: -1.5 to -0.9%; nothing stored for the task: +1.7% at 700, else fewer |
 | 4. the same bytes | **held**: 151 of 151 short replies at each size; switch off, all 243 wide ones too; start and prompt hooks, 224 of 224 outputs at 5,000 notes |
 | 5. dataset, sweep, heldout, dev, fresh, stack | **held**: off and on give the same output. Against 0.34.0 two rows of one table of fresh with equal figures swap places, off as well as on |
-| 6. at most 10 ms more at 10,000 notes, quiet computer | **not judged as asked: the computer was not quiet.** Medians of the difference of a pair +7.5, +9.1 and +9.2 ms at a load of 9 to 10 (107 to 109 ms without it), and +10.2 at a load of 18.6. It is near the bar |
+| 6. at most 10 ms more at 10,000 notes, quiet computer | **not judged as written: the computer was not quiet for three runs.** Medians from +7.5 to +10.6 ms; the one run that began under a load of 4.5 gave +10.6 ([below](#bar-6-in-time-and-in-work)) |
 | 7. each step alone | the wordings +7.6 points (+1.9 to +13.9), the conversation +14.6 (+8.8 to +20.9). Both stay |
+
+**Said plainly: bar 2 holds over the four sizes together and does not hold at 5,000 or at 10,000 notes by themselves. Bar 6 is not judged as written, and what there is lies on both sides of it.**
 
 **What missed or is weak:**
 
@@ -150,6 +152,33 @@ off all 144 rows are those of the first run.
 | with it on | 43 | 43 | 45 | 44 |
 
 The first message brings what it did (18, 3, 1 and 1 parts): this changes `recall` only. At 10,000 notes two of three tasks still lack a part, and 10,000 stays 37 points under 700 (47 before).
+
+## Merged with 0.35's branch (7af7b55), the build for the blind test
+
+sha256 `f0c3092c3d32ecc22fa18df59dddc2ccc764246cb42f5677a8778ea5045e8bb0`, against a build of 7af7b55 and against the build measured above (`built.py same`, `built.py hooks`).
+
+- **Switch off:** all 1,576 recorded searches over the four sizes give the bytes of 7af7b55, and so do 448 outputs of the start and prompt hooks (at 700 and 5,000 notes).
+- **Switch on:** all 1,576 give the bytes of the build measured above. No difference anywhere, so the figures above stand.
+- **What a session got at its start counts as seen,** with all notes or with `--newest-notes`, if it was given in full; a long one that was only named does not, nor one that no hook printed once the next message has
+  found that out. This was so without a change, and now has a test. With the real hooks on five projects of 44 to 54 notes ([start.py](start.py)): the notes printed in full and those in the receipt are the same ones;
+  of 60 searches in sessions with the 8 or 9 newest notes 17 notes were added, none from the start, and 17 seen ones left out and named; in 60 with all notes nothing was added, as there was nothing the session had not had.
+- **One case is open:** a compaction in the middle of a turn whose hook fails to print a part. Until the next message that part counts as given, so a note of it can be left out of a reply. It is named there.
+
+## Bar 6 in time and in work
+
+The build for the blind test and one of 7af7b55 (`built.py time`), 10,000 notes, 204 wide searches for each in a run, the servers by turns, medians; in brackets the middle half of the differences of a pair.
+
+| run | load before | 7af7b55 | off | on | on less off, ms | on less 7af7b55, ms |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 10.7 | 113 ms | 116 ms | 126 ms | +7.8 (+0.2 to +15.4) | +9.4 |
+| 2 | 18.8 | 111 | 113 | 122 | +8.9 (+1.6 to +16.0) | +9.8 |
+| 3 | 14.8 | 110 | 110 | 120 | +8.1 (+1.4 to +15.2) | +6.8 |
+| **4, all build locks held** | **3.8** | 123 | 125 | 137 | **+10.6** (+0.3 to +20.8) | +11.8 |
+
+Three runs of the last kind were planned; in two hours there was one chance. It is over the bar by 0.6 ms, the earlier ones are under it. **So the bar is neither held nor clearly missed.** A single `recall` keeps six or seven cores busy (740 ms of
+CPU in 113 ms), so the timing itself brings the load to 12 and more, and the loads given for the earlier runs are partly its own.
+
+What does not depend on the load: with it on a search takes **229 to 241 million instructions more, 6%** (3,790 without), and 26 to 36 ms more CPU time, 4%. Off, the difference to 7af7b55 is within 14 million, both ways.
 
 ## Files
 
