@@ -1,0 +1,20 @@
+{
+ "b": {
+  "bin": "hippo340own",
+  "sha256": "e48a460bd476c175c0431cae8253ee638f16adeaa67cd52d4894328181d59c80",
+  "env": {},
+  "setup": [
+   "--all-notes",
+   "4000"
+  ]
+ },
+ "o": {
+  "bin": "hippo340own",
+  "sha256": "e48a460bd476c175c0431cae8253ee638f16adeaa67cd52d4894328181d59c80",
+  "env": {},
+  "setup": [
+   "--all-notes",
+   "0"
+  ]
+ }
+}

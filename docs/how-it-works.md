@@ -2155,6 +2155,14 @@ directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
 
+Measured in December 2026, on 0.33 and 0.34, each in a small trial on projects used before that could only stop the idea:
+- **Clearer words in the notes that `capture` writes**: "Decided, not built yet" and "Still open, waiting for" instead of "planned" or "proposed".
+  Agents had followed notes worded like that less often than plain ones. The new words changed nothing for the better: 127 of 200 such parts of a
+  decision kept, 132 before ([eval/wording](../eval/wording/PILOT.md)).
+- **A line above the notes** saying that a decision holds though the task does not name it, or asking to hear what was left out: 12 and 15 of 37 tasks
+  right, 16 without the line ([eval/heading](../eval/heading/PILOT.md)). A stronger model made the difference that words did not
+  ([benchmarks](benchmarks.md#small-projects-with-all-notes)).
+
 Measured in December 2026, on 0.30 and 0.31:
 - **Asking the agent whether a note still holds when it changes the line the note is about.** In its blind run 36 of 80
   outdated notes were asked about (50% was the bar), and 54 of 102 questions were needless, one for 4.3 edits (one for 10

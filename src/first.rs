@@ -443,7 +443,25 @@ mod wire {
         let others = servers(&dir, &name).iter().filter(|p| !mine.contains(p) && connect(p).is_ok()).count();
         // One that was killed is none; one whose queue is full is there.
         let there = |p: &&PathBuf| process(p).is_some_and(crate::embed::alive);
-        Ok((mine.iter().filter(there).map(ask).collect(), others))
+        let all: Vec<Option<Can>> = mine.iter().filter(there).map(ask).collect();
+        // None to be found: it may be that none can be. Some disks have no sockets (exFAT).
+        if all.is_empty()
+            && others == 0
+            && std::fs::symlink_metadata(&dir).is_ok()
+            && let Err(e) = try_socket(&dir)
+        {
+            return Err(format!("no socket can be made in {}: {e}", dir.display()));
+        }
+        Ok((all, others))
+    }
+
+    /// Make a socket in `dir` as a server does, and take it away again.
+    fn try_socket(dir: &Path) -> std::io::Result<()> {
+        // No server's name, and shorter than one.
+        let path = dir.join(format!(".s{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        UnixListener::bind(&path)?;
+        std::fs::remove_file(&path)
     }
 
     /// A question that is asked.
@@ -914,6 +932,23 @@ mod tests {
         let far = h.join("a".repeat(120));
         assert!(listen(&far, &db, "p", L, || Can::Choose, |_, _| Choice::Yours).is_none(), "too long a path");
         assert!(running(&far, &db, "p", L).is_err_and(|e| e.contains("too long")));
+        let _ = std::fs::remove_dir_all(&h);
+    }
+
+    #[test]
+    fn a_folder_that_takes_no_socket_is_said_to_take_none() {
+        let h = home("n");
+        let db = h.join("memory.db");
+        let (dir, ..) = place(&h, &db, "p", L);
+        private::create_dir_all(&dir).unwrap();
+        assert!(running(&h, &db, "p", L).is_ok(), "no server, but there could be one");
+        // Stands for a disk without sockets: files can be written, the socket not be made.
+        std::fs::create_dir(dir.join(format!(".s{}", std::process::id()))).unwrap();
+        let (ok, said) = state(&h, &db, "p", L, None);
+        assert!(!ok && said.contains("no socket can be made in"), "{said}");
+        // Where a server does answer, nothing is tried.
+        let _l = listen(&h, &db, "p", L, || Can::Choose, |_, _| Choice::Yours).unwrap();
+        assert!(running(&h, &db, "p", L).is_ok());
         let _ = std::fs::remove_dir_all(&h);
     }
 

@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "the organiser at the gate wants to tick our people off as they arrive. add sign_in(duty, members) to semaphore/notices.py: a list of strings, one for each member on the duty's team, saying who they are and what level they hold."
+  ]
+ }
+]
