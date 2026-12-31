@@ -1,4 +1,4 @@
 {
- "a": {"bin": "hippo-wide-blind", "sha256": "f0c3092c3d32ecc22fa18df59dddc2ccc764246cb42f5677a8778ea5045e8bb0", "setup": [], "env": {}, "mcp": {}},
- "b": {"bin": "hippo-wide-blind", "sha256": "f0c3092c3d32ecc22fa18df59dddc2ccc764246cb42f5677a8778ea5045e8bb0", "setup": [], "env": {}, "mcp": {"HIPPO_WIDE_RECALL": "on"}}
+ "a": {"bin": "hippo-wide-blind", "sha256": "9b3b8f083ad64665f3aae877f9860ca8b1ce94fe1c24902c70c3221e2ef305d4", "setup": [], "env": {}, "mcp": {}},
+ "b": {"bin": "hippo-wide-blind", "sha256": "9b3b8f083ad64665f3aae877f9860ca8b1ce94fe1c24902c70c3221e2ef305d4", "setup": [], "env": {}, "mcp": {"HIPPO_WIDE_RECALL": "on"}}
 }

@@ -4,8 +4,8 @@
 ends. It says nothing of what the agent then does. **No gain in tasks done may be claimed from it**, whatever tasks
 done show: they are a guard here, and too few to prove a gain.
 
-31 December 2026. **Plan, bars, form and material are frozen ([FROZEN.md](FROZEN.md)); the build is not. No session of an arm
-has run.** The change is the rule of
+31 December 2026. **Plan, bars, form, material, build and runner are frozen ([FROZEN.md](FROZEN.md)), before any session of an arm on
+the 19.** The change is the rule of
 eval/arrive (branch p-arrive): with `k` above 10, `also` counts, and notes of a reply's conversation come along.
 It is built behind a switch. It becomes the default only if every bar below holds. One run, no third try for this
 version of the rule.
@@ -75,8 +75,7 @@ task with one arm missing is run in both again.
 
 - **today:** one build's `recall`, as `setup claude-code` leaves it.
 - **new:** the same build with `HIPPO_WIDE_RECALL=on` in the environment of the MCP server.
-- **The build is not frozen yet:** the same rule may come in a cheaper build on top of 0.35.0, with identical output. Its
-  sha256 goes into FROZEN.md before the first measured session.
+- The build is the cheaper one of the same rule on 0.35.0 (commit 39c3f53), with identical output; sha256 in FROZEN.md.
 - **Grep (no bar, only if money is left):** newest notes in `CLAUDE.md` up to 150,000 characters, the rest in
   `notes/`, as in eval/scale, on 12 to 36 tasks. Its commands are searched for any that drop lines by a pattern;
   what each pattern drops of fillers and of own notes is told.
@@ -246,7 +245,6 @@ first measured session.
 
 ## Open
 
-- The build's sha256 (above).
 - The second blind test's notes as fillers: 2,428 captured notes of its 42 projects, now open; with the 316 of earlier
   material enough to fill each store to 2,500.
 - `recall`'s share of the parts: an agent that asks little (at 2,000 notes and more the first message brings
