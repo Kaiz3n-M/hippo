@@ -241,7 +241,7 @@ There is no code among it any more: only the message is used.
 
 **The runner,** [blind/run.py](blind/run.py), was tried from end to end on [blind/example](blind/example), one small project made for that by the author of the rule, with [a stand-in](blind/standin.py) for the model. Its figures say nothing.
 
-**Frozen** with the commit that holds this sentence: program, rule, bars, format and runner. The build (release, macOS on Apple silicon) has the sha256
+**Frozen** with the commit in which this sentence was written, a commit on a working branch, not public: program, rule, bars, format and runner. The build (release, macOS on Apple silicon) has the sha256
 `eeb7f23d54bcb6bdab2ce0cb477afc341eace7509575f2095ceef0b2c5b422fa`; the report prints that of the one it was given. It still calls itself 0.32.2. The one it is held against is 0.32.2,
 `115d27d58e94a7166f7ccae6be676b5f856e6156e2f8d11c55698ac3a07c296a`.
 `run.py check`, `read` (then the marks), `run`, `time`, `report`, each once, in this order.

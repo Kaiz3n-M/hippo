@@ -70,8 +70,15 @@ impl Home {
     fn fake_claude(&self) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
         let (p, log) = (self.root.join("bin/claude"), self.root.join("claude-args"));
-        let script =
-            format!("#!/bin/sh\necho \"$@\" >> '{}'\ncase \"$2\" in get) exit 1;; esac\n", log.display());
+        // `mcp remove` takes the entry out of the record, as the real one does.
+        let perl = r#"local $/; my $d = decode_json(<>); delete $d->{mcpServers}{$n}; print encode_json($d)"#;
+        let script = format!(
+            "#!/bin/sh\necho \"$@\" >> '{}'\ncase \"$2\" in get) exit 1;; esac\nf='{}'\n\
+             if [ \"$2\" = remove ] && [ -f \"$f\" ]; then\n\
+             /usr/bin/perl -MJSON::PP -e 'my $n = shift; {perl}' \"$5\" \"$f\" > \"$f.new\" && /bin/mv \"$f.new\" \"$f\"\nfi\n",
+            log.display(),
+            self.at(".claude/.claude.json").display()
+        );
         std::fs::write(&p, script).unwrap();
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
         log

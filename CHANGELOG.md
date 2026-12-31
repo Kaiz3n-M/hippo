@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fixed
+
+- `hippo-mem setup claude-code` ended in a panic if `.claude.json` was JSON of another form than Claude Code writes (`[]`,
+  `{"mcpServers": []}`). It now says what is wrong with the file, leaves it as it is and exits with 1; `doctor` says it too.
+- `setup` no longer writes over what stands in an agent's file where the servers or hooks belong, if it is not a map of them and not
+  empty (`null`, `[]`). It names the file and the key and exits with 1.
+- The same for one event of the hooks: with `{"hooks": {"SessionStart": "x"}}` setup said that all was done, without that hook in it,
+  and for Cursor `doctor` said "ok".
+- `doctor` names a `.claude.json` that is broken also where nothing of hippo-mem is set up in Claude Code. What `setup` and
+  `uninstall --dry-run` say beforehand takes such a file into account.
+- If `.claude.json` breaks or is emptied while setup moves the server, setup says so, exits with 1 and no longer sends you to that
+  file for the values of `env`.
+- `hippo-mem capture on` checks first whether its SessionEnd hook can be put into Claude Code's `settings.json`. If not (the file is
+  broken, or something else than a list stands under `SessionEnd`), it names the file and the key, changes nothing and exits with 1.
+  In 0.33.0 and before, capture was switched on all the same, in the second case without a word about the missing hook: sessions were
+  then still read before they were compacted and when the next one started. `hippo-mem capture status` now says if that hook is missing.
+- `hippo-mem capture off` says that capture is off also where that file is broken; it was off, but only the error was shown.
+- `setup` says that the server's old name was removed only once it is gone from Claude Code's record.
+
+## 0.33.0
+
 ### Measured
 
 - **With all notes before it at the start, an agent fixed 68 of 81 bugs the way an earlier conversation had decided; with hippo-mem
@@ -9,6 +30,9 @@
   default, by 20 points, as long as it is small enough to be loaded, and `--all-notes` closes that gap: +18.5 points (95%: +6.2 to
   +33.3), no clear difference to the file. It costs: a session 2.6 times as much as by default, a bug fixed about twice. One library with
   about 320 notes, one model (Claude Haiku 5.5), and bugs that the setting was made for ([record](eval/sdebench/whole/README.md)).
+- **How much comes into view by default of what had been saved and was needed: about 44% with 650 notes in the store, 40% with 1,650**,
+  on six new invented projects. 29 of the 251 parts had never been saved; of all parts it is about 39% and 35%. Telling the rest of a conversation with each message was tried on them. It brought 5 points more where our bar, set
+  before, was 10, and most of what it told was about something else. So it is not in this version ([record](eval/unseen/blind/RESULT.md)).
 
 ### Changed
 
@@ -26,11 +50,22 @@
 
 ### Fixed
 
+- **After hippo-mem had moved, Claude Code's MCP server still ran the old file. Once that was deleted, `recall`, `remember` and the
+  second look were gone, and `setup` and `doctor` said that all was well.** It hits you if you ever set hippo-mem up from another
+  folder, or under another file name, than now. **Running `hippo-mem setup claude-code` once mends it**: it moves the entry to the
+  running program and keeps what else is in it (arguments, `env`). One of our entries is registered at every step; if `claude` fails,
+  one stays, and you are given the commands.
+- `hippo-mem doctor` exits with 1 when the program of a server is gone, also for the other agents, and warns when Claude Code's server
+  and hooks run different programs.
+- `uninstall` and `setup` no longer take away a hook of yours that runs hippo-mem among other things
+  (`my-backup.sh && hippo-mem hook stop`). They name it and leave it.
+- `setup claude-code` works where a hook of ours was written by hand without a `timeout`; it stopped with "`hooks.Stop` is not an object".
 - `uninstall` and `setup` know the entries of a program with a version in its name (`hippo-mem-0.33.0`), whichever version or plain
   `hippo-mem` runs, and those of the running program whatever it is called. They stayed, or were there twice.
 - `uninstall` tells what runs hippo-mem from what only looks like it. Another tool's server is no longer named because a folder called
   hippo-mem is among its arguments or its own name begins alike (`hippo-mem-proxy`). What you wrote by hand is: by `npx`, `env` or
-  `sh -c`, or from a folder with a space in its name. It also lists half-written files that a stopped setup left.
+  `sh -c`, or from a folder with a space in its name; where it can't be sure, it says "look at it yourself". It also lists
+  half-written files that a stopped setup left.
 - `hippo-mem last` knows every note that a session started with. It kept 300, and said of others that they were not shown.
 - A `claude` that hangs during setup ends as well when the terminal is closed or setup is killed. With `nohup` setup goes on.
 

@@ -786,7 +786,10 @@ fn doctor_points_to_all_notes_where_they_would_fit() {
 fn setup_says_how_many_notes_there_are_and_what_they_take() {
     let p = Place::new("needs", 0);
     let setup = |args: &[&str]| p.run("shop", &[&["setup", "claude-code"], args].concat(), "");
-    std::fs::write(p.0.join("claude/.claude.json"), "{}").unwrap();
+    // Registered already, so that no `claude` is needed: where the tests run there may be none.
+    let ours = json!({"type": "stdio", "command": env!("CARGO_BIN_EXE_hippo-mem"), "args": ["serve"]});
+    std::fs::write(p.0.join("claude/.claude.json"), json!({"mcpServers": {"hippo-mem": ours}}).to_string())
+        .unwrap();
     assert!(!setup(&[]).contains("tokens in all"), "no notes");
     p.import((0..30).map(|i| format!("Kiln {i} {}", "heats the glaze slowly ".repeat(10))));
     let said = setup(&[]);

@@ -360,8 +360,12 @@ pub fn set(text: &str, path: &[&str], value: &Value) -> Result<String> {
     let (root, _) = parse_nodes(text)?;
     let mut node = &root;
     for (i, key) in path.iter().enumerate() {
-        if node.members.is_none() || node.list {
-            bail!("`{}` is not an object", path[..i].join("."));
+        // An item of a list by its number, if it is there.
+        if node.members.is_none() || node.list && member(node, key).is_none() {
+            match i {
+                0 => bail!("not an object"),
+                _ => bail!("`{}` is not an object", path[..i].join(".")),
+            }
         }
         if let Some(m) = member(node, key) {
             if i + 1 < path.len() {

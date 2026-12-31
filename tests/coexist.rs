@@ -784,6 +784,500 @@ fn a_server_that_reads_a_folder_called_hippo_mem_is_not_ours() {
     }
 }
 
+/// A `claude` that keeps its record as the real one does (2.1.358), and fails at the calls that
+/// `FAIL` names: "add hippo-mem" fails at adding that one.
+#[cfg(unix)]
+const CLAUDE: &str = r#"#!/usr/bin/perl
+use strict; use JSON::PP;
+my $f = "$ENV{CLAUDE_CONFIG_DIR}/.claude.json";
+if ($ARGV[0] eq "--version") { print "2.1.358 (Claude Code)\n"; exit 0 }
+my $j = JSON::PP->new->pretty->canonical;
+sub all { local $/; open(my $h, "<", $f) or return {}; my $t = <$h>; $j->decode($t) }
+my $d = all(); my $s = $d->{mcpServers} ||= {};
+my ($verb, $n, $after) = ($ARGV[1], "", "");
+for my $i (0..$#ARGV) { $n = $ARGV[$i + 2] if $ARGV[$i] eq "--scope" }
+$n = $ARGV[2] if $verb eq "get";
+open(my $l, ">>", "$ENV{CLAUDE_CONFIG_DIR}/calls"); print $l join(" ", @ARGV[1..$#ARGV]), " | ", join(",", sort keys %$s), "\n";
+if (open(my $h, "<", "$ENV{CLAUDE_CONFIG_DIR}/fail")) { while (<$h>) { chomp; if ($_ eq "$verb $n") { print STDERR "no rights\n"; exit 1 } exit 0 if $_ eq "lies $verb $n"; $after = $1 if $_ =~ /^(hangs|errs|breaks|empties) after \Q$verb $n\E$/ } }
+if ($verb eq "get") { exit(exists $s->{$n} ? 0 : 1) }
+if ($verb eq "remove") {
+  if (!exists $s->{$n}) { print STDERR "No MCP server named \"$n\" in user scope\n"; exit 1 }
+  delete $s->{$n};
+} else {
+  if (exists $s->{$n}) { print STDERR "MCP server $n already exists in user config\n"; exit 1 }
+  if ($verb eq "add-json") { $s->{$n} = $j->decode($ARGV[-1]) }
+  else { my $i = 0; $i++ while $ARGV[$i] ne "--"; $s->{$n} = {type => "stdio", command => $ARGV[$i + 1], args => [@ARGV[$i + 2..$#ARGV]], env => {}} }
+}
+open(my $h, ">", $f) or die; print $h $j->encode($d); close $h;
+sleep 60 if $after eq "hangs";
+if ($after eq "breaks") { open(my $b, ">", $f); print $b "{\"mcpServers\": {\"hip"; close $b; print STDERR "disk full\n"; exit 1 }
+if ($after eq "empties") { open(my $b, ">", $f); close $b; exit 0 }
+if ($after eq "errs") { print STDERR "boom\n"; exit 1 }
+"#;
+
+/// The server stayed at the first program's path: once that was deleted, recall was gone, and
+/// setup and doctor said that all was well.
+#[cfg(unix)]
+#[test]
+fn setup_moves_the_server_to_the_program_that_runs() {
+    let h = Home::new("moved");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    let me = h.exe.display().to_string();
+    let run = |args: &[&str]| {
+        let out = h.run_with(&["bin"], args, "", &[("HIPPO_TEST_CLAUDE_MS", "2500")]);
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    let fail = |at: &str| std::fs::write(h.at("claude/fail"), at).unwrap();
+    let calls = || std::fs::read_to_string(h.at("claude/calls")).unwrap_or_default();
+    let gone = "/gone/hippo-mem";
+    let plain = json!({"type": "stdio", "command": gone, "args": ["serve"], "env": {}});
+    let more = json!({"type": "stdio", "command": gone, "args": ["-n", "work", "serve"], "env": {"KEY": "s3cr\"et"}, "timeout": 9000});
+    let other = json!({"command": gone, "args": ["serve"]});
+    let set = |e: &Value| h.write(&record, &json!({"mcpServers": {"hippo-mem": e, "memory": other}}));
+    let servers = || h.json(&record)["mcpServers"].clone();
+    for old in [&plain, &more] {
+        set(old);
+        let (code, text) = run(&["doctor"]);
+        assert!(code == 1 && text.contains("its program is gone (/gone/hippo-mem)"), "{text}");
+        assert!(text.contains("setup claude-code") && !text.contains("registered in Claude Code"), "{text}");
+        let (_, text) = run(&["setup", "claude-code", "--dry-run"]);
+        assert!(
+            text.contains(&format!("would move the MCP server `hippo-mem` from {gone} to {me}")),
+            "{text}"
+        );
+        assert_eq!(servers()["hippo-mem"], *old);
+        let _ = std::fs::remove_file(h.at("claude/calls"));
+        let (code, text) = run(&["setup", "claude-code"]);
+        assert!(code == 0 && text.contains(&format!("moved from {gone} to {me}")), "{text}");
+        let mut new = old.clone();
+        new["command"] = json!(me);
+        assert_eq!(servers(), json!({"hippo-mem": new, "memory": other}), "{text}");
+        // One of ours was there at each step.
+        let steps = calls();
+        assert!(steps.lines().all(|l| l.split(" | ").nth(1).unwrap().contains("hippo-mem")), "{steps}");
+        let (code, text) = run(&["doctor"]);
+        assert!(code == 0 && text.contains("registered in Claude Code"), "{text}");
+        let (_, text) = run(&["setup", "claude-code"]);
+        assert!(text.contains("already registered"), "{text}");
+    }
+    // Whatever fails: one of ours is there, and the user is told what to run.
+    for (at, code_is, names) in [
+        ("add hippo-mem-2\nadd-json hippo-mem-2", 1, "hippo-mem,memory"),
+        ("remove hippo-mem", 1, "hippo-mem,memory"),
+        ("add-json hippo-mem", 1, "hippo-mem-2,memory"),
+        ("remove hippo-mem-2", 0, "hippo-mem,hippo-mem-2,memory"),
+    ] {
+        set(&more);
+        fail(at);
+        let (code, text) = run(&["setup", "claude-code"]);
+        let now = servers();
+        let mut there: Vec<&String> = now.as_object().unwrap().keys().collect();
+        there.sort();
+        assert_eq!(
+            (code, there.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(",").as_str()),
+            (code_is, names),
+            "{at}: {text}"
+        );
+        if code == 1 {
+            assert!(text.contains("claude mcp add-json --scope user hippo-mem '"), "{at}: {text}");
+            assert!(!text.contains("s3cr"), "a secret is shown: {text}");
+            let both = text.contains("claude mcp remove --scope user hippo-mem\n");
+            assert_eq!(text.contains("copy the values of `env` first"), both, "{at}: {text}");
+        }
+        fail("");
+        // The next setup mends it, and nothing that was in it is lost.
+        let (code, text) = run(&["setup", "claude-code"]);
+        let mut new = more.clone();
+        new["command"] = json!(me);
+        assert_eq!((code, servers()), (0, json!({"hippo-mem": new, "memory": other})), "{at}: {text}");
+    }
+    // `claude` does its work and then hangs or fails: what counts is the record.
+    for how in ["hangs", "errs"] {
+        for step in ["add-json hippo-mem-2", "remove hippo-mem", "add-json hippo-mem", "remove hippo-mem-2"] {
+            set(&more);
+            fail(&format!("{how} after {step}"));
+            let (code, text) = run(&["setup", "claude-code"]);
+            let mut new = more.clone();
+            new["command"] = json!(me);
+            let there = json!({"hippo-mem": new, "memory": other});
+            assert_eq!((code, servers()), (0, there), "{how} after {step}: {text}");
+            assert!(
+                text.contains("moved from") && !text.contains("still there"),
+                "{how} after {step}: {text}"
+            );
+        }
+    }
+    // An entry under the old name goes only once the new one is seen.
+    let mut old = more.clone();
+    old["command"] = json!("/gone/hippo");
+    h.write(&record, &json!({"mcpServers": {"hippo": old}}));
+    fail("lies add-json hippo-mem");
+    let (code, text) = run(&["setup", "claude-code"]);
+    assert_eq!((code, servers()), (1, json!({"hippo": old})), "{text}");
+    // Only the spare one has the values: the user is sent there.
+    set(&more);
+    fail("hangs after remove hippo-mem\nadd-json hippo-mem");
+    let (code, text) = run(&["setup", "claude-code"]);
+    assert_eq!((code, servers()["hippo-mem-2"]["env"].clone()), (1, more["env"].clone()), "{text}");
+    assert!(
+        text.contains("called `hippo-mem-2` now") && text.contains("<KEY from `hippo-mem-2` in "),
+        "{text}"
+    );
+    fail("");
+    // The new entry can't be added, the old one can: it is put back.
+    set(&plain);
+    std::fs::write(h.root.join("bin/claude"), CLAUDE.replace("if ($verb eq \"get\")", "if ($verb eq \"add\" && $n eq \"hippo-mem\" && $ARGV[-2] ne \"/gone/hippo-mem\") { print STDERR \"no\\n\"; exit 1 }\nif ($verb eq \"get\")")).unwrap();
+    let (code, text) = run(&["setup", "claude-code"]);
+    assert_eq!((code, servers()), (1, json!({"hippo-mem": plain, "memory": other})), "{text}");
+    assert!(text.contains("It still runs /gone/hippo-mem"), "{text}");
+    // Without `claude` the commands are given.
+    std::fs::remove_file(h.root.join("bin/claude")).unwrap();
+    let (code, text) = run(&["setup", "claude-code"]);
+    assert!(code == 1 && text.contains("claude mcp remove --scope user hippo-mem"), "{text}");
+    assert!(
+        text.contains(&format!("claude mcp add --transport stdio --scope user hippo-mem -- {me} serve")),
+        "{text}"
+    );
+}
+
+/// A `.claude.json` that is JSON but no settings made setup panic. Other agents' files: what
+/// stood where the servers belong was written over.
+#[cfg(unix)]
+#[test]
+fn a_file_of_the_wrong_kind_is_named_and_left() {
+    let h = Home::new("kind");
+    script(&h, "bin/claude", CLAUDE);
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    let record = h.at("claude/.claude.json");
+    let name = record.display().to_string();
+    let none = format!("{name} holds no settings");
+    let other = format!("{name} holds something else than servers under `mcpServers`");
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    for (t, why) in [
+        ("[]", &none),
+        ("\"x\"", &none),
+        (r#"{"mcpServers":[]}"#, &other),
+        (r#"{"mcpServers":"x"}"#, &other),
+        (r#"{"mcpServers":[{"command":"/x/hippo-mem","args":["serve"]}]}"#, &other),
+    ] {
+        std::fs::write(&record, t).unwrap();
+        for (args, codes) in [
+            (&["setup", "claude-code"][..], &[1][..]),
+            (&["setup", "claude-code", "--dry-run"], &[0]),
+            (&["doctor"], &[0]),
+            (&["uninstall"], &[0, 1]),
+            (&["setup", "claude-code", "--remove"], &[0, 1]),
+        ] {
+            let (code, text) = run(args);
+            assert!(codes.contains(&code) && !text.contains("panicked"), "{t} {args:?}: {code} {text}");
+            assert!(text.contains(why) || codes.len() > 1, "{t} {args:?}: {text}");
+            assert_eq!(std::fs::read_to_string(&record).unwrap(), t, "{args:?}");
+        }
+    }
+    let servers = [(".cursor/mcp.json", "cursor", "mcpServers"), (".cursor/hooks.json", "cursor", "hooks")];
+    for (file, agent, key) in servers.into_iter().chain([("claude/settings.json", "claude-code", "hooks")]) {
+        let text = json!({key: [{"a": 1}]}).to_string();
+        std::fs::create_dir_all(h.at(file).parent().unwrap()).unwrap();
+        std::fs::write(h.at(file), &text).unwrap();
+        let _ = std::fs::remove_file(&record);
+        let (code, said) = run(&["setup", agent]);
+        assert!(code == 1 && said.contains(&format!("`{key}` is not an object; not touching it")), "{said}");
+        assert_eq!(std::fs::read_to_string(h.at(file)).unwrap(), text);
+        std::fs::remove_file(h.at(file)).unwrap();
+    }
+}
+
+/// The record breaks while the server is moved: that is said, and nobody is sent to it for the
+/// values of `env`. The old name counts as removed only once it is gone from the record.
+#[cfg(unix)]
+#[test]
+fn a_record_that_breaks_or_keeps_the_old_name_is_told_as_it_is() {
+    let h = Home::new("breaks");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    let entry = |c: &str| json!({"type": "stdio", "command": c, "args": ["serve"], "env": {"KEY": "s3cret"}});
+    let run = |name: &str, fail: &str| {
+        h.write(&record, &json!({"mcpServers": {name: entry(&format!("/gone/{name}"))}}));
+        std::fs::write(h.at("claude/fail"), fail).unwrap();
+        let out = h.run_on(&["bin"], &["setup", "claude-code"], "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    let broken = format!("{} is not valid JSON", record.display());
+    let steps = ["add-json hippo-mem-2", "remove hippo-mem", "add-json hippo-mem", "remove hippo-mem-2"];
+    for step in steps {
+        let (code, text) = run("hippo-mem", &format!("breaks after {step}"));
+        assert!(text.contains(&broken) && text.contains("Put that file right first"), "{step}: {text}");
+        assert!(!text.contains("No entry is seen") && !text.contains("<KEY from"), "{step}: {text}");
+        assert!(code == 1 && !text.contains("s3cret"), "{step}: {code} {text}");
+    }
+    for step in steps {
+        let (code, text) = run("hippo-mem", &format!("empties after {step}"));
+        assert!(
+            code == 1 && text.contains(&format!("{} is empty", record.display())),
+            "{step}: {code} {text}"
+        );
+        assert!(!text.contains("moved from") && !text.contains("<KEY from"), "{step}: {text}");
+    }
+    for fail in ["lies remove hippo", "breaks after remove hippo", "empties after remove hippo"] {
+        let (code, text) = run("hippo", fail);
+        assert!(
+            code == 1 && text.contains("could not remove the server's old name, `hippo`"),
+            "{fail}: {text}"
+        );
+        assert!(!text.contains("removed the server's old name"), "{fail}: {text}");
+    }
+    let (code, text) = run("hippo", "");
+    assert!(code == 0 && text.contains("removed the server's old name, `hippo`"), "{text}");
+}
+
+/// One event that is no list was passed over: setup said that all was done, and doctor "ok".
+#[cfg(unix)]
+#[test]
+fn an_event_of_the_wrong_kind_is_named_and_not_passed_over() {
+    let h = Home::new("event");
+    script(&h, "bin/claude", CLAUDE);
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    for (agent, name, file, event) in [
+        ("claude-code", "Claude Code", "claude/settings.json", "SessionStart"),
+        ("cursor", "Cursor", ".cursor/hooks.json", "sessionStart"),
+        ("gemini", "Gemini CLI", ".gemini/settings.json", "SessionStart"),
+        ("codex", "Codex", ".codex/hooks.json", "SessionStart"),
+        ("copilot", "Copilot CLI", ".copilot/hooks/hippo-mcp.json", "sessionStart"),
+        ("factory", "Factory", ".factory/settings.json", "SessionStart"),
+        ("qwen", "Qwen Code", ".qwen/settings.json", "SessionStart"),
+    ] {
+        let file = h.at(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        for wrong in [json!("x"), json!({"a": 1}), json!(3)] {
+            let text = json!({"hooks": {event: wrong, "Mine": []}}).to_string();
+            std::fs::write(&file, &text).unwrap();
+            let (code, said) = run(&["setup", agent]);
+            assert!(
+                code == 1 && said.contains(&format!("`hooks.{event}` is not ")),
+                "{agent}: {code} {said}"
+            );
+            assert!(said.contains(&file.display().to_string()), "{agent}: {said}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{agent}");
+            let (_, said) = run(&["doctor"]);
+            assert!(!said.contains(&format!("ok  {name} hooks")), "{agent}: {said}");
+            assert!(said.contains(&format!("hooks.{event}")), "{agent}: {said}");
+        }
+        // Nothing is lost with `null`: our hook goes in. For Qwen Code it is refused.
+        if agent == "qwen" {
+            continue;
+        }
+        std::fs::write(&file, json!({"hooks": {event: null}}).to_string()).unwrap();
+        let (code, said) = run(&["setup", agent]);
+        assert_eq!(code, 0, "{agent}: {said}");
+        assert_eq!(h.json(&file)["hooks"][event].as_array().map(Vec::len), Some(1), "{agent}: {said}");
+        std::fs::remove_file(&file).unwrap();
+    }
+}
+
+/// Without our hooks, doctor said "not set up" and nothing of a `.claude.json` that is broken.
+#[cfg(unix)]
+#[test]
+fn doctor_names_a_broken_record_where_nothing_is_set_up() {
+    let h = Home::new("bare");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let doctor = || {
+        let out = h.run_on(&["bin"], &["doctor"], "");
+        assert!(out.status.success());
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+    let name = record.display().to_string();
+    assert!(!doctor().contains(&name));
+    for right in ["{}", r#"{"mcpServers":{}}"#, r#"{"a":1,"mcpServers":null}"#] {
+        std::fs::write(&record, right).unwrap();
+        assert!(!doctor().contains(&name), "{right}: {}", doctor());
+    }
+    for wrong in ["[]", r#"{"mcpServers":[]}"#, r#"{"mcpServers":{"#, ""] {
+        std::fs::write(&record, wrong).unwrap();
+        let said = doctor();
+        assert!(said.lines().any(|l| l.starts_with("!!  ") && l.contains(&name)), "{wrong}: {said}");
+    }
+}
+
+/// What `setup` and `uninstall --dry-run` say beforehand is what is done.
+#[cfg(unix)]
+#[test]
+fn a_preview_promises_nothing_that_a_broken_record_prevents() {
+    let h = Home::new("before");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    std::fs::create_dir_all(record.parent().unwrap()).unwrap();
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        (out.status.code().unwrap(), text)
+    };
+    std::fs::write(&record, "[]").unwrap();
+    for args in [&["setup", "--dry-run"][..], &["setup", "--yes"]] {
+        let (code, said) = run(args);
+        assert!(code == 1 && !said.contains("register the MCP server"), "{args:?}: {said}");
+        assert!(said.contains(&format!("left alone: {} holds no settings", record.display())), "{said}");
+    }
+    std::fs::remove_file(h.at("claude/settings.json")).unwrap();
+    let ours = r#"{"mcpServers":[{"command":"/x/hippo-mem","args":["serve"]}]}"#;
+    std::fs::write(&record, ours).unwrap();
+    for args in [&["uninstall", "--dry-run"][..], &["uninstall"]] {
+        let (code, said) = run(args);
+        assert!(code == 1 && !said.contains("remove the MCP server"), "{args:?}: {said}");
+        assert!(
+            said.contains("Hippo is still in these files") && said.contains("yourself"),
+            "{args:?}: {said}"
+        );
+        assert_eq!(std::fs::read_to_string(&record).unwrap(), ours);
+    }
+}
+
+/// A project's path with our name in it is no entry of ours: `uninstall` ended with an error.
+#[cfg(unix)]
+#[test]
+fn only_what_stands_where_servers_belong_is_ours_in_a_broken_record() {
+    let h = Home::new("path");
+    script(&h, "bin/claude", CLAUDE);
+    let record = h.at("claude/.claude.json");
+    let projects = json!({"/x/hippo-mem": {}});
+    let fs = json!({"command": "fs", "args": ["/x/hippo-mem/docs"]});
+    let ours = json!({"command": "/x/hippo-mem", "args": ["serve"]});
+    for (servers, there) in [
+        (json!([]), false),
+        (json!([fs]), false),
+        (json!("x"), false),
+        (json!([fs, ours]), true),
+        (json!([{"hippo-mem": ours}]), true),
+        (json!([[{"name": "hippo-mem", "command": "/x/run"}]]), true),
+        (json!(["npx -y hippo-mem serve"]), true),
+    ] {
+        h.write(&record, &json!({"mcpServers": servers, "projects": projects}));
+        for args in [&["uninstall"][..], &["uninstall", "--dry-run"]] {
+            let out = h.run_on(&["bin"], args, "");
+            let text =
+                String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+            assert_eq!(out.status.code(), Some(i32::from(there)), "{servers} {args:?}: {text}");
+            assert_eq!(text.contains("Hippo is still in these files"), there, "{servers} {args:?}: {text}");
+        }
+    }
+}
+
+/// A server by a link or by PATH that leads to this program is right as it is; one that runs
+/// another program than the hooks is said. The other agents' too, if it is gone.
+#[cfg(unix)]
+#[test]
+fn doctor_looks_where_the_servers_programs_are() {
+    let h = Home::new("where");
+    script(&h, "bin/claude", CLAUDE);
+    std::os::unix::fs::symlink(&h.exe, h.root.join("bin/hippo-mem")).unwrap();
+    let link = h.root.join("bin/hippo-mem").display().to_string();
+    let run = |args: &[&str]| {
+        let out = h.run_on(&["bin"], args, "");
+        (out.status.code().unwrap(), String::from_utf8_lossy(&out.stdout).to_string())
+    };
+    let set = |c: &str| {
+        let e = json!({"command": c, "args": ["serve"]});
+        h.write(&h.at("claude/.claude.json"), &json!({"mcpServers": {"hippo-mem": e}}));
+    };
+    for c in [link.as_str(), "hippo-mem"] {
+        set(c);
+        let (code, text) = run(&["setup", "claude-code"]);
+        assert!(code == 0 && text.contains("already registered"), "{text}");
+        assert_eq!(h.json(&h.at("claude/.claude.json"))["mcpServers"]["hippo-mem"]["command"], c);
+        assert_eq!(run(&["doctor"]).0, 0);
+    }
+    let copy = h.root.join("other/hippo-mem");
+    std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    std::fs::copy(&h.exe, &copy).unwrap();
+    set(&copy.display().to_string());
+    let (code, text) = run(&["doctor"]);
+    assert!(code == 0 && text.contains("!!  MCP server `hippo-mem`: it runs"), "{text}");
+    set("hippo-mem");
+    for (agent, file) in [
+        ("cursor", ".cursor/mcp.json"),
+        ("codex", ".codex/config.toml"),
+        ("opencode", ".config/opencode/opencode.json"),
+    ] {
+        std::fs::create_dir_all(h.at(file).parent().unwrap()).unwrap();
+        run(&["setup", agent]);
+        let text = std::fs::read_to_string(h.at(file)).unwrap();
+        std::fs::write(h.at(file), text.replace(&h.exe.display().to_string(), "/gone/hippo-mem")).unwrap();
+        let (code, said) = run(&["doctor"]);
+        assert!(code == 1 && said.contains("its program is gone (/gone/hippo-mem)"), "{agent}: {said}");
+        assert!(said.contains(&format!("setup {agent}")), "{said}");
+        run(&["setup", agent]);
+        assert_eq!(run(&["doctor"]).0, 0, "{agent}");
+    }
+}
+
+/// `uninstall` and `setup` took a person's own command away with the hook in it.
+#[cfg(unix)]
+#[test]
+fn a_line_of_the_users_with_our_hook_in_it_stays() {
+    let h = Home::new("lines");
+    script(&h, "bin/claude", CLAUDE);
+    let settings = h.at("claude/settings.json");
+    let theirs = [
+        "my-backup.sh && /x/hippo-mem hook stop",
+        "A=1 /x/hippo-mem hook stop",
+        "/x/hippo-mem hook stop | tee /tmp/l",
+        "/x/hippo-mem hook stop 2>/tmp/l",
+        "my-backup.sh && /x/hippo hook stop",
+        "/x/hippo-mem hook stop; my-backup.sh",
+        "$(which hippo-mem) hook stop",
+        "/x/hippo-mem list",
+    ];
+    let hook = |c: &str| json!({"hooks": [{"type": "command", "command": c}]});
+    let only = json!({"hooks": {"Stop": theirs.map(hook)}});
+    let mut all = only.clone();
+    all["hooks"]["Stop"].as_array_mut().unwrap().push(hook("/x/hippo-mem hook stop"));
+    h.write(&settings, &all);
+    let run = |args: &[&str]| String::from_utf8_lossy(&h.run_on(&["bin"], args, "").stdout).to_string();
+    let said = run(&["setup", "claude-code"]);
+    let stop = h.json(&settings)["hooks"]["Stop"].to_string();
+    for c in theirs {
+        // Only `uninstall` names what is no hook of ours.
+        assert!((said.contains(c) || c.ends_with(" list")) && stop.contains(c), "{c}: {said}");
+    }
+    assert_eq!(stop.matches("hook stop").count(), 8, "{stop}");
+    let said = run(&["uninstall"]);
+    assert_eq!(h.json(&settings), only, "{said}");
+    for c in theirs {
+        assert!(said.split("These still name").nth(1).unwrap().contains(c), "{c}: {said}");
+    }
+}
+
+/// A hook of ours without `timeout` stopped setup: "`hooks.Stop` is not an object".
+#[cfg(unix)]
+#[test]
+fn a_hook_of_ours_without_a_timeout_does_not_stop_setup() {
+    let h = Home::new("timeout");
+    script(&h, "bin/claude", CLAUDE);
+    let settings = h.at("claude/settings.json");
+    h.write(
+        &settings,
+        &json!({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "/x/hippo-mem hook stop"}]}]}}),
+    );
+    let out = h.run_on(&["bin"], &["setup", "claude-code"], "");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let stop = &h.json(&settings)["hooks"]["Stop"];
+    assert_eq!(stop.as_array().unwrap().len(), 1, "{stop}");
+    assert_eq!(stop[0]["hooks"][0]["command"], format!("{} hook stop", h.exe.display()));
+    assert_eq!(stop[0]["hooks"][0]["timeout"], 15);
+}
+
 /// Entries of ours that somebody wrote by hand are named in every file, other tools never.
 #[cfg(unix)]
 #[test]
@@ -795,7 +1289,15 @@ fn entries_by_hand_are_named_and_names_that_begin_alike_are_not() {
         entry("sh", &["-c", "exec '/gone dir/hippo-mem' serve"]),
         entry("npx", &["-y", "hippo-mem@latest", "serve"]),
         entry("npx", &["-y", "hippo-mem", "--db", "/x/y.db", "serve"]),
+        entry("sh", &["-c", "/gone/hippo-mem serve 2>>/tmp/log"]),
+        entry("timeout", &["5", "/gone/hippo-mem", "serve"]),
+        // Not surely: without a command that removes it.
+        entry("mcp-proxy", &["--port", "80", "/gone/hippo-mem", "serve"]),
+        entry("ssh", &["host", "hippo-mem", "serve"]),
+        entry("cargo", &["run", "--bin", "hippo-mem", "--", "serve"]),
+        entry("node", &["/u/node_modules/hippo-mem/bin/cli.js", "serve"]),
     ];
+    let sure = 7;
     let theirs = [
         entry("/x/hippo-membrane", &["serve"]),
         entry("/x/hippo-mem-proxy", &["serve"]),
@@ -827,6 +1329,8 @@ fn entries_by_hand_are_named_and_names_that_begin_alike_are_not() {
                 f => named.contains(f),
             };
             assert_eq!(said, i < ours.len(), "{file} {text}: {out}");
+            assert_eq!(named.contains("look at it yourself"), (sure..ours.len()).contains(&i), "{out}");
+            assert_eq!(named.contains("claude mcp remove"), i < sure, "{out}");
         }
     }
 }
@@ -978,26 +1482,28 @@ fn offline_nothing_is_downloaded() {
 #[cfg(unix)]
 #[test]
 fn claude_code_moves_from_the_old_name() {
-    use std::os::unix::fs::PermissionsExt;
     let h = Home::new("upgrade");
-    let log = h.root.join("calls.txt");
-    let claude = h.root.join("bin/claude");
-    std::fs::write(&claude, format!("#!/bin/sh\necho \"$@\" >> '{}'\n[ \"$2\" != get ]\n", log.display()))
-        .unwrap();
-    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let log = h.at("claude/calls");
+    script(&h, "bin/claude", CLAUDE);
     let old = json!({"command": "/old/bin/hippo", "args": ["serve"]});
     h.write(&h.at("claude/.claude.json"), &json!({"mcpServers": {"hippo": old}}));
     let hook =
         json!([{"hooks": [{"type": "command", "command": "/old/bin/hippo hook prompt", "timeout": 15}]}]);
     h.write(&h.at("claude/settings.json"), &json!({"hooks": {"UserPromptSubmit": hook}}));
-    assert!(h.ok(&["doctor"]).contains("under its old name"));
+    let doctor = h.run_on(&["bin"], &["doctor"], "");
+    let said = String::from_utf8_lossy(&doctor.stdout).to_string();
+    assert!(
+        said.contains("under its old name") && said.contains("its program is gone (/old/bin/hippo)"),
+        "{said}"
+    );
+    assert_eq!(doctor.status.code(), Some(1));
     let _ = std::fs::remove_file(&log);
     h.ok(&["setup", "claude-code"]);
     let calls = std::fs::read_to_string(&log).unwrap();
-    let calls: Vec<&str> = calls.lines().filter(|l| l.starts_with("mcp")).collect();
+    let calls: Vec<&str> = calls.lines().filter(|l| !l.starts_with("get")).collect();
     assert_eq!(calls.len(), 2, "{calls:?}");
-    assert!(calls[0].starts_with("mcp add --transport stdio --scope user hippo-mem -- "), "{calls:?}");
-    assert_eq!(calls[1], "mcp remove --scope user hippo");
+    assert!(calls[0].starts_with("add --transport stdio --scope user hippo-mem -- "), "{calls:?}");
+    assert_eq!(calls[1], "remove --scope user hippo | hippo,hippo-mem");
     let s = std::fs::read_to_string(h.at("claude/settings.json")).unwrap();
     assert!(!s.contains("/old/bin/hippo") && s.contains("hippo-mem hook prompt"), "{s}");
 }

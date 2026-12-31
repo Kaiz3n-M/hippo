@@ -423,7 +423,16 @@ pub fn looks_after_edits(cwd: Option<&str>) -> bool {
 fn starts(settings: &Value) -> Vec<&str> {
     let groups = settings["hooks"]["SessionStart"].as_array().into_iter().flatten();
     let hooks = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
-    hooks.filter(|h| is_command_of_ours(h)).filter_map(|h| h["command"].as_str()).collect()
+    hooks.filter_map(|h| h["command"].as_str()).filter(|c| namesake::runs_our_hook(c)).collect()
+}
+
+/// The hooks of `event` that somebody wrote and that run ours among other things: setup
+/// leaves them as they are.
+fn by_somebody<'a>(settings: &'a Value, event: &str) -> Vec<&'a str> {
+    let groups = settings["hooks"][event].as_array().into_iter().flatten();
+    let hooks = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
+    let commands = hooks.filter_map(|h| h["command"].as_str());
+    commands.filter(|c| namesake::runs_our_hook(c) && !namesake::is_our_hook(c)).collect()
 }
 
 fn flag_of(command: &str, flag: &str) -> Option<usize> {
@@ -635,21 +644,57 @@ fn reads_sessions() -> bool {
     crate::model::switch::by_file(&crate::home())
 }
 
-/// After `hippo-mem capture` was turned on or off: Claude Code's hooks, if hippo's
-/// are there. Whether they are.
-pub fn follow_capture() -> Result<bool> {
+/// Puts the hook for the end of a session into Claude Code's settings, or takes it out (`on`), if
+/// hippo's hooks are there. Whether they are.
+pub fn follow_capture(on: bool) -> Result<bool> {
     let path = settings_path();
     let Some(old) = read_text(&path)? else { return Ok(false) };
     let before = parse_json(&path, Some(&old))?;
-    if !has_our_hooks(&before) {
+    let ours = has_our_hooks(&before);
+    if !ours && has_plugin(&before) {
         // The plugin's hooks need no change.
-        return Ok(has_plugin(&before));
+        return Ok(true);
     }
-    let after = with_session_end(before.clone(), &this_exe()?, reads_sessions());
+    if on && let Some(why) = no_place(&before) {
+        bail!("{}: {why}; not touching it", path.display());
+    }
+    if !ours {
+        return Ok(false);
+    }
+    let after = with_session_end(before.clone(), &this_exe()?, on);
     if after != before {
         apply(&path, &Plan::Write(rewritten(Some(&old), &after)?))?;
     }
     Ok(true)
+}
+
+/// Why the hook for the end of a session has no place in these settings.
+fn no_place(settings: &Value) -> Option<String> {
+    let hooks = &settings["hooks"];
+    if !settings.is_object() {
+        return Some("holds no settings".into());
+    }
+    if !hooks.is_null() && !hooks.is_object() && hooks.as_array().is_none_or(|a| !a.is_empty()) {
+        return Some("`hooks` is not an object".into());
+    }
+    wrong_event(settings, std::iter::once(SESSION_END.0))
+}
+
+/// With `capture` on: what to do if Claude Code has no hook of ours for the end of a session.
+pub fn no_session_end() -> Option<String> {
+    let path = settings_path();
+    let mend = "`hippo-mem setup claude-code` puts it in";
+    let settings = match read_text(&path).and_then(|t| parse_json(&path, t.as_deref())) {
+        Ok(s) => s,
+        Err(e) => return Some(format!("{e:#}")),
+    };
+    let there = has_our_hooks(&json!({"hooks": {SESSION_END.0: settings["hooks"][SESSION_END.0]}}))
+        || !by_somebody(&settings, SESSION_END.0).is_empty();
+    if there || has_plugin(&settings) {
+        return None;
+    }
+    let why = no_place(&settings).map(|w| format!("{}: {w}; once that is put right, ", path.display()));
+    Some(why.unwrap_or_default() + mend)
 }
 
 /// Settings with our hook for the end of a session, or without it. All other
@@ -785,6 +830,14 @@ fn has_our_hooks(config: &Value) -> bool {
         .any(|g| is_ours(g) || g["hooks"].as_array().is_some_and(|hs| hs.iter().any(is_ours)))
 }
 
+/// The first of `events` under which something else than a list of hooks stands: ours has no
+/// place there. `null` is as good as nothing.
+fn wrong_event<'a>(config: &Value, mut events: impl Iterator<Item = &'a str>) -> Option<String> {
+    let wrong = |v: &Value| !v.is_null() && !v.is_array();
+    let event = events.find(|e| wrong(&config["hooks"][*e]))?;
+    Some(format!("`hooks.{event}` is not a list"))
+}
+
 /// The events whose list is empty as it is.
 fn empty_lists(hooks: &serde_json::Map<String, Value>) -> Vec<String> {
     hooks.iter().filter(|(_, l)| l.as_array().is_some_and(Vec::is_empty)).map(|(k, _)| k.clone()).collect()
@@ -824,6 +877,9 @@ pub fn with_nested_hooks(mut settings: Value, specs: &[HookSpec], add: bool) -> 
             }
             entry.insert("hooks".into(), json!([s.handler]));
             let groups = hooks.entry(s.event).or_insert_with(|| json!([]));
+            if groups.is_null() {
+                *groups = json!([]);
+            }
             if let Some(a) = groups.as_array_mut() {
                 a.push(Value::Object(entry));
             }
@@ -874,7 +930,11 @@ fn with_flat_hooks(mut config: Value, add: &[(&str, Value)]) -> Value {
     }
     hooks.retain(|k, l| none.contains(k) || l.as_array().is_none_or(|a| !a.is_empty()));
     for (event, entry) in add {
-        if let Some(a) = hooks.entry(*event).or_insert_with(|| json!([])).as_array_mut() {
+        let list = hooks.entry(*event).or_insert_with(|| json!([]));
+        if list.is_null() {
+            *list = json!([]);
+        }
+        if let Some(a) = list.as_array_mut() {
             a.push(entry.clone());
         }
     }
@@ -1052,6 +1112,7 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
         if claude_here() {
             out.push((Status::Off, "Claude Code: not set up (`hippo-mem setup claude-code`)".into()));
         }
+        out.extend(record_broken().map(|why| (Status::Stale, format!("Claude Code: {why}"))));
         return out;
     }
     let status = |ok: bool| if ok { Status::Ok } else { Status::Stale };
@@ -1065,10 +1126,21 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
             .filter(|h| is_ours(h))
             .filter_map(|h| h["command"].as_str().map(str::to_string))
             .collect();
+        let theirs = by_somebody(&settings, event);
         match cmds.first() {
+            None if !theirs.is_empty() => {
+                let c = crate::secrets::redact(theirs[0]).0;
+                out.push((
+                    Status::Ok,
+                    format!("{event} hook: {} (not written by setup)", crate::shell::seen(&c)),
+                ));
+            }
             None => out.push((
                 Status::Stale,
-                format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
+                match wrong_event(&settings, std::iter::once(event)) {
+                    Some(why) => format!("{event} hook: not installed: {}: {why}", path.display()),
+                    None => format!("{event} hook: not installed (run `hippo-mem setup claude-code`)"),
+                },
             )),
             Some(c) => {
                 let current = exe.as_ref().is_some_and(|e| c.starts_with(&format!("{e}{MARK}")));
@@ -1117,6 +1189,63 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
         Err(_) if claude_json().exists() => (Status::Stale, missing.into()),
         Err(e) => (Status::Stale, format!("MCP server: {e}, could not check")),
     });
+    let programs = server_programs(&settings);
+    // Registered, but not well.
+    if programs.iter().any(|p| !p.1.contains(" only: ")) && matches!(out.last(), Some((Status::Ok, _))) {
+        out.pop();
+    }
+    out.extend(programs);
+    out
+}
+
+/// What is wrong with the programs that Claude Code's servers of ours run: those of the user,
+/// and those for this folder only.
+fn server_programs(settings: &Value) -> Vec<(Status, String)> {
+    let record = read_config(&claude_json());
+    let mut out = Vec::new();
+    let how = format!("{} setup claude-code", crate::onboard::command_name());
+    let ours = |v: &Value| -> Vec<(String, Value)> {
+        let all = v.as_object().into_iter().flatten();
+        let all = all.filter(|(n, e)| ours_by_name(n) && namesake::is_our_server_json(e));
+        all.map(|(n, e)| (n.clone(), e.clone())).collect()
+    };
+    let hooks = CLAUDE_EVENTS.iter().find_map(|(event, _)| {
+        let groups = settings["hooks"][event].as_array().into_iter().flatten();
+        let mut all = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
+        all.find(|h| is_command_of_ours(h))?["command"].as_str().and_then(program)
+    });
+    for (n, e) in ours(&record["mcpServers"]) {
+        let said = crate::shell::seen(server_program(&e));
+        match place(&e) {
+            Place::Gone => out.push((
+                Status::Broken,
+                format!("MCP server `{n}`: its program is gone ({said}), so recall, remember and the second look do not work. To mend it: {how}"),
+            )),
+            Place::NotOnPath => out.push((
+                Status::Stale,
+                format!("MCP server `{n}`: `{said}` is not on PATH here. To give it this program: {how}"),
+            )),
+            Place::At(p) if hooks.as_ref().is_some_and(|h| h.is_absolute() && *h != p) => out.push((
+                Status::Stale,
+                format!(
+                    "MCP server `{n}`: it runs {said}, the hooks run {}. To have both run this program: {how}",
+                    hooks.as_deref().unwrap_or(Path::new("")).display()
+                ),
+            )),
+            _ => {}
+        }
+    }
+    let here = std::env::current_dir().unwrap_or_default();
+    for dir in here.ancestors().map(|d| d.display().to_string()) {
+        for (n, e) in ours(&record["projects"][&dir]["mcpServers"]) {
+            if place(&e) == Place::Gone {
+                let said = crate::shell::seen(server_program(&e));
+                out.push((Status::Broken, format!(
+                    "MCP server `{n}` for {dir} only: its program is gone ({said}). To take it out, in that folder: claude mcp remove --scope local {n}"
+                )));
+            }
+        }
+    }
     out
 }
 
@@ -1131,9 +1260,9 @@ fn record_broken() -> Option<String> {
     let file = claude_json();
     let why = match read_text(&file) {
         Ok(None) => return None,
+        Ok(Some(t)) if t.trim().is_empty() => "is empty",
         Ok(Some(t)) => match jsonc::parse(&t) {
-            Ok(v) if v.is_object() => return None,
-            Ok(_) => "holds no settings",
+            Ok(v) => wrong_kind(&v)?,
             Err(_) => "is not valid JSON",
         },
         Err(_) => "can't be read",
@@ -1141,9 +1270,59 @@ fn record_broken() -> Option<String> {
     Some(format!("{} {why}", file.display()))
 }
 
-/// Whether Claude Code's own record names us and can't be read.
+/// What is wrong with a record that is JSON, but not of Claude Code's form.
+fn wrong_kind(record: &Value) -> Option<&'static str> {
+    let servers = record.get("mcpServers");
+    match record.is_object() {
+        false => Some("holds no settings"),
+        true if servers.is_none_or(|s| s.is_object() || s.is_null()) => None,
+        true => Some("holds something else than servers under `mcpServers`"),
+    }
+}
+
+/// The same in full. What `claude` would make of such a file is not ours to try; one that is empty
+/// or no JSON, it names itself.
+fn record_of_wrong_kind() -> Option<String> {
+    let record = read_config(&claude_json());
+    record_broken().filter(|_| !record.is_null() && wrong_kind(&record).is_some())
+}
+
+/// The servers of the user in Claude Code's own record. Null: none, or none to read.
+fn recorded() -> Value {
+    read_config(&claude_json()).get("mcpServers").cloned().unwrap_or_default()
+}
+
+/// Whether Claude Code's own record names us and can't be read. Of one that is JSON, only what
+/// stands where servers belong counts: a project's path may have our name in it too.
 fn record_unreadable() -> bool {
-    record_broken().is_some() && names_us(&claude_json())
+    if record_broken().is_none() {
+        return false;
+    }
+    let record = read_config(&claude_json());
+    if record.is_null() {
+        return names_us(&claude_json());
+    }
+    if !record.is_object() {
+        return holds_us(&record);
+    }
+    let projects = record["projects"].as_object().into_iter().flat_map(|p| p.values());
+    projects.chain([&record]).any(|p| holds_us(&p["mcpServers"]))
+}
+
+/// Whether a server of ours is anywhere in `v`, whatever form that has.
+fn holds_us(v: &Value) -> bool {
+    let runs = |e: &Value| namesake::is_our_server_json(e) || namesake::runs_us(e) != namesake::Runs::No;
+    match v {
+        Value::Array(a) => a.iter().any(holds_us),
+        Value::Object(o) => {
+            let named = |n: &str| ours_by_name(n) && n != OLD_NAME;
+            runs(v)
+                || v["name"].as_str().is_some_and(named)
+                || o.iter().any(|(k, e)| named(k) || (e.is_object() || e.is_array()) && holds_us(e))
+        }
+        Value::String(s) => runs(&json!({"command": s})),
+        _ => false,
+    }
 }
 
 /// The servers of Claude Code's record that have a name of ours or run hippo-mem, and that
@@ -1154,9 +1333,16 @@ pub fn not_by_setup(ask: bool) -> Vec<String> {
     let other = |n: &str, e: &Value| {
         let ours = namesake::is_our_server_json(e);
         // Another tool calls its server `hippo`.
-        !(ours && ours_by_name(n)) && (ours || namesake::runs_us(e) || ours_by_name(n) && n != OLD_NAME)
+        !(ours && ours_by_name(n))
+            && (ours || namesake::runs_us(e) != namesake::Runs::No || ours_by_name(n) && n != OLD_NAME)
     };
-    let say = |n: &str, scope: &str, at: &str| {
+    let say = |n: &str, e: &Value, scope: &str, at: &str| {
+        if !ours_by_name(n) && namesake::runs_us(e) == namesake::Runs::Maybe {
+            return format!(
+                "an entry called `{}`{at} mentions hippo-mem, look at it yourself",
+                crate::shell::seen(n)
+            );
+        }
         let how = shell_path(Path::new(&crate::shell::seen(n)));
         format!(
             "an entry called `{}` is there{at}, not written by setup; to remove it: claude mcp remove --scope {scope} {how}",
@@ -1168,16 +1354,16 @@ pub fn not_by_setup(ask: bool) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter(|(n, e)| other(n, e))
-        .map(|(n, _)| say(n, "user", ""))
+        .map(|(n, e)| say(n, e, "user", ""))
         .collect();
     if ask && !claude_json().exists() && claude_server(NAME, true) == Some(false) {
-        out.push(say(NAME, "user", ""));
+        out.push(say(NAME, &Value::Null, "user", ""));
     }
     for (dir, p) in record["projects"].as_object().into_iter().flatten() {
         let at = format!(" for {} only", crate::shell::seen(dir));
         let servers = p["mcpServers"].as_object().into_iter().flatten();
         let named = servers.filter(|(n, e)| other(n, e) || namesake::is_our_server_json(e));
-        out.extend(named.map(|(n, _)| say(n, "local", &at) + " (in that folder)"));
+        out.extend(named.map(|(n, e)| say(n, e, "local", &at) + " (in that folder)"));
     }
     out
 }
@@ -1242,13 +1428,17 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let nothing_of_ours = o.remove
         && ((theirs || !old.is_empty()) && owner(&name).is_none()
             || read_config(&claude_json()).is_object() && !still_there());
+    let moved = if o.remove { None } else { elsewhere(&name, &exe) };
+    // What somebody added to it (`env`) comes along, also from an earlier name.
+    let wanted = {
+        let record = read_config(&claude_json());
+        let of = |n: &str| record["mcpServers"].get(n).filter(|e| namesake::is_our_server_json(e));
+        let from = of(&name).or_else(|| old.iter().find_map(|n| of(n)));
+        for_us(from.unwrap_or(&json!({"type": "stdio", "args": ["serve"], "env": {}})), &exe)
+    };
     let mcp_args = |verb: &str| -> Vec<String> {
         match verb {
-            "add" => ["mcp", "add", "--transport", "stdio", "--scope", "user", &name, "--"]
-                .into_iter()
-                .map(String::from)
-                .chain([exe.display().to_string(), "serve".into()])
-                .collect(),
+            "add" => add_args(&name, &wanted),
             _ => ["mcp", "remove", "--scope", "user", &name].into_iter().map(String::from).collect(),
         }
     };
@@ -1262,9 +1452,30 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         );
     }
     say_others(&path, o.remove);
+    if add {
+        let settings = read_config(&path);
+        for (event, _) in CLAUDE_EVENTS {
+            for c in by_somebody(&settings, event) {
+                let c = crate::secrets::redact(c).0;
+                println!(
+                    "    a {event} hook that setup did not write runs hippo-mem too, and stays beside ours: {}",
+                    crate::shell::seen(&c)
+                );
+            }
+        }
+    }
 
     if o.dry_run {
-        if !nothing_of_ours {
+        if let Some(was) = &moved {
+            println!(
+                "would move the MCP server `{name}` from {} to {} (claude mcp remove, then {})",
+                server_program(was),
+                exe.display(),
+                if is_plain(&wanted) { "add" } else { "add-json" }
+            );
+        } else if let Some(why) = record_broken().filter(|_| !o.remove) {
+            println!("MCP server: {why}; it is to be put right first");
+        } else if !nothing_of_ours {
             println!("would run: claude {}", mcp_args(verb).join(" "));
         }
         for n in &old {
@@ -1287,11 +1498,15 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         download()?;
     }
     let step = if models { "2/3" } else { "1/2" };
-    let ran = if nothing_of_ours { None } else { Some(run_claude(&mcp_args(verb), CHANGE)) };
+    let wrong = record_of_wrong_kind().filter(|_| !o.remove);
+    let ran = match nothing_of_ours || moved.is_some() || wrong.is_some() {
+        true => None,
+        false => Some(run_claude(&mcp_args(verb), CHANGE)),
+    };
     let undone = if o.remove { "removed" } else { "registered" };
-    let by_yourself = || {
-        let words: Vec<String> = mcp_args(verb).into_iter().map(|w| word(&w)).collect();
-        format!("claude {}", words.join(" "))
+    let by_yourself = || match o.remove {
+        true => format!("claude {}", mcp_args(verb).iter().map(|w| word(w)).collect::<Vec<_>>().join(" ")),
+        false => add_by_hand(&name, &wanted),
     };
     // What is left for the user to run, when `claude` could not be.
     let mut left = Vec::new();
@@ -1299,14 +1514,58 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         true => println!("{step} MCP server: {}", if but.is_empty() { "was not registered" } else { &but }),
         false => println!("{step} MCP server: none that setup wrote"),
     };
+    // An earlier one of ours is in the record: then the new one is too, or was not added.
+    let seen = || {
+        let servers = recorded();
+        claude_registered(&name, &exe)
+            || record_broken().is_none() && old.iter().all(|n| servers[n].is_null())
+    };
     match ran {
+        None if wrong.is_some() => {
+            println!("{step} MCP server: NOT registered: {}", wrong.unwrap_or_default());
+            say_mend();
+            left.push(format!("{} setup claude-code", crate::onboard::command_name()));
+        }
+        None if moved.is_some() => {
+            let was = moved.unwrap_or_default();
+            match move_server(&name, &was, &exe) {
+                Ok(note) => {
+                    println!(
+                        "{step} MCP server: moved from {} to {}; the rest of the entry stays",
+                        server_program(&was),
+                        exe.display()
+                    );
+                    note.iter().for_each(|n| println!("    {n}"));
+                }
+                Err(why) => {
+                    println!("{step} MCP server: NOT moved to {}: {why}", exe.display());
+                    if claude_server(&name, false).is_some() {
+                        left.push(format!("claude {}", remove_old(&name).join(" ")));
+                    }
+                    left.push(by_yourself());
+                    match record_broken() {
+                        None => println!("    `hippo-mem setup claude-code` once more tries the same again"),
+                        Some(_) => say_mend(),
+                    }
+                    if left.len() > 1 && left[1].contains(" from `") {
+                        println!(
+                            "    By hand: copy the values of `env` first, the first command below deletes them"
+                        );
+                    }
+                }
+            }
+        }
         None => none(String::new()),
-        Some(Ok(out)) if out.status.success() => println!("{step} MCP server: {done} at user scope"),
+        Some(Ok(out)) if out.status.success() && (o.remove || seen()) => {
+            println!("{step} MCP server: {done} at user scope")
+        }
         Some(Ok(out)) => {
             let msg =
                 String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
             if msg.contains("already exists") {
                 println!("{step} MCP server: already registered");
+            } else if !o.remove && claude_registered(&name, &exe) {
+                println!("{step} MCP server: {done} at user scope");
             } else {
                 let exe = claude().map(|c| c.exe.display().to_string()).unwrap_or_default();
                 let said = one_line(&msg);
@@ -1354,11 +1613,21 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     }
     // After ours is there under the new name: a failure above leaves the old
     // one working.
-    for n in &old {
-        match run_claude(&remove_old(n), CHANGE) {
-            Ok(out) if out.status.success() => println!("    removed the server's old name, `{n}`"),
-            _ => {
-                println!("    could not remove the server's old name, `{n}`");
+    // Not while ours is not there under its name.
+    let there = left.is_empty() || o.remove;
+    for n in old.iter().filter(|_| there) {
+        let ran = run_claude(&remove_old(n), CHANGE);
+        let gone = match record_broken() {
+            None if claude_json().exists() => recorded()[n].is_null(),
+            // Without a record, `claude` is believed.
+            None => ran.is_ok_and(|out| out.status.success()),
+            Some(_) => false,
+        };
+        match gone {
+            true => println!("    removed the server's old name, `{n}`"),
+            false => {
+                let why = record_broken().map_or_else(String::new, |w| format!(": {w}"));
+                println!("    could not remove the server's old name, `{n}`{why}");
                 left.push(format!("claude {}", remove_old(n).join(" ")));
             }
         }
@@ -1418,6 +1687,15 @@ fn claude_hooks(path: &Path, specs: Vec<HookSpec>) -> Part {
     Part { label: "hooks", path: path.to_path_buf(), edit }
 }
 
+/// Claude Code's own record is broken: what to do first.
+fn say_mend() {
+    println!("    Put that file right first, then run `hippo-mem setup claude-code` again");
+    let copies = claude_json().with_file_name("backups");
+    if copies.is_dir() {
+        println!("    Claude Code keeps copies of it in {}", copies.display());
+    }
+}
+
 /// `s` as one word of a shell command.
 fn word(s: &str) -> String {
     if s.contains([' ', '\'', '"']) || (cfg!(windows) && s.contains('\\')) {
@@ -1430,7 +1708,188 @@ fn word(s: &str) -> String {
 /// Whether Claude Code's own record already runs this binary as `name`.
 fn claude_registered(name: &str, exe: &Path) -> bool {
     let entry = &read_config(&claude_json())["mcpServers"][name];
-    namesake::is_our_server_json(entry) && entry["command"].as_str() == Some(&exe.display().to_string())
+    namesake::is_our_server_json(entry) && place(entry).is(exe)
+}
+
+/// Where the program of a server entry is.
+#[derive(Debug, PartialEq)]
+enum Place {
+    /// Links followed.
+    At(PathBuf),
+    Gone,
+    /// A name that PATH here does not find.
+    NotOnPath,
+    /// It holds a variable, or is a path from some folder.
+    Unknown,
+}
+
+impl Place {
+    fn is(&self, exe: &Path) -> bool {
+        matches!(self, Place::At(p) if p == exe) || *self == Place::Unknown
+    }
+}
+
+/// The program of a server entry as it is written there.
+fn server_program(entry: &Value) -> &str {
+    entry["command"].as_str().or_else(|| entry["command"][0].as_str()).unwrap_or_default()
+}
+
+fn place(entry: &Value) -> Place {
+    let said = server_program(entry);
+    let there = |p: PathBuf| {
+        let p = dunce::canonicalize(&p).or_else(|_| dunce::canonicalize(p.with_extension("exe"))).ok()?;
+        p.is_file().then_some(p)
+    };
+    if said.is_empty() || said.contains(['$', '%']) {
+        return Place::Unknown;
+    }
+    if !said.contains(['/', '\\']) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        return std::env::split_paths(&path)
+            .find_map(|d| there(d.join(said)))
+            .map_or(Place::NotOnPath, Place::At);
+    }
+    let p = PathBuf::from(said);
+    if p.is_relative() && !said.starts_with('~') {
+        return Place::Unknown;
+    }
+    there(p).map_or(Place::Gone, Place::At)
+}
+
+/// Our entry in Claude Code's record as `name`, if it runs another program than `exe`.
+fn elsewhere(name: &str, exe: &Path) -> Option<Value> {
+    let entry = recorded().get(name).cloned().unwrap_or_default();
+    (namesake::is_our_server_json(&entry) && !place(&entry).is(exe)).then_some(entry)
+}
+
+/// Whether an entry holds nothing but what `claude mcp add` writes for us.
+fn is_plain(entry: &Value) -> bool {
+    let none = |v: &Value| v.is_null() || v.as_object().is_some_and(|m| m.is_empty());
+    entry.as_object().is_none_or(|m| {
+        m.iter().all(|(k, v)| match k.as_str() {
+            "type" => v == "stdio",
+            "command" => true,
+            "args" => *v == json!(["serve"]),
+            "env" => none(v),
+            _ => false,
+        })
+    })
+}
+
+/// `entry` for this program, with all else that is in it.
+fn for_us(entry: &Value, exe: &Path) -> Value {
+    let mut e = entry.clone();
+    e["command"] = json!(exe.display().to_string());
+    e
+}
+
+/// What `claude` is told to add `entry` as `name`.
+fn add_args(name: &str, entry: &Value) -> Vec<String> {
+    let mut out: Vec<String> = if is_plain(entry) {
+        ["mcp", "add", "--transport", "stdio", "--scope", "user", name, "--"].map(String::from).into()
+    } else {
+        ["mcp", "add-json", "--scope", "user", name].map(String::from).into()
+    };
+    match is_plain(entry) {
+        true => out.extend([server_program(entry).to_string(), "serve".into()]),
+        false => out.push(entry.to_string()),
+    }
+    out
+}
+
+/// The same for a person to run. What `env` holds can be secret and is not printed, but the entry
+/// of ours that has it is named.
+fn add_by_hand(name: &str, entry: &Value) -> String {
+    let mut e = entry.clone();
+    let servers = recorded();
+    let has = |n: &&String| servers[n.as_str()]["env"] == entry["env"];
+    let names = servers.as_object().into_iter().flat_map(|m| m.keys());
+    let mut ours = names.filter(|n| ours_by_name(n)).filter(has);
+    let from = ours.clone().find(|n| *n == name).or_else(|| ours.next()).map_or(name, |n| n.as_str());
+    for (k, v) in e["env"].as_object_mut().into_iter().flatten() {
+        if *v != "" {
+            // Nobody is sent to a file that is broken.
+            *v = json!(match servers.is_object() {
+                true => format!("<{k} from `{from}` in {}>", claude_json().display()),
+                false => format!("<{k}>"),
+            });
+        }
+    }
+    let words = add_args(name, &e);
+    let json = !is_plain(&e);
+    let last = words.len() - 1;
+    let quoted = |(i, w): (usize, &String)| match json && i == last {
+        true => format!("'{}'", w.replace('\'', r"'\''")),
+        false => word(w),
+    };
+    format!("claude {}", words.iter().enumerate().map(quoted).collect::<Vec<_>>().join(" "))
+}
+
+/// Our entry `name` gets this program in place of another, by `claude`, which has no word for
+/// that: it is taken out and added anew. Meanwhile, and if anything fails, one of ours is there: a
+/// spare one under the next free name, or the old one again. What was done says the record alone:
+/// `claude` can do its work and then hang or fail. Err: why, and how it is now.
+fn move_server(name: &str, old: &Value, exe: &Path) -> std::result::Result<Option<String>, String> {
+    let new = for_us(old, exe);
+    let record = recorded;
+    let is = |r: &Value, n: &str, e: &Value| {
+        let env = |v: &Value| v["env"].as_object().cloned().unwrap_or_default();
+        r[n]["command"] == e["command"] && r[n]["args"] == e["args"] && env(&r[n]) == env(e)
+    };
+    let run = |args: Vec<String>, done: &dyn Fn(&Value) -> bool| -> std::result::Result<(), String> {
+        let ran = run_claude(&args, CHANGE);
+        if record_broken().is_none() && done(&record()) {
+            return Ok(());
+        }
+        let out = ran.map_err(|e| e.to_string())?;
+        let said = String::from_utf8_lossy(&out.stderr).to_string() + &String::from_utf8_lossy(&out.stdout);
+        Err(format!("`claude mcp {}` failed: {}", args[1], one_line(&said)))
+    };
+    let add = |n: &str, e: &Value| run(add_args(n, e), &|r| is(r, n, e));
+    let remove = |n: &str| {
+        let args = ["mcp", "remove", "--scope", "user", n].map(String::from);
+        run(args.into(), &|r| r.is_object() && r[n].is_null())
+    };
+    let taken = record();
+    let spare =
+        (2..).map(|i| format!("{NAME}-{i}")).find(|n| n != name && taken[n].is_null()).unwrap_or_default();
+    // How it is after a failure. The spare one goes only if `name` is seen to be right.
+    let after = |why: String| {
+        if let Some(broken) = record_broken() {
+            return format!("{why}. {broken}, so nobody can say whether hippo-mem is still in it");
+        }
+        let now = record();
+        let right = is(&now, name, old) || is(&now, name, &new);
+        if right && !now[&spare].is_null() {
+            let _ = remove(&spare);
+        }
+        let now = record();
+        let runs = crate::shell::seen(server_program(&now[name]));
+        let too = if now[&spare].is_null() { "" } else { ", and a spare one is there too" };
+        let too = too.replace("a spare one", &format!("`{spare}`"));
+        match (now[name].is_null(), now[&spare].is_null()) {
+            (false, _) => format!("{why}. It still runs {runs}{too}"),
+            (true, false) => format!(
+                "{why}. It is called `{spare}` now and runs {}; its arguments and `env` are in that entry",
+                crate::shell::seen(server_program(&now[&spare]))
+            ),
+            (true, true) => format!("{why}. No entry is seen in {}", claude_json().display()),
+        }
+    };
+    add(&spare, &new).map_err(after)?;
+    remove(name).map_err(after)?;
+    if let Err(why) = add(name, &new) {
+        if record()[name].is_null() {
+            let _ = add(name, old);
+        }
+        return Err(after(why));
+    }
+    match remove(&spare) {
+        Ok(()) => Ok(None),
+        Err(why) if record_broken().is_some() => Err(after(why)),
+        // Two of ours do no harm, and the next setup takes the spare one out.
+        Err(why) => Ok(Some(format!("`{spare}`, which stood in for it, is still there: {why}"))),
+    }
 }
 
 /// Agents set up by editing their config files directly.
@@ -2284,10 +2743,24 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
             for p in parts {
                 if let Edit::Json(f) = &p.edit {
                     after = f(after, add(p));
+                    let ours = f(json!({}), add(p))["hooks"].take();
+                    let ours = ours.as_object().into_iter().flat_map(|h| h.keys());
+                    if let Some(why) = wrong_event(&before, ours.map(String::as_str)) {
+                        bail!("{}: {why}; not touching it", path.display());
+                    }
                 }
             }
             if after == before {
                 return Ok(Plan::Unchanged);
+            }
+            // Something else is where a map of servers or hooks belongs.
+            let full = |v: &Value| match v {
+                Value::Array(a) => !a.is_empty(),
+                v => !v.is_null() && !v.is_object(),
+            };
+            let kinds = SERVER_KEYS.iter().chain(&["hooks"]);
+            if let Some(k) = kinds.copied().find(|k| full(&before[*k]) && after[*k] != before[*k]) {
+                bail!("{}: `{k}` is not an object; not touching it", path.display());
             }
             let new = rewritten(text.as_deref(), &after).with_context(|| path.display().to_string())?;
             // Not where a comment of the user's is left.
@@ -2466,14 +2939,15 @@ fn folder(before: &str, after: &str) -> bool {
 
 /// What the entries of a settings file run that name hippo-mem: for each text of a program or its
 /// arguments, whether it is one that runs us.
-type Runs = std::collections::HashMap<String, bool>;
+type Runs = std::collections::HashMap<String, namesake::Runs>;
 
 fn runs(path: &Path, text: &str) -> Runs {
     fn walk(v: &Value, out: &mut Runs) {
         if let Some(m) = v.as_object() {
             for (said, ours) in namesake::programs(v) {
-                if said.contains(NAME) {
-                    *out.entry(said).or_default() |= ours;
+                if said.contains(NAME) || namesake::runs_our_hook(&said) {
+                    let known = out.entry(said).or_default();
+                    *known = ours.max(*known);
                 }
             }
             m.values().for_each(|v| walk(v, out));
@@ -2481,13 +2955,17 @@ fn runs(path: &Path, text: &str) -> Runs {
         v.as_array().into_iter().flatten().for_each(|v| walk(v, out));
     }
     let mut out = Runs::new();
-    let v = if path.extension().is_some_and(|e| e == "toml") {
-        text.parse::<toml_edit::DocumentMut>().map(|d| toml_json(d.as_item())).ok()
-    } else {
-        jsonc::parse(text).ok()
-    };
-    walk(&v.unwrap_or_default(), &mut out);
+    walk(&config_value(path, text), &mut out);
     out
+}
+
+/// What a settings file holds; null if it can't be read.
+fn config_value(path: &Path, text: &str) -> Value {
+    if path.extension().is_some_and(|e| e == "toml") {
+        text.parse::<toml_edit::DocumentMut>().map(|d| toml_json(d.as_item())).unwrap_or_default()
+    } else {
+        jsonc::parse(text).unwrap_or_default()
+    }
 }
 
 /// The texts, lists and tables of a TOML file as JSON; the rest is null.
@@ -2547,13 +3025,17 @@ fn mention(l: &str, from: usize, old: bool, runs: &Runs) -> Option<usize> {
         !plugin
             && !namesake::goes_on(after)
             && match quoted(l, *at).and_then(|q| runs.get(&q)) {
-                Some(ours) => *ours,
+                Some(ours) => *ours != namesake::Runs::No,
                 None => !folder(before, after),
             }
     });
     let olds = ["mcp__hippo__", "mcp__hippo-mcp"].into_iter().filter(|_| old);
     let olds = olds.filter_map(|t| l[from..].find(t).map(|i| from + i));
-    new.into_iter().chain(olds).min()
+    // `my.sh && /x/hippo hook stop`, from before the new name.
+    let hook = l.match_indices(" hook ").map(|x| x.0).filter(|at| *at >= from).find(|at| {
+        quoted(l, *at).is_some_and(|q| !q.contains(NAME) && runs.get(&q) == Some(&namesake::Runs::Yes))
+    });
+    new.into_iter().chain(olds).chain(hook).min()
 }
 
 /// The lines in which `ours` finds something, looking from a byte on. Of a long one, the pieces around what it finds.
@@ -2811,19 +3293,32 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     }
     // As `claude_code` does: with `--no-hooks`, ours go.
     let hooks = [claude_hooks(&path, specs)];
-    let (plans, left) = plans(&hooks, add, add);
+    let (plans, mut left) = plans(&hooks, add, add);
     let mut out = Vec::new();
     let p = path.display();
+    let wrong = record_of_wrong_kind();
+    // `claude` is asked all the same.
+    let but = record_broken().map_or_else(String::new, |why| format!("; but {why}, so that may fail"));
     if remove {
-        let unsure = record_unreadable().then_some(&name);
-        out.extend(
-            ours.iter().chain(unsure).map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")),
-        );
+        out.extend(ours.iter().map(|n| format!("remove the MCP server `{n}` (claude mcp remove)")));
+        match wrong {
+            _ if !record_unreadable() => {}
+            Some(why) => left.push(by_hand(&claude_json(), &anyhow::anyhow!(why), &[], false, false)),
+            None => out.push(format!("remove the MCP server `{name}` (claude mcp remove{but})")),
+        }
+    } else if let Some(why) = wrong {
+        left.push(format!("{why}, so the MCP server can't be registered; put that file right first"));
+    } else if let Some(was) = elsewhere(&name, &exe) {
+        out.push(format!(
+            "move the MCP server `{name}` from {} to {} (claude mcp remove, then add)",
+            server_program(&was),
+            exe.display()
+        ));
     } else if !claude_registered(&name, &exe) {
         let absent = claude().err().map_or_else(String::new, |why| {
             format!("; {}, so you will be given the command to run", no_claude(why))
         });
-        out.push(format!("register the MCP server `{name}` (claude mcp add{absent})"));
+        out.push(format!("register the MCP server `{name}` (claude mcp add{absent}{but})"));
     }
     if !remove {
         let old = ours.iter().filter(|n| **n != name);
@@ -2900,7 +3395,24 @@ pub enum Status {
     Ok,
     /// hippo is there but not as setup would write it now.
     Stale,
+    /// It can't work: `doctor` exits with 1.
+    Broken,
     Off,
+}
+
+/// The program that our server in an agent's file runs, if it is not there.
+fn program_gone(p: &Part) -> Option<String> {
+    if !p.label.starts_with("MCP server") {
+        return None;
+    }
+    let text = std::fs::read_to_string(&p.path).ok()?;
+    let v = config_value(&p.path, &text);
+    let keys = SERVER_KEYS.iter().chain(&["mcp_servers"]).map(|k| &v[*k]);
+    let mut all = keys.chain([&v["mcp"], &v["mcp"]["servers"]]).filter_map(Value::as_object).flatten();
+    let gone = |(n, e): &(&String, &Value)| {
+        ours_by_name(n) && namesake::is_our_server_json(e) && place(e) == Place::Gone
+    };
+    all.find(gone).map(|(_, e)| crate::shell::seen(server_program(e)))
 }
 
 /// What `hippo-mem doctor` reports about every agent installed here (one whose
@@ -2933,6 +3445,18 @@ pub fn agents_status() -> Vec<(Status, String)> {
                         ),
                     ));
                 }
+                continue;
+            }
+            if let Some(gone) = program_gone(p) {
+                out.push((
+                    Status::Broken,
+                    format!(
+                        "{what}: its program is gone ({gone}), named in {}. To mend it: {} setup {}",
+                        p.path.display(),
+                        crate::onboard::command_name(),
+                        a.arg()
+                    ),
+                ));
                 continue;
             }
             // Taking hippo out would change the file: some of it is there.

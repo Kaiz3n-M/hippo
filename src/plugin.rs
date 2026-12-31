@@ -50,10 +50,7 @@ fn runs(settings: &Value, event: &str) -> bool {
         .flatten()
         .flat_map(|g| g["hooks"].as_array().into_iter().flatten())
         .filter_map(|h| h["command"].as_str());
-    handlers.any(|c| {
-        let arg = c.rsplit_once(" hook ").and_then(|(_, rest)| rest.split_whitespace().next());
-        namesake::is_our_hook(c) && arg == Some(event)
-    })
+    handlers.any(|c| namesake::our_events(c).contains(&event))
 }
 
 fn has_server(servers: &Value) -> bool {

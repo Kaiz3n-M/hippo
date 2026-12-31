@@ -1,6 +1,6 @@
 # The blind run of the related notes: missed
 
-30 December 2026. Rule, bars, format and runner were frozen in commit 4e53bc6 before the texts existed ([PLAN.md](../PLAN.md)). Build: sha256 `eeb7f23d…`, which is 0.32.2 with [build.patch](build.patch), held against 0.32.2 itself. One run, no second.
+30 December 2026. Rule, bars, format and runner were frozen before the texts existed ([PLAN.md](../PLAN.md)), in 4e53bc6, a commit on a working branch, not public. Build: sha256 `eeb7f23d…`, which is 0.32.2 with [build.patch](build.patch), held against 0.32.2 itself. One run, no second.
 
 **Bars 1, 3 and 7 are missed, so it was left out of hippo-mem.** It brought 5 points more of the needed parts into view instead of 10, and about six in ten of the notes that it told at tasks were about something else.
 
@@ -37,7 +37,7 @@ So a better choice within the conversation could win at most 4 parts more. In th
 
 ## What was measured
 
-- Six projects, 72 decisions with 251 parts; 222 of them are in a note after `capture` had read the 36 conversations (36 calls, none failed). The others are left out of bars 1 and 2.
+- Six projects, 72 decisions with 251 parts; 222 of them are in a note after `capture` had read the 36 conversations (36 calls, none failed). The other 29 had never been saved and are left out of bars 1 and 2. With them counted as missed, today's way has 38.8% of the parts in view in the small store instead of 43.8%, and 35.1% in the large one instead of 39.7%.
 - Three agents wrote and marked: A the conversations, B the later messages, C which note holds which part, each without the work that FORMAT.md keeps from it. All three are models. The texts were finished and their checksums taken before the first message was run.
 - B noted that some tasks state the outcome that is wanted, and that some messages about things never decided lie near a settled area (kerbside: tonnage export, session timeout).
 - C counted "the developer" for "organiser" in touchline/c2a and c6a, and calls the marks of kerbside/c1a, parts 1 and 2, and c2a, part 1, debatable. **With these five left out all figures of the bars stay as they are**: of those four tasks each had either all its parts in view or none ([side.py](side.py)).
