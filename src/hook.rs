@@ -249,7 +249,18 @@ fn cut_lines(text: &str) -> String {
     text.split_inclusive('\n').take_while(fits).chain([CUT]).collect()
 }
 
-/// The project's notes that the brief shows.
+/// The start `out` with the reason why it has the brief, as its last line.
+pub fn with_reason(mut out: String, why: &str) -> String {
+    let line = format!("(This is the brief, because {why}. The rest is found by search: recall.)\n");
+    if let Some(at) = out.rfind("</hippo-memory>")
+        && units(&out) + units(&line) <= MOST_OUT
+    {
+        out.insert_str(at, &line);
+    }
+    out
+}
+
+/// The notes that the brief shows, the user's among them.
 pub fn in_brief(engine: &mut Engine, ns: &str, at_edits: bool) -> Result<HashSet<i64>> {
     let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
     let before = std::mem::take(&mut engine.trace);

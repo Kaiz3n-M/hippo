@@ -188,6 +188,8 @@ pub enum Not {
     Any,
     /// They take more than there is room for.
     Fits,
+    /// The newest that fit are so many, fewer than the brief shows.
+    Few(usize, usize),
 }
 
 type All = std::result::Result<Whole, Not>;
@@ -196,6 +198,15 @@ type All = std::result::Result<Whole, Not>;
 pub fn missing(gone: usize, need: usize) -> String {
     let are = if gone == 1 { "is" } else { "are" };
     format!("{gone} of the {need} hooks for all notes {are} missing; run `hippo-mem setup claude-code`")
+}
+
+/// Why a session has the brief: of the newest conversations only `n` notes fit `limit`.
+pub fn few(n: usize, brief: usize, limit: usize) -> String {
+    format!(
+        "only {n} note{} of the newest conversations would fit the limit of {} tokens, and the brief shows {brief}",
+        if n == 1 { "" } else { "s" },
+        crate::count(limit)
+    )
 }
 
 /// How a session began, for `hippo-mem last`.
@@ -211,6 +222,8 @@ pub enum Begun {
     Over(usize),
     /// With the brief: over this budget, and too much for `--newest-notes` too.
     Far(usize),
+    /// With the brief: the newest that fit are so many, fewer than it shows, by this budget.
+    Few(usize, usize, usize),
     /// With the brief: they would fit, but so many hooks of so many are missing.
     Missing(usize, usize),
 }
@@ -243,6 +256,7 @@ impl Begun {
             Begun::Over(limit) => {
                 format!("the brief, because all notes of this project do not fit the limit of {limit} tokens")
             }
+            Begun::Few(n, brief, limit) => format!("the brief, because {}", few(n, brief, limit)),
             Begun::Far(limit) => format!(
                 "the brief, because the notes of this project take more than twice the limit of {limit} tokens, or its \
                  newest conversation alone more than the limit"
@@ -253,7 +267,8 @@ impl Begun {
 
 /// All notes of project `ns`, unless they don't fit `budget` tokens or
 /// `parts` outputs. `at_edits`: those for some files wait for them, as ever. `newest`: if
-/// they don't fit, but twice the budget would hold them, the newest conversations.
+/// they don't fit, but twice the budget would hold them, the newest conversations, unless the
+/// brief shows more notes.
 pub fn all(
     e: &mut Engine,
     ns: &str,
@@ -276,6 +291,8 @@ pub struct Needs {
     pub others: Others,
     /// They don't, but so many of them are given, of so many tokens.
     pub newest: Option<(usize, usize, Kept)>,
+    /// They would be so many, fewer than the brief shows.
+    pub few: Option<(usize, usize)>,
 }
 
 /// The same for project `ns`, where the budget is `set` and can be `most`, with `--newest-notes`
@@ -302,12 +319,16 @@ pub fn needs(
     };
     let fit = fits(set)?;
     let some = if newest && !fit {
-        laid(e, ns, at_edits, set, hooks(set).saturating_sub(1), true)?.ok()
+        Some(laid(e, ns, at_edits, set, hooks(set).saturating_sub(1), true)?)
     } else {
         None
     };
-    let newest = some.map(|s| (s.notes().len(), s.tokens, s.kept));
-    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit, others: w.others, newest }))
+    let few = match some {
+        Some(Err(Not::Few(n, brief))) => Some((n, brief)),
+        _ => None,
+    };
+    let newest = some.and_then(|s| s.ok()).map(|s| (s.notes().len(), s.tokens, s.kept));
+    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit, others: w.others, newest, few }))
 }
 
 fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, newest: bool) -> Result<All> {
@@ -410,16 +431,16 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, n
                 saved.iter().map(|x| (x.1, from.get(&x.1).map_or(*x, |s| last[s.as_str()]))).collect();
             let ages: Vec<(i64, i64)> =
                 given.iter().map(|g| when.get(&g.id).copied().unwrap_or_default()).collect();
-            let with_key: HashSet<usize> = match keys.contains(&true) {
-                true => {
-                    let brief = hook::in_brief(e, ns, at_edits)?;
-                    (0..lines.len()).filter(|i| keys[*i] && brief.contains(&given[*i].id)).collect()
-                }
-                false => HashSet::new(),
-            };
+            // Without those of the user, who has them either way.
+            let brief = hook::in_brief(e, ns, at_edits)?;
+            let brief: Vec<usize> = (0..lines.len()).filter(|i| brief.contains(&given[*i].id)).collect();
+            let with_key: HashSet<usize> = brief.iter().copied().filter(|i| keys[*i]).collect();
             let Some((took, keep, p)) = newest_of(&lines, &of, &ages, &with_key, fits) else {
                 return Ok(Err(Not::Fits));
             };
+            if keep.len() < brief.len() {
+                return Ok(Err(Not::Few(keep.len(), brief.len())));
+            }
             let talks = took.iter().filter(|u| **u < groups.len()).count();
             let keyed = keep.iter().filter(|i| !took.contains(&of[**i])).count();
             kept = Kept { talks, single: took.len() - talks, keyed };

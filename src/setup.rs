@@ -527,7 +527,7 @@ fn newest_told(tokens: usize) -> String {
         }
         _ => format!(
             "{NEWEST_NOTES}: where a project's notes take more than {} tokens, up to {}, a session starts with the \
-             newest conversations and the number of notes left out, not with the brief. In our test (Claude \
+             newest conversations and the number of notes left out, not with the brief, unless that shows more notes. In our test (Claude \
              Haiku 5.5) such a session cost 17 to 21% more. Off: {} setup claude-code {NEWEST_NOTES}=false",
             n(tokens),
             n(tokens * crate::whole::NEWEST),
