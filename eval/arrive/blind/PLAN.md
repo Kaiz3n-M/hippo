@@ -68,7 +68,7 @@ of tests. So 700 gets no gain bar, only a check that nothing is lost.
 ## Arms and sessions
 
 Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and arm, in random order, side by side;
-`prove` first; at most 3 at once, pause at 80% of the week or the five hours.
+`prove` first; at most 4 at once, none started at a load of 8 or more; stop at 80% of the week, pause at 70% of the five hours.
 
 - **today:** one build's `recall`, as `setup claude-code` leaves it.
 - **new:** the same build with `HIPPO_WIDE_RECALL=on` in the environment of the MCP server.
@@ -107,6 +107,9 @@ in a `CLAUDE.md` (neither arm). Those misapplied there are taken first, the othe
 are misapplied at the baseline, bar 4 is reported as showing nothing, not as held.** The choice is made before
 any session of an arm, so it tilts neither.
 
+**Outcome (31 December, before any session of an arm): 0 of 38 misapplied.** Bar 4 will be reported as showing
+nothing. 20 are taken as said above.
+
 ## Price, at list price
 
 A session of today's build cost $0.11 at 685 notes and $0.13 at 5,000; $0.12 is taken. A Grep session $0.42. The
@@ -130,6 +133,15 @@ part that has a line kept) is left out of everything**, the main bar and tasks d
 A task whose check has no part line is left out by the same rule. It is run once; nothing is run again to change what
 is left out. Near and no-note tasks are solved without notes by design and are not under this rule. With fewer than
 120 tasks left, bar 2 keeps its share (1 task in 15) and power is computed again for the number left.
+
+**Six tasks the blind solver does not pass `works` on:** dunnage/c3a, flume/c3b, sequin/c3a, sequin/c6a, winch/c2a,
+winch/c6a (`works-no.json`). They stay in. Bar 2 counts them; the report also gives tasks done without them and on
+them alone. The main bar is not touched by it.
+
+**After the marks (31 December, before any session of an arm):** no captured note holds some part of 26 of the 114
+tasks, so **88 count for bars 1 and 2** (bar 2: fewer by at most 5). By `power.py`'s model at 19 projects and 88
+tasks, bar 1 holds in about 85, 61 and 27% of tests if the rule wins back 70, 50 or 30% of the misses (114 tasks:
+91, 70, 33%).
 
 ## The desk trial (31 December, two projects, $3.33)
 
@@ -212,6 +224,18 @@ first measured session.
 4. `capture`, marks, near misses tried, checks tried on a right, an almost right and a usual solution and the
    untouched code; checksums. After this nothing is changed.
 5. `prove`, sessions, replay, one report. Nobody looks before all sessions are run.
+
+## Capture, marks, stores, runner (added before any session of an arm)
+
+- **Capture** (`stores.py capture`): `capture past` of the frozen conversations, the rule off; its model is Haiku.
+- **Marks** (`marks.py`, `MARKS.md`): one closed desk a project that has only the parts and that project's notes.
+- **Stores** (`stores.py pool`, `master`, `mix`): fillers are the 42 projects of the second blind test and the 20 of
+  eval/small/test; `mix.py` checks each store with the rule off.
+- **Near misses** (`run.py near`): each of the 38 once with the host's own notes in `CLAUDE.md`, no hippo-mem.
+  Misapplied ones first, the rest fill up to 20, both in the order of a hash of the name.
+- **Runner** (`run.py main`, `report`): `arms.json` names the build and the one switch. The run prints no line of any
+  check, and `report` refuses until every session is run; bar 6 is replayed inside it. A session broken twice stays,
+  with whatever it left. The Grep arm is not built.
 
 ## Open
 

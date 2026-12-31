@@ -1,0 +1,4 @@
+{
+ "a": {"bin": "hippo-wide-blind", "sha256": "f0c3092c3d32ecc22fa18df59dddc2ccc764246cb42f5677a8778ea5045e8bb0", "setup": [], "env": {}, "mcp": {}},
+ "b": {"bin": "hippo-wide-blind", "sha256": "f0c3092c3d32ecc22fa18df59dddc2ccc764246cb42f5677a8778ea5045e8bb0", "setup": [], "env": {}, "mcp": {"HIPPO_WIDE_RECALL": "on"}}
+}

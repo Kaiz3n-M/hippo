@@ -4,7 +4,7 @@
 
 | file | sha256 |
 |---|---|
-| [PLAN.md](PLAN.md) | `8f66f78e3bfd49f158bf37ba2c303abd70a3378ab3df78d5f248a1786494aad0` |
+| [PLAN.md](PLAN.md) | `74d6e9eb36d6331c705994ab7f2f5cd4571823bab375f580f8b1a58dc92b033f` |
 | [FORMAT.md](FORMAT.md) | `b141999fa1b53cc275796192b9aef6a9e99e8b67bcba26f31d0d9fd1e0fddcf7` |
 | [FIELDS.md](FIELDS.md) | `42d281a21c866c38d988f396847e2be7cfd8097a857a3ac20e2733f821e2b2cc` |
 | [form.py](form.py) | `eaa64c3856f2381a84d1563dc9773ddf83ef1eb3c69fe46d4640e57b0eeb3801` |
@@ -13,6 +13,10 @@
 | [power.py](power.py) | `a42f05d30c53c57b95b214c8ba2e00480743720bf8e301d1073ee655c0053895` |
 | [power.txt](power.txt) | `c48bd08e4987980e646d3f370a197a1b7beebd5b9bf5065de15de3a4ffc9b456` |
 | [material.sha256](material.sha256) | `7aa6c86c0439f9bd8b1bb4f181bb48f669df059e4a01a565f653a2f9e6c498c3` |
+
+PLAN.md was added to on 31 December, before any session of an arm (its sum before: `8f66f78e3bfd49f1...`): the six
+tasks the blind solver does not pass `works` on, 88 tasks that count after the marks, the near-miss baseline, how
+capture, marks, stores and runner work, and at most 4 sessions at once. No bar changed.
 
 `material.sha256` lists every file of the 19 projects. To check them, in the folder that holds them: `shasum -a 256 -c material.sha256`.
 
