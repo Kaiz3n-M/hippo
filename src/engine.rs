@@ -1939,12 +1939,12 @@ impl Engine {
         self.reranker.clone()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn encoder(&self) -> Option<Arc<dyn Encode>> {
         self.encoder.clone()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn further(&self) -> Option<Arc<dyn Encode>> {
         self.further.clone()
     }
