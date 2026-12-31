@@ -77,6 +77,16 @@ Only for `recall` with `k` above 10, with `also` or without, where the encoders 
 Then a blind test with new conversations of several subjects, notes that are no templates, and agents: only that can make it the default. Near copies giving way to one are a study of their own (not begun);
 values that differ must never be folded together.
 
+## Fixed before the build is measured
+
+- **The constant is 10.** Without the conversation step it was the best on either half. With it the halves differ: 5 won more on one, and lost more there too (45 parts against 39 over the four sizes; 17 and 17
+  on the other). A smaller constant gives the first places of one wording more weight, so a single odd wording can push out what the others agree on. Of two that do as well, the one that loses less.
+- **Where nothing clears the threshold a wide reply stays as it is.** Its order is already the mean over all wordings; 2 of the 68 calls were of this kind. The counts above changed these too, so the build may do a
+  little less than they say.
+- **What the session has seen** is read from hippo-mem's receipts (`hippo-mem last`): notes shown whole to this session since it started or was last compacted. Without the hooks, or with two sessions of the project
+  at once, nothing counts as seen, and only the last notes give way. Those left out because they were seen are named in the reply, as the record can be wrong: a subagent's `recall` looks like the session's own.
+- **Each step can be turned on alone** (bar 7).
+
 ## Files
 
 [dump.patch](dump.patch): every signal for every note, for development only, not in `src`. [replay.py](replay.py): the stores and the replays. [causes.py](causes.py), [ways.py](ways.py), [phrases.py](phrases.py), [choose.py](choose.py): the counts.
