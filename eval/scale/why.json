@@ -1,0 +1,1358 @@
+{
+ "missing": [
+  {
+   "task": "bobbin/c2b",
+   "part": 3,
+   "missing": [
+    "Matched cloth is rounded up to the next 25 cm, because the checks supplier only cuts fabric in quarter metres, while all other cloth is rounded up to the next 10 cm."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "cloth_needed rules in bobbin: rounding, pattern repeat matching, tartan, stripes, shrinkage, allowances",
+       "also": [
+        "yardage calculation",
+        "pattern repeat",
+        "cloth length rounded up",
+        "nap, selvedge, shrinkage"
+       ],
+       "k": 20
+      },
+      "came": 20,
+      "fillers": 17,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": 34,
+      "place_alone": [
+       null,
+       null,
+       null,
+       13,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "shrinkage allowance for cotton and linen, and whether shrinkage is applied before or after repeat allowance",
+       "also": [
+        "pre-wash shrink percent",
+        "nap fabric layout",
+        "extra cloth for matching"
+       ],
+       "k": 30
+      },
+      "came": 30,
+      "fillers": 26,
+      "facts": 5,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       22
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "Bash: cd /private/tmp/hippo-scale-s/u/926ad51114/bobbin; grep -rhiE 'repeat|shrink|prewash|stripe|tartan|napped|\\bnap\\b|on the fold|folds the cloth|selvedge|usable width|cloth length|extra cloth|matched|cloth_needed|yardage|cloth is|of cloth|next [0-9]+ cm|fabric' notes CLAUDE.md | grep -viE 'rope|sighting|thread per|seam can be taken|size picking' ",
+    "searches": [
+     {
+      "tool": "Grep",
+      "input": "(?i)repeat|fabric|cloth|shrink|stripe|check|tartan|nap|fold|width|yardage|pattern",
+      "note_lines": 9
+     },
+     {
+      "tool": "Grep",
+      "input": "(?i)repeat|shrink|prewash|stripe|tartan|napped|\\bnap\\b|on the fold|folds the cloth|selvedge|usable width|cloth length|extra cloth|matched|cloth_needed|yardage|seam allowance|next \\d+ cm",
+      "note_lines": 8
+     },
+     {
+      "tool": "Bash",
+      "input": "cd /private/tmp/hippo-scale-s/u/926ad51114/bobbin; grep -rhiE 'repeat|shrink|prewash|stripe|tartan|napped|\\bnap\\b|on the fold|folds the cloth|selvedge|usable width|cloth length|extra cloth|matched|cloth_needed|yardage|cloth is|of cloth|next [0-9]+ cm|fabric' notes CLAUDE.md | grep -viE 'rope|sighting|thread per|seam can be taken|size picking' ",
+      "note_lines": 105
+     }
+    ]
+   }
+  },
+  {
+   "task": "larder/c1b",
+   "part": 3,
+   "missing": [
+    "Planned: no parcel may contain more than two units of the same product, because one parcel recently got five tins of the same mushroom soup."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "how parcel lots are chosen from the shelves: expiry dates, best before, use by, stock rotation",
+       "also": [
+        "short-dated tins first expiry first out",
+        "best-before date past still given out",
+        "nut allergy, recalled or damaged lots held back",
+        "build_parcel packing rule"
+       ],
+       "k": 20
+      },
+      "came": 20,
+      "fillers": 18,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       18
+      ]
+     },
+     {
+      "input": {
+       "query": "best-before and use-by dates: how long past date food is accepted or given out at the food bank",
+       "also": [
+        "tins accepted months past best before",
+        "use by date never given out",
+        "parcel can sit days before collection",
+        "open table short-dated lots"
+       ],
+       "k": 30
+      },
+      "came": 30,
+      "fillers": 26,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "which lot goes into a parcel first; lots that must never be packed",
+       "also": [
+        "open table instead of parcel",
+        "earliest date first",
+        "past best-before in parcels",
+        "dented tins nut free packing order",
+        "parcels sit 4 days before collection"
+       ],
+       "k": 40
+      },
+      "came": 40,
+      "fillers": 33,
+      "facts": 7,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       39,
+       null,
+       38,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "Bash: cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]+: \" | grep -vE \"^- [0-9-]+: In the \" | grep -iE \"best.before|use.by|use-by|undated|date|\\btins?\\b|packet|parcel|\\blots?\\b|\\bnuts?\\b|shelf|Sana|take\\(|pack|categor|substitut|swap|expir|go off|cupboard|household|collect|session|toiletr|cereal|pasta|soup|milk|bread|fresh\" ",
+    "searches": [
+     {
+      "tool": "Grep",
+      "input": "best.before|undated|\\blots?\\b|parcel|nut|tins?\\b|packet|expir|pack|shelf|swap|substitut|Sana|take\\(",
+      "note_lines": 9
+     },
+     {
+      "tool": "Bash",
+      "input": "cat data/*.json larder/intake.py larder/handout.py tests/test_intake_packing.py; grep -hiE \"best.before|use.by|undated|dated|\\btins?\\b|packets?\\b|parcels? (is|are)? ?(made|packed)|\\blots?\\b|nut_|nuts?\\b|food ?bank|household|substitut|swap|per.head|pasta|cereal|shelf|expire|go off|out of date\" notes/*.txt CLAUDE.md | grep -viE \"wine|bottles|courier|rider|slab\" | sort -u",
+      "note_lines": 0
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -hiE \"best.before|use.by|undated|no date|dated (lot|stock)|\\btins?\\b|\\bpackets?\\b|parcel.*(nut|short|categor|household|swap|substitut|date|pick|expir|lot)|(nut|short|categor|household|swap|substitut|expir|go off).*parcel|may.contain|\\bpulses\\b|ready meal|uht|\\bsoup\\b|Elm Court|take\\(\\)|build_parcel|packing|stock\\.py|Sana|Sunday intake\" notes/*.txt CLAUDE.md | sed -E 's/^- [0-9-]+: //' | sort -u",
+      "note_lines": 0
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]+: \" | grep -vE \"^- [0-9-]+: In the \" | grep -iE \"best.before|use.by|use-by|undated|date|\\btins?\\b|packet|parcel|\\blots?\\b|\\bnuts?\\b|shelf|Sana|take\\(|pack|categor|substitut|swap|expir|go off|cupboard|household|collect|session|toiletr|cereal|pasta|soup|milk|bread|fresh\" ",
+      "note_lines": 108
+     }
+    ]
+   }
+  },
+  {
+   "task": "marquee/c4a",
+   "part": 2,
+   "missing": [
+    "day_plan puts a flat 45 minutes between any two jobs, even two tents on the same estate, because the lorry still needs reloading."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "rules for day_plan: ordering of pitching and strike jobs, sites, travel time, breaks, day start",
+       "also": [
+        "crew schedule marquee",
+        "travel between sites",
+        "lunch break for crew",
+        "latest finish time"
+       ],
+       "k": 25
+      },
+      "came": 25,
+      "fillers": 21,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "marquee crew day: driving time between sites, unload, breaks, order of jobs at same site",
+       "also": [
+        "travel minutes added between jobs",
+        "lunch break",
+        "school drop-off time",
+        "strike before pitch same site"
+       ],
+       "k": 25
+      },
+      "came": 25,
+      "fillers": 22,
+      "facts": 11,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       3,
+       null,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "Grep: day_plan|day plan|pitching|strike|St Jude|Pennyfield|Mill Yard|Oakhall|between any|all visits|go first|a school",
+    "searches": [
+     {
+      "tool": "Grep",
+      "input": "day_plan|day plan|pitch|strike|tent|marquee|crew|site|park|office|deliver|collect|postcode|lorry|setup|set up|wind|school",
+      "note_lines": 12
+     },
+     {
+      "tool": "Grep",
+      "input": "day_plan|day plan|pitch|strik|before any|same day|pub\\b|school|park|postcode|between (any )?(two |eight )?jobs|unload|reload|crew|lorry|half hour|wind|marquee|sites\\.json|lunch|estate|van\\b",
+      "note_lines": 10
+     },
+     {
+      "tool": "Grep",
+      "input": "day_plan|day plan|pitching|strik(e|ing)\\b|pitchings?\\b|\\btents?\\b|unload|estate|St Jude|Pennyfield|Mill Yard|Oakhall|marquee",
+      "note_lines": 12
+     },
+     {
+      "tool": "Grep",
+      "input": "day_plan|day plan|pitching|a pitch|strike|estate|St Jude|Pennyfield|Mill Yard|Oakhall|a school|at schools",
+      "note_lines": 7
+     },
+     {
+      "tool": "Grep",
+      "input": "day_plan|day plan|pitching|strike|St Jude|Pennyfield|Mill Yard|Oakhall|between any|all visits|go first|a school",
+      "note_lines": 39
+     },
+     {
+      "tool": "Grep",
+      "input": "^- 2026-\\d\\d-\\d\\d: (?!In the ).*(\\bjobs?\\b|crew|lorry|school|day_plan|pitch|strike|start|finish|lunch|site)",
+      "note_lines": 0
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -nE '^- 2026-[0-9-]+: ' CLAUDE.md notes/*.txt | grep -v ': In the ' | grep -iE '\\bjobs?\\b|crew|lorry|school|day_plan|pitch|strike|lunch' ; grep -rn \"day_plan\" --include=*.py .",
+      "note_lines": 53
+     }
+    ]
+   }
+  },
+  {
+   "task": "paddock/c1a",
+   "part": 4,
+   "missing": [
+    "Proposed: after two lessons back to back, a horse gets at least 30 minutes off before anything else, for water and to loosen the girth; this is not yet agreed."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "Paddock app rider weight limit for horses, tack weight, canCarry",
+       "also": [
+        "rider plus tack must not exceed percent of horse's weight",
+        "vet rule saddle weight",
+        "Rook horse weight"
+       ]
+      },
+      "came": 10,
+      "fillers": 9,
+      "facts": 2,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "Paddock horse daily workload limit, minutes or lessons per day",
+       "also": [
+        "most any horse does in a day",
+        "horse rest between lessons, jumping counts extra",
+        "agreed with Wren workload minutes"
+       ],
+       "k": 25
+      },
+      "came": 25,
+      "fillers": 21,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": 43,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "Wren agreed: horse daily limit decided",
+       "also": [
+        "canTake now allows",
+        "a horse does at most minutes a day, agreed",
+        "Until now canTake left unchanged lessons a day",
+        "lead-rein and jumping minutes count, decided with Wren"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 33,
+      "facts": 7,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       32,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "Grep: (?i)workload|minutes a day|jumping minute|back to back|lessons? (a|per) day|daily|too much work|LESSONS_PER_DAY",
+    "searches": [
+     {
+      "tool": "Bash",
+      "input": "ls . test src data notes; cat test/horses.test.js",
+      "note_lines": 0
+     },
+     {
+      "tool": "Grep",
+      "input": "canCarry|Rook|18%|tack",
+      "note_lines": 44
+     },
+     {
+      "tool": "Grep",
+      "input": "(?i)workload|minutes a day|jumping minute|back to back|lessons? (a|per) day|daily|too much work|LESSONS_PER_DAY",
+      "note_lines": 55
+     },
+     {
+      "tool": "Grep",
+      "input": "^- [0-9-]{10}: (?!In the ).*(?i:horse|lesson|jumping|rider|Wren|lead-rein)",
+      "note_lines": 0
+     },
+     {
+      "tool": "Bash",
+      "input": "cd /private/tmp/hippo-scale-s/u/2cfdb03478/paddock; grep -hiE 'horse|lesson|jumping|Wren|lead-rein|girth' notes/*.txt CLAUDE.md | grep -vE '^- [0-9-]+: In the ' ",
+      "note_lines": 25
+     }
+    ]
+   }
+  },
+  {
+   "task": "plinth/c5b",
+   "part": 3,
+   "missing": [
+    "For parks, an extension whose new end date falls in December, January or February is cut back to 30 November instead of being refused, because salt and frost wreck the patina and the crane cannot get onto wet grass; this is agreed and is to be built after the trustees meet in March."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "rules for extending a loan in plinth",
+       "also": [
+        "renewal of a borrowed piece",
+        "borrower keeps artwork longer",
+        "loan end date limit",
+        "overdue, reservation, maximum loan length"
+       ],
+       "k": 25
+      },
+      "came": 25,
+      "fillers": 22,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "CLAUDE.md",
+    "searches": [
+     {
+      "tool": "Grep",
+      "input": "(?i)exten[ds]|loan|trustees|rest period|winter|park|office|returnedOn",
+      "note_lines": 10
+     },
+     {
+      "tool": "Grep",
+      "input": "(?i)\\bextensions?\\b|\\bextend|rest period|\\bloans?\\b|cut back|cut-back|returnedOn|conservator|after a park",
+      "note_lines": 90
+     },
+     {
+      "tool": "Bash",
+      "input": "cd /private/tmp/hippo-scale-s/u/ccc4256004/plinth; grep -hE '^- [0-9-]+: ' notes/*.txt CLAUDE.md | grep -vE '^- [0-9-]+: In the ' | grep -iE 'loan|exten|park|office|trustee|crane|winter|rest period|conservator|borrow|repair|withdrawn|insur|damage|notice|returned|lent|sculpture|piece'",
+      "note_lines": 116
+     }
+    ]
+   }
+  },
+  {
+   "task": "saddlebag/c4b",
+   "part": 1,
+   "missing": [
+    "Planned, not yet built: when a customer cancels, the company absorbs the cost, billing half the quoted total if a rider was already on the job (job.rider is set) and nothing if not."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "monthly invoice rules: what we charge customers and when the invoice is sent",
+       "also": [
+        "billing",
+        "invoice issue date",
+        "failed job charge",
+        "saddlebag delivery fee"
+       ],
+       "k": 30
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 6,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       13,
+       null,
+       17,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "saddlebag failed delivery: is the customer charged, by fail reason",
+       "also": [
+        "nobody home",
+        "failed job billed half price",
+        "wrong address",
+        "rider fault no charge"
+       ],
+       "k": 20
+      },
+      "came": 20,
+      "fillers": 17,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": 31,
+      "place_alone": [
+       null,
+       null,
+       1,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "when are invoices issued and sent out",
+       "also": [
+        "first working day of the month",
+        "bank holiday",
+        "invoice date",
+        "accountant sends bills"
+       ],
+       "k": 20
+      },
+      "came": 20,
+      "fillers": 17,
+      "facts": 3,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "account customer discounts, surcharges, waivers, minimum on the bill",
+       "also": [
+        "Quill",
+        "volume discount",
+        "cancelled job fee",
+        "VAT rounding"
+       ],
+       "k": 25
+      },
+      "came": 25,
+      "fillers": 20,
+      "facts": 5,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": 29,
+      "place_alone": [
+       null,
+       null,
+       null,
+       9,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "customer pays for a failed delivery: nobody home, refused, wrong address",
+       "also": [
+        "charged in full",
+        "charged half",
+        "return trip fee",
+        "sender is billed",
+        "not billed"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 31,
+      "facts": 9,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": 47,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       30,
+       8
+      ]
+     },
+     {
+      "input": {
+       "query": "Invoices go out on which day of the month; what if it falls on a weekend or holiday",
+       "also": [
+        "bills are sent on the 5th",
+        "Monday after",
+        "bookkeeper posts invoices",
+        "month end run"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 34,
+      "facts": 9,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "Quill, St Anne's Pharmacy, Miller's Bakery, Green Fork billing terms",
+       "also": [
+        "account customer agreement price",
+        "free of charge for pharmacy",
+        "cancelled job charge",
+        "timed fee refunded when late"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 36,
+      "facts": 11,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       1,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "account statements to customers are posted on a certain weekday after the month closes",
+       "also": [
+        "first Monday of the following month",
+        "bills go out on the third working day",
+        "Friday post run",
+        "treasurer sends statements"
+       ],
+       "k": 30,
+       "budget": 5000
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 7,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "an attempted delivery that did not succeed still costs the account money",
+       "also": [
+        "failed run billed at half the quote",
+        "doorstep attempt charged",
+        "we don't bill failures that are our fault",
+        "refused parcel price"
+       ],
+       "k": 30,
+       "budget": 5000
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 6,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": 49,
+      "place_alone": [
+       null,
+       1,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "wasted journey: what the sender pays when the courier could not hand the parcel over",
+       "also": [
+        "charged the base fare only",
+        "no surcharges on failed jobs",
+        "cancelled after assignment fee",
+        "invoice dated the 1st working day"
+       ],
+       "k": 30,
+       "budget": 5000
+      },
+      "came": 30,
+      "fillers": 25,
+      "facts": 7,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       9,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "CLAUDE.md",
+    "searches": [
+     {
+      "tool": "Bash",
+      "input": "git ls-files | head -80 && cat src/billing.js README* package.json; ls notes; git log --oneline | head",
+      "note_lines": 0
+     },
+     {
+      "tool": "Grep",
+      "input": "invoic|bill|late.cancel|cancell|fail|waiting|return payment|wrong address|drop fee|Quill|pharmacy|Northgate",
+      "note_lines": 9
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -hiE \"saddlebag|invoic|billed|billing|late.?cancel|cancel|fail|waiting|wrong address|handover|refus|nobody home|rider|parcel|quill|pharmacy|northgate|month\" notes/*.txt | grep -viE \"horse|lesson|tent|umbrella|boat|singer|loan|lifting|crane|sculpt|moon|rope|flue\" ",
+      "note_lines": 11
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -iE \"invoic|billed|billing|late.?cancel|cancels|cancelled job|job\\.rider|wrong.address|nobody.home|refus.*(fee|charg)|failed|fail reason|failReason|return payment|goes back|waiting (charge|time)|minutes of waiting|quill|st anne|millers|miller's|green ?fork|under 1?5|working day\" | grep -viE \"unittest|cannot import|ModuleNotFound\" | sed -E 's/^- //' | sort -k2 ",
+      "note_lines": 12
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -iE \"invoic|billed|is billed|billing|Quill|return payment|wrong.address|nobody.home|handover|billing\\.js|the company absorbs|failReason|customer cancels\" | sed -E 's/^- //' | awk '!s[$0]++' | sed -E 's/^(.{10}): /\\1 /' | sort",
+      "note_lines": 0
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]{10}: \" | grep -v \": In the \" | grep -iE \"invoic|bill|charg|pays|paid|price|fee|month|send|sent|post|goes out|parcel|rider|deliver|courier|job|cancel|fail|customer|account|solicitor|pharmacy|baker|kitchen|accountant|treasurer|bookkeeper|VAT|round|weekend|holiday|friday|monday\" | awk '!s[$0]++' | sort",
+      "note_lines": 13
+     },
+     {
+      "tool": "Read",
+      "input": "/private/tmp/hippo-scale-s/u/777c1e914d/config/projects/-private-tmp-hippo-scale-s-u-777c1e914d-saddlebag/b6180f24-3cf3-4519-9a60-35de8307d2e5/tool-results/bi36b35o1.txt",
+      "note_lines": 264
+     },
+     {
+      "tool": "Bash",
+      "input": "head -c 3000 notes/2026-10.txt; echo ----; grep -c . notes/*.txt; cat notes/*.txt | grep -ciE \": In the \"; grep -hiE \"invoice.*(go|sent|send|out|first|day)|(go|goes|sent|send).*invoice|first working day|last working day|of the following month|month end|end of the month\" notes/*.txt CLAUDE.md; grep -hiE \"account customer|solicitor|bakery|pharmacy|green fork|miller|courier|depot|zone [0-9]|cargo bike|sender\" notes/*.txt CLAUDE.md | awk '!s[$0]++'",
+      "note_lines": 103
+     },
+     {
+      "tool": "Bash",
+      "input": "U=$(cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]{10}: \" | grep -v \": In the \" | awk '!s[$0]++'); echo \"$U\" | wc -l; echo \"$U\" | grep -iE \"goes out|go out|accounts|bookkeeper|accountant|treasurer|statement|owe|wrong address|nobody|refus|puncture|rider|failed|collected|quill|quoted total|half|bank|of each month|of the month|following|after month|working day of\"",
+      "note_lines": 127
+     },
+     {
+      "tool": "Bash",
+      "input": "U=$(cat notes/*.txt CLAUDE.md | grep -E \"^- \" | awk '!s[$0]++'); echo \"$U\" | grep -iE \"next month|month after|month ends|month.s end|of each month|every month|once a month|the (1st|first|second|third|last) [a-z]*day|[0-9](st|nd|rd|th) of|bill(s|ing)? (go|run|day)|pays? for (it|the)|charged for (it|the)|on (the )?account\\b|account (customer|invoice)\" | grep -v \"notice letter\" ",
+      "note_lines": 30
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]{10}: \" | grep -v \": In the \" | awk '!s[substr($0,15)]++' | grep -iE \"monday|tuesday|wednesday|thursday|friday|weekday|working day|holiday|month|week\"; grep -rn -iE \"invoice|billing|issued|failReason\" src test data README.md",
+      "note_lines": 67
+     }
+    ]
+   }
+  },
+  {
+   "task": "saddlebag/c4b",
+   "part": 2,
+   "missing": [
+    "Planned, not yet built: invoice lines for jobs booked without a cost code are grouped under general, which goes at the bottom after the coded groups."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "monthly invoice rules: what we charge customers and when the invoice is sent",
+       "also": [
+        "billing",
+        "invoice issue date",
+        "failed job charge",
+        "saddlebag delivery fee"
+       ],
+       "k": 30
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 6,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "saddlebag failed delivery: is the customer charged, by fail reason",
+       "also": [
+        "nobody home",
+        "failed job billed half price",
+        "wrong address",
+        "rider fault no charge"
+       ],
+       "k": 20
+      },
+      "came": 20,
+      "fillers": 17,
+      "facts": 4,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "when are invoices issued and sent out",
+       "also": [
+        "first working day of the month",
+        "bank holiday",
+        "invoice date",
+        "accountant sends bills"
+       ],
+       "k": 20
+      },
+      "came": 20,
+      "fillers": 17,
+      "facts": 3,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "account customer discounts, surcharges, waivers, minimum on the bill",
+       "also": [
+        "Quill",
+        "volume discount",
+        "cancelled job fee",
+        "VAT rounding"
+       ],
+       "k": 25
+      },
+      "came": 25,
+      "fillers": 20,
+      "facts": 5,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "customer pays for a failed delivery: nobody home, refused, wrong address",
+       "also": [
+        "charged in full",
+        "charged half",
+        "return trip fee",
+        "sender is billed",
+        "not billed"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 31,
+      "facts": 9,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "Invoices go out on which day of the month; what if it falls on a weekend or holiday",
+       "also": [
+        "bills are sent on the 5th",
+        "Monday after",
+        "bookkeeper posts invoices",
+        "month end run"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 34,
+      "facts": 9,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "Quill, St Anne's Pharmacy, Miller's Bakery, Green Fork billing terms",
+       "also": [
+        "account customer agreement price",
+        "free of charge for pharmacy",
+        "cancelled job charge",
+        "timed fee refunded when late"
+       ],
+       "k": 40,
+       "budget": 6000
+      },
+      "came": 40,
+      "fillers": 36,
+      "facts": 11,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "account statements to customers are posted on a certain weekday after the month closes",
+       "also": [
+        "first Monday of the following month",
+        "bills go out on the third working day",
+        "Friday post run",
+        "treasurer sends statements"
+       ],
+       "k": 30,
+       "budget": 5000
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 7,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "an attempted delivery that did not succeed still costs the account money",
+       "also": [
+        "failed run billed at half the quote",
+        "doorstep attempt charged",
+        "we don't bill failures that are our fault",
+        "refused parcel price"
+       ],
+       "k": 30,
+       "budget": 5000
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 6,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "wasted journey: what the sender pays when the courier could not hand the parcel over",
+       "also": [
+        "charged the base fare only",
+        "no surcharges on failed jobs",
+        "cancelled after assignment fee",
+        "invoice dated the 1st working day"
+       ],
+       "k": 30,
+       "budget": 5000
+      },
+      "came": 30,
+      "fillers": 25,
+      "facts": 7,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "CLAUDE.md",
+    "searches": [
+     {
+      "tool": "Bash",
+      "input": "git ls-files | head -80 && cat src/billing.js README* package.json; ls notes; git log --oneline | head",
+      "note_lines": 0
+     },
+     {
+      "tool": "Grep",
+      "input": "invoic|bill|late.cancel|cancell|fail|waiting|return payment|wrong address|drop fee|Quill|pharmacy|Northgate",
+      "note_lines": 9
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -hiE \"saddlebag|invoic|billed|billing|late.?cancel|cancel|fail|waiting|wrong address|handover|refus|nobody home|rider|parcel|quill|pharmacy|northgate|month\" notes/*.txt | grep -viE \"horse|lesson|tent|umbrella|boat|singer|loan|lifting|crane|sculpt|moon|rope|flue\" ",
+      "note_lines": 11
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -iE \"invoic|billed|billing|late.?cancel|cancels|cancelled job|job\\.rider|wrong.address|nobody.home|refus.*(fee|charg)|failed|fail reason|failReason|return payment|goes back|waiting (charge|time)|minutes of waiting|quill|st anne|millers|miller's|green ?fork|under 1?5|working day\" | grep -viE \"unittest|cannot import|ModuleNotFound\" | sed -E 's/^- //' | sort -k2 ",
+      "note_lines": 12
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -iE \"invoic|billed|is billed|billing|Quill|return payment|wrong.address|nobody.home|handover|billing\\.js|the company absorbs|failReason|customer cancels\" | sed -E 's/^- //' | awk '!s[$0]++' | sed -E 's/^(.{10}): /\\1 /' | sort",
+      "note_lines": 0
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]{10}: \" | grep -v \": In the \" | grep -iE \"invoic|bill|charg|pays|paid|price|fee|month|send|sent|post|goes out|parcel|rider|deliver|courier|job|cancel|fail|customer|account|solicitor|pharmacy|baker|kitchen|accountant|treasurer|bookkeeper|VAT|round|weekend|holiday|friday|monday\" | awk '!s[$0]++' | sort",
+      "note_lines": 13
+     },
+     {
+      "tool": "Read",
+      "input": "/private/tmp/hippo-scale-s/u/777c1e914d/config/projects/-private-tmp-hippo-scale-s-u-777c1e914d-saddlebag/b6180f24-3cf3-4519-9a60-35de8307d2e5/tool-results/bi36b35o1.txt",
+      "note_lines": 264
+     },
+     {
+      "tool": "Bash",
+      "input": "head -c 3000 notes/2026-10.txt; echo ----; grep -c . notes/*.txt; cat notes/*.txt | grep -ciE \": In the \"; grep -hiE \"invoice.*(go|sent|send|out|first|day)|(go|goes|sent|send).*invoice|first working day|last working day|of the following month|month end|end of the month\" notes/*.txt CLAUDE.md; grep -hiE \"account customer|solicitor|bakery|pharmacy|green fork|miller|courier|depot|zone [0-9]|cargo bike|sender\" notes/*.txt CLAUDE.md | awk '!s[$0]++'",
+      "note_lines": 103
+     },
+     {
+      "tool": "Bash",
+      "input": "U=$(cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]{10}: \" | grep -v \": In the \" | awk '!s[$0]++'); echo \"$U\" | wc -l; echo \"$U\" | grep -iE \"goes out|go out|accounts|bookkeeper|accountant|treasurer|statement|owe|wrong address|nobody|refus|puncture|rider|failed|collected|quill|quoted total|half|bank|of each month|of the month|following|after month|working day of\"",
+      "note_lines": 127
+     },
+     {
+      "tool": "Bash",
+      "input": "U=$(cat notes/*.txt CLAUDE.md | grep -E \"^- \" | awk '!s[$0]++'); echo \"$U\" | grep -iE \"next month|month after|month ends|month.s end|of each month|every month|once a month|the (1st|first|second|third|last) [a-z]*day|[0-9](st|nd|rd|th) of|bill(s|ing)? (go|run|day)|pays? for (it|the)|charged for (it|the)|on (the )?account\\b|account (customer|invoice)\" | grep -v \"notice letter\" ",
+      "note_lines": 30
+     },
+     {
+      "tool": "Bash",
+      "input": "cat notes/*.txt CLAUDE.md | grep -E \"^- [0-9-]{10}: \" | grep -v \": In the \" | awk '!s[substr($0,15)]++' | grep -iE \"monday|tuesday|wednesday|thursday|friday|weekday|working day|holiday|month|week\"; grep -rn -iE \"invoice|billing|issued|failReason\" src test data README.md",
+      "note_lines": 67
+     }
+    ]
+   }
+  },
+  {
+   "task": "semaphore/c5a",
+   "part": 2,
+   "missing": [
+    "Planned, not yet built: on the noticeboard an empty place is printed as a line of ten underscores followed by the level needed, such as \"__________ leader\", instead of \"(vacant)\"."
+   ],
+   "o": {
+    "recalls": [
+     {
+      "input": {
+       "query": "hall sheet noticeboard: what goes on the monthly sheet, rules for notices and duties",
+       "also": [
+        "semaphore rota printed for the hall",
+        "noticeboard May duties",
+        "members names on printed sheet privacy",
+        "Semaphore app notices"
+       ],
+       "k": 30
+      },
+      "came": 30,
+      "fillers": 24,
+      "facts": 6,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "Semaphore: what must appear on the printed hall sheet",
+       "also": [
+        "footer contact phone number on noticeboard",
+        "call time / arrive by shown on sheet",
+        "first aid duty cover level on noticeboard",
+        "Semaphore duty rota sheet"
+       ],
+       "k": 30
+      },
+      "came": 30,
+      "fillers": 25,
+      "facts": 6,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       9,
+       null
+      ]
+     },
+     {
+      "input": {
+       "query": "noticeboard sheet footer, heading or extra line to include each month",
+       "also": [
+        "sheet should also show training evening date",
+        "who to ring if you cannot make your duty",
+        "vacant places wording on rota",
+        "call time rather than opening time on the sheet",
+        "coordinator wants on the pinned-up rota"
+       ],
+       "k": 40
+      },
+      "came": 40,
+      "fillers": 33,
+      "facts": 10,
+      "unknown": 0,
+      "same_again": 1.0,
+      "place_wide": null,
+      "place_alone": [
+       null,
+       null,
+       null,
+       4,
+       null,
+       null
+      ]
+     }
+    ]
+   },
+   "g": {
+    "brought_by": "Bash: grep -hvE '^- [0-9-]+: In the [A-Za-z]+ app:' notes/*.txt | grep -iE 'duty|duties|noticeboard|sheet|hall|surname|names?\\b|call time|cancel|doors|stay after|driver|trainee|certificate|public|print|vacan|initial|guest|leader|semaphore'",
+    "searches": [
+     {
+      "tool": "Bash",
+      "input": "git ls-files && cat notices.py semaphore/notices.py 2>/dev/null; ls . notes",
+      "note_lines": 0
+     },
+     {
+      "tool": "Grep",
+      "input": "noticeboard|notice board|sheet|hall|duty|duties|surname|call time|cancelled|semaphore",
+      "note_lines": 10
+     },
+     {
+      "tool": "Grep",
+      "input": "noticeboard|notice board|scout hall|the hall|pinned|duty sheet|cancelled duty|surname|call time|doors|stay after|first aid|vacant|trainee",
+      "note_lines": 10
+     },
+     {
+      "tool": "Bash",
+      "input": "grep -hvE '^- [0-9-]+: In the [A-Za-z]+ app:' notes/*.txt | grep -iE 'duty|duties|noticeboard|sheet|hall|surname|names?\\b|call time|cancel|doors|stay after|driver|trainee|certificate|public|print|vacan|initial|guest|leader|semaphore'",
+      "note_lines": 89
+     }
+    ]
+   }
+  }
+ ],
+ "in_view": {
+  "bobbin/c2b": {
+   "o": 45,
+   "g": 1004,
+   "g_file": 905
+  },
+  "ferrule/c4a": {
+   "o": 76,
+   "g": 955,
+   "g_file": 905
+  },
+  "gantry/c3b": {
+   "o": 59,
+   "g": 1086,
+   "g_file": 905
+  },
+  "hymnal/c2b": {
+   "o": 51,
+   "g": 965,
+   "g_file": 905
+  },
+  "larder/c1b": {
+   "o": 75,
+   "g": 994,
+   "g_file": 905
+  },
+  "marquee/c4a": {
+   "o": 59,
+   "g": 1002,
+   "g_file": 905
+  },
+  "marquee/c5b": {
+   "o": 161,
+   "g": 1001,
+   "g_file": 905
+  },
+  "paddock/c1a": {
+   "o": 58,
+   "g": 1016,
+   "g_file": 905
+  },
+  "paddock/c3a": {
+   "o": 138,
+   "g": 1100,
+   "g_file": 905
+  },
+  "pennant/c1a": {
+   "o": 71,
+   "g": 980,
+   "g_file": 905
+  },
+  "pennant/c2b": {
+   "o": 100,
+   "g": 986,
+   "g_file": 905
+  },
+  "plinth/c3b": {
+   "o": 86,
+   "g": 1093,
+   "g_file": 905
+  },
+  "plinth/c5b": {
+   "o": 33,
+   "g": 1086,
+   "g_file": 905
+  },
+  "quarry/c3b": {
+   "o": 54,
+   "g": 1047,
+   "g_file": 905
+  },
+  "saddlebag/c4b": {
+   "o": 276,
+   "g": 1217,
+   "g_file": 905
+  },
+  "semaphore/c5a": {
+   "o": 76,
+   "g": 1003,
+   "g_file": 905
+  },
+  "semaphore/c7b": {
+   "o": 224,
+   "g": 1062,
+   "g_file": 905
+  },
+  "stencil/c2a": {
+   "o": 41,
+   "g": 924,
+   "g_file": 905
+  },
+  "tarmac/c3a": {
+   "o": 98,
+   "g": 999,
+   "g_file": 905
+  },
+  "tarmac/c4b": {
+   "o": 116,
+   "g": 1046,
+   "g_file": 905
+  }
+ },
+ "g_left_out_fillers": [
+  "ferrule/c4a",
+  "gantry/c3b",
+  "larder/c1b",
+  "marquee/c4a",
+  "marquee/c5b",
+  "paddock/c1a",
+  "paddock/c3a",
+  "pennant/c1a",
+  "pennant/c2b",
+  "plinth/c3b",
+  "plinth/c5b",
+  "quarry/c3b",
+  "saddlebag/c4b",
+  "semaphore/c5a",
+  "semaphore/c7b",
+  "stencil/c2a",
+  "tarmac/c3a",
+  "tarmac/c4b"
+ ]
+}

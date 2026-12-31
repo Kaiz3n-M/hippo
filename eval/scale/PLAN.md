@@ -101,3 +101,37 @@ the table is the half, 18 tasks; with those 2 it is 20.
 - Both fall with size on these 18: 12 and 12 with own notes, 7 and 9 here.
 - How far it goes: fillers name another product in their first words, which helps whoever searches; the grep arm's
   `CLAUDE.md` is filled to the warning's size, which a user may not do.
+
+## Why the notes did not arrive (after part 2, no new sessions)
+
+The 7 sessions of `o` in which a needed part never came (8 parts), from their kept rows and stream logs, with the 24
+`recall` calls replayed on copies of the stores: every replay gave the same notes as in the session.
+[why.py](why.py), [why.json](why.json).
+
+| task, part | calls / wordings | one wording by itself, as many notes as asked: best place | cause | the part in `g` |
+|---|---|---:|---|---|
+| marquee/c4a 2 | 2 / 10 | 3rd | lost in the mean over wordings | a Grep, 39 lines |
+| saddlebag/c4b 1 | 10 / 51 | 1st | lost in the mean | in `CLAUDE.md` |
+| semaphore/c5a 2 | 3 / 16 | 4th | lost in the mean | a Grep, 89 lines |
+| bobbin/c2b 3 | 2 / 9 | 13th | lost in the mean | a Grep, 105 lines |
+| larder/c1b 3 | 3 / 16 | 18th | lost in the mean | a Grep, 108 lines |
+| paddock/c1a 4 | 3 / 13 | 32nd | lost in the mean, far down | a Grep, 55 lines |
+| plinth/c5b 3 | 1 / 5 | not in it | one short question, one call; the note's words are not the question's | in `CLAUDE.md` |
+| saddlebag/c4b 2 | 10 / 51 | not in it | that subject (grouping by cost code) was never asked | in `CLAUDE.md` |
+
+- **The mean over the wordings: 6 of 8.** With an encoder, a note's place among the "close" ones is its mean over
+  `query` and every `also` (`Engine::asked_with`, src/engine.rs); a wording that finds it is outvoted by four that
+  do not.
+- **Copies take the places:** 84% of what `recall` returned was filler (86% of the store is, so none is preferred),
+  and a reply of 20 to 40 notes said some 3 to 11 different things, 4.8 notes to each.
+- **Not the threshold:** all 24 replies were full, as many notes as asked (10 to 40). **A longer reply alone helps
+  little:** with 50 notes and no budget the part was in a few calls only, at places 29 to 49.
+- **Not stopping early,** but in plinth: the others asked 2 to 10 times.
+
+**Grep's advantage may come from volume, and from the fillers' form.**
+
+- **Volume:** on the 20 tasks `o` had 95 different notes in view on average, `g` 1,028 (905 of them in `CLAUDE.md`).
+- **The form, which part 2 did not foresee: in 18 of 20 sessions `g` dropped every filler** with a `grep -v` or
+  a look-ahead on `In the ... app:`. So its searches ran over the 685 original notes. A real project's other notes
+  could not be taken out like that. **Part 2's comparison is tilted towards `g` by this, by an unknown amount, and
+  "a file and Grep beat hippo-mem" should not be quoted without it.**
