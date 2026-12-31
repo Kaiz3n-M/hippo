@@ -1,5 +1,7 @@
 # Frozen, twice
 
+**Run on 30 December 2026; bar 1 was missed by its lower end: [RESULT.md](RESULT.md).** The build and the files below are those of commit f3aad25.
+
 [The plan and the bars](../PLAN.md). The program was frozen a first time in `1515e7b`, before the texts were written. This is the second freeze, **after the texts were written and before any message went through a program**, because a review of the first build found faults that change which notes are shown. It was made by somebody who had not seen the texts or anything about them. The weights, the bars, FORMAT.md and the texts are the same; nothing was fitted again.
 
 | | sha256 |

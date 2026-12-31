@@ -1,5 +1,5 @@
 //! Which notes a message brings in, chosen by the server that runs already
-//! (`HIPPO_FIRST_NOTE`, on by default; eval/first).
+//! (`--first-note`, off by default; eval/first).
 //!
 //! The prompt hook is a program of its own and has no sentence encoders: it finds
 //! a long message's notes by shared words, and most notes a report needs share
@@ -651,15 +651,15 @@ pub fn warm(engine: &Mutex<Engine>, scope: &[String]) {
         return;
     }
     let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
-    // Loading takes a second or two. A server whose encoders never come stops asking.
-    for _ in 0..100 {
+    // Loading takes some tenths of a second. A server whose encoders never come stops asking.
+    for _ in 0..1000 {
         let all = lock(engine).nearest_beside(&nss, "what was decided before", |e| {
             e.recall(&nss, "what was decided before", 3)
         });
         if !matches!(all, Ok(None)) {
             return;
         }
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 

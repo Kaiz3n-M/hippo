@@ -736,6 +736,38 @@ fn setup_keeps_the_budget_and_its_ceiling() {
     assert!(n == 1 && !first.contains("--all-notes"), "{first}");
 }
 
+/// `--first-note` stands in the prompt hook, where the server and `doctor` find it.
+#[cfg(unix)]
+#[test]
+fn first_note_is_off_until_setup_turns_it_on() {
+    let p = Place::new("first", 0);
+    let run = |args: &[&str]| p.run("shop", args, "");
+    let prompt = || {
+        let s = std::fs::read_to_string(p.0.join("claude/settings.json")).unwrap();
+        let s: Value = serde_json::from_str(&s).unwrap();
+        s["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"].as_str().unwrap().to_string()
+    };
+    let doctor = || {
+        let all = run(&["doctor"]);
+        let of = |w: &str| all.lines().find(|l| l.contains(w)).unwrap_or_default().to_string();
+        (of("UserPromptSubmit hook"), of("notes with a message"))
+    };
+    std::fs::write(p.0.join("claude/.claude.json"), "{}").unwrap();
+    run(&["setup", "claude-code"]);
+    let (hook, off) = doctor();
+    assert!(prompt().ends_with(" hook prompt") && hook.starts_with("ok"), "{hook}");
+    assert!(off.starts_with("ok") && off.contains("--first-note is off"), "{off}");
+    let said = run(&["setup", "claude-code", "--first-note"]);
+    assert!(prompt().ends_with(" hook prompt --first-note") && said.contains("the running server"), "{said}");
+    run(&["setup", "claude-code"]);
+    assert!(prompt().ends_with(" hook prompt --first-note"), "set up again");
+    let (hook, on) = doctor();
+    assert!(hook.starts_with("ok") && !on.contains("is off"), "{hook} {on}");
+    assert!(run(&["setup", "cursor", "--first-note", "--dry-run"]).contains("for Claude Code only"));
+    run(&["setup", "claude-code", "--first-note=false"]);
+    assert!(prompt().ends_with(" hook prompt") && doctor().1 == off);
+}
+
 /// `doctor` names the setting where a small budget would do and it is off: a hint, no warning.
 #[test]
 fn doctor_points_to_all_notes_where_they_would_fit() {

@@ -1017,6 +1017,12 @@ fn heading(conn: &Connection, l: &Last, ns: &str) -> String {
     for g in &l.gaps {
         s.push_str(&format!("({g})\n"));
     }
+    let asked = |n: &&Note| n.via == Via::Prompt && n.flags.contains(flag::SERVER);
+    match l.notes.iter().filter(asked).count() {
+        0 => {}
+        1 => s.push_str("(at one prompt the running server chose the notes: --first-note)\n"),
+        n => s.push_str(&format!("(at {n} prompts the running server chose the notes: --first-note)\n")),
+    }
     if !l.session.starts_with(SERVER) && l.notes.iter().any(|n| matches!(n.via, Via::Recall | Via::List)) {
         s.push_str("(recall and list name no session: these are put here because no other was running)\n");
     }

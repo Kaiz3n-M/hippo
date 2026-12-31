@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Something awkward happened at the counter on Saturday morning. A lady brought in her late husband's wax jacket and wanted his initials on the chest, and Auntie Bea booked it through the order screen exactly like a polo from our own stock. Nothing on the screen or the printed slip said the jacket was hers, and nothing prompted Bea to ask or tell her anything. Can you sort out what the order screen does when the item is the customer's own?"},
+  {"decision": "c1b", "text": "The rowing club secretary has emailed asking us to send over the stitch file for their crest because they're trying another supplier. What should the logo page let me do here?"},
+  {"decision": "c2a", "text": "Yesterday about 4pm the needle on head 2 snagged and tore a hole in the front of a navy fleece, one of fifteen for Harbourside Nursery. Dad pressed stop on the machine panel, and the bridge just marked the whole job as failed. The queue page shows 0 of 15 done although nine were already finished and fine, and there is nowhere to say that one is ruined. Please make the software handle this properly."},
+  {"decision": "c2b", "text": "The proof for the bakery aprons put their wheatsheaf right across the pocket seam. Can you fix how the placement and size get picked for aprons?"},
+  {"decision": "c3a", "text": "The primary school sent their leavers' hoodie names this morning as a spreadsheet pasted into the email. The import on the name list page took all 58 rows, but I spotted 'Zoe' where I'm fairly sure it was 'Zoë' in the email, one row with two spaces in the middle, and two children who are both just 'Sam T'. It said 'imported successfully' and went straight on. I don't want to find these out after they're stitched."},
+  {"decision": "c3b", "text": "Mum says the queue had her swapping cones all Wednesday, black, then gold, then black again. Please look at the order it puts jobs in."},
+  {"decision": "c4a", "text": "I've just had Mr Pettifer from the garden centre on the phone. He wants to go ahead with a quote we sent him back in the spring for 40 tabards, and when I opened it on the quotes page it let me press 'convert to order' and showed the spring total as if I'd typed it this morning. Blank tabards have gone up at the supplier since then and I don't know what I'm supposed to tell him. Could you go through how that page works the total out, and what happens to an old one?"},
+  {"decision": "c4b", "text": "A woman wants 25 caps by Friday for a charity walk. There's nowhere on the order form to say it's urgent, can you add something?"},
+  {"decision": "c5a", "text": "Halfway through the Kestrel Cycling jerseys on Monday afternoon we ran out of their teal. The machine just sat there waiting on head 1, the thread page still showed two cones in stock (there were none, I looked in both drawers), and the four jobs behind it didn't move until Dad noticed at half five. I'd like the software to do something useful when a cone runs out instead of leaving us to stumble on it."},
+  {"decision": "c5b", "text": "Two parents went home with each other's PE bags on Friday, both Year 2, both 'J. Patel'. Can you improve the packing labels?"},
+  {"decision": "c6a", "text": "We stitched 30 shirts for the Lamplighter pub with 'Est. 1887' and the landlord says it should be 1878. He swears he never okayed it. I went digging and all I can find is a proof PDF attached to an outgoing email on the 3rd, then a phone note from Bea saying 'happy'. The job went to the machine queue the same day. I want this tightened up so we're not left arguing over who agreed to what."},
+  {"decision": "c6b", "text": "Someone's uploaded a picture of a famous cartoon mouse through the web form and wants it on 12 babygrows. The upload went straight through to digitising, can you look at that?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "I'm doing the raffle for the village fete again and the little page for it is being odd. I sold a strip of tickets to Mrs Okafor at the post office on Tuesday, typed them in on my phone, and when I looked that evening the same numbers were also down against the man from the butcher's. We can't have two people holding one winning ticket on the day. Can you find out how that happens and stop it?"},
+  {"quiet": 2, "text": "The map on our website has the pin in the field behind the chapel. Someone delivering flour for the neighbours ended up there twice. Can you move it to our front door?"},
+  {"quiet": 3, "text": "The tea rota page has decided that my cousin Jago is on kettle duty every single day this week, including Thursday when he's at college. It started after I added Nan's birthday on Sunday night. Her birthday shows up fine, with the little cake, but Monday to Friday all say Jago and the others have vanished from the turns altogether. He is not taking it well. Please put it back to going round everyone."},
+  {"quiet": 4, "text": "Did last night's backup of the office documents folder actually run? The newest one I can see on the little drive is from Saturday."},
+  {"quiet": 5, "text": "In dark mode the date picker on the web pages is black writing on a nearly black background. I can't read a thing on the iPad in the evenings."},
+  {"quiet": 6, "text": "For the open day sign-ups: the Parish Council newsletter went out yesterday with our link, and by teatime three people had rung to say the form just spins when they press the button. I tried it on my own phone on the bus and got the same, though it worked first time on the office computer. Nothing new has appeared in the visitors table since Monday afternoon. Can you have a look today?"}
+ ],
+ "ordinary": [
+  "Can you run the Elixir tests and just tell me which ones fail?",
+  "What does the supervisor in application.ex actually restart if something falls over?",
+  "Rename the Svelte component Thing2.svelte to something a human would understand, please.",
+  "Yes go ahead, as long as you don't touch the Python folder.",
+  "Commit that with a short message, but don't push yet.",
+  "The dev server says port 4000 is already in use. Find what's hogging it.",
+  "Explain that 'with' block to me like I've only ever written Python.",
+  "Could you tidy the README section on setting up a new laptop? Dad couldn't follow it."
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "Afternoon! I want to spend a bit of time on quotes. The figure the page gave for the choir's 22 sweatshirts looked far too low compared with what Mum would have said."},
+   {"decision": null, "text": "Can you show me each thing that gets added up for that one, line by line?"},
+   {"decision": null, "text": "Run the tests around that module before changing anything, please."},
+   {"decision": null, "text": "Does the PDF that goes to the choir say anything about how long that figure is good for?"},
+   {"decision": "c4b", "text": "Actually they've just rung and want them for the concert, which is much sooner than we'd normally manage. Sort out what the quote does about that."},
+   {"decision": null, "text": "Looks fine to me. Commit it, two commits if that's cleaner."},
+   {"decision": null, "text": "Last thing, what's the command to restart the server on the shop PC?"}
+  ]},
+  {"messages": [
+   {"decision": "c3b", "text": "The machine queue needs some love today. A two-piece job for a christening is stuck behind 80 hi-vis vests and won't get a look in till tomorrow."},
+   {"decision": null, "text": "Where does the sorting actually happen, in Elixir or in the Python bridge?"},
+   {"decision": null, "text": "Can I drag jobs about on the page, or would that fight with whatever you're doing?"},
+   {"decision": null, "text": "Add a test using the vests and the christening set."},
+   {"decision": null, "text": "That function is very long. Split it up, but don't change what it does."},
+   {"decision": null, "text": "Good. Commit and tell me what to say to Mum about what will look different."}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "I'd like to work on the proof screen. Customers reply to the email with things like 'looks great but can the blue be darker', and Bea can't tell whether that's a yes."},
+   {"decision": null, "text": "What do we store at the moment when someone replies?"},
+   {"decision": null, "text": "Put the proof history on the order page, newest at the top."},
+   {"decision": null, "text": "The migration failed, something about a column already existing. Can you fix it?"},
+   {"decision": null, "text": "ok run it again"},
+   {"decision": "c5a", "text": "While you're in there: the darker blue they're after is one we've none of on the shelf. What should happen to their job?"},
+   {"decision": null, "text": "Lovely. Show me the diff before committing anything."},
+   {"decision": null, "text": "Yes, commit it, and leave the branch unmerged till Dad's had a go."}
+  ]}
+ ]
+}

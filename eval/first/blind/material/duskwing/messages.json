@@ -1,0 +1,186 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "morning! Priya was going through the Hollow Lane stuff from the weekend and says she can't find half of what she left out on Saturday. It's there, but some of it is listed under Saturday and some under Sunday, not all as she wrote it on her sheet. Her detector was running from before dusk until breakfast. Can you look at how the pipeline decides what day a recording belongs to and sort it out? She wants the two to agree before she signs it off."
+  },
+  {
+   "decision": "c1b",
+   "text": "Importing Tom's card died halfway when his laptop went to sleep. He's plugged it back in. Make the copy step cope with that, please."
+  },
+  {
+   "decision": "c2a",
+   "text": "so the detector we lent to the scout group has come back and its recordings are nonsense, timewise. according to the filenames they were picking up pipistrelles at lunchtime in January 2000, but we know it was out for a week in August. I think the batteries were pulled and it forgot the time. there are a couple of hundred files already imported with those stamps. what should the pipeline do with these? please make it spot this sort of thing and put it right."
+  },
+  {
+   "decision": "c2b",
+   "text": "The server disk is at 93% and most of it looks like wind, rain and crickets. Can you clear out the recordings with no bats in them?"
+  },
+  {
+   "decision": "c3a",
+   "text": "Feedback from last night at the church: Mo tried to enter the emergence count on her phone while the bats were still coming out and gave up. The page wanted everything typed at the end, she lost her place twice when the screen locked, and in the end she wrote it on the back of her hand. Could you have a go at the count form so it's usable standing in the dark with one thumb? Tell me what you'd change first."
+  },
+  {
+   "decision": "c3b",
+   "text": "Mr Ainsley at Coldharbour Farm has rung to ask why someone was in his bottom field on Tuesday. Check what we hold about his permission and how that visit got arranged."
+  },
+  {
+   "decision": "c4a",
+   "text": "I spot-checked the July batch from the river transect and there are a dozen or so files the classifier has labelled Nathusius' pipistrelle that are clearly common pips to my ear, and they've gone straight into the results without anybody looking at them. That's going to be embarrassing if it reaches the county recorder. Can you work out how they got through and tighten up which labels we accept on their own?"
+  },
+  {
+   "decision": "c4b",
+   "text": "Two reviewers gave different species for the same recording yesterday and the page just shows whichever was saved last. Please fix how verdicts are handled."
+  },
+  {
+   "decision": "c5a",
+   "text": "A lady from the parish council emailed: she could work out from our web map exactly whose loft has the brown long-eareds, and the owner is her neighbour. She also says it appeared the morning after the visit, before he'd even had our letter. Please look at what the public map is showing and when, and fix it. Can you do it before the next newsletter points people at it?"
+  },
+  {
+   "decision": "c5b",
+   "text": "The activity figure for the pond says 1,400 for one evening, which is really one soprano pip going round and round. Can you change how calls are turned into an activity number?"
+  },
+  {
+   "decision": "c6a",
+   "text": "Looking at the June results, the whole week of the 10th is dragging the averages down at almost every site. That was the week it poured and blew a gale, and hardly anything was flying. We had detectors out regardless because the volunteers had already booked time off. Those nights are currently treated the same as any other. Can you sort out leaving out nights like that? The weather log Sam keeps is in the data folder."
+  },
+  {
+   "decision": "c6b",
+   "text": "Draft yearly report says noctules are 'declining' on the strength of two poor summers at three sites. I don't think we can say that. Fix how the trend call is made."
+  }
+ ],
+ "open": [
+  {
+   "quiet": 1,
+   "text": "Bit of an awkward one. Jen has changed her name since she joined and the little header on every page still shows the old one, and her profile picture is from a fancy dress do she'd rather forget. She says she tried changing both in her profile, pressed save, and nothing happened except the page reloading. She's on an iPad if that matters. Can you see why neither change sticks?"
+  },
+  {
+   "quiet": 2,
+   "text": "can you make the t-shirt order page ask for a size before it lets people submit? we've got four with no size"
+  },
+  {
+   "quiet": 3,
+   "text": "Could you have a look at the winter programme page? Raj added the three training evenings and the bat detective talk for February, but the talk shows up above the January ones, one training evening is listed twice, and the village hall address is missing from all of them. People keep messaging me to ask where to go. I'd like it in proper order with the venue on each entry, and a way to mark one as cancelled without removing it."
+  },
+  {
+   "quiet": 4,
+   "text": "The treasurer wants petrol and battery claims as one spreadsheet at quarter end instead of forwarded emails. Can you add that export?"
+  },
+  {
+   "quiet": 5,
+   "text": "We've had two people say the bat box plans print wrong. The Kent box PDF comes out scaled down so the 150 mm panel measures about 140 on paper, and on the second page the cutting list is chopped off at the right edge. Both printed from a phone at the library, I gather. Is there something we can change in how the download is produced, or a note we should put beside the link? Don't redraw the plans, just the output."
+  },
+  {
+   "quiet": 6,
+   "text": "dark theme: the links in the footer are navy on near-black, you can't read them at all. fix?"
+  }
+ ],
+ "ordinary": [
+  "run the unit tests again and just paste me the ones that fail",
+  "what does the @functools.cached_property on that class actually do? one short paragraph",
+  "rename `tmp2` in utils.py to something a human would understand",
+  "yes go ahead, but don't push anything, I want to read it first",
+  "commit that with a message saying it's a typo fix in the README, nothing fancier",
+  "can you add a .gitignore line for the .Rhistory files, they keep sneaking in",
+  "why is pip complaining about the requirements file? have a look",
+  "run black over the Flask app, formatting only, no other changes"
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c2a",
+     "text": "Right, I've got the afternoon. Gareth's detector seems to be running about an hour adrift from everyone else's on the same transect, can you check whether that's real?"
+    },
+    {
+     "decision": null,
+     "text": "show me the first ten filenames from his folder next to the ones from Aisha's"
+    },
+    {
+     "decision": null,
+     "text": "ok. does the sunset time for those evenings help at all?"
+    },
+    {
+     "decision": null,
+     "text": "go on then, make the fix, but keep the original values somewhere I can see them"
+    },
+    {
+     "decision": "c4a",
+     "text": "while you're in his data, some of these have a species label with a really low score and nobody's listened to them. what happens to those?"
+    },
+    {
+     "decision": null,
+     "text": "write a test for what you just changed"
+    },
+    {
+     "decision": null,
+     "text": "run the whole suite and commit if it's green"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c3b",
+     "text": "Spring season is coming and I want to get the landowner side in order. Can you list which sites we'd be visiting where we haven't got the owner's ok?"
+    },
+    {
+     "decision": null,
+     "text": "put that in a csv I can send to Helen"
+    },
+    {
+     "decision": null,
+     "text": "the column header says 'ref', make it 'site reference'"
+    },
+    {
+     "decision": null,
+     "text": "Oakfield's owner has changed, the new people are the Barretts. where do I record that?"
+    },
+    {
+     "decision": null,
+     "text": "add a note field on that screen for gate codes and dogs, that sort of thing"
+    },
+    {
+     "decision": null,
+     "text": "looks fine. commit it"
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c6b",
+     "text": "Committee meets Thursday and they'll ask about Daubenton's. Can you rerun the trend section and talk me through why it says what it says?"
+    },
+    {
+     "decision": null,
+     "text": "which sites went into that number?"
+    },
+    {
+     "decision": null,
+     "text": "can you plot it, one line per site, nothing clever"
+    },
+    {
+     "decision": null,
+     "text": "labels are overlapping, rotate them or something"
+    },
+    {
+     "decision": "c5a",
+     "text": "they also want to put the river sites on the public page for the open day. can you do that?"
+    },
+    {
+     "decision": null,
+     "text": "let me see it locally before anything goes live, what's the command again?"
+    },
+    {
+     "decision": null,
+     "text": "good. write two sentences I can paste into the minutes about what changed"
+    },
+    {
+     "decision": null,
+     "text": "commit and we're done"
+    }
+   ]
+  }
+ ]
+}

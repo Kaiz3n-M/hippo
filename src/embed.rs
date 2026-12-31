@@ -3,6 +3,7 @@
 
 use anyhow::{Context, Result};
 use model2vec_rs::model::StaticModel;
+use rayon::prelude::*;
 use std::path::{Path, PathBuf};
 
 pub const DEFAULT_MODEL: &str = "minishlab/potion-base-8M";
@@ -128,10 +129,12 @@ fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf>
 /// What is missing comes from `host`; None without one.
 pub fn fetch_set(dir: &Path, files: &[(&str, &str)], host: Option<&str>) -> Result<Option<PathBuf>> {
     let missing: Vec<_> = files.iter().filter(|f| !dir.join(f.0).is_file()).collect();
-    for (f, want) in files.iter().filter(|f| dir.join(f.0).is_file()) {
+    // Some 170 MB, at each start of a server: all files at once.
+    files.par_iter().filter(|f| dir.join(f.0).is_file()).try_for_each(|(f, want)| {
         let got = sha256(&dir.join(f))?;
         anyhow::ensure!(got == *want, "{} is not the file expected (SHA-256 {got})", dir.join(f).display());
-    }
+        Ok(())
+    })?;
     if !missing.is_empty() {
         let Some(host) = host.filter(|_| !offline()) else { return Ok(None) };
         eprintln!("hippo-mem: downloading the encoders (once) to {}", dir.display());

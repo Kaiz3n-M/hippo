@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "site manager at the Orchard Lane flats rang wed 10:15. his brickie scanned the code on the east elevation tag with an ordinary phone camera, no app, and got a page with our chargehand's mobile number and the job's internal notes, incl a line about the client being slow to pay. he forwarded me the screenshot. need this fixed today: go through what the scan url serves and to whom."},
+  {"decision": "c1b", "text": "yard booked back 180 boards from the Mill Street job but only 162 went on the rack, rest were split. make the returns screen cope with that."},
+  {"decision": "c2a", "text": "handover on the school gym went wrong friday. Kev finished the independent tower about 16:30, the caretaker was the only one there, and he scrawled on Kev's phone. the certificate PDF that came out was half blank and there was a bay at the north end he hadn't finished. on monday the roofers' firm, who were meant to be using it, say they never accepted anything. fix the handover flow so what goes out stands up."},
+  {"decision": "c3a", "text": "the due list shows Chapel Court next week but Mo says it was altered on tuesday. check how the next inspection date gets worked out."},
+  {"decision": "c3b", "text": "tuesday 07:40 at the Harrow Road job Dec found two ties out and a ledger brace missing on the third lift, rendering boards stacked against the standards. plasterers were on it over the weekend by the look of it. he had nowhere to put this except a free text note on the job, which nobody in the office saw until thursday, and the lads on other trades carried on using it. build him a proper way to report it."},
+  {"decision": "c4a", "text": "Sunil's inspection from the basement car park on monday never reached the server. app said saved. find where it went."},
+  {"decision": "c4b", "text": "doing the tie tests at the old brewery block yesterday, Mo had 14 anchors to pull and one gave way well before the others. the app only offers a single tick box for 'ties checked' against the whole scaffold, so everything he actually found is on the back of a delivery note in his van. the client's surveyor wants it by friday. we need these recorded properly."},
+  {"decision": "c5a", "text": "Penrose Homes are disputing invoice for plot 7, says we billed hire while their scaffold was stood off. look at how the weeks are counted."},
+  {"decision": "c5b", "text": "job 'Tannery chimney' got allocated to Rhys's gang for monday and they turned up to find it's a cantilever off the second floor with a temporary roof over. no drawing on the job, no engineer had seen it, and the app let the office book it like any three lift house front. they sat in the van till 11. make the job setup catch this sort of thing before anyone is sent."},
+  {"decision": "c5c", "text": "the client login for Fairfield shows a progress photo with a neighbour's kids in their garden. sort out which pictures clients can see."},
+  {"decision": "c6a", "text": "forecast for sunday night is nasty, gusts on the coast. we've got 30 odd standing scaffolds out, some sheeted, incl the seafront hotel. last time Mo sat with a paper map ringing round at 8pm and missed two, one of which lost a sheet into the road. want the server to do something useful when a warning is due so nothing gets forgotten."},
+  {"decision": "c6b", "text": "Aled got put on the Friday gang for the hotel and his card ran out in november. the assign screen said nothing. fix that."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Bev in accounts can't get back into the office website. she pressed 'forgot password' four times monday morning, got four emails all at once about twenty minutes later, and every link says expired, including the newest one. tried it from her desktop and her own phone. i did a reset for a test user and it happened to me too. she has payroll to run wednesday, so look at how the links are made and checked."},
+  {"quiet": 2, "text": "public website enquiry form is sending us about fifty bits of spam a day. cut that down without putting a puzzle in front of real people."},
+  {"quiet": 3, "text": "the fuel card statement import choked on december's file from the provider. it's a csv like before but the litres column now comes through with a comma in it and there's an extra header line at the top. the importer stopped at row 3 with 'invalid number' and left half a month in the table, so the van totals on the office report are nonsense. make it all or nothing and cope with the new layout."},
+  {"quiet": 4, "text": "birthday reminder for Bev landed a day late, on the 15th instead of the 14th. find out why, probably a timezone thing."},
+  {"quiet": 5, "text": "the supplier address book has Harcourt Tube in it three times with a different rep on each. give me a way to merge them."},
+  {"quiet": 6, "text": "the staff noticeboard in the app: i posted the christmas shutdown dates on the 1st and pinned it. Kev says on 18 dec he still had never seen it, and on his android the board only shows the three newest posts with no way to scroll down. on my iphone it's fine. also a pinned post should sit at the top and it's currently buried under the raffle one and two about the car park."}
+ ],
+ "ordinary": [
+  "run go test ./... and give me just the failures",
+  "why is the typescript build moaning about an implicit any in the nav file",
+  "rename getThing to fetchSupplier everywhere it's used",
+  "yes do it, but no new dependencies",
+  "commit what's staged, one line message, no push",
+  "what does this context.WithTimeout actually cancel",
+  "docker compose won't bring postgres up, port 5432 busy. sort it",
+  "bump the go version in the dockerfile to match go.mod"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c5a", "text": "billing afternoon. the month end run put a full week on the Larch Road job and it only went up late thursday. look into it."},
+   {"decision": null, "text": "print me the rows that run used for that job"},
+   {"decision": null, "text": "which function turns those dates into money"},
+   {"decision": null, "text": "write a failing test for Larch Road first, then we'll talk"},
+   {"decision": "c1b", "text": "same client says the boards we've billed as lost are sat in our yard. check how that lands on their invoice."},
+   {"decision": null, "text": "ok do it, keep the migration reversible"},
+   {"decision": null, "text": "commit both separately"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "lads at the hospital job say the app eats their entries in the plant room. want to sort that today."},
+   {"decision": null, "text": "where does it keep things on the phone before sending"},
+   {"decision": null, "text": "what happens if they close the app halfway through"},
+   {"decision": null, "text": "add some logging round the upload so we can see it on Sunil's handset"},
+   {"decision": null, "text": "tests pass? run them"},
+   {"decision": null, "text": "good. bump the app version and write a two line note for the gangs"}
+  ]},
+  {"messages": [
+   {"decision": "c3a", "text": "Mo wants a monday morning list of which scaffolds need looking at that week. start with where the dates come from."},
+   {"decision": null, "text": "show me the sql for it"},
+   {"decision": null, "text": "too slow, takes four seconds on my machine. can an index fix it"},
+   {"decision": null, "text": "put it on the office home page as a table, soonest first"},
+   {"decision": "c6a", "text": "also there's a gale forecast for the weekend. what should that do to monday's list?"},
+   {"decision": null, "text": "rename the endpoint to something shorter"},
+   {"decision": null, "text": "show diff"},
+   {"decision": null, "text": "fine, commit it"}
+  ]}
+ ]
+}

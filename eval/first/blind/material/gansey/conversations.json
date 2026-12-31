@@ -1,0 +1,1167 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. the dev server dies as soon as i save anything in the editor folder"
+   },
+   {
+    "role": "assistant",
+    "text": "The watcher is picking up its own build output under `web/dist` and restarting in a loop. I've excluded that folder, so try saving again."
+   },
+   {
+    "role": "user",
+    "text": "yep better. now the grader, i ran the aran pullover and size L came out 2cm snugger than the schematic says"
+   },
+   {
+    "role": "assistant",
+    "text": "`grade.py` rounds the bust count to the nearest whole number of stitches, so L fell just under. Nearest is the common choice, but I can change the direction."
+   },
+   {
+    "role": "user",
+    "text": "always round the bust count up, never to nearest. people write to me about tight jumpers, nobody has ever complained about a bit of room"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, the bust count now goes up to the next stitch. L is 0.4cm over the schematic."
+   },
+   {
+    "role": "user",
+    "text": "why is `requirements.txt` listing numpy twice"
+   },
+   {
+    "role": "assistant",
+    "text": "Once directly and once through a second requirements file it includes. I removed the direct line."
+   },
+   {
+    "role": "user",
+    "text": "good. can you also rename `calc2` to something a human would understand"
+   },
+   {
+    "role": "assistant",
+    "text": "It works out the armhole depth, so I've called it `armhole_depth` and updated the three callers."
+   },
+   {
+    "role": "user",
+    "text": "the upper arm on 4xl is enormous, look at it. 62cm"
+   },
+   {
+    "role": "assistant",
+    "text": "It's taken as a fixed fraction of the bust, which runs away at the large end. A separate upper arm column in the body table would fix it."
+   },
+   {
+    "role": "user",
+    "text": "do that, upper arm gets graded from its own measurements and never from the bust"
+   },
+   {
+    "role": "assistant",
+    "text": "Added the column and the grader reads it for every size. 4xl now comes out at 47cm."
+   },
+   {
+    "role": "user",
+    "text": "git blame on `grade.py` is all one commit from the reformat"
+   },
+   {
+    "role": "assistant",
+    "text": "I added that commit to `.git-blame-ignore-revs`, so blame skips over it locally once git is pointed at the file."
+   },
+   {
+    "role": "user",
+    "text": "pip is moaning about a yanked version of reportlab, sort it"
+   },
+   {
+    "role": "assistant",
+    "text": "Bumped the pin to the next patch release and the lock file resolves cleanly now."
+   },
+   {
+    "role": "user",
+    "text": "ta. next thing, the cable chart. the cable repeat is 12 sts and the front on size M is 100"
+   },
+   {
+    "role": "assistant",
+    "text": "100 doesn't divide by 12. I could move the size up to the next whole repeat, or leave the spare stitches unworked in the pattern."
+   },
+   {
+    "role": "user",
+    "text": "move it up to the next whole repeat. and the repeat is always centred on the front, i never want half a cable sitting in the middle of someones chest"
+   },
+   {
+    "role": "assistant",
+    "text": "M is now 108 on the front, with the cables mirrored out from the centre line."
+   },
+   {
+    "role": "user",
+    "text": "the logs print every request twice"
+   },
+   {
+    "role": "assistant",
+    "text": "The handler is attached both at the root and on the app logger. Removed the second one."
+   },
+   {
+    "role": "user",
+    "text": "why does the editor show the purl cells as dots"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the default symbol set in `symbols.ts`, a dot for purl and an empty square for knit."
+   },
+   {
+    "role": "user",
+    "text": "purl has to be a short dash. dots just disappear when people print on a cheap inkjet"
+   },
+   {
+    "role": "assistant",
+    "text": "Purl is a dash in both the editor and the export now."
+   },
+   {
+    "role": "user",
+    "text": "while youre there the legend is a mess, it lists every symbol we support"
+   },
+   {
+    "role": "assistant",
+    "text": "I can limit it to the symbols used in that chart. Alphabetical order, or something else?"
+   },
+   {
+    "role": "user",
+    "text": "only what's in the chart, in the order you meet them reading from the bottom right, same way you knit it. and anything used less than 3 times also gets written out in words next to its row, people miss the odd ones"
+   },
+   {
+    "role": "assistant",
+    "text": "The legend is built by walking the chart from the bottom right corner, and rare symbols also get a text note beside their rows."
+   },
+   {
+    "role": "user",
+    "text": "also the typescript check takes forever"
+   },
+   {
+    "role": "assistant",
+    "text": "It was type-checking `dist` as well as the sources. With that excluded it takes about a third of the time."
+   },
+   {
+    "role": "user",
+    "text": "nice. commit all of that, separate commits pls"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed as four: rounding, upper arm column, cable fitting and chart symbols."
+   },
+   {
+    "role": "user",
+    "text": "did the tests pass"
+   },
+   {
+    "role": "assistant",
+    "text": "All pass except one snapshot of the old legend, which I've updated."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how stitch counts are worked out across the different garment sizes",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "The bust stitch count is always rounded up, never to the nearest stitch."
+     },
+     {
+      "said": "c1",
+      "text": "The upper arm is graded from its own measurement table and never as a share of the bust."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c1b",
+    "about": "how knitting charts and their keys are drawn",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A purl stitch is drawn as a short dash, not a dot, because dots vanish on cheap printers."
+     },
+     {
+      "said": "c1",
+      "text": "A symbol used fewer than 3 times in a chart is also written out in words beside its row."
+     },
+     {
+      "said": "c1",
+      "text": "The legend is ordered by first appearance, reading the chart from its bottom right corner."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "can you look at why the export button does nothing in firefox"
+   },
+   {
+    "role": "assistant",
+    "text": "The download link is clicked before it's added to the page, which Firefox ignores. Fixed in `export.ts`."
+   },
+   {
+    "role": "user",
+    "text": "works. now the written instructions. row 5 came out as 'k2, *p2, k4; rep from * to end'"
+   },
+   {
+    "role": "assistant",
+    "text": "That's generated from the repeat markers in the chart. Is something wrong with the wording?"
+   },
+   {
+    "role": "user",
+    "text": "testers get lost with 'to end' when there are side stitches after. say how many times, for every size, like 6 (7, 8) times"
+   },
+   {
+    "role": "assistant",
+    "text": "The generator now counts the repeats per size and writes the number instead of 'to end'."
+   },
+   {
+    "role": "user",
+    "text": "can you run black over the writer module"
+   },
+   {
+    "role": "assistant",
+    "text": "Formatted. Only line breaks changed."
+   },
+   {
+    "role": "user",
+    "text": "with those repeat counts, what happens if a small size does it zero times"
+   },
+   {
+    "role": "assistant",
+    "text": "At the moment it prints `0`, which reads oddly inside the brackets."
+   },
+   {
+    "role": "user",
+    "text": "print a dash for that size, a 0 looks like a typo and they email me"
+   },
+   {
+    "role": "assistant",
+    "text": "Zero repeats now show as a dash in the bracket list."
+   },
+   {
+    "role": "user",
+    "text": "whats `_tmp_rows` doing in the writer, is it dead code"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing reads it since the generator was split up. I've deleted it and the tests still pass."
+   },
+   {
+    "role": "user",
+    "text": "theres a deprecation warning from vite on every start"
+   },
+   {
+    "role": "assistant",
+    "text": "It's the old `server.force` option in the config. I've moved it to where the current version expects it."
+   },
+   {
+    "role": "user",
+    "text": "the stitch count at the end of rows, every single line has one, its so noisy"
+   },
+   {
+    "role": "assistant",
+    "text": "I could print it every few rows, or only where something happens."
+   },
+   {
+    "role": "user",
+    "text": "only on rows where the count changes, plus every 20th row so they can check themselves"
+   },
+   {
+    "role": "assistant",
+    "text": "Counts now appear after increase and decrease rows and on every 20th row."
+   },
+   {
+    "role": "user",
+    "text": "can mypy stop complaining about the yaml import"
+   },
+   {
+    "role": "assistant",
+    "text": "The type stubs weren't installed. I've added them to the dev dependencies and it's quiet."
+   },
+   {
+    "role": "user",
+    "text": "next, yarn amounts. the estimate just gives one total in grams"
+   },
+   {
+    "role": "assistant",
+    "text": "It sums the stitch area across all colours. I can break it down by colour and convert to skeins of the named yarn."
+   },
+   {
+    "role": "user",
+    "text": "yes, work out skeins for each colour on its own and round each one up. never add the colours together first, you cant buy half a skein of cream to make up the red. and put 15% on top for safety"
+   },
+   {
+    "role": "assistant",
+    "text": "Each colour is now estimated separately with 15% added, then rounded up to whole skeins."
+   },
+   {
+    "role": "user",
+    "text": "the type hint on `estimate` says float but it returns a dict now"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed it to `dict[str, int]`, skeins by colour name."
+   },
+   {
+    "role": "user",
+    "text": "can we get the test for the estimator to not hit the yarn database"
+   },
+   {
+    "role": "assistant",
+    "text": "I replaced the lookup with a small fixture holding two yarns, so it runs offline."
+   },
+   {
+    "role": "user",
+    "text": "the big yoke chart, in the pdf the squares are tiny. unreadable"
+   },
+   {
+    "role": "assistant",
+    "text": "The exporter scales any chart down until it fits one page. I can set a smallest cell size and split the chart beyond that."
+   },
+   {
+    "role": "user",
+    "text": "nothing under 4mm a square. if it doesnt fit at 4mm it goes onto more pages"
+   },
+   {
+    "role": "assistant",
+    "text": "Set. The yoke chart now runs over two pages."
+   },
+   {
+    "role": "user",
+    "text": "how long does a full export take now"
+   },
+   {
+    "role": "assistant",
+    "text": "About four seconds for the yoke pattern, nearly all of it spent in LaTeX."
+   },
+   {
+    "role": "user",
+    "text": "the new page split cut a flower in half at the page break"
+   },
+   {
+    "role": "assistant",
+    "text": "The split is by column count only. I can move the break to the nearest repeat boundary."
+   },
+   {
+    "role": "user",
+    "text": "yes only ever break between repeats, and start the next page with the last 2 sts again in grey so you can find your place. and row numbers on both sides of every page, i hate flipping back to find where i am"
+   },
+   {
+    "role": "assistant",
+    "text": "Breaks now land on repeat boundaries, the last two stitches reappear greyed on the next page, and row numbers are on both sides."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how row by row written instructions are worded and counted",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "A repeat is written with the number of times for each size, never as 'repeat to end'."
+     },
+     {
+      "said": "c2",
+      "text": "A size that works a repeat zero times shows a dash instead of a 0."
+     },
+     {
+      "said": "c2",
+      "text": "The stitch count is printed after rows where it changes and on every 20th row."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c2b",
+    "about": "how a large chart is fitted onto printed PDF pages",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "A chart square is never printed smaller than 4 mm; a larger chart goes onto more pages."
+     },
+     {
+      "said": "c2",
+      "text": "A split chart shows the last 2 stitches of one page again in grey at the start of the next."
+     },
+     {
+      "said": "c2",
+      "text": "Every page of a split chart has row numbers on both sides."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the ci run has been red since friday, something about a missing font"
+   },
+   {
+    "role": "assistant",
+    "text": "The runner image no longer ships DejaVu. I've added the font to the repo and pointed the exporter at it."
+   },
+   {
+    "role": "user",
+    "text": "also the badge in the readme still shows failing"
+   },
+   {
+    "role": "assistant",
+    "text": "It points at the old branch name. Updated to `main`."
+   },
+   {
+    "role": "user",
+    "text": "ok. new problem. the honeycomb design has a 24st repeat and size M has jumped 11cm bigger than it should be"
+   },
+   {
+    "role": "assistant",
+    "text": "That's from moving up to the next whole repeat. With a wide repeat the jump is large."
+   },
+   {
+    "role": "user",
+    "text": "stop doing that then. keep the graded count and put the spare stitches in reverse stocking stitch panels at the sides, same width both sides"
+   },
+   {
+    "role": "assistant",
+    "text": "The front keeps its graded count now, with the honeycomb centred and equal panels on each side."
+   },
+   {
+    "role": "user",
+    "text": "git says i have a detached head, help"
+   },
+   {
+    "role": "assistant",
+    "text": "You checked out a tag. I've made a branch from where you are so nothing gets lost, then switched to it."
+   },
+   {
+    "role": "user",
+    "text": "size S has a panel of exactly 1 stitch, looks like a mistake"
+   },
+   {
+    "role": "assistant",
+    "text": "It's what is left after the repeats. A minimum width would mean sometimes fitting one repeat fewer."
+   },
+   {
+    "role": "user",
+    "text": "yeah, under 3 sts isnt a panel. drop one repeat and let the panels take the slack"
+   },
+   {
+    "role": "assistant",
+    "text": "S now has one repeat fewer and 13 stitch panels."
+   },
+   {
+    "role": "user",
+    "text": "whats the difference between `Piece` and `Section` in the model, i keep mixing them up"
+   },
+   {
+    "role": "assistant",
+    "text": "A `Piece` is something you cast on separately, like a sleeve. A `Section` is a run of rows inside it, like the ribbing."
+   },
+   {
+    "role": "user",
+    "text": "right. the gauge form let me type in a swatch i hadnt washed"
+   },
+   {
+    "role": "assistant",
+    "text": "There's no field for that yet, it takes whatever numbers you give it."
+   },
+   {
+    "role": "user",
+    "text": "only washed and blocked gauge. make them tick that it is, and dont accept it otherwise. superwash grows like mad"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a required tickbox, and the form won't save without it."
+   },
+   {
+    "role": "user",
+    "text": "can you shrink the docker image, its 1.8 gig"
+   },
+   {
+    "role": "assistant",
+    "text": "Most of it was TeX packages we never load. With a smaller base it's about 600 MB."
+   },
+   {
+    "role": "user",
+    "text": "does compose need the `version:` line, it keeps warning"
+   },
+   {
+    "role": "assistant",
+    "text": "No, current Compose ignores it. Deleted the line."
+   },
+   {
+    "role": "user",
+    "text": "nice. body length in the instructions says 'work 96 rows'. it should be cm"
+   },
+   {
+    "role": "assistant",
+    "text": "I can print lengths as measurements. Charted sections need rows, since you follow the chart."
+   },
+   {
+    "role": "user",
+    "text": "yes, anything below the underarm that isnt charted is 'work until it measures x cm', never a row count. everyones row gauge is different"
+   },
+   {
+    "role": "assistant",
+    "text": "Plain body and sleeve sections below the underarm are written as measurements now."
+   },
+   {
+    "role": "user",
+    "text": "talking of cm, the american testers want inches"
+   },
+   {
+    "role": "assistant",
+    "text": "I can convert at export time. The question is what the file stores and how finely to round."
+   },
+   {
+    "role": "user",
+    "text": "store cm only, always. inches get worked out on the way out, rounded to the nearest quarter inch, except chest sizes which go to the whole inch, thats how americans pick a size"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, `units.py` converts on export, to quarter inches and whole inches for chest sizes. The saved files hold centimetres only."
+   },
+   {
+    "role": "user",
+    "text": "also if i change the gauge on a finished pattern what happens to all the sizes"
+   },
+   {
+    "role": "assistant",
+    "text": "Right now they're regraded on the spot and the old numbers are gone."
+   },
+   {
+    "role": "user",
+    "text": "no no. changing gauge makes a new draft, the graded one stays as it was"
+   },
+   {
+    "role": "assistant",
+    "text": "A gauge change now forks a draft and leaves the graded version alone."
+   },
+   {
+    "role": "user",
+    "text": "`fork` is a confusing name for that method"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed to `new_draft_from`."
+   },
+   {
+    "role": "user",
+    "text": "run the whole test suite once more"
+   },
+   {
+    "role": "assistant",
+    "text": "All green, including the export tests with the bundled font."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "what happens when a stitch pattern does not divide into a size",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "The pattern repeat is always centred on the front, so no half motif sits mid-chest."
+     },
+     {
+      "said": "c3",
+      "text": "The graded stitch count is kept and the spare stitches go into equal reverse stocking stitch side panels."
+     },
+     {
+      "said": "c3",
+      "text": "A side panel is never under 3 stitches; one repeat is dropped instead and the panels take the rest."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "A size that does not divide is moved up to the next whole repeat."
+     }
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "entering and changing the gauge a pattern is built on",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Only gauge from a washed and blocked swatch is accepted, and this must be ticked."
+     },
+     {
+      "said": "c3",
+      "text": "Uncharted sections below the underarm are given as a length to reach, never as a row count."
+     },
+     {
+      "said": "c3",
+      "text": "Changing the gauge of a graded pattern makes a new draft and leaves the graded one untouched."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the changelog script puts everything under 'other', why"
+   },
+   {
+    "role": "assistant",
+    "text": "It matches prefixes case-sensitively and yours are capitalised. It ignores case now."
+   },
+   {
+    "role": "user",
+    "text": "and tag the release while youre at it"
+   },
+   {
+    "role": "assistant",
+    "text": "Tagged with the next patch number and pushed."
+   },
+   {
+    "role": "user",
+    "text": "ta. two testers ran out of yarn on the fair isle cardigan, both short on the contrast colours"
+   },
+   {
+    "role": "assistant",
+    "text": "Stranding uses more yarn behind the work than the area estimate allows for. A bigger margin for contrast colours would cover it."
+   },
+   {
+    "role": "user",
+    "text": "make it 10% on a single colour design, and 20% on every contrast colour in colourwork. flat 15 was wrong both ways"
+   },
+   {
+    "role": "assistant",
+    "text": "Updated: 10% for single-colour patterns and 20% on each contrast colour."
+   },
+   {
+    "role": "user",
+    "text": "vscode cant find the virtualenv"
+   },
+   {
+    "role": "assistant",
+    "text": "The interpreter path in the workspace settings was from your old folder. Fixed it to `.venv`."
+   },
+   {
+    "role": "user",
+    "text": "those two testers also used up a chunk on the swatch before even starting"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a fixed swatch allowance. Per colour, or on one of them?"
+   },
+   {
+    "role": "user",
+    "text": "add 20g to the main colour for the swatch, only the main one"
+   },
+   {
+    "role": "assistant",
+    "text": "The main colour gets an extra 20 g before rounding to skeins."
+   },
+   {
+    "role": "user",
+    "text": "is there a reason the estimator imports pandas"
+   },
+   {
+    "role": "assistant",
+    "text": "No, it was only used to sum a list. I've removed it."
+   },
+   {
+    "role": "user",
+    "text": "how many lines is the grader these days"
+   },
+   {
+    "role": "assistant",
+    "text": "About 640, a third of it the body tables. Those could move to a data file if you like."
+   },
+   {
+    "role": "user",
+    "text": "good. while were on colourwork, can it warn me about long floats"
+   },
+   {
+    "role": "assistant",
+    "text": "It can scan each chart row for runs of one colour. What length should count as too long, and should it try to fix them?"
+   },
+   {
+    "role": "user",
+    "text": "over 5 stitches, but 7 is ok for fingering weight. just flag it, dont move colours around, i put the catches where i want them"
+   },
+   {
+    "role": "assistant",
+    "text": "The check flags runs over the limit for the yarn weight and leaves the chart as it is."
+   },
+   {
+    "role": "user",
+    "text": "it missed one. end of round 14 into the start of round 15, thats 8 stitches"
+   },
+   {
+    "role": "assistant",
+    "text": "It only looked inside each row. In the round the strand carries across the join."
+   },
+   {
+    "role": "user",
+    "text": "yes count across the join when its knit in the round"
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed, rounds are treated as continuous and round 14 is flagged now."
+   },
+   {
+    "role": "user",
+    "text": "my editor keeps reformatting the latex templates and breaking them"
+   },
+   {
+    "role": "assistant",
+    "text": "I added the `.tex` files to the formatter's ignore list."
+   },
+   {
+    "role": "user",
+    "text": "whats the `.aux` junk doing in git"
+   },
+   {
+    "role": "assistant",
+    "text": "LaTeX leftovers that got committed. I removed them and added the patterns to `.gitignore`."
+   },
+   {
+    "role": "user",
+    "text": "something else. someone found a wrong stitch count in the lighthouse pattern, which is already on sale"
+   },
+   {
+    "role": "assistant",
+    "text": "I can correct it and publish a new PDF. What should buyers who already have it get, and what happens to the old file?"
+   },
+   {
+    "role": "user",
+    "text": "a different colour band on the cover for every new version so they can tell printouts apart, email everyone who bought it, and keep the old version downloadable, people halfway through a sleeve need the one they started from"
+   },
+   {
+    "role": "assistant",
+    "text": "The republish step gives the cover a new band colour, mails past buyers and keeps earlier files available."
+   },
+   {
+    "role": "user",
+    "text": "and the decrease numbers on page 3, can you check them by hand"
+   },
+   {
+    "role": "assistant",
+    "text": "I worked through sizes S to 2XL and they add up. Only the one in your report was wrong."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how much yarn a pattern tells the knitter to buy",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Skeins are worked out and rounded up for each colour separately, never for the colours added together."
+     },
+     {
+      "said": "c4",
+      "text": "The safety margin is 10 percent for a single colour design and 20 percent for each contrast colour."
+     },
+     {
+      "said": "c4",
+      "text": "An extra 20 g for the swatch is added to the main colour only."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "A safety margin of 15 percent is put on top of the estimate."
+     }
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "warnings about long strands of yarn carried behind colourwork",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "A float over 5 stitches is flagged, but in fingering weight up to 7 is allowed."
+     },
+     {
+      "said": "c4",
+      "text": "Floats are only flagged; the software never moves colours or adds catches itself."
+     },
+     {
+      "said": "c4",
+      "text": "In work knit in the round a float is counted across the join into the next round."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "json schema validation blows up on old project files"
+   },
+   {
+    "role": "assistant",
+    "text": "Files saved before the upper arm column lack that key. I've added a migration that fills it from the body table on load."
+   },
+   {
+    "role": "user",
+    "text": "can that migration print which files it touched"
+   },
+   {
+    "role": "assistant",
+    "text": "It now logs each file name as it goes."
+   },
+   {
+    "role": "user",
+    "text": "good. first test knitter reports are coming in. theyre just sitting in a folder"
+   },
+   {
+    "role": "assistant",
+    "text": "I can attach each one to the pattern in the editor. Is there anything they should be tied to besides the pattern?"
+   },
+   {
+    "role": "user",
+    "text": "to the size they knit, and it only counts as finished once they give me measurements taken after washing. and a size nobody has finished gets an untested badge in the editor. not in the pdf, buyers dont need that"
+   },
+   {
+    "role": "assistant",
+    "text": "Reports are linked to a size and stay unfinished without after-wash measurements. Sizes with no finished report show the badge in the editor only."
+   },
+   {
+    "role": "user",
+    "text": "the upload of a report with an emoji in it throws"
+   },
+   {
+    "role": "assistant",
+    "text": "The column was created with a three-byte character set. A migration to full UTF-8 fixes it."
+   },
+   {
+    "role": "user",
+    "text": "one tester wants to 'fix' the neckline herself from the report form"
+   },
+   {
+    "role": "assistant",
+    "text": "The form currently lets a report overwrite instruction text."
+   },
+   {
+    "role": "user",
+    "text": "take that out. a report only ever makes a note for me, it never touches the pattern"
+   },
+   {
+    "role": "assistant",
+    "text": "Reports now create a note on the relevant section and nothing else."
+   },
+   {
+    "role": "user",
+    "text": "why is the dev database 300mb"
+   },
+   {
+    "role": "assistant",
+    "text": "It's mostly rendered PDF previews kept as blobs. I've added a command that clears them, and they rebuild on demand."
+   },
+   {
+    "role": "user",
+    "text": "the preview worker is eating a whole cpu when idle"
+   },
+   {
+    "role": "assistant",
+    "text": "It polls the queue with no pause. It now blocks until a job arrives."
+   },
+   {
+    "role": "user",
+    "text": "run that clear command. also the testers can see each others full names in the thread"
+   },
+   {
+    "role": "assistant",
+    "text": "Ran it, the database is down to a few MB. In the thread I can show testers something shorter while you still see the full name."
+   },
+   {
+    "role": "user",
+    "text": "initials only between testers"
+   },
+   {
+    "role": "assistant",
+    "text": "Testers see initials for each other, your view is unchanged."
+   },
+   {
+    "role": "user",
+    "text": "pytest picks up the old scripts folder and fails on it"
+   },
+   {
+    "role": "assistant",
+    "text": "I set `testpaths` so it only collects from `tests`."
+   },
+   {
+    "role": "user",
+    "text": "inch version came back to bite. the pdf says 46 cm / 18 in on every line and its unreadable"
+   },
+   {
+    "role": "assistant",
+    "text": "Both units are printed side by side at the moment. I could split it into two editions."
+   },
+   {
+    "role": "user",
+    "text": "yes two separate files, one all cm one all inches. and needles are mm first with the US number in brackets, if theres no US size for it just the mm"
+   },
+   {
+    "role": "assistant",
+    "text": "Export writes one file per unit, and needle sizes show millimetres with the US size in brackets where one exists."
+   },
+   {
+    "role": "user",
+    "text": "run eslint on the editor folder"
+   },
+   {
+    "role": "assistant",
+    "text": "Two unused imports, both removed. Clean now."
+   },
+   {
+    "role": "user",
+    "text": "does the export still work from the command line"
+   },
+   {
+    "role": "assistant",
+    "text": "It does, with a `--units` flag to pick one file or both."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "what happens with the reports that test knitters send in",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "A report counts as finished only once it has measurements taken after washing."
+     },
+     {
+      "said": "c5",
+      "text": "A size with no finished report is badged untested in the editor but not in the PDF."
+     },
+     {
+      "said": "c5",
+      "text": "A report only makes a note for the designer and never changes the pattern."
+     },
+     {
+      "said": "c5",
+      "text": "Testers see each other only by initials."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c5b",
+    "about": "how measurements and tool sizes appear for metric and imperial knitters",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Patterns are stored in centimetres only and inches are worked out on export."
+     },
+     {
+      "said": "c3",
+      "text": "Inches are rounded to the nearest quarter inch, but chest sizes to the whole inch."
+     },
+     {
+      "said": "c5",
+      "text": "Centimetres and inches go into two separate files and are never printed side by side."
+     },
+     {
+      "said": "c5",
+      "text": "Needle sizes give mm first with the US number in brackets, or mm alone if no US size exists."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "node 18 warnings everywhere, move us up"
+   },
+   {
+    "role": "assistant",
+    "text": "Updated the version file, CI and the Docker image to the current LTS. The build passes."
+   },
+   {
+    "role": "user",
+    "text": "npm audit is shouting about 3 highs"
+   },
+   {
+    "role": "assistant",
+    "text": "All three are in the dev-only test runner. Updating it clears them and the tests still pass."
+   },
+   {
+    "role": "user",
+    "text": "thanks. i fixed two typos on the harbour shawl and 400 people got an email. several were cross"
+   },
+   {
+    "role": "assistant",
+    "text": "The republish step mails on any change. I could let you mark how serious a correction is, or detect it."
+   },
+   {
+    "role": "user",
+    "text": "only mail when stitch counts or a chart changed. typos just go into the new file quietly"
+   },
+   {
+    "role": "assistant",
+    "text": "It compares counts and chart cells with the previous version and mails only if they differ."
+   },
+   {
+    "role": "user",
+    "text": "what was that stack trace in the worker this morning"
+   },
+   {
+    "role": "assistant",
+    "text": "A PDF job ran out of disk in the temp folder. It now cleans up after each export."
+   },
+   {
+    "role": "user",
+    "text": "add a timeout to that job too"
+   },
+   {
+    "role": "assistant",
+    "text": "Set to two minutes, after which the worker marks it failed."
+   },
+   {
+    "role": "user",
+    "text": "buyers also cant tell what changed"
+   },
+   {
+    "role": "assistant",
+    "text": "A short list of corrections could go at the back of the PDF."
+   },
+   {
+    "role": "user",
+    "text": "yes a page at the end, each fix with its page number and which sizes it hits"
+   },
+   {
+    "role": "assistant",
+    "text": "Added an errata page built from the correction entries, with page and affected sizes."
+   },
+   {
+    "role": "user",
+    "text": "does the lockfile need to be in git"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, keep it in, so CI and your machine install the same versions."
+   },
+   {
+    "role": "user",
+    "text": "can you bump the copyright year in the footer template"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed, and it now reads the year from the build date."
+   },
+   {
+    "role": "user",
+    "text": "ok sleeves. on the gansey sample the decreases dont divide evenly and it dumped the leftover right above the cuff"
+   },
+   {
+    "role": "assistant",
+    "text": "`shaping.py` does integer division and puts the remainder at the end. The leftover could go to either end of the sleeve."
+   },
+   {
+    "role": "user",
+    "text": "shorter gaps go at the top near the upper arm where its wide, longer gaps lower down. and stop the last decrease at least 5cm before the cuff"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed: closer decreases come first under the arm, and the last one sits 5 cm or more above the ribbing."
+   },
+   {
+    "role": "user",
+    "text": "why is `shaping.py` importing from the editor api"
+   },
+   {
+    "role": "assistant",
+    "text": "It borrowed a small clamp helper. I moved that into `utils` so the engine doesn't depend on the web layer."
+   },
+   {
+    "role": "user",
+    "text": "rename `do_stuff` in shaping.py while youre in there"
+   },
+   {
+    "role": "assistant",
+    "text": "It spaces the shaping rows, so it's `space_shaping_rows` now."
+   },
+   {
+    "role": "user",
+    "text": "a decrease landed on a cable crossing round, horrible to knit"
+   },
+   {
+    "role": "assistant",
+    "text": "The spacing doesn't look at the chart at all. I can shift any clash by one round."
+   },
+   {
+    "role": "user",
+    "text": "shift it to the round before, never do both on the same round"
+   },
+   {
+    "role": "assistant",
+    "text": "Decreases that fall on a crossing round now move one round earlier."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "what happens when a mistake is found in a pattern already sold",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "Each corrected version of a pattern gets a different coloured band on its cover."
+     },
+     {
+      "said": "c4",
+      "text": "Earlier versions stay downloadable for people who are halfway through."
+     },
+     {
+      "said": "c6",
+      "text": "Buyers are emailed only when stitch counts or a chart changed, not for typos."
+     },
+     {
+      "said": "c6",
+      "text": "A page at the end lists each correction with its page number and the sizes affected."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c4",
+      "text": "Everyone who bought the pattern is emailed about a correction."
+     }
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "how sleeve shaping is spaced from the underarm to the cuff",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "Uneven decrease spacing puts the shorter gaps at the top of the sleeve and the longer ones lower."
+     },
+     {
+      "said": "c6",
+      "text": "The last decrease is at least 5 cm before the cuff."
+     },
+     {
+      "said": "c6",
+      "text": "A decrease falling on a cable crossing round is moved to the round before."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

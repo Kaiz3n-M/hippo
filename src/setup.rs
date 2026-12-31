@@ -23,6 +23,14 @@ pub struct Options {
     pub many: bool,
     /// `--all-notes` as given (`whole`); None leaves it as it is set up.
     pub all_notes: Option<usize>,
+    /// `--first-note` as given (`first`); None leaves it as it is set up.
+    pub first_note: Option<bool>,
+}
+
+/// The options given here that only Claude Code has.
+pub fn for_claude(all_notes: Option<usize>, first_note: Option<bool>) -> Vec<&'static str> {
+    let all = all_notes.is_some_and(|n| n > 0).then_some("--all-notes");
+    all.into_iter().chain((first_note == Some(true)).then_some(FIRST_NOTE)).collect()
 }
 
 #[cfg(test)]
@@ -462,6 +470,28 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
     }
     for n in 2..=crate::whole::hooks(tokens) {
         specs.extend(crate::setup::specs(exe, &[("SessionStart", &format!("{arg} --part {n}"))]));
+    }
+}
+
+const FIRST_NOTE: &str = "--first-note";
+
+/// Whether the prompt hook in these settings lets the running server choose (`first`).
+fn first_note(settings: &Value) -> bool {
+    let groups = settings["hooks"]["UserPromptSubmit"].as_array().into_iter().flatten();
+    let hooks = groups.flat_map(|g| g["hooks"].as_array().into_iter().flatten());
+    let commands = hooks.filter_map(|h| h["command"].as_str()).filter(|c| namesake::runs_our_hook(c));
+    commands.flat_map(str::split_whitespace).any(|w| w == FIRST_NOTE)
+}
+
+/// The same of all settings that Claude Code reads for the project at `cwd`.
+pub fn first_note_here(cwd: Option<&str>) -> bool {
+    hook_files(cwd).iter().any(first_note)
+}
+
+/// `--first-note` in the prompt hook, where the server looks for it too.
+fn ask_server(specs: &mut [HookSpec], exe: &Path, on: bool) {
+    for h in specs.iter_mut().filter(|h| on && h.event == "UserPromptSubmit") {
+        h.handler["command"] = json!(hook_command(exe, &format!("prompt {FIRST_NOTE}"), None));
     }
 }
 
@@ -1149,7 +1179,7 @@ pub fn claude_code_status() -> Vec<(Status, String)> {
                 } else {
                     " (names another binary; run `hippo-mem setup claude-code`)".into()
                 };
-                let mut right = c.ends_with(arg);
+                let mut right = c.strip_suffix(&format!(" {FIRST_NOTE}")).unwrap_or(c).ends_with(arg);
                 if event == "SessionStart" && flag_of(c, "--all-notes").is_some() {
                     let missing = parts_missing(&settings);
                     right = c.contains(&format!("{MARK}{arg} --all-notes ")) && missing.is_none();
@@ -1404,10 +1434,20 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if let Some(n) = o.all_notes.filter(|n| *n > most && !o.remove) {
         println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
     }
-    if o.no_hooks && o.all_notes.is_some_and(|n| n > 0) {
-        println!("    --all-notes needs the hooks: with --no-hooks nothing of it is set up");
+    if o.no_hooks {
+        for flag in for_claude(o.all_notes, o.first_note) {
+            println!("    {flag} needs the hooks: with --no-hooks nothing of it is set up");
+        }
     }
     give_all(&mut specs, &exe, tokens.unwrap_or(0).min(most));
+    ask_server(&mut specs, &exe, o.first_note.unwrap_or_else(|| first_note(&read_config(&path))));
+    if add && !o.no_hooks && o.first_note == Some(true) {
+        let chooses = "the running server chooses the notes for a message, from the next session on";
+        println!(
+            "    {FIRST_NOTE}: {}",
+            if cfg!(windows) { "not on Windows, where the hook chooses alone" } else { chooses }
+        );
+    }
     let mut no_look = None;
     if add {
         match looks(&read_config(&path), &name) {
@@ -3159,8 +3199,10 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
             );
         }
     }
-    if o.all_notes.is_some_and(|n| n > 0) && !o.remove && !o.many {
-        println!("    --all-notes is for Claude Code only: nothing of it is set up for {}", agent.name());
+    if !o.remove && !o.many {
+        for flag in for_claude(o.all_notes, o.first_note) {
+            println!("    {flag} is for Claude Code only: nothing of it is set up for {}", agent.name());
+        }
     }
     let finished = |left: Vec<String>| match left.is_empty() {
         true => Ok(()),
@@ -3268,13 +3310,26 @@ pub fn plugin_only() -> bool {
     has_plugin(&settings) && !has_our_hooks(&settings)
 }
 
-/// What `setup` without an agent says to `--all-notes` then.
-pub const PLUGIN_HAS_ONE: &str = "Claude Code has the hippo-mem plugin, whose one session start hook has no room for the \
-    notes. Nothing of it is set up; to have it, remove the plugin and run `hippo-mem setup claude-code --all-notes N`";
+/// What `setup` without an agent says to an option of `for_claude` then.
+pub fn plugin_has_one(flag: &str) -> String {
+    let (why, flag) = match flag {
+        FIRST_NOTE => ("whose hooks do not ask the server", flag.to_string()),
+        _ => ("whose one session start hook has no room for the notes", format!("{flag} N")),
+    };
+    format!(
+        "Claude Code has the hippo-mem plugin, {why}. Nothing of it is set up; to have it, remove the plugin and \
+         run `hippo-mem setup claude-code {flag}`"
+    )
+}
 
 /// `preview` for Claude Code.
-/// `tokens`: `--all-notes` as given.
-pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Result<Preview> {
+/// `tokens` and `first`: `--all-notes` and `--first-note` as given.
+pub fn claude_preview(
+    remove: bool,
+    no_hooks: bool,
+    tokens: Option<usize>,
+    first: Option<bool>,
+) -> Result<Preview> {
     let exe = this_exe()?;
     let path = settings_path();
     let before = read_config(&path);
@@ -3288,6 +3343,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     let mut specs = claude_specs(&exe);
     let tokens = tokens.or_else(|| all_notes(&before)).unwrap_or(0);
     give_all(&mut specs, &exe, tokens.min(crate::whole::MOST));
+    ask_server(&mut specs, &exe, first.unwrap_or_else(|| first_note(&before)));
     if add && let Ok(l) = looks(&before, &name) {
         specs.extend(l);
     }
@@ -3591,6 +3647,27 @@ mod tests {
         assert_eq!(set(on.clone(), all_notes(&on).unwrap()), on, "set up again");
         assert_eq!(set(on.clone(), 2_000), set(plain.clone(), 2_000), "fewer");
         assert_eq!(set(on.clone(), 0), plain, "off");
+        assert_eq!(with_nested_hooks(on, &[], false), mine);
+    }
+
+    #[test]
+    fn first_note_stands_in_the_prompt_hook_until_it_is_turned_off() {
+        let exe = Path::new("/opt/bin/hippo-mem");
+        let set = |old: &Value, on: Option<bool>| {
+            let mut s = claude_specs(exe);
+            ask_server(&mut s, exe, on.unwrap_or_else(|| first_note(old)));
+            with_nested_hooks(old.clone(), &s, true)
+        };
+        let mine = json!({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "date --first-note"}]}]}});
+        let plain = set(&mine, None);
+        assert!(
+            !first_note(&plain) && plain.to_string().contains("hippo-mem hook prompt\""),
+            "off by default"
+        );
+        let on = set(&plain, Some(true));
+        assert!(first_note(&on) && on.to_string().contains("hippo-mem hook prompt --first-note\""), "{on}");
+        assert_eq!(set(&on, None), on, "set up again");
+        assert_eq!(set(&on, Some(false)), plain, "off");
         assert_eq!(with_nested_hooks(on, &[], false), mine);
     }
 

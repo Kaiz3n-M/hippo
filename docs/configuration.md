@@ -24,7 +24,7 @@ flag. Flags win over variables.
 | `HIPPO_NAME_CHECK=1` / `--name-check` | off | stay silent when the question names something no candidate memory mentions (see [the name check](how-it-works.md#the-name-check)) |
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
-| `HIPPO_FIRST_NOTE=0` / `--first-note=false` | on | Claude Code: let the running server choose the notes that come with a message ([how](agents.md)). Set where the hooks run, the prompt hook chooses alone; set where the server starts, it isn't asked. The hook also chooses alone with `HIPPO_THRESHOLD`, `HIPPO_NAME_CHECK`, `HIPPO_STRICT`, other models or none, and if the server was started with other checks (`HIPPO_NO_GLOSSARY`, `HIPPO_NO_ATTRIBUTE_CHECK`, `HIPPO_NO_QUALIFIER_CHECK`) than the hook |
+| `HIPPO_FIRST_NOTE=1` / `--first-note` | off | Claude Code, macOS and Linux: let the running server choose the notes that come with a message ([first note](#first-note)). `setup` writes it into the prompt hook, and the server reads it there; `HIPPO_FIRST_NOTE=0` where the server starts turns it off again |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
 | `HIPPO_ALL_NOTES=3000` / `--all-notes 3000` | off | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. It takes effect through `hippo-mem setup claude-code`, which adds the hooks for it ([all notes](#all-notes)) |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
@@ -85,6 +85,36 @@ better than not at all.
 The hooks run at the same time. If a note is saved or forgotten just then, or one of the hooks
 does not run, a note can be missing at the start. The hook on your next message then brings
 it, and until then it is not said to have been given.
+
+## First note
+
+With each message the prompt hook looks for the notes that fit. It has little time and none of the larger search models. The MCP
+server of the session has them loaded already, so the hook can leave the choice to it:
+
+```sh
+hippo-mem setup claude-code --first-note          # from the next session on
+hippo-mem setup claude-code --first-note=false    # off again
+```
+
+**It is off, because it missed its bar.** In a test on six new projects, 72 tasks, 17 points more of the needed parts of earlier decisions
+came into view (37 to 55% with 679 notes in the store, 32 to 49% with 1,679). That is more than the 10 we had asked for, but the projects
+differ so much that the range reaches down to 3.8 and 2.4 points (95%), and we had asked for more than 4. In one of the six, and in two with the larger store, it was a little worse than before.
+Tasks with all parts in view went from 17 to 27 and from 12 to 23. At messages that ask for nothing fewer notes came than before; at tasks
+1.4 to 1.7 times the text. With the server loaded, a message took as long as without it (medians within 6 ms); while the server loads or hangs, up to 27 ms longer ([the record](../eval/first/blind/RESULT.md)).
+
+- **What agents do with it: no gain shown.** In sessions on projects of 16 to 54 notes, agents did what had been decided in 23 of 71 tasks with it and in 21 without:
+  +2.8 points, -6.8 to +12.5 ([a comparison beside another test](../eval/small/test/README.md)). For larger projects it is not measured.
+- **Not for a message that is sent at once.** The server can choose 0.2 to 0.3 seconds after it was started (60 to 1,700 notes; longer when its files are not in the
+  disk cache). A script (`claude -p "..."`) sends its message as the session starts, and so it gets the hook's own choice, as without the setting. If you type your first message, the server is
+  there in time. In the test above every message waited for the server.
+- **What it costs:** the server takes its memory from the start of a session on instead of from its first recall: with 1,650 notes 176 MB rather
+  than 149, and after a recall both take about 205. The resident size grows more, 161 to 303 MB; most of that should be the model files, which all sessions share.
+- **The hook chooses alone, as without the setting,** if no server runs or it is still loading or answers too late; in projects with fewer than 26 notes; if few of
+  the notes near the message have a known conversation (imported ones have none); for other languages than English; for questions about a time or the past
+  (*"what did we decide last week?"*); where the best note would not pass the hook's own checks (*"who is the vet of the office cat?"* and no
+  note says it); and with `HIPPO_THRESHOLD`, `HIPPO_NAME_CHECK`, `HIPPO_STRICT`, other models or none, or if hook and server have different checks (`HIPPO_NO_GLOSSARY`, `HIPPO_NO_ATTRIBUTE_CHECK`, `HIPPO_NO_QUALIFIER_CHECK`).
+- `hippo-mem doctor` says whether the server chooses and if not, why. `hippo-mem last` says at how many messages it did.
+- Not with the plugin: its hooks don't have it. There, set `HIPPO_FIRST_NOTE=1` in the environment Claude Code starts with.
 
 ## Models and offline use
 

@@ -1,0 +1,190 @@
+{
+ "tasks": [
+  {
+   "decision": "c1a",
+   "text": "Incident from yesterday's session at the Brackenfield sports hall, reported by the charge nurse. At chair 3 a phlebotomist scanned a set of labels, was called away, and the next donor was seated before she returned. She noticed before the needle went in, but the tablet would have let her carry on with the previous set. Please review how the app links the bag and sample tubes to the person in the chair and close that gap."
+  },
+  {
+   "decision": "c1b",
+   "text": "A nurse says the tablet let her start a donation after a finger-prick reading below the limit. Please check what happens on a low result and fix it."
+  },
+  {
+   "decision": "c2a",
+   "text": "We have at least one donor registered twice: Margaret Oyelaran under her married name and again as Maggie Oyelaran-Price, same date of birth, different addresses. One record shows four donations and the other two, and the second has a note about a fainting episode that the first one lacks. Reception found it by chance. Please work out what the server should do when this happens, and deal with this pair."
+  },
+  {
+   "decision": "c2b",
+   "text": "The screening screen cleared a donor who got back from a trip abroad last week, and the nurse thinks it shouldn't have. Please look at the travel check."
+  },
+  {
+   "decision": "c3a",
+   "text": "The van at Hollin Cross had no signal for most of Thursday. When the tablets reconnected in the depot car park, two of them uploaded and one sat spinning, and after a restart its queue showed empty. We are missing eleven screening forms on the server. Meanwhile a donor who had cancelled online that morning still appeared as expected on the van. Please look at the whole catch-up process; we can't have this at the next rural session."
+  },
+  {
+   "decision": "c3b",
+   "text": "A donor phoned reception two days after giving to say he has a fever and a sore throat. The receptionist didn't know where to record it. Please sort out that flow."
+  },
+  {
+   "decision": "c4a",
+   "text": "Complaints log, this week: three donors say they replied to the appointment text to say they could not come, heard nothing back, and were later marked as no-shows. One replied 'cant make it sorry', one 'can we do thurs instead?', and one sent a thumbs-down. The slots stayed blocked, so walk-ins were turned away at the Wednesday session. Please fix the handling of replies and check what the outgoing message says."
+  },
+  {
+   "decision": "c4b",
+   "text": "St Aldwyn's says the O negative we sent yesterday expires in two days and they can't use it all. Please look at how units are picked for an order."
+  },
+  {
+   "decision": "c5a",
+   "text": "The primary school that hosts our spring drive has complained. Their staff were promised they could get appointments during lunch, but by the time the head circulated the link on Monday every midday slot had gone to members of the public. The parents' association say the same happened in the autumn. Can you change the booking page so that hosting organisations get a fair chance? Tell me what the server allows today before changing it."
+  },
+  {
+   "decision": "c5b",
+   "text": "The lab received a transport box yesterday with the lid seal broken and nobody was prompted to record it. Please fix the check-in screen for arriving boxes."
+  },
+  {
+   "decision": "c6a",
+   "text": "B negative fell to under a day's supply over the bank holiday and the duty manager had to ring people one by one from a spreadsheet. The automatic appeal either did not fire or went to nobody; the log only shows 'campaign job finished, 0 recipients'. Please find out why and rework the job so that a shortage actually reaches people. Start by showing me how it builds its list."
+  },
+  {
+   "decision": "c6b",
+   "text": "A donor was offered an appointment online and then turned away at the chair because it was too soon since her last whole blood donation. Please fix the date calculation."
+  }
+ ],
+ "open": [
+  {
+   "quiet": 1,
+   "text": "Staff sign-in problem: a nurse got a new phone over the weekend and her authenticator app no longer has our entry. The reset email lets her change the password but then asks for the six-digit code from the old phone, so she goes round in a circle. An admin currently has to edit the database by hand. Please give administrators a proper way to reset the second step, with a record of who did it."
+  },
+  {
+   "quiet": 2,
+   "text": "The certificate for the 50-donation award prints with the recipient's name running off the right-hand side when it is long. Please fix the template."
+  },
+  {
+   "quiet": 3,
+   "text": "The communications officer is unhappy with how news articles look on the public site since the last release. Headings have fallen back to a serif that matches nothing else, photo captions are the same size as the body copy, and on narrow screens the pull quotes push the column wider than the page so everything scrolls sideways. The article about the volunteer awards evening shows all three. Please fix the stylesheet and leave the article content alone."
+  },
+  {
+   "quiet": 4,
+   "text": "Mileage claims from drivers: the form accepts an end odometer reading lower than the start and happily works out a negative amount. Please validate that."
+  },
+  {
+   "quiet": 5,
+   "text": "Refreshment orders need attention. Last month two venues had no apple juice or plasters, while the store cupboard has about nine hundred paper cups. The order form just repeats whatever was ordered last time, and nobody can record what is left over when they unload. I'd like a leftover field and a suggested quantity that takes it into account, with the person ordering free to override it."
+  },
+  {
+   "quiet": 6,
+   "text": "We want the 'About us' and 'Why give blood' pages available in Welsh. How would you structure the translation files? Just those two to start with."
+  }
+ ],
+ "ordinary": [
+  "Run ktlint over the server module and fix only what it flags.",
+  "Please explain why the Gradle build is downloading everything again.",
+  "Rename `doStuff` in the TypeScript helpers to something descriptive.",
+  "Yes, proceed, provided no public API signature changes.",
+  "Commit this as 'chore: remove unused imports' and nothing else.",
+  "Add a README section on running the server tests locally.",
+  "Which version of Kotlin are we on, and is anything deprecated in the build output?",
+  "The CI cache step is failing with a permissions error; please take a look."
+ ],
+ "sessions": [
+  {
+   "messages": [
+    {
+     "decision": "c4b",
+     "text": "The Royal Infirmary has placed an order for A positive and the system proposed units I wouldn't have chosen. Please walk me through the selection code."
+    },
+    {
+     "decision": null,
+     "text": "Where are the tests for that? Show me the names only."
+    },
+    {
+     "decision": null,
+     "text": "Add a case with three units of different ages and one already reserved."
+    },
+    {
+     "decision": null,
+     "text": "It fails. Is the test wrong or the code?"
+    },
+    {
+     "decision": null,
+     "text": "Fix it, but keep the change as small as you can."
+    },
+    {
+     "decision": "c5b",
+     "text": "Separately, the same order goes out this afternoon. When its box comes back tomorrow, what does the arrival check record?"
+    },
+    {
+     "decision": null,
+     "text": "Make sure the box identifier is logged along with it."
+    },
+    {
+     "decision": null,
+     "text": "Good. Commit both, as two commits."
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c3a",
+     "text": "We're preparing the tablets for a week in the valleys with patchy coverage. I want to know what happens if two of them edit the same donor's form offline."
+    },
+    {
+     "decision": null,
+     "text": "Can you reproduce that with two emulators?"
+    },
+    {
+     "decision": null,
+     "text": "Paste the server log from the second upload."
+    },
+    {
+     "decision": null,
+     "text": "Put a clearer message on the tablet while it is still waiting to send."
+    },
+    {
+     "decision": null,
+     "text": "Shorter wording than that, the screen is small."
+    },
+    {
+     "decision": null,
+     "text": "Run the Android tests."
+    },
+    {
+     "decision": null,
+     "text": "Commit it on a branch, do not merge."
+    }
+   ]
+  },
+  {
+   "messages": [
+    {
+     "decision": "c6b",
+     "text": "A regular donor says the website won't let him book whole blood until a date later than he expected. Please check what it works from in his case."
+    },
+    {
+     "decision": null,
+     "text": "Print the function that returns the next eligible date."
+    },
+    {
+     "decision": null,
+     "text": "Rename its parameter, 'd' tells me nothing."
+    },
+    {
+     "decision": null,
+     "text": "Add logging there, without any names or birth dates in it."
+    },
+    {
+     "decision": "c2a",
+     "text": "His history looks short to me. Could there be a second record for him somewhere?"
+    },
+    {
+     "decision": null,
+     "text": "Do not change any data yet; give me the query and I'll run it."
+    },
+    {
+     "decision": null,
+     "text": "Fine. Write up what you found in three lines for the ticket."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1183 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. pip install dies on the new laptop, something about librosa and numba"
+   },
+   {
+    "role": "assistant",
+    "text": "The pinned numba doesn't support Python 3.13. A 3.12 virtualenv installs cleanly, or I can bump the pin."
+   },
+   {
+    "role": "user",
+    "text": "3.12 for now, dont want surprises in bat season"
+   },
+   {
+    "role": "assistant",
+    "text": "Created `.venv` with 3.12 and added a `.python-version` file."
+   },
+   {
+    "role": "user",
+    "text": "cheers. ok so recordings from after midnight show up as the next days survey, people hate it. a night runs noon to noon and takes the date of the evening it started"
+   },
+   {
+    "role": "assistant",
+    "text": "A 02:00 recording on the 15th now belongs to the night of the 14th."
+   },
+   {
+    "role": "user",
+    "text": "the times in the filenames, utc or local? volunteers set them however"
+   },
+   {
+    "role": "assistant",
+    "text": "Mixed, from what's in the sample folder. The detector config line says which, when it exists."
+   },
+   {
+    "role": "user",
+    "text": "read it from the config. if theres no config dont guess, park the whole card and ask the volunteer"
+   },
+   {
+    "role": "assistant",
+    "text": "Cards without a config file are now held in a \"needs timezone\" list and nothing from them is processed."
+   },
+   {
+    "role": "user",
+    "text": "the progress bar goes to 140% lol"
+   },
+   {
+    "role": "assistant",
+    "text": "It counted the sidecar text files in the numerator but not the total. Fixed."
+   },
+   {
+    "role": "user",
+    "text": "next, sd card import. someone formatted a card after a half finished copy and we lost 3 nights"
+   },
+   {
+    "role": "assistant",
+    "text": "The importer can verify the copy and then tell the volunteer it's safe to wipe."
+   },
+   {
+    "role": "user",
+    "text": "verify every file by checksum. only tell them the card can be wiped once there are two copies, laptop and the group drive. and the software never deletes off a card, they format it in the detector, not on the laptop"
+   },
+   {
+    "role": "assistant",
+    "text": "The all-clear appears only after both copies match and says to format the card in the detector; the importer has no delete code. The same card does sometimes go in twice."
+   },
+   {
+    "role": "user",
+    "text": "skip by checksum not name, detectors reuse names after a reset. and tell them when it was first imported"
+   },
+   {
+    "role": "assistant",
+    "text": "Duplicates are recognised by content, and the skip message gives the date of the first import."
+   },
+   {
+    "role": "user",
+    "text": "good. can the log say which volunteer's card it was"
+   },
+   {
+    "role": "assistant",
+    "text": "Each log line now starts with the volunteer code from the config."
+   },
+   {
+    "role": "user",
+    "text": "now the auto id. the classifier calls every squeak a nathusius pipistrelle"
+   },
+   {
+    "role": "assistant",
+    "text": "It reports the top class whatever the score. I can set a floor below which a file goes to a person."
+   },
+   {
+    "role": "user",
+    "text": "under 0.8 it goes to the review queue, not into results"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything below 0.8 is queued for review and left out of the results until someone looks."
+   },
+   {
+    "role": "user",
+    "text": "and it should never claim a species from a single call. needs at least 3 calls in the file that agree"
+   },
+   {
+    "role": "assistant",
+    "text": "A species label now requires three agreeing calls; otherwise the file is marked \"bat, unidentified\"."
+   },
+   {
+    "role": "user",
+    "text": "whats the model file, 200mb in git??"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, it was committed directly. I can move it to git LFS, which rewrites history if we want the old blob gone."
+   },
+   {
+    "role": "user",
+    "text": "not today"
+   },
+   {
+    "role": "assistant",
+    "text": "Left as it is."
+   },
+   {
+    "role": "user",
+    "text": "can you make the cli print how long each step took"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a timing line per step. Classification is by far the slowest, about 80% of the run."
+   },
+   {
+    "role": "user",
+    "text": "figures"
+   },
+   {
+    "role": "user",
+    "text": "we count files as activity and thats nonsense, a chatty bat makes 40 files"
+   },
+   {
+    "role": "assistant",
+    "text": "The usual measure is passes, grouping calls close in time. What gap should end one?"
+   },
+   {
+    "role": "user",
+    "text": "more than 2 seconds of silence from that species. two species in one file = one pass each"
+   },
+   {
+    "role": "assistant",
+    "text": "Calls of one species are one pass until a gap longer than 2 seconds, and species are counted separately."
+   },
+   {
+    "role": "user",
+    "text": "brill. coffee"
+   },
+   {
+    "role": "assistant",
+    "text": "Enjoy. I'll run the test set in the meantime."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "which date and timezone a recording is filed under",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A survey night runs from noon to noon and carries the date of the evening it began."
+     },
+     {
+      "said": "c1",
+      "text": "Whether times are UTC or local is read from the detector's config file."
+     },
+     {
+      "said": "c1",
+      "text": "A card without a config file is not processed at all until the volunteer says which time it used."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c1b",
+    "about": "copying recordings off the detectors' memory cards",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "The volunteer is told a card may be wiped only once two copies exist, on the laptop and the group drive."
+     },
+     {
+      "said": "c1",
+      "text": "The software never deletes from a card; volunteers format it in the detector, not on the laptop."
+     },
+     {
+      "said": "c1",
+      "text": "A file already imported is skipped by checksum, not name, and the volunteer is told when it was first imported."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the map tiles are blank on the live site"
+   },
+   {
+    "role": "assistant",
+    "text": "The tile URL still points at the old provider path, which now returns 404. Updated it, and tiles load on a local build."
+   },
+   {
+    "role": "user",
+    "text": "ship it"
+   },
+   {
+    "role": "assistant",
+    "text": "Deployed."
+   },
+   {
+    "role": "user",
+    "text": "ta. weird one, hazels detector says she recorded pipistrelles at 2pm"
+   },
+   {
+    "role": "assistant",
+    "text": "Her recordings are about 9 hours off; the detector clock probably reset when the batteries died."
+   },
+   {
+    "role": "user",
+    "text": "happens every few weeks to someone"
+   },
+   {
+    "role": "assistant",
+    "text": "I can flag timestamps that fall in daylight, or try to correct them from the last good card."
+   },
+   {
+    "role": "user",
+    "text": "dont try to correct by guessing. if a card has bat calls more than an hour before sunset or after sunrise, flag the whole deployment"
+   },
+   {
+    "role": "assistant",
+    "text": "The whole deployment is flagged in that case. Can a flagged one ever be repaired?"
+   },
+   {
+    "role": "user",
+    "text": "only if the volunteer wrote down a real time when they switched it off, then shift everything by the difference. otherwise it only counts as species present, never in activity figures"
+   },
+   {
+    "role": "assistant",
+    "text": "A noted time shifts every file by one offset; without it the deployment feeds presence lists only."
+   },
+   {
+    "role": "user",
+    "text": "can sunset be computed without an internet call"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, the `astral` package does it from latitude and longitude. I've swapped the web lookup for it."
+   },
+   {
+    "role": "user",
+    "text": "how big is the repo folder now, excluding recordings"
+   },
+   {
+    "role": "assistant",
+    "text": "About 1.3 GB, most of it old virtualenvs. The code and history are under 300 MB."
+   },
+   {
+    "role": "user",
+    "text": "nice. next: 80% of the files are crickets and rain and my disk is full"
+   },
+   {
+    "role": "assistant",
+    "text": "I can drop files with no energy above 15 kHz before classifying."
+   },
+   {
+    "role": "user",
+    "text": "dont delete them, move to a noise folder and keep them 12 months"
+   },
+   {
+    "role": "assistant",
+    "text": "Noise files are moved, not removed, and become eligible for clearing after 12 months."
+   },
+   {
+    "role": "user",
+    "text": "keep every 50th noise file in the review queue so a human can check the filter isnt eating bats"
+   },
+   {
+    "role": "assistant",
+    "text": "One in every 50 rejected files now shows up for review."
+   },
+   {
+    "role": "user",
+    "text": "and social calls are low, some noctule stuff sits around 18k. set the line at 14"
+   },
+   {
+    "role": "assistant",
+    "text": "The filter now looks for energy above 14 kHz."
+   },
+   {
+    "role": "user",
+    "text": "whats the progress bar library again"
+   },
+   {
+    "role": "assistant",
+    "text": "`tqdm`. It's already in the requirements."
+   },
+   {
+    "role": "user",
+    "text": "ta"
+   },
+   {
+    "role": "user",
+    "text": "black is reformatting my whole file on save, stop it"
+   },
+   {
+    "role": "assistant",
+    "text": "The editor setting was formatting on save with a different line length than the project. I aligned them."
+   },
+   {
+    "role": "user",
+    "text": "README still says run `python main.py`"
+   },
+   {
+    "role": "assistant",
+    "text": "That file is gone. I changed it to the `duskwing import` command."
+   },
+   {
+    "role": "user",
+    "text": "ok map again. farmer rang, found people at his barn at night because our public map had a pin on it"
+   },
+   {
+    "role": "assistant",
+    "text": "The public map shows exact coordinates. I can blur them."
+   },
+   {
+    "role": "user",
+    "text": "public gets 1km squares only, never a point"
+   },
+   {
+    "role": "assistant",
+    "text": "Public records are now aggregated to 1 km squares; exact points are visible only to logged-in coordinators."
+   },
+   {
+    "role": "user",
+    "text": "and roosts dont go on the public map at all, not even as a square. just a number per parish of how many there are"
+   },
+   {
+    "role": "assistant",
+    "text": "Roost records are off the public layer, which now shows only a roost count for each parish."
+   },
+   {
+    "role": "user",
+    "text": "deploy that one now pls"
+   },
+   {
+    "role": "assistant",
+    "text": "Deployed, and the cache is cleared."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "noticing and repairing a detector whose clock was wrong",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "A deployment is flagged if any bat call is more than an hour before sunset or after sunrise."
+     },
+     {
+      "said": "c2",
+      "text": "It is corrected only from a real switch-off time the volunteer noted, shifting every file by the difference, never by guessing."
+     },
+     {
+      "said": "c2",
+      "text": "A flagged deployment with no noted time counts only as species present, never in activity figures."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c2b",
+    "about": "getting rid of recordings that hold no bats",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Noise files are moved aside and kept for 12 months, not deleted."
+     },
+     {
+      "said": "c2",
+      "text": "Every 50th rejected file goes to the review queue for a person to check."
+     },
+     {
+      "said": "c2",
+      "text": "The line for what counts as noise is energy above 14 kHz, because some social calls are low."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "R report script falls over: object 'site_code' not found"
+   },
+   {
+    "role": "assistant",
+    "text": "The export renamed the column to `site_id` last week. I updated the script to the new name."
+   },
+   {
+    "role": "user",
+    "text": "and the plot labels overlap"
+   },
+   {
+    "role": "assistant",
+    "text": "Rotated them 45 degrees and widened the figure."
+   },
+   {
+    "role": "user",
+    "text": "fine. now roost counts. people stand outside at dusk with a clicker and we get numbers on whatsapp. want a form"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add an emergence count form with site, date, observers and the number out."
+   },
+   {
+    "role": "user",
+    "text": "ask for bats going back in too, separately, and the total is out minus in"
+   },
+   {
+    "role": "assistant",
+    "text": "The form records out and in separately and computes the net."
+   },
+   {
+    "role": "user",
+    "text": "they must not be able to submit without the time the first one came out, thats what the county recorder looks at. if nothing comes out they tick \"none seen\" instead, a zero is a real result"
+   },
+   {
+    "role": "assistant",
+    "text": "First emergence time or the \"none seen\" tick is now required, and the zero is stored as a count."
+   },
+   {
+    "role": "user",
+    "text": "two people counting the same roost on a night, dont add them up, take the higher one"
+   },
+   {
+    "role": "assistant",
+    "text": "The nightly figure is now the highest count, where before it was the sum."
+   },
+   {
+    "role": "user",
+    "text": "does the form work on an old android"
+   },
+   {
+    "role": "assistant",
+    "text": "It's plain HTML with a little vanilla JS, so yes, down to fairly old browsers. I avoided the date picker component."
+   },
+   {
+    "role": "user",
+    "text": "flask debug is on in the live config isnt it"
+   },
+   {
+    "role": "assistant",
+    "text": "It was on in `production.cfg`. I turned it off and restarted the service."
+   },
+   {
+    "role": "user",
+    "text": "yikes, thanks"
+   },
+   {
+    "role": "user",
+    "text": "good. next, landowners. we had someone go back onto a farm where permission ran out in april"
+   },
+   {
+    "role": "assistant",
+    "text": "I can store a permission end date per site and check it when a deployment is planned."
+   },
+   {
+    "role": "user",
+    "text": "if theres no end date it runs out on the next 31 march, thats when tenancies change over"
+   },
+   {
+    "role": "assistant",
+    "text": "Sites with an empty date now lapse on the next 31 March."
+   },
+   {
+    "role": "user",
+    "text": "and if it lapses the site coordinates vanish from the volunteers view, not just a warning, they ignore warnings"
+   },
+   {
+    "role": "assistant",
+    "text": "Volunteers no longer see the location of a lapsed site; coordinators still do."
+   },
+   {
+    "role": "user",
+    "text": "30 days before it ends tell the coordinator, not the farmer. we dont want software emailing farmers"
+   },
+   {
+    "role": "assistant",
+    "text": "The coordinator gets a notice 30 days ahead and nothing is ever sent to the landowner."
+   },
+   {
+    "role": "user",
+    "text": "whats in requirements-dev that isnt used"
+   },
+   {
+    "role": "assistant",
+    "text": "`tox` and `sphinx` have no config or imports anywhere. Removed both and the tests still run."
+   },
+   {
+    "role": "user",
+    "text": "git log is full of \"wip\", can i tidy the last 4 before pushing"
+   },
+   {
+    "role": "assistant",
+    "text": "They're not on the remote yet, so it's safe. I squashed them into one commit called `count form`."
+   },
+   {
+    "role": "user",
+    "text": "whats the sqlite file in the root, test.db"
+   },
+   {
+    "role": "assistant",
+    "text": "A leftover from an old test run; nothing reads it. I deleted it and added it to `.gitignore`."
+   },
+   {
+    "role": "user",
+    "text": "ok the yearly trend report. committee wants to know if bats are going up or down"
+   },
+   {
+    "role": "assistant",
+    "text": "I can plot mean passes per night by species and year from the static detector data."
+   },
+   {
+    "role": "user",
+    "text": "only sites surveyed in at least 3 of the years, otherwise new sites make it look like a boom"
+   },
+   {
+    "role": "assistant",
+    "text": "The trend now uses only sites with data in three or more years."
+   },
+   {
+    "role": "user",
+    "text": "and use the median per site not the mean, one night next to a roost ruins it"
+   },
+   {
+    "role": "assistant",
+    "text": "Switched to the per-site median."
+   },
+   {
+    "role": "user",
+    "text": "looks sane. commit"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed as `trend: first pass`."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "the form for counting bats as they leave a roost",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Bats going back in are recorded separately and the total is out minus in."
+     },
+     {
+      "said": "c3",
+      "text": "The time of the first emergence is required, or a 'none seen' tick, and a zero is kept as a result."
+     },
+     {
+      "said": "c3",
+      "text": "When several people count one roost on one night the highest count is used, not the sum."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c3b",
+    "about": "keeping track of permission to survey on private land",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "A permission with no end date runs out on the next 31 March."
+     },
+     {
+      "said": "c3",
+      "text": "When permission lapses the site's location disappears from the volunteers' view."
+     },
+     {
+      "said": "c3",
+      "text": "The coordinator is told 30 days before it ends and nothing is ever sent to the landowner."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the review page takes forever to open"
+   },
+   {
+    "role": "assistant",
+    "text": "It renders every spectrogram up front, 600 of them. Loading them as you scroll fixes it."
+   },
+   {
+    "role": "user",
+    "text": "go"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, first screen is up in under a second."
+   },
+   {
+    "role": "user",
+    "text": "the play button plays it at normal speed, i cant hear anything"
+   },
+   {
+    "role": "assistant",
+    "text": "Ultrasound needs slowing down. Playback now defaults to ten times slower, with a toggle."
+   },
+   {
+    "role": "user",
+    "text": "perfect"
+   },
+   {
+    "role": "user",
+    "text": "lovely. but look how long the queue is. and half of it is common pip at 0.7 which is always right"
+   },
+   {
+    "role": "assistant",
+    "text": "I could lower the floor for everything, or set it per species."
+   },
+   {
+    "role": "user",
+    "text": "per species. 0.65 for common and soprano pip, everything else stays at 0.8"
+   },
+   {
+    "role": "assistant",
+    "text": "Common and soprano pipistrelle now pass at 0.65; all others still need 0.8."
+   },
+   {
+    "role": "user",
+    "text": "except anything rare, barbastelle or nathusius, a person looks at it whatever the score"
+   },
+   {
+    "role": "assistant",
+    "text": "Barbastelle and Nathusius' pipistrelle always go to review, even at high confidence."
+   },
+   {
+    "role": "user",
+    "text": "does the queue count update live"
+   },
+   {
+    "role": "assistant",
+    "text": "No, only on reload. I added a small poll every 30 seconds."
+   },
+   {
+    "role": "user",
+    "text": "whats eating memory in the worker"
+   },
+   {
+    "role": "assistant",
+    "text": "It keeps every decoded waveform until the batch ends. Releasing each one after classification holds it around 400 MB."
+   },
+   {
+    "role": "user",
+    "text": "do that"
+   },
+   {
+    "role": "assistant",
+    "text": "Done."
+   },
+   {
+    "role": "user",
+    "text": "ok. also gwen and raj keep overwriting each other on the hard ones"
+   },
+   {
+    "role": "assistant",
+    "text": "The last verdict wins at the moment. I could lock a file while someone has it open."
+   },
+   {
+    "role": "user",
+    "text": "no, let them disagree. if two reviewers differ the record goes up only to genus"
+   },
+   {
+    "role": "assistant",
+    "text": "Conflicting verdicts now publish the record at genus level and keep both opinions."
+   },
+   {
+    "role": "user",
+    "text": "and whoever is second mustnt see what the first one said"
+   },
+   {
+    "role": "assistant",
+    "text": "Earlier verdicts are hidden until you've submitted your own."
+   },
+   {
+    "role": "user",
+    "text": "unless its the county bat recorder. her verdict beats everyone"
+   },
+   {
+    "role": "assistant",
+    "text": "A verdict from the county recorder overrides the others and restores the species if she names one."
+   },
+   {
+    "role": "user",
+    "text": "the spectrograms are upside down on firefox??"
+   },
+   {
+    "role": "assistant",
+    "text": "The canvas was flipped with a CSS transform that Firefox applied twice. I now draw them the right way up."
+   },
+   {
+    "role": "user",
+    "text": "ha. push that"
+   },
+   {
+    "role": "assistant",
+    "text": "Pushed."
+   },
+   {
+    "role": "user",
+    "text": "how many files are in the queue now with the new thresholds"
+   },
+   {
+    "role": "assistant",
+    "text": "212, down from 604."
+   },
+   {
+    "role": "user",
+    "text": "the reviewer keyboard shortcuts stopped working"
+   },
+   {
+    "role": "assistant",
+    "text": "The new lazy loading attached the key handler before the rows existed. It's on the page container now."
+   },
+   {
+    "role": "user",
+    "text": "much better. tag it"
+   },
+   {
+    "role": "assistant",
+    "text": "Tagged `v0.9`."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "when the classifier's species label is trusted without a human",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "A species label needs at least three calls in the file that agree."
+     },
+     {
+      "said": "c4",
+      "text": "Common and soprano pipistrelle pass at a score of 0.65, everything else needs 0.8."
+     },
+     {
+      "said": "c4",
+      "text": "Barbastelle and Nathusius' pipistrelle go to a person whatever the score."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "Any file scoring under 0.8 goes to the review queue, whatever the species."
+     }
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "what happens when people reviewing recordings give their verdicts",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "If two reviewers disagree the record is published only to genus."
+     },
+     {
+      "said": "c4",
+      "text": "A reviewer cannot see earlier verdicts until they have given their own."
+     },
+     {
+      "said": "c4",
+      "text": "The county bat recorder's verdict overrides everyone else's."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "github action for the tests is red, works on my machine"
+   },
+   {
+    "role": "assistant",
+    "text": "CI has no `ffmpeg`, and the new audio test calls it. I added an install step."
+   },
+   {
+    "role": "user",
+    "text": "green now ta"
+   },
+   {
+    "role": "assistant",
+    "text": "Good."
+   },
+   {
+    "role": "user",
+    "text": "so the school wants to see whats near them and a 1km square is fine for that. but someone noticed one square with a single horseshoe record and there is one barn in it"
+   },
+   {
+    "role": "assistant",
+    "text": "For rare species a small square can still give the place away. I can coarsen those."
+   },
+   {
+    "role": "user",
+    "text": "horseshoes and barbastelle go out as 10km squares. everything else stays 1km"
+   },
+   {
+    "role": "assistant",
+    "text": "Horseshoe species and barbastelle are now shown only in 10 km squares."
+   },
+   {
+    "role": "user",
+    "text": "and hold back anything public until 60 days after, so nobody can go looking while the bats are there"
+   },
+   {
+    "role": "assistant",
+    "text": "Public records now appear 60 days after the survey night."
+   },
+   {
+    "role": "user",
+    "text": "does the map have a legend"
+   },
+   {
+    "role": "assistant",
+    "text": "Not yet. I added one in the lower left showing passes per square."
+   },
+   {
+    "role": "user",
+    "text": "move it lower right, the zoom buttons are there on phones"
+   },
+   {
+    "role": "assistant",
+    "text": "Moved."
+   },
+   {
+    "role": "user",
+    "text": "the popup shows the date as 2025-06-03T00:00:00"
+   },
+   {
+    "role": "assistant",
+    "text": "Trimmed to `3 Jun 2025`."
+   },
+   {
+    "role": "user",
+    "text": "and the map starts zoomed on the whole of europe"
+   },
+   {
+    "role": "assistant",
+    "text": "It now fits to the squares that have data."
+   },
+   {
+    "role": "user",
+    "text": "next. noctules. theyre slow callers, the pass count for them is massively inflated"
+   },
+   {
+    "role": "assistant",
+    "text": "Noctules often leave more than 2 seconds between calls, so one bat flying over becomes several passes."
+   },
+   {
+    "role": "user",
+    "text": "give noctule and leisler 5 seconds gap, others keep 2"
+   },
+   {
+    "role": "assistant",
+    "text": "Noctule and Leisler's now end a pass after 5 seconds of silence; other species after 2."
+   },
+   {
+    "role": "user",
+    "text": "also a pass that runs over the minute boundary gets counted twice, see 22:14:59 and 22:15:01"
+   },
+   {
+    "role": "assistant",
+    "text": "The detector splits files there and each file is counted on its own. I can join across files before grouping."
+   },
+   {
+    "role": "user",
+    "text": "yes group across files, but only if the next file starts under a second after the last one ends, otherwise the detector was off"
+   },
+   {
+    "role": "assistant",
+    "text": "A pass now carries into the next file only when the two recordings are less than a second apart."
+   },
+   {
+    "role": "user",
+    "text": "rerun 2025 with that"
+   },
+   {
+    "role": "assistant",
+    "text": "Done. Noctule passes drop by about 40%, the other species barely move."
+   },
+   {
+    "role": "user",
+    "text": "how long did that take"
+   },
+   {
+    "role": "assistant",
+    "text": "11 minutes for the whole year, mostly reading the call tables."
+   },
+   {
+    "role": "user",
+    "text": "that looks right"
+   },
+   {
+    "role": "assistant",
+    "text": "I've saved the old figures next to the new ones in `out/compare-2025.csv`."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "how precisely and how soon records appear on the public map",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Roosts are never placed on the public map; only the number of roosts in each parish is shown."
+     },
+     {
+      "said": "c5",
+      "text": "Ordinary records are shown as 1 km squares, but horseshoes and barbastelle only as 10 km squares."
+     },
+     {
+      "said": "c5",
+      "text": "Nothing appears publicly until 60 days after the survey night."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "Every species is shown to the public in 1 km squares."
+     }
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "turning individual calls into a measure of bat activity",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "Noctule and Leisler's passes end after 5 seconds of silence, other species after 2."
+     },
+     {
+      "said": "c1",
+      "text": "Two species in one recording count as one pass each."
+     },
+     {
+      "said": "c5",
+      "text": "A pass carries over into the next file only if that file starts less than a second after the last one ends."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "A gap of more than 2 seconds ends a pass for every species."
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "typo on the site: \"Daubentons's\""
+   },
+   {
+    "role": "assistant",
+    "text": "Fixed to \"Daubenton's\" in the species list."
+   },
+   {
+    "role": "user",
+    "text": "and there is still no favicon"
+   },
+   {
+    "role": "assistant",
+    "text": "Added the little bat outline from the static folder."
+   },
+   {
+    "role": "user",
+    "text": "also the 404 page is a wall of traceback"
+   },
+   {
+    "role": "assistant",
+    "text": "There was no handler for it. Added a plain page with a link back to the map."
+   },
+   {
+    "role": "user",
+    "text": "ta"
+   },
+   {
+    "role": "user",
+    "text": "cute. ok the committee read the trend draft. they say 2024 looks like a crash but it was just the wettest june ever"
+   },
+   {
+    "role": "assistant",
+    "text": "I can drop bad-weather nights before computing the medians. What counts as bad?"
+   },
+   {
+    "role": "user",
+    "text": "rain more than 2mm between sunset and midnight, or under 8 degrees at sunset"
+   },
+   {
+    "role": "assistant",
+    "text": "Nights with over 2 mm of rain before midnight or below 8 \u00b0C at sunset are now marked unsuitable and left out of the trend."
+   },
+   {
+    "role": "user",
+    "text": "wind too. average over 5 m/s out"
+   },
+   {
+    "role": "assistant",
+    "text": "Added mean wind over 5 m/s to the same check."
+   },
+   {
+    "role": "user",
+    "text": "where do the values come from"
+   },
+   {
+    "role": "assistant",
+    "text": "The hourly file you drop in `data/met/`, matched to each site's nearest point."
+   },
+   {
+    "role": "user",
+    "text": "if theres no weather for a night keep it in, but count how many in the footnote"
+   },
+   {
+    "role": "assistant",
+    "text": "Nights with no weather data stay in and the report footnote says how many there were."
+   },
+   {
+    "role": "user",
+    "text": "a site where every night got thrown out still counts as surveyed that year"
+   },
+   {
+    "role": "assistant",
+    "text": "It counts towards the three years even when none of its nights go into the medians."
+   },
+   {
+    "role": "user",
+    "text": "pandas is warning about chained assignment all over"
+   },
+   {
+    "role": "assistant",
+    "text": "Two places wrote into a slice. Both now use `.loc` and the warnings are gone."
+   },
+   {
+    "role": "user",
+    "text": "how do i run just the report tests"
+   },
+   {
+    "role": "assistant",
+    "text": "`pytest tests/report -q`, they take about twenty seconds."
+   },
+   {
+    "role": "user",
+    "text": "and can the makefile have a target for that"
+   },
+   {
+    "role": "assistant",
+    "text": "Added `make test-report`."
+   },
+   {
+    "role": "user",
+    "text": "good. back to the report, they also want the trend to say \"declining\" for pipistrelles based on two bad years"
+   },
+   {
+    "role": "assistant",
+    "text": "With few years that would be noise. I can require a longer run before the report uses any wording."
+   },
+   {
+    "role": "user",
+    "text": "no arrows or words like declining until a species has 5 years. before that just the numbers"
+   },
+   {
+    "role": "assistant",
+    "text": "Species with under five years of data now show figures only."
+   },
+   {
+    "role": "user",
+    "text": "and compare the same dates each year, last year we had way more september surveys"
+   },
+   {
+    "role": "assistant",
+    "text": "I can restrict it to a fixed window. Which months?"
+   },
+   {
+    "role": "user",
+    "text": "1 june to 15 august only"
+   },
+   {
+    "role": "assistant",
+    "text": "The trend uses nights from 1 June to 15 August."
+   },
+   {
+    "role": "user",
+    "text": "render it"
+   },
+   {
+    "role": "assistant",
+    "text": "Rendered to `reports/trend.pdf`, 6 pages."
+   },
+   {
+    "role": "user",
+    "text": "page 4 is blank"
+   },
+   {
+    "role": "assistant",
+    "text": "A forced page break before an empty species section. It's skipped now and the report is 5 pages."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "leaving out survey nights because of the weather",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "A night is unsuitable with more than 2 mm of rain before midnight, under 8 degrees at sunset, or mean wind over 5 m/s."
+     },
+     {
+      "said": "c6",
+      "text": "A night with no weather data is kept and counted in a footnote."
+     },
+     {
+      "said": "c6",
+      "text": "A site whose nights were all unsuitable still counts as surveyed that year."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c6b",
+    "about": "how the yearly report judges whether a species is changing",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Only sites surveyed in at least three of the years are used."
+     },
+     {
+      "said": "c3",
+      "text": "The median per site is used, not the mean."
+     },
+     {
+      "said": "c6",
+      "text": "No arrows or words such as declining are used for a species until it has five years of data."
+     },
+     {
+      "said": "c6",
+      "text": "Only nights from 1 June to 15 August are compared."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

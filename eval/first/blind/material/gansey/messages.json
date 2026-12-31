@@ -1,0 +1,61 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Ines wrote in about her yoke cardigan: the body count goes up unevenly from one size to the next, and two neighbouring sizes came out with exactly the same number. She noticed it on Sunday evening while proofreading the export, between the 3rd and 4th size and again near the top of the range. Her base sample is the second size. Can you trace how the grading engine arrives at those numbers and fix whatever is off?"},
+  {"decision": "c1b", "text": "The key under Tamsin's lace chart shows a symbol that appears nowhere in the chart, and the purl-side squares are confusing people. Can you sort out how we draw it?"},
+  {"decision": "c2a", "text": "Got a message from Orla this morning. In the written version of her shawl, rows 7 to 12 read awkwardly: the repeat is spelled out one way on right side rows and another way on wrong side rows, and after row 9 the number of stitches on her needles doesn't agree with what the text leads her to expect. She knits from the text, not the picture, so she's stuck until it's sorted. Please have a look at the generator."},
+  {"decision": "c2b", "text": "Bettina's big tree-of-life chart came out of the export chopped across the trunk and unreadably small on A4. Make it print sensibly."},
+  {"decision": "c3a", "text": "Rhoswen is building a hat with a 14-stitch cable panel repeat and three of the sizes can't take a whole number of repeats. The engine generated all of them this afternoon as usual, but the decrease section on those sizes is now lopsided, with half a cable running into the crown. She sent a photo of her swatch hat. Can you work out what the engine should be doing there and change it? She wants to send it to her knitters on Friday."},
+  {"decision": "c3b", "text": "A designer re-swatched after blocking and typed the new gauge into the editor, and now some numbers have updated and others haven't. Please fix."},
+  {"decision": "c4a", "text": "Two people who bought the Harbour pullover ran out before finishing the second sleeve. Both had bought exactly what the front of the pattern told them to, one in the 5th size and one in the largest, and both used the recommended wool. The designer is upset and refunding them for extra skeins out of her own pocket. I need to know how we arrive at the shopping amount and why it fell short, and then put it right."},
+  {"decision": "c4b", "text": "Signe's fair isle mittens have a stretch of 11 stitches in one colour on the cuff and the editor didn't say a word about it. Can you look into that?"},
+  {"decision": "c5a", "text": "We have a pile of feedback from the testers on the Skerry cardigan and it's a mess. Three of them flag the same button band problem in different words, one sent hers after the designer had already marked the round closed, and another filled in her finished chest and length but they don't seem to show up anywhere in the designer's view. Megan found this last night while preparing the release. Can you go through how incoming reports are handled and fix what's broken?"},
+  {"decision": "c5b", "text": "A knitter in Ohio says the needle size in her copy is given only as 3.75 mm and the lengths are odd fractions of an inch. Can you tidy that up?"},
+  {"decision": "c6a", "text": "Aoife found an error in her sock pattern yesterday: the heel flap on the two larger sizes tells you to work one row too few, so the pick-up count after it can't be reached. About sixty people have already bought it through the site, and a couple are partway through their first sock. She has the right numbers written down and wants to know what to do now. Can you take care of it on our side?"},
+  {"decision": "c6b", "text": "On the longest size of the raglan the sleeve decreases bunch up near the wrist and leave a long plain tube above. Please fix the spacing."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "A designer says the password reset email arrives, but clicking the link drops her on the sign-in screen again with no form to type a new password. She tried twice on her phone around lunchtime and once on her laptop in the evening, same thing each time. Signing in with the old password still works on the laptop because it remembers it, so she isn't locked out yet. Can you find where the reset flow loses the token?"},
+  {"quiet": 2, "text": "Portrait photos of finished cardigans come out sideways after cropping when they're uploaded from an iPhone. Can you fix that?"},
+  {"quiet": 3, "text": "The help search finds nothing for 'cancel my account' even though there's an article about exactly that. Is it only matching titles?"},
+  {"quiet": 4, "text": "I'd like to go through the editor's keyboard shortcuts. Undo works, but Cmd+S opens the browser's own save dialog on Safari, the shortcut for duplicating does nothing when focus is in the side panel, and there is no list anywhere telling people what keys exist. Orla asked for that list on our call on Monday. Could you fix the two broken ones and add a small overlay that opens with the question mark key?"},
+  {"quiet": 5, "text": "The dark theme has a white flash every time the editor loads, and the dropdown menus stay light grey with pale text on them."},
+  {"quiet": 6, "text": "I looked in the backup bucket this morning and the newest database dump is from the 19th. The nightly job seems to have been failing quietly ever since, probably from around when we moved the server to the new host, and nobody got an alert. Before anything else please find out why it stopped, get one good dump made today, and then make it shout at me by email if it ever fails again. I'd also like to try a restore into a scratch database."}
+ ],
+ "ordinary": [
+  "run the python suite again and paste me just the failures",
+  "ok commit that, but leave my docker-compose tweaks out of it",
+  "what does the useDebounced hook do? explain it like i've been away for a month",
+  "rename `tmp2` in that function to something a human can read",
+  "yes go ahead, as long as you don't bump any dependencies",
+  "why is the vite dev server taking so long to start today?",
+  "hang on, show me the diff before you push anything",
+  "can you split that 300-line component in two? no behaviour differences please"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c1a", "text": "morning! Ines is adding two bigger sizes to the yoke cardigan and wants to see the numbers for them. can you run the grading on it and check they look right?"},
+   {"decision": null, "text": "can you put them side by side in a little table so i can eyeball the jumps"},
+   {"decision": null, "text": "hm, the 7th one looks odd to me. walk me through how you got it"},
+   {"decision": null, "text": "ok that makes sense. add a unit check for the new ones while you're there"},
+   {"decision": "c5b", "text": "she also sells a lot in the US, so have a look at how the finished chest and needle sizes will read for those buyers"},
+   {"decision": null, "text": "nice. commit it in two parts, the numbers and then the display stuff"},
+   {"decision": null, "text": "and write me a two line note i can paste to her"}
+  ]},
+  {"messages": [
+   {"decision": "c2b", "text": "Bettina wants her blanket chart to print at home without taping twelve sheets together. can you see what the export does with it?"},
+   {"decision": null, "text": "try it on US letter as well as A4 and tell me how many sheets each one makes"},
+   {"decision": null, "text": "the margins look generous. where are those set?"},
+   {"decision": "c1b", "text": "while you're in there, her cable symbols are hard to tell apart once printed, and the key is squashed. can you improve that?"},
+   {"decision": null, "text": "render me one sheet as a png so i can look at it"},
+   {"decision": null, "text": "good enough. commit and open a PR, keep the description short"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "i want to revisit the amount of yarn we print for the Harbour pullover, the designer thinks it's stingy. where does that figure come from?"},
+   {"decision": null, "text": "show me the calculation for one middle size with the actual numbers plugged in"},
+   {"decision": null, "text": "does it count the neckband and cuffs or only the big pieces?"},
+   {"decision": null, "text": "ok. if something's missing, fix it, but tell me first how much each size moves"},
+   {"decision": null, "text": "yes do it"},
+   {"decision": null, "text": "run the python suite once more and commit if it's green"}
+  ]}
+ ]
+}

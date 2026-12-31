@@ -33,9 +33,15 @@ impl Target {
         }
     }
 
-    fn preview(self, remove: bool, no_hooks: bool, all_notes: Option<usize>) -> Result<setup::Preview> {
+    fn preview(
+        self,
+        remove: bool,
+        no_hooks: bool,
+        all_notes: Option<usize>,
+        first_note: Option<bool>,
+    ) -> Result<setup::Preview> {
         match self {
-            Target::ClaudeCode => setup::claude_preview(remove, no_hooks, all_notes),
+            Target::ClaudeCode => setup::claude_preview(remove, no_hooks, all_notes, first_note),
             Target::Other(a) => setup::preview(a, remove, no_hooks),
         }
     }
@@ -54,6 +60,8 @@ pub struct SetupAll {
     pub no_hooks: bool,
     /// `--all-notes` as given: for Claude Code.
     pub all_notes: Option<usize>,
+    /// `--first-note` as given: for Claude Code.
+    pub first_note: Option<bool>,
 }
 
 /// `hippo-mem setup`: find the agents, say what would change, ask once.
@@ -74,21 +82,21 @@ pub fn setup_all(
         );
     }
     let claude = found.iter().any(|t| matches!(t, Target::ClaudeCode));
-    if o.all_notes.is_some_and(|n| n > 0) {
+    for flag in setup::for_claude(o.all_notes, o.first_note) {
         if !claude {
-            println!("--all-notes is for Claude Code only, which was not found: nothing of it is set up.");
+            println!("{flag} is for Claude Code only, which was not found: nothing of it is set up.");
         } else if setup::plugin_only() {
-            println!("--all-notes: {}", setup::PLUGIN_HAS_ONE);
+            println!("{flag}: {}", setup::plugin_has_one(flag));
         } else if o.no_hooks {
-            println!("--all-notes needs the hooks: with --no-hooks nothing of it is set up.");
+            println!("{flag} needs the hooks: with --no-hooks nothing of it is set up.");
         } else if found.len() > 1 {
-            println!("--all-notes is for Claude Code only; the other agents are set up without it.");
+            println!("{flag} is for Claude Code only; the other agents are set up without it.");
         }
     }
     println!("Found on this computer:");
     let (mut todo, mut broken) = (Vec::new(), Vec::new());
     for t in found {
-        match t.preview(false, o.no_hooks, o.all_notes) {
+        match t.preview(false, o.no_hooks, o.all_notes, o.first_note) {
             Ok(p) if p.lines.is_empty() && p.left.is_empty() => println!("  {}: already set up", t.name()),
             Ok(p) => {
                 println!("  {}", t.name());
@@ -151,6 +159,7 @@ pub fn setup_all(
                 remove: false,
                 many: true,
                 all_notes: o.all_notes,
+                first_note: o.first_note,
             };
             if let Err(e) = t.run(options) {
                 println!("    {e:#}");
@@ -226,7 +235,7 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
     // (the agent, what is left in a file of its), said at the end.
     let (mut found, mut broken) = (false, Vec::<(&str, String)>::new());
     for t in Target::all() {
-        let p = match t.preview(true, false, None) {
+        let p = match t.preview(true, false, None, None) {
             Ok(p) => p,
             Err(e) => {
                 broken.push((t.name(), format!("{e:#}")));
@@ -248,6 +257,7 @@ pub fn uninstall(dry_run: bool, rules: impl FnOnce() -> Result<Vec<PathBuf>>) ->
             remove: true,
             many: true,
             all_notes: None,
+            first_note: None,
         }) {
             broken.push((t.name(), format!("{e:#}")));
         }

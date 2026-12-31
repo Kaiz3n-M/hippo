@@ -228,18 +228,23 @@ impl Sentences {
             open("mdbr-leaf-mt.safetensors")?,
             open("all-mpnet-base-v2.safetensors")?,
         );
-        let words = tokenizer(&dir.join("bert-tokenizer.json"))?;
         let bert = |layers| Size { vocab: 30522, hidden: 384, layers, heads: 12, eps: 1e-12, mpnet: false };
         let large = Size { vocab: 30527, hidden: 768, layers: 12, heads: 12, eps: 1e-5, mpnet: true };
         let one = |st: &Arc<MmapedSafetensors>, shape: &Size, tokenizer: &Arc<Tokenizer>| -> Result<One> {
             let bert = Encoder::load_bytes(st, shape)?;
             Ok(One { bert, tokenizer: tokenizer.clone(), dense: None, asks: "", tokens: TOKENS })
         };
-        let gte = one(&gte, &bert(12), &words)?;
-        let dense = Bytes::load(&leaf, &["dense.linear.weight".into()], 1024, 384)?;
-        let leaf =
-            One { dense: Some(Weight::Bytes(dense)), asks: LEAF_ASKS, ..one(&leaf, &bert(6), &words)? };
-        let mpnet = one(&mpnet, &large, &tokenizer(&dir.join("mpnet-tokenizer.json"))?)?;
+        let small = || -> Result<(One, One)> {
+            let words = tokenizer(&dir.join("bert-tokenizer.json"))?;
+            let gte = one(&gte, &bert(12), &words)?;
+            let dense = Bytes::load(&leaf, &["dense.linear.weight".into()], 1024, 384)?;
+            let leaf = one(&leaf, &bert(6), &words)?;
+            Ok((gte, One { dense: Some(Weight::Bytes(dense)), asks: LEAF_ASKS, ..leaf }))
+        };
+        // The large one takes about as long as the other two.
+        let (small, mpnet) =
+            rayon::join(small, || one(&mpnet, &large, &tokenizer(&dir.join("mpnet-tokenizer.json"))?));
+        let ((gte, leaf), mpnet) = (small?, mpnet?);
         Ok((
             Self { tag: format!("{DEFAULT_ENCODER}+{FORM}"), of: vec![(gte, 1.0)] },
             Self { tag: format!("{SET_DIR}+{FORM}"), of: vec![(leaf, FURTHER[0]), (mpnet, FURTHER[1])] },

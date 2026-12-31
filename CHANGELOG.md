@@ -2,18 +2,18 @@
 
 ## Unreleased
 
-### Changed
+### Added
 
-- **Claude Code: the running server chooses the notes that come with a message** (macOS and Linux). On the material it was
-  fitted on, 19 to 28 points more of the needed parts were in view, at 1.4 to 2 times the text; on sde-bench's notes 1.3 points,
-  and one task fewer with all of them. Of twelve notes about the user that a message asked for, one fewer was found. A message
-  takes about 65 ms rather than 90 with 650 notes, a long one 77 rather than 89. On a very busy computer the server's answer can come
-  too late, and the hook's own choice is shown, as it is for questions about a time or the past, in projects with fewer than 26
-  notes, for imported notes, and if you set a threshold. It has not been tested on new material yet
-  ([eval/first](eval/first/PLAN.md)). `HIPPO_FIRST_NOTE=0` turns it off, and `hippo-mem doctor` says whether the server chooses.
-- That takes memory from the start of a session on instead of from its first recall: with 1,650 notes 176 MB rather than 149 (after a
-  recall both take about 205). What the system shows as resident grows more, from 161 to 303 MB: most of that is the models' files,
-  which all sessions share. In a project where the server can't choose nothing more is loaded.
+- **`hippo-mem setup claude-code --first-note`: the running server chooses the notes that come with a message** (Claude Code on macOS and
+  Linux). **It is off by default, because it missed its bar.** On six new projects, 17 points more of the needed parts of earlier decisions
+  came into view (37 to 55% with 679 notes, 32 to 49% with 1,679) and 10 and 11 more of 72 tasks had all of them. That is above the
+  10 points asked for, but the range reaches down to 3.8 and 2.4 points, where we had asked for more than 4, and one project of the six (two with the larger store) got a
+  little worse. Fewer notes came at messages that ask for nothing, and with the server loaded the hook's median time stayed within 6 ms (up to 27 ms more while it loads or hangs)
+  ([record](eval/first/blind/RESULT.md)). That is about notes in view. In sessions on small projects (16 to 54 notes)
+  no gain in what agents do was shown: right in 23 of 71 tasks, 21 without it (+2.8 points, -6.8 to +12.5; [record](eval/small/test/README.md)). **In scripts (`claude -p`), or if you send the first message at once, that message gets the hook's own choice as before:** the
+  server is still loading (it can choose about 0.2 to 0.3 seconds after its start). In the test every message waited for it. `--first-note=false` turns it off again; `hippo-mem doctor` says whether the server chooses and `hippo-mem last` at how many messages it did.
+  What it costs in memory and when the hook chooses alone: [docs](docs/configuration.md#first-note).
+- Off, nothing of it is loaded or opened, and what the hooks print is the same as in 0.33.0.
 
 ### Fixed
 

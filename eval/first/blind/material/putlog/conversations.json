@@ -1,0 +1,1187 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. the android build is failing again, something about gradle and a duplicate class"
+   },
+   {
+    "role": "assistant",
+    "text": "Two of the camera packages pull in different versions of the same support library. Pinning the newer one in the app's build.gradle should clear it."
+   },
+   {
+    "role": "user",
+    "text": "pin it"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and the debug build gets through now. There are still two deprecation warnings from the signature pad package."
+   },
+   {
+    "role": "user",
+    "text": "leave those. next, the tags. scanning the one at the foot of the ladder opens the full job page, for anybody"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, the page behind the code has no check on who is looking. I can restrict the whole page to our own staff."
+   },
+   {
+    "role": "user",
+    "text": "not the whole thing. someone who isnt our staff should still get something: status word, load class, office phone. never the client name, we had a rival scaffolder reading those off the fence"
+   },
+   {
+    "role": "assistant",
+    "text": "So a public view with just those three things, and the full job page for our own people. I'll do it that way."
+   },
+   {
+    "role": "user",
+    "text": "ta. whats the go server doing with the /tags route, why is it in two files"
+   },
+   {
+    "role": "assistant",
+    "text": "One is the old handler from before the router change and nothing calls it. It can be deleted."
+   },
+   {
+    "role": "user",
+    "text": "delete"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed, tests pass."
+   },
+   {
+    "role": "user",
+    "text": "back on that public page: if its red, the public view drops the load class altogether. a brickie saw 'general purpose' and loaded it"
+   },
+   {
+    "role": "assistant",
+    "text": "A red scaffold will show the public the status and the office number only, with no load class."
+   },
+   {
+    "role": "user",
+    "text": "and when a tag gets ripped off or smashed and we print a new one the old code has to be dead. if someone scans the old one it just says ring the office"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, a replaced code stays in the table marked dead and shows only that message. It is never reissued."
+   },
+   {
+    "role": "user",
+    "text": "also can you rename HireJob to Job, its not only hire"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed across the server and the app types. The database table keeps its name so nothing needs migrating."
+   },
+   {
+    "role": "user",
+    "text": "what node version is this on, the new lad cant install"
+   },
+   {
+    "role": "assistant",
+    "text": "The project expects Node 20 and there's nothing in the repo that says so. I'll add an .nvmrc so it's picked up."
+   },
+   {
+    "role": "user",
+    "text": "now inspections. the due list is empty on the dashboard"
+   },
+   {
+    "role": "assistant",
+    "text": "The query filters on a column the migration renamed last week, so nothing matches. I'll fix the column name."
+   },
+   {
+    "role": "user",
+    "text": "and while youre in there, how is due worked out"
+   },
+   {
+    "role": "assistant",
+    "text": "It takes the last signed inspection and adds seven days."
+   },
+   {
+    "role": "user",
+    "text": "yes thats right, due seven days after the last one was signed. but some big sites have their own competent inspector. those we still list, greyed out, and never chase"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll add a flag on the site for client-inspected ones, grey in the list and left out of the reminders."
+   },
+   {
+    "role": "user",
+    "text": "good. yard stuff now. when a strike comes back the lads want to type a count of everything"
+   },
+   {
+    "role": "assistant",
+    "text": "A count screen per gear type is straightforward. Tubes, boards, fittings and base plates each get a number field."
+   },
+   {
+    "role": "user",
+    "text": "not tubes. nobody counts tubes, we weigh the stillage. boards get counted by length"
+   },
+   {
+    "role": "assistant",
+    "text": "So weight for tube stillages and a count per length for boards. What should the app do when the driver and the yard disagree?"
+   },
+   {
+    "role": "user",
+    "text": "keep both numbers side by side, we bill off the yardmans"
+   },
+   {
+    "role": "assistant",
+    "text": "Both stored, with the yard figure feeding the invoice and the driver's shown next to it."
+   },
+   {
+    "role": "user",
+    "text": "the number fields bring up the full keyboard on android"
+   },
+   {
+    "role": "assistant",
+    "text": "They're missing the numeric keyboard type. Fixed on all of the count fields."
+   },
+   {
+    "role": "user",
+    "text": "and dont bill a shortage straight away. give it 14 days from the strike, half the time the stuff is sat on another lorry"
+   },
+   {
+    "role": "assistant",
+    "text": "A shortage will sit as pending for fourteen days and can be cleared if the gear turns up. After that it goes on the client's bill."
+   },
+   {
+    "role": "user",
+    "text": "bent tubes: client only pays scrap if theres a photo of it bent. no photo, we eat it"
+   },
+   {
+    "role": "assistant",
+    "text": "The damaged line will need a photo before it can be charged, otherwise it is written off to the firm."
+   },
+   {
+    "role": "user",
+    "text": "can you run prettier over the app folder, the diff is horrible"
+   },
+   {
+    "role": "assistant",
+    "text": "Formatted. It touched 23 files, all whitespace and quote style."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what somebody sees and gets from the codes fixed to scaffolds",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "Someone who is not the firm's staff and scans a tag sees only the status word, the load class and the office phone number, never the client's name."
+     },
+     {
+      "said": "c1",
+      "text": "When a scaffold is red, the view for outsiders leaves the load class out altogether."
+     },
+     {
+      "said": "c1",
+      "text": "A replaced tag's old code is dead, and scanning it only says to ring the office."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c1b",
+    "about": "how gear coming back to the yard is recorded and charged",
+    "parts": [
+     {
+      "said": "c1",
+      "text": "Tubes are recorded by weighing the stillage, while boards are counted by length."
+     },
+     {
+      "said": "c1",
+      "text": "The driver's and the yardman's figures are both kept side by side, and the bill follows the yardman's."
+     },
+     {
+      "said": "c1",
+      "text": "A shortage is not billed to the client until fourteen days after the strike."
+     },
+     {
+      "said": "c1",
+      "text": "A bent tube is charged to the client as scrap only if there is a photo of it, otherwise the firm bears it."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "log from last night: pq: duplicate key value violates unique constraint \"handover_pkey\""
+   },
+   {
+    "role": "assistant",
+    "text": "The app retries the upload when the reply is slow, and the server inserts a second time. Making the insert ignore an id it already has would fix it."
+   },
+   {
+    "role": "user",
+    "text": "do that"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, with a test that posts the same handover twice. Both calls now return the saved record."
+   },
+   {
+    "role": "user",
+    "text": "and why is that log so noisy, every request prints twice"
+   },
+   {
+    "role": "assistant",
+    "text": "Two logging middlewares are both registered on the router. I've removed the older one."
+   },
+   {
+    "role": "user",
+    "text": "ok handover screen. client signs on the phone. what if theres nobody there"
+   },
+   {
+    "role": "assistant",
+    "text": "At the moment the form can't be submitted without a signature."
+   },
+   {
+    "role": "user",
+    "text": "thats no good, half the time the site is empty at 4pm. gang leader can hand over without one but then he has to photo the ladder locked off"
+   },
+   {
+    "role": "assistant",
+    "text": "So an unsigned handover is allowed only with a photo of the locked-off ladder attached. I'll label it clearly on the certificate."
+   },
+   {
+    "role": "user",
+    "text": "and sometimes we hand over half a job so the brickies can start"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a partial option with a free text note."
+   },
+   {
+    "role": "user",
+    "text": "no free text. its a part handover and he ticks which elevations can be used, named, on the cert"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, a part handover with the usable elevations listed by name on the certificate."
+   },
+   {
+    "role": "user",
+    "text": "what font is the cert pdf using, the client says the pound sign is a box"
+   },
+   {
+    "role": "assistant",
+    "text": "It's the built-in Helvetica with the wrong encoding. Embedding a proper font fixes the symbol."
+   },
+   {
+    "role": "user",
+    "text": "embed it"
+   },
+   {
+    "role": "assistant",
+    "text": "Embedded, and the sample certificate renders the sign correctly now."
+   },
+   {
+    "role": "user",
+    "text": "the logo at the top is fuzzy too"
+   },
+   {
+    "role": "assistant",
+    "text": "It's a small png scaled up. If you drop the vector file into assets I'll use that instead."
+   },
+   {
+    "role": "user",
+    "text": "before they sign i want the load class on its own screen, big. they keep saying nobody told them it was light duty"
+   },
+   {
+    "role": "assistant",
+    "text": "A full screen showing the class in large type, then the signature pad after it."
+   },
+   {
+    "role": "user",
+    "text": "yep. and on domestic jobs the cert goes to the builder who ordered it, not the householder"
+   },
+   {
+    "role": "assistant",
+    "text": "Certificates on domestic jobs will be addressed to the ordering builder only."
+   },
+   {
+    "role": "user",
+    "text": "ok different thing, hire. whens the clock starting at the moment"
+   },
+   {
+    "role": "assistant",
+    "text": "From the date erection was booked to begin."
+   },
+   {
+    "role": "user",
+    "text": "wrong, clients go mad. starts the monday after the handover is signed"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll move the start to the Monday following the handover. And the end?"
+   },
+   {
+    "role": "user",
+    "text": "day the client asks for the strike"
+   },
+   {
+    "role": "assistant",
+    "text": "So hire runs from the Monday after the signed handover to the day of the strike request."
+   },
+   {
+    "role": "user",
+    "text": "the readme still says to run make dev and theres no makefile"
+   },
+   {
+    "role": "assistant",
+    "text": "The makefile went when the scripts moved into package.json. I've updated the readme."
+   },
+   {
+    "role": "user",
+    "text": "is go vet clean"
+   },
+   {
+    "role": "assistant",
+    "text": "One warning about an unused result in the pdf package. I've fixed it and it's clean."
+   },
+   {
+    "role": "user",
+    "text": "last one. signal is rubbish on the estate jobs. if they sign something with no bars what time goes on it"
+   },
+   {
+    "role": "assistant",
+    "text": "Currently the server stamps it when it arrives, which can be hours later."
+   },
+   {
+    "role": "user",
+    "text": "no. it keeps the time it was signed on the phone"
+   },
+   {
+    "role": "assistant",
+    "text": "The phone's signing time will be stored and shown, with the arrival time kept only in the background."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "the certificate and signing when a finished scaffold is passed to the client",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "With nobody from the client on site the gang leader may hand over unsigned, but must attach a photo of the ladder locked off."
+     },
+     {
+      "said": "c2",
+      "text": "A part handover names on the certificate the elevations that may be used."
+     },
+     {
+      "said": "c2",
+      "text": "Before the client signs, the load class is shown large on a screen of its own."
+     },
+     {
+      "said": "c2",
+      "text": "On domestic jobs the certificate goes to the builder who ordered the scaffold, not to the householder."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "bump the go version in the dockerfile will you"
+   },
+   {
+    "role": "assistant",
+    "text": "Bumped to match go.mod. The image builds."
+   },
+   {
+    "role": "user",
+    "text": "right. inspections. dave did the ashgrove one on the monday instead of wednesday and now its due mondays, and the week after he'll drift again"
+   },
+   {
+    "role": "assistant",
+    "text": "That's because the due date is counted from the last signature. Each early visit pulls the next one earlier."
+   },
+   {
+    "role": "user",
+    "text": "each site wants a fixed weekday. he can do it up to two days early and the day stays where it is"
+   },
+   {
+    "role": "assistant",
+    "text": "So a weekday stored per site, and a visit within the two days before counts for that week without moving it."
+   },
+   {
+    "role": "user",
+    "text": "and bank holidays"
+   },
+   {
+    "role": "assistant",
+    "text": "I could push it to the next working day."
+   },
+   {
+    "role": "user",
+    "text": "never after. it goes to the working day before"
+   },
+   {
+    "role": "assistant",
+    "text": "Done that way, a holiday moves that week's visit earlier and the weekday itself is unchanged."
+   },
+   {
+    "role": "user",
+    "text": "whats this in the log: context deadline exceeded on /sites"
+   },
+   {
+    "role": "assistant",
+    "text": "The sites list loads every inspection for every site one at a time. I can fetch them in a single query."
+   },
+   {
+    "role": "user",
+    "text": "go on"
+   },
+   {
+    "role": "assistant",
+    "text": "Rewritten as one join, and the page comes back in well under a second on the seed data."
+   },
+   {
+    "role": "user",
+    "text": "next. sparkies took a tie out on the college job and nobody told us for a week. the lads need to be able to flag it from the app"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add an alteration report with a photo and a note. Should it change the tag status?"
+   },
+   {
+    "role": "user",
+    "text": "yes. anyone in a gang can turn a tag red. going green again takes a supervisor scanning it there at the scaffold, not from his sofa"
+   },
+   {
+    "role": "assistant",
+    "text": "Red from any gang member, and green only from a supervisor's scan of the tag on site."
+   },
+   {
+    "role": "user",
+    "text": "missing tie is always red. missing toe board is amber, but red if that side is over a public pavement. and say who did it, but the trade only. electrician, roofer, never a blokes name, got us in a row last year"
+   },
+   {
+    "role": "assistant",
+    "text": "The report gets a type list that sets the colour, with a pavement tick for each side, and a trade picked from a list with no name field."
+   },
+   {
+    "role": "user",
+    "text": "can you bin the old screenshots folder, its in the repo for some reason"
+   },
+   {
+    "role": "assistant",
+    "text": "Removed it and added the folder to gitignore so it stays out."
+   },
+   {
+    "role": "user",
+    "text": "emulator wont start, says not enough space"
+   },
+   {
+    "role": "assistant",
+    "text": "The virtual device's storage is full. Wiping its data frees it, you'd only lose the test install."
+   },
+   {
+    "role": "user",
+    "text": "first time on a site we put it right for nothing. after that its a callout on the bill, same price every time"
+   },
+   {
+    "role": "assistant",
+    "text": "The first alteration per site is free and each later one adds the fixed call-out charge."
+   },
+   {
+    "role": "user",
+    "text": "the icons for amber and red look the same on daves phone"
+   },
+   {
+    "role": "assistant",
+    "text": "He may have a colour filter on. I'll give amber a triangle and red a cross so shape tells them apart too."
+   },
+   {
+    "role": "user",
+    "text": "good. weather. can we pull the forecast and catch anything that needs looking at after a blow"
+   },
+   {
+    "role": "assistant",
+    "text": "The server can fetch gust forecasts by postcode each day and flag scaffolds over a threshold. What threshold, and which scaffolds?"
+   },
+   {
+    "role": "user",
+    "text": "anything sheeted or netted in that postcode if gusts go over 40mph. open ones leave alone"
+   },
+   {
+    "role": "assistant",
+    "text": "A check for sheeted and netted jobs at 40 mph that adds an extra inspection for each."
+   },
+   {
+    "role": "user",
+    "text": "before you build it, is the postcode field even filled in on old jobs"
+   },
+   {
+    "role": "assistant",
+    "text": "About one in eight is blank. I can list those so the office can fill them in."
+   },
+   {
+    "role": "user",
+    "text": "and whoever did the last weekly on it cant be the one to do the storm visit, fresh eyes. and nothing automatic to the client, office rings them"
+   },
+   {
+    "role": "assistant",
+    "text": "The storm visit will refuse the last weekly inspector, and flagged jobs show in an office call list with nothing sent out."
+   },
+   {
+    "role": "user",
+    "text": "whats the make target for the go tests again"
+   },
+   {
+    "role": "assistant",
+    "text": "There isn't one, it's go test ./... from the server folder."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "when the next routine inspection of a standing scaffold falls due",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Each site has a fixed inspection weekday, and a visit up to two days early does not move it."
+     },
+     {
+      "said": "c3",
+      "text": "When the inspection day is a bank holiday the visit moves to the working day before, never after."
+     },
+     {
+      "said": "c1",
+      "text": "Sites with the client's own competent inspector are listed greyed out and are never chased."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c1",
+      "text": "The next inspection is due seven days after the previous one was signed."
+     }
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "reports that another trade has interfered with a standing scaffold",
+    "parts": [
+     {
+      "said": "c3",
+      "text": "Any gang member can turn a tag red, but it goes green again only when a supervisor scans it at the scaffold."
+     },
+     {
+      "said": "c3",
+      "text": "A missing tie is always red, while a missing toe board is amber unless that side is over a public pavement, when it is red."
+     },
+     {
+      "said": "c3",
+      "text": "The report records only which trade did it, never a person's name."
+     },
+     {
+      "said": "c3",
+      "text": "The first alteration on a site is put right free, and each later one is billed as a call-out at the same price."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "sara's phone and daves phone both had the hartley inspection done offline and one has overwritten the other"
+   },
+   {
+    "role": "assistant",
+    "text": "The sync treats a second record for the same day as an update to the first. That loses whichever arrived earlier."
+   },
+   {
+    "role": "user",
+    "text": "keep both. and the tag goes amber till a supervisor has picked which one is right"
+   },
+   {
+    "role": "assistant",
+    "text": "Both records stay, and the tag shows amber until a supervisor chooses between them."
+   },
+   {
+    "role": "user",
+    "text": "also daves phone thinks its 2019 half the time"
+   },
+   {
+    "role": "assistant",
+    "text": "Then its offline records carry nonsense times. I can compare the phone clock with the server's at sync."
+   },
+   {
+    "role": "user",
+    "text": "if its more than 10 minutes out flag those records for the office to look at"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything from a phone more than ten minutes off gets a flag in the office queue, with both times shown."
+   },
+   {
+    "role": "user",
+    "text": "and some of them never sync at all. anything signed thats not reached us by 6pm, give the office a list with the mans name"
+   },
+   {
+    "role": "assistant",
+    "text": "Phones report what they're holding when they have a bar of signal, and anything still missing at six goes on a list with who signed it."
+   },
+   {
+    "role": "user",
+    "text": "sync is slow on site as well"
+   },
+   {
+    "role": "assistant",
+    "text": "Most of the payload is photos. I can resize them before upload, the form itself is tiny."
+   },
+   {
+    "role": "user",
+    "text": "whats the difference between useEffect and useFocusEffect, the list isnt refreshing"
+   },
+   {
+    "role": "assistant",
+    "text": "The first runs when the screen mounts, the second each time you come back to it. The list needs the second."
+   },
+   {
+    "role": "user",
+    "text": "swap it"
+   },
+   {
+    "role": "assistant",
+    "text": "Swapped, and the list reloads when you return from a job."
+   },
+   {
+    "role": "user",
+    "text": "and the pull down to refresh spins forever"
+   },
+   {
+    "role": "assistant",
+    "text": "The spinner is never switched off when the request fails. It now stops either way and shows the error."
+   },
+   {
+    "role": "user",
+    "text": "also the splash screen is stretched on the tablet"
+   },
+   {
+    "role": "assistant",
+    "text": "The image is set to cover. Setting it to contain with a matching background colour fixes it."
+   },
+   {
+    "role": "user",
+    "text": "fine do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Done on both platforms."
+   },
+   {
+    "role": "user",
+    "text": "xcode wants a new signing certificate"
+   },
+   {
+    "role": "assistant",
+    "text": "The old one expired. Turning on automatic signing in the project settings will make a fresh one."
+   },
+   {
+    "role": "user",
+    "text": "now anchors. we pull test the ties into the wall and it goes on paper which gets lost"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add a test sheet to the job with a row per anchor tested. How many should it insist on?"
+   },
+   {
+    "role": "user",
+    "text": "four minimum on any job. over 40 anchors its one in eight"
+   },
+   {
+    "role": "assistant",
+    "text": "The sheet will require four, rising to one in eight once a job has more than forty."
+   },
+   {
+    "role": "user",
+    "text": "if one fails they spray it orange and leave it in the wall, so nobody uses that hole again"
+   },
+   {
+    "role": "assistant",
+    "text": "A failed row will tell them to mark it orange and leave it in, and the position is kept on the job drawing list."
+   },
+   {
+    "role": "user",
+    "text": "and the reading gets typed in by a second man, not the one pulling. theyve been rounding up"
+   },
+   {
+    "role": "assistant",
+    "text": "Each row will need a second person's name, entering it from their own phone."
+   },
+   {
+    "role": "user",
+    "text": "and the meter serial goes in as a photo of its sticker, no typing"
+   },
+   {
+    "role": "assistant",
+    "text": "The sheet will take a photo of the sticker for the serial and there's no text box."
+   },
+   {
+    "role": "user",
+    "text": "can you squash those last four commits"
+   },
+   {
+    "role": "assistant",
+    "text": "Squashed into one with a short message about offline sync and anchor tests."
+   },
+   {
+    "role": "user",
+    "text": "and tag it 0.9.0"
+   },
+   {
+    "role": "assistant",
+    "text": "Tagged locally, not pushed."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "records made and sent from phones on sites with poor signal",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "A record signed without signal keeps the time it was signed on the phone."
+     },
+     {
+      "said": "c4",
+      "text": "If two phones hold an inspection of the same scaffold, both are kept and the tag shows amber until a supervisor picks one."
+     },
+     {
+      "said": "c4",
+      "text": "Records from a phone whose clock is more than ten minutes out are flagged for the office."
+     },
+     {
+      "said": "c4",
+      "text": "Anything signed that has not reached the server by six in the evening is listed for the office with the signer's name."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c4b",
+    "about": "testing the fixings that tie a scaffold into the wall",
+    "parts": [
+     {
+      "said": "c4",
+      "text": "At least four anchors are tested on any job, and one in eight where there are more than forty."
+     },
+     {
+      "said": "c4",
+      "text": "A failed anchor is sprayed orange and left in the wall so the hole is not used again."
+     },
+     {
+      "said": "c4",
+      "text": "The reading is entered by a second man, not the one doing the pull."
+     },
+     {
+      "said": "c4",
+      "text": "The meter's serial number is given as a photo of its sticker and is never typed."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "client on mill lane is disputing his bill. says he rang to come off hire two weeks before we charged to"
+   },
+   {
+    "role": "assistant",
+    "text": "The system stops hire on the day of the request only if someone enters it that day. Here it was entered late by the office, so I'd check the call date."
+   },
+   {
+    "role": "user",
+    "text": "its not just that. if we stop on the day he rings we lose money, the gear sits there till we can get to it. make it three days after he asks. unless we start striking sooner, then that day"
+   },
+   {
+    "role": "assistant",
+    "text": "Hire will end three days after the off-hire request, or on the day the strike starts if that comes first. The request gets its own date field so late typing doesn't matter."
+   },
+   {
+    "role": "user",
+    "text": "also his was red for four days because our lad left a board out. when its our fault each red day comes off twice. and the first 8 weeks are in the erect price anyway, only bill from week 9"
+   },
+   {
+    "role": "assistant",
+    "text": "Billing starts after week eight, and each day red through our own fault takes two days off. I'll add a cause field on the red tag."
+   },
+   {
+    "role": "user",
+    "text": "why does the invoice total show 1249.9999999"
+   },
+   {
+    "role": "assistant",
+    "text": "It's being summed as floating point. I'll store and add money as whole pence."
+   },
+   {
+    "role": "user",
+    "text": "do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Converted, with a migration for the existing rows. The totals match to the penny."
+   },
+   {
+    "role": "user",
+    "text": "is there a way to see which queries are slow"
+   },
+   {
+    "role": "assistant",
+    "text": "Postgres can log anything over a set duration. I've turned that on at 200 ms in the dev config."
+   },
+   {
+    "role": "user",
+    "text": "the linter is moaning about an any in api.ts"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the response type for the job fetch. I've typed it properly and the warning is gone."
+   },
+   {
+    "role": "user",
+    "text": "next. we nearly put a gang on the chapel job with no design. anything sheeted at all, or a loading bay over two lifts, needs an engineers drawing"
+   },
+   {
+    "role": "assistant",
+    "text": "Those get marked as design required when the job is created."
+   },
+   {
+    "role": "user",
+    "text": "office still needs to pencil them in the diary. but no gang gets assigned till the drawing is on there"
+   },
+   {
+    "role": "assistant",
+    "text": "Booking a date stays possible, assigning a gang is blocked until a drawing is attached."
+   },
+   {
+    "role": "user",
+    "text": "new revisions: gang leader has to tap that hes seen it before the days job opens. and file drawings under the site address not the client, so the next job there brings them up"
+   },
+   {
+    "role": "assistant",
+    "text": "The job stays closed to him until he confirms the new revision, and drawings hang off the address."
+   },
+   {
+    "role": "user",
+    "text": "git says i have a detached head, help"
+   },
+   {
+    "role": "assistant",
+    "text": "You checked out the tag to test it. Switching back to main gets you where you were, and nothing is lost."
+   },
+   {
+    "role": "user",
+    "text": "phew. photos. for a handover i want one of each elevation from across the road, and one of the base at its worst corner"
+   },
+   {
+    "role": "assistant",
+    "text": "Those become required for every elevation before the handover can be submitted."
+   },
+   {
+    "role": "user",
+    "text": "client portal only gets the handover day ones. inspection photos stay with us"
+   },
+   {
+    "role": "assistant",
+    "text": "The portal will list handover photos and nothing else."
+   },
+   {
+    "role": "user",
+    "text": "storage bill is silly. shrink them to 1600, but if the job has had a red tag keep the originals"
+   },
+   {
+    "role": "assistant",
+    "text": "Resized on upload, with full originals kept for any job that has had a red."
+   },
+   {
+    "role": "user",
+    "text": "how much will that free up"
+   },
+   {
+    "role": "assistant",
+    "text": "About two thirds of the bucket, going by the sizes there now."
+   },
+   {
+    "role": "user",
+    "text": "and the upload progress bar jumps backwards"
+   },
+   {
+    "role": "assistant",
+    "text": "It restarts its count on each retry. It now keeps the highest value reached."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "when hire is charged on a scaffold and what is taken off",
+    "parts": [
+     {
+      "said": "c2",
+      "text": "Hire runs from the Monday after the handover is signed."
+     },
+     {
+      "said": "c5",
+      "text": "Hire ends three days after the client asks to come off hire, or on the day the strike starts if that is sooner."
+     },
+     {
+      "said": "c5",
+      "text": "Each day a scaffold is red through the firm's own fault takes two days off the bill."
+     },
+     {
+      "said": "c5",
+      "text": "The first eight weeks are in the erection price, so hire is billed only from week nine."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c2",
+      "text": "Hire stops on the day the client asks for the strike."
+     }
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "jobs that need an engineer's design before work on them",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "A design is needed for anything sheeted at all, or with a loading bay over two lifts."
+     },
+     {
+      "said": "c5",
+      "text": "Such a job can be pencilled into the diary, but no gang can be assigned until the drawing is attached."
+     },
+     {
+      "said": "c5",
+      "text": "After a new revision the gang leader must tap to confirm he has seen it before the day's job opens."
+     },
+     {
+      "said": "c5",
+      "text": "Drawings are filed under the site address, not the client, so a later job there brings them up."
+     }
+    ],
+    "replaced": []
+   },
+   {
+    "id": "c5c",
+    "about": "pictures taken of the work and who gets to see them",
+    "parts": [
+     {
+      "said": "c5",
+      "text": "A handover needs a photo of each elevation from across the road and one of the base at its worst corner."
+     },
+     {
+      "said": "c5",
+      "text": "The client sees only the handover-day photos; inspection photos stay with the firm."
+     },
+     {
+      "said": "c5",
+      "text": "Photos are shrunk to 1600 pixels, but originals are kept for any job that has had a red tag."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the storm check went off yesterday and flagged nothing, then the sheeted one on dock road flapped itself loose"
+   },
+   {
+    "role": "assistant",
+    "text": "The gusts there were forecast at 38, under the 40 it looks for. Solid sheet catches far more wind than netting."
+   },
+   {
+    "role": "user",
+    "text": "split it. netting 45, solid sheeting 35"
+   },
+   {
+    "role": "assistant",
+    "text": "Netted jobs will flag from 45 mph and fully sheeted ones from 35. Open scaffolds stay out of it."
+   },
+   {
+    "role": "user",
+    "text": "and it ran at 9, the lads were already half way across town"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll move it earlier. What time do they leave?"
+   },
+   {
+    "role": "user",
+    "text": "run it at five, before anyone leaves the yard"
+   },
+   {
+    "role": "assistant",
+    "text": "Scheduled for five each morning, so the call list is ready when the office opens the yard."
+   },
+   {
+    "role": "user",
+    "text": "whats eating disk on the server"
+   },
+   {
+    "role": "assistant",
+    "text": "The logs, mostly, they've never been rotated. I'll set up daily rotation and keep two weeks."
+   },
+   {
+    "role": "user",
+    "text": "ok"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and it freed about 6 gigs."
+   },
+   {
+    "role": "user",
+    "text": "the health check is paging me at night for nothing"
+   },
+   {
+    "role": "assistant",
+    "text": "It times out after one second, which the nightly database dump exceeds. I've raised it to five."
+   },
+   {
+    "role": "user",
+    "text": "now crew cards. kyle's card ran out in march and nobody noticed till the site agent did"
+   },
+   {
+    "role": "assistant",
+    "text": "Cards aren't stored at all at the moment. I can add them per person with expiry dates and check at assignment."
+   },
+   {
+    "role": "user",
+    "text": "yes but dont lock a man out on the day. if hes got a renewal course date in, he's ok for 30 days past expiry"
+   },
+   {
+    "role": "assistant",
+    "text": "An expired card blocks assignment unless a course date is entered, and then it passes for up to thirty days."
+   },
+   {
+    "role": "user",
+    "text": "courses book up, so nag the man himself first. office only hears if theres no course date 3 weeks later"
+   },
+   {
+    "role": "assistant",
+    "text": "The holder gets the expiry warning first, and the office is told three weeks later if no course date is in."
+   },
+   {
+    "role": "user",
+    "text": "the date picker shows american dates on kyles phone"
+   },
+   {
+    "role": "assistant",
+    "text": "It follows the phone's locale. I've forced day, month, year in the app."
+   },
+   {
+    "role": "user",
+    "text": "never two trainees in the same gang, even with their mentors there"
+   },
+   {
+    "role": "assistant",
+    "text": "Assignment will refuse a second trainee on a gang."
+   },
+   {
+    "role": "user",
+    "text": "and the driver never counts as one of the gang, carded or not, hes off fetching gear half the day"
+   },
+   {
+    "role": "assistant",
+    "text": "Drivers are listed on the job but left out of the gang count."
+   },
+   {
+    "role": "user",
+    "text": "rename the branch to crew-cards, i typed crew-crads"
+   },
+   {
+    "role": "assistant",
+    "text": "Renamed locally. The misspelt one was never pushed."
+   },
+   {
+    "role": "user",
+    "text": "cheers, run the whole test suite before i go"
+   },
+   {
+    "role": "assistant",
+    "text": "All server and app tests pass, 214 in total."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "what happens to standing scaffolds when rough weather is forecast",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "Netted scaffolds are flagged for an extra inspection from 45 mph gusts and solid sheeted ones from 35, while open ones are left alone."
+     },
+     {
+      "said": "c3",
+      "text": "Whoever did the last routine inspection of a scaffold may not do its storm visit."
+     },
+     {
+      "said": "c3",
+      "text": "Nothing is sent to the client automatically; the office rings them."
+     },
+     {
+      "said": "c6",
+      "text": "The check runs at five in the morning, before anyone leaves the yard."
+     }
+    ],
+    "replaced": [
+     {
+      "said": "c3",
+      "text": "Sheeted and netted scaffolds alike are flagged when gusts go over 40 mph."
+     }
+    ]
+   },
+   {
+    "id": "c6b",
+    "about": "checking qualifications when people are put on a job",
+    "parts": [
+     {
+      "said": "c6",
+      "text": "An expired card still passes for thirty days if a renewal course date is entered."
+     },
+     {
+      "said": "c6",
+      "text": "Expiry warnings go to the man himself first, and to the office only if there is no course date three weeks later."
+     },
+     {
+      "said": "c6",
+      "text": "Two trainees are never put in the same gang, even with their mentors there."
+     },
+     {
+      "said": "c6",
+      "text": "The driver never counts as one of the gang, whether he holds a card or not."
+     }
+    ],
+    "replaced": []
+   }
+  ]
+ }
+]

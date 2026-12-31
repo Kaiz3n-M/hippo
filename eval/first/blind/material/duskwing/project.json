@@ -1,0 +1,12 @@
+{
+ "name": "duskwing",
+ "what": "Software for a volunteer bat survey group (a Python audio pipeline, R reports, a small Flask web map): importing detector cards, identifying calls, reviewing them, roost counts, site permissions and yearly trends",
+ "quiet": [
+  "volunteer profile photos and the display names people choose",
+  "ordering group T-shirts and enamel badges",
+  "the calendar of winter talks and training evenings",
+  "claiming back batteries and petrol from the treasurer",
+  "the downloadable plans for building bat boxes",
+  "the dark colour theme of the web pages"
+ ]
+}

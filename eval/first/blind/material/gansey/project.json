@@ -1,0 +1,12 @@
+{
+ "name": "gansey",
+ "what": "Knitting pattern software (a Python grading engine, a TypeScript web editor, LaTeX templates for PDF) for independent designers: size grading, chart drawing, written instructions, yarn estimates, test knitting and published corrections.",
+ "quiet": [
+  "signing in and resetting a forgotten password",
+  "uploading and cropping photos of finished garments",
+  "the search box of the help pages",
+  "keyboard shortcuts in the web editor",
+  "the dark colour theme of the editor",
+  "the nightly backup of the server database"
+ ]
+}

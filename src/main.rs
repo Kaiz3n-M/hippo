@@ -192,7 +192,8 @@ struct Cli {
     )]
     second_look: bool,
     /// Ask the running server which notes a message brings in: it finds them by
-    /// what they say and by their conversation too (Claude Code).
+    /// what they say and by their conversation too (Claude Code; off by default).
+    /// `hippo-mem setup claude-code --first-note` sets it up; see docs/configuration.md#first-note.
     #[arg(
         hide_short_help = true,
         long,
@@ -200,13 +201,12 @@ struct Cli {
         value_name = "BOOL",
         num_args = 0..=1,
         require_equals = true,
-        default_value_t = true,
         default_missing_value = "true",
         value_parser = clap::builder::BoolishValueParser::new(),
         action = clap::ArgAction::Set,
         global = true
     )]
-    first_note: bool,
+    first_note: Option<bool>,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
@@ -1156,11 +1156,11 @@ fn wants_encoder(cli: &Cli) -> bool {
 }
 
 /// Why the prompt hook does not go by the running server's choice (`first`), with
-/// these settings; None if it does. What the server goes by was fitted with the
+/// these settings (`on`: it is turned on); None if it does. What the server goes by was fitted with the
 /// encoders hippo comes with, and has no place for a threshold or a name check.
-fn not_first(cli: &Cli) -> Option<&'static str> {
-    if !cli.first_note {
-        Some("HIPPO_FIRST_NOTE")
+fn not_first(cli: &Cli, on: bool) -> Option<&'static str> {
+    if !on {
+        Some("off by default")
     } else if !wants_encoder(cli) || cli.encoder != sentence::DEFAULT_ENCODER {
         Some("search without the encoders hippo-mem comes with")
     } else if cli.threshold.is_some() {
@@ -1170,6 +1170,13 @@ fn not_first(cli: &Cli) -> Option<&'static str> {
     } else {
         None
     }
+}
+
+/// Whether it is turned on for whom no hook tells: the server and `doctor`. As given to
+/// them, or else as `setup` wrote it into the prompt hook, so that both sides agree.
+fn first_note_on(cli: &Cli) -> bool {
+    let cwd = std::env::current_dir().ok();
+    cli.first_note.unwrap_or_else(|| setup::first_note_here(cwd.as_deref().and_then(Path::to_str)))
 }
 
 /// `first::like`, with the settings that change what is found.
@@ -1232,7 +1239,12 @@ fn encoders_on_disk(id: &str, wanted: bool) -> last::Encoders {
 /// the start, in the reranker's order until the first encoder's vectors are
 /// there, and in that one's until the further ones' are. What it returns, if
 /// nothing has to be downloaded, is what a recall waits for (see `coming`).
-fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) -> Option<coming::Coming> {
+/// `early`: the encoders, if something loads them already.
+fn encode_in_background(
+    cli: &Cli,
+    engine: Arc<std::sync::Mutex<Engine>>,
+    early: Option<std::thread::JoinHandle<Result<Encoders>>>,
+) -> Option<coming::Coming> {
     let (id, cache, db) = (cli.encoder.clone(), home().join("models"), db_path(cli));
     let here = sentence::Sentences::on_disk(&id, &cache) && !sentence::Sentences::three_to_come(&id, &cache);
     let (coming, loading) = here.then(coming::Coming::new).unzip();
@@ -1243,7 +1255,8 @@ fn encode_in_background(cli: &Cli, engine: Arc<std::sync::Mutex<Engine>>) -> Opt
         {
             engine::lock(&engine).set_encoder(Arc::new(m), None);
         }
-        let (own, further) = match load_encoders(&id, &cache) {
+        let early = early.and_then(|t| t.join().ok());
+        let (own, further) = match early.unwrap_or_else(|| load_encoders(&id, &cache)) {
             Ok((own, further)) => (Arc::new(own), further.map(Arc::new)),
             Err(e) => {
                 let msg: String = format!("{e:#}").chars().take(300).collect();
@@ -1303,7 +1316,7 @@ fn models_in_background(cli: Cli, engine: Arc<std::sync::Mutex<Engine>>, encoder
             eprintln!("hippo-mem: models ready");
         }
         if encoders && wants_encoder(&cli) {
-            encode_in_background(&cli, engine);
+            encode_in_background(&cli, engine, None);
         }
     });
 }
@@ -1559,7 +1572,7 @@ fn run_hook(
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
     // A server that runs finds more, and then no model is needed here (`first`).
     let asks = rerank_ok
-        && not_first(cli).is_none()
+        && not_first(cli, cli.first_note == Some(true)).is_none()
         && format == hook::Format::Claude
         && input.session_id.is_some()
         && first::may_run(&home())
@@ -2124,14 +2137,27 @@ async fn run() -> Result<()> {
             Ok(())
         };
         let Some(agent) = agent else {
-            let all = onboard::SetupAll { yes, dry_run, no_hooks, all_notes: cli.all_notes };
+            let all = onboard::SetupAll {
+                yes,
+                dry_run,
+                no_hooks,
+                all_notes: cli.all_notes,
+                first_note: cli.first_note,
+            };
             onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions)?;
             if let Some(l) = all_notes_need(&cli).filter(|_| !dry_run) {
                 println!("{l}");
             }
             return Ok(());
         };
-        let options = || setup::Options { dry_run, no_hooks, remove, many: false, all_notes: cli.all_notes };
+        let options = || setup::Options {
+            dry_run,
+            no_hooks,
+            remove,
+            many: false,
+            all_notes: cli.all_notes,
+            first_note: cli.first_note,
+        };
         let other = |a| setup::agent(a, options(), download);
         let done = match agent {
             Agent::ClaudeCode => setup::claude_code(options(), download),
@@ -2231,6 +2257,17 @@ async fn run() -> Result<()> {
             | Cmd::Capture { cmd: CaptureCmd::On | CaptureCmd::Off | CaptureCmd::Status }
     ) || matches!(&cli.cmd, Cmd::Forget { about, .. } if about.is_empty())
         || matches!(&cli.cmd, Cmd::Import { paths, dry_run, yes, .. } if *dry_run || (paths.is_empty() && !yes));
+    // Whether the prompt hook asks this server. It can only answer once the encoders are
+    // there, and a first message comes soon: they are loaded beside all else then.
+    let asked =
+        matches!(cli.cmd, Cmd::Serve { http: None, .. }) && not_first(&cli, first_note_on(&cli)).is_none();
+    let ready = |id: &str| {
+        sentence::Sentences::on_disk(id, &cache) && !sentence::Sentences::three_to_come(id, &cache)
+    };
+    let early = (asked && !defer && wants_encoder(&cli) && ready(&cli.encoder)).then(|| {
+        let (id, cache) = (cli.encoder.clone(), cache.clone());
+        std::thread::spawn(move || load_encoders(&id, &cache))
+    });
     let (embedder, reranker) = if no_search || matches!(cli.cmd, Cmd::Tidy { undo: true, .. }) {
         (None, None)
     } else if defer {
@@ -2422,7 +2459,7 @@ async fn run() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
-            let (asked, like) = (http.is_none() && not_first(&cli).is_none(), first_like(&cli));
+            let like = first_like(&cli);
             let (name, db) = (ns.clone(), db_path(&cli));
             let mut hippo = mcp::Hippo::new(engine, ns)
                 .with_first(asked)
@@ -2443,7 +2480,7 @@ async fn run() -> Result<()> {
             if defer {
                 models_in_background(cli, shared, true);
             } else if wants_encoder(&cli) {
-                hippo = hippo.with_coming(encode_in_background(&cli, shared));
+                hippo = hippo.with_coming(encode_in_background(&cli, shared, early));
             }
             if let Some(addr) = http {
                 return http::serve(hippo, addr, token).await;
@@ -3141,8 +3178,13 @@ async fn run() -> Result<()> {
             for (status, msg) in setup::claude_code_status() {
                 say(shown(status), msg);
             }
-            let (ok, msg) = first::state(&home(), &db_path(&cli), &ns, &first_like(&cli), not_first(&cli));
-            say(mark(ok), msg);
+            if first_note_on(&cli) {
+                let off = not_first(&cli, true);
+                let (ok, msg) = first::state(&home(), &db_path(&cli), &ns, &first_like(&cli), off);
+                say(mark(ok), msg);
+            } else if setup::claude_has_hooks() && !cfg!(windows) {
+                say("ok  ", "notes with a message: chosen by the prompt hook (--first-note is off)".into());
+            }
             if let Some(hint) = all_notes_hint(&cli, &mut engine, &ns) {
                 say("--  ", hint);
             }
