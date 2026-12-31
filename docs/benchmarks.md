@@ -1205,11 +1205,11 @@ What a session starts with by default in Claude Code since 0.34.0, while a proje
 
 | | done as it had been decided |
 |---|---:|
-| hippo-mem chooses the notes (by the running server) | 69 of 213 sessions, 32% |
+| hippo-mem chooses the notes with `--first-note` (off by default) | 69 of 213 sessions, 32% |
 | **all notes at the start** | **104 of 213, 49%** |
 
 - The difference is +16.4 points (95%: +8.7 to +24.8), and a session cost 5% more. No session used a note where it did not belong (40 each; the cases were easy to tell), and none of 20 each that needed no note went wrong.
-- **A loaded `CLAUDE.md` with the same notes did as well:** 36 of 71 tasks, and 37 with all notes (one session each). 0.33.0 as it was by default did 21.
+- **A loaded `CLAUDE.md` with the same notes did as well:** 36 of 71 tasks, and 37 with all notes (one session each). 0.33.0 as it was by default did 21, `--first-note` 23.
 - One model, invented projects. The largest took 2,842 tokens: for projects of 2,900 to 4,000 the default rests on the price, not on this test.
 - Half of the sessions with every note in view still did not do it as decided.
 

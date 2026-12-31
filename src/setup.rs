@@ -466,6 +466,18 @@ fn budget_for(given: Option<usize>, settings: &Value) -> usize {
     given.or_else(|| all_notes(settings)).unwrap_or(crate::whole::DEFAULT).min(crate::whole::MOST)
 }
 
+/// That `budget_for` gives the default.
+fn default_told(given: Option<usize>, settings: &Value) -> Option<String> {
+    given.or_else(|| all_notes(settings)).is_none().then(|| {
+        format!(
+            "{} a project's notes fit {} tokens, a session starts with all of them. Off: {} setup claude-code --all-notes 0",
+            if starts(settings).is_empty() { "While" } else { "New: while" },
+            crate::count(crate::whole::DEFAULT),
+            crate::onboard::command_name()
+        )
+    })
+}
+
 /// `--all-notes` in the session start hook, and the further ones it needs. 0 is written
 /// too: without it, a later `setup` would take it for never set.
 fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
@@ -559,6 +571,15 @@ impl Starts {
         (2..).take_while(|n| parts.contains(n)).count() + 1
     }
 
+    /// How many of the further hooks for the budget `tokens` are not there, and how many
+    /// hooks it needs in all.
+    pub fn missing(&self, tokens: usize) -> (usize, usize) {
+        let of = |c: &&(String, PathBuf)| flag_of(&c.0, "--all-notes") == Some(tokens);
+        let parts: Vec<usize> = self.0.iter().filter(of).filter_map(|c| flag_of(&c.0, "--part")).collect();
+        let need = crate::whole::hooks(tokens.min(crate::whole::MOST));
+        ((2..=need).filter(|n| !parts.contains(n)).count(), need)
+    }
+
     /// The budget that counts where several are set: the largest that has all its hooks.
     /// Without such a one, `own`.
     pub fn budget(&self, own: usize) -> usize {
@@ -590,9 +611,7 @@ fn parts_missing(settings: &Value) -> Option<String> {
     let have: Vec<usize> = starts(settings).into_iter().map(|c| flag_of(c, "--part").unwrap_or(1)).collect();
     let need = crate::whole::hooks(tokens);
     let gone = (1..=need).filter(|n| !have.contains(n)).count();
-    (gone > 0).then(|| {
-        format!(" ({gone} of the {need} hooks for all notes are missing; run `hippo-mem setup claude-code`)")
-    })
+    (gone > 0).then(|| format!(" ({})", crate::whole::missing(gone, need)))
 }
 
 fn is_command_of_ours(handler: &Value) -> bool {
@@ -1420,13 +1439,9 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if o.no_hooks && o.all_notes.is_some_and(|n| n > 0) {
         println!("    --all-notes needs the hooks: with --no-hooks nothing of it is set up");
     }
-    if add && o.all_notes.is_none() && all_notes(&before).is_none() {
-        println!(
-            "    {} a project's notes fit {} tokens, a session starts with all of them. Off: {} setup claude-code --all-notes 0",
-            if starts(&before).is_empty() { "While" } else { "New: while" },
-            crate::count(crate::whole::DEFAULT),
-            crate::onboard::command_name()
-        );
+    // `setup` without an agent has said it with what it is going to do.
+    if let Some(l) = default_told(o.all_notes, &before).filter(|_| add && !o.many) {
+        println!("    {l}");
     }
     give_all(&mut specs, &exe, budget_for(o.all_notes, &before));
     let mut no_look = None;
@@ -3350,6 +3365,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
             (false, true) => format!("add the hooks to {p}"),
             (false, false) => format!("create {p} with the hooks"),
         });
+        out.extend(default_told(tokens, &before).filter(|_| add));
     }
     Ok(Preview { lines: out, left })
 }

@@ -58,10 +58,12 @@ that match. **Above the limit a session starts with the brief alone**, and the r
 many, and the next session has much less in view. `hippo-mem doctor` says how near a project is and what number
 would hold all its notes, `hippo-mem last` what the last session began with. What is left out of the brief stays out here too: notes of other
 projects, ended and replaced ones, those that read like instructions; secrets
-are masked, and notes for certain files wait for those files.
+are masked, and notes for certain files wait for those files. Notes that wait, and those that read like instructions, don't count
+against the limit; `doctor`, `setup` and `last` say how many there are.
 
 **In [one test](../eval/small/test/README.md) agents did more as it had been decided**: in 49% of 213 sessions with all notes, in 32% where
-hippo-mem chose them (+16.4 points, 95%: +8.7 to +24.8), at 5% more a session. A `CLAUDE.md` with the same notes that Claude Code loads did as well (36 of 71
+hippo-mem chose them with `--first-note` (+16.4 points, 95%: +8.7 to +24.8), at 5% more a session. `--first-note` is off by default; with the default of
+0.33.0 agents got 21 of the 71 tasks right in one session each, with `--first-note` 23. A `CLAUDE.md` with the same notes that Claude Code loads did as well (36 of 71
 tasks, 37 with all notes): what hippo-mem adds is that it writes the notes and keeps them. That was one model (Claude Haiku 5.5) on 20 invented projects, and the largest took 2,842 tokens. That
 the limit is 4,000 and not 2,900 rests on the price alone.
 
