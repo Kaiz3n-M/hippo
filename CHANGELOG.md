@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- **`hippo-mem setup claude-code --newest-notes`: just over the limit of all notes, a session starts with the newest conversations instead of the brief.** Off by
+  default. It holds where a project's notes take more than 4,000 tokens and no more than 8,000 (the limit of `--all-notes` and twice that); below, a session has all notes, above, the
+  brief. **A session cost 17 to 21% more** with Claude Haiku 5.5, the only model of the test. In 568 sessions agents did what had been decided in 52% against 30% where the decision was among the newest
+  (+22.5 points, 95%: +11.1 to +34.3; bar +5) and in 32% against 26% where it was old and left out (+5.6, +1.8 to +10.0; bar -5, the range not below -15). Both bars were held, but it is no blind test:
+  the projects had been used before, all had 80 to 89 notes, just over the limit, and about 15 lines of results were read before the run was over (nothing was changed because of it)
+  ([docs](docs/configuration.md#newest-notes), [record](eval/small/edgetest/README.md)).
+  - With Claude Sonnet 5.6 no clear gain, at 11 to 15% more a session: 26 of 36 tasks against 25 with the decision left out, 27 against 23 with it in view. One session each way, too few to
+    tell such differences from chance; Sonnet searched in every session ([record](eval/small/edgetest/SONNET.md)).
+  - The first line says how many older notes are not there. `setup`, `doctor` and `last` say how many of how many a session starts with.
+  - `HIPPO_NEWEST_NOTES=0`, for example in one project's settings, wins over the hooks. **Turn it off before you go back to 0.34.0 or older**
+    (`--newest-notes=false`): those don't know the option, and a session starts without the brief.
+
 ### Fixed
 
 - `doctor` with `--first-note` on a disk without sockets (exFAT) says that no socket can be made there. It said that no server of the project took

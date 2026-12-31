@@ -249,7 +249,8 @@ the right things at the right moments.
   in a project with nothing saved yet. See [project facts from
   manifests](how-it-works.md#project-facts-from-manifests);
   `HIPPO_NO_MANIFEST=1` turns it off. In Claude Code a small project has
-  [all its notes](configuration.md#all-notes) there, while they fit 4,000 tokens.
+  [all its notes](configuration.md#all-notes) there, while they fit 4,000 tokens; up to 8,000 it can have
+  [the newest ones](configuration.md#newest-notes), if you turn that on.
 - **Outdated memories get corrected, not duplicated.** When the brief or a
   recall shows a memory marked *may be outdated* (it names code that
   changed), hippo-mem asks the agent to save the current fact with

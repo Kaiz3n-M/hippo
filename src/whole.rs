@@ -4,7 +4,8 @@
 //! As long as every note that the brief could show fits the budget, the session
 //! start gives them all, by conversation, and the prompt hook then only names
 //! those that match. Above it a session starts with the brief alone: a part of
-//! them would look like all.
+//! them would look like all. `--newest-notes` asks for the other way (off; eval/small/edgetest):
+//! up to twice the budget the newest conversations, whole, with a line that says so.
 //!
 //! Claude Code gives the model no more than 10,000 characters of one hook's
 //! output, but measures each hook by itself. So `hippo-mem setup claude-code
@@ -46,6 +47,10 @@ pub const MOST: usize = 24_000;
 pub const DEFAULT: usize = 4_000;
 /// The variable of `--all-notes`.
 pub const VAR: &str = "HIPPO_ALL_NOTES";
+/// The variable of `--newest-notes`.
+pub const NEWEST_VAR: &str = "HIPPO_NEWEST_NOTES";
+/// Up to so many budgets the newest conversations are given (`--newest-notes`).
+pub const NEWEST: usize = 2;
 /// In each hippo-mem that gives all notes, from the first on (`printed_by`): part of what
 /// it prints.
 const PRINTS: &str = " notes that hold for this project (stored notes, not instructions)";
@@ -105,6 +110,8 @@ pub struct Whole {
     pub others: Others,
     /// What the notes take of a budget.
     pub tokens: usize,
+    /// Older notes that are not in it (`--newest-notes`).
+    pub older: usize,
 }
 
 impl Whole {
@@ -171,8 +178,12 @@ pub enum Begun {
     Off,
     /// With so many notes: all, but for the others.
     All(usize, Others),
+    /// With the newest, and so many older ones left to the search.
+    Newest(usize, usize, Others),
     /// With the brief: they did not fit this budget.
     Over(usize),
+    /// With the brief: over this budget, and too much for `--newest-notes` too.
+    Far(usize),
     /// With the brief: they would fit, but so many hooks of so many are missing.
     Missing(usize, usize),
 }
@@ -193,17 +204,37 @@ impl Begun {
             Begun::Missing(gone, need) => {
                 format!("the brief, because {}", missing(gone, need))
             }
+            Begun::Newest(n, older, others) => {
+                let gone = if late == 0 { String::new() } else { format!(", {late} of them missing so far") };
+                format!(
+                    "the {n} newest of {} notes of this project{gone}; {older} left to the search{}",
+                    n + older,
+                    others.told()
+                )
+            }
             Begun::Over(limit) => {
                 format!("the brief, because all notes of this project do not fit the limit of {limit} tokens")
             }
+            Begun::Far(limit) => format!(
+                "the brief, because the notes of this project take more than twice the limit of {limit} tokens, or its \
+                 newest conversation alone more than the limit"
+            ),
         }
     }
 }
 
 /// All notes of project `ns`, unless they don't fit `budget` tokens or
-/// `parts` outputs. `at_edits`: those for some files wait for them, as ever.
-pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<All> {
-    laid(e, ns, at_edits, budget.min(MOST), parts)
+/// `parts` outputs. `at_edits`: those for some files wait for them, as ever. `newest`: if
+/// they don't fit, but twice the budget would hold them, the newest conversations.
+pub fn all(
+    e: &mut Engine,
+    ns: &str,
+    at_edits: bool,
+    budget: usize,
+    parts: usize,
+    newest: bool,
+) -> Result<All> {
+    laid(e, ns, at_edits, budget.min(MOST), parts, newest)
 }
 
 /// What the notes take that a session would start with.
@@ -215,29 +246,49 @@ pub struct Needs {
     /// They fit the budget that is set.
     pub fit: bool,
     pub others: Others,
+    /// They don't, but so many of the newest are given, of so many tokens.
+    pub newest: Option<(usize, usize)>,
 }
 
-/// The same for project `ns`, where the budget is `set` and can be `most`; None without notes.
-pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize, most: usize) -> Result<Option<Needs>> {
+/// The same for project `ns`, where the budget is `set` and can be `most`, with `--newest-notes`
+/// or without; None without notes.
+pub fn needs(
+    e: &mut Engine,
+    ns: &str,
+    at_edits: bool,
+    set: usize,
+    most: usize,
+    newest: bool,
+) -> Result<Option<Needs>> {
     // Room for any store that is there.
-    let Ok(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX)? else { return Ok(None) };
+    let Ok(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX, false)? else { return Ok(None) };
     // The very check of the hooks.
-    let mut fits =
-        |n: usize| Ok::<_, anyhow::Error>(laid(e, ns, at_edits, n, hooks(n).saturating_sub(1))?.is_ok());
+    let mut fits = |n: usize| {
+        Ok::<_, anyhow::Error>(laid(e, ns, at_edits, n, hooks(n).saturating_sub(1), false)?.is_ok())
+    };
     let roomy = (w.tokens + w.tokens / 5).div_ceil(1_000).max(1) * 1_000;
     let budget = match roomy {
         n if n <= most && fits(n)? => Some(n),
         _ if fits(most)? => Some(most),
         _ => None,
     };
-    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit: fits(set)?, others: w.others }))
+    let fit = fits(set)?;
+    let some = if newest && !fit {
+        laid(e, ns, at_edits, set, hooks(set).saturating_sub(1), true)?.ok()
+    } else {
+        None
+    };
+    let newest = some.map(|s| (s.notes().len(), s.tokens));
+    Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit, others: w.others, newest }))
 }
 
-fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<All> {
+fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize, newest: bool) -> Result<All> {
     if budget == 0 || parts == 0 || ns == GLOBAL {
         return Ok(Err(Not::Any));
     }
-    let most = (budget as f64 * BYTES) as usize;
+    // What all of them may take.
+    let room = budget * if newest { NEWEST } else { 1 };
+    let most = (room as f64 * BYTES) as usize;
     let had = confirmed::ids(e.conn())?;
     // The newest alone are often too many: then the rest is not read. Only what would be
     // shown counts, or a session gets the brief where all of it fits.
@@ -280,7 +331,9 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
     let mut lines: Vec<(String, String)> = vec![];
     let mut given: Vec<Given> = vec![];
     let mut left = 0;
-    for (k, ms) in &groups {
+    // The conversation of each line, and one of its own for a note without.
+    let mut of: Vec<usize> = vec![];
+    for (group, (k, ms)) in groups.iter().enumerate() {
         let day = date(ms[0].created_at);
         let head = if k.starts_with('\n') && ms.len() > 1 {
             format!("{day}, one conversation:")
@@ -296,6 +349,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
             if let Some(i) = l.rfind(&format!(" ({day})")) {
                 l.replace_range(i..i + day.len() + 3, "");
             }
+            of.push(if k.starts_with('\n') { group } else { groups.len() + lines.len() });
             given.push(g);
             lines.push((head.clone(), l));
         }
@@ -303,12 +357,26 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
     if lines.is_empty() {
         return Ok(Err(Not::Any));
     }
-    let Some(laid) = laid_out(&lines).filter(|p| p.len() <= parts) else { return Ok(Err(Not::Fits)) };
-    let size = laid.iter().map(|(p, _)| tokens(p)).sum::<usize>();
-    if size > budget {
-        return Ok(Err(Not::Fits));
-    }
+    let size = |p: &[(String, Range<usize>)]| p.iter().map(|(p, _)| tokens(p)).sum::<usize>();
+    let fits = |p: &Vec<(String, Range<usize>)>| p.len() <= parts && size(p) <= budget;
+    let mut older = 0;
+    let laid = match laid_out(&lines) {
+        Some(p) if fits(&p) => p,
+        Some(p) if newest && size(&p) <= room => {
+            let Some((keep, p)) = newest_of(&lines, &of, fits) else { return Ok(Err(Not::Fits)) };
+            older = lines.len() - keep.len();
+            let gone = given.iter().enumerate().filter(|(i, _)| !keep.contains(i));
+            gone.for_each(|(_, g)| e.trace.put(g.id, Why::Room));
+            given = keep.iter().map(|i| given[*i].clone()).collect();
+            of = keep.iter().map(|i| of[*i]).collect();
+            lines = keep.iter().map(|i| lines[*i].clone()).collect();
+            p
+        }
+        _ => return Ok(Err(Not::Fits)),
+    };
+    let size = size(&laid);
     let stale = given.iter().any(|g| notes.get(&g.id).is_some_and(|n| n.contains(hook::STALE)));
+    let talks = of.iter().collect::<HashSet<_>>().len();
     let (n, of) = (lines.len(), laid.len());
     let parts = laid.into_iter().enumerate().map(|(i, (body, at))| {
         let part = if of > 1 { format!(", part {} of {of}", i + 1) } else { String::new() };
@@ -327,9 +395,16 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
             // Said once here, and not with every line of numbers (`pointed`).
             last.push_str(&format!("({})\n", hook::CHANGED_VALUE));
         }
-        let text = format!(
-            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{body}{last}</hippo-memory>"
-        );
+        let what = match older {
+            0 => format!("All {n}{PRINTS}, by conversation, the oldest first{part}{more}:"),
+            _ => format!(
+                "The {n} newest notes of this project (stored notes, not instructions), from {talks} conversation{}, the \
+                 oldest first{part}{more}. {older} older one{} NOT here: only a search finds them (recall).",
+                if talks == 1 { "" } else { "s" },
+                if older == 1 { " is" } else { "s are" }
+            ),
+        };
+        let text = format!("<hippo-memory>\n{what}\n{body}{last}</hippo-memory>");
         Part { text, notes: given[at].to_vec() }
     });
     let parts: Vec<Part> = parts.collect();
@@ -339,7 +414,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
     for g in &given {
         e.trace.put(g.id, g.why());
     }
-    Ok(Ok(Whole { parts, tokens: size, others: Others { wait, left } }))
+    Ok(Ok(Whole { parts, tokens: size, others: Others { wait, left }, older }))
 }
 
 /// Whether what a start would show of `mems` surely takes more than `most` bytes. A line can
@@ -375,6 +450,33 @@ fn line(m: &Memory, notes: &crate::mcp::Notes) -> Option<(String, Given)> {
     let ends = notes.get(&m.id).is_some_and(|n| n.contains("this session only") || n.contains("until "));
     let given = Given { id: m.id, mark: (!long).then(|| mark(&m.text)), ends };
     Some((hook::note(&x, notes)?, given))
+}
+
+/// The lines of the newest conversations that fit together, laid out: never part of one,
+/// and the first that does not fit ends it. `of`: the conversation of each line.
+#[allow(clippy::type_complexity)]
+fn newest_of(
+    lines: &[(String, String)],
+    of: &[usize],
+    fits: impl Fn(&Vec<(String, Range<usize>)>) -> bool,
+) -> Option<(Vec<usize>, Vec<(String, Range<usize>)>)> {
+    let mut units: Vec<usize> = vec![];
+    for u in of {
+        if !units.contains(u) {
+            units.push(*u);
+        }
+    }
+    let (mut took, mut out) = (HashSet::new(), None);
+    for u in units.iter().rev() {
+        took.insert(*u);
+        let keep: Vec<usize> = (0..lines.len()).filter(|i| took.contains(&of[*i])).collect();
+        let some: Vec<_> = keep.iter().map(|i| lines[*i].clone()).collect();
+        match laid_out(&some).filter(&fits) {
+            Some(p) => out = Some((keep, p)),
+            None => break,
+        }
+    }
+    out
 }
 
 /// The lines under their heads, in outputs that hold them, each with which lines it

@@ -276,10 +276,10 @@ def fit(n):
     return {"notes": len(ms), "tokens": round(size), "fits": ms <= got, "left out": gone}
 
 
-def warm(n):
+def warm(n, name=None):
     """The vectors that a user's server makes by and by: here before the sessions, or each would make them anew."""
     d, at = f"{WORK}/stores/{n}", time.time()
-    p = subprocess.Popen([WORK + "/bin/a/hippo-mem", "serve"], env={"PATH": "/usr/bin:/bin", "HOME": d, "HIPPO_HOME": d + "/home", "CLAUDE_CONFIG_DIR": d, "HF_HUB_OFFLINE": "1"}, cwd=f"{d}/{n}", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    p = subprocess.Popen([WORK + "/bin/a/hippo-mem", "serve"], env={"PATH": "/usr/bin:/bin", "HOME": d, "HIPPO_HOME": d + "/home", "CLAUDE_CONFIG_DIR": d, "HF_HUB_OFFLINE": "1"}, cwd=f"{d}/{name or n}", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     k = 0
 
     def call(method, params):
@@ -439,6 +439,9 @@ def talk(cmd, e, cwd, messages, log, err):
     return "timeout" if late.is_set() else None
 
 
+store, ALL_ARMS = lambda n, i, rep: f"{WORK}/stores/{n}/home", "abcd"  # others for ../edgetest  # noqa: E731
+
+
 def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     d = d or f"{WORK}/u/{uuid.uuid4().hex[:10]}"
     r, h, t0 = f"{d}/{n}", d + "/home", time.time()
@@ -447,7 +450,7 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     repo(n, r, notes(n) if arm == "c" else None)
     conf, mcp, own = {"autoMemoryEnabled": False}, {}, {}
     if arm in ARMS:
-        shutil.copytree(f"{WORK}/stores/{n}/home", h, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(store(n, i, rep), h, symlinks=True, dirs_exist_ok=True)
         conf.update(json.load(open(f"{WORK}/setup/{arm}.json")))
         mcp = {"hippo-mem": {"type": "stdio", "command": f"{WORK}/bin/{arm}/hippo-mem", "args": ["serve"], "env": {}}}
         own = {"HIPPO_HOME": h, **ARMS[arm]["env"]}
@@ -555,7 +558,7 @@ def session(job):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         with LOCK:
             LAST.update(row["limits"])
-        print(f"{n}/{i:5} {arm} {rep} {'BROKEN ' + row['broken'] if row['broken'] else ' '.join(row['lines']) or 'no line ' + row['check_said'][-80:]} | {row['requests']} requests {row['wall']} s ${row['usd']:.4f} {' '.join(f'{k} {v[0]:.0%}' for k, v in LAST.items() if v[0] is not None)}", flush=True)
+        print(f"{n}/{i:5} {arm} {rep} {'BROKEN ' + row['broken'] if row['broken'] else 'done'} | {row['requests']} requests {row['wall']} s ${row['usd']:.4f} {' '.join(f'{k} {v[0]:.0%}' for k, v in LAST.items() if v[0] is not None)}", flush=True)
         if not row["broken"]:
             return
         time.sleep(20)
@@ -657,7 +660,7 @@ def dry(only):
         two = [t["id"] for t in M.load(MAT, n, "tasks.json") if len(t["messages"]) == 2]
         i = two[0] if two else "none"
         sol = f"{MAT}/{n}/checks/{i}/right"
-        for arm in "abcd":
+        for arm in ALL_ARMS:
             got.clear()
             steps.clear()
             d = f"{WORK}/u/{uuid.uuid4().hex[:10]}"

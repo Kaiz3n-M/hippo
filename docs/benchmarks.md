@@ -1231,6 +1231,20 @@ What a session starts with by default in Claude Code since 0.34.0, while a proje
   projects, which makes them easier to tell apart. In 4 of the 36 a note that was needed never reached the agent, and none of those 4 was solved.
 - Of the 18 that failed with all notes, 14 named the decision and left it out; in each the note itself said that it was planned, not agreed, or waiting for something. Part of what these tasks count as failed is defensible.
 
+**Just over the limit.** With 80 to 89 notes, 4,100 to 5,200 tokens, a session starts with the brief, or with `--newest-notes` (off by default) with the newest
+conversations. The same 20 repositories, 71 tasks, Claude Haiku 5.5, 568 sessions ([record](../eval/small/edgetest/README.md), 31 December 2026):
+
+| done as it had been decided | the brief | the newest | difference, points (95%) |
+|---|---:|---:|---|
+| the decision is old and was left out | 56 of 213, 26% | 68 of 213, 32% | +5.6 (+1.8 to +10.0) |
+| the decision is among the newest | 21 of 71, 30% | 37 of 71, 52% | +22.5 (+11.1 to +34.3) |
+
+- Both bars set before were held (at least -5 with the range not below -15; at least +5). A session cost 21% and 17% more.
+- No blind test: the projects had been used before. About 15 lines of results were read before the run was over; nothing was changed because of it.
+- **Most often lost in both arms: no search was made.** Of the 213 sessions with the decision left out 83 searched with the brief and 103 with the newest notes; every search found the decision's conversation.
+- **Claude Sonnet 5.6, 36 of the tasks, once each way** ([record](../eval/small/edgetest/SONNET.md), an observation): left out 25 with the brief and 26 with the newest, in view 23 and 27 (+11.1 points, 95%: +2.7 to +21.6; by the plan, under some 15 points is noise).
+  It searched in all 144 sessions, and one cost 15% and 11% more with the newest.
+
 ## Doing multi-step work again
 
 `eval/procedural/` asks whether an agent repeats *how something is done*: a

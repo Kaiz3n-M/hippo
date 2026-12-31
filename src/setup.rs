@@ -25,12 +25,19 @@ pub struct Options {
     pub all_notes: Option<usize>,
     /// `--first-note` as given (`first`); None leaves it as it is set up.
     pub first_note: Option<bool>,
+    /// `--newest-notes` as given (`whole`); None leaves it as it is set up.
+    pub newest: Option<bool>,
 }
 
 /// The options given here that only Claude Code has.
-pub fn for_claude(all_notes: Option<usize>, first_note: Option<bool>) -> Vec<&'static str> {
+pub fn for_claude(
+    all_notes: Option<usize>,
+    first_note: Option<bool>,
+    newest: Option<bool>,
+) -> Vec<&'static str> {
     let all = all_notes.is_some_and(|n| n > 0).then_some("--all-notes");
-    all.into_iter().chain((first_note == Some(true)).then_some(FIRST_NOTE)).collect()
+    let first = (first_note == Some(true)).then_some(FIRST_NOTE);
+    all.into_iter().chain(first).chain((newest == Some(true)).then_some(NEWEST_NOTES)).collect()
 }
 
 #[cfg(test)]
@@ -463,10 +470,15 @@ pub fn all_notes_here() -> Option<Option<usize>> {
 /// Whether `HIPPO_ALL_NOTES=0` turns it off for sessions at `cwd`: by Claude Code's settings,
 /// which count before what is set where this runs.
 pub fn all_notes_off(cwd: Option<&str>) -> bool {
+    set_for_sessions(cwd, crate::whole::VAR).is_some_and(|v| v.trim().parse() == Ok(0))
+}
+
+/// A variable as sessions at `cwd` have it: by Claude Code's settings, or else as it is here.
+fn set_for_sessions(cwd: Option<&str>, var: &str) -> Option<String> {
     let files = hook_files(cwd);
-    let set = files.iter().rev().map(|f| &f["env"][crate::whole::VAR]).find(|v| !v.is_null());
+    let set = files.iter().rev().map(|f| &f["env"][var]).find(|v| !v.is_null());
     let set = set.map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
-    set.or_else(|| std::env::var(crate::whole::VAR).ok()).is_some_and(|v| v.trim().parse() == Ok(0))
+    set.or_else(|| std::env::var(var).ok())
 }
 
 /// The budget to write into `settings`: as given, as it is there, or the default.
@@ -488,14 +500,51 @@ fn default_told(given: Option<usize>, settings: &Value) -> Option<String> {
 
 /// `--all-notes` in the session start hook, and the further ones it needs. 0 is written
 /// too: without it, a later `setup` would take it for never set.
-fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
-    let arg = format!("session-start --all-notes {tokens}");
+fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize, newest: bool) {
+    let mut arg = format!("session-start --all-notes {tokens}");
+    if newest && tokens > 0 {
+        arg.push_str(&format!(" {NEWEST_NOTES}"));
+    }
     for h in specs.iter_mut().filter(|h| h.event == "SessionStart") {
         h.handler["command"] = json!(hook_command(exe, &arg, None));
     }
     for n in 2..=crate::whole::hooks(tokens) {
         specs.extend(crate::setup::specs(exe, &[("SessionStart", &format!("{arg} --part {n}"))]));
     }
+}
+
+const NEWEST_NOTES: &str = "--newest-notes";
+
+/// What `--newest-notes` does once it is set up with the limit `tokens`.
+fn newest_told(tokens: usize) -> String {
+    let n = crate::count;
+    match tokens {
+        0 => {
+            format!("{NEWEST_NOTES}: nothing of it is set up, all notes at the start are off (--all-notes 0)")
+        }
+        _ => format!(
+            "{NEWEST_NOTES}: where a project's notes take more than {} tokens, up to {}, a session starts with the \
+             newest conversations and the number of older notes left out, not with the brief. In our test (Claude \
+             Haiku 5.5) such a session cost 17 to 21% more. Off: {} setup claude-code {NEWEST_NOTES}=false",
+            n(tokens),
+            n(tokens * crate::whole::NEWEST),
+            crate::onboard::command_name()
+        ),
+    }
+}
+
+/// What a word of a command says of `--newest-notes`.
+pub fn newest_word(word: &str) -> Option<bool> {
+    flag_word(word, NEWEST_NOTES)
+}
+
+/// Whether the session start hooks in these settings have it.
+fn newest_notes(settings: &Value) -> bool {
+    starts(settings).into_iter().any(has_newest)
+}
+
+fn has_newest(command: &str) -> bool {
+    command.split_whitespace().any(|w| newest_word(w) == Some(true))
 }
 
 const FIRST_NOTE: &str = "--first-note";
@@ -509,7 +558,13 @@ fn first_note_told() -> String {
 
 /// What `setup` without an agent says it is going to do by the options of Claude Code's
 /// hooks: they change no line of the preview.
-fn options_told(tokens: Option<usize>, first: Option<bool>) -> Vec<String> {
+/// `limit`: the one that will hold.
+fn options_told(
+    tokens: Option<usize>,
+    first: Option<bool>,
+    newest: Option<bool>,
+    limit: usize,
+) -> Vec<String> {
     let all = tokens.map(|n| match n.min(crate::whole::MOST) {
         0 => "--all-notes 0: off, a session starts with the brief, also when setup is run again".to_string(),
         n => format!(
@@ -517,7 +572,8 @@ fn options_told(tokens: Option<usize>, first: Option<bool>) -> Vec<String> {
             crate::count(n)
         ),
     });
-    all.into_iter().chain((first == Some(true)).then(first_note_told)).collect()
+    let newest = (newest == Some(true)).then(|| newest_told(limit));
+    all.into_iter().chain((first == Some(true)).then(first_note_told)).chain(newest).collect()
 }
 
 /// What a value of `HIPPO_FIRST_NOTE` or `--first-note=` says; None for no such value.
@@ -529,7 +585,11 @@ pub fn said(value: &str) -> Option<bool> {
 
 /// What a word of a command says of it: `--first-note`, or with a value.
 pub fn first_word(word: &str) -> Option<bool> {
-    match word.strip_prefix(FIRST_NOTE)? {
+    flag_word(word, FIRST_NOTE)
+}
+
+fn flag_word(word: &str, flag: &str) -> Option<bool> {
+    match word.strip_prefix(flag)? {
         "" => Some(true),
         value => said(value.strip_prefix('=')?),
     }
@@ -634,6 +694,19 @@ impl Starts {
         let of = |c: &&(String, PathBuf)| flag_of(&c.0, "--all-notes") == Some(tokens);
         let parts: Vec<usize> = self.0.iter().filter(of).filter_map(|c| flag_of(&c.0, "--part")).collect();
         (2..).take_while(|n| parts.contains(n)).count() + 1
+    }
+
+    /// Whether sessions at `cwd` with this budget start with the newest conversations where not
+    /// all notes fit (`--newest-notes`): as the variable says, or else one of these hooks. Every
+    /// hook asks this, and so do `setup` and `doctor`: they must agree.
+    pub fn newest(&self, cwd: Option<&str>, tokens: usize) -> bool {
+        let of = |c: &(String, PathBuf)| flag_of(&c.0, "--all-notes") == Some(tokens) && has_newest(&c.0);
+        // With a hook missing it is the brief: what is there would hold less than is said.
+        tokens > 0
+            && self.missing(tokens).0 == 0
+            && set_for_sessions(cwd, crate::whole::NEWEST_VAR)
+                .and_then(|v| said(v.trim()))
+                .unwrap_or_else(|| self.0.iter().any(of))
     }
 
     /// How many of the further hooks for the budget `tokens` are not there, and how many
@@ -1506,7 +1579,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
     }
     if o.no_hooks {
-        for flag in for_claude(o.all_notes, o.first_note) {
+        for flag in for_claude(o.all_notes, o.first_note, o.newest) {
             println!("    {flag} needs the hooks: with --no-hooks nothing of it is set up");
         }
     }
@@ -1514,7 +1587,11 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if let Some(l) = default_told(o.all_notes, &before).filter(|_| add && !o.many) {
         println!("    {l}");
     }
-    give_all(&mut specs, &exe, budget_for(o.all_notes, &before));
+    let limit = budget_for(o.all_notes, &before);
+    give_all(&mut specs, &exe, limit, o.newest.unwrap_or_else(|| newest_notes(&before)));
+    if add && o.newest == Some(true) && !o.many {
+        println!("    {}", newest_told(limit));
+    }
     ask_server(&mut specs, &exe, o.first_note.unwrap_or_else(|| first_note(&read_config(&path))));
     if add && o.first_note == Some(true) {
         println!("    {}", first_note_told());
@@ -3271,7 +3348,7 @@ pub fn agent(agent: Agent, o: Options, download: impl FnOnce() -> Result<()>) ->
         }
     }
     if !o.remove && !o.many {
-        for flag in for_claude(o.all_notes, o.first_note) {
+        for flag in for_claude(o.all_notes, o.first_note, o.newest) {
             println!("    {flag} is for Claude Code only: nothing of it is set up for {}", agent.name());
         }
     }
@@ -3394,12 +3471,13 @@ pub fn plugin_has_one(flag: &str) -> String {
 }
 
 /// `preview` for Claude Code.
-/// `tokens` and `first`: `--all-notes` and `--first-note` as given.
+/// `tokens`, `first`, `newest`: `--all-notes`, `--first-note` and `--newest-notes` as given.
 pub fn claude_preview(
     remove: bool,
     no_hooks: bool,
     tokens: Option<usize>,
     first: Option<bool>,
+    newest: Option<bool>,
 ) -> Result<Preview> {
     let exe = this_exe()?;
     let path = settings_path();
@@ -3412,7 +3490,8 @@ pub fn claude_preview(
     let ours = our_servers(true);
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
-    give_all(&mut specs, &exe, budget_for(tokens, &before));
+    let limit = budget_for(tokens, &before);
+    give_all(&mut specs, &exe, limit, newest.unwrap_or_else(|| newest_notes(&before)));
     ask_server(&mut specs, &exe, first.unwrap_or_else(|| first_note(&before)));
     if add && let Ok(l) = looks(&before, &name) {
         specs.extend(l);
@@ -3458,7 +3537,7 @@ pub fn claude_preview(
         });
         out.extend(default_told(tokens, &before).filter(|_| add));
         if add {
-            out.extend(options_told(tokens, first));
+            out.extend(options_told(tokens, first, newest, limit));
         }
     }
     Ok(Preview { lines: out, left })
@@ -3709,7 +3788,7 @@ mod tests {
         let exe = Path::new("/opt/bin/hippo-mem");
         let set = |old: Value, tokens: usize| {
             let mut s = claude_specs(exe);
-            give_all(&mut s, exe, tokens);
+            give_all(&mut s, exe, tokens, false);
             with_nested_hooks(old, &s, true)
         };
         let mine = json!({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "date"}]}]}});
@@ -3733,7 +3812,7 @@ mod tests {
         };
         let mut s = claude_specs(Path::new(exe));
         let tokens = budget_for(None, &Value::Null);
-        give_all(&mut s, Path::new(exe), tokens);
+        give_all(&mut s, Path::new(exe), tokens, false);
         let on = with_nested_hooks(json!({}), &s, true);
         let head = format!("{word} hook session-start --all-notes 4000");
         assert_eq!(starts(&on), [head.clone(), format!("{head} --part 2"), format!("{head} --part 3")]);

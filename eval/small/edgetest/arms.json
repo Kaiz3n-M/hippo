@@ -1,0 +1,16 @@
+{
+ "a": {
+  "bin": "hippo-edge",
+  "sha256": "09eb78f5cbed7927fa25a5bf4f312c16552efb2ef88d637a3c27a73867f44393",
+  "setup": [],
+  "env": {}
+ },
+ "b": {
+  "bin": "hippo-edge",
+  "sha256": "09eb78f5cbed7927fa25a5bf4f312c16552efb2ef88d637a3c27a73867f44393",
+  "setup": [],
+  "env": {
+   "HIPPO_NEWEST_NOTES": "1"
+  }
+ }
+}
