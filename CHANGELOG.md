@@ -21,6 +21,17 @@
 
 ### Fixed
 
+- **Text you had forgotten or masked could stay on disk in an index snapshot** (`memory.db-index/`, for a project with 200 or more memories), from
+  0.11.2, which began deleting snapshots with a memory, to 0.34.0.
+  - A process that was building a snapshot while you ran `forget`, or `scan --apply` masked a memory, could write it after the old one was deleted.
+    It takes a deletion inside the fraction of a second (at 10,000 memories) that a build takes. A memory moved to another project's name stayed in
+    the first name's snapshot when forgotten later, and a write that was killed left its temporary file for an hour or more.
+  - The text stayed until that project's snapshot was next written, which may be never for one you don't open again. hippo-mem did not show it: a
+    snapshot is checked against the database. It is readable only by you, like the database.
+  - Now a snapshot is written only if nothing was deleted since its memories were read, and this version deletes, the first time it opens the
+    database, every snapshot it will not read again, so what older versions left goes. Nothing to do; to remove it without upgrading, delete the
+    `memory.db-index` folder (it is rebuilt).
+  - A temporary file of the team's file, left by a killed write, is deleted at the next write.
 - The first search of a large store takes much less processor time: with 10,000 notes 0.5 s where it took 1.2 (after an upgrade or a `forget`), and
   keyword search without the models, which does it every time, 0.2 s where it took 0.9. To tell whether a number is a version, hippo-mem went
   through its list of tools for every word of every note. What it finds is the same. Later searches were quick before and are unchanged.

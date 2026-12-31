@@ -1551,3 +1551,18 @@ fn an_undo_does_not_bring_back_what_its_writer_forgot_behind_it() {
         assert!(texts(e).is_empty(), "{:?}", texts(e));
     }
 }
+
+#[test]
+fn writing_the_file_deletes_what_a_killed_writer_left() {
+    let dir = std::env::temp_dir().join(format!("hippo-team-left-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("memories.jsonl");
+    let left = dir.join("memories.jsonl.tmp-999999");
+    let other = dir.join("notes.txt");
+    std::fs::write(&left, "a memory that was forgotten since").unwrap();
+    std::fs::write(&other, "not ours").unwrap();
+    write_atomic(&file, "now\n").unwrap();
+    assert!(!left.exists() && other.exists());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "now\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
