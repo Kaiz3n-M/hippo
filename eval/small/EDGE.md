@@ -1,4 +1,6 @@
-# At the edge: a proposal, no code
+# At the edge: a proposal
+
+**Since then:** step 1 of section 6 is built (0.34.0). Check (a) of section 1 was run at 4,000 tokens and [held all its bars](EDGE-PLAN.md#result). Check (b), with sessions, is only planned (section 7).
 
 What to build now that [the test](test/README.md) held all four bars. It was written before the result. The figures are those of [README.md](README.md): development figures, without a model.
 
@@ -61,3 +63,15 @@ In a session nothing is said but the line of section 1: a hint about settings is
 3. The plugin.
 
 Step 1 alone has the cliff in it: one note too many, and 72% are in view instead of 100%. `doctor` and `last` say so from the first day.
+
+## 7. Check (b): the plan of the test with sessions
+
+Not started. **Question:** does an agent that gets the newest conversations and the line "17 older ones are NOT here" do worse where the decision is an old one that is left out?
+
+- **Stores:** for each of the 71 tasks of [the test](test/README.md) one of about 80 notes, as in [EDGE-PLAN.md](EDGE-PLAN.md), but with the conversation of the decision among the oldest, so that it is left out; for the second part the same with it in view.
+- **Ways:** 0.34.0 as it is over the limit (brief and prompt hook), and the same with the newest conversations. The model, the fence, the checks and what makes a session count are those of the test.
+- **Left out:** 71 tasks, two ways, three times: 426 sessions. **In view:** the same once: 142. Together 568, about $3.50 at list price and two hours, going by the 688 sessions of the test ($4.19, 2.2 hours).
+- **Bars:** left out, at most 5 points less often right, and the lower end of the 95% range not under -15; in view, at least 5 points more often right. Counted without a bar: how often it searches (`recall`), and how often it says that nothing was settled.
+- **What it can show:** with 213 pairs the difference has a standard error of about 4 to 5 points. If there is no harm, bar 1 is held in about 85% of such tests; a true loss of 10 points is noticed in about 85%. For a range of 5 points each way it would take some 700 sessions more, and more repositories.
+- **Smaller:** the left out part twice and nothing in view, 284 sessions, about $1.75; no harm would then be found harmless in about 80%.
+- The tasks were used once, for another question; nothing of the newest conversations was fitted to them. The code for the newest conversations has to be there first, off by default.
