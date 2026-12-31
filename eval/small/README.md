@@ -1,5 +1,7 @@
 # All notes at the start by default, while they are few? What it would show and cost
 
+**Tested since with 688 agent sessions: all four bars held, +16.4 points (+8.7 to +24.8). [Result](test/README.md).** What follows was written before it.
+
 [The plan and its rule](PLAN.md) were committed before. No model was called: this says what stands before the agent and what it costs, **not whether agents then do better**. All material was used before, so these are development figures.
 `measure.py` (build, run, report, edge, check), `price.py`, means by size in `sizes.json`.
 

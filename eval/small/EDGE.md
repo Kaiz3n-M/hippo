@@ -1,6 +1,6 @@
 # At the edge: a proposal, no code
 
-What to build **if** [the test](test/PLAN.md) holds all four bars. If one is missed, all notes stay off by default and nothing here is built. The figures are those of [README.md](README.md): development figures, without a model.
+What to build now that [the test](test/README.md) held all four bars. It was written before the result. The figures are those of [README.md](README.md): development figures, without a model.
 
 ## 1. Over the limit: the newest whole conversations
 
@@ -12,7 +12,7 @@ Up to 4,000 tokens a session starts with all notes. Above that, not straight bac
   `The 58 newest notes of this project, from 21 conversations. 17 older ones are NOT here: only a search finds them (recall).`
 - the hook on each message goes on as today for the older notes, with their text; for those in view it gives the numbers.
 
-Reckoned at limits of 1,500 to 2,500 tokens, with projects up to half as large again, this keeps 86 to 92% of what a task needs in view instead of 73 to 78%; at 1,000 it gains nothing. **At 4,000 it has not been reckoned**, and no agent has been tried with part of the notes. The danger is that a part is taken for all; the line is there for that. The 20 repositories of the test are all under the limit, so the test says nothing about it either.
+Reckoned at limits of 1,500 to 2,500 tokens, with projects up to half as large again, this keeps 86 to 92% of what a task needs in view instead of 73 to 78%; at 1,000 it gains nothing. **At 4,000 it has not been reckoned**, and no agent has been tried with part of the notes. The danger is that a part is taken for all; the line is there for that. The 20 repositories of the test took at most 2,842 tokens, so the test says nothing about it either.
 
 So it needs a check of its own before it is built in: (a) `measure.py edge` at 4,000 with projects of 60 to 110 notes, no model; (b) a small test with tasks whose decision is in an older, left out conversation, today's default against the newest conversations: at most 5 points worse.
 How far up it goes on is open: at three times the limit the newest third is hardly worth its price. Proposal: up to twice the limit (8,000 tokens in all), then the brief as today.
@@ -54,7 +54,7 @@ In a session nothing is said but the line of section 1: a hint about settings is
 - **A wrong or planted note** is in view in every session of a small project, not only where it matches. Notes that read like instructions stay out as today.
 - **docs/configuration.md** says "off", why, and "never a part of the notes": that has to be written anew.
 
-## 6. Order of work, if the test holds
+## 6. Order of work
 
 1. The limit as default for new setups, an "off" that is kept, the texts; above the limit the brief as today.
 2. The check of the edge (section 1), then the newest conversations.
