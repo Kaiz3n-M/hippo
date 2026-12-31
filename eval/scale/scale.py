@@ -4,13 +4,13 @@
   scale.py hard            how like the needed notes the fillers are, by the vectors of the master store
 
 The programs that use it (measure.py here, run.py of eval/models) set TEST_WORK and TEST_BINS."""
+import functools
 import hashlib
 import json
 import os
 import re
 import shutil
 import sqlite3
-import struct
 import subprocess
 import sys
 import time
@@ -78,6 +78,7 @@ def fillers():
     return out
 
 
+@functools.lru_cache
 def notes(size):
     """The store of a size: the 685 and as many fillers as make it, oldest first. 700 has 15 fillers."""
     base = originals()
@@ -221,6 +222,7 @@ def hard(db):
     """The share of the fillers of each size whose cosine to some needed note is above 0.8 (hippo-mem's own mark
     of a near duplicate) and above 0.7, by each of the two encoders; the same for the other original notes."""
     import array
+    import math
     c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     rows = c.execute("SELECT text, enc, enc2 FROM memories").fetchall()
     c.close()
@@ -230,12 +232,11 @@ def hard(db):
     for col, name in ((1, "encoder 1"), (2, "encoder 2")):
         vec = {}
         for r in rows:
-            b = r[col]
-            v = array.array("f", b[len(b) % 4:])
-            norm = sum(x * x for x in v) ** 0.5 or 1
-            vec[r[0]] = [x / norm for x in v]
+            v = array.array("b", r[col])  # a byte a dimension
+            norm = math.sumprod(v, v) ** 0.5 or 1
+            vec[r[0]] = (v, norm)
         targets = [vec[t] for t in need]
-        best = {t: max(sum(map(float.__mul__, v, w)) for w in targets) for t, v in vec.items() if t not in need}
+        best = {t: max(math.sumprod(v, w) / (a * b) for w, b in targets) for t, (v, a) in vec.items() if t not in need}
         for size in SIZES:
             for label, who in (("fillers", {x[2] for x in notes(size)} - base), ("other original notes", base - need)):
                 v = [best[t] for t in who]

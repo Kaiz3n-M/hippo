@@ -69,3 +69,35 @@ One session a task is some 15 points either way on 36 tasks, more on 18: only a 
 **The probe, before any session:** these sessions have a context window of 1,000,000 tokens, so `CLAUDE.md` is
 filled to just under **150,000 characters**. It follows that the 102,408-character file of eval/models' third part
 was under the warning too.
+
+## Result of part 2 (2026-12-31), at 5,000 notes
+
+**Used material, one session a task: an observation. No bar, and no default hangs on it.** 40 sessions, none broken,
+$10.79 at list price. [part2.json](part2.json), [report.py](report.py) (`report.py part2.json`). After 6 sessions the
+projection was $18.36, so by the plan half the tasks by hash. The 6 had run 3 tasks, 2 of them outside the half:
+the table is the half, 18 tasks; with those 2 it is 20.
+
+| Sonnet 5.6, about 5,000 notes | `o` hippo-mem default | `g` newest notes in `CLAUDE.md`, the rest for Grep |
+|---|---:|---:|
+| right, 18 tasks | **7** | **9** |
+| right, all 20 run | 8 | 10 |
+| the same 18 with 685 notes (hippo-mem / whole file) | 11 | 9 |
+| the same 18 with the project's own notes | 12 | 12 |
+| $ a session | 0.126 | 0.419 |
+| seconds / requests | 41 / 6.7 | 54 / 8.2 |
+| tokens a session | 134,000 | 597,000 |
+| first request, tokens | 11,300 | 61,100 |
+| needed parts that reached the session | 45 of 53 | 53 of 53 (18 of them in `CLAUDE.md`) |
+| `recall` calls / searches of `notes/` | 68 | 78 |
+
+- **`o` less `g`: -11.1 points (95% -33 to +11).** `g` alone: bobbin/c2b, marquee/c4a, plinth/c5b. `o` alone: gantry/c3b.
+  By the plan's table, **a file and Grep beat hippo-mem at this size**, by the smallest margin that counts as that:
+  two tasks of 18, the range crosses 0, and on all 20 run it is -10.0, between the table's rows.
+- **hippo-mem loses on finding:** in 7 of the 18 sessions a needed part never reached the agent, and none of the 7
+  passed. With all parts there it got 7 of 11. Grep, over plain files, brought every part to all 18 sessions.
+- **The file user still got only 9 of 18:** to have the note in the session is not to follow it.
+- **hippo-mem costs 70% less a session.** Unlike with 685 notes this does not rest on a cold cache alone: had every
+  first request been read from the cache, `g` would cost about $0.21.
+- Both fall with size on these 18: 12 and 12 with own notes, 7 and 9 here.
+- How far it goes: fillers name another product in their first words, which helps whoever searches; the grep arm's
+  `CLAUDE.md` is filled to the warning's size, which a user may not do.

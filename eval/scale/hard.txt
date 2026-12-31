@@ -1,0 +1,10 @@
+encoder 1, 700: 15 fillers, 100% at 0.8 or more, 100% at 0.7 or more, median 0.96
+encoder 1, 700: 578 other original notes, 96% at 0.8 or more, 100% at 0.7 or more, median 0.85
+encoder 1, 2000: 1315 fillers, 96% at 0.8 or more, 100% at 0.7 or more, median 0.85
+encoder 1, 5000: 4315 fillers, 96% at 0.8 or more, 100% at 0.7 or more, median 0.85
+encoder 1, 10000: 9315 fillers, 96% at 0.8 or more, 100% at 0.7 or more, median 0.85
+encoder 2, 700: 15 fillers, 93% at 0.8 or more, 100% at 0.7 or more, median 0.87
+encoder 2, 700: 578 other original notes, 1% at 0.8 or more, 6% at 0.7 or more, median 0.55
+encoder 2, 2000: 1315 fillers, 16% at 0.8 or more, 18% at 0.7 or more, median 0.53
+encoder 2, 5000: 4315 fillers, 17% at 0.8 or more, 20% at 0.7 or more, median 0.55
+encoder 2, 10000: 9315 fillers, 16% at 0.8 or more, 18% at 0.7 or more, median 0.55

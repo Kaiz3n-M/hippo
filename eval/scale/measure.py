@@ -103,8 +103,8 @@ if __name__ == "__main__":
         rows = []
         for size in S.SIZES:
             for n, task in sorted(S.the36()):
-                while S.held():
-                    time.sleep(60)
+                while S.held() or os.getloadavg()[0] > 8:  # somebody takes timings, or a test needs a load under 8
+                    time.sleep(30)
                 rows.append(one(m, size, n, task))
             report([x for x in rows if x["size"] == size])
             sys.stdout.flush()
