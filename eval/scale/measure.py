@@ -93,7 +93,9 @@ if __name__ == "__main__":
             os.makedirs(p, exist_ok=True)
         shutil.copy2(f"{BINS}/{ARM['bin']}", HIPPO)
         os.symlink(MODELS, s + "/.hippo/models")
-        subprocess.run([HIPPO, "setup", "claude-code"], check=True, capture_output=True, stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin", "HOME": s, "CLAUDE_CONFIG_DIR": s + "/.claude", "HIPPO_HOME": s + "/.hippo", "HF_HUB_OFFLINE": "1", "HIPPO_NO_MODEL": "1"})
+        os.makedirs(s + "/cli")
+        os.symlink(shutil.which("claude"), s + "/cli/claude")  # setup asks for its version, and leaves out hooks without it
+        subprocess.run([HIPPO, "setup", "claude-code"], check=True, capture_output=True, stdin=subprocess.DEVNULL, env={"PATH": s + "/cli:/usr/bin:/bin", "HOME": s, "CLAUDE_CONFIG_DIR": s + "/.claude", "HIPPO_HOME": s + "/.hippo", "HF_HUB_OFFLINE": "1", "HIPPO_NO_MODEL": "1", "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"})
         shutil.copy2(s + "/.claude/settings.json", b + "/settings.json")
         shutil.copy2(s + "/.claude/settings.json", WORK + "/setup/o.json")
     m = S.master(WORK, HIPPO, MODELS)

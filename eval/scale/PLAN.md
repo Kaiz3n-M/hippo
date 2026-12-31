@@ -65,3 +65,7 @@ needed note reached the session (for `g`: in `CLAUDE.md`, or in what a tool call
 | `g` 11 points or more ahead | a file and Grep beat hippo-mem at this size |
 
 One session a task is some 15 points either way on 36 tasks, more on 18: only a large difference says anything.
+
+**The probe, before any session:** these sessions have a context window of 1,000,000 tokens, so `CLAUDE.md` is
+filled to just under **150,000 characters**. It follows that the 102,408-character file of eval/models' third part
+was under the warning too.
