@@ -7995,10 +7995,12 @@ pub mod tests {
         let (path, dir) = temp_db("concurrent");
         Engine::open(&path, None).unwrap();
         let writes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let kept = Arc::new(std::sync::atomic::AtomicI64::new(0));
         let workers: Vec<_> = (0..3)
             .map(|w| {
                 let path = path.clone();
                 let writes = writes.clone();
+                let kept = kept.clone();
                 std::thread::spawn(move || {
                     let mut e = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
                     e.wait_for_lock(busy::ASKED).unwrap();
@@ -8019,6 +8021,7 @@ pub mod tests {
                         if w == 0 && i == 30 {
                             // A snapshot of an index caught up mid-way, kept
                             // aside: the others' `forget` deletes snapshots.
+                            kept.store(e.indexes["d"].gone, std::sync::atomic::Ordering::Relaxed);
                             let tag = e.snapshot_tag().unwrap();
                             let aside = path.with_extension("aside");
                             snapshot::write_atomic(
@@ -8042,6 +8045,11 @@ pub mod tests {
         let snap = snapshot::path(&path, "d");
         std::fs::create_dir_all(snap.parent().unwrap()).unwrap();
         std::fs::rename(path.with_extension("aside"), snap).unwrap();
+        // The deletions since make it one nobody reads. To catch up from it
+        // all the same, say that there were none.
+        assert!(from_snapshot.read_snapshot("d").is_none());
+        let was = kept.load(std::sync::atomic::Ordering::Relaxed);
+        from_snapshot.conn.execute("UPDATE hippo_gone SET v = ?1 WHERE ns = 'd'", [was]).unwrap();
         assert!(from_snapshot.read_snapshot("d").is_some());
         engines.push(from_snapshot);
         for e in &mut engines {
