@@ -1277,6 +1277,13 @@ fn doctor_and_setup_of_all_agents_know_all_notes() {
     let said = run(&["setup", "--yes", "--dry-run"]);
     assert_eq!(said.matches("While a project's notes fit 4,000 tokens").count(), 1, "{said}");
     assert!(!run(&["setup", "--yes", "--dry-run", "--no-hooks"]).contains("fit 4,000"));
+    // And what an option changes: no other line of it would.
+    let said = run(&["setup", "--dry-run", "--all-notes", "0"]);
+    assert!(said.contains("--all-notes 0: off") && !said.contains("fit 4,000"), "{said}");
+    let said = run(&["setup", "--yes", "--dry-run", "--all-notes", "0", "--first-note"]);
+    assert!(said.contains("--all-notes 0: off") && said.contains("      --first-note: "), "{said}");
+    let said = run(&["setup", "--dry-run", "--all-notes", "8000"]);
+    assert!(said.contains("while they fit 8,000 tokens"), "{said}");
     let said = run(&["setup", "--yes"]);
     assert_eq!(said.matches("While a project's notes fit 4,000 tokens").count(), 1, "{said}");
     std::fs::rename(p.0.join("kept"), &file).unwrap();

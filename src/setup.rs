@@ -500,6 +500,26 @@ fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
 
 const FIRST_NOTE: &str = "--first-note";
 
+/// What `--first-note` does once it is set up.
+fn first_note_told() -> String {
+    let chooses = "the running server chooses the notes for a message, from the next session on";
+    let what = if cfg!(windows) { "not on Windows, where the hook chooses alone" } else { chooses };
+    format!("{FIRST_NOTE}: {what}")
+}
+
+/// What `setup` without an agent says it is going to do by the options of Claude Code's
+/// hooks: they change no line of the preview.
+fn options_told(tokens: Option<usize>, first: Option<bool>) -> Vec<String> {
+    let all = tokens.map(|n| match n.min(crate::whole::MOST) {
+        0 => "--all-notes 0: off, a session starts with the brief, also when setup is run again".to_string(),
+        n => format!(
+            "--all-notes {n}: a session starts with all notes of a project while they fit {} tokens",
+            crate::count(n)
+        ),
+    });
+    all.into_iter().chain((first == Some(true)).then(first_note_told)).collect()
+}
+
 /// What a value of `HIPPO_FIRST_NOTE` or `--first-note=` says; None for no such value.
 pub fn said(value: &str) -> Option<bool> {
     use clap::builder::TypedValueParser;
@@ -1496,12 +1516,8 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     }
     give_all(&mut specs, &exe, budget_for(o.all_notes, &before));
     ask_server(&mut specs, &exe, o.first_note.unwrap_or_else(|| first_note(&read_config(&path))));
-    if add && !o.no_hooks && o.first_note == Some(true) {
-        let chooses = "the running server chooses the notes for a message, from the next session on";
-        println!(
-            "    {FIRST_NOTE}: {}",
-            if cfg!(windows) { "not on Windows, where the hook chooses alone" } else { chooses }
-        );
+    if add && o.first_note == Some(true) {
+        println!("    {}", first_note_told());
     }
     let mut no_look = None;
     if add {
@@ -3441,6 +3457,9 @@ pub fn claude_preview(
             (false, false) => format!("create {p} with the hooks"),
         });
         out.extend(default_told(tokens, &before).filter(|_| add));
+        if add {
+            out.extend(options_told(tokens, first));
+        }
     }
     Ok(Preview { lines: out, left })
 }
