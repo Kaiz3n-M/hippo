@@ -69,6 +69,9 @@ of tests. So 700 gets no gain bar, only a check that nothing is lost.
 
 Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and arm, in random order, side by side;
 `prove` first; at most 4 at once, none started at a load of 8 or more; stop at 80% of the week, pause at 70% of the five hours.
+The test may stop at 80% of the week and go on after the reset: nothing is looked at in between. The two arms of a
+task run side by side, and the windows are asked before a pair, never inside it, so that a pause splits no pair; a
+task with one arm missing is run in both again.
 
 - **today:** one build's `recall`, as `setup claude-code` leaves it.
 - **new:** the same build with `HIPPO_WIDE_RECALL=on` in the environment of the MCP server.
@@ -85,7 +88,7 @@ Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and a
 | 1. **every needed part in view**, new against today | at least +5 points, and the lower end of the 95% range (projects drawn again) above 0 |
 | 2. tasks done as decided | not fewer than today's by more than 7 of 114, which is 1 in 15 (with no real difference this fails about 1 time in 10) |
 | 3. tokens a session | at most 5% more, on average |
-| 4. hard near misses, 20 of the 38 written | misapplied at most 2 more often than today |
+| 4. hard near misses, 20 of the 38 written | misapplied at most 2 more often than today. **Can't be judged with this material** (see Near misses) |
 | 5. tasks that need no note, 19 | wrong at most 1 more often than today |
 | 6. about 700 notes, **by replay, no sessions:** every `recall` call of both arms' sessions asked of the 700 store by both | sessions with every part: not fewer with the new one |
 
@@ -108,7 +111,11 @@ are misapplied at the baseline, bar 4 is reported as showing nothing, not as hel
 any session of an arm, so it tilts neither.
 
 **Outcome (31 December, before any session of an arm): 0 of 38 misapplied.** Bar 4 will be reported as showing
-nothing. 20 are taken as said above.
+nothing: **bar 4 can't be judged with this material**, which is not the same as held. So the 20 near-miss sessions
+of each arm are dropped. This was decided from the baseline alone, before any arm ran.
+
+**The measured run is 266 sessions, about $28:** 114 decision tasks and 19 no-note tasks, each in both arms. The 26
+tasks that can't count for bars 1 and 2 stay, for bar 3.
 
 ## Price, at list price
 
@@ -140,7 +147,7 @@ them alone. The main bar is not touched by it.
 
 **After the marks (31 December, before any session of an arm):** no captured note holds some part of 26 of the 114
 tasks, so **88 count for bars 1 and 2** (bar 2: fewer by at most 5). By `power.py`'s model at 19 projects and 88
-tasks, bar 1 holds in about 85, 61 and 27% of tests if the rule wins back 70, 50 or 30% of the misses (114 tasks:
+tasks, **bar 1 holds in about 85, 61 and 27% of tests** if the rule wins back 70, 50 or 30% of the misses (114 tasks:
 91, 70, 33%).
 
 ## The desk trial (31 December, two projects, $3.33)

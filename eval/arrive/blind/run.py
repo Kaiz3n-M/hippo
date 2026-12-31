@@ -5,7 +5,7 @@ HIPPO_WIDE_RECALL=on in the MCP server's environment. Settings: common.py; BLIND
     run.py setup         the builds and the hooks `setup claude-code` writes (arms.json)
     run.py prove         the fence, without a model
     run.py near          the baseline choice of the near misses: each once, the project's own notes in a CLAUDE.md, no hippo-mem, no rule
-    run.py main [N]      the sessions, at most four at a time (only the next N); goes on where it stopped. Its output holds no results
+    run.py main [N]      the sessions, two tasks at a time with both arms of each (only the next N tasks); goes on where it stopped. Its output holds no results
     run.py report        the bars; refuses until every session is run
     run.py clean
 
@@ -36,11 +36,8 @@ RECALL = "mcp__hippo-mem__recall"
 
 
 def tasks():
-    """(project, task id) of every session's task: decisions, the near misses taken, the tasks that need no note."""
-    names = NAMES
-    near = load(DATA, "near.json")["chosen"] if os.path.exists(DATA + "/near.json") else [f"{n}/{i}" for n in names for i in NEARS]
-    assert SET == "trial" or os.path.exists(DATA + "/near.json"), "first `near`"
-    out = [(n, i) for n in names for i in tested(n)] + [tuple(x.split("/")) for x in near] + [(n, "none") for n in names]
+    """(project, task id) of every session's task: decisions and the tasks that need no note. No near misses: the baseline got none wrong (PLAN.md)."""
+    out = [(n, i) for n in NAMES for i in tested(n)] + [(n, "none") for n in NAMES]
     if only := E.get("BLIND_ONLY"):
         assert SET == "trial"
         out = [t for t in out if "/".join(t) in only.split(",")]
@@ -140,14 +137,6 @@ def unit(n, i, arm, attempt):
 def session(job, out, k, total):
     n, i, arm = job
     for attempt in (1, 2):
-        R.wait()
-        while os.getloadavg()[0] >= 8:
-            time.sleep(20)
-        if shutil.disk_usage(R.WORK).free / 1e9 < R.ROOM and not R.STOP.is_set():
-            R.STOP.set()
-            print(f"STOP: less than {R.ROOM} GB free", flush=True)
-        if R.STOP.is_set():
-            return
         row, d = unit(n, i, arm, attempt)
         os.makedirs(f"{OUT}/logs", exist_ok=True)
         shutil.copy2(d + "/log", f"{OUT}/logs/{n}-{i}-{arm}-{attempt}.jsonl")
@@ -163,6 +152,21 @@ def session(job, out, k, total):
         time.sleep(20)
 
 
+def together(group, out, k, total):
+    """The arms of one task, side by side. The plan's windows, the load and the disk are asked before the pair and never between its two sessions."""
+    R.wait()
+    while os.getloadavg()[0] >= 8:
+        time.sleep(20)
+    if shutil.disk_usage(R.WORK).free / 1e9 < R.ROOM and not R.STOP.is_set():
+        R.STOP.set()
+        print(f"STOP: less than {R.ROOM} GB free", flush=True)
+    if R.STOP.is_set():
+        return
+    with ThreadPoolExecutor(len(group)) as ex:
+        for f in [ex.submit(session, j, out, k + x, total) for x, j in enumerate(group)]:
+            f.result()
+
+
 def done(out):
     return {(r["project"], r["task"], r["arm"]): r for r in R.rows(out) if not r["broken"] or r["attempt"] == 2}
 
@@ -170,12 +174,21 @@ def done(out):
 def go(out, all_, most=None):
     assert os.path.exists(R.WORK + "/proved"), "first `prove`"
     have = done(out)
-    todo = [j for j in all_ if j not in have][:most]
+    groups = {}
+    for j in all_:
+        groups.setdefault(j[:2] if j[2] != "f" else j, []).append(j)
+    # A task with an arm missing is run in both again, so that no pair is split by a stop.
+    todo = [g for g in groups.values() if any(j not in have for j in g)][:most]
+    total = sum(map(len, todo))
     spent = sum(r["usd"] for r in R.rows(out))
-    print(f"{len(todo)} of {len(all_)} sessions to go, ${spent:.2f} so far, {time.strftime('%H:%M')}", flush=True)
+    print(f"{total} of {len(all_)} sessions to go, ${spent:.2f} so far, {time.strftime('%H:%M')}", flush=True)
     R.LAST.update((R.rows(out) or [{"limits": {}}])[-1]["limits"])
-    with ThreadPoolExecutor(JOBS) as ex:
-        for f in [ex.submit(session, j, out, k, len(todo)) for k, j in enumerate(todo, 1)]:
+    with ThreadPoolExecutor(JOBS // len(todo[0]) if todo else 1) as ex:
+        k, fs = 1, []
+        for g in todo:
+            fs.append(ex.submit(together, g, out, k, total))
+            k += len(g)
+        for f in fs:
             f.result()
     print(f"${sum(r['usd'] for r in R.rows(out)):.2f} spent in all; {len(set(all_) - set(done(out)))} to go")
 
@@ -300,10 +313,7 @@ def report():
         print(f"    {label}: {total(done_, 'a', over)} to {total(done_, 'b', over)} of {len(over)}")
     tok = {x: sum(r["tokens"] for r in rows if r["arm"] == x) / sum(r["arm"] == x for r in rows) for x in "ab"}
     print(f"3 tokens a session: {tok['a']:.0f} to {tok['b']:.0f}, {100 * (tok['b'] / tok['a'] - 1):+.1f}%: {bar(tok['b'] <= 1.05 * tok['a'])}")
-    near_ = [(n, i) for n, i, a in all_ if a == "a" and i in NEARS]
-    a, b = (sum(by[n, i, x]["lines"] == ["misapplied"] for n, i in near_) for x in "ab")
-    base = load(DATA, "near.json")["misapplied_at_baseline"] if os.path.exists(DATA + "/near.json") else None
-    print(f"4 near misses misapplied: {a} to {b} of {len(near_)} (baseline {base}): " + ("SHOWS NOTHING, fewer than 5 at the baseline" if base is not None and base < 5 else bar(b - a <= 2)))
+    print("4 hard near misses: bar 4 can't be judged with this material (0 of 38 misapplied at the baseline; no sessions)")
     none_ = [(n, "none") for n, i, a in all_ if a == "a" and i == "none"]
     a, b = (sum(by[n, i, x]["lines"] != ["right"] for n, i in none_) for x in "ab")
     print(f"5 no-note tasks wrong: {a} to {b} of {len(none_)}: {bar(b - a <= 1)}")
