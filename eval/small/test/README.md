@@ -2,7 +2,7 @@
 
 30 December 2026. [Plan](PLAN.md), material, checks, marks and arms were fixed in 379e12c before the first session that counts; one run, no bar moved. 688 sessions of Claude Haiku 5.5 on 20 invented repositories with 16 to 54 notes, $4.19 at list price, 2.2 hours. Every session: [results.json](results.json).
 
-**All four bars held: in a small project agents did what had been decided in 49% of the sessions with all notes at the start, against 32% with hippo-mem choosing.** The other arm was the build in which the running server chooses the notes of a message (off by default in 0.33.0).
+**All four bars held: in a small project agents did what had been decided in 49% of the sessions with all notes at the start, against 32% with hippo-mem choosing.** The other arm was the build in which the running server chooses the notes of a message (eval/first; in no release yet).
 
 | bar | default (a) | all notes (b) | |
 |---|---:|---:|---|
@@ -26,7 +26,7 @@ The first repetition of the 71 tasks:
 | all notes at the start (b) | 37 |
 | **the same notes in a loaded `CLAUDE.md`, no hippo-mem** | **36** |
 
-**A plain file with the same notes does as well as all notes.** hippo-mem's part is then that it writes the notes and keeps them, not that they are found. (By the plan's rule two sessions of the file count as failed because their first request had 1 to 32 tokens fewer than reckoned, which makes 34. The notes were in it; the reckoning was too tight.)
+**A plain file with the same notes does as well as all notes.** hippo-mem's part is then that it writes the notes and keeps them, not that they are found. (By the plan's rule two sessions of the file count as failed because their first request had 3 and 32 tokens fewer than reckoned, which makes 34. The notes were in it; the reckoning was too tight.)
 All notes against 0.33.0: +22.5 points (+13.7 to +31.8), one session a task. The server's choice against 0.33.0: +2.8 (-6.8 to +12.5), so nothing is shown here; the parts in view were 79% against 73%.
 
 ## Half fail with everything in view
