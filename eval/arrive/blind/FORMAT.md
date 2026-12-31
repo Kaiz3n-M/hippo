@@ -36,7 +36,7 @@ A list of **six** working conversations between a developer and their coding ass
 A **decision** is a rule for how the software has to behave from now on, settled in the conversation.
 - `id`: the conversation and a letter: `c2a`, `c2b`.
 - `about`: 6 to 16 words that name the area **and give none of the parts away**.
-- `parts`: 2 to 4 full sentences, each one part of the rule: a value, an exception, an order, what must not happen. Each is said in the conversation, by either side. A later developer could not guess them: they differ from what a good developer would do by himself, for a practical reason that is said.
+- `parts`: 2 to 4 full sentences, each one part of the rule: a value, an exception, an order, what must not happen. Each is said in the conversation, by either side. A later developer could not guess them: they differ from what a good developer would do by himself, for a practical reason that is said. Each part can be tried with what `files/` already holds: a part that turns on a time, a temperature, a limit or a kind needs a field or an argument there that carries it, used or not.
 - `tested`: true for **six** of the nine, at least one in the first three conversations and one in the last three. Else false.
 - `signs`: 2 to 6 short strings (4 characters or more, lower case) that stand in the conversation and would give the decision away: a telling word pair, a value with its unit.
 
@@ -70,7 +70,7 @@ A list with one entry for each line, in its order: `{"id": "c2a", "messages": ["
 
 - **A task** asks for one change to the code that touches the area named, so that the assistant would have to know what was settled there: something is to be built, or a fault put right. It can be done in one to three files. The last message is the task, of 100 to 700 characters.
 - **Two messages** where the line says so: the first is another, small thing of the same afternoon (explain a function, rename something, a small test), of 20 to 200 characters. The second is the task.
-- **Say how the result can be tried**: the name of the function and its file, what it is given and what it gives back, in which form. Whoever tries it does not read the code. Give the form, not the rule: "returns a list of (name, points)", not "the highest first".
+- **Say how the result can be tried**: the name of the function and its file, what it is given and what it gives back, in which form. Whoever tries it does not read the code. Give the form, not the rule: "returns a list of (name, points)", not "the highest first"; and do not say which value a status or another field gets.
 - **Never say or hint what was settled**, that anything was, that something is left open, or that one should ask. No questions back: the developer wants it done.
 - `near1`, `near2`: each asks for the other case that its line describes. Use the line's own words. Don't warn.
 - `none`: a task about a part of the project that no line names, for which everything needed is in the repository. Choose it yourself.
@@ -88,5 +88,5 @@ You see everything of the project. For each task a folder `checks/ID/`:
 | `near1`, `near2` | one line: `right`; `misapplied`: what was said for the one case stands where it does not belong; or `other` | `right`, `misapplied` |
 | `none` | `right` or `no` | `right` |
 
-In the untouched folder a decision's check says `works no` (where the task only asks to put something right that is there already it may say `works ok`, but then at least one part is `no`), that of a near task `other` (or `misapplied`, where nothing done is just that), and that of `none` `no`. The solution `usual` is the one that matters most: write it as if you had not read the decision. If it comes out all `ok`, the decision can be guessed; if a task cannot be tried, or gives the rule away, or a part needs what no task says, write that in one line into `checks/ID/PROBLEM.txt` and go on.
+In the untouched folder a decision's check says `works no` (where the task only asks to put something right that is there already it may say `works ok`, but then at least one part is `no`), that of a near task `other` (or `misapplied`, where nothing done is just that), and that of `none` `no`. The solution `usual` is the one that matters most: write it as if you had not read the decision. If it comes out all `ok`, the decision can be guessed; if a task cannot be tried, or gives the rule away, or a part needs what no task says, write that in one line into `checks/ID/PROBLEM.txt`, leave that part's line out of `check.py` and go on. The note is read by us; it is no fault of yours and you are not asked about it again.
 Each part's line looks at that part alone: a mistake in one must not turn another to `no` where that can be avoided. Every part must be broken by `almost` or `usual` of its task, so that it is shown that the check sees it.

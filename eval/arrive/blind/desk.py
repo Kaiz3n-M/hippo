@@ -175,6 +175,9 @@ def work(kind, name):
         wrong = check(kind, name, d)
         if wrong:
             state["faults"].append(wrong)
+            if state["faults"][-3:] == [wrong] * 3:
+                state["why"] = "the same faults three times"
+                return None
             return "The check of the form says:\n" + wrong
         if not state["again"]:
             state["again"] = True

@@ -119,6 +119,23 @@ $1.20 a project is a guess.**
 If the first two projects show that writing costs more than the guess, projects are cut before anything else, down to
 18 (some 67% at the middle guess); below that the test is not worth running.
 
+## The desk trial (31 December, two projects, $3.33)
+
+Both projects are thrown away: the check writer wrote `PROBLEM.txt`, as told, for a part that no task could be tried
+on (3 tasks of 6 in one project, 1 of 6 in the other), and the form check counted the note as a fault that the desk
+could not mend, ten rounds long. There were no other faults. Three notes: the task's writer, who knows no decision,
+named no input the part turns on; one: the task said which status is set, against the decision.
+
+Looked at afterwards, on checks rebuilt from the sessions' logs (`diag`, counts for nothing): untouched fails, right
+passes, the writer's usual fails, and a solver that never saw a decision passes `works` on all 12 decision tasks and
+fails at least one part on all 12 (28 of 31 part lines `no`); it does all 4 near tasks right.
+
+Price without the ten rounds: about $1.27 a project for the three desks (guess: $1.20), so $25 for 20.
+
+Changed since, not yet tried: the note is no fault and its part has no line; a part without a line is not part of
+"tasks done" (the main bar reads marks, not checks, and keeps it); a part must have something in the repository to
+turn on; a task names no value of a status; a desk ends after the same faults three times.
+
 ## Order
 
 1. The second blind test's report is out. The remedy is built, passes eval/arrive's bars on used material and is
@@ -131,8 +148,7 @@ If the first two projects show that writing costs more than the guess, projects 
 
 ## Open
 
-- What writing code projects with checks costs, and whether desks without a shell can write checks that work (the
-  earlier checks were written with one; a desk may need the runner to run them and send the faults back).
+- Whether the form, as changed after the desk trial, gives a project without a note. Projects 3 and 4 will show it.
 - The second blind test's notes: their form, and whether all 42 are free.
 - The rule may change while it is built; bars stay, power.py is run again with the replays of what was built.
 - Whether $60 is to be spent for 72 in 100 at the middle guess, or $87 for 80.

@@ -53,7 +53,7 @@ PARTS = ("project", "tasks", "checks")
 
 class Form:
     def __init__(self, m, n):
-        self.m, self.n, self.d, self.bad, self.missing = m, n, f"{m}/{n}", [], []
+        self.m, self.n, self.d, self.bad, self.missing, self.notes = m, n, f"{m}/{n}", [], [], []
 
     def say(self, ok, where, what):
         if not ok:
@@ -211,7 +211,7 @@ class Form:
         w = "checks/" + i
         d = f"{self.d}/{w}"
         if os.path.exists(d + "/PROBLEM.txt"):
-            self.say(False, w, "PROBLEM: " + open(d + "/PROBLEM.txt", encoding="utf-8").read().strip()[:300])
+            self.notes.append(f"{self.n}/{w}: " + " ".join(open(d + "/PROBLEM.txt", encoding="utf-8").read().split())[:300])
         if not os.path.exists(d + "/check.py"):
             self.missing.append(f"{self.n}/{w}/check.py")
             return
@@ -289,7 +289,7 @@ def check(m, a):
         fs = list(ex.map(one, ns))
     strange = [x for x in os.listdir(m) if x not in ORDERS and os.path.isdir(f"{m}/{x}")] if os.path.isdir(m) else []
     bad, missing = [x for f in fs for x in f.bad] + [f"{x}: no project of the table" for x in strange], [x for f in fs for x in f.missing]
-    print("\n".join(["WRONG " + x for x in bad] + ["missing " + x for x in missing]))
+    print("\n".join(["NOTE " + x for f in fs for x in f.notes] + ["WRONG " + x for x in bad] + ["missing " + x for x in missing]))
     there = [f for f in fs if os.path.exists(f.d + "/tasks.json") and f.decisions()]
     if "tasks" in parts and there:
         k = [v for f in there for i, v in f.ids().items() if i not in ("near", "none")]
