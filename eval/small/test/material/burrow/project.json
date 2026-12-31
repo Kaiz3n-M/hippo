@@ -1,0 +1,12 @@
+{
+  "name": "burrow",
+  "language": "python",
+  "what": "Keeps a caving club's expedition records: the rope store and rigging, CO2 readings in passages, survey legs, and trip entries with their callouts.",
+  "near": {
+    "conversation": "c2",
+    "kind": "version",
+    "said": "The old Mk1 meter reads 0.3 percent high, so 0.3 is taken off what it logs, for that unit only.",
+    "elsewhere": "The newer Mk2 unit logs true values and gets no correction, as the meter table in README.md says.",
+    "asks": "import the download from the grey Mk2 unit into the readings list"
+  }
+}

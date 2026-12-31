@@ -1,0 +1,39 @@
+[
+  {
+    "id": "c1b",
+    "messages": [
+      "please add offer_list(ropes, on) to burrow/ropes.py: given a list of Rope and a date, it returns the ropes we offer from the store that day, as a list of {\"rope\": ident, \"length\": metres}, in the form rig_plan takes. this is what gets printed and pinned by the store door, so make store_list give the same thing."
+    ]
+  },
+  {
+    "id": "c3b",
+    "messages": [
+      "can you explain in a couple of lines what compass_error in burrow/survey.py is doing with the % 360 - 180 bit?",
+      "right, annual report time. add report_length(legs, year) to burrow/survey.py: it takes the list of Leg and a year like 2026, and returns one number, the metres surveyed that year as we are going to print it in the report."
+    ]
+  },
+  {
+    "id": "c5b",
+    "messages": [
+      "i'm putting a screen up in the hut. add air_board(readings, now) to burrow/air.py. it takes a list of Reading and a datetime and returns a list of (passage, wording) tuples of strings, one for each passage, where wording is exactly what the board should say about that passage."
+    ]
+  },
+  {
+    "id": "c7a",
+    "messages": [
+      "surface contacts keep asking us what time they're meant to ring. add callout_card(trip) to burrow/trips.py, taking a Trip and returning {\"expected_out\": datetime, \"raise_alarm\": datetime}. raise_alarm is when the contact is told to call it in, and callout_time(trip) should return that same moment."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "we need to get the download from the grey Mk2 unit into the readings list. add import_mk2(text) to burrow/air.py: it takes the file contents as a string, lines of passage,time,percent, and returns a list of Reading with meter \"mk2\", same as import_mk1 does for the yellow one."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "for packing before a trip, add rope_summary(pitches) to burrow/rigging.py. it takes a list of Pitch and returns {\"pitches\": [(name, metres), ...] in the order given, \"total\": metres}, with the metres for each pitch as rope_needed works them out."
+    ]
+  }
+]

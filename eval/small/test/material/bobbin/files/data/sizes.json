@@ -1,0 +1,12 @@
+{
+  "drafted_for_height_cm": 168,
+  "sizes": [
+    {"size": "34", "bust": 80, "hip": 86},
+    {"size": "36", "bust": 84, "hip": 90},
+    {"size": "38", "bust": 88, "hip": 94},
+    {"size": "40", "bust": 92, "hip": 98},
+    {"size": "42", "bust": 96, "hip": 102},
+    {"size": "44", "bust": 101, "hip": 107},
+    {"size": "46", "bust": 106, "hip": 112}
+  ]
+}

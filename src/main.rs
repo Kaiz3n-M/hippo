@@ -211,8 +211,8 @@ struct Cli {
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
     /// Claude Code: give the agent all notes of the project at the session start
-    /// while they fit this many tokens (0: off). `hippo-mem setup claude-code
-    /// --all-notes N` sets it up; see docs/configuration.md#all-notes.
+    /// while they fit this many tokens (0: off). `hippo-mem setup claude-code`
+    /// sets up 4000, or the number given here; see docs/configuration.md#all-notes.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_ALL_NOTES", value_name = "TOKENS")]
     all_notes: Option<usize>,
     /// Project namespace. "auto" (default) is the enclosing git repository
@@ -888,63 +888,136 @@ fn count(n: usize) -> String {
     }
 }
 
-/// For `doctor`: that `--all-notes` is there, where it is off and a small budget would do.
-fn all_notes_hint(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<String> {
-    const SMALL: usize = 8_000;
-    const FEW: usize = 10;
+/// Whether `--all-notes` itself was given, and not only its variable.
+fn all_notes_given() -> bool {
+    std::env::args().any(|a| a == "--all-notes" || a.starts_with("--all-notes="))
+}
+
+/// What `setup` is to write. The variable turned off is for where it is set: in a project's
+/// settings it must not turn it off for all others.
+fn all_notes_to_set(cli: &Cli) -> Option<usize> {
+    cli.all_notes.filter(|n| *n > 0 || all_notes_given())
+}
+
+/// "about 1,300".
+fn about(tokens: usize) -> String {
+    format!("about {}", count(tokens.div_ceil(100) * 100))
+}
+
+const BRIEF_ONLY: &str = "a session starts with the brief, and the rest is found by search";
+
+/// What is told of notes over the limit `set`: that a session has the brief, and what would
+/// have them all.
+fn all_notes_over(needs: &whole::Needs, set: usize) -> String {
+    let others = match needs.others.told() {
+        t if t.is_empty() => t,
+        t => format!(" ({})", t.trim_start_matches("; ")),
+    };
+    let head = format!(
+        "has {}, {} tokens{others}",
+        if needs.notes == 1 { "1 note".into() } else { format!("{} notes", count(needs.notes)) },
+        about(needs.tokens)
+    );
+    match needs.budget {
+        Some(b) => format!(
+            "{head}, more than the limit of {}: {BRIEF_ONLY}. To have them all: {} setup claude-code --all-notes {b}",
+            count(set),
+            onboard::command_name()
+        ),
+        None => format!(
+            "{head}: {BRIEF_ONLY}. That is more than `--all-notes` can give at a session start ({})",
+            count(whole::MOST)
+        ),
+    }
+}
+
+/// For `doctor`: what a session of this project starts with in Claude Code, and whether that
+/// is all its notes. None without our hooks in the settings, or without notes.
+fn all_notes_state(cli: &Cli, engine: &mut Engine, ns: &str) -> Option<(bool, String)> {
     let cwd = std::env::current_dir().ok();
-    if setup::all_notes_here()? > 0 || setup::Starts::here(cwd.as_deref().and_then(Path::to_str)).any() {
+    let cwd = cwd.as_deref().and_then(Path::to_str);
+    let user = setup::all_notes_here()?;
+    let setup = format!("{} setup claude-code", onboard::command_name());
+    if setup::all_notes_off(cwd) {
+        return Some((false, format!("all notes at the start: off by {}=0", whole::VAR)));
+    }
+    let starts = setup::Starts::here(cwd);
+    if !starts.any() {
+        return Some((
+            false,
+            match user {
+                None => format!(
+                    "Your hooks are from an earlier version: sessions start with the brief only. New ones give all \
+                     notes of a project while they fit {} tokens. Run {setup}",
+                    count(whole::DEFAULT)
+                ),
+                Some(_) => format!("all notes at the start: off. On: {setup} --all-notes {}", whole::DEFAULT),
+            },
+        ));
+    }
+    let set = starts.budget(user.unwrap_or(0));
+    // A hook is missing: that is told with the hooks.
+    if starts.hooks(set) < whole::hooks(set) {
         return None;
     }
     let before = engine.session.replace(String::new());
-    let at_edits = cli.second_look && setup::looks_after_edits(None);
-    let needs = whole::needs(engine, ns, at_edits, 0, SMALL);
+    let at_edits = cli.second_look && setup::looks_after_edits(cwd);
+    let needs = whole::needs(engine, ns, at_edits, set, whole::MOST);
     engine.session = before;
     let needs = needs.ok()??;
-    let budget = needs.budget.filter(|_| needs.notes >= FEW)?;
-    Some(format!(
-        "All {} notes of this project would fit at the session start (about {} tokens more each session). \
-         In one test, with one library of about 320 notes and one model, agents did better with it; for small \
-         projects it is not measured. To turn it on: {} setup claude-code --all-notes {budget}",
-        needs.notes,
-        count(needs.tokens.div_ceil(100) * 100),
-        onboard::command_name()
-    ))
+    if !needs.fit {
+        return Some((false, format!("This project {}", all_notes_over(&needs, set))));
+    }
+    let mut said = format!(
+        "At the start: {} ({} of {} tokens){}",
+        needs.others.of(needs.notes),
+        about(needs.tokens),
+        count(set),
+        needs.others.told()
+    );
+    if needs.tokens * 5 >= set * 4 {
+        said.push_str(&format!(". Above that {BRIEF_ONLY}"));
+    }
+    Some((true, said))
 }
 
-/// What the notes of this project would take at each session start, to choose a number for
-/// `--all-notes` by.
+/// After `setup`: what sessions in this project start with, as it is set up now.
 fn all_notes_need(cli: &Cli) -> Option<String> {
-    let set = setup::all_notes_here().filter(|_| db_path(cli).exists())?;
+    let set = setup::all_notes_here()?.unwrap_or(0);
+    let cwd = std::env::current_dir().ok();
+    let cwd = cwd.as_deref().and_then(Path::to_str);
+    if setup::all_notes_off(cwd) {
+        return Some(format!(
+            "\n{}=0 is set here: where it is, a session starts with the brief only.",
+            whole::VAR
+        ));
+    }
+    let how = |b| format!("{} setup claude-code --all-notes {b}", onboard::command_name());
+    if set == 0 {
+        return Some(format!(
+            "\nAll notes at the start: off, also when setup is run again. On: {}",
+            how(whole::DEFAULT)
+        ));
+    }
+    if !db_path(cli).exists() {
+        return None;
+    }
     let mut engine = Engine::open(&db_path(cli), None).ok()?;
     let project = find_project(engine.conn(), &cli.namespace, None);
     engine.view = project::View::of(engine.conn(), &project).ok()?;
     engine.code = here(&project, None);
     engine.session = Some(String::new());
-    let at_edits = cli.second_look && setup::looks_after_edits(None);
+    let at_edits = cli.second_look && setup::looks_after_edits(cwd);
     let needs = whole::needs(&mut engine, &project.ns, at_edits, set, whole::MOST).ok()??;
-    let head = format!(
-        "\nThis project ({}) has {}, about {} tokens in all",
-        shell::told(&project.ns),
-        if needs.notes == 1 { "1 note".into() } else { format!("{} notes", count(needs.notes)) },
-        count(needs.tokens.div_ceil(100) * 100)
-    );
-    let how = |b| format!("{} setup claude-code --all-notes {b}", onboard::command_name());
-    Some(match needs.budget {
-        _ if needs.fit => format!("{head}: with --all-notes {set} each session starts with all of them."),
-        None => format!(
-            "{head}. That is more than `--all-notes` can give at a session start ({}).",
-            count(whole::MOST)
+    let name = shell::told(&project.ns);
+    Some(match needs.fit {
+        true => format!(
+            "\nSessions in this project ({name}) start with {} ({} tokens){}.",
+            needs.others.of(needs.notes),
+            about(needs.tokens),
+            needs.others.told()
         ),
-        Some(b) if set > 0 => format!(
-            "{head}: more than --all-notes {set}, so a session starts without them. To have them all:\n    {}",
-            how(b)
-        ),
-        Some(b) => format!(
-            "{head}. A session can start with every one of them, for that many tokens more each time \
-             (docs/configuration.md, \"All notes\"):\n    {}",
-            how(b)
-        ),
+        false => format!("\nThis project ({name}) {}", all_notes_over(&needs, set)),
     })
 }
 
@@ -1552,12 +1625,17 @@ fn run_hook(
     if matches!(event, HookEvent::SessionEnd) {
         return Ok((String::new(), None));
     }
+    let off_here = std::env::var(whole::VAR).is_ok_and(|v| v.trim().parse() == Ok(0));
     // Set up for the user and for the project, or by two paths: the notes come
     // once. The first hook of each says the rest: one of them may fail.
     let (part, own) = (
         if let Cmd::Hook { part, .. } = cli.cmd { part.filter(|p| *p > 1) } else { None },
-        cli.all_notes.unwrap_or(0),
+        // The variable is for one project, or for the plugin: what it turns off stays off.
+        cli.all_notes.filter(|_| !off_here).unwrap_or(0),
     );
+    if part.is_some() && own == 0 {
+        return Ok((String::new(), None));
+    }
     let starts = matches!(event, HookEvent::SessionStart) && own > 0;
     let hooks = starts.then(|| setup::Starts::here(input.cwd.as_deref()));
     let budget = hooks.as_ref().map_or(0, |h| h.budget(own));
@@ -1703,7 +1781,7 @@ fn run_hook(
     let start = || whole::Start { at: began, source: input.source.clone().unwrap_or_default() };
     if let Some(p) = part {
         let i = p - 2;
-        let Some(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts)? else {
+        let Ok(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts)? else {
             if let Some(id) = id.filter(|_| !matches!(input.source.as_deref(), Some("resume" | "fork"))) {
                 whole::forget(&home(), id, i);
             }
@@ -1781,14 +1859,35 @@ fn run_hook(
                 out.push_str(&p.told());
                 *sign = Some(p.sign());
             }
-            let there = all.is_some();
+            let there = all.is_ok();
             let out =
                 hook::session_start_and(&mut engine, &ns, root.as_deref(), loads, at_edits, there, &out)?;
             if let Some(id) = input.session_id.as_ref().filter(|_| recall) {
                 let mut st = session::load(&home(), id, now);
-                if input.source.as_deref() != Some("resume") {
+                // Beside hooks for all notes, one without them (the plugin's, another settings
+                // file's) must not say that there were none.
+                let beside = !off_here && own == 0 && setup::Starts::here(input.cwd.as_deref()).any();
+                if input.source.as_deref() != Some("resume") && !beside {
                     whole::sweep(&home(), id, began);
-                    whole::started(&mut st, all.as_ref(), whole_parts, start());
+                    whole::started(&mut st, all.as_ref().ok(), whole_parts, start());
+                    // They would fit, but a hook that `setup` wrote is missing.
+                    let set_up = hooks.as_ref().filter(|h| claude && h.any());
+                    let (gone, need) = set_up.map_or((0, 0), |h| h.missing(budget));
+                    let with_all = if all.is_err() && gone > 0 {
+                        let trace = std::mem::take(&mut engine.trace);
+                        let x = whole::all(&mut engine, &ns, at_edits, budget, need - 1);
+                        engine.trace = trace;
+                        x?.is_ok()
+                    } else {
+                        false
+                    };
+                    st.begun = match &all {
+                        Ok(w) => Some(whole::Begun::All(w.notes().len(), w.others)),
+                        Err(_) if with_all => Some(whole::Begun::Missing(gone, need)),
+                        Err(whole::Not::Fits) => Some(whole::Begun::Over(budget)),
+                        Err(_) if claude && (off_here || cli.all_notes == Some(0)) => Some(whole::Begun::Off),
+                        Err(_) => None,
+                    };
                 }
                 since::started(&mut st, input.source.as_deref(), input.transcript_path.as_deref(), &out);
                 st.paused = paused.as_ref().map(|p| p.since);
@@ -2184,7 +2283,7 @@ async fn run() -> Result<()> {
                 yes,
                 dry_run,
                 no_hooks,
-                all_notes: cli.all_notes,
+                all_notes: all_notes_to_set(&cli),
                 first_note: first_note_given(&cli),
             };
             onboard::setup_all(all, download, || notes_to_import(&cli), past_sessions)?;
@@ -2193,12 +2292,13 @@ async fn run() -> Result<()> {
             }
             return Ok(());
         };
+        let all_notes = all_notes_to_set(&cli);
         let options = || setup::Options {
             dry_run,
             no_hooks,
             remove,
             many: false,
-            all_notes: cli.all_notes,
+            all_notes,
             first_note: first_note_given(&cli),
         };
         let other = |a| setup::agent(a, options(), download);
@@ -3237,8 +3337,8 @@ async fn run() -> Result<()> {
             if let Some((ok, msg)) = first_note_state(&cli, &ns) {
                 say(mark(ok), msg);
             }
-            if let Some(hint) = all_notes_hint(&cli, &mut engine, &ns) {
-                say("--  ", hint);
+            if let Some((all, said)) = all_notes_state(&cli, &mut engine, &ns) {
+                say(if all { "ok  " } else { "--  " }, said);
             }
             for (ok, msg) in confirmed::status(&engine)? {
                 say(mark(ok), msg.to_string());

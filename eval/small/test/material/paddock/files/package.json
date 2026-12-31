@@ -1,0 +1,9 @@
+{
+  "name": "paddock",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Lessons and horses of a riding school",
+  "scripts": {
+    "test": "node --test"
+  }
+}

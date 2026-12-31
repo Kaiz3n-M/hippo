@@ -1,0 +1,33 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "I want to go through the cellar on Friday and see what's running out of time. Build me `running_out(lots, year)` in vintner/cellar.py: it gets the lots as load_lots() returns them and a year such as 2026, and returns a list of those lot dicts, unchanged, that belong on that list, in the order I should work down it."
+    ]
+  },
+  {
+    "id": "c1b",
+    "messages": [
+      "Quick one first: can you explain what `notes_for` in vintner/tastings.py gives back when nobody has tasted the wine?",
+      "Now the shelf cards. Add `shelf_card(notes, wine, panel)` to vintner/tastings.py. notes is a list of dicts from make_note (all wines mixed), panel is what load_panel() returns. It gives back {\"wine\": name, \"score\": the score we print or None, \"tasters\": list of the names whose notes went into it}. tasting_sheet should print the same score on its house score line."
+    ]
+  },
+  {
+    "id": "c2a",
+    "messages": [
+      "A regular wants a mixed order priced before she commits. Add `order_quote(lines)` to vintner/pricing.py, lines being (lot, quantity) pairs as for case_total. Return {\"bottles\", \"gross\", \"discount\", \"total\", \"lines\"}, where lines is a list of (lot id, quantity, amount before discount, discount on that line), money as floats in euros. case_total should agree with it on the four figures they share."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "Bistro Le Halage now wants a second copy of the delivery note with each order. Add `delivery_copies(customer, lines)` to vintner/delivery.py: customer is one entry from load_customers(), lines are (lot, quantity) pairs, and it returns a list of two strings, the note for the van and the second copy that the bistro keeps."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "For the stocktake, add `aisle_split(lots)` to vintner/cellar.py. It takes the lots from load_lots() and returns a dict keyed by aisle letter, each value {\"ours\": bottles that are ours to sell, \"held\": bottles held for a customer}."
+    ]
+  }
+]

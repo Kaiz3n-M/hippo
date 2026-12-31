@@ -1,0 +1,40 @@
+[
+ {
+  "id": "c1a",
+  "messages": [
+   "could you add a short test in test/horses.test.js that canCarry says yes for Rook with a 70 kg rider?",
+   "some of the horses are coming in worn out. fix canTake(horse, lesson, bookings) in src/horses.js so none of them gets too much work in a day. horse is an entry from data/horses.json, lesson is {kind, date, start, minutes}, bookings are all bookings so far as in the README. it returns true or false."
+  ]
+ },
+ {
+  "id": "c3a",
+  "messages": [
+   "what does nextInLine in src/bookings.js do when two people put their names down at the same moment?",
+   "make calling off a lesson one step. add callOff(bookings, waiting, id, at, reason, price) to src/bookings.js: at is 'YYYY-MM-DDTHH:MM', reason a short string such as 'ill', price the lesson price in euros, waiting as nextInLine takes it. return {bookings, money, rides, offerTo}: the bookings afterwards, euros still to pay, rides to come off the card, and the rider to ring about the free slot or null."
+  ]
+ },
+ {
+  "id": "c5a",
+  "messages": [
+   "riders keep asking about their ten-ride card when they come to buy the next one. add renewCard(card, date) to src/cards.js, card being their old one as sellCard and useRide make it. return {card, left, expires, oldLeft, oldExpires}: the new card, what cardState would say of it on that date, and the same two things for the old card after the renewal."
+  ]
+ },
+ {
+  "id": "c7a",
+  "messages": [
+   "the list of horses we offer a rider needs to be right. fix suggestHorses(rider, lesson, bookings, stable) in src/horses.js: rider is {name, level, weight}, lesson {kind, date, start, minutes}, bookings all bookings so far, stable a list like data/horses.json. it returns an array of horse names, as the office will read it out."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "i need to tell parents when to collect: work out when the adults' evening class on Thursday will finish. add adultClassEnd(date, start) to src/schedule.js, date 'YYYY-MM-DD' and start 'HH:MM', returning the finishing time as an 'HH:MM' string."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "on cold mornings i want to know where we can teach. add openArenas(degrees) to src/schedule.js: it returns an array of the arena names from data/school.json that are usable at that temperature, in the order they stand in the file."
+  ]
+ }
+]

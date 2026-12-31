@@ -1,0 +1,12 @@
+{
+ "name": "saddlebag",
+ "language": "node",
+ "what": "Dispatch software for a town's cycle couriers that prices jobs, assigns riders, orders their rounds, texts them, pays them and invoices account customers.",
+ "near": {
+  "conversation": "c2",
+  "kind": "customer",
+  "said": "Jobs of St Anne's Pharmacy ride alone, with nothing else carried, because its insurer requires it in that contract.",
+  "elsewhere": "Other account customers may have up to three jobs on a rider together, as the README and data/customers.json show.",
+  "asks": "Add the new florist, Petal Row, as an account customer in our list."
+ }
+}

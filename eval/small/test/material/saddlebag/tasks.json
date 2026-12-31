@@ -1,0 +1,39 @@
+[
+ {
+  "id": "c1a",
+  "messages": [
+   "can you explain what dropFee in src/pay.js picks the zone from? i want to tell a new rider.",
+   "riders are moaning that a delivery which fails earns them nothing on the weekly sheet. fix weekPay(riderId, jobs) in src/pay.js: jobs are built with createJob and may have status 'failed' with any of the failReason values, next to done and cancelled ones. it should keep returning {rider, lines: [{job, amount}], total}, with whatever the rider is due for the failed ones in there."
+  ]
+ },
+ {
+  "id": "c2b",
+  "messages": [
+   "planRound in src/round.js only looks at the nearest stop and riders don't like its rounds. rework it as planRound(jobs, start, now), now in minutes after midnight, returning [{job, type: 'pickup'|'drop'}]. jobs come from createJob: id, customer, sender (name of the pickup place), kind, weightKg, pickup {x, y}, drop {x, y}, address, note, dueBy (minutes after midnight or null), date, status, rider, failReason. use what you need so riders get a round they can work with."
+  ]
+ },
+ {
+  "id": "c3a",
+  "messages": [
+   "we lose money with riders stood on doorsteps. let a job carry waits: {pickup: minutes, drop: minutes} (createJob in src/jobs.js has to keep it) and have quote(job) in src/price.js charge the customer for it. it should still return {job, lines: [{label, amount}], total}, with anything charged for waiting as its own line labelled 'waiting' and counted in total."
+  ]
+ },
+ {
+  "id": "c4b",
+  "messages": [
+   "sort out the monthly invoice. invoice(customerId, jobs, month) in src/billing.js gets every job we have, all statuses and months, month written '2026-03', and should give what we really send the customer and say when. return {customer, month, issued, lines: [{job, date, amount}], total}, where issued is the 'YYYY-MM-DD' the invoice goes out. jobs can have a failReason when status is 'failed'."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "Add the new florist, Petal Row, as an account customer in our list, id petalrow. They send ordinary flower deliveries around town. I'll try it with canStack(rider, job) in src/assign.js, which should go on returning true or false for their jobs."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "add rankRiders(job, riders, now) to src/assign.js, so the office can see who is next in line. same inputs as pickRider; return an array of the ids of all riders who can take the job, in the order pickRider would choose them, and an empty array if nobody can. export it too."
+  ]
+ }
+]

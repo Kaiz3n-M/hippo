@@ -1,0 +1,7 @@
+[
+  { "id": "PL-2021-004", "title": "Heron at Rest", "material": "bronze", "kg": 140, "value": 18000 },
+  { "id": "PL-2022-001", "title": "Folded Field", "material": "steel", "kg": 310, "value": 9500 },
+  { "id": "PL-2023-007", "title": "Small Tide", "material": "stone", "kg": 45, "value": 4200 },
+  { "id": "PL-2024-002", "title": "Listening Post", "material": "oak", "kg": 90, "value": 6000 },
+  { "id": "PL-2020-003", "title": "Old Signal", "material": "iron", "kg": 60, "value": 2500, "withdrawn": true }
+]

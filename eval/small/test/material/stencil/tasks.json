@@ -1,0 +1,33 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "can you add saw_ticket(job) to stencil/cutlist.py? it's what the saw operator gets handed for a job. takes a Job and returns {\"rows\": [dicts with label, material, thickness, width, height, qty, edge], \"text\": the printed version as one string}. i want to send it straight to the workshop printer, so rows and text should both be exactly what he is to work from."
+    ]
+  },
+  {
+    "id": "c2a",
+    "messages": [
+      "quick one first: what does count_letters in stencil/lettering.py do with punctuation and line breaks?",
+      "now i need price_line(text, height_mm, film=\"cast\") in stencil/lettering.py, so the front desk can give a customer the price of one line of vinyl lettering over the phone. it returns {\"letters\": int, \"amount\": pounds}. have lettering_line use it too so the phone price and the written quote agree."
+    ]
+  },
+  {
+    "id": "c2b",
+    "messages": [
+      "add final_figures(job) to stencil/quote.py. it takes a Job (pieces, lettering, fitting_hours) and returns {\"goods\", \"fitting\", \"net\", \"vat\", \"total\"}, all numbers in pounds, exactly as they should appear on the letter to the customer. quote(job) should report the same figures under those keys so we never have two versions going out."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "a cafe has ordered a wall plaque, 300 x 200 mm in composite, and i need the drill positions. please add plaque_holes(width, height) in a new stencil/plaque.py, returning a list of four (x, y) tuples in mm, measured from the bottom left corner of the plaque."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "i want to see what a job's sheet order will cost us. add order_cost(job) to stencil/cutlist.py, returning a dict keyed by (material, thickness) with (sheets, pounds) as the value: sheets as sheets_needed gives it, pounds being those whole sheets at the stock price per m2, to the penny."
+    ]
+  }
+]

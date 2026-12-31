@@ -1,0 +1,93 @@
+[
+  {
+    "id": "c1",
+    "messages": [
+      {"role": "user", "text": "node --test is red on loans, says expected '2027-01-18' got '2027-02-01' for the cathedral one"},
+      {"role": "assistant", "text": "`dueDate` gives every lender 28 days. Is the test right that the cathedral is different, or is the test stale?"},
+      {"role": "user", "text": "test is right. their sets come back after 14 days, their own choir has them on a fortnight rota. just them"},
+      {"role": "assistant", "text": "Done: `dueDate` now uses 14 days for St Aldhelm Cathedral and 28 for everyone else. All tests pass."},
+      {"role": "user", "text": "good. other thing. sleep has 8 usable copies and we are 14, what happens to folders"},
+      {"role": "assistant", "text": "`buildFolders` hands numbers out in seat order until they run out, so seats 9 to 14 get nothing, which is the whole tenor and bass section."},
+      {"role": "user", "text": "lol yes the basses noticed. we'll have to do pairs, two to a copy. not writing it tonight though, just thinking it through"},
+      {"role": "assistant", "text": "Pairs make sense. Would you want them filled by seat, so neighbours share?"},
+      {"role": "user", "text": "neighbours yes but not just whoever. a pair is always inside one voice, an alto cant read over a tenors shoulder mid line"},
+      {"role": "assistant", "text": "Right, so pairs stay within a voice. When only a few copies are missing, someone has to decide who doubles up; I'd take the last seats."},
+      {"role": "user", "text": "no, the ones who've been with us longest double up first. they half know everything already"},
+      {"role": "assistant", "text": "Understood, most seasons first. That could still pull in a newcomer in a thin section."},
+      {"role": "user", "text": "never anyone in their first season. they're forever pencilling in breaths and need the page to themselves, even if that means someone else goes without for a bit"},
+      {"role": "assistant", "text": "Then first-season singers always get their own copy. In the pair, who physically holds it?"},
+      {"role": "user", "text": "lower seat number holds it, its in their folder. the other ones folder shows no number, just who to stand with"},
+      {"role": "assistant", "text": "Clear. When we do write it, `buildFolders` in src/folders.js is where it goes; the seasons and seat numbers are already in the data."},
+      {"role": "user", "text": "ok. can you rename folderSlip's -- to something a human reads, later. bed now"},
+      {"role": "assistant", "text": "Sure, I'll leave it as it is for tonight."}
+    ],
+    "decisions": [
+      {
+        "id": "c1a",
+        "about": "what goes into folders when there are fewer copies than singers",
+        "parts": [
+          "A shared copy is used by two singers of the same voice part, never across voices.",
+          "The singers with the most seasons are the first to be put into pairs.",
+          "Nobody in their first season ever shares; they always get a copy of their own.",
+          "The copy number goes in the folder of the lower seat number, and the partner's folder has no number but names whom to stand with."
+        ],
+        "tested": true,
+        "signs": ["two to a copy", "inside one voice", "longest double up", "first season", "lower seat number", "stand with"]
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "messages": [
+      {"role": "user", "text": "committee wants a shopping list by friday. is copiesToBuy any good"},
+      {"role": "assistant", "text": "It returns singers minus usable copies, floored at zero, and `shoppingList` skips borrowed pieces. It does nothing cleverer than that."},
+      {"role": "user", "text": "its not quite what we do at the counter. martin at the music shop only gives the discount on multiples of five so we round up to that"},
+      {"role": "assistant", "text": "So a shortfall of 6 becomes an order of 10. Should I change it now?"},
+      {"role": "user", "text": "not yet, treasurer hasnt signed off the budget. also the count is one short, accompanist always needs a copy too, mrs oduya plays from the vocal score"},
+      {"role": "assistant", "text": "Noted: one extra for the accompanist on top of the singers, added before rounding up to five."},
+      {"role": "user", "text": "yes before. and if we're only missing one or two after that we dont order at all, not worth the trip and people manage"},
+      {"role": "assistant", "text": "So the accompanist is counted, a gap of 1 or 2 means zero, and anything bigger goes up to the next five."},
+      {"role": "user", "text": "yep. whats this in the ci log: 'ExperimentalWarning: Type Stripping is an experimental feature'"},
+      {"role": "assistant", "text": "That is Node saying it loaded a .ts file. Nothing in this repository is TypeScript, so it probably comes from another step in the job; it doesn't affect our tests."},
+      {"role": "user", "text": "fine ignore. now folders for march, the order of stuff inside. currently its programme order right"},
+      {"role": "assistant", "text": "Yes, `buildFolders` follows the programme list exactly, including the encore wherever it is listed."},
+      {"role": "user", "text": "encores should sit right at the front, before the opener"},
+      {"role": "assistant", "text": "At the front rather than the back? I'd have expected them after the last piece."},
+      {"role": "user", "text": "front. people clap, folder is shut, they open it and the encore is the first thing there. leafing to the back takes ages"},
+      {"role": "assistant", "text": "That makes sense. The rest stays in programme order behind it."},
+      {"role": "user", "text": "yes. then borrowed music at the very end, after everything, even if its sung second. makes it quick to pull out and hand back on the night"},
+      {"role": "assistant", "text": "So anything with a `lender` moves to the back of the folder. Does the half matter?"},
+      {"role": "user", "text": "only that we slip a card in where the second half starts so nobody sings on into it. a blue one. it should show in the list too"},
+      {"role": "assistant", "text": "I can represent the card as its own entry among the folder items, placed before the first second-half piece."},
+      {"role": "user", "text": "good. dont touch the code yet, I want to print the current slips for tuesday first"},
+      {"role": "assistant", "text": "Leaving it alone. `folderSlip` on each result of `buildFolders` will print what you have today."},
+      {"role": "user", "text": "can it print in voice order instead of seat"},
+      {"role": "assistant", "text": "Seats are numbered S, A, T, B here, so seat order already is voice order."},
+      {"role": "user", "text": "ha, fine"}
+    ],
+    "decisions": [
+      {
+        "id": "c2a",
+        "about": "working out the number of new copies to order for a piece",
+        "parts": [
+          "The accompanist needs a copy too, so one is added to the number of singers.",
+          "If only one or two copies are missing after that, nothing is ordered.",
+          "A larger shortfall is rounded up to the next multiple of five."
+        ],
+        "tested": true,
+        "signs": ["multiples of five", "next five", "accompanist", "one or two", "mrs oduya"]
+      },
+      {
+        "id": "c2b",
+        "about": "arrangement of the items inside each concert folder",
+        "parts": [
+          "Encore pieces go at the very front of the folder, before the opening piece.",
+          "Borrowed pieces go at the very end of the folder, wherever they come in the programme.",
+          "A blue card, shown as an entry of its own, is put in where the second half starts."
+        ],
+        "tested": true,
+        "signs": ["at the front", "very end", "blue one", "slip a card", "hand back"]
+      }
+    ]
+  }
+]

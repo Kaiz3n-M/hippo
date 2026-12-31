@@ -1,0 +1,40 @@
+[
+ {
+  "id": "c1b",
+  "messages": [
+   "what does the allowed argument of take() in larder/stock.py get passed? a one line answer will do.",
+   "Volunteers say the wrong tins and packets leave the shelf when a parcel is made up. Fix how build_parcel(household, lots, site=None, today=None) in larder/packing.py chooses lots; today is a datetime.date, added in case you need it. It should still return {code, lines: [{lot, product, category, qty}], missing: {category: quantity}} and leave the lots unchanged."
+  ]
+ },
+ {
+  "id": "c3a",
+  "messages": [
+   "Some households are in with a new voucher very often and the desk has nothing to go on. Make check_visit(household, visits, today) in larder/handout.py deal with that. visits holds every voucher ever presented, collected ones with their date as an ISO string. Keep returning {\"ok\": bool, \"reason\": str}; further keys are fine if there is more to tell the volunteer."
+  ]
+ },
+ {
+  "id": "c5c",
+  "messages": [
+   "can you add a test that on_hand() in larder/stock.py returns an empty dict for no lots?",
+   "When a shelf is empty the household just goes home with less. Sort out what build_parcel(household, lots, site=None) in larder/packing.py gives them then. It should still return {code, lines: [{lot, product, category, qty}], missing: {category: quantity}}, and packing_slip(parcel) should print the slip for it as a string."
+  ]
+ },
+ {
+  "id": "c7a",
+  "messages": [
+   "The council queried last month's figures. Change monthly_summary(month, visits, households, donations) in larder/report.py so it returns what should be sent to them. month is 'YYYY-MM' and the other arguments are as now. Keep it a dict with month, parcels, people and donated_kg, and add any other figure under a plain name; summary_text(summary) should print them as a string."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "Add the new St Anne's hall session, site id st_annes, to data/parcels.json. Its parcels: single gets 1 cereal, 1 pasta, 2 soup, 2 tinned_veg; small 1 cereal, 2 pasta, 3 soup, 3 tinned_veg; medium 2 cereal, 3 pasta, 4 soup, 5 tinned_veg; large 3 cereal, 4 pasta, 5 soup, 7 tinned_veg. I'll try it with contents(size, \"st_annes\") and build_parcel in larder/packing.py."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "Add check_delivery(items, today) to larder/intake.py so a whole box can be checked at once: items is a list of dicts as check_item takes them. Return {\"accepted\": [item, ...], \"rejected\": [(item, reason), ...]}, each in the order given, judged the same way check_item does."
+  ]
+ }
+]

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "c2a",
+    "messages": [
+      "what does applianceStatus in src/defects.js return for an at-risk fault found 100 days ago? just explain it.",
+      "add recordFindings(register, findings) to src/defects.js and export it. findings is what the sweep noted on a visit, an array of {applianceId, code, severity, date}, some of which may be faults we have seen on that appliance before. return the new register as an array of entries shaped like addDefect makes them (plus any field you need), leaving the input untouched."
+    ]
+  },
+  {
+    "id": "c3a",
+    "messages": [
+      "we need to chase people who got a first reminder and haven't answered. add secondReminders(customers, sent, today) to src/reminders.js and export it. sent is an array of {customerId, due, sentOn} for the first reminders that went out, dates as YYYY-MM-DD. return an array of {customerId, due, channel, text}, one for each chaser to go out today."
+    ]
+  },
+  {
+    "id": "c4b",
+    "messages": [
+      "the printed sheet for the van needs doing properly. update daySheet(plan, customers) in src/rounds.js so it says what the sweep should have in front of him for the day. same inputs as now (plan from planDay, the customer records) and it still returns an array of strings, one per printed line."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "we've just signed up a farmhouse with a wood stove and an oil boiler, both swept by us today. add signUp(customer, sweptOn) to src/visits.js and export it: customer is a record like those in data/customers.json without lastSwept or due on the appliances, sweptOn is YYYY-MM-DD. return the customer with lastSwept and due filled in on every appliance, so we know when we're next there."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "add dueBetween(customers, from, to) to src/visits.js and export it. it takes the customer records and two YYYY-MM-DD dates and returns an array of {customerId, applianceId, due} for every appliance whose due date falls from the first to the second, both days included, earliest first."
+    ]
+  }
+]

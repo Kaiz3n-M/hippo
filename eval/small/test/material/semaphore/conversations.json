@@ -1,0 +1,822 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "hi. tobias says his cert ran out on the 2nd but the training officer says hes fine till june. who is right"
+   },
+   {
+    "role": "assistant",
+    "text": "`certificate_valid` compares the date with `cert_expires` itself, so the code says he stopped on 2 May. If the service counts it differently, the code is what needs changing."
+   },
+   {
+    "role": "user",
+    "text": "training officer is right. the card says may, we take it to the last day of the month, always have"
+   },
+   {
+    "role": "assistant",
+    "text": "Then a certificate expiring any day in May counts up to and including 31 May. I'll use `calendar.monthrange` so February comes out right."
+   },
+   {
+    "role": "user",
+    "text": "do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Done: `certificate_valid` now moves the expiry to the last day of its month before comparing. 1 June is the first day he would be refused."
+   },
+   {
+    "role": "user",
+    "text": "good. also the test runner printed a DeprecationWarning yesterday, something about datetime"
+   },
+   {
+    "role": "assistant",
+    "text": "I don't see any use of `utcnow` or other deprecated calls in the package. Do you still have the warning text?"
+   },
+   {
+    "role": "user",
+    "text": "nah lost it. ignore"
+   },
+   {
+    "role": "assistant",
+    "text": "Alright. If it shows up again, `python3 -W error::DeprecationWarning -m unittest` will point to the line."
+   },
+   {
+    "role": "user",
+    "text": "next thing is suggest(). its alphabetical so ibarra gets asked for everything and Wren never. dont change it tonight, im still thinking"
+   },
+   {
+    "role": "assistant",
+    "text": "It sorts by surname then first name after filtering on level, certificate and availability. Would ordering by longest time since the last duty suit you?"
+   },
+   {
+    "role": "user",
+    "text": "for most people yes, whoever has waited longest goes first. someone whos never done one counts as waiting the longest"
+   },
+   {
+    "role": "assistant",
+    "text": "`last_duty_date` in members.py already gives that, ignoring cancelled duties. Members with no date would sort to the front."
+   },
+   {
+    "role": "user",
+    "text": "except the new ones. anyone in their first six months goes above everybody, no matter when they last did one. we lost two last year because they joined and then heard nothing"
+   },
+   {
+    "role": "assistant",
+    "text": "So newcomers, by their `joined` date, form a first block, and the waiting time only orders people within a block."
+   },
+   {
+    "role": "user",
+    "text": "yes"
+   },
+   {
+    "role": "assistant",
+    "text": "Should drivers be treated any differently? I see a `driver` ticket on some members."
+   },
+   {
+    "role": "user",
+    "text": "oh good point. put them at the very bottom. they need to stay free for the ambulance, if they take a foot duty we cant crew it"
+   },
+   {
+    "role": "assistant",
+    "text": "Even a driver who joined last month?"
+   },
+   {
+    "role": "user",
+    "text": "even then"
+   },
+   {
+    "role": "assistant",
+    "text": "Then drivers come after all non-drivers, and the same ordering applies among themselves. I'll leave `suggest` as it is until you want it changed."
+   },
+   {
+    "role": "user",
+    "text": "ta. whats the command to run just one test file again"
+   },
+   {
+    "role": "assistant",
+    "text": "`python3 -m unittest tests.test_rota` from the project folder."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "until which day a member's first aid certificate still counts",
+    "parts": [
+     "A certificate counts up to and including the last day of the month in which it expires.",
+     "A member is refused from the first day of the following month."
+    ],
+    "tested": false,
+    "signs": [
+     "last day of the month",
+     "card says may",
+     "31 may"
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "in what order members are suggested for a place on a duty",
+    "parts": [
+     "Members in their first six months with the service come before all other non-drivers, however recently they served.",
+     "Members with the driver ticket go to the bottom of the list, even newly joined ones, so they stay free for the ambulance.",
+     "Within each group the one who has waited longest since a last duty comes first, and somebody who never had one counts as longest."
+    ],
+    "tested": true,
+    "signs": [
+     "first six months",
+     "very bottom",
+     "waited longest",
+     "free for the ambulance"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the hours sheet for the half marathon looks short. 5 hours for d102?"
+   },
+   {
+    "role": "assistant",
+    "text": "D102 is 08:30 to 13:30, so five hours is the opening time only. Does the service count anything around it?"
+   },
+   {
+    "role": "user",
+    "text": "yes, people are there before. hours run from call time, which is 45 minutes before doors, to 30 min after close"
+   },
+   {
+    "role": "assistant",
+    "text": "Then D102 is 6.25 hours each. `call_time` exists for the reminders, so I'd add an `end_time` and have `duty_hours` use both."
+   },
+   {
+    "role": "user",
+    "text": "go"
+   },
+   {
+    "role": "assistant",
+    "text": "Changed. `duty_hours` now runs from `call_time` to `end_time`, and D102 comes out at 6.25."
+   },
+   {
+    "role": "user",
+    "text": "what about one that goes past midnight, we had a nye one once"
+   },
+   {
+    "role": "assistant",
+    "text": "`closing` adds a day when the closing time is not after the opening time, so 20:00 to 01:00 counts as five hours of opening."
+   },
+   {
+    "role": "user",
+    "text": "nice"
+   },
+   {
+    "role": "assistant",
+    "text": "The stay-on time is added after that, so the same duty credits 6.25 hours."
+   },
+   {
+    "role": "user",
+    "text": "can you rename STAY_AFTER to something clearer"
+   },
+   {
+    "role": "assistant",
+    "text": "I could call it `PACK_UP_TIME`. It is only used by `end_time`, so the change is two lines."
+   },
+   {
+    "role": "user",
+    "text": "hm no leave it, stay after is what we say anyway"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, left as it is."
+   },
+   {
+    "role": "user",
+    "text": "why does wc say duties.json has 9 lines, we have 7 duties"
+   },
+   {
+    "role": "assistant",
+    "text": "The two extra lines are the opening and closing brackets; each duty sits on one line between them."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how many hours a member gets for serving at an event",
+    "parts": [
+     "Hours start at the call time, 45 minutes before the doors open.",
+     "Hours end 30 minutes after the event closes."
+    ],
+    "tested": false,
+    "signs": [
+     "call time",
+     "45 minutes",
+     "30 min after"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "reminder for the concert went out saying 19:00 and two people turned up at 19:00"
+   },
+   {
+    "role": "assistant",
+    "text": "The text should give the time people need to be there. Is that the call time, 45 minutes before the doors open?"
+   },
+   {
+    "role": "user",
+    "text": "yes, always the call time, never the doors time. nobody cares when the public get in"
+   },
+   {
+    "role": "assistant",
+    "text": "`reminder` now formats `call_time(duty)`, so the concert text reads \"Please be there by 18:15\"."
+   },
+   {
+    "role": "user",
+    "text": "good. is it still under 160 chars"
+   },
+   {
+    "role": "assistant",
+    "text": "For the longest venue in the data it is about 100 characters, and it is cut at 160 in any case."
+   },
+   {
+    "role": "user",
+    "text": "market square got cancelled the friday before, meera wasnt on it but owen and nadia were and they were not happy"
+   },
+   {
+    "role": "assistant",
+    "text": "Because they get no hours? `credited` returns zero for any cancelled duty."
+   },
+   {
+    "role": "user",
+    "text": "thats it. theyd kept the day free. not for now, but when we fix it: if its called off less than 48 hours before doors open, everyone on the team still gets credit"
+   },
+   {
+    "role": "assistant",
+    "text": "The data has `cancelled_at`, so that can be worked out. Would they get the full hours the duty would have been?"
+   },
+   {
+    "role": "user",
+    "text": "no, flat 2 hours"
+   },
+   {
+    "role": "assistant",
+    "text": "So 2 hours flat for a late cancellation, whatever the planned length. And with more notice than 48 hours?"
+   },
+   {
+    "role": "user",
+    "text": "nothing, same as now"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood."
+   },
+   {
+    "role": "user",
+    "text": "also d107 has 1500 expected and suggest let me put two first aiders on it"
+   },
+   {
+    "role": "assistant",
+    "text": "`is_covered` only counts heads at the moment. Should large events require a particular level?"
+   },
+   {
+    "role": "user",
+    "text": "over 500 expected needs one of the team to be a leader"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll add that: above 500, `open_places` asks for a leader if the team has none, and `is_covered` is false without one. Exactly 500 does not require it."
+   },
+   {
+    "role": "user",
+    "text": "right"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, with a test on D107."
+   },
+   {
+    "role": "user",
+    "text": "back to the cancelled ones for a sec. rosa (chair) is strict about the long service thing"
+   },
+   {
+    "role": "assistant",
+    "text": "`award_total` uses the same `credited` function as the yearly total, so the 2 hours would appear in both unless they are separated."
+   },
+   {
+    "role": "user",
+    "text": "they have to be separated. the 2 hours help you reach your yearly minimum but they dont go towards the 500 for the award. award is for hours actually stood at events"
+   },
+   {
+    "role": "assistant",
+    "text": "Then `year_total` includes them and `award_total` leaves them out. I'll keep that for when you fix cancellations."
+   },
+   {
+    "role": "user",
+    "text": "ta. whats a good commit message for the leader thing"
+   },
+   {
+    "role": "assistant",
+    "text": "\"Require a leader on duties expecting more than 500 people\" says it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "what hours members get when a duty is called off",
+    "parts": [
+     "If a duty is cancelled less than 48 hours before the doors open, everyone on its team is credited a flat 2 hours.",
+     "A duty cancelled with more notice credits nothing.",
+     "The 2 hours count towards the annual minimum but not towards the long service award."
+    ],
+    "tested": true,
+    "signs": [
+     "48 hours",
+     "flat 2 hours",
+     "towards the 500",
+     "yearly minimum"
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "which time of day a reminder text tells a member",
+    "parts": [
+     "The reminder gives the call time to be there by.",
+     "It never gives the time the doors open."
+    ],
+    "tested": false,
+    "signs": [
+     "always the call time",
+     "doors time"
+    ]
+   },
+   {
+    "id": "c3c",
+    "about": "what team a large event needs before it counts as covered",
+    "parts": [
+     "A duty expecting more than 500 people needs at least one leader on its team.",
+     "A duty expecting exactly 500 or fewer needs no leader."
+    ],
+    "tested": false,
+    "signs": [
+     "over 500",
+     "be a leader"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "callum wants to hand his regatta shift to lucia. can the code do swaps"
+   },
+   {
+    "role": "assistant",
+    "text": "Not yet. I can add a `swap` function that takes the person leaving and the person coming in. Are there limits on who can replace whom?"
+   },
+   {
+    "role": "user",
+    "text": "the one coming in has to hold the same level or higher. a leader cant be swapped for a first aider"
+   },
+   {
+    "role": "assistant",
+    "text": "Added: `swap` refuses a lower level, then runs the usual checks on certificate and availability."
+   },
+   {
+    "role": "user",
+    "text": "good. lucia is same level so fine"
+   },
+   {
+    "role": "assistant",
+    "text": "She has not said yes for 16 May, though, so `is_free` would turn her down until that is recorded."
+   },
+   {
+    "role": "user",
+    "text": "ill ask her. while im on the regatta, it says covered with callum and meera. it isnt"
+   },
+   {
+    "role": "assistant",
+    "text": "`is_covered` treats two as a full team. What does the regatta need?"
+   },
+   {
+    "role": "user",
+    "text": "three there. coldharbour regatta only, one has to stay on the pontoon while the other two treat"
+   },
+   {
+    "role": "assistant",
+    "text": "Then `team_size` returns 3 for that venue and 2 for everything else, and `open_places` follows from it."
+   },
+   {
+    "role": "user",
+    "text": "yes do that"
+   },
+   {
+    "role": "assistant",
+    "text": "Done. D105 now shows one open place."
+   },
+   {
+    "role": "user",
+    "text": "my editor keeps adding a blank line at the end of the json files, does it matter"
+   },
+   {
+    "role": "assistant",
+    "text": "No, `json.load` ignores trailing whitespace. It only shows up in the diff."
+   },
+   {
+    "role": "user",
+    "text": "ok cool"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything else for the regatta?"
+   },
+   {
+    "role": "user",
+    "text": "no thats it"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "who may take over a place that another member gives up",
+    "parts": [
+     "The member coming in must hold the same level as the one leaving, or a higher one.",
+     "The usual checks on certificate and availability still apply to the one coming in."
+    ],
+    "tested": false,
+    "signs": [
+     "same level",
+     "higher",
+     "swapped for"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "suggest just offered me owen for the 9th and owen never replied to anything"
+   },
+   {
+    "role": "assistant",
+    "text": "`is_free` checks that the date is in the member's `available` list, so he should not be offered. Which duty was it?"
+   },
+   {
+    "role": "user",
+    "text": "ah it was my old spreadsheet, not this. but check: no answer means no, right? never treat silence as yes"
+   },
+   {
+    "role": "assistant",
+    "text": "That is how it works: only dates a member has answered yes to are in `available`, and everything else counts as unavailable."
+   },
+   {
+    "role": "user",
+    "text": "good keep it that way"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll leave it and it's noted in the README under availability."
+   },
+   {
+    "role": "user",
+    "text": "now the noticeboard sheet. it goes up in the scout hall"
+   },
+   {
+    "role": "assistant",
+    "text": "`noticeboard` prints each duty of the month with full names and \"(vacant)\" for empty places. What needs to change?"
+   },
+   {
+    "role": "user",
+    "text": "loads but not this week. first, the hall is used by the public so no full surnames up there"
+   },
+   {
+    "role": "assistant",
+    "text": "First name only, or first name and initial?"
+   },
+   {
+    "role": "user",
+    "text": "first name plus initial. we have two Rosas some years. \"Rosa I.\" like that"
+   },
+   {
+    "role": "assistant",
+    "text": "So each line under a duty would read like \"Rosa I.\", while the rest of the package keeps full names."
+   },
+   {
+    "role": "user",
+    "text": "yeah. and the empty places. \"(vacant)\" nobody does anything. i want a line they can write on"
+   },
+   {
+    "role": "assistant",
+    "text": "A row of underscores? It could be followed by the level needed, so a first aider doesn't sign up for a leader place."
+   },
+   {
+    "role": "user",
+    "text": "ten underscores then the level, perfect"
+   },
+   {
+    "role": "assistant",
+    "text": "Then an open leader place prints as `__________ leader`."
+   },
+   {
+    "role": "user",
+    "text": "is there a way to see the output without writing a script"
+   },
+   {
+    "role": "assistant",
+    "text": "`python3 -c \"from semaphore import notices, duties, members; print(notices.noticeboard(duties.load_duties(), members.load_members(), 2026, 5))\"`"
+   },
+   {
+    "role": "user",
+    "text": "ha long. ok"
+   },
+   {
+    "role": "assistant",
+    "text": "I could add a small `__main__` if you use it often."
+   },
+   {
+    "role": "user",
+    "text": "no. but look, the 23rd is missing from that output"
+   },
+   {
+    "role": "assistant",
+    "text": "D106 is cancelled and `noticeboard` skips cancelled duties."
+   },
+   {
+    "role": "user",
+    "text": "thats how we had three people stood in market square in the rain. it has to stay on the sheet with CANCELLED on it"
+   },
+   {
+    "role": "assistant",
+    "text": "Keep its date, venue and times, and mark it. Should the names still be listed under it?"
+   },
+   {
+    "role": "user",
+    "text": "no names, no blanks, just the line marked"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood. I'll keep these for when you want the sheet redone."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "what the monthly rota sheet pinned up in the hall shows",
+    "parts": [
+     "Members appear as first name and surname initial, such as Rosa I., never with the full surname.",
+     "Each unfilled place is a row of ten underscores followed by the level needed, to be written on.",
+     "A cancelled duty stays on the sheet marked CANCELLED, with no names and no blank places under it."
+    ],
+    "tested": true,
+    "signs": [
+     "underscores",
+     "plus initial",
+     "full surnames",
+     "marked"
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "whether a member who never answered may be offered a date",
+    "parts": [
+     "A member who has not answered for a date counts as unavailable on it.",
+     "Silence is never treated as a yes."
+    ],
+    "tested": false,
+    "signs": [
+     "no answer means no",
+     "silence"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "annual hours. rosa has 2 training evenings plus some random first aid courses, does all of it count"
+   },
+   {
+    "role": "assistant",
+    "text": "`year_total` adds duty hours and all training sessions of that year. Is there a limit?"
+   },
+   {
+    "role": "user",
+    "text": "12 hours of training a year max. otherwise people hit the minimum without ever doing a duty"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll cap `training_total` at 12 hours per calendar year before it is added."
+   },
+   {
+    "role": "user",
+    "text": "yes"
+   },
+   {
+    "role": "assistant",
+    "text": "Done, and there is a test with a 20 hour entry that comes out as 12."
+   },
+   {
+    "role": "user",
+    "text": "and the minimum is still 40 right"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, `ANNUAL_MINIMUM` is 40 and `meets_minimum` compares with it."
+   },
+   {
+    "role": "user",
+    "text": "can the report show who is under"
+   },
+   {
+    "role": "assistant",
+    "text": "`annual_report` gives surname, first name and total; filtering it for totals below 40 is one line. Do you want a function for that?"
+   },
+   {
+    "role": "user",
+    "text": "not yet, ill eyeball it"
+   },
+   {
+    "role": "assistant",
+    "text": "Alright."
+   },
+   {
+    "role": "user",
+    "text": "the laptop says python 3.12, the old pc says 3.9. problem?"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing here needs more than 3.8, so both will run it."
+   },
+   {
+    "role": "user",
+    "text": "great"
+   },
+   {
+    "role": "assistant",
+    "text": "If the old PC ever complains, send me the line."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "how much training evenings contribute to a member's yearly hours",
+    "parts": [
+     "No more than 12 hours of training count in a calendar year.",
+     "The cap applies before training is added to duty hours for the annual minimum."
+    ],
+    "tested": false,
+    "signs": [
+     "12 hours",
+     "hours of training"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c7",
+  "messages": [
+   {
+    "role": "user",
+    "text": "we sent a text to about everyone for the carnival and got a complaint from someone who moved away in 2024"
+   },
+   {
+    "role": "assistant",
+    "text": "`shortfall_recipients` takes everybody with a valid certificate and a suitable level. Should members who have stopped doing duties be left out?"
+   },
+   {
+    "role": "user",
+    "text": "yes. no duty in 12 months = reserve list, no texts"
+   },
+   {
+    "role": "assistant",
+    "text": "And someone who joined recently and has not had a duty yet?"
+   },
+   {
+    "role": "user",
+    "text": "not reserve obviously, they just started"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll add `on_reserve` to members.py: no duty in the past 365 days and joined more than that long ago. Reserve members are skipped by the texts."
+   },
+   {
+    "role": "user",
+    "text": "do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Done. None of the seven in the data is on reserve today."
+   },
+   {
+    "role": "user",
+    "text": "the sms provider invoice was 3x last month btw"
+   },
+   {
+    "role": "assistant",
+    "text": "That fits texting every qualified member for each gap. Do you want to narrow who gets asked?"
+   },
+   {
+    "role": "user",
+    "text": "yeah but later, after the summer. for a start never more than 8 people for one duty"
+   },
+   {
+    "role": "assistant",
+    "text": "Which eight? In file order it would be the same people every time."
+   },
+   {
+    "role": "user",
+    "text": "the ones with the fewest hours so far this year. keeps the usual keen lot from getting it all again"
+   },
+   {
+    "role": "assistant",
+    "text": "`year_total` can rank them, lowest first, and the list is cut at eight."
+   },
+   {
+    "role": "user",
+    "text": "does the provider have a test mode"
+   },
+   {
+    "role": "assistant",
+    "text": "I can't tell from this repository; nothing here calls a provider, the function only returns ids. Their account page or docs would say."
+   },
+   {
+    "role": "user",
+    "text": "ok. and dont ask anyone whos already got a duty that week"
+   },
+   {
+    "role": "assistant",
+    "text": "Calendar week, or seven days either side?"
+   },
+   {
+    "role": "user",
+    "text": "monday to sunday. one a week is enough for a volunteer"
+   },
+   {
+    "role": "assistant",
+    "text": "So anyone on a duty that is not cancelled in the same Monday to Sunday week is skipped, before the eight are picked."
+   },
+   {
+    "role": "user",
+    "text": "right. also we text way too early, people say yes in march and forget"
+   },
+   {
+    "role": "assistant",
+    "text": "How close to the duty should it be before asking?"
+   },
+   {
+    "role": "user",
+    "text": "10 days. if its further off than that send nothing at all"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the function returns an empty list while the duty is more than 10 days after `today`, and on the tenth day it starts returning names."
+   },
+   {
+    "role": "user",
+    "text": "good. thats after summer, leave it"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c7a",
+    "about": "which members stop getting texts after being away a long time",
+    "parts": [
+     "A member with no duty in the past twelve months is on the reserve list and is sent no texts.",
+     "Somebody who joined within those twelve months is not put on the reserve list."
+    ],
+    "tested": false,
+    "signs": [
+     "reserve list",
+     "no duty in 12 months"
+    ]
+   },
+   {
+    "id": "c7b",
+    "about": "who is asked by text to fill an empty place on a duty",
+    "parts": [
+     "At most eight members are asked for one duty, those with the fewest hours so far this year first.",
+     "Nobody is asked who already has a duty in the same Monday to Sunday week.",
+     "While the duty is more than 10 days away nobody is asked at all."
+    ],
+    "tested": true,
+    "signs": [
+     "more than 8",
+     "fewest hours",
+     "monday to sunday",
+     "10 days"
+    ]
+   }
+  ]
+ }
+]

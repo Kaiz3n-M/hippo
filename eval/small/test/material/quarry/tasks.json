@@ -1,0 +1,40 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "when a slab has been sawn, whatever is left of it just vanishes from our books. please add book_offcuts(slabs, slab_id, placements, on) to quarry/stock.py. slabs is the rack as a list of Slab, placements is what lay_out returned for that slab, on is the sawing date as YYYY-MM-DD. it should return the new rack as a list of Slab, showing how things stand after the cut."
+    ]
+  },
+  {
+    "id": "c3b",
+    "messages": [
+      "before the next thing, could you add a short docstring to weight() in quarry/transport.py?",
+      "the drivers aren't happy with how plan_loads in quarry/transport.py spreads an order over the runs of a truck. please rework it. it gets a list of (Piece, kg) pairs and a truck dict like {\"name\": \"van\", \"payload_kg\": 1100}, and should keep returning a list of runs, each a list of piece ids, in the order the runs are to be driven and the ids in the order they are loaded."
+    ]
+  },
+  {
+    "id": "c5b",
+    "messages": [
+      "can you tell me in two lines what matching() in quarry/stock.py returns?",
+      "I want the computer to say which slabs an order gets sawn from. add choose_slabs(slabs, material, thickness, pieces) to quarry/stock.py: slabs is the rack (list of Slab), pieces a list of Piece from cutting.py. return {\"slabs\": [(slab id, [piece ids])], \"unplaced\": [piece ids]}, slabs listed in the order they should be sawn. use lay_out to see what fits on a slab."
+    ]
+  },
+  {
+    "id": "c7a",
+    "messages": [
+      "we keep having arguments over the waste line on quotes. please put it right in quote() in quarry/pricing.py. make the last argument the Slab the job is cut from (slab=None) in place of slab_area, so the call is quote(pieces, material, rates, slab). keep the return as {lines: [(label, amount)], net, vat, total}, with anything charged for unused stone appearing in lines."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "we've got a delivery for a customer in Harrowfield, a village inland. please add pack_order(pieces, thickness, material, town) to quarry/transport.py: pieces is a list of Piece, thickness in cm, density from data/rates.json. it should box the pieces up in the order given and return a list of crates, each {\"pieces\": [ids], \"kg\": total weight}."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "for the order board I need to know what comes after where an order is now. please add next_stage(order) to quarry/orders.py. it takes an Order and returns the name of the stage in STAGES that follows order.stage, as a string, or None once the order is delivered."
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+[
+  { "id": "rib-steel-54", "supplier": "Varga Frames", "have": 30, "min": 24 },
+  { "id": "rib-steel-61", "supplier": "Varga Frames", "have": 9, "min": 24 },
+  { "id": "rib-fibre-61", "supplier": "Varga Frames", "have": 14, "min": 24 },
+  { "id": "runner-10", "supplier": "Varga Frames", "have": 6, "min": 6 },
+  { "id": "handle-crook-maple", "supplier": "Oakhanger Wood", "have": 2, "min": 4 },
+  { "id": "ferrule-19", "supplier": "Pellow Brass", "have": 11, "min": 10 },
+  { "id": "ferrule-22", "supplier": "Pellow Brass", "have": 3, "min": 10 },
+  { "id": "thread-waxed", "supplier": "Pellow Brass", "have": 5, "min": 2 }
+]

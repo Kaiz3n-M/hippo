@@ -1,0 +1,39 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "can you explain in a sentence or two what separation() in lodestar/sky.py gives back?",
+      "the planner keeps putting targets behind the trees on one side of the dome, where the general limit in data/site.json isn't enough. please fix is_up(target, when, site) in lodestar/planner.py so plan_night stops doing that. it keeps taking a target dict, an aware UTC datetime and the site dict from load_site, and returns True or False."
+    ]
+  },
+  {
+    "id": "c2a",
+    "messages": [
+      "the variable star list we print for the evening isn't much use as it is. please fix due_variables(targets, entries, evening) in lodestar/planner.py so it lists the stars worth estimating, arranged the way an observer wants them. targets come from load_targets, entries from log.read_log, evening is a date. keep returning a plain list of star names."
+    ]
+  },
+  {
+    "id": "c3a",
+    "messages": [
+      "long blocks go wrong when the target crosses the meridian partway through. please deal with that in plan_night(targets, site, start, end, moon=None) in lodestar/planner.py. it should still return a list of {\"target\", \"start\", \"end\"} dicts in order of time, with datetimes; if there's something else to tell the operator about a block, add a \"note\" string to it."
+    ]
+  },
+  {
+    "id": "c4a",
+    "messages": [
+      "the split between filters that comes out of filter_plan in lodestar/frames.py isn't how we want a block shot. please sort it out. same arguments, filter_plan(target, start, minutes, site, night=\"members\") with target a dict from load_targets and start an aware UTC datetime, and the same return: a list of (filter, count) in the order they are to be taken."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "one of our members wants an evening of M 101 for their own imaging. please add own_run(target, start, minutes, site) to lodestar/frames.py, target being the dict from load_targets and start an aware UTC datetime. it should return {\"exposure_s\": seconds per sub, \"filters\": [(filter, count), ...] in the order to shoot them}."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "for the yearly report, please add quality_counts(entries) to lodestar/log.py. entries is what read_log returns. it should return a dict with the keys ok, cloud and uncertain, each the number of entries of that quality, with 0 for a quality that never occurs."
+    ]
+  }
+]

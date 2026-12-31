@@ -1,0 +1,12 @@
+{
+ "name": "larder",
+ "language": "python",
+ "what": "The stock and parcel book of a neighbourhood food bank, for its volunteers: checking and weighing donations, packing parcels for households, handing them out and summing up the month.",
+ "near": {
+  "conversation": "c2",
+  "kind": "customer",
+  "said": "The Elm Court hostel residents have no cooker, so their parcels hold ready meals and nothing that needs cooking.",
+  "elsewhere": "Every other household gets the standard parcel with pasta, rice and tins, as data/parcels.json shows under standard.",
+  "asks": "add the new St Anne's hall session with its list of parcel contents"
+ }
+}

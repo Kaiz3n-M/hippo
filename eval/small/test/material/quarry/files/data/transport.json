@@ -1,0 +1,7 @@
+{
+  "crate_limit_kg": 1200,
+  "trucks": [
+    {"name": "flatbed", "payload_kg": 3500},
+    {"name": "van", "payload_kg": 1100}
+  ]
+}

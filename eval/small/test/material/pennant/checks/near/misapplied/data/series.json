@@ -1,0 +1,22 @@
+{
+  "spring-sunday": {
+    "name": "Spring Sunday Series",
+    "day": "Sunday",
+    "discard_after": [[5, 1], [9, 2]]
+  },
+  "summer-saturday": {
+    "name": "Summer Saturday Series",
+    "day": "Saturday",
+    "discard_after": [[5, 1], [9, 2]]
+  },
+  "wednesday-evening": {
+    "name": "Wednesday Evenings",
+    "day": "Wednesday",
+    "discard_after": []
+  },
+  "autumn-sunday": {
+    "name": "Autumn Sunday Series",
+    "day": "Sunday",
+    "discard_after": []
+  }
+}

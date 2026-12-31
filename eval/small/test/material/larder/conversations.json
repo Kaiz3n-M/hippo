@@ -1,0 +1,784 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "check_item is turning away half of saturdays tins. whats the rule in there right now"
+   },
+   {
+    "role": "assistant",
+    "text": "At the moment anything past its best-before date is refused, tins included, because the date is compared straight against today."
+   },
+   {
+    "role": "user",
+    "text": "thats wrong. tins are fine for ages after. we take tins up to 6 months past, packets like pasta or cereal only 30 days"
+   },
+   {
+    "role": "assistant",
+    "text": "So two grace periods on best-before: 180 days for tinned meat, veg, fruit and soup, 30 for everything else with that kind of date. Should use-by items get any grace?"
+   },
+   {
+    "role": "user",
+    "text": "god no. opposite, they need at least 2 days left or we cant get them out before they turn"
+   },
+   {
+    "role": "assistant",
+    "text": "Use-by needs two days or more remaining, and with no date it's refused. I've put all of that in check_item."
+   },
+   {
+    "role": "user",
+    "text": "nice. also the tests take forever to start on the old mac, anything to do"
+   },
+   {
+    "role": "assistant",
+    "text": "The suite itself runs in milliseconds, so the wait is probably Python starting up and writing caches on a slow disk. Running python3 -B -m unittest skips the cache writing."
+   },
+   {
+    "role": "user",
+    "text": "meh. leave it"
+   },
+   {
+    "role": "user",
+    "text": "different thing. packing. take() just goes down the list, so whatever arrived first goes out first"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, it uses lots in the order listed, which is arrival order. The usual change would be to sort by date so the soonest to expire goes first."
+   },
+   {
+    "role": "user",
+    "text": "soonest first yes but theres a catch. a parcel can sit 4 days before anyone collects it. we had a lady open one at home with yoghurt long gone"
+   },
+   {
+    "role": "assistant",
+    "text": "Then very short-dated lots need keeping out. What margin do you want?"
+   },
+   {
+    "role": "user",
+    "text": "anything with 5 days or less left never goes in a parcel. goes on the open table at the session instead, people take it and eat it that night"
+   },
+   {
+    "role": "assistant",
+    "text": "Five days or fewer means open table, never a parcel. And lots with no date at all, such as some donations of loose goods: should they be used last?"
+   },
+   {
+    "role": "user",
+    "text": "no first. if it hasnt got a date its usually been in someones cupboard since forever, shift it before the dated stuff"
+   },
+   {
+    "role": "assistant",
+    "text": "Undated lots go ahead of dated ones, then dated ones by nearest date."
+   },
+   {
+    "role": "user",
+    "text": "dont change take() today, sana is halfway through the shelf count and i dont want the picks moving under her"
+   },
+   {
+    "role": "assistant",
+    "text": "Left as it is."
+   },
+   {
+    "role": "user",
+    "text": "also while you remember. when we do it, no more than two of the same product in one parcel. someone got five tins of the same mushroom soup last week"
+   },
+   {
+    "role": "assistant",
+    "text": "So after two units of one product, the picking moves to the next product in that category even if the first still has stock."
+   },
+   {
+    "role": "user",
+    "text": "yep"
+   },
+   {
+    "role": "user",
+    "text": "whats the python for todays date again"
+   },
+   {
+    "role": "assistant",
+    "text": "date.today() after from datetime import date. The functions here take today as an argument, which keeps them easy to test."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "which donated items are accepted according to the date on them",
+    "parts": [
+     "Tinned goods are accepted up to 180 days past their best-before date.",
+     "Other best-before goods, such as packets, are accepted only up to 30 days past the date.",
+     "Use-by items need at least 2 days left, because otherwise they cannot be handed out in time."
+    ],
+    "tested": false,
+    "signs": [
+     "6 months past",
+     "only 30 days",
+     "2 days left"
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "how lots are chosen from the shelves for a parcel",
+    "parts": [
+     "A lot with 5 days or fewer left on its date never goes into a parcel and is put on the open table, because parcels can wait 4 days for collection.",
+     "Lots with no date are used before any dated lot.",
+     "A parcel holds no more than two units of the same product, however much stock of it there is."
+    ],
+    "tested": true,
+    "signs": [
+     "open table",
+     "5 days or less",
+     "no first",
+     "same product"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. the large families complained the parcels are the same as for three people"
+   },
+   {
+    "role": "assistant",
+    "text": "contents() picks by size band: one person, two to three, four to five, then six and up. The counts for each are in data/parcels.json, so it is worth checking which band they fell in."
+   },
+   {
+    "role": "user",
+    "text": "they were 4. and medium is what exactly"
+   },
+   {
+    "role": "assistant",
+    "text": "Medium has 2 cereal, 3 pasta, 2 rice, 4 tinned meat, 6 veg, 3 fruit, 4 soup and 3 milk, against 1, 2, 1, 3, 4, 2, 3 and 2 for small."
+   },
+   {
+    "role": "user",
+    "text": "ok so its fine, they compared with a neighbour who is 5. bands are right, keep them 1 / 2-3 / 4-5 / 6+. the trustees agreed those and we arent doing per head counting, packers cant manage it on a busy night"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, four fixed bands and no per-person scaling."
+   },
+   {
+    "role": "user",
+    "text": "now elm court. the hostel people have no cooker, just a kettle and a microwave down the hall that mostly doesnt work"
+   },
+   {
+    "role": "assistant",
+    "text": "Then dry pasta and rice are no use to them. Under sites in parcels.json I can give Elm Court its own list with ready meals that can be eaten as they are."
+   },
+   {
+    "role": "user",
+    "text": "yes do that. singles and pairs only there, nobody bigger lives in it"
+   },
+   {
+    "role": "assistant",
+    "text": "Added elm_court with single and small lists: cereal, ready meals, tinned fruit and UHT milk. A larger household there would fall back to the small list."
+   },
+   {
+    "role": "user",
+    "text": "good"
+   },
+   {
+    "role": "user",
+    "text": "can you also fix the readme typo, it says recieved somewhere"
+   },
+   {
+    "role": "assistant",
+    "text": "I looked and the README spells it \"arrived\" in that line, with no \"recieved\" anywhere in it."
+   },
+   {
+    "role": "user",
+    "text": "must have been the whatsapp then"
+   },
+   {
+    "role": "user",
+    "text": "run the tests once before i push"
+   },
+   {
+    "role": "assistant",
+    "text": "All pass with python3 -m unittest."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how the size of a household sets what it gets",
+    "parts": [
+     "Households fall into four bands: one person, two to three, four to five, and six or more.",
+     "Quantities are not worked out per head, because packers cannot manage that on a busy night."
+    ],
+    "tested": false,
+    "signs": [
+     "4-5 / 6+",
+     "per head"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "had a row at the desk on thursday. a volunteer sent a woman away because shed been \"too many times\""
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing in the code does that. check_visit only looks for an open voucher from a known source that is no more than 14 days old."
+   },
+   {
+    "role": "user",
+    "text": "good, it was him not us. but the trustees talked after and want something in there eventually"
+   },
+   {
+    "role": "assistant",
+    "text": "A limit on visits in a period, refusing beyond it?"
+   },
+   {
+    "role": "user",
+    "text": "no refusing. never. if theyve got a voucher they get the parcel, full stop"
+   },
+   {
+    "role": "assistant",
+    "text": "So frequency never turns ok to False. What should happen instead when someone comes a lot?"
+   },
+   {
+    "role": "user",
+    "text": "on the fourth parcel inside 91 days we flag it, so whoever is on the desk offers a chat with the advice lady. quietly"
+   },
+   {
+    "role": "assistant",
+    "text": "A flag in the result from the fourth collection within 91 days, counting the one being collected, with ok still True."
+   },
+   {
+    "role": "user",
+    "text": "the school ones shouldnt count tho. every half term the school sends families in because free meals stop, thats not a sign of anything"
+   },
+   {
+    "role": "assistant",
+    "text": "Vouchers with source school are left out of the count."
+   },
+   {
+    "role": "user",
+    "text": "yeah. dont write it yet, the advice lady hasnt said which days she can do"
+   },
+   {
+    "role": "assistant",
+    "text": "Holding off; it would go into check_visit next to the age check."
+   },
+   {
+    "role": "user",
+    "text": "separate. the printer in the hall chops the last line off the slips"
+   },
+   {
+    "role": "assistant",
+    "text": "packing_slip ends with a newline after the last item, so the text is complete. It is likely the printer's bottom margin, and adding two blank lines at the end would get around it."
+   },
+   {
+    "role": "user",
+    "text": "try it on paper first, ill tell you"
+   },
+   {
+    "role": "user",
+    "text": "oh and the slips. somebody left one on a bus with a surname on it from the old system"
+   },
+   {
+    "role": "assistant",
+    "text": "packing_slip prints only the household code; there is no name in the parcel data it receives."
+   },
+   {
+    "role": "user",
+    "text": "keep it that way. code only, no names, no address, nothing about diet or allergy on the slip either. its tied to the outside of the bag"
+   },
+   {
+    "role": "assistant",
+    "text": "It stays at the code, the items and anything short. I've noted that in the function's docstring as far as names go."
+   },
+   {
+    "role": "user",
+    "text": "how do i see what changed since yesterday without git gui"
+   },
+   {
+    "role": "assistant",
+    "text": "git diff HEAD@{yesterday} shows it, or git log -p --since=yesterday for it commit by commit."
+   },
+   {
+    "role": "user",
+    "text": "ta"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "what happens when a household comes for parcels often",
+    "parts": [
+     "A household with a valid voucher is never refused for coming too often.",
+     "From the fourth parcel within 91 days the result is flagged so that a chat with the advice worker is offered.",
+     "Parcels on a school voucher do not count towards the four, because schools send families every half term."
+    ],
+    "tested": true,
+    "signs": [
+     "no refusing",
+     "91 days",
+     "fourth parcel",
+     "half term",
+     "school ones"
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "what may be printed on the paper tied to a bag",
+    "parts": [
+     "The slip identifies the household by its code only, never by name or address.",
+     "Nothing about diet or allergies is printed on the slip, because it hangs on the outside of the bag."
+    ],
+    "tested": false,
+    "signs": [
+     "code only",
+     "no names",
+     "no address"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "We have eleven bags in the back from two weeks ago. What is the software's view on these?"
+   },
+   {
+    "role": "assistant",
+    "text": "unpack_uncollected holds a parcel while it has missed fewer than two sessions, and otherwise splits its lines into those to restock and those to drop."
+   },
+   {
+    "role": "user",
+    "text": "Good. Please confirm the hold is one further session and no more, since we have no room for a longer one."
+   },
+   {
+    "role": "assistant",
+    "text": "Confirmed: missing one session keeps it held, missing the second takes it apart."
+   },
+   {
+    "role": "user",
+    "text": "And the bread. Last month somebody restocked a sliced loaf and it went green on the shelf."
+   },
+   {
+    "role": "assistant",
+    "text": "At present bread and fresh items are not returned to stock. The function lists them separately."
+   },
+   {
+    "role": "user",
+    "text": "List them under compost, please. The allotment group collects from us on Fridays. Nothing fresh goes back on a shelf, even if its date still looks fine, because it has been sitting in a bag in a warm room."
+   },
+   {
+    "role": "assistant",
+    "text": "The two categories are listed under compost regardless of date, and everything else is restocked."
+   },
+   {
+    "role": "user",
+    "text": "Thank you. Unrelated: the coordinator cannot open the JSON files by double clicking."
+   },
+   {
+    "role": "assistant",
+    "text": "Windows has no default program for .json. Right-click, choose Open with, then Notepad, and tick the box to always use it."
+   },
+   {
+    "role": "user",
+    "text": "She will manage that. Is there anything in the tests about the voucher age?"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, test_voucher_expires checks that day 14 is accepted and day 15 is refused."
+   },
+   {
+    "role": "user",
+    "text": "Fine. That will be all for today."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "what becomes of parcels that nobody comes to collect",
+    "parts": [
+     "An uncollected parcel is held for one further session and then taken apart.",
+     "Bread and fresh items from it are composted and never go back on the shelf, even if their date is still good."
+    ],
+    "tested": false,
+    "signs": [
+     "further session",
+     "compost",
+     "allotment"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the council rang, our weights from the big shop look high. 3 crates and it reads 31kg"
+   },
+   {
+    "role": "assistant",
+    "text": "net_weight takes 1.8 kg off per crate, so 31 kg gross with 3 crates comes out as 25.6 kg net. Is the crate count being filled in on those records?"
+   },
+   {
+    "role": "user",
+    "text": "it was 0 on that one. so its the form not the code"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the code is right and that record needs its crates set to 3."
+   },
+   {
+    "role": "user",
+    "text": "keep it 1.8 per crate, we weighed a stack of the green ones. always subtract on our side, dont ask drivers to tare the scales, half of them forget and then we take it off twice"
+   },
+   {
+    "role": "assistant",
+    "text": "Gross goes in as read, and the software alone subtracts 1.8 kg for each crate."
+   },
+   {
+    "role": "user",
+    "text": "while im on donations. someone brought a box of dented tins and saturday team argued for ten minutes"
+   },
+   {
+    "role": "assistant",
+    "text": "check_item refuses a dent on the seam, rust, bulging and torn packaging. A dent in the body of a tin is accepted."
+   },
+   {
+    "role": "user",
+    "text": "exactly that. body dent fine, seam dent no. put it to them like that and if anyone says all dents are out, no, wed lose a third of the tins"
+   },
+   {
+    "role": "assistant",
+    "text": "That is how it behaves now, so only the wording for the team is needed: \"Dent on a seam or rim, rust or swelling: no. Dent in the side: yes.\""
+   },
+   {
+    "role": "user",
+    "text": "pinned it"
+   },
+   {
+    "role": "user",
+    "text": "ci is red, something about python 3.8"
+   },
+   {
+    "role": "assistant",
+    "text": "Which line does it fail on?"
+   },
+   {
+    "role": "user",
+    "text": "TypeError: 'type' object is not subscriptable"
+   },
+   {
+    "role": "assistant",
+    "text": "That is usually a hint like list[str] on an old interpreter. The files here use none, so it is probably in a script of yours outside the package; moving the runner to 3.12 would also cure it."
+   },
+   {
+    "role": "user",
+    "text": "yeah its my scratch script, deleted"
+   },
+   {
+    "role": "user",
+    "text": "packing. we ran out of tinned meat tuesday and packers just improvised"
+   },
+   {
+    "role": "assistant",
+    "text": "build_parcel records the shortfall under missing and prints it on the slip as short. It never swaps one category for another."
+   },
+   {
+    "role": "user",
+    "text": "i want swaps eventually. meat short, give pulses instead, two tins of pulses for every tin of meat thats missing"
+   },
+   {
+    "role": "assistant",
+    "text": "Two pulses per missing tin of meat. And pasta and rice for each other?"
+   },
+   {
+    "role": "user",
+    "text": "one way only. rice can cover pasta. pasta never covers rice, the people short of rice are often the ones who cant eat wheat"
+   },
+   {
+    "role": "assistant",
+    "text": "Rice stands in for missing pasta at one for one, and missing rice simply stays missing."
+   },
+   {
+    "role": "user",
+    "text": "and max two swaps in a parcel, two categories i mean. after that just leave it short, otherwise the bag is nothing like what they expected"
+   },
+   {
+    "role": "assistant",
+    "text": "At most two categories substituted in one parcel, and any further gap stays listed as short."
+   },
+   {
+    "role": "user",
+    "text": "not for now though, need to tell the saturday lot first or theyll swap on top of the swaps"
+   },
+   {
+    "role": "assistant",
+    "text": "No change to build_parcel then."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "getting the weight of food from a delivery on the scales",
+    "parts": [
+     "1.8 kg is taken off for every crate.",
+     "The software does the subtraction and drivers never tare the scales, so that crates are not taken off twice."
+    ],
+    "tested": false,
+    "signs": [
+     "1.8 per crate",
+     "tare"
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "which damaged tins are turned away at the door",
+    "parts": [
+     "A tin with a dent on the seam is refused, as are rusty and swollen ones.",
+     "A dent in the body of a tin is accepted, because refusing all dents would lose a third of the tins."
+    ],
+    "tested": false,
+    "signs": [
+     "seam dent",
+     "body dent"
+    ]
+   },
+   {
+    "id": "c5c",
+    "about": "what a parcel gets when the shelves run out of something",
+    "parts": [
+     "Missing tinned meat is replaced by pulses, two of pulses for each tin of meat.",
+     "Rice may stand in for missing pasta, but pasta never stands in for missing rice.",
+     "At most two categories are substituted in one parcel, and any further shortage stays short."
+    ],
+    "tested": true,
+    "signs": [
+     "two tins of pulses",
+     "one way only",
+     "two swaps",
+     "cant eat wheat"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "nearly had a problem. a mum with a nut allergy kid got a cereal with hazelnuts in"
+   },
+   {
+    "role": "assistant",
+    "text": "build_parcel skips any lot marked may_contain_nuts for households with nut_allergy in their needs. Was that lot marked?"
+   },
+   {
+    "role": "user",
+    "text": "no mark. saturday intake didnt tick it"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the filter worked as written and the gap is at intake. Should an unmarked lot be treated as suspect for those households?"
+   },
+   {
+    "role": "user",
+    "text": "no, youd empty the parcel, nothing gets marked \"safe\". skip the ones marked may contain, same as now. and dont put a swap warning or \"nut free\" on anything, we cant promise that"
+   },
+   {
+    "role": "assistant",
+    "text": "Only marked lots are skipped, nothing claims a parcel is free of nuts, and if nothing else is left the category goes short."
+   },
+   {
+    "role": "user",
+    "text": "right, short is better than risky"
+   },
+   {
+    "role": "user",
+    "text": "ill nag the intake lot. can you write the nag"
+   },
+   {
+    "role": "assistant",
+    "text": "\"Check every packet and jar for 'contains' or 'may contain' nuts, and tick it on the lot before it goes on the shelf.\""
+   },
+   {
+    "role": "user",
+    "text": "good. next, vs code keeps reformatting my json onto a hundred lines"
+   },
+   {
+    "role": "assistant",
+    "text": "That is format on save. Turning off editor.formatOnSave for JSON files in your settings keeps parcels.json as it is."
+   },
+   {
+    "role": "user",
+    "text": "done"
+   },
+   {
+    "role": "user",
+    "text": "how many tests have we got now"
+   },
+   {
+    "role": "assistant",
+    "text": "Eleven, across the two files in tests/."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "packing for households where somebody has a food allergy",
+    "parts": [
+     "Lots marked as possibly containing nuts are skipped for a household with a nut allergy, and the category goes short if nothing else is left.",
+     "Nothing printed may claim that a parcel is free of nuts, because unmarked stock cannot be vouched for."
+    ],
+    "tested": false,
+    "signs": [
+     "may contain",
+     "nut free"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c7",
+  "messages": [
+   {
+    "role": "user",
+    "text": "month end. march summary says 212 people, does that double count"
+   },
+   {
+    "role": "assistant",
+    "text": "monthly_summary adds the household size for every collected visit, so a household that came twice in March is counted twice."
+   },
+   {
+    "role": "user",
+    "text": "thats fine for the hall poster, thats parcels really. leave the poster alone"
+   },
+   {
+    "role": "assistant",
+    "text": "Leaving summary_text and monthly_summary as they are."
+   },
+   {
+    "role": "user",
+    "text": "but the council wants its own return from the summer and its a different animal. its public, ward by ward"
+   },
+   {
+    "role": "assistant",
+    "text": "A separate function beside monthly_summary would keep the two apart. What goes in it?"
+   },
+   {
+    "role": "user",
+    "text": "households, people, kilos donated. and careful with small numbers, anything from 1 to 4 has to show as \"under 5\". in our ward youd know who it was"
+   },
+   {
+    "role": "assistant",
+    "text": "Counts of 1 to 4 are written as \"under 5\"; zero stays 0."
+   },
+   {
+    "role": "user",
+    "text": "kilos, dont include stuff from other food banks. when broadmead send us their surplus they already report it, councils been counting it twice"
+   },
+   {
+    "role": "assistant",
+    "text": "Donations of kind foodbank are left out of the donated weight on the return."
+   },
+   {
+    "role": "user",
+    "text": "and round the kilos down to a whole 10. our scales are bathroom scales basically, they think we're being silly with decimals"
+   },
+   {
+    "role": "assistant",
+    "text": "Down to the nearest 10 kg, so 438.6 is reported as 430."
+   },
+   {
+    "role": "user",
+    "text": "yep. not building it now, the form isnt final"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood."
+   },
+   {
+    "role": "user",
+    "text": "today though, the slot list. thursday was chaos at the door"
+   },
+   {
+    "role": "assistant",
+    "text": "assign_slots puts six households in each 15 minute slot, with those needing step-free access first, and raises an error if they run past closing."
+   },
+   {
+    "role": "user",
+    "text": "six per 15 is right, any more and the queue goes out onto the road and the pub complains"
+   },
+   {
+    "role": "assistant",
+    "text": "That is the current value of PER_SLOT."
+   },
+   {
+    "role": "user",
+    "text": "and step free first stays, because maureen is only on the side door for the first half hour"
+   },
+   {
+    "role": "assistant",
+    "text": "It already sorts them to the front."
+   },
+   {
+    "role": "user",
+    "text": "good. the error when its full, can it say how many didnt fit"
+   },
+   {
+    "role": "assistant",
+    "text": "It could count the households left once the time passes closing and put that in the message. It is a two line change if you want it."
+   },
+   {
+    "role": "user",
+    "text": "later"
+   },
+   {
+    "role": "user",
+    "text": "whats the command to see the summary for march in the terminal"
+   },
+   {
+    "role": "assistant",
+    "text": "Call monthly_summary('2027-03', visits, households, donations) and pass the result to summary_text; there is no command line entry point, so it is from a python shell or a small script."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c7a",
+    "about": "the monthly figures that are sent to the council",
+    "parts": [
+     "A count of households or people from 1 to 4 is written as \"under 5\".",
+     "Food that came from other food banks is left out of the donated weight, because they report it themselves.",
+     "The donated weight is rounded down to a whole 10 kg."
+    ],
+    "tested": true,
+    "signs": [
+     "under 5",
+     "counting it twice",
+     "whole 10",
+     "other food banks"
+    ]
+   },
+   {
+    "id": "c7b",
+    "about": "handing out collection times at a session",
+    "parts": [
+     "No more than six households are given each 15 minute slot, so the queue stays off the road.",
+     "Households needing step-free access come first, while the side door is staffed."
+    ],
+    "tested": false,
+    "signs": [
+     "six per 15",
+     "step free first"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,8 @@
+[
+  { "name": "Ines", "role": "lead" },
+  { "name": "Bartek", "role": "lead" },
+  { "name": "Sol", "role": "rigger" },
+  { "name": "Femi", "role": "trainee" },
+  { "name": "Wren", "role": "rigger" },
+  { "name": "Ash", "role": "rigger" }
+]

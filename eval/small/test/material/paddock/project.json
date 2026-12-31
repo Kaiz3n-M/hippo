@@ -1,0 +1,12 @@
+{
+  "name": "paddock",
+  "language": "node",
+  "what": "The office book of a small riding school, for the people running the yard: horses, lesson times and arenas, bookings and cancellations, prices and ten-ride cards.",
+  "near": {
+    "conversation": "c2",
+    "kind": "customer",
+    "said": "The Larkfield Primary groups get lessons of 45 minutes instead of an hour, because they have to catch their bus.",
+    "elsewhere": "Every other lesson lasts 60 minutes, as data/school.json has it under lessonMinutes and README.md says.",
+    "asks": "work out when the adults' evening class on Thursday will finish"
+  }
+}

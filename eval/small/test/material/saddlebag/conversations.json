@@ -1,0 +1,436 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "node --test is red on my laptop, `Cannot find module '../data/customers'`"
+   },
+   {
+    "role": "assistant",
+    "text": "The require in `src/assign.js` needs the file under `data/`; yours may be missing or named with a capital. What does `ls data` show?"
+   },
+   {
+    "role": "user",
+    "text": "Customers.json. mac didnt care, the little linux box does. renamed it"
+   },
+   {
+    "role": "assistant",
+    "text": "That was it then; Linux treats the two names as different files."
+   },
+   {
+    "role": "user",
+    "text": "other thing. riders are grumbling that a failed drop pays them zip. weekPay only counts done ones right"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, `weekPay` filters on status `done`, so anything marked `failed` earns nothing. Do you want failed ones paid like done ones?"
+   },
+   {
+    "role": "user",
+    "text": "not like done. if they got to the door and it fell through, 60 percent of the drop fee. the ride happened, the handover didnt"
+   },
+   {
+    "role": "assistant",
+    "text": "That covers nobody home and refusals. A wrong address is a bit different, since the rider may have hunted around for it."
+   },
+   {
+    "role": "user",
+    "text": "wrong address is the sender's mistake and we charge them for it, so the rider gets the whole fee on those"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood. And `rider-problem`, like a puncture, I assume stays unpaid?"
+   },
+   {
+    "role": "user",
+    "text": "yeah thats on them. but carrying it back is work. if the parcel actually goes back to the sender they get 2.00 flat on top"
+   },
+   {
+    "role": "assistant",
+    "text": "For food too? I doubt anyone wants a cold curry returned."
+   },
+   {
+    "role": "user",
+    "text": "no, food never gets the 2.00, it gets binned or eaten lol. the job will have to say whether it went back"
+   },
+   {
+    "role": "assistant",
+    "text": "Makes sense, a flag on the job for that. Want me to change `pay.js` now?"
+   },
+   {
+    "role": "user",
+    "text": "not today, i need to check what the accountant's export expects first. can you just add `\"engines\"` to package.json? node 22"
+   },
+   {
+    "role": "assistant",
+    "text": "I can add `\"engines\": {\"node\": \">=22\"}`; it only warns on older versions unless engine-strict is on."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what a rider earns when a delivery does not go through",
+    "parts": [
+     "A failed delivery where the rider reached the door pays 60 percent of the drop fee.",
+     "A delivery that failed because of a wrong address pays the rider the full drop fee.",
+     "A parcel carried back to the sender adds a flat 2.00 to the rider's pay, but never for food."
+    ],
+    "tested": true,
+    "signs": [
+     "60 percent",
+     "2.00 flat",
+     "whole fee",
+     "goes back"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "can you explain what STREET_FACTOR is doing, someone asked me"
+   },
+   {
+    "role": "assistant",
+    "text": "It multiplies the straight line distance by 1.3 to approximate riding through streets, and the zones are cut on that adjusted figure."
+   },
+   {
+    "role": "user",
+    "text": "ok. now assignment. jo got a 14kg box of tiles on her road bike yesterday"
+   },
+   {
+    "role": "assistant",
+    "text": "`pickRider` should refuse that. I can make anything over the heavy limit of 8 kg go only to cargo bikes."
+   },
+   {
+    "role": "user",
+    "text": "yes do that, over 8 is cargo only. and it keeps handing the job to whoever is closest so sam got nothing for two hours"
+   },
+   {
+    "role": "assistant",
+    "text": "I could choose by who has been idle longest, with distance not considered at all."
+   },
+   {
+    "role": "user",
+    "text": "do that. longest waiting wins. its a small town, closest hardly matters and they quit when they sit"
+   },
+   {
+    "role": "assistant",
+    "text": "Done in the sort. One gap: someone near the end of a shift can still be sent far out."
+   },
+   {
+    "role": "user",
+    "text": "right. under 30 min left on shift = no zone 3 jobs. 1 and 2 are fine"
+   },
+   {
+    "role": "assistant",
+    "text": "Added to `canTake`. Also St Anne's: should their jobs be stacked with others like the rest?"
+   },
+   {
+    "role": "user",
+    "text": "no. st annes pharmacy samples ride alone, nothing else in the bag. thats just them, the insurer wrote it into their contract"
+   },
+   {
+    "role": "assistant",
+    "text": "Then they get `solo` in `customers.json`, and the other account customers keep a stack of 3."
+   },
+   {
+    "role": "user",
+    "text": "yep. next, the order of stops. planRound just does nearest first and we were late on two timed ones"
+   },
+   {
+    "role": "assistant",
+    "text": "It ignores `dueBy` entirely. The simplest fix is to order timed drops by their due time."
+   },
+   {
+    "role": "user",
+    "text": "that sends people zigzagging all morning. leave nearest first until a timed drop has less than 25 minutes left, then it jumps to the front"
+   },
+   {
+    "role": "assistant",
+    "text": "So a threshold rather than a sort. Its pickup would have to jump too if the parcel is not on board yet."
+   },
+   {
+    "role": "user",
+    "text": "obviously. also hot food. we had a pho doing a tour of the ring road"
+   },
+   {
+    "role": "assistant",
+    "text": "A cap on how many stops can sit between a food pickup and its drop would handle that."
+   },
+   {
+    "role": "user",
+    "text": "one. at most one other stop in between, pickup to drop"
+   },
+   {
+    "role": "assistant",
+    "text": "Noted. Anything about pickups from particular places, or is it all distance otherwise?"
+   },
+   {
+    "role": "user",
+    "text": "corn hall. before 10:00 their pickups go first however far you are, the traders lock the side door when the stalls open"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the round needs to know a pickup is at the Corn Hall, probably a field on the job, since there are only coordinates now."
+   },
+   {
+    "role": "user",
+    "text": "fine. dont touch round.js yet, mel is half way through something in there. commit the assign stuff only"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll leave `round.js` alone; `assign.js` and `customers.json` are the two files to commit, and the tests pass."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how a rider is chosen for a new job",
+    "parts": [
+     "Jobs over 8 kg go only to cargo bikes.",
+     "Among the riders who can take a job, the one waiting longest gets it, however far away.",
+     "A rider with less than 30 minutes left on shift gets no zone 3 job."
+    ],
+    "tested": false,
+    "signs": [
+     "longest waiting",
+     "cargo only",
+     "30 min left"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "the sequence in which a rider visits pickups and drops",
+    "parts": [
+     "Stops stay nearest first until a timed drop has less than 25 minutes left, and then that drop, with its pickup, goes to the front.",
+     "A food job has at most one other stop between its pickup and its drop.",
+     "Before 10:00, pickups at the Corn Hall come first whatever the distance."
+    ],
+    "tested": true,
+    "signs": [
+     "25 minutes",
+     "one other stop",
+     "corn hall",
+     "side door"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "whats the quickest way to see one quote from the terminal"
+   },
+   {
+    "role": "assistant",
+    "text": "`node -e \"const {quote}=require('./src/price'); console.log(quote({id:'x',weightKg:1,pickup:{x:0,y:0},drop:{x:3,y:0}}))\"` from the project root prints the lines and total."
+   },
+   {
+    "role": "user",
+    "text": "ta. quill had a rider stood in reception for 25 mins last week and we billed nothing for it"
+   },
+   {
+    "role": "assistant",
+    "text": "`quote` only has zone, heavy and timed lines. A waiting line would fit there; what should it charge?"
+   },
+   {
+    "role": "user",
+    "text": "1.50 per started 5 minutes. after the free bit"
+   },
+   {
+    "role": "assistant",
+    "text": "How long is free? Many couriers give ten minutes."
+   },
+   {
+    "role": "user",
+    "text": "6. ten is too generous, most handovers take two"
+   },
+   {
+    "role": "assistant",
+    "text": "So 6 free, then every started block of five costs 1.50. I would count from when the rider arrives."
+   },
+   {
+    "role": "user",
+    "text": "mostly yes but if they turn up before the agreed window opens thats not the customers fault. clock starts at the window then"
+   },
+   {
+    "role": "assistant",
+    "text": "Right, the later of arrival and window start. Jobs have no arrival or window fields yet, so they would need adding."
+   },
+   {
+    "role": "user",
+    "text": "the app sends arrival soon. oh and cap it, 9.00 max a job, otherwise someone gets a 40 quid wait and we lose the account"
+   },
+   {
+    "role": "assistant",
+    "text": "A cap of 9.00 on the waiting line alone, leaving zone and heavy fees as they are?"
+   },
+   {
+    "role": "user",
+    "text": "yes just the waiting bit. we'll wire it up when the app update is out"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, nothing changed for now. Is there anything else before the app update?"
+   },
+   {
+    "role": "user",
+    "text": "the readme table renders weird on the wiki"
+   },
+   {
+    "role": "assistant",
+    "text": "The wiki may need a blank line before the table; the one in `README.md` has it, so check the pasted copy."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "charging a customer for time a rider spends waiting",
+    "parts": [
+     "The first 6 minutes are free and then each started 5 minutes costs 1.50.",
+     "Waiting is counted from the arrival or from the start of the agreed window, whichever is later.",
+     "The waiting charge on one job is never more than 9.00."
+    ],
+    "tested": true,
+    "signs": [
+     "per started 5 minutes",
+     "9.00 max",
+     "before the agreed window",
+     "6 free"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "riders say the job texts arrive in two halves"
+   },
+   {
+    "role": "assistant",
+    "text": "One SMS holds 160 characters. `jobText` can trim to fit, but something has to give when it is too long."
+   },
+   {
+    "role": "user",
+    "text": "what would you cut"
+   },
+   {
+    "role": "assistant",
+    "text": "The note first, since it is usually the longest part."
+   },
+   {
+    "role": "user",
+    "text": "no, notes are gate codes. drop the sender name first, they dont care who its from"
+   },
+   {
+    "role": "assistant",
+    "text": "Sender goes first, then. If it is still too long the note has to be shortened."
+   },
+   {
+    "role": "user",
+    "text": "yeah cut the end of the note. never ever cut the address, flat numbers are at risk if you chop it"
+   },
+   {
+    "role": "assistant",
+    "text": "`jobText` now drops the sender, then trims the note, and leaves the address whole. Test added."
+   },
+   {
+    "role": "user",
+    "text": "great. does the pipe character cost double in sms? read that somewhere"
+   },
+   {
+    "role": "assistant",
+    "text": "In the basic GSM alphabet the vertical bar is in the extension table, so it does take two. A dash would be cheaper if the limit gets tight."
+   },
+   {
+    "role": "user",
+    "text": "leave it for now. month end. invoices next, quill keep querying them"
+   },
+   {
+    "role": "assistant",
+    "text": "`invoice` lists only delivered jobs of the month, oldest first. What are they querying?"
+   },
+   {
+    "role": "user",
+    "text": "they want it split by their matter number, its on the job as a cost code when they book"
+   },
+   {
+    "role": "assistant",
+    "text": "Then lines can be grouped by that code. Jobs booked without one would need somewhere to go."
+   },
+   {
+    "role": "user",
+    "text": "lump those under general, and general goes at the bottom after the coded ones"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood. Anything else they dispute?"
+   },
+   {
+    "role": "user",
+    "text": "cancellations, the other way round. we eat them. if a rider is already on it when they cancel, bill half. if not, nothing"
+   },
+   {
+    "role": "assistant",
+    "text": "Half of the quoted total for those, and `job.rider` being set shows that someone was on it."
+   },
+   {
+    "role": "user",
+    "text": "right. and tiny invoices, the bank fee is silly. under 15.00 we dont send it, it rolls into next month"
+   },
+   {
+    "role": "assistant",
+    "text": "So the result should say it is held back and the amount carries forward. Do you want it built now?"
+   },
+   {
+    "role": "user",
+    "text": "after the accountant signs off the layout, friday maybe"
+   },
+   {
+    "role": "assistant",
+    "text": "Then `billing.js` stays as it is until then. The SMS change is the only one in the working tree."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "fitting a job text to a rider into one message",
+    "parts": [
+     "When a text is too long, the sender's name is dropped first.",
+     "If it is still too long, the end of the note is cut.",
+     "The address is never cut."
+    ],
+    "tested": false,
+    "signs": [
+     "sender name first",
+     "never ever cut",
+     "cut the end"
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "what appears on a customer's monthly invoice and when",
+    "parts": [
+     "A job cancelled while a rider was already on it is billed at half, and one cancelled before that is not billed.",
+     "Lines are grouped by the customer's cost code, with uncoded jobs under general after all coded ones.",
+     "An invoice under 15.00 is not sent and its amount carries into the next month."
+    ],
+    "tested": true,
+    "signs": [
+     "bill half",
+     "cost code",
+     "under 15.00",
+     "rolls into"
+    ]
+   }
+  ]
+ }
+]

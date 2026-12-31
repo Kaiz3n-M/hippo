@@ -652,6 +652,8 @@ struct Last {
     unsure: Vec<Note>,
     /// Why the record may lack something, in words.
     gaps: Vec<String>,
+    /// What its last start gave (`whole`).
+    begun: Option<String>,
 }
 
 fn latest(all: Vec<Note>, home: &Path, conn: &Connection) -> Option<Last> {
@@ -691,7 +693,8 @@ fn latest(all: Vec<Note>, home: &Path, conn: &Connection) -> Option<Last> {
         let at: Vec<String> = lost.iter().map(|t| hm(conn, *t as f64)).collect();
         gaps.push(format!("what happened at {} could not be noted, and is not known", at.join(", ")));
     }
-    Some(Last { session, notes, unsure, gaps })
+    let begun = state.begun.map(|b| b.told(state.due.len()));
+    Some(Last { session, notes, unsure, gaps, begun })
 }
 
 fn local(conn: &Connection, format: &str, at: f64) -> String {
@@ -917,6 +920,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
 fn overview(conn: &Connection, l: &Last, ns: &str, mems: &[Mem]) -> String {
     let of: HashMap<i64, &Mem> = mems.iter().map(|m| (m.id, m)).collect();
     let mut out = heading(conn, l, ns);
+    out.extend(l.begun.iter().map(|b| format!("At the start: {b}\n")));
     let today = day(conn, l.notes[0].at);
     let (mut told, mut had): (HashSet<i64>, HashSet<i64>) = Default::default();
     let mut row = |at: String, n: &Note, what: &str| {

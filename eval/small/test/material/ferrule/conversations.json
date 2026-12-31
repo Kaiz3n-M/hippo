@@ -1,0 +1,596 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. node --test says cannot find module '../src/quotes'"
+   },
+   {
+    "role": "assistant",
+    "text": "The file is src/quote.js, without the s. One require in the test needs correcting and it should run."
+   },
+   {
+    "role": "user",
+    "text": "yep, my fault. listen, had another one last week, cotton canopy quoted, sewn, never collected"
+   },
+   {
+    "role": "assistant",
+    "text": "That leaves you with the cloth and the hours. The quote gives a total but asks for nothing up front."
+   },
+   {
+    "role": "user",
+    "text": "right. from anything over 40 euro we want a third down when they drop it off"
+   },
+   {
+    "role": "assistant",
+    "text": "So a third of the total for quotes above 40. Exact cents, or rounded?"
+   },
+   {
+    "role": "user",
+    "text": "round it up to the next 5. nobody at the counter wants to count out 22.67"
+   },
+   {
+    "role": "assistant",
+    "text": "Rounded up to a whole multiple of five, and at 40 or under nothing is asked?"
+   },
+   {
+    "role": "user",
+    "text": "nothing, at 40 or below. its not worth the awkward face"
+   },
+   {
+    "role": "assistant",
+    "text": "Do you want it in quote() now?"
+   },
+   {
+    "role": "user",
+    "text": "not till the card reader is sorted, otherwise we've got cash in a biscuit tin again"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll leave quote() as it is until you have the reader."
+   },
+   {
+    "role": "user",
+    "text": "when we do it: silk. a silk canopy is cut to that one frame, i cant use it again. so the deposit is never less than the price of the silk"
+   },
+   {
+    "role": "assistant",
+    "text": "So for a silk canopy it's the larger of the rounded third and the silk price from the table. Cotton and polyester follow the ordinary third?"
+   },
+   {
+    "role": "user",
+    "text": "yes they can go on another umbrella, silk cant"
+   },
+   {
+    "role": "assistant",
+    "text": "Noted. Separately, package.json already has a test script, so `npm test` works too if you find it easier to type."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what a customer pays up front when leaving a job",
+    "parts": [
+     "A quote over 40 euros asks for a deposit of a third of the total, rounded up to the next multiple of 5 euros.",
+     "A quote of 40 euros or less asks for no deposit.",
+     "With a new silk canopy the deposit is never less than the price of the silk."
+    ],
+    "tested": true,
+    "signs": [
+     "third down",
+     "over 40",
+     "next 5",
+     "deposit is never",
+     "price of the silk"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "rib pricing is wrong. woman with four broken ribs walked out, too dear"
+   },
+   {
+    "role": "assistant",
+    "text": "Right now every rib is charged at the same half hour of labour plus the part."
+   },
+   {
+    "role": "user",
+    "text": "once the canopy is unpicked the next one is quick. first two at full labour, from the third one half"
+   },
+   {
+    "role": "assistant",
+    "text": "Labour halves from the third rib. Does the part price stay the same for each?"
+   },
+   {
+    "role": "user",
+    "text": "yes a rib is a rib"
+   },
+   {
+    "role": "assistant",
+    "text": "Done in labourFor: two at full labour, the rest at half, parts unchanged."
+   },
+   {
+    "role": "user",
+    "text": "and if its more than 5 ribs flag it, we should be offering a new frame not patching"
+   },
+   {
+    "role": "assistant",
+    "text": "Added reframe: true when the rib count is above five; the price is still calculated so you can compare."
+   },
+   {
+    "role": "user",
+    "text": "good. marlow court sent nine hotel umbrellas over"
+   },
+   {
+    "role": "assistant",
+    "text": "Do they pay the shop rate?"
+   },
+   {
+    "role": "user",
+    "text": "no, the hotel gets 15 percent off labour. only them, and parts stay full price"
+   },
+   {
+    "role": "assistant",
+    "text": "I put marlow-court under accounts in prices.json with a 0.15 labour discount. Customers without that account pay the shop rate."
+   },
+   {
+    "role": "user",
+    "text": "why did the test print 32.6000000001 yesterday"
+   },
+   {
+    "role": "assistant",
+    "text": "Floating point. money() rounds to cents at the end now, so totals print cleanly."
+   },
+   {
+    "role": "user",
+    "text": "now ticket numbers. the paper book and the computer disagree again"
+   },
+   {
+    "role": "assistant",
+    "text": "nextNumber takes the highest number in use and adds one, without regard to the year."
+   },
+   {
+    "role": "user",
+    "text": "book goes F-26-001 and up, starting over every january, two digit year"
+   },
+   {
+    "role": "assistant",
+    "text": "So the running number is per year, three digits, with F and the year in front."
+   },
+   {
+    "role": "user",
+    "text": "and dont hand out a cancelled number again. the tag is already tied to something in the bin or in someones pocket"
+   },
+   {
+    "role": "assistant",
+    "text": "Cancelled tickets stay in the list and count towards the highest number, so theirs is never reused."
+   },
+   {
+    "role": "user",
+    "text": "lovely. commit it"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll commit the rib pricing, the hotel account and the numbering as three commits."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how labour is charged and flagged when several ribs are broken",
+    "parts": [
+     "The first two ribs are charged at full labour and each further one at half labour, with the part price unchanged.",
+     "A job with more than 5 ribs is flagged for a new frame."
+    ],
+    "tested": false,
+    "signs": [
+     "rib is a rib",
+     "from the third",
+     "more than 5 ribs",
+     "new frame",
+     "four broken ribs"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "how the numbers on job tickets are made up and reused",
+    "parts": [
+     "Ticket numbers read F, two digit year and three digit running number, starting again every January.",
+     "A cancelled ticket's number is never handed out again."
+    ],
+    "tested": false,
+    "signs": [
+     "f-26-001",
+     "every january",
+     "cancelled number",
+     "paper book"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the shelf is full. 31 finished things, some from before summer"
+   },
+   {
+    "role": "assistant",
+    "text": "waiting() lists them with days since ready, longest first. Nothing tells you when to chase anyone."
+   },
+   {
+    "role": "user",
+    "text": "we should text at 3 weeks. once more at 60 days. then stop, no third one, people get cross"
+   },
+   {
+    "role": "assistant",
+    "text": "Two reminders, at 21 and 60 days after the ready date, and never more than those two."
+   },
+   {
+    "role": "user",
+    "text": "yes. do they all have mobiles on the ticket?"
+   },
+   {
+    "role": "assistant",
+    "text": "The customer record has a mobile field, but nothing requires it to be filled."
+   },
+   {
+    "role": "user",
+    "text": "the old boys with sticks mostly dont. no mobile means a postcard, we have their address"
+   },
+   {
+    "role": "assistant",
+    "text": "So each due reminder says text or postcard depending on whether there's a mobile."
+   },
+   {
+    "role": "user",
+    "text": "dont build it yet, i want to clear the shelf by hand first or it sends thirty texts on day one"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, waiting() stays as it is for the clear out."
+   },
+   {
+    "role": "user",
+    "text": "for when we do: after 180 days and both reminders gone it comes off the waiting list and goes on an unclaimed list. thats what i take to the accountant"
+   },
+   {
+    "role": "assistant",
+    "text": "A separate unclaimed list for anything ready 180 days or more that has had both reminders."
+   },
+   {
+    "role": "user",
+    "text": "switching subject, stick lengths. Arash cut one too long on tuesday"
+   },
+   {
+    "role": "assistant",
+    "text": "stickCutLength only rounds the wrist measurement; it takes nothing off."
+   },
+   {
+    "role": "user",
+    "text": "measure to the wrist with shoes on, round to the half cm, then saw 1.5 short of that because the ferrule adds it back"
+   },
+   {
+    "role": "assistant",
+    "text": "It now rounds to the nearest half centimetre and then subtracts 1.5 for the ferrule."
+   },
+   {
+    "role": "user",
+    "text": "is there a way to run just one test file"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, `node --test test/quote.test.js` runs only that one."
+   },
+   {
+    "role": "user",
+    "text": "ta. another from the bench: split shaft went home same day and came back in two pieces"
+   },
+   {
+    "role": "assistant",
+    "text": "promiseDate counts only bench hours, so a gluing job can be promised for the next day."
+   },
+   {
+    "role": "user",
+    "text": "wood glue needs 2 extra days in the clamps before its ready, whatever the queue says"
+   },
+   {
+    "role": "assistant",
+    "text": "Any job with a shaft repair now gets two days added to its date."
+   },
+   {
+    "role": "user",
+    "text": "just the once, even if there's other stuff on the same job"
+   },
+   {
+    "role": "assistant",
+    "text": "It is added once per job, however many repairs the job has."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "chasing customers whose finished items are still on the shelf",
+    "parts": [
+     "Reminders are due 21 and 60 days after the item is ready, and there are never more than two.",
+     "A customer without a mobile gets a postcard instead of a text.",
+     "An item ready for 180 days with both reminders sent leaves the waiting list for an unclaimed list."
+    ],
+    "tested": true,
+    "signs": [
+     "3 weeks",
+     "60 days",
+     "postcard",
+     "180 days",
+     "unclaimed"
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "the length a walking stick is sawn to",
+    "parts": [
+     "The wrist height taken with shoes on is rounded to the half centimetre.",
+     "The stick is sawn 1.5 cm shorter than that to allow for the ferrule."
+    ],
+    "tested": false,
+    "signs": [
+     "shoes on",
+     "half cm",
+     "1.5 short",
+     "cut one too long"
+    ]
+   },
+   {
+    "id": "c3c",
+    "about": "the extra waiting time on glued wooden shafts",
+    "parts": [
+     "A job with a glued shaft gets 2 extra days before it is ready, whatever the queue.",
+     "The extra days are added once per job."
+    ],
+    "tested": false,
+    "signs": [
+     "wood glue",
+     "2 extra days",
+     "in the clamps"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "hi, the dates we give out are fiction"
+   },
+   {
+    "role": "assistant",
+    "text": "promiseDate turns hours into days at five an hour-day and adds them to today on the plain calendar."
+   },
+   {
+    "role": "user",
+    "text": "we dont work sundays or mondays for a start"
+   },
+   {
+    "role": "assistant",
+    "text": "Then Sundays and Mondays should be skipped when counting, leaving Tuesday to Saturday as bench days."
+   },
+   {
+    "role": "user",
+    "text": "yes. saturday we're at the bench, but never promise anyone a saturday, the market is on and nobody can get to the drawer. push it to the tuesday after"
+   },
+   {
+    "role": "assistant",
+    "text": "So Saturday counts as a working day, and a date that lands on one moves to the following Tuesday."
+   },
+   {
+    "role": "user",
+    "text": "thats it"
+   },
+   {
+    "role": "assistant",
+    "text": "Shall I change promiseDate now?"
+   },
+   {
+    "role": "user",
+    "text": "leave it, Rachel is quoting off the current one this week and i dont want two answers at the counter. later"
+   },
+   {
+    "role": "assistant",
+    "text": "Leaving queue.js untouched."
+   },
+   {
+    "role": "user",
+    "text": "while i remember, readyText should use first names at some point, sounds like a tax letter"
+   },
+   {
+    "role": "assistant",
+    "text": "The ticket stores one name string, so taking the first word would go wrong for \"Mrs Aldous\". A separate field would be safer."
+   },
+   {
+    "role": "user",
+    "text": "hm. park it. also for the dates: autumn. everyone's umbrella breaks at once and the estimate is hopeless"
+   },
+   {
+    "role": "assistant",
+    "text": "The calculation only knows the queued hours at intake, not what will come in afterwards."
+   },
+   {
+    "role": "user",
+    "text": "so anything taken in 1 october to 31 december gets 6 more working days on top"
+   },
+   {
+    "role": "assistant",
+    "text": "Six further bench days for intakes in that window, counted the same way, skipping Sunday and Monday."
+   },
+   {
+    "role": "user",
+    "text": "yes. and glue stays as it is"
+   },
+   {
+    "role": "assistant",
+    "text": "The two cure days for shafts are already in and I'm not touching them."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "the ready date told to a customer at the counter",
+    "parts": [
+     "Sundays and Mondays are not counted as working days.",
+     "A date that falls on a Saturday moves to the following Tuesday.",
+     "Jobs taken in from 1 October to 31 December get 6 extra working days."
+    ],
+    "tested": true,
+    "signs": [
+     "sundays or mondays",
+     "promise anyone a saturday",
+     "tuesday after",
+     "6 more working days",
+     "31 december"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "shaft is 20mm, ferrules come in 19 and 22. what does the thing say"
+   },
+   {
+    "role": "assistant",
+    "text": "ferruleFor picks the closest size, which here is 19."
+   },
+   {
+    "role": "user",
+    "text": "19 wont go on without sanding and we never sand a shaft, it splits at the ferrule later"
+   },
+   {
+    "role": "assistant",
+    "text": "Then it should take the next size up, 22, and report the gap."
+   },
+   {
+    "role": "user",
+    "text": "yes, pack the gap with waxed thread"
+   },
+   {
+    "role": "assistant",
+    "text": "ferruleFor now returns the first size at least as big as the shaft, with shimMm for the thread to fill."
+   },
+   {
+    "role": "user",
+    "text": "and if nothing is big enough?"
+   },
+   {
+    "role": "assistant",
+    "text": "It returns null, so the counter knows to send for something special."
+   },
+   {
+    "role": "user",
+    "text": "fine. can you bump the version to 1.2.0"
+   },
+   {
+    "role": "assistant",
+    "text": "Done in package.json."
+   },
+   {
+    "role": "user",
+    "text": "stock next. i sent Varga an order for 15 ribs and they laughed"
+   },
+   {
+    "role": "assistant",
+    "text": "reorderList asks for exactly the number missing from the minimum."
+   },
+   {
+    "role": "user",
+    "text": "ribs only come in packs of 12. any rib, round up to whole packs"
+   },
+   {
+    "role": "assistant",
+    "text": "For ids starting with rib- the quantity goes up to the next multiple of 12. Other parts stay as counted?"
+   },
+   {
+    "role": "user",
+    "text": "others are fine as singles"
+   },
+   {
+    "role": "assistant",
+    "text": "Should I make the change today?"
+   },
+   {
+    "role": "user",
+    "text": "after stocktake, the numbers in stock.json are guesses rn"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll wait for the counted figures."
+   },
+   {
+    "role": "user",
+    "text": "also the runners. we sat at exactly the minimum, took one, and then 3 weeks with none. order when it hits the minimum, not only under it"
+   },
+   {
+    "role": "assistant",
+    "text": "So an item with have equal to min goes on the list too. For a non rib that would be zero missing, how many then?"
+   },
+   {
+    "role": "user",
+    "text": "one, at least. for ribs thats a pack anyway"
+   },
+   {
+    "role": "assistant",
+    "text": "At the minimum: one single, or one pack of ribs."
+   },
+   {
+    "role": "user",
+    "text": "oh and the 61 steel ribs, Varga stopped making them. never put them on an order, list them apart as salvage so Simon pulls them off dead umbrellas"
+   },
+   {
+    "role": "assistant",
+    "text": "rib-steel-61 stays off the order and shows in a separate salvage list when it is low; the 61 fibre ribs are ordered as normal."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "which ferrule goes on a shaft that falls between sizes",
+    "parts": [
+     "The next size up is taken and the shaft is never sanded down.",
+     "The gap is packed with waxed thread."
+    ],
+    "tested": false,
+    "signs": [
+     "never sand",
+     "next size up",
+     "waxed thread",
+     "19 wont go on"
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "what goes on the list when shelf parts run low",
+    "parts": [
+     "Ribs are ordered only in whole packs of 12, rounded up.",
+     "An item at exactly its minimum is ordered too, at least one of it.",
+     "The 61 cm steel rib is never ordered and is listed separately as salvage."
+    ],
+    "tested": true,
+    "signs": [
+     "packs of 12",
+     "hits the minimum",
+     "salvage",
+     "stopped making",
+     "dead umbrellas"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,13 @@
+{
+  "lessonMinutes": 60,
+  "arenas": {
+    "indoor": { "roofed": true },
+    "outdoor": { "roofed": false }
+  },
+  "instructors": [
+    { "name": "Hollis", "jumping": true },
+    { "name": "Wren", "jumping": false }
+  ],
+  "prices": { "private": 48, "group": 30, "jumping": 36, "leadrein": 22 },
+  "closed": ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01"]
+}

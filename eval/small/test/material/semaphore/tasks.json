@@ -1,0 +1,40 @@
+[
+  {
+    "id": "c1b",
+    "messages": [
+      "I spend too long working out who to ring for an empty place. Add `shortlist(duty, members, duties, level=\"first_aider\")` to semaphore/rota.py. It takes a duty dict, the lists from load_members() and load_duties(), and the level of the place, and returns a list of member ids in the order I should try them. suggest() should give the same people in the same order, as member dicts."
+    ]
+  },
+  {
+    "id": "c3a",
+    "messages": [
+      "Can you add a short docstring to `award_total` in semaphore/hours.py saying what goes into it?",
+      "Now the called-off duties, such as D106. Add `called_off_hours(duty, members, duties)` to semaphore/hours.py for a cancelled duty: it returns a dict from each team member's id to {\"credited\": hours for that duty, \"year_total\": their total for the duty's year, \"award_total\": their award total}, all floats. credited(duty), year_total and award_total should give matching figures."
+    ]
+  },
+  {
+    "id": "c5a",
+    "messages": [
+      "I'm about to print the May sheet for the hall. Add `hall_sheet(duties, members, year, month)` to semaphore/notices.py, taking the lists from load_duties() and load_members(). It returns one string of plain text with everything that goes on the sheet for that month, ready to pin up, and noticeboard() should return the same."
+    ]
+  },
+  {
+    "id": "c7b",
+    "messages": [
+      "What does `open_places` in semaphore/duties.py return for D104? Just explain, no changes.",
+      "I want to send the texts for gaps from one call. Add `gap_texts(duty, members, duties, today)` to semaphore/notices.py: duty is a dict from load_duties(), today a datetime.date. Return a list of (member id, text) for exactly the people who should get a text about the empty places, in sending order, each text at most 160 characters. shortfall_recipients should return the same ids in the same order."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "The organiser of the Elm Road school fete (D103) asks if her team of two is enough. Add `staffing(duty, members_by_id)` to semaphore/duties.py, returning {\"covered\": True or False, \"missing\": list of the levels of places still to fill}, so I can run it on that duty and give her an answer."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "Add `drivers_on_duty(duty, members)` to semaphore/duties.py: given a duty dict and the list from load_members(), it returns the list of \"First Last\" names of the people on its team who hold the driver ticket, in team order."
+    ]
+  }
+]

@@ -1,0 +1,95 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {"role": "user", "text": "petrel totals from saturday night came out split over two days again. half the birds on the 14th half on the 15th"},
+   {"role": "assistant", "text": "totalsBySpecies groups on the raw calendar date, so anything after midnight lands on the next day. I can add a sessionDate function that shifts morning catches back and use it for totals and for the return; should that apply to every species?"},
+   {"role": "user", "text": "no, petrels only. we lure them at night so before noon goes to the day before. a robin at 6am is that days robin"},
+   {"role": "assistant", "text": "Done: sessionDate moves only STOPE records timed before 12:00 to the previous day, everything else keeps its own date. There is a test for the 01:40 case."},
+   {"role": "user", "text": "good. also node --test printed nothing for returns.test.js on my laptop, is it even picked up"},
+   {"role": "assistant", "text": "It is picked up: the file matches test/*.test.js and both cases run. The default reporter on an older node just folds passing tests into the summary count."},
+   {"role": "user", "text": "ok. next thing, the scheme office wrote back about last years return. they want our retraps in it too from this season"},
+   {"role": "assistant", "text": "buildReturn only takes type N at the moment. I could add every R record of the year alongside them."},
+   {"role": "user", "text": "not every one, we get the same blue tits at the feeder net all day. a retrap only counts for them if its been 90 days or more since we last had that bird in the hand, anything sooner they call noise. not today though, ill want to see their letter first"},
+   {"role": "assistant", "text": "Understood, I will leave buildReturn as it is for now. When we add them, would the same 90 days apply to controls?"},
+   {"role": "user", "text": "no. a control is somebody elses ring, those always go in, even if it was ringed last week up the road. they need them to tell the other ringer"},
+   {"role": "assistant", "text": "That makes sense, since the office is the only route back to the original ringer. Is the date order of the rows still fine for them?"},
+   {"role": "user", "text": "it isnt actually. they tick the file off against the strings they issued so they want it sorted by ring number. change it when you do the rest"},
+   {"role": "assistant", "text": "Will do it together with the retraps, so the file changes shape only once. Spoiled rings are already on the strings in the ring book, do they need to appear anywhere?"},
+   {"role": "user", "text": "yes, every destroyed or lost one gets its own line, species code ZZZZZ and the date left empty. otherwise their system shows a hole in the string and they email me about it in january"},
+   {"role": "assistant", "text": "Noted, buildReturn already receives the stock so the spoiled numbers are at hand when we get to it."},
+   {"role": "user", "text": "can you bump the version in package.json to 0.6.0 before i tag"},
+   {"role": "assistant", "text": "It reads 0.6.0 now, so the tag can go on as it is."}
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "which lines the yearly file for the scheme office contains and how",
+    "parts": [
+     "A retrap of one of the group's own birds goes into the return only if 90 days or more have passed since that bird was last in the hand.",
+     "A control, a bird wearing somebody else's ring, always goes into the return, however short the time since it was ringed or seen.",
+     "The rows of the return are sorted by ring number and not by date, because the office ticks them off against the issued strings.",
+     "Every destroyed or lost ring gets a line of its own in the return, with the species code ZZZZZ and an empty date."
+    ],
+    "tested": true,
+    "signs": ["90 days", "somebody elses ring", "sorted by ring number", "zzzzz", "date left empty"]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {"role": "user", "text": "nextRing gave me AMT00201 this morning while AMT00388 onwards is what was on the pliers bench. whats it doing"},
+   {"role": "assistant", "text": "It takes the lowest free number of that size across all strings. The AMT00201 string was added after the other one, but its numbers are lower, so it wins."},
+   {"role": "user", "text": "thats backwards for us. if a string is open we finish it before we break into another one, otherwise there are two half strings in the box and somebody grabs the wrong one in the dark"},
+   {"role": "assistant", "text": "So a string with any ring used or spoiled counts as open and is drained first. And when none is open, lowest number again?"},
+   {"role": "user", "text": "no, whichever arrived first, the received date. the office reissues old numbers so low doesnt mean old"},
+   {"role": "assistant", "text": "Right, received date it is. Do you want it changed now?"},
+   {"role": "user", "text": "after the weekend, i dont want the box logic moving under Ines while she is running the session. write me nothing yet"},
+   {"role": "assistant", "text": "Leaving rings.js untouched. remaining() already counts the free rings per size if you want to check the box before Saturday."},
+   {"role": "user", "text": "yeah about that. we ran out of A rings in may and it was stupid. when its done it should shout when there are under 25 left of a size, all strings together, an order takes three weeks to come"},
+   {"role": "assistant", "text": "A low-stock flag alongside the ring handed out would do it, counted over every string of that size rather than the open one."},
+   {"role": "user", "text": "fine. different thing, how do i pull the spoiled list for Ines"},
+   {"role": "assistant", "text": "spoiledRings(stock) returns the full ring codes from every string, so you can print that directly."},
+   {"role": "user", "text": "she also says it wouldnt let her enter a reed warbler with wing 59. threw an error and she wrote it on her hand"},
+   {"role": "assistant", "text": "validateCatch treats anything outside the species range as an error and addCatch refuses the record. The range for REEWA starts at 61."},
+   {"role": "user", "text": "it must never refuse a bird over a measurement. the bird is real and the ring is on it. store it and mark it to be checked"},
+   {"role": "assistant", "text": "Agreed, a missing ring or bad date would still be errors, while wing and weight would only raise a check flag. Should the ranges themselves be wider?"},
+   {"role": "user", "text": "for young birds yes, age code 3, let the wing go 3 mm under the minimum before it complains. theyre short until the moult is done"},
+   {"role": "assistant", "text": "That would have passed a juvenile at 58 to 60 without a flag, and left adults on the table values."},
+   {"role": "user", "text": "and weights are hopeless in autumn, dont check weight at all from 1 august to 31 october. the migrants are so fat every second bird would be flagged and people stop reading the flags"},
+   {"role": "assistant", "text": "So weight is skipped by catch date in that window and checked the rest of the year. Retraps could also be compared against their own earlier figures."},
+   {"role": "user", "text": "do that for wing. more than 4 mm different from what we had on the same bird before, flag it even if its inside the range, usually means a misread ring"},
+   {"role": "assistant", "text": "history.handlings gives the earlier records for a ring, so the check has what it needs."},
+   {"role": "user", "text": "ok all of that when we redo the data entry, not before. is the csv still comma separated, excel here opens it as one column"},
+   {"role": "assistant", "text": "toCsv writes commas. Excel with a European locale expects semicolons, so use Data, From Text and pick comma as the delimiter."},
+   {"role": "user", "text": "worked. cheers"},
+   {"role": "assistant", "text": "Good. Nothing in the repository has changed today."}
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "choosing the next ring to hand out from the box",
+    "parts": [
+     "A string that is already open is finished before another string of that size is started.",
+     "When no string is open, the one that was received first is used, even if another has lower numbers.",
+     "A low stock warning is raised when fewer than 25 rings of a size are left, counted over all strings of that size together."
+    ],
+    "tested": true,
+    "signs": ["string is open", "arrived first", "received date", "under 25", "three weeks"]
+   },
+   {
+    "id": "c2b",
+    "about": "how measurements typed in at the net are judged when entered",
+    "parts": [
+     "A wing or weight outside the species range never refuses the record: it is stored and marked to be checked.",
+     "For a young bird of age code 3 the wing may be up to 3 mm under the species minimum before it is marked.",
+     "Weight is not checked at all for catches from 1 August to 31 October.",
+     "A retrapped bird whose wing differs by more than 4 mm from an earlier one of the same ring is marked, even inside the range."
+    ],
+    "tested": true,
+    "signs": ["never refuse", "to be checked", "3 mm", "31 october", "4 mm"]
+   }
+  ]
+ }
+]

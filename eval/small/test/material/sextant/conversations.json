@@ -1,0 +1,434 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. tests are red on the laptop in the club hut, ModuleNotFoundError: No module named 'sextant'"
+   },
+   {
+    "role": "assistant",
+    "text": "That usually means unittest was started from inside tests/. Run python3 -m unittest from the project root and the package will be found."
+   },
+   {
+    "role": "user",
+    "text": "yep that was it. ok something from sunday. the speaker screen showed a leg of -58:12 for one of the juniors"
+   },
+   {
+    "role": "assistant",
+    "text": "A negative leg means two units disagree about the time of day, most likely one was reset or has drifted. splits() just subtracts neighbouring punch times, so it passes that straight through."
+   },
+   {
+    "role": "user",
+    "text": "it was control 47, battery had been swapped that morning"
+   },
+   {
+    "role": "assistant",
+    "text": "Then both legs touching 47 are wrong: the one into it and the one out of it. I could raise an error for negative legs so it gets noticed."
+   },
+   {
+    "role": "user",
+    "text": "no, never crash on race day. when we get to it, a broken leg and the leg right after it both come out as None, the screen already shows a dash for that"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood. Is testing for zero or below enough to call a leg broken?"
+   },
+   {
+    "role": "user",
+    "text": "no. a unit thats only slightly off gives legs of 1 or 2 seconds. nobody runs any leg in under 5 s, so anything under 5 is broken too"
+   },
+   {
+    "role": "assistant",
+    "text": "That makes sense, a drifting clock would slip past a sign check. For best_splits I would simply skip the None values of the affected runners."
+   },
+   {
+    "role": "user",
+    "text": "not enough. people who came through before the reset look fine but theyre measured against another clock. if anyone on the course has a broken leg, the best for that leg is None for the whole course, the following one too"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, otherwise a \"fastest split\" could be an artefact of the bad unit. I haven't changed anything yet."
+   },
+   {
+    "role": "user",
+    "text": "leave it, not today. can you tell me what missing_controls is for, i dont see it used"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing in the package calls it; it lists course codes that appear nowhere on the card, ignoring order. It is handy when the judge wants to see what to look for on the paper card."
+   },
+   {
+    "role": "user",
+    "text": "keep it then"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, it stays."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how leg times are treated when a forest unit's clock misbehaves",
+    "parts": [
+     "A leg that is broken comes out as None in the splits, and so does the leg right after it, without any error being raised.",
+     "A leg is broken when it is under 5 seconds, not only when it is zero or negative.",
+     "If any runner on the course has a broken leg, the best split for that leg and the following one is None for the whole course."
+    ],
+    "tested": true,
+    "signs": [
+     "under 5",
+     "broken leg",
+     "-58:12",
+     "for the whole course"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "need to add a class W16 to the blue course"
+   },
+   {
+    "role": "assistant",
+    "text": "It goes in the classes list of the blue course in data/courses.json, next to M16. course_for_class will pick it up with no code change."
+   },
+   {
+    "role": "user",
+    "text": "done it myself. now the start. on the first two races we had people complaining about times"
+   },
+   {
+    "role": "assistant",
+    "text": "What went wrong? Right now start_time() takes the start punch whenever the card has one, and falls back to the start list otherwise."
+   },
+   {
+    "role": "user",
+    "text": "thats the problem, we have a start list. some people stroll to the start unit a minute after their slot and get that minute for free"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the start list time should win whenever it exists, and the punch only be used for people without a slot."
+   },
+   {
+    "role": "user",
+    "text": "mostly. but in september the queue at the start box got so long that some went off 6 min late through no fault of theirs"
+   },
+   {
+    "role": "assistant",
+    "text": "So there has to be a threshold. Where do you want it?"
+   },
+   {
+    "role": "user",
+    "text": "3 minutes. punched less than 180 s after the slot: time runs from the slot. 180 s or more late: its our queue, time runs from the punch"
+   },
+   {
+    "role": "assistant",
+    "text": "Clear. And someone who punches before their slot, do they get timed from the punch?"
+   },
+   {
+    "role": "user",
+    "text": "from the punch yes, but they get 30 s added on top, early starting is cheating even if its a few seconds"
+   },
+   {
+    "role": "assistant",
+    "text": "Right, that would go into running_time on top of start_time. I'll hold off until you say so."
+   },
+   {
+    "role": "user",
+    "text": "yeah later. different thing, my course file got rejected: ValueError: yellow: code 30 is outside 31-255"
+   },
+   {
+    "role": "assistant",
+    "text": "The lowest code allowed is 31, since numbers below that are used by the start, finish and clear units. Change the control in the file to the number printed on the flag."
+   },
+   {
+    "role": "user",
+    "text": "it was a typo, 36. also while were in courses, last year a course ended on 71 and the finish funnel was chaos"
+   },
+   {
+    "role": "assistant",
+    "text": "You mean runners came in from different directions? A shared last control would fix that."
+   },
+   {
+    "role": "user",
+    "text": "yes. every course has to end on control 100, the one at the top of the run-in. the loader should refuse the file otherwise"
+   },
+   {
+    "role": "assistant",
+    "text": "validate_course now has that check against LAST_CONTROL, so load_courses raises for any course ending elsewhere. The three courses in the data file already end on 100."
+   },
+   {
+    "role": "user",
+    "text": "good. whats the club_table output again"
+   },
+   {
+    "role": "assistant",
+    "text": "A dict from club name to {\"starts\": n, \"finished\": n}. Non-starters are not counted as starts, and finished counts only status ok."
+   },
+   {
+    "role": "user",
+    "text": "ok thanks"
+   },
+   {
+    "role": "assistant",
+    "text": "Sure."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "where a runner's clock begins when there is a start list",
+    "parts": [
+     "A runner who punches the start less than 180 seconds after the assigned slot is timed from the slot.",
+     "A runner who punches 180 seconds or more after the slot is timed from the punch, because the delay was the organiser's queue.",
+     "A runner who punches before the slot is timed from the punch and gets 30 seconds added to the running time."
+    ],
+    "tested": true,
+    "signs": [
+     "180 s",
+     "3 minutes",
+     "30 s added",
+     "their slot"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "how the finish end of every course must be laid out",
+    "parts": [
+     "Every course has to end on control 100 at the top of the run-in.",
+     "The loader refuses a course file in which a course ends on any other control."
+    ],
+    "tested": false,
+    "signs": [
+     "control 100",
+     "end on control",
+     "run-in"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the control unit on 58 died halfway through saturdays training. two runners had pin marks on their paper card but nothing on the chip"
+   },
+   {
+    "role": "assistant",
+    "text": "check_card marks them mp today, since 58 is missing from the punches. Should the software take the paper card into account?"
+   },
+   {
+    "role": "user",
+    "text": "the judge looks at the cards. if the pin marks match he should be able to tell the program, per runner, not for the whole course"
+   },
+   {
+    "role": "assistant",
+    "text": "I'd pass the confirmed codes into check_card and rank_class keyed by card number. For those runners I could estimate the punch time from the average of the others."
+   },
+   {
+    "role": "user",
+    "text": "no estimating, ever. accepted control counts as visited, but there is no time for it, so the legs on both sides stay empty"
+   },
+   {
+    "role": "assistant",
+    "text": "Done: check_card takes an accepted set, a confirmed code no longer causes mp, its punch time stays None and splits shows None for both neighbouring legs."
+   },
+   {
+    "role": "user",
+    "text": "nice. and run the tests"
+   },
+   {
+    "role": "assistant",
+    "text": "They pass, including a new one for a confirmed control next to an unconfirmed miss."
+   },
+   {
+    "role": "user",
+    "text": "separate: add the night race to the events file, 21 november, call it Lantern night race"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll add it with format night. Day races use a limit of 120 minutes; should this one be the same?"
+   },
+   {
+    "role": "user",
+    "text": "150 for the night one only, people are so much slower in the dark in that forest"
+   },
+   {
+    "role": "assistant",
+    "text": "Added with limit_min 150. The other events keep their 120."
+   },
+   {
+    "role": "user",
+    "text": "whats in the git log about the sprint limit, didnt we have 60 once"
+   },
+   {
+    "role": "assistant",
+    "text": "I can't see history from here, but data/events.json currently has 120 for the Quarry sprint, same as the README says for day races."
+   },
+   {
+    "role": "user",
+    "text": "fine, leave it"
+   },
+   {
+    "role": "assistant",
+    "text": "Left as it is."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "what the judge can do when a control unit fails",
+    "parts": [
+     "The judge confirms a control from the paper card's pin marks for each runner separately, not for the whole course.",
+     "A confirmed control counts as visited and does not make the runner mispunched.",
+     "No time is ever estimated for a confirmed control, so the legs on both sides stay empty."
+    ],
+    "tested": false,
+    "signs": [
+     "pin marks",
+     "no estimating",
+     "accepted control"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "federation upload rejected our list last week"
+   },
+   {
+    "role": "assistant",
+    "text": "Do you have the message? export.py writes one line per runner with a header, so it may be the separator or a column format."
+   },
+   {
+    "role": "user",
+    "text": "row 1: unrecognised delimiter, expected ';'. we were sending commas"
+   },
+   {
+    "role": "assistant",
+    "text": "Switched to semicolons, and any semicolon inside a name or club is replaced with a comma so columns don't shift."
+   },
+   {
+    "role": "user",
+    "text": "they also want surname first in capitals. like LIND Ada"
+   },
+   {
+    "role": "assistant",
+    "text": "I added federation_name, which moves the last word to the front in capitals and keeps the other given names after it."
+   },
+   {
+    "role": "user",
+    "text": "and the times. their parser chokes on 1:23:12, it wants minutes only, so 83:12"
+   },
+   {
+    "role": "assistant",
+    "text": "format_time now keeps counting minutes past the hour, so 4992 seconds prints as 83:12. Only runners with status ok get a time in the file."
+   },
+   {
+    "role": "user",
+    "text": "uploaded fine. btw whats a good name for the branch for this"
+   },
+   {
+    "role": "assistant",
+    "text": "Something like federation-export-format would say what it does."
+   },
+   {
+    "role": "user",
+    "text": "ok. next season the club wants a league. points per race, adding up. not building it today"
+   },
+   {
+    "role": "assistant",
+    "text": "The natural place is next to rank_class in results.py, with a points value on each row. The usual way is 100 for the winner and the others in proportion to the winner's time."
+   },
+   {
+    "role": "user",
+    "text": "proportion is fine, 100 times winner time over own time, always round down. committee hates half points and rounding up"
+   },
+   {
+    "role": "assistant",
+    "text": "And runners who are mp, dnf or dns get zero, I assume?"
+   },
+   {
+    "role": "user",
+    "text": "dnf and dns get 0. but mp gets 10 points, they were out there and we want beginners to come back"
+   },
+   {
+    "role": "assistant",
+    "text": "Noted: 10 for a mispunch, nothing for not finishing or not starting."
+   },
+   {
+    "role": "user",
+    "text": "one more. W70 often has a single starter and she would collect 100 every time"
+   },
+   {
+    "role": "assistant",
+    "text": "You could require a minimum field for points, or scale the maximum down for small classes."
+   },
+   {
+    "role": "user",
+    "text": "scale it. fewer than three with status ok in the class and the top is 80 instead of 100, others in proportion from 80"
+   },
+   {
+    "role": "assistant",
+    "text": "So the base is 80 when a class has one or two correct finishers, and 100 from three up. I'll leave the code as it is for now."
+   },
+   {
+    "role": "user",
+    "text": "yes. can you bump the yellow course length to 2700, we moved control 34"
+   },
+   {
+    "role": "assistant",
+    "text": "Change length_m for yellow in data/courses.json to 2700; nothing else depends on it."
+   },
+   {
+    "role": "user",
+    "text": "done"
+   },
+   {
+    "role": "assistant",
+    "text": "Good."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "the shape of the result file sent to the federation",
+    "parts": [
+     "The file separates columns with semicolons.",
+     "Names are written with the surname first in capitals.",
+     "Times are written in minutes and seconds only, with minutes going past sixty and never an hour field."
+    ],
+    "tested": false,
+    "signs": [
+     "semicolon",
+     "surname first",
+     "83:12"
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "what each runner earns towards the season league",
+    "parts": [
+     "A correct finisher gets 100 times the winner's time divided by the own time, always rounded down.",
+     "A mispunched runner gets 10 points, while those who did not finish or did not start get 0.",
+     "In a class with fewer than three runners with status ok the maximum is 80 instead of 100, and the others are in proportion from 80."
+    ],
+    "tested": true,
+    "signs": [
+     "round down",
+     "10 points",
+     "fewer than three",
+     "top is 80"
+    ]
+   }
+  ]
+ }
+]

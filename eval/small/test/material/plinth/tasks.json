@@ -1,0 +1,39 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "People keep asking when a piece that has come back can go out again. Add `earliestStart(loans, workId, today)` to src/loans.js, taking the array from data/loans.json, an inventory number and a 'YYYY-MM-DD' date, and returning the first 'YYYY-MM-DD', today or later, on which a new loan of that work may start. isAvailable(loans, workId, start, end) should answer true or false in line with it."
+    ]
+  },
+  {
+    "id": "c2a",
+    "messages": [
+      "Harbour Law want to take three pieces at once from spring. Add `quoteSelection(borrower, works)` to src/fees.js, given a borrower entry and an array of work entries from the data files. It returns { lines: [{ work, rent, insurance }], total }, amounts per month as numbers in the same units as now. quote() should give the same result for the same input."
+    ]
+  },
+  {
+    "id": "c3b",
+    "messages": [
+      "Can you explain what addMonths in src/dates.js does with 2027-01-31 plus one month? No changes.",
+      "The drivers need a proper sheet for moving days. Add `movingDay(loans, borrowers, works, date)` to src/transport.js, fed with the three data files' arrays and a 'YYYY-MM-DD' date. It returns an array of stops in the order they are driven, each { kind: 'deliver' or 'collect', borrower, postcode, works: array of inventory numbers, handlers, vehicle }. planDay should stay consistent with it."
+    ]
+  },
+  {
+    "id": "c5b",
+    "messages": [
+      "Borrowers ring to ask if they can hang on to a piece. Add `extendLoan(loan, newEnd, borrower, loans, today)` to src/loans.js: loan is one of the entries in loans, newEnd and today are 'YYYY-MM-DD'. It returns { problems: array of strings, loan: a copy of the loan as extended, or null if it can't be }. An empty problems array means yes. The input must not be changed."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "Please add a new architects' office to data/borrowers.json: id calder-studio, name Calder Studio, postcode 4012, contact Mr Ilves. It should work with quote() and validateLoan() like any other entry."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "Add `addWork(works, details, year)` to src/catalogue.js: details is { title, material, kg, value }, and it returns a new array with the old works followed by the new one, which gets the next inventory number of that year as its id. The input array stays as it was."
+    ]
+  }
+]

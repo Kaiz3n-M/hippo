@@ -1,0 +1,23 @@
+{
+ "a": {
+  "bin": "hippo-first-blind2",
+  "sha256": "14486050a7960fdfc029505846760fe7257b2d8bf0849aae484d193cbc26716f",
+  "setup": [],
+  "env": {}
+ },
+ "b": {
+  "bin": "hippo-first-blind2",
+  "sha256": "14486050a7960fdfc029505846760fe7257b2d8bf0849aae484d193cbc26716f",
+  "setup": [
+   "--all-notes",
+   "4000"
+  ],
+  "env": {}
+ },
+ "d": {
+  "bin": "hippo330own",
+  "sha256": "37dc7456550dd704bd64dbceb3bbe75814ba4c49f579802cb33dca2a5bc54468",
+  "setup": [],
+  "env": {}
+ }
+}

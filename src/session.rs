@@ -12,7 +12,7 @@
 
 use crate::engine::Memory;
 use crate::routine::Taught;
-use crate::whole::{Given, Start};
+use crate::whole::{Begun, Given, Start};
 use crate::{capture, off_record, pause, playbook, private, routine, secrets, text};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -150,6 +150,9 @@ pub struct State {
     pub parts: usize,
     #[serde(default)]
     pub start: Start,
+    /// What it gave, where that is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub begun: Option<Begun>,
 }
 
 fn is_zero(n: &usize) -> bool {

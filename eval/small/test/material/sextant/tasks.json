@@ -1,0 +1,33 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "One of the forest units had its clock wrong on Saturday and the leg times look silly. Please sort out `splits(entry, card, controls, accepted=())` in sextant/timing.py. It should still return a list of len(controls)+1 items, each whole seconds or None, and `best_splits` over several such lists should still give one value or None per leg. `running_time(entry, card)` stays a number of seconds or None."
+    ]
+  },
+  {
+    "id": "c2a",
+    "messages": [
+      "We're running a start list this weekend. Check and finish `start_time(entry, card)` in sextant/timing.py: entry may have \"start_list\" and card may have \"start\", both seconds since midnight or missing/null. It returns seconds since midnight or None. running_time, splits and the rows from rank_class (name, club, status, time, place) should all follow from it."
+    ]
+  },
+  {
+    "id": "c4b",
+    "messages": [
+      "Could you rename the loop variable `r` in the sort key in sextant/results.py to `row`?",
+      "Time to do the season league. Add `league_points(rankings)` to sextant/results.py, where rankings maps a class name to the rows that rank_class returns. It gives back a list of (class name, runner name, club, points), one for every row passed in, with points as a number."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "Please put the spring middle distance race into data/events.json: name \"Alder Ridge middle\", date 2027-03-21, format \"middle\". It should have the same fields as the other events, so that load_events returns it with them and time_limit_seconds works on it."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "Add `course_summary(courses)` to sextant/courses.py. It takes what load_courses returns and gives a dict from course name to {\"classes\": list of class names, \"controls\": number of controls in the list, \"length_km\": length in kilometres as a float}."
+    ]
+  }
+]

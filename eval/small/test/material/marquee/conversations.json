@@ -1,0 +1,228 @@
+[
+  {
+    "id": "c1",
+    "messages": [
+      {"role": "user", "text": "stock.py. we double booked the big frame last june, it came back on the sunday and we promised it for monday"},
+      {"role": "assistant", "text": "Right now nothing stops that if a booking ends the day before the next begins. How long does a returned tent need before it can go out?"},
+      {"role": "user", "text": "canvas has to dry. 2 days after the hire ends before it can go again"},
+      {"role": "assistant", "text": "I will add a `free_from` function so a tent ending Saturday is free from Monday. Does the same apply to chairs and flooring?"},
+      {"role": "user", "text": "no, hard stuff just gets wiped, free next day"},
+      {"role": "assistant", "text": "Done, only tents get the drying gap."},
+      {"role": "user", "text": "pip install -e . fails btw, no setup.py or pyproject"},
+      {"role": "assistant", "text": "The package has neither, so there is nothing to install. Run things from the repository root and `import marquee` works."},
+      {"role": "user", "text": "fine. oh and if it came back wet its 4 days not 2. sol ticks wet on the return sheet"},
+      {"role": "assistant", "text": "I will read a `wet` flag from the booking and use 4 days when it is set."},
+      {"role": "user", "text": "yes"},
+      {"role": "assistant", "text": "Added with a test for both gaps."},
+      {"role": "user", "text": "whats a good name for the flag, wet or returned_wet"},
+      {"role": "assistant", "text": "`wet` is enough on a booking record, since it can only mean the state on return."}
+    ],
+    "decisions": [
+      {
+        "id": "c1a",
+        "about": "when a returned item may be promised to the next customer",
+        "parts": [
+          "A tent can go out again only 2 days after the end of its last hire, so that the canvas dries.",
+          "A tent that came back wet needs 4 days instead of 2.",
+          "Chairs, flooring and other hard items are free again the next day."
+        ],
+        "tested": false,
+        "signs": ["canvas has to dry", "came back wet", "4 days not 2", "free next day"]
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "messages": [
+      {"role": "user", "text": "crews. people_needed goes by area only and ines says its wrong half the time"},
+      {"role": "assistant", "text": "What does she do differently? I only see the total area and three bands."},
+      {"role": "user", "text": "femi for a start. trainee can come along but doesnt count as one of the number, insurance"},
+      {"role": "assistant", "text": "So a job needing 3 gets 3 non-trainees, and a trainee may ride as an extra. Anything about who leads?"},
+      {"role": "user", "text": "lead is fine as it is. but anything 9m or more across needs 4 minimum, you cant walk that ridge up with three"},
+      {"role": "assistant", "text": "That is a floor of 4 for a width of 9 m or more, whatever the area says."},
+      {"role": "user", "text": "leave the code til ines has checked the staff list, two of them may have their tickets now"},
+      {"role": "assistant", "text": "Understood, I will not touch `crews.py` yet."},
+      {"role": "user", "text": "setup time instead. its guessing. we reckon 1.5 min per square metre of tent"},
+      {"role": "assistant", "text": "I will compute that from the catalogue sizes. Is there a fixed part for arriving and unloading?"},
+      {"role": "user", "text": "an hour on every job, unload and check the ground"},
+      {"role": "assistant", "text": "So 60 minutes plus the area time. Should the result be to the minute?"},
+      {"role": "user", "text": "round up to the next half hour. customers get told a time and we never tell them 2h07"},
+      {"role": "assistant", "text": "`setup_minutes` now returns whole half hours, rounded up."},
+      {"role": "user", "text": "ran tests, ModuleNotFoundError: No module named 'tests.test_crew'"},
+      {"role": "assistant", "text": "There is no file of that name; the crew test lives in `tests/test_planning.py`. Plain `python3 -m unittest` runs everything."},
+      {"role": "user", "text": "k. also oakhall estate, never stakes there, weights only. irrigation pipes all under the lawns, we hit one"},
+      {"role": "assistant", "text": "I will set `anchor` to weights on the Oakhall site record, which overrides the grass default for that site only."},
+      {"role": "user", "text": "good. back to the crew for later: when were on weights add one person, hardstanding or wherever. shifting those blocks is a job of its own"},
+      {"role": "assistant", "text": "So any job anchored with weights needs one more than the figure otherwise worked out, including a site with its own override."},
+      {"role": "user", "text": "yes exactly"},
+      {"role": "assistant", "text": "Noted. The set-up and site changes are saved and the tests pass."}
+    ],
+    "decisions": [
+      {
+        "id": "c2a",
+        "about": "how many people and which of them go out to pitch",
+        "parts": [
+          "A trainee may go along but does not count towards the number of people a job needs.",
+          "Any tent 9 m or more across needs at least 4 people, however small its area.",
+          "A job anchored with weights needs one person more than it otherwise would."
+        ],
+        "tested": true,
+        "signs": ["doesnt count", "9m or more", "add one person", "4 minimum"]
+      },
+      {
+        "id": "c2b",
+        "about": "the time on site quoted for putting tents up",
+        "parts": [
+          "Pitching time is 1.5 minutes for each square metre of tent.",
+          "Every job gets an extra hour for unloading and checking the ground.",
+          "The total is rounded up to the next half hour."
+        ],
+        "tested": false,
+        "signs": ["1.5 min", "an hour on every job", "next half hour", "2h07"]
+      }
+    ]
+  },
+  {
+    "id": "c3",
+    "messages": [
+      {"role": "user", "text": "quotes. people hire fri to sun and ask why its three days money"},
+      {"role": "assistant", "text": "The price could treat a short hire as one unit. Up to how many days, and what after that?"},
+      {"role": "user", "text": "up to 3 days is one day rate. every day past that add a quarter of the rate"},
+      {"role": "assistant", "text": "So 5 days on a 320 pound frame is 320 plus two quarters, 480. Do flooring and lighting scale the same way?"},
+      {"role": "user", "text": "no, charge those once. we lay it once and lift it once"},
+      {"role": "assistant", "text": "Implemented: tent rent scales with extra days, extras are added once."},
+      {"role": "user", "text": "next thing. a pole tore in may and we had nothing to swap in"},
+      {"role": "assistant", "text": "I could refuse the last free frame of a size for bookings far ahead. How close to the date may it be released?"},
+      {"role": "user", "text": "a week. hold the last one of each frame size until 7 days before, then anyone can have it"},
+      {"role": "assistant", "text": "Added as `can_hire`, used by `make_booking`. Pole tents are left out as you have only one."},
+      {"role": "user", "text": "good. the yard printer wont take utf8, can the load list avoid the multiplication sign"},
+      {"role": "assistant", "text": "The list is returned as a dict of names and counts, so no symbol is in it. Whatever prints it should use a plain `x`."},
+      {"role": "user", "text": "ok. load list itself is wrong for real life though. exact count of stakes means one bends and were stuck"},
+      {"role": "assistant", "text": "I can add a margin. A fixed number, or a share of the count?"},
+      {"role": "user", "text": "10% extra on stakes rounded up, but never less than 4 spare"},
+      {"role": "assistant", "text": "For 26 stakes that is 4 spare, since 3 is under the minimum, so 30 go on the lorry."},
+      {"role": "user", "text": "yep. guy ropes 2 spare for the whole job, not per tent, they live in one bag"},
+      {"role": "assistant", "text": "Two extra ropes on the total, however many tents there are. And weights, the same 10%?"},
+      {"role": "user", "text": "god no. never any spare weights, the lorry is at its limit and they dont break"},
+      {"role": "assistant", "text": "Weights stay at the exact count."},
+      {"role": "user", "text": "dont change load_list today, sol is mid stocktake and comparing against it"},
+      {"role": "assistant", "text": "Leaving it as it is; the quote and hold-back changes are in and tested."}
+    ],
+    "decisions": [
+      {
+        "id": "c3a",
+        "about": "how the price of a hire grows with its length",
+        "parts": [
+          "A hire of up to 3 days costs one day rate.",
+          "Each day beyond the third adds a quarter of the day rate.",
+          "Flooring, lighting and other extras are charged once, however long the hire."
+        ],
+        "tested": false,
+        "signs": ["up to 3 days", "quarter of the rate", "charge those once"]
+      },
+      {
+        "id": "c3b",
+        "about": "what goes on the lorry to hold the tents down",
+        "parts": [
+          "Stakes are loaded with 10 percent spare, rounded up, and never fewer than 4 spare.",
+          "Two spare guy ropes go with each job as a whole, not with each tent.",
+          "Weights are loaded at the exact count, with no spares."
+        ],
+        "tested": true,
+        "signs": ["10% extra", "4 spare", "2 spare for the whole job", "spare weights"]
+      },
+      {
+        "id": "c3c",
+        "about": "keeping something back in the yard against breakages",
+        "parts": [
+          "The last free frame tent of each size is not promised to anyone ahead of time.",
+          "It is released for booking from 7 days before the date."
+        ],
+        "tested": false,
+        "signs": ["last one of each", "7 days before", "nothing to swap in"]
+      }
+    ]
+  },
+  {
+    "id": "c4",
+    "messages": [
+      {"role": "user", "text": "day_plan just goes by job id. thats not how a day runs"},
+      {"role": "assistant", "text": "What decides the order, the event date or the distance?"},
+      {"role": "user", "text": "all the pitching first, strikes after. crews are fresh for the fiddly bit and nobody minds a take down being late"},
+      {"role": "assistant", "text": "So pitch jobs ahead of strike jobs, keeping id order within each. Should there be any time between jobs?"},
+      {"role": "user", "text": "45 min between any two. even two tents on the same estate, the lorry still needs reloading"},
+      {"role": "assistant", "text": "A flat 45 minutes, then, with no attempt to work out distance."},
+      {"role": "user", "text": "correct. unrelated, can you make clock() cope with past midnight"},
+      {"role": "assistant", "text": "It would print hours of 24 or more at present. A day plan should not get there, so I would raise an error rather than wrap round."},
+      {"role": "user", "text": "leave it then"},
+      {"role": "assistant", "text": "Left as it is."},
+      {"role": "user", "text": "one more. st judes rang, lorry turned up at half eight into all the parents. at schools nothing starts between 08:15 and 09:15"},
+      {"role": "assistant", "text": "A job at a school that would start in that window waits until 09:15. That needs `day_plan` to know each site's kind, which `sites.json` already has."},
+      {"role": "user", "text": "good. write it next week, im off to the yard"},
+      {"role": "assistant", "text": "Fine, nothing changed in `pitching.py` for now."}
+    ],
+    "decisions": [
+      {
+        "id": "c4a",
+        "about": "the order and start times of one crew's jobs in a day",
+        "parts": [
+          "All pitching jobs of the day are done before any take-down.",
+          "There are 45 minutes between any two jobs, even at the same site.",
+          "No job at a school starts between 08:15 and 09:15; it waits until 09:15."
+        ],
+        "tested": true,
+        "signs": ["pitching first", "45 min", "08:15", "09:15", "strikes after"]
+      }
+    ]
+  },
+  {
+    "id": "c5",
+    "messages": [
+      {"role": "user", "text": "wind. we need a go / stop answer before the lorry leaves"},
+      {"role": "assistant", "text": "I can compare a forecast gust with a limit for the tent. Is one limit enough for everything?"},
+      {"role": "user", "text": "no. pole tents stop above 30 kmh, frames can take up to 45"},
+      {"role": "assistant", "text": "So a gust above 30 stops a pole tent and above 45 stops a frame. The forecast value comes from you, I will not fetch it."},
+      {"role": "user", "text": "right. and an old forecast is no forecast. older than 12 hours it should say check again, not go"},
+      {"role": "assistant", "text": "`wind_check` now returns `go`, `stop` or `check-again`."},
+      {"role": "user", "text": "tests green on mine. did you push"},
+      {"role": "assistant", "text": "No, I have only committed locally. Say if you want it pushed."},
+      {"role": "user", "text": "ill do it. now cancellations. cancel() just flips the status and the money argument happens by phone every time"},
+      {"role": "assistant", "text": "It could return what happens to the deposit. What do you do with it today?"},
+      {"role": "user", "text": "depends how late. 14 days or more before the start they get the deposit back less £25 for the paperwork"},
+      {"role": "assistant", "text": "And inside 14 days, is the deposit simply kept?"},
+      {"role": "user", "text": "kept, but not lost. it sits as credit for another date within 12 months. people who lose it outright leave reviews"},
+      {"role": "assistant", "text": "So late cancellations return no refund and record the deposit as credit with an expiry 12 months after the cancellation."},
+      {"role": "user", "text": "yes, from the day they cancel"},
+      {"role": "assistant", "text": "Should I build that into `cancel` now?"},
+      {"role": "user", "text": "not until the new terms are printed, or were quoting stuff they havent signed"},
+      {"role": "assistant", "text": "Then `cancel` stays as it is until the terms are out."},
+      {"role": "user", "text": "one thing for when you do: if its us calling it off for wind, they get every penny of the deposit back. no £25, doesnt matter how late"},
+      {"role": "assistant", "text": "Understood, a wind cancellation by the firm is a full refund regardless of notice."},
+      {"role": "user", "text": "ta. whats the python on the yard laptop"},
+      {"role": "assistant", "text": "I cannot see that machine; `python3 --version` there will tell you. The code needs nothing newer than 3.9."}
+    ],
+    "decisions": [
+      {
+        "id": "c5a",
+        "about": "whether the weather allows a tent to be put up",
+        "parts": [
+          "A pole tent is not pitched in gusts above 30 km/h, a frame tent not above 45 km/h.",
+          "A forecast more than 12 hours old gives check-again, never go."
+        ],
+        "tested": false,
+        "signs": ["above 30", "older than 12 hours", "old forecast"]
+      },
+      {
+        "id": "c5b",
+        "about": "what happens to the money when a booking is called off",
+        "parts": [
+          "Cancelling 14 days or more before the start returns the deposit less 25 pounds.",
+          "Cancelling later returns nothing, but the deposit is held as credit for another date within 12 months of the cancellation.",
+          "When the firm calls a job off for wind, the whole deposit is returned with no fee, however late."
+        ],
+        "tested": true,
+        "signs": ["14 days", "less £25", "within 12 months", "every penny"]
+      }
+    ]
+  }
+]

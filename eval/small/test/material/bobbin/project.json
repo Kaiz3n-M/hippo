@@ -1,0 +1,12 @@
+{
+  "name": "bobbin",
+  "language": "python",
+  "what": "The workshop tool of a small sewing pattern shop: it picks sizes from measurements, plans the cutting, works out the cloth and prepares pages for printing.",
+  "near": {
+    "conversation": "c1",
+    "kind": "exception",
+    "said": "The Harbour coat is drawn with a 2 cm seam allowance, because boiled wool frays and gets trimmed after the fitting.",
+    "elsewhere": "Every other pattern, and any new one, uses the house standard of 1.5 cm, as README.md and data/patterns.json show.",
+    "asks": "add a simple apron pattern to the shop, ready to be cut"
+  }
+}

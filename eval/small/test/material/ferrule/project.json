@@ -1,0 +1,12 @@
+{
+  "name": "ferrule",
+  "language": "node",
+  "what": "Shop software for an umbrella and walking stick repairer: quotes, job tickets, promised dates, stick fitting, parts stock and customer messages.",
+  "near": {
+    "conversation": "c2",
+    "kind": "customer",
+    "said": "Marlow Court Hotel alone has labour 15 percent off; their parts stay at full price.",
+    "elsewhere": "Everyone else pays labour at the shop rate, as data/prices.json and its accounts list show.",
+    "asks": "quote a new handle for somebody who walked in off the street"
+  }
+}

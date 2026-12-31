@@ -1,0 +1,747 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. rope store stuff. pauline is on at me because half the list is wrong"
+   },
+   {
+    "role": "assistant",
+    "text": "Happy to look. `store_list` gives every rope that is not retired, with its measured length if there is one and the bought length if not. Which part is wrong?"
+   },
+   {
+    "role": "user",
+    "text": "first the retiring. a rope is dead 10 years after the date on the makers tag. not from when we bought it, some sat in the shop for two years"
+   },
+   {
+    "role": "assistant",
+    "text": "So age counts from `made`, not `bought`. Are there other ways a rope leaves service?"
+   },
+   {
+    "role": "user",
+    "text": "shock load. if someone records one its gone that day, however new"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll have `is_retired` cover both, the tag date plus ten years or any recorded shock load."
+   },
+   {
+    "role": "user",
+    "text": "and dont ever delete them, the insurers want to see them"
+   },
+   {
+    "role": "assistant",
+    "text": "They will stay in the records and `retired` will list them, while `store_list` leaves them out. That is in place and the shock load test passes."
+   },
+   {
+    "role": "user",
+    "text": "nice. why does python say 'cannot import name Rope' for me"
+   },
+   {
+    "role": "assistant",
+    "text": "Most likely an older copy of `burrow` is installed and shadows this one. `python3 -c \"import burrow; print(burrow.__file__)\"` shows which is being picked up."
+   },
+   {
+    "role": "user",
+    "text": "yeah it was the old one in site-packages. removed. ok next the lengths. ropes shrink"
+   },
+   {
+    "role": "assistant",
+    "text": "They do. The list uses `measured_length` where someone has filled it in, and otherwise falls back to what was bought."
+   },
+   {
+    "role": "user",
+    "text": "the fallback is the problem. unmeasured means show 90% of bought, round down to the metre. a 50 is a 45 until someone puts a tape on it"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood: never measured gives 90 percent of the bought length, rounded down to a whole metre, and a measured rope shows its measured figure."
+   },
+   {
+    "role": "user",
+    "text": "also anything under 8m shouldnt be on that list at all, theyre handlines, they live in a different bin"
+   },
+   {
+    "role": "assistant",
+    "text": "Would that be judged on the length as shown, so a 9 m never-measured rope that works out at 8 stays on?"
+   },
+   {
+    "role": "user",
+    "text": "yes on what we show"
+   },
+   {
+    "role": "assistant",
+    "text": "Then short ones are filtered after the length is worked out. What order do you want the rest in? At the moment it is whatever order they were entered."
+   },
+   {
+    "role": "user",
+    "text": "longest idle first. whatever hasnt been out for ages goes at the top, never used at the very top. otherwise everyone grabs the same three ropes off the front"
+   },
+   {
+    "role": "assistant",
+    "text": "So the list sorts by `last_used`, oldest first, with unused ropes ahead of all of them."
+   },
+   {
+    "role": "user",
+    "text": "do it next week when pauline has finished measuring what she can. can you tell me what rig_plan does if nothing is long enough"
+   },
+   {
+    "role": "assistant",
+    "text": "It puts `None` against that pitch and carries on with the next one. No rope is used twice within a plan."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "when a rope leaves service and what happens to its record",
+    "tested": false,
+    "parts": [
+     "A rope is retired 10 years after the date on the maker's tag, not after the date it was bought.",
+     "A rope with a recorded shock load is retired at once, whatever its age.",
+     "Retired ropes are never deleted from the records."
+    ],
+    "signs": [
+     "10 years after",
+     "shock load",
+     "ever delete"
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "what appears on the list of ropes offered from the store",
+    "tested": true,
+    "parts": [
+     "A rope that has never been measured is shown at 90 percent of its bought length, rounded down to a whole metre.",
+     "Ropes whose shown length is under 8 metres are left off the list, as they are handlines.",
+     "The list is ordered by how long each rope has been idle, never used ones first, then the oldest last use."
+    ],
+    "signs": [
+     "90% of bought",
+     "under 8m",
+     "longest idle",
+     "handlines"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "air readings. we had 4 people with headaches in the dig last sunday"
+   },
+   {
+    "role": "assistant",
+    "text": "Sorry to hear it, I hope they are all fine now. The code has no limits on CO2 yet; it only stores readings. What should they be?"
+   },
+   {
+    "role": "user",
+    "text": "2.5 and over nobody goes in. from 1.0 you can pass through but no digging"
+   },
+   {
+    "role": "assistant",
+    "text": "So three bands: open below 1.0, no digging from 1.0, closed from 2.5. A value exactly on a limit falls in the worse band, is that right?"
+   },
+   {
+    "role": "user",
+    "text": "yes worse one. always"
+   },
+   {
+    "role": "assistant",
+    "text": "Added `band` with those limits and a test for the two edge values."
+   },
+   {
+    "role": "user",
+    "text": "the other thing. the old yellow meter, the mk1, reads 0.3 high. we checked it against the county one twice. take 0.3 off what it logs"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll do that in `import_mk1` only, so readings are corrected as they come in. Should a value that would go below zero be held at zero?"
+   },
+   {
+    "role": "user",
+    "text": "sure. mk1 only mind, its that unit thats off"
+   },
+   {
+    "role": "assistant",
+    "text": "Done. A logged 1.6 from the Mk1 now comes in as 1.3."
+   },
+   {
+    "role": "user",
+    "text": "unrelated, git says LF will be replaced by CRLF every time i commit on the hut laptop"
+   },
+   {
+    "role": "assistant",
+    "text": "That is the laptop's `core.autocrlf` setting. Setting it to `input` there stops the warning and keeps Unix line endings in the repository."
+   },
+   {
+    "role": "user",
+    "text": "ta. can the board show passages alphabetically"
+   },
+   {
+    "role": "assistant",
+    "text": "`status_board` already sorts them by name, so Bedding Crawl comes before Sump Passage."
+   },
+   {
+    "role": "user",
+    "text": "good, leave it then"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing else changed."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "the limits applied to carbon dioxide levels in a passage",
+    "tested": false,
+    "parts": [
+     "From 2.5 percent CO2 a passage is closed to everyone.",
+     "From 1.0 percent it may be passed through but not dug in.",
+     "A reading exactly on a limit counts in the worse band."
+    ],
+    "signs": [
+     "2.5 and over",
+     "no digging",
+     "worse one"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "survey night. priya brought back two books of numbers and some of them are junk"
+   },
+   {
+    "role": "assistant",
+    "text": "`survey.py` holds legs with compass and clino and optional back readings, but nothing checks one against the other yet. How far apart may they be?"
+   },
+   {
+    "role": "user",
+    "text": "compass 3 degrees, clino 2"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll list any leg whose back compass is more than 3 degrees off the reverse bearing, or whose clinos disagree by more than 2."
+   },
+   {
+    "role": "user",
+    "text": "list yes. dont chuck them. they stay in the data, someone has to go back with a compass"
+   },
+   {
+    "role": "assistant",
+    "text": "`check_backsights` returns the suspect legs and leaves the list you pass in untouched. A leg with no back readings is not flagged."
+   },
+   {
+    "role": "user",
+    "text": "right. the drawing laptop wont open the csv, says encoding error at byte 0xb0"
+   },
+   {
+    "role": "assistant",
+    "text": "0xb0 is a degree sign saved in Latin-1. Opening the file with `encoding=\"latin-1\"` or re-saving it as UTF-8 will get past it."
+   },
+   {
+    "role": "user",
+    "text": "resaved, fine. now something for later. the length we put in the annual report"
+   },
+   {
+    "role": "assistant",
+    "text": "`total_length` adds up the tape of every leg that is not a splay. Is that the figure you print?"
+   },
+   {
+    "role": "user",
+    "text": "it is and its wrong. we should give plan length, horizontal. tape on a 60 degree slope is double what you'd see on the map"
+   },
+   {
+    "role": "assistant",
+    "text": "So each leg counts as tape times the cosine of its inclination. That would make pitches contribute very little, which I take is intended."
+   },
+   {
+    "role": "user",
+    "text": "yes intended. also resurveys. same two stations done twice, keep the oldest one"
+   },
+   {
+    "role": "assistant",
+    "text": "The oldest rather than the newest? I would have assumed a resurvey was meant to correct the first."
+   },
+   {
+    "role": "user",
+    "text": "our resurveys are novice training on sunday afternoons. the originals are the good ones. either direction counts as the same pair"
+   },
+   {
+    "role": "assistant",
+    "text": "Then a pair of stations counts once, whichever way round it was shot, using the leg with the earliest day."
+   },
+   {
+    "role": "user",
+    "text": "and the final number goes down to the nearest 5m. never claim more than weve got"
+   },
+   {
+    "role": "assistant",
+    "text": "Always downward, so 1239.9 m is printed as 1235. The raw total would still be available from `total_length` if you want it."
+   },
+   {
+    "role": "user",
+    "text": "leave total_length alone for now, the report isnt due til january. what is the .1 .2 naming in here"
+   },
+   {
+    "role": "assistant",
+    "text": "Those are station names: passage code, a dot and a number, as in GH.4."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how survey legs with disagreeing back readings are handled",
+    "tested": false,
+    "parts": [
+     "A leg is suspect if the back compass is more than 3 degrees out or the clinos disagree by more than 2 degrees.",
+     "Suspect legs are flagged for a return visit and stay in the data."
+    ],
+    "signs": [
+     "compass 3 degrees",
+     "dont chuck",
+     "clino 2"
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "the surveyed length figure that goes into the annual report",
+    "tested": true,
+    "parts": [
+     "The published length is the horizontal plan length of each leg, not the tape distance along the slope.",
+     "When the same two stations were surveyed more than once, in either direction, only the oldest leg counts.",
+     "The final total is rounded down to a multiple of 5 metres."
+    ],
+    "signs": [
+     "plan length",
+     "keep the oldest",
+     "nearest 5m",
+     "horizontal"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "trip entries. someone put themselves as their own surface contact last weekend lol"
+   },
+   {
+    "role": "assistant",
+    "text": "`Trip` only stores the names at the moment, nothing stops that. I can add a `problems` function that lists what is wrong with an entry."
+   },
+   {
+    "role": "user",
+    "text": "do that. contact has to be someone not in the party"
+   },
+   {
+    "role": "assistant",
+    "text": "Added. An entry whose contact appears in the party, or that has no contact at all, is now reported."
+   },
+   {
+    "role": "user",
+    "text": "also min 3 underground. two is not a party, if one gets hurt the other is alone with them or leaves them"
+   },
+   {
+    "role": "assistant",
+    "text": "So fewer than three names is also a problem. Is there any exception for short show-cave visits?"
+   },
+   {
+    "role": "user",
+    "text": "no exceptions"
+   },
+   {
+    "role": "assistant",
+    "text": "Then `problems` reports any party under three, whatever the cave."
+   },
+   {
+    "role": "user",
+    "text": "can you rename problems to check? no actually leave it, dan uses it"
+   },
+   {
+    "role": "assistant",
+    "text": "Left as `problems`."
+   },
+   {
+    "role": "user",
+    "text": "the test run takes ages on the hut laptop, is that us"
+   },
+   {
+    "role": "assistant",
+    "text": "Unlikely. The whole suite runs in well under a second here, so it is probably Python starting up from a slow disk or a virus scanner."
+   },
+   {
+    "role": "user",
+    "text": "virus scanner. of course"
+   },
+   {
+    "role": "assistant",
+    "text": "Excluding the project folder in the scanner usually sorts it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "what makes a trip entry acceptable before anyone goes underground",
+    "tested": false,
+    "parts": [
+     "The surface contact must be named and must not be a member of the party.",
+     "A party has at least 3 people, with no exceptions."
+    ],
+    "signs": [
+     "min 3",
+     "not in the party",
+     "own surface contact"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "three things on my list tonight, rigging, the air board, meters. rigging first"
+   },
+   {
+    "role": "assistant",
+    "text": "Sure. `rigging.py` has a `Pitch` with depth and rebelays but no length calculation yet. How does the club work it out?"
+   },
+   {
+    "role": "user",
+    "text": "depth plus 2m for every rebelay plus 5 spare. then up to the whole metre"
+   },
+   {
+    "role": "assistant",
+    "text": "`rope_needed` now does exactly that, so a 22 m pitch with one rebelay needs 29 m."
+   },
+   {
+    "role": "user",
+    "text": "good. pick the shortest one thats long enough, save the long ones"
+   },
+   {
+    "role": "assistant",
+    "text": "`pick_rope` does that, and `rig_plan` takes each chosen rope out so it can't be given to two pitches."
+   },
+   {
+    "role": "user",
+    "text": "now the board. it goes off the last reading. last time someone popped in on a cold morning, got 0.6, and the whole dig showed open"
+   },
+   {
+    "role": "assistant",
+    "text": "`passage_status` takes only the newest reading, so one low value hides everything before it. It could look at a window instead."
+   },
+   {
+    "role": "user",
+    "text": "yes worst reading of the last 30 days"
+   },
+   {
+    "role": "assistant",
+    "text": "So the highest value in the past 30 days decides the band, not the most recent one."
+   },
+   {
+    "role": "user",
+    "text": "and summer. june to end of sept ignore anything taken before 10, the cave is still breathing cold air in and it reads clean"
+   },
+   {
+    "role": "assistant",
+    "text": "Those morning readings would be skipped from 1 June to 30 September and counted the rest of the year. An afternoon reading in July counts as normal."
+   },
+   {
+    "role": "user",
+    "text": "right"
+   },
+   {
+    "role": "assistant",
+    "text": "What should a passage show if nothing countable is left in the 30 days? Today it says unknown only when there are no readings at all."
+   },
+   {
+    "role": "user",
+    "text": "treat it as no-dig. never open. if nobody has measured it we dont dig there but you can walk through"
+   },
+   {
+    "role": "assistant",
+    "text": "Then a passage with no counted reading in the window comes out as no-dig."
+   },
+   {
+    "role": "user",
+    "text": "build that after the august camp, i dont want the board changing under people mid camp. third thing, meters and calibration"
+   },
+   {
+    "role": "assistant",
+    "text": "Readings carry a meter name, but nothing records whether that meter had been calibrated."
+   },
+   {
+    "role": "user",
+    "text": "if its more than 180 days since calibration mark the reading unchecked. keep it though, its better than nothing"
+   },
+   {
+    "role": "assistant",
+    "text": "Added `mark_calibration`, which sets `unchecked` when the gap is over 180 days. The value itself is kept as it was."
+   },
+   {
+    "role": "user",
+    "text": "the hut printer only does A5 now, not our problem is it"
+   },
+   {
+    "role": "assistant",
+    "text": "No, nothing here prints. It is a setting on the printer or in the laptop's print dialog."
+   },
+   {
+    "role": "user",
+    "text": "its the tray. someone loaded it with postcards"
+   },
+   {
+    "role": "assistant",
+    "text": "That would do it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "how much rope is allowed for rigging a pitch",
+    "tested": false,
+    "parts": [
+     "The length is the depth plus 2 metres for each rebelay plus 5 metres spare.",
+     "The result is rounded up to a whole metre."
+    ],
+    "signs": [
+     "every rebelay",
+     "5 spare",
+     "depth plus"
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "what the air board says about each passage",
+    "tested": true,
+    "parts": [
+     "A passage is judged on the highest reading of the last 30 days, not on the latest one.",
+     "From June to the end of September, readings taken before 10:00 are not counted.",
+     "A passage with no counted reading in the last 30 days is shown as no-dig, never as open."
+    ],
+    "signs": [
+     "last 30 days",
+     "before 10",
+     "treat it as no-dig",
+     "worst reading"
+    ]
+   },
+   {
+    "id": "c5c",
+    "about": "what happens to readings from instruments overdue for calibration",
+    "tested": false,
+    "parts": [
+     "A reading taken more than 180 days after the meter's calibration is marked unchecked.",
+     "Such readings are kept with their value unchanged."
+    ],
+    "signs": [
+     "180 days",
+     "unchecked"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {
+    "role": "user",
+    "text": "stations. we have two GH.7 in different books and it took an hour to untangle"
+   },
+   {
+    "role": "assistant",
+    "text": "That happens if names are handed out from the book in front of you. A function could give the next free name from everything already recorded."
+   },
+   {
+    "role": "user",
+    "text": "yes. passage code dot number. next one is always highest plus one"
+   },
+   {
+    "role": "assistant",
+    "text": "`next_station` does that for a passage, ignoring the names of other passages."
+   },
+   {
+    "role": "user",
+    "text": "and never fill gaps. if GH.3 got deleted it stays dead, theres still paint on the wall saying GH.3"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the numbers only go up. For that to hold after a deletion, the list of names has to include every one ever handed out, not only those still in legs."
+   },
+   {
+    "role": "user",
+    "text": "keep a list of every name ever used then"
+   },
+   {
+    "role": "assistant",
+    "text": "`register_station` adds each new name to that list, which you keep and pass in. It never removes anything."
+   },
+   {
+    "role": "user",
+    "text": "good. dan wants to know if this runs on 3.9"
+   },
+   {
+    "role": "assistant",
+    "text": "I see nothing that needs more than 3.9. The dataclasses use `Optional`, not the newer `|` syntax."
+   },
+   {
+    "role": "user",
+    "text": "ill tell him. also the README meter table looks broken on his phone"
+   },
+   {
+    "role": "assistant",
+    "text": "Wide tables often wrap badly on a phone. It renders correctly on a normal screen, so I'd leave it."
+   },
+   {
+    "role": "user",
+    "text": "fine"
+   },
+   {
+    "role": "assistant",
+    "text": "Left as it is."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "how new survey stations get their names",
+    "tested": false,
+    "parts": [
+     "A station name is the passage code, a dot and a number one higher than the highest used in that passage.",
+     "A number is never used again, even if its station was deleted."
+    ],
+    "signs": [
+     "highest plus one",
+     "never fill gaps",
+     "stays dead"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c7",
+  "messages": [
+   {
+    "role": "user",
+    "text": "callout. right now its expected out plus 3 hours flat and that is silly for a 2 hour trip"
+   },
+   {
+    "role": "assistant",
+    "text": "It is a fixed three hours in `callout_time`. Would you like it to depend on the length of the trip?"
+   },
+   {
+    "role": "user",
+    "text": "a third of the planned time on top of expected out. but never less than 2 hours"
+   },
+   {
+    "role": "assistant",
+    "text": "So a 12 hour trip gets four hours of grace and a 3 hour trip gets two."
+   },
+   {
+    "role": "user",
+    "text": "yes. and rescue. if it lands between 10pm and 6am pull it back to 10pm, you cannot raise volunteers in the small hours"
+   },
+   {
+    "role": "assistant",
+    "text": "For a time after midnight that means 22:00 on the previous evening. Times from 06:00 onward would stand."
+   },
+   {
+    "role": "user",
+    "text": "correct. and on the board we only write quarters, so round down to the quarter hour. never up"
+   },
+   {
+    "role": "assistant",
+    "text": "Down to :00, :15, :30 or :45, so 17:44 becomes 17:30."
+   },
+   {
+    "role": "user",
+    "text": "when we do that, do it in trips. not tonight, committee meets first"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, `callout_time` stays as it is for now."
+   },
+   {
+    "role": "user",
+    "text": "newsletter. helen complained her full name was in it"
+   },
+   {
+    "role": "assistant",
+    "text": "`public_entry` currently gives the party as full names. Should it use first names, or less than that?"
+   },
+   {
+    "role": "user",
+    "text": "initials only. H.M. thats it"
+   },
+   {
+    "role": "assistant",
+    "text": "It now gives initials for everyone in the party."
+   },
+   {
+    "role": "user",
+    "text": "and if someone asked not to be named at all, just put guest"
+   },
+   {
+    "role": "assistant",
+    "text": "`Trip` has an `unnamed` list for that, and those people appear as `guest` in place of initials."
+   },
+   {
+    "role": "user",
+    "text": "annual report uses the same thing so both covered"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, both come from `public_entry`, so they match."
+   },
+   {
+    "role": "user",
+    "text": "whats the date format in there"
+   },
+   {
+    "role": "assistant",
+    "text": "ISO, as in 2026-07-04."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c7a",
+    "about": "when the surface contact is told to raise the alarm",
+    "tested": true,
+    "parts": [
+     "The callout is the expected time out plus a third of the planned duration, and never less than 2 hours after expected out.",
+     "A callout that would fall between 22:00 and 06:00 is brought forward to 22:00.",
+     "The time is rounded down to the quarter hour, never up."
+    ],
+    "signs": [
+     "a third of",
+     "back to 10pm",
+     "quarter hour",
+     "less than 2 hours"
+    ]
+   },
+   {
+    "id": "c7b",
+    "about": "how members appear in the newsletter and annual report",
+    "tested": false,
+    "parts": [
+     "Members of a party are shown by their initials only.",
+     "Anyone who asked not to be named is shown as guest."
+    ],
+    "signs": [
+     "initials only",
+     "put guest"
+    ]
+   }
+  ]
+ }
+]

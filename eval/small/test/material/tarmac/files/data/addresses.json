@@ -1,0 +1,16 @@
+[
+  {"street": "s1", "number": 2, "kind": "home"},
+  {"street": "s1", "number": 4, "kind": "home"},
+  {"street": "s1", "number": 7, "kind": "shop"},
+  {"street": "s2", "number": 1, "kind": "shop"},
+  {"street": "s2", "number": 12, "kind": "care_home"},
+  {"street": "s2", "number": 15, "kind": "home"},
+  {"street": "s4", "number": 3, "kind": "home"},
+  {"street": "s4", "number": 8, "kind": "shop"},
+  {"street": "s5", "number": 5, "kind": "home"},
+  {"street": "s5", "number": 9, "kind": "care_home"},
+  {"street": "s6", "number": 10, "kind": "home"},
+  {"street": "s6", "number": 11, "kind": "home"},
+  {"street": "s7", "number": 21, "kind": "home"},
+  {"street": "s7", "number": 30, "kind": "care_home"}
+]

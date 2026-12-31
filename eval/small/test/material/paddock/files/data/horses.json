@@ -1,0 +1,9 @@
+[
+  { "name": "Bramble", "born": 2012, "weight": 520, "level": "beginner", "jumps": true },
+  { "name": "Pepper", "born": 2021, "weight": 430, "level": "beginner", "jumps": false },
+  { "name": "Juno", "born": 2015, "weight": 480, "level": "novice", "jumps": true },
+  { "name": "Tansy", "born": 2009, "weight": 390, "level": "beginner", "jumps": false },
+  { "name": "Rook", "born": 2017, "weight": 590, "level": "experienced", "jumps": true },
+  { "name": "Clover", "born": 2014, "weight": 450, "level": "beginner", "jumps": true },
+  { "name": "Fable", "born": 2020, "weight": 540, "level": "novice", "jumps": true }
+]

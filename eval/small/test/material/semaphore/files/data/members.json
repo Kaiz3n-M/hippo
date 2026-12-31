@@ -1,0 +1,9 @@
+[
+  {"id": "M01", "first": "Rosa", "last": "Ibarra", "level": "leader", "cert_expires": "2027-03-10", "joined": "2015-02-01", "tickets": ["driver"], "hours_before_2025": 610.0, "available": ["2026-05-09", "2026-05-16", "2026-06-06"], "training": [{"date": "2026-02-03", "hours": 2.0}, {"date": "2026-03-03", "hours": 2.0}]},
+  {"id": "M02", "first": "Tobias", "last": "Wren", "level": "advanced", "cert_expires": "2026-05-02", "joined": "2019-09-12", "tickets": [], "hours_before_2025": 212.5, "available": ["2026-05-09", "2026-05-23", "2026-06-06"], "training": [{"date": "2026-02-03", "hours": 2.0}]},
+  {"id": "M03", "first": "Nadia", "last": "Okonjo", "level": "first_aider", "cert_expires": "2027-11-20", "joined": "2026-02-15", "tickets": [], "hours_before_2025": 0.0, "available": ["2026-05-16", "2026-05-23", "2026-06-06"], "training": [{"date": "2026-03-03", "hours": 2.0}]},
+  {"id": "M04", "first": "Callum", "last": "Ferris", "level": "first_aider", "cert_expires": "2026-12-01", "joined": "2021-06-30", "tickets": ["driver"], "hours_before_2025": 144.0, "available": ["2026-05-09", "2026-05-16", "2026-06-06"], "training": []},
+  {"id": "M05", "first": "Meera", "last": "Sandhu", "level": "advanced", "cert_expires": "2027-07-15", "joined": "2018-01-20", "tickets": [], "hours_before_2025": 388.0, "available": ["2026-05-16", "2026-06-06", "2026-06-13"], "training": [{"date": "2026-04-07", "hours": 3.0}]},
+  {"id": "M06", "first": "Owen", "last": "Pritchard", "level": "leader", "cert_expires": "2028-01-31", "joined": "2012-11-05", "tickets": [], "hours_before_2025": 902.0, "available": ["2026-05-23", "2026-06-13"], "training": []},
+  {"id": "M07", "first": "Lucia", "last": "Benedek", "level": "first_aider", "cert_expires": "2027-09-01", "joined": "2023-04-18", "tickets": [], "hours_before_2025": 61.0, "available": ["2026-05-09", "2026-06-06", "2026-06-13"], "training": [{"date": "2026-02-03", "hours": 2.0}]}
+]

@@ -1,0 +1,10 @@
+[
+  {"id": "s1", "name": "Mill Lane", "start": "a", "end": "b", "length_m": 220, "width_m": 6.0, "street_class": "local", "one_way": false, "school": false, "district": "Old Town"},
+  {"id": "s2", "name": "Bridge Street", "start": "b", "end": "c", "length_m": 310, "width_m": 7.4, "street_class": "main", "one_way": false, "school": false, "district": "Old Town"},
+  {"id": "s3", "name": "Orchard Row", "start": "a", "end": "d", "length_m": 180, "width_m": 4.8, "street_class": "local", "one_way": false, "school": false, "district": "Old Town"},
+  {"id": "s4", "name": "Station Road", "start": "d", "end": "c", "length_m": 400, "width_m": 7.0, "street_class": "main", "one_way": false, "school": false, "district": "Station"},
+  {"id": "s5", "name": "Chapel Walk", "start": "b", "end": "d", "length_m": 150, "width_m": 5.8, "street_class": "local", "one_way": true, "school": false, "district": "Old Town"},
+  {"id": "s6", "name": "Larch Avenue", "start": "a", "end": "e", "length_m": 260, "width_m": 6.2, "street_class": "local", "one_way": false, "school": false, "district": "Hillside"},
+  {"id": "s7", "name": "Quarry Road", "start": "e", "end": "c", "length_m": 520, "width_m": 6.5, "street_class": "local", "one_way": false, "school": false, "district": "Hillside"},
+  {"id": "s8", "name": "School Close", "start": "b", "end": "e", "length_m": 140, "width_m": 6.0, "street_class": "local", "one_way": false, "school": true, "district": "Hillside"}
+]

@@ -1,0 +1,261 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the tests pass here but on the clubhouse laptop python says no module named pennant"
+   },
+   {
+    "role": "assistant",
+    "text": "That laptop is most likely running unittest from inside tests/, so the package isn't on the path. Run python3 -m unittest from the top folder, the one with README.md in it."
+   },
+   {
+    "role": "user",
+    "text": "yep that was it"
+   },
+   {
+    "role": "user",
+    "text": "i put wednesdays in series.json with an empty discard list. only wednesdays, the committee wants people turning up every week so every race counts there. did i break it"
+   },
+   {
+    "role": "assistant",
+    "text": "It's fine: an empty list means nothing is ever dropped, and discards_for returns 0 however many evenings have been sailed. The two weekend series still drop one from the fifth race and two from the ninth."
+   },
+   {
+    "role": "user",
+    "text": "also someone asked about the duty boats. when youre race officer you cant sail and right now you just get the did-not-come points"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, anyone missing from the results gets entrants plus one. A duty would need its own code in the results, and the usual answer is to give that boat an average of her other scores."
+   },
+   {
+    "role": "user",
+    "text": "average yes. not today, rota isnt even agreed. but when we do it, its the average of the races she actually finished. no dnc or dnf numbers in it"
+   },
+   {
+    "role": "user",
+    "text": "last year haskett had two dncs from a holiday in his average and complained for a month"
+   },
+   {
+    "role": "assistant",
+    "text": "That's sensible: the average then reflects how she sails when she sails. It would be worked out in series.py after all races have points, since it depends on the other races. To one decimal place, as the racing rules suggest for redress?"
+   },
+   {
+    "role": "user",
+    "text": "no, whole points. round it up, always. 3.2 is 4. whoever stayed ashore shouldnt beat someone who was out getting wet for a 3"
+   },
+   {
+    "role": "assistant",
+    "text": "Rounding up, then, so a duty score is never kinder than the plain average."
+   },
+   {
+    "role": "user",
+    "text": "one more on duties while i think of it. some people sign up for loads of them on light wind days"
+   },
+   {
+    "role": "assistant",
+    "text": "Then a cap would help: after a certain number in one series, further duties could count as not having come."
+   },
+   {
+    "role": "user",
+    "text": "two. two duty averages per boat in a series, third one onwards is just a dnc"
+   },
+   {
+    "role": "assistant",
+    "text": "Two per series, and from the third she scores entrants plus one like any other absent boat."
+   },
+   {
+    "role": "user",
+    "text": "and the average cant be thrown out as her discard. otherwise you do a duty, get a bad average and lose it for free, it was a real score when she took the job"
+   },
+   {
+    "role": "assistant",
+    "text": "So the dropped races are chosen from her other scores only, even if the duty figure is her worst. That needs counted() to be told which indexes are off limits."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how a boat is scored when her helm is running the race",
+    "parts": [
+     "A duty score is the average of only the places in races she actually finished, leaving out any did-not-come or did-not-finish numbers.",
+     "The duty average is given in whole points and is always rounded up, so 3.2 becomes 4.",
+     "A boat gets at most two duty averages in a series, and from the third duty on she scores as if she did not come.",
+     "A duty average can never be one of her dropped races, even when it is her worst score."
+    ],
+    "tested": true,
+    "signs": [
+     "actually finished",
+     "round it up",
+     "two duty averages",
+     "third one onwards",
+     "thrown out"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "protest after sunday. a solo and an ilca, the sheet had them in an order nobody on the committee boat believes"
+   },
+   {
+    "role": "assistant",
+    "text": "Could you paste the two rows? corrected_time keeps every fraction, so boats can be separated by far less than anyone timed."
+   },
+   {
+    "role": "user",
+    "text": "K14 1:02:11, K57 59:52, both start 14:00"
+   },
+   {
+    "role": "assistant",
+    "text": "Those come out as 3264.2 for K14 and 3265.5 for K57, so K14 is ahead by a bit over a second. The fractions come from the division, not from the stopwatch."
+   },
+   {
+    "role": "user",
+    "text": "right. we take times to the second by hand, pretending we know tenths is silly. when we fix it, cut the corrected time down to whole seconds"
+   },
+   {
+    "role": "user",
+    "text": "cut, not round. the old paper tables just dropped the remainder and people check us against those"
+   },
+   {
+    "role": "assistant",
+    "text": "Truncating then, so 3265.9 counts as 3265. That belongs in handicap.py so finishing_order and the sheet see the same number."
+   },
+   {
+    "role": "user",
+    "text": "yes. not now, i want the protest answered first. can you write two lines for the noticeboard"
+   },
+   {
+    "role": "assistant",
+    "text": "Suggested wording: \"Sunday race 3: results have been checked against the recorded finish times and class yardsticks and stand as published. Questions to the race officer.\""
+   },
+   {
+    "role": "user",
+    "text": "so once its whole seconds you get actual ties. then what"
+   },
+   {
+    "role": "assistant",
+    "text": "The racing rules would share the points: two boats tying for second each score 2.5."
+   },
+   {
+    "role": "user",
+    "text": "no half points here. the slower boat gets it, higher yardstick number goes ahead. she had the harder race, longer on the water"
+   },
+   {
+    "role": "assistant",
+    "text": "So on equal corrected seconds the higher yardstick is placed first and the other takes the next whole place."
+   },
+   {
+    "role": "user",
+    "text": "yeah"
+   },
+   {
+    "role": "user",
+    "text": "also from june we do laps for the light days, ro can finish people on different lap counts"
+   },
+   {
+    "role": "assistant",
+    "text": "Then each result needs a laps number, and the usual method scales every elapsed time up to the most laps sailed before applying the yardstick."
+   },
+   {
+    "role": "user",
+    "text": "thats the one. but if someone has done less than half the laps the leader did, shes a dnf. scaling one lap into four is fantasy, we had an optimist \"win\" that way at the other club"
+   },
+   {
+    "role": "assistant",
+    "text": "Fewer than half the leader's laps scores as DNF; exactly half or more is scaled and ranked."
+   },
+   {
+    "role": "user",
+    "text": "different subject. county want our series on their website, they have an upload form that takes a text file"
+   },
+   {
+    "role": "assistant",
+    "text": "report.py only makes the fixed width board sheet at the moment, so that would be a second function next to standings_text. Do you know what the form expects?"
+   },
+   {
+    "role": "user",
+    "text": "their clerk rang me. semicolons between fields, the form chops names apart if you use commas"
+   },
+   {
+    "role": "assistant",
+    "text": "Semicolons it is, one boat per line with place, sail number, helm, total and the race scores."
+   },
+   {
+    "role": "user",
+    "text": "also juniors. its public, so under 18s go as first name and initial of surname. Tam O. not the whole thing. safeguarding officer was firm"
+   },
+   {
+    "role": "assistant",
+    "text": "The fleet file already marks who is junior, so the export can shorten those helms and leave the adults in full. The board sheet inside the clubhouse stays as it is."
+   },
+   {
+    "role": "user",
+    "text": "yes leave the board. and boats that entered but never turned up to a single race, dont send them. looks daft having a row of dncs online"
+   },
+   {
+    "role": "assistant",
+    "text": "They'd be left out of the file only, and the places of the others stay as in the club table."
+   },
+   {
+    "role": "user",
+    "text": "last thing from the clerk, every points number with one decimal, 12.0 not 12. their importer reads a bare whole number as a finishing position"
+   },
+   {
+    "role": "assistant",
+    "text": "Noted: totals and race scores all written like 12.0."
+   },
+   {
+    "role": "user",
+    "text": "right im off to rig. dont build any of it tonight"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing changed in the files. The protest wording is above if you need it again."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "turning finish times into an order within one race",
+    "parts": [
+     "Corrected times are cut down to whole seconds, dropping the remainder rather than rounding.",
+     "Boats equal on whole seconds do not share points: the one with the higher yardstick number is placed ahead.",
+     "When laps are recorded, a boat that sailed fewer than half as many laps as the leader scores as not finished."
+    ],
+    "tested": true,
+    "signs": [
+     "whole seconds",
+     "cut, not round",
+     "higher yardstick",
+     "half the laps",
+     "no half points"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "the results file for the county website",
+    "parts": [
+     "The fields in the file are separated by semicolons, never commas.",
+     "A junior helm is written as first name and surname initial only, such as Tam O.",
+     "Boats that never came to a single race of the series are left out of the file.",
+     "Every points figure, total and race score, is written with one decimal place, such as 12.0."
+    ],
+    "tested": true,
+    "signs": [
+     "semicolons",
+     "safeguarding",
+     "never turned up",
+     "one decimal",
+     "12.0"
+    ]
+   }
+  ]
+ }
+]

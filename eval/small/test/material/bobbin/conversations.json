@@ -1,0 +1,227 @@
+[
+  {
+    "id": "c1",
+    "messages": [
+      {"role": "user", "text": "morning. first job, size picking. a woman wrote in that the shop told her 38 and the skirt didnt go over her hips"},
+      {"role": "assistant", "text": "`pick_size` currently uses the bust for every garment, so her hips were never looked at. Should skirts use the hip instead?"},
+      {"role": "user", "text": "skirts and trousers by hip, tops and dresses by bust. never average the two, that fits nobody"},
+      {"role": "assistant", "text": "Done: the key is chosen from the garment, and nothing is averaged."},
+      {"role": "user", "text": "and she was 89, between 38 and 40"},
+      {"role": "assistant", "text": "It takes the nearest row at the moment, which gave 38. Nearest, smaller or larger?"},
+      {"role": "user", "text": "larger, always. you can take a seam in, you cant let out what you didnt cut"},
+      {"role": "assistant", "text": "Between two rows it now returns the larger size, and above the last row it returns None."},
+      {"role": "user", "text": "good, None is right, i draft those by hand"},
+      {"role": "assistant", "text": "I added a test for the off-chart case."},
+      {"role": "user", "text": "while youre in patterns.json, the harbour coat wants 2 cm seam allowance not the usual. boiled wool frays and i trim after fitting"},
+      {"role": "assistant", "text": "Set `seam_allowance` to 2.0 on HARB only; the other patterns stay as they were."},
+      {"role": "user", "text": "can you explain what grade [1, 0.5] means again, i forget every time"},
+      {"role": "assistant", "text": "For each size above the smallest the piece gets 1 cm wider and 0.5 cm longer."},
+      {"role": "user", "text": "right. also is it bobbin or Bobbin in the readme"},
+      {"role": "assistant", "text": "It's lower case throughout, matching the package name."}
+    ],
+    "decisions": [
+      {
+        "id": "c1a",
+        "about": "how a customer's measurements are turned into a size",
+        "parts": [
+          "Skirts and trousers are sized by the hip, tops and dresses by the bust, never by an average.",
+          "A measurement between two sizes gets the larger size."
+        ],
+        "tested": false,
+        "signs": ["by hip", "larger, always", "never average"]
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "messages": [
+      {"role": "user", "text": "the cloth amounts come out like 213.4 cm. nobody at the market cuts 213.4"},
+      {"role": "assistant", "text": "I can round in `cloth_needed`. To which step, and in which direction?"},
+      {"role": "user", "text": "next 10 cm, up. never down, a short piece is a wasted coat"},
+      {"role": "assistant", "text": "Added `round_up` with a 10 cm step."},
+      {"role": "user", "text": "also people dont prewash, or they do and then ring me that its short. cotton and linen shrink"},
+      {"role": "assistant", "text": "I can add an allowance for those two fibres before rounding. What percentage?"},
+      {"role": "user", "text": "8 percent. wool and the rest nothing"},
+      {"role": "assistant", "text": "Done, applied to the laid-out length and then rounded."},
+      {"role": "user", "text": "FAIL: test_wool_is_rounded_up, 70 != 61"},
+      {"role": "assistant", "text": "That expectation is the new behaviour; the failure comes from a stale run, because 61 rounds up to 70 now and the test passes here."},
+      {"role": "user", "text": "yep stale. ok next thing, i sold tartan to someone last week and did the amount by hand. checks and stripes need extra so the lines meet"},
+      {"role": "assistant", "text": "`fabrics.json` already has `repeat_cm` but nothing reads it. Should I add one repeat per pattern piece?"},
+      {"role": "user", "text": "not per piece, you only fuss over the fronts and backs. one whole repeat for every front and every back you cut, so two backs is two. sleeves pockets and the rest come out of the gaps"},
+      {"role": "assistant", "text": "So the extra is the repeat times the number of fronts and backs cut. Does gingham count too? Its repeat is 1 cm."},
+      {"role": "user", "text": "no. under 2 cm you cant see a mismatch, treat it like plain"},
+      {"role": "assistant", "text": "Fine. And the rounding stays at 10 cm after adding the extra?"},
+      {"role": "user", "text": "not for those. the man i get checks from only cuts quarter metres, so anything that needed matching goes up to the next 25"},
+      {"role": "assistant", "text": "Understood: 25 cm steps for matched cloth, 10 cm for everything else."},
+      {"role": "user", "text": "leave the code for now, ive quoted two people with the old numbers and i want those orders gone first"},
+      {"role": "assistant", "text": "Nothing changed in `yardage.py` for checks."},
+      {"role": "user", "text": "whats the price of 2.3 m of the stripe"},
+      {"role": "assistant", "text": "At 19.00 per metre that is 43.70."}
+    ],
+    "decisions": [
+      {
+        "id": "c2a",
+        "about": "turning the laid out length into an amount to buy",
+        "parts": [
+          "The amount is rounded up to the next 10 cm and never down.",
+          "Cotton and linen get 8 percent extra for shrinkage, other fibres none."
+        ],
+        "tested": false,
+        "signs": ["8 percent", "next 10 cm", "wasted coat"]
+      },
+      {
+        "id": "c2b",
+        "about": "extra cloth for fabric with a repeating pattern",
+        "parts": [
+          "One whole repeat is added for every front and back piece cut, and none for any other piece.",
+          "A repeat of less than 2 cm is treated like plain cloth, with nothing added.",
+          "An amount for matched cloth is rounded up to the next 25 cm instead of 10 cm."
+        ],
+        "tested": true,
+        "signs": ["quarter metres", "under 2 cm", "fronts and backs", "next 25", "lines meet"]
+      }
+    ]
+  },
+  {
+    "id": "c3",
+    "messages": [
+      {"role": "user", "text": "cord coat came out with one sleeve shading dark and one light. the plan turned a piece"},
+      {"role": "assistant", "text": "`plan` turns a piece a quarter when it's too wide, whatever the cloth. Should napped cloth forbid that?"},
+      {"role": "user", "text": "forbid. anything with a nap stays one way up, if it doesnt fit say so with an error"},
+      {"role": "assistant", "text": "Napped cloth now raises `ValueError` instead of turning the piece."},
+      {"role": "user", "text": "also it puts pieces right to the edge. the selvedge is junk"},
+      {"role": "assistant", "text": "How much should I keep clear on each side?"},
+      {"role": "user", "text": "2 cm each side"},
+      {"role": "assistant", "text": "Added `SELVEDGE_CM = 2.0`; the usable width is now the cloth width minus 4."},
+      {"role": "user", "text": "nice. the venv thing: command not found: python, on the laptop"},
+      {"role": "assistant", "text": "That machine only has `python3` on the path, so use `python3 -m unittest`."},
+      {"role": "user", "text": "ok. now the cut list, its alphabetical and thats no use at the table"},
+      {"role": "assistant", "text": "What order do you work in?"},
+      {"role": "user", "text": "i fold the cloth once, do everything that goes on the fold, then open it out for the rest. so fold pieces first"},
+      {"role": "assistant", "text": "So two blocks, fold pieces and then the others. Within a block, biggest area first?"},
+      {"role": "user", "text": "longest first, not area. the long ones need the big ruler and i want to put it away after"},
+      {"role": "assistant", "text": "By height, then. Do the tiny pieces like the button loop belong in it?"},
+      {"role": "user", "text": "no, anything under 100 square cm i cut from the offcuts later. keep them off the list but give me their names separately so i dont forget"},
+      {"role": "assistant", "text": "Got it: the main list plus a second list of offcut pieces."},
+      {"role": "user", "text": "dont build it yet though, the printed cards for the class this weekend match the current list"},
+      {"role": "assistant", "text": "Leaving `cut_list` alone."},
+      {"role": "user", "text": "how many cuffs does the teal shirt have"},
+      {"role": "assistant", "text": "Four, per `data/patterns.json`."}
+    ],
+    "decisions": [
+      {
+        "id": "c3a",
+        "about": "what the cutting plan may do with napped cloth",
+        "parts": [
+          "On cloth with a nap no piece is ever turned.",
+          "A piece that does not fit such cloth unturned raises an error."
+        ],
+        "tested": false,
+        "signs": ["one way up", "shading dark", "with a nap"]
+      },
+      {
+        "id": "c3b",
+        "about": "how much of the cloth width the plan may use",
+        "parts": [
+          "A strip of 2 cm along each side edge is left empty.",
+          "The usable width is therefore the cloth width minus 4 cm."
+        ],
+        "tested": false,
+        "signs": ["2 cm each side", "selvedge is junk", "width minus 4"]
+      },
+      {
+        "id": "c3c",
+        "about": "the list of pieces the sewer works through when cutting",
+        "parts": [
+          "Pieces cut on the fold are listed before all other pieces.",
+          "Within each of the two groups the longest piece comes first, by length and not by area.",
+          "Pieces with an area under 100 square cm are left off the list and named in a separate one."
+        ],
+        "tested": true,
+        "signs": ["fold pieces first", "longest first", "under 100 square", "offcuts", "big ruler"]
+      }
+    ]
+  },
+  {
+    "id": "c4",
+    "messages": [
+      {"role": "user", "text": "tall customer, 1m83, sleeves ended halfway up her forearm. we never do anything with height do we"},
+      {"role": "assistant", "text": "No. `sizes.json` says the block is drafted for 168 cm, but nothing adjusts for a different height."},
+      {"role": "user", "text": "it should. taller or shorter, the body pieces change by 2 cm for every full 5 cm off 168"},
+      {"role": "assistant", "text": "So 183 cm is three full steps, 6 cm longer on the body. Do sleeves get the same?"},
+      {"role": "user", "text": "no, arms dont grow that fast. 1.2 per step on sleeves"},
+      {"role": "assistant", "text": "And for 172, which is 4 cm over, nothing changes?"},
+      {"role": "user", "text": "nothing, only whole steps. same going down, 160 is one step short not two"},
+      {"role": "assistant", "text": "Clear: count full steps in either direction. What about facings, which run the length of the coat front?"},
+      {"role": "user", "text": "good catch, a facing counts as body. front back facing. collars cuffs pockets waistband never change"},
+      {"role": "assistant", "text": "Understood. Width stays as graded, only length moves."},
+      {"role": "user", "text": "yes. not this afternoon, i want to toile the 183 version on the dress form first. write it when we get to it"},
+      {"role": "assistant", "text": "I haven't touched `pieces.py`."},
+      {"role": "user", "text": "can you check the harbour back on size 46, is it over the width of the boiled wool"},
+      {"role": "assistant", "text": "The back is 32 plus 9 of grading plus 4 allowance, 45 cm, doubled on the fold to 90, so it fits the 136 usable."},
+      {"role": "user", "text": "phew. and commit what we have"},
+      {"role": "assistant", "text": "Nothing has changed since the last commit, so there is nothing to commit."}
+    ],
+    "decisions": [
+      {
+        "id": "c4a",
+        "about": "adapting the pattern to the height of the wearer",
+        "parts": [
+          "Body pieces, which are front, back and facing, change in length by 2 cm for every full 5 cm from 168 cm.",
+          "Sleeves change in length by 1.2 cm for each such step instead of 2 cm.",
+          "Only whole steps count in either direction, and collars, cuffs, pockets and waistbands never change."
+        ],
+        "tested": true,
+        "signs": ["every full 5 cm", "1.2 per step", "whole steps", "counts as body"]
+      }
+    ]
+  },
+  {
+    "id": "c5",
+    "messages": [
+      {"role": "user", "text": "the envelope list. people run out of thread halfway through the coat and they never have a spare button"},
+      {"role": "assistant", "text": "The list shows exactly the pattern's button count and no thread at all. How should thread be estimated?"},
+      {"role": "user", "text": "one spool per 2 m of cloth, round up. and one button extra"},
+      {"role": "assistant", "text": "Added `spools` and `SPARE_BUTTONS = 1`; a pattern without buttons still gets none."},
+      {"role": "user", "text": "perfect. new one: the home print. people tape the sheets and get lost, theres no label on anything"},
+      {"role": "assistant", "text": "`printing.py` only counts sheets. A function returning a label per sheet would do; how do you want them named?"},
+      {"role": "user", "text": "letter and number like a map. letter is the row, A is the BOTTOM row, numbers go left to right. you lay it on the floor and build away from yourself"},
+      {"role": "assistant", "text": "So the sheet at the lower left is A1. Anything else on the sheets?"},
+      {"role": "user", "text": "half the printers shrink to fit without telling. put a test sheet in front of everything, with a 5 cm square to measure"},
+      {"role": "assistant", "text": "One extra entry at the head of the list, once per print job rather than per piece?"},
+      {"role": "user", "text": "once per job. call it TEST"},
+      {"role": "assistant", "text": "Will do. The overlap for taping is 1 cm now; is that enough?"},
+      {"role": "user", "text": "fine for small stuff. on anything longer than 100 cm the error adds up, give those 1.5"},
+      {"role": "assistant", "text": "That raises the sheet count for long pieces slightly, both rows and columns of that piece."},
+      {"role": "user", "text": "thats ok. park it, the shop site is frozen till after the sale and i dont want new pdfs floating about"},
+      {"role": "assistant", "text": "No change to `printing.py`."},
+      {"role": "user", "text": "how do i run just the cloth tests"},
+      {"role": "assistant", "text": "`python3 -m unittest tests.test_cloth` from the root."},
+      {"role": "user", "text": "ta"},
+      {"role": "assistant", "text": "They pass as of now."}
+    ],
+    "decisions": [
+      {
+        "id": "c5a",
+        "about": "thread and buttons on the list in the envelope",
+        "parts": [
+          "One spool of thread is listed for every 2 m of cloth, rounded up.",
+          "One button more than the pattern needs is listed."
+        ],
+        "tested": false,
+        "signs": ["spool per 2 m", "button extra"]
+      },
+      {
+        "id": "c5b",
+        "about": "the sheets a customer prints at home and tapes together",
+        "parts": [
+          "Sheets are labelled with a row letter and a column number, row A being the bottom row and columns running left to right.",
+          "A single test sheet called TEST, with a 5 cm square, comes first in each print job.",
+          "Pieces longer than 100 cm are tiled with an overlap of 1.5 cm instead of 1 cm."
+        ],
+        "tested": true,
+        "signs": ["bottom row", "test sheet", "5 cm square", "longer than 100 cm", "give those 1.5"]
+      }
+    ]
+  }
+]

@@ -1,0 +1,8 @@
+[
+  {"id": "poplin", "fibre": "cotton", "width_cm": 145, "per_metre": 11.5, "nap": false, "repeat_cm": 0},
+  {"id": "gingham", "fibre": "cotton", "width_cm": 140, "per_metre": 12.0, "nap": false, "repeat_cm": 1},
+  {"id": "tartan", "fibre": "wool", "width_cm": 150, "per_metre": 28.0, "nap": false, "repeat_cm": 12},
+  {"id": "stripe", "fibre": "linen", "width_cm": 135, "per_metre": 19.0, "nap": false, "repeat_cm": 6},
+  {"id": "cord", "fibre": "cotton", "width_cm": 142, "per_metre": 16.0, "nap": true, "repeat_cm": 0},
+  {"id": "boiled-wool", "fibre": "wool", "width_cm": 140, "per_metre": 32.0, "nap": true, "repeat_cm": 0}
+]

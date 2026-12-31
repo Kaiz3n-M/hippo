@@ -1,0 +1,3587 @@
+{
+ "pennant": {
+  "notes": 23,
+  "tokens": 1583,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "On the clubhouse laptop, running the tests from inside tests/ fails with 'no module named pennant' because the package is not on the path, and running python3 -m unittest from the top folder (the one with README.md) fixes it."
+   ],
+   [
+    2,
+    "c1",
+    "The Wednesday series is the only series with an empty discard list, so none of its races is dropped, because the committee wants people turning up every week so every race counts (from series.json)"
+   ],
+   [
+    3,
+    "c1",
+    "The two weekend series each drop one score from the fifth race and two scores from the ninth race."
+   ],
+   [
+    4,
+    "c1",
+    "Currently a boat on race officer duty cannot sail and receives the did-not-come score, which is entrants plus one."
+   ],
+   [
+    5,
+    "c1",
+    "Planned but not implemented, since the duty rota was not yet agreed as of 1 October 2026: a boat on race officer duty will score the average of the races she actually finished, with no DNC or DNF numbers in it."
+   ],
+   [
+    6,
+    "c1",
+    "The reason for the planned duty average is that last year Haskett had two DNCs from a holiday counted in his average and complained for a month."
+   ],
+   [
+    7,
+    "c1",
+    "The planned duty average is rounded up to whole points, always (3.2 becomes 4) rather than to one decimal place, so whoever stayed ashore does not beat someone who was out sailing for the same score."
+   ],
+   [
+    8,
+    "c1",
+    "Planned with the duty average: each boat may have at most two duty averages per series, and from the third duty onwards the boat is scored as a DNC."
+   ],
+   [
+    9,
+    "c1",
+    "Planned: a duty average can never be the discarded score for the boat that sailed the duty, so dropped races are chosen from her other scores only, because the average was a real score when she took the job and dropping it would let a duty be taken for free."
+   ],
+   [
+    10,
+    "c2",
+    "The club takes race finish times by hand to the whole second, so fractions of a second are not meaningful in its results."
+   ],
+   [
+    11,
+    "c2",
+    "The corrected time is planned to be cut down to whole seconds, not rounded, so 3265.9 counts as 3265, because the old paper tables dropped the remainder and people check against them; this is not yet implemented, so until then corrected times keep their fractions."
+   ],
+   [
+    12,
+    "c2",
+    "When two boats have equal corrected seconds, the boat with the higher yardstick number is placed ahead and the other takes the next whole place, with no half points, because that boat had the harder race, longer on the water; this applies once corrected times are whole seconds."
+   ],
+   [
+    13,
+    "c2",
+    "From June, on light days the club races by laps, so boats can finish on different lap counts and each result needs a laps number."
+   ],
+   [
+    14,
+    "c2",
+    "From June, for lap races, each elapsed time is scaled up to the most laps sailed by any boat before the yardstick is applied."
+   ],
+   [
+    15,
+    "c2",
+    "From June, a boat that has sailed fewer than half the laps of the leader scores DNF, because scaling one lap into four was rejected as unfair after an optimist won that way at the other club."
+   ],
+   [
+    16,
+    "c2",
+    "The county wants the club's race series on the county website through an upload form that takes a text file."
+   ],
+   [
+    17,
+    "c2",
+    "The county upload form expects semicolons between fields, because commas make it chop names apart."
+   ],
+   [
+    18,
+    "c2",
+    "The county upload file is proposed to have one boat per line, separated by semicolons, with place, sail number, helm, total and the race scores; this is a proposal and not yet built."
+   ],
+   [
+    19,
+    "c2",
+    "On the public county upload, sailors under 18 appear as first name and initial of surname, for example Tam O., because the safeguarding officer insisted on it."
+   ],
+   [
+    20,
+    "c2",
+    "The fleet file already marks which helms are juniors, so the county export can shorten their names while leaving adult helms in full."
+   ],
+   [
+    21,
+    "c2",
+    "The clubhouse board sheet stays as it is and is not changed by the county export."
+   ],
+   [
+    22,
+    "c2",
+    "Boats that entered but never turned up to a single race are left out of the county upload file only, and the places of the other boats stay as in the club table, because a row of DNCs looks bad online."
+   ],
+   [
+    23,
+    "c2",
+    "The county importer reads a bare whole number in a points field as a finishing position, so every points number in the county file is written with one decimal, such as 12.0."
+   ]
+  ]
+ },
+ "saddlebag": {
+  "notes": 34,
+  "tokens": 1911,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The Linux box is case-sensitive, so the require of '../data/customers' in src/assign.js only resolves when the data file's name matches the case exactly, while the developer's Mac ignores case."
+   ],
+   [
+    2,
+    "c1",
+    "The developer has a small Linux box besides their Mac laptop, and the project's tests run on it as well."
+   ],
+   [
+    3,
+    "c1",
+    "Proposed, not yet built: when a rider reached the door but the handover failed, such as nobody home or a refusal, the rider should get 60 percent of the drop fee, since the ride happened but the handover did not."
+   ],
+   [
+    4,
+    "c1",
+    "Proposed, not yet built: when a parcel fails because of a wrong address, the rider should get the whole drop fee, since the sender made the mistake and is charged for it."
+   ],
+   [
+    5,
+    "c1",
+    "Rider-problem failures, such as a puncture, stay unpaid."
+   ],
+   [
+    6,
+    "c1",
+    "Proposed, not yet built: when a parcel actually goes back to the sender, the rider should get a flat 2.00 on top of their pay."
+   ],
+   [
+    7,
+    "c1",
+    "Food parcels never get the 2.00 return payment because they are binned or eaten rather than returned, so each job needs a flag recording whether the parcel went back."
+   ],
+   [
+    8,
+    "c1",
+    "Changes to pay.js are on hold until the developer has checked what the accountant's export expects."
+   ],
+   [
+    9,
+    "c1",
+    "The developer runs the project on Node 22."
+   ],
+   [
+    10,
+    "c2",
+    "Parcels over 8 kg may go only to cargo bikes, and pickRider enforces this, because a 14 kg box of tiles was sent out on a road bike."
+   ],
+   [
+    11,
+    "c2",
+    "The assignment step gives a job to the rider who has been idle longest and ignores distance, because the town is small and riders quit when they sit idle."
+   ],
+   [
+    12,
+    "c2",
+    "A rider with under 30 minutes left on shift must not be given zone 3 jobs, while zones 1 and 2 remain allowed; canTake enforces this."
+   ],
+   [
+    13,
+    "c2",
+    "St Anne's Pharmacy's samples must ride alone with nothing else in the bag, because their insurer wrote this into their contract, and only St Anne's is marked solo."
+   ],
+   [
+    14,
+    "c2",
+    "Other account customers may be stacked up to 3 jobs in a bag."
+   ],
+   [
+    15,
+    "c2",
+    "Planned, not yet built: planRound keeps nearest-first order until a timed drop has less than 25 minutes left, then that drop moves to the front of the round along with its pickup if the parcel is not yet on board, because sorting all timed drops by due time made riders zigzag all morning."
+   ],
+   [
+    16,
+    "c2",
+    "Planned, not yet built: a hot food job may have at most one other stop between its pickup and its drop, because a pho once toured the ring road."
+   ],
+   [
+    17,
+    "c2",
+    "Planned, not yet built: before 10:00, pickups at the Corn Hall go first in the round regardless of distance, because the traders lock the side door when the stalls open; the round would need a field marking Corn Hall pickups, since jobs carry only coordinates today."
+   ],
+   [
+    18,
+    "c3",
+    "Quill had a rider wait 25 minutes in reception the week before 2026-11-23 and nothing was billed for the wait, because no waiting charge existed yet."
+   ],
+   [
+    19,
+    "c3",
+    "Proposed, not yet built: waiting is charged at 1.50 per started 5 minutes after the free minutes."
+   ],
+   [
+    20,
+    "c3",
+    "Proposed, not yet built: the first 6 minutes of waiting are free, since ten is too generous and most handovers take about two minutes."
+   ],
+   [
+    21,
+    "c3",
+    "Most handovers take about two minutes."
+   ],
+   [
+    22,
+    "c3",
+    "Proposed, not yet built: waiting time is counted from the later of the rider's arrival and the start of the agreed window, because a rider arriving before the window opens is not the customer's fault."
+   ],
+   [
+    23,
+    "c3",
+    "The app is due to start sending rider arrival times soon."
+   ],
+   [
+    24,
+    "c3",
+    "Proposed, not yet built: the waiting charge is capped at 9.00 per job, because an uncapped wait could cost a customer 40 quid and lose the account."
+   ],
+   [
+    25,
+    "c3",
+    "Proposed, not yet built: the 9.00 cap applies to the waiting line only, leaving zone and heavy fees unchanged, and the waiting charge is to be wired up when the app update is out."
+   ],
+   [
+    26,
+    "c4",
+    "The job note field holds gate codes, so when a job text is too long the sender name is dropped first, because riders do not need it."
+   ],
+   [
+    27,
+    "c4",
+    "The address in a job text must never be cut when the text is trimmed, because a flat number lost to truncation could send a rider to the wrong door."
+   ],
+   [
+    28,
+    "c4",
+    "In the basic GSM alphabet the vertical bar takes two characters of an SMS, since it sits in the extension table."
+   ],
+   [
+    29,
+    "c4",
+    "Quill, a customer, keeps querying its invoices."
+   ],
+   [
+    30,
+    "c4",
+    "Planned: Quill wants invoice lines split by its matter number, which is stored on each job as the cost code entered when the job is booked."
+   ],
+   [
+    31,
+    "c4",
+    "Planned, not yet built: invoice lines for jobs booked without a cost code are grouped under general, which goes at the bottom after the coded groups."
+   ],
+   [
+    32,
+    "c4",
+    "Planned, not yet built: when a customer cancels, the company absorbs the cost, billing half the quoted total if a rider was already on the job (job.rider is set) and nothing if not."
+   ],
+   [
+    33,
+    "c4",
+    "Planned, not yet built: invoices under 15.00 are not sent and their amount carries forward into the next month, because the bank fee on such small invoices is not worth it."
+   ],
+   [
+    34,
+    "c4",
+    "Planned: the under-15.00 invoice hold is to be built after the accountant signs off the invoice layout, possibly on Friday."
+   ]
+  ]
+ },
+ "gantry": {
+  "notes": 47,
+  "tokens": 2334,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The rate for site MY1 is 92 an hour, as set in sites.json."
+   ],
+   [
+    2,
+    "c1",
+    "A customer who calls off a slot after 14:00 on the working day before it pays half the booked time."
+   ],
+   [
+    3,
+    "c1",
+    "The site fence contractor's login is not the project's responsibility."
+   ],
+   [
+    4,
+    "c1",
+    "Billing is in quarter hours, so the halved late-cancellation time is rounded up to the next quarter hour."
+   ],
+   [
+    5,
+    "c1",
+    "Rounding goes always up, never down, because the accounts people dislike odd minutes."
+   ],
+   [
+    6,
+    "c1",
+    "A slot lost to wind is charged nothing, even when the firm rings to call it off late."
+   ],
+   [
+    7,
+    "c1",
+    "After the commercial meeting on Thursday, the late-cancellation charge may be wanted on a separate line; this is only a possibility and is not decided."
+   ],
+   [
+    8,
+    "c1",
+    "Python 3.7 is enough for this code, since dataclasses are available from 3.7 and nothing here needs a newer version."
+   ],
+   [
+    9,
+    "c2",
+    "The team never interpolates between chart points in the capacity check; it uses the further chart point, the first one at or beyond the radius, because interpolation gives a higher figure than the team accepts."
+   ],
+   [
+    10,
+    "c2",
+    "The capacity check adds 10% of the load as rigging weight, because the riggers carry all sorts of gear so a fixed weight would not fit."
+   ],
+   [
+    11,
+    "c2",
+    "Beyond the last chart point the capacity check returns zero, meaning the crane cannot lift there, because there is nothing past the jib."
+   ],
+   [
+    12,
+    "c2",
+    "The planner wants the system to offer a free time when a requested job clashes with existing bookings; this is planned for later and not yet built."
+   ],
+   [
+    13,
+    "c2",
+    "The driver has a break from 12:00 to 12:45, so the planned free-time search must treat that period as taken, since the bookings do not know about the break."
+   ],
+   [
+    14,
+    "c2",
+    "The planned free-time search must leave a 10-minute gap after another firm's slot, because that firm never clears the hook on time."
+   ],
+   [
+    15,
+    "c2",
+    "The 10-minute gap applies only when the firm changes; the same firm booked straight after itself needs no gap."
+   ],
+   [
+    16,
+    "c2",
+    "The planned free-time search must not offer any start after 16:00, because the last hour of the day is kept for overruns and parking the jib, so the latest offered start is 16:00 and the job must end by 17:00."
+   ],
+   [
+    17,
+    "c2",
+    "The site id MY2 stays as it is in the data, because bookings refer to it; a display name such as MY-2 may be used on printouts if needed."
+   ],
+   [
+    18,
+    "c3",
+    "A new weather mast has been installed for wind readings."
+   ],
+   [
+    19,
+    "c3",
+    "Wind stop limits are judged on gust readings, not on the average wind."
+   ],
+   [
+    20,
+    "c3",
+    "The general wind stop figure for gusts is 20 at every site except riverside (from sites.json)"
+   ],
+   [
+    21,
+    "c3",
+    "The riverside site has a gust stop figure of 16 because it is open to the water (from sites.json)"
+   ],
+   [
+    22,
+    "c3",
+    "Panels, formwork and sheeting must stop at a wind limit of 12, and the lower of 12 and the site's own figure applies."
+   ],
+   [
+    23,
+    "c3",
+    "After a wind spell, lifting must not restart on a single quiet reading; the team wants 10 clean minutes first."
+   ],
+   [
+    24,
+    "c3",
+    "The lift check refuses to lift when there is no wind reading."
+   ],
+   [
+    25,
+    "c3",
+    "The new weather mast logs wind speed in knots."
+   ],
+   [
+    26,
+    "c3",
+    "The cab sheet must flag any load over 75% of the crane's capacity at that radius, and an appointed person must be at the end of the line for such a load."
+   ],
+   [
+    27,
+    "c3",
+    "The 75% limit on the cab sheet is worked out on the load including rigging, as can_carry does."
+   ],
+   [
+    28,
+    "c3",
+    "Blind lifts must show the signaller's name on their cab sheet line."
+   ],
+   [
+    29,
+    "c3",
+    "A blind lift with no signaller name shows NO SIGNALLER in capitals on the cab sheet, and the driver refuses that lift."
+   ],
+   [
+    30,
+    "c3",
+    "Cancelled slots must appear on the cab sheet as FREE with their times and no firm name, so the driver does not think he misread the gap."
+   ],
+   [
+    31,
+    "c3",
+    "The planned change to show cancelled slots as FREE on the cab sheet is postponed until the new printer is installed."
+   ],
+   [
+    32,
+    "c3",
+    "A concrete pour may push another booking off only if that booking starts 2 hours or more after the pour is requested."
+   ],
+   [
+    33,
+    "c3",
+    "A steel lift is never pushed off by a concrete pour, because a frame cannot be left half bolted."
+   ],
+   [
+    34,
+    "c3",
+    "A concrete pour never pushes off another pour."
+   ],
+   [
+    35,
+    "c4",
+    "The main contractor wants the weekly crane utilisation figures to reflect real use, because the figure for RS1 came out at 48% in a week he says was flat out."
+   ],
+   [
+    36,
+    "c4",
+    "The crane utilisation figure should take wind hours and maintenance hours out of the available hours, because those hours are not use and the crane was not there to sell; this is wanted but not yet built, as nothing stores wind or maintenance hours today."
+   ],
+   [
+    37,
+    "c4",
+    "The crane utilisation report should show whole percentages rounded down, not one decimal place, because the site manager was burned reporting 80 when the true figure was 79.6; this is wanted but not yet done."
+   ],
+   [
+    38,
+    "c4",
+    "The crane utilisation report should mark any figure above 85 as tight, because the planner has to stop selling that crane at that level."
+   ],
+   [
+    39,
+    "c4",
+    "The changes to the crane utilisation report (whole percentages rounded down and tight marking above 85) are planned for after the quarter end, because the developer does not want the numbers changing mid quarter; until then the report stays as it is."
+   ],
+   [
+    40,
+    "c5",
+    "The too-heavy message for a lift gives a distance rather than a refusal, because the firm needs to know where the load can go; it reads like `too heavy at 40 m: set down within 25 m`, using the furthest chart radius that takes the load with rigging."
+   ],
+   [
+    41,
+    "c5",
+    "When a load can be set down at no radius on the crane, the message says `not on this crane`."
+   ],
+   [
+    42,
+    "c5",
+    "A firm told `not on this crane` is sent to hire a mobile crane."
+   ],
+   [
+    43,
+    "c5",
+    "A request for tomorrow's work asked after 15:00 goes in as provisional, because firms book late in the evening for first thing and the driver finds out only at 7."
+   ],
+   [
+    44,
+    "c5",
+    "A request for the same day is always provisional, and the planner confirms it by radio."
+   ],
+   [
+    45,
+    "c5",
+    "Concrete pours are booked straight away, not provisional, because the lorry is already on the road."
+   ],
+   [
+    46,
+    "c5",
+    "A booking status of bumped means a concrete pour took the slot."
+   ],
+   [
+    47,
+    "c5",
+    "A booking status of cancelled means someone called the slot off, recorded with a time and a reason."
+   ]
+  ]
+ },
+ "larder": {
+  "notes": 46,
+  "tokens": 2579,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "Tins are accepted up to 6 months past their best-before date, while packets such as pasta or cereal are accepted only up to 30 days past."
+   ],
+   [
+    2,
+    "c1",
+    "Items with a use-by date are accepted only if at least 2 days remain, because they could not be handed out before they turn otherwise."
+   ],
+   [
+    3,
+    "c1",
+    "The old Mac is slow to start the test suite."
+   ],
+   [
+    4,
+    "c1",
+    "A parcel can sit for 4 days before anyone collects it, so food that expires within that time can go off at home."
+   ],
+   [
+    5,
+    "c1",
+    "Lots with 5 days or less left never go in a parcel; they go on the open table at the session instead, to be eaten that night, because parcels can sit 4 days before collection."
+   ],
+   [
+    6,
+    "c1",
+    "Planned, not yet in the code: undated lots are to be picked before dated lots when packing, because undated stock has usually been in someone's cupboard for a long time."
+   ],
+   [
+    7,
+    "c1",
+    "Changes to take() are on hold until Sana has finished the shelf count, because she is halfway through it and the picks must not move under her."
+   ],
+   [
+    8,
+    "c1",
+    "Planned: no parcel may contain more than two units of the same product, because one parcel recently got five tins of the same mushroom soup."
+   ],
+   [
+    9,
+    "c2",
+    "The parcel size bands are one person, two to three people, four to five people, and six or more, as agreed by the trustees."
+   ],
+   [
+    10,
+    "c2",
+    "The team does not scale parcels per head, because packers cannot manage per-head counting on a busy night."
+   ],
+   [
+    11,
+    "c2",
+    "The residents of Elm Court, a hostel, have no cooker, only a kettle and a microwave down the hall that mostly does not work."
+   ],
+   [
+    12,
+    "c2",
+    "Elm Court is only home to single people and pairs, with no larger households living there."
+   ],
+   [
+    13,
+    "c2",
+    "Elm Court has its own parcel lists under sites in data/parcels.json, a single list and a small list, both made of cereal, ready meals, tinned fruit and UHT milk, and a larger household there falls back to the small list."
+   ],
+   [
+    14,
+    "c2",
+    "The test suite is run with python3 -m unittest."
+   ],
+   [
+    15,
+    "c3",
+    "The trustees want a visit-frequency flag added to check_visit eventually; it is not written yet."
+   ],
+   [
+    16,
+    "c3",
+    "The visit-frequency check must never refuse anyone; a person with a voucher always gets the parcel."
+   ],
+   [
+    17,
+    "c3",
+    "Planned, not yet written: the fourth parcel within 91 days is flagged in the result, counting the one being collected, with ok still True, and the desk offers a quiet chat with the advice lady; this waits until the advice lady says which days she can do."
+   ],
+   [
+    18,
+    "c3",
+    "Vouchers with source school are not to count toward the visit-frequency flag, because schools send families in every half term when free meals stop."
+   ],
+   [
+    19,
+    "c3",
+    "The printer in the hall chops the last line off the printed packing slips."
+   ],
+   [
+    20,
+    "c3",
+    "Packing slips carry only the household code, the items and anything short, with no names, no address and nothing about diet or allergy, because the slip is tied to the outside of the bag."
+   ],
+   [
+    21,
+    "c4",
+    "An uncollected parcel is held while it has missed only one session and is taken apart when it misses a second, because there is no room for a longer hold."
+   ],
+   [
+    22,
+    "c4",
+    "Bread and fresh items are never returned to stock, whatever their date, because they have sat in a bag in a warm room, and they go to compost instead."
+   ],
+   [
+    23,
+    "c4",
+    "The allotment group collects compost from the larder on Fridays."
+   ],
+   [
+    24,
+    "c4",
+    "The coordinator's Windows computer has no default program for JSON files, so the JSON files cannot be opened by double-clicking them."
+   ],
+   [
+    25,
+    "c5",
+    "Each crate is taken as 1.8 kg, because a stack of the green crates was weighed, and net_weight subtracts 1.8 kg per crate from the gross weight."
+   ],
+   [
+    26,
+    "c5",
+    "Drivers are not asked to tare the scales; the crate weight is always subtracted on the team's side, because half of the drivers forget to tare and the crate weight then gets taken off twice."
+   ],
+   [
+    27,
+    "c5",
+    "check_item refuses donated tins with a dent on the seam, rust, bulging or torn packaging, and accepts a dent in the body of a tin."
+   ],
+   [
+    28,
+    "c5",
+    "The team is told for donated tins: a dent on a seam or rim, rust or swelling is refused, and a dent in the side is accepted, because refusing all dents would lose a third of the tins."
+   ],
+   [
+    29,
+    "c5",
+    "Planned, not yet in the code: when tinned meat is short, two tins of pulses are given for each missing tin of meat."
+   ],
+   [
+    30,
+    "c5",
+    "Planned, not yet in the code: rice may stand in for missing pasta one for one, but pasta never stands in for missing rice, because the people short of rice are often the ones who cannot eat wheat."
+   ],
+   [
+    31,
+    "c5",
+    "Planned, not yet in the code: at most two categories are substituted in one parcel, and any further gap stays listed as short, because otherwise the bag is nothing like what the people expected."
+   ],
+   [
+    32,
+    "c5",
+    "The swap rules are not to go into build_parcel until the Saturday team has been told, because otherwise they would swap on top of the swaps."
+   ],
+   [
+    33,
+    "c6",
+    "A cereal with hazelnuts reached a household with a nut allergy because the Saturday intake had not ticked the may_contain_nuts mark on its lot."
+   ],
+   [
+    34,
+    "c6",
+    "Lots marked may contain nuts are skipped for households with a nut allergy, and unmarked lots are not treated as suspect, because treating them as suspect would empty the parcel."
+   ],
+   [
+    35,
+    "c6",
+    "No parcel or lot is to carry a swap warning or a 'nut free' label, because the team cannot promise a parcel is free of nuts."
+   ],
+   [
+    36,
+    "c6",
+    "When no safe item is left for a category, the category stays short rather than being filled with a risky item."
+   ],
+   [
+    37,
+    "c7",
+    "The hall poster summary (monthly_summary and summary_text) counts parcels, so a household collected twice in a month is counted twice, and this is accepted for the poster, which is to be left as it is."
+   ],
+   [
+    38,
+    "c7",
+    "The council wants its own public return, broken down by ward, from the summer, kept separate from the parcel summary; it is planned and not yet built."
+   ],
+   [
+    39,
+    "c7",
+    "On the council return, any count from 1 to 4 is shown as \"under 5\", because in a ward a small count would identify people."
+   ],
+   [
+    40,
+    "c7",
+    "The council return reports households, people and kilos donated."
+   ],
+   [
+    41,
+    "c7",
+    "Donations of kind foodbank, such as surplus that Broadmead sends, are left out of the kilos on the council return, because the sending food bank already reports them and the council was counting them twice."
+   ],
+   [
+    42,
+    "c7",
+    "Kilos on the council return are rounded down to the nearest 10 kg, because the scales are bathroom scales."
+   ],
+   [
+    43,
+    "c7",
+    "The council return is not being built yet, because the council form is not final."
+   ],
+   [
+    44,
+    "c7",
+    "assign_slots allows six households per 15 minute slot, because more would send the queue out onto the road and the pub would complain."
+   ],
+   [
+    45,
+    "c7",
+    "Households needing step-free access stay first in the slot list, because Maureen is only on the side door for the first half hour."
+   ],
+   [
+    46,
+    "c7",
+    "monthly_summary has no command line entry point and is run from a python shell or a small script."
+   ]
+  ]
+ },
+ "hymnal": {
+  "notes": 16,
+  "tokens": 969,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "St Aldhelm Cathedral's music sets come back after 14 days, because the cathedral's own choir runs them on a fortnight rota."
+   ],
+   [
+    2,
+    "c1",
+    "The score sleep has 8 usable copies for a choir of 14 singers."
+   ],
+   [
+    3,
+    "c1",
+    "Planned, not yet written: when a score has fewer copies than singers, two singers share one copy."
+   ],
+   [
+    4,
+    "c1",
+    "A shared copy always goes to two singers of the same voice part, because a singer cannot read over another voice's shoulder mid line."
+   ],
+   [
+    5,
+    "c1",
+    "When copies are short, the singers with the most seasons double up first, because they already half know everything."
+   ],
+   [
+    6,
+    "c1",
+    "A singer in their first season never shares a copy, because they pencil in breaths and need the page to themselves, even if someone else goes without for a bit."
+   ],
+   [
+    7,
+    "c1",
+    "In a shared pair, the singer with the lower seat number holds the copy, and the other singer's folder shows no number, only who to stand with."
+   ],
+   [
+    8,
+    "c1",
+    "The pairing logic for shared copies is to go in buildFolders in src/folders.js once it is written, since the seasons and seat numbers are already in the data."
+   ],
+   [
+    9,
+    "c2",
+    "Martin at the music shop gives the discount only on orders in multiples of five."
+   ],
+   [
+    10,
+    "c2",
+    "Music orders are rounded up to the next multiple of five, because Martin at the music shop gives the discount only on multiples of five."
+   ],
+   [
+    11,
+    "c2",
+    "Mrs Oduya, the accompanist, plays from the vocal score and always needs her own copy, so one copy is added for her to the count of singers before the order is rounded up."
+   ],
+   [
+    12,
+    "c2",
+    "When only one or two copies are missing after the accompanist is counted, no order is placed, because the trip is not worth it and people manage."
+   ],
+   [
+    13,
+    "c2",
+    "Encores should sit at the front of each March folder, before the opening piece, so that after applause the encore is the first thing found when the folder is opened; the rest stays in programme order behind it. This is wanted but not yet built."
+   ],
+   [
+    14,
+    "c2",
+    "Borrowed music should go at the very end of each March folder, after everything else even if it is sung second, so it is quick to pull out and hand back on the night. This is wanted but not yet built."
+   ],
+   [
+    15,
+    "c2",
+    "A blue card should be slipped in where the second half starts so nobody sings on into it, and the card should also appear in the folder list. This is wanted but not yet built."
+   ],
+   [
+    16,
+    "c2",
+    "Seats are numbered S, A, T, B, so seat order is the same as voice order."
+   ]
+  ]
+ },
+ "lodestar": {
+  "notes": 35,
+  "tokens": 2011,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The unittest suite fails with ModuleNotFoundError for lodestar when started from inside tests/."
+   ],
+   [
+    2,
+    "c1",
+    "The planner's only altitude limit is min_alt_deg in site.json, so an object can pass it while still being behind trees."
+   ],
+   [
+    3,
+    "c1",
+    "The poplars block the view from azimuth 60 to 130 degrees, both ends included, and in that stretch nothing under 38 degrees altitude is usable."
+   ],
+   [
+    4,
+    "c1",
+    "A second, higher altitude floor for azimuth 60 to 130 on top of the general one is planned but not yet in is_up; it waits until after the dome firmware update on 2026-10-01 because the developer does not want the planner changing under them."
+   ],
+   [
+    5,
+    "c1",
+    "In the poplar sector, from November to the end of March the leaves are off and the tops can be seen through, so 31 degrees is enough there."
+   ],
+   [
+    6,
+    "c1",
+    "The planned floor for the poplar sector is 31 degrees from November through March and 38 degrees the rest of the year, going by the month the night starts in; it is not yet in is_up."
+   ],
+   [
+    7,
+    "c1",
+    "The planner tests a block only at its midpoint, so a target can be in the branches at the start or end of a block while the midpoint looks clear."
+   ],
+   [
+    8,
+    "c1",
+    "The tree clearance check must hold for the first minute and the last minute of a block, not only the middle, which is required for the trees."
+   ],
+   [
+    9,
+    "c1",
+    "The function _fits in planner.py is planned to be renamed to _block_is_usable, folded into the next change to planner.py rather than made as its own commit."
+   ],
+   [
+    10,
+    "c2",
+    "A variable star with a good estimate is due again when its last estimate is at least five nights before the evening being planned, because these are slow long-period stars."
+   ],
+   [
+    12,
+    "c2",
+    "A cloud entry in the variable star log is not an estimate and is ignored completely, as if no attempt had been made."
+   ],
+   [
+    11,
+    "c2",
+    "A variable star whose latest estimate is uncertain is due again two nights later, not five."
+   ],
+   [
+    13,
+    "c2",
+    "Variable stars that nobody has ever logged go at the bottom of the list, not the top, because someone has to print a comparison chart first, which holds up the whole run at the eyepiece."
+   ],
+   [
+    14,
+    "c2",
+    "Priyanka wants to check the variable star log for typos after the spring AGM, so the change to the variable star list waits until the log is cleaned."
+   ],
+   [
+    15,
+    "c2",
+    "On school nights the sub exposure is capped at 60 seconds, because the children want to see pictures come in and will not wait five minutes."
+   ],
+   [
+    16,
+    "c2",
+    "On members' nights the exposure stays whatever the csv gives for the target."
+   ],
+   [
+    17,
+    "c2",
+    "The planner skips a target when the moon is more than 40 percent lit, above the horizon, and within 60 degrees of the target, because an hour was once wasted on M 81 with a bright moon next to it."
+   ],
+   [
+    18,
+    "c2",
+    "The moon rule applies only to broadband targets, meaning galaxies, reflection nebulae and clusters; emission and planetary nebulae go through narrowband filters and are not skipped for the moon."
+   ],
+   [
+    19,
+    "c3",
+    "At 23:10 on a night in late November 2026, the mount drove the filter wheel to within a finger of the pier while M 101 was crossing the meridian."
+   ],
+   [
+    20,
+    "c3",
+    "The telescope mount is a German equatorial mount, so a long block running through transit needs a meridian flip."
+   ],
+   [
+    21,
+    "c3",
+    "sky.transit_utc gives the transit time of a target."
+   ],
+   [
+    22,
+    "c3",
+    "The developer wants the planner never to lay a block across transit, and to cut such a block in two instead."
+   ],
+   [
+    23,
+    "c3",
+    "When a block is split at transit, its first half must stop 6 minutes before transit because of the long camera stack."
+   ],
+   [
+    24,
+    "c3",
+    "The second half of a split block starts 8 minutes after transit, covering the flip, plate solve and guider settle, which the developer has never seen done faster."
+   ],
+   [
+    25,
+    "c3",
+    "The developer wants a split block to keep its original end time, so the lost time is not added to the end and the targets after it keep their slots."
+   ],
+   [
+    26,
+    "c3",
+    "The developer wants any half of a split block shorter than 20 minutes thrown away, because it is not worth refocusing for."
+   ],
+   [
+    27,
+    "c3",
+    "Tobiah is measuring the pier clearance with the new dovetail, probably on the weekend after 2026-11-23, and the block split is on hold until that measurement is done."
+   ],
+   [
+    28,
+    "c4",
+    "The developer wants frame file names to use the date the observing evening started for the whole night, so frames taken after midnight keep the evening's date."
+   ],
+   [
+    29,
+    "c4",
+    "The stacking script expects frame names like M51_L_20260314_007.fits, with no spaces in the target name."
+   ],
+   [
+    30,
+    "c4",
+    "The developer wants blue to get half as many frames again as red or green, because the camera is weak in blue."
+   ],
+   [
+    31,
+    "c4",
+    "The developer wants the filter split to be 4 : 2 : 2 : 3 for L, R, G and B, so luminance gets double red; this is not yet in filter_plan."
+   ],
+   [
+    32,
+    "c4",
+    "Each filter's frame count must be even, rounded down, because the camera dithers between pairs and the stacking script throws out a lone frame."
+   ],
+   [
+    33,
+    "c4",
+    "When a target is already west of the meridian at the block start, the filter order is B G R L, because it is only going lower and blue suffers most low down."
+   ],
+   [
+    34,
+    "c4",
+    "When a target is east of the meridian at the block start, the filter order is L R G B, with luminance first while the target is still climbing."
+   ],
+   [
+    35,
+    "c4",
+    "sky.hour_angle gives a target's side of the meridian at the block start, with positive values meaning west."
+   ]
+  ]
+ },
+ "ferrule": {
+  "notes": 42,
+  "tokens": 2094,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "A cotton canopy was quoted and sewn in the week before 2026-10-01, but the customer never collected it."
+   ],
+   [
+    2,
+    "c1",
+    "The shop wants a third of the quote total paid when the customer drops the item off, for quotes over 40 euro; this is not yet in quote(), which waits for the card reader."
+   ],
+   [
+    3,
+    "c1",
+    "The deposit is rounded up to the next 5 euro, so that nobody at the counter has to count out amounts like 22.67."
+   ],
+   [
+    4,
+    "c1",
+    "No deposit is asked for quotes of 40 euro or less, because asking for one is not worth the awkward face."
+   ],
+   [
+    5,
+    "c1",
+    "The deposit is not to go into quote() until the card reader is sorted, because otherwise cash ends up in a biscuit tin again."
+   ],
+   [
+    6,
+    "c1",
+    "A silk canopy is cut to one specific frame and cannot be used again on another umbrella, so for a silk canopy the deposit is never less than the price of the silk."
+   ],
+   [
+    7,
+    "c1",
+    "Cotton and polyester canopies can go on another umbrella, unlike silk canopies."
+   ],
+   [
+    8,
+    "c2",
+    "Rib repairs are charged labour at full rate for the first two ribs and at half rate from the third rib, because once the canopy is unpicked the next rib is quick."
+   ],
+   [
+    9,
+    "c2",
+    "The part price is the same for every rib in a rib repair."
+   ],
+   [
+    10,
+    "c2",
+    "A rib repair needing more than five ribs is flagged, because the shop wants to offer a new frame instead of patching the umbrella."
+   ],
+   [
+    11,
+    "c2",
+    "marlow court, a hotel, gets 15 percent off labour, and only marlow court gets this discount; its parts stay at full price."
+   ],
+   [
+    12,
+    "c2",
+    "The marlow court account is recorded under accounts in prices.json with a 0.15 labour discount, and customers without that account pay the shop rate."
+   ],
+   [
+    13,
+    "c2",
+    "Paper ticket book numbers run from F-26-001 upward, restart every January, and carry a two-digit year."
+   ],
+   [
+    14,
+    "c2",
+    "A cancelled ticket number is never handed out again, because its tag may still be in the bin or in someone's pocket."
+   ],
+   [
+    16,
+    "c3",
+    "Planned, not yet built: the shop sends two reminders for a finished item, at 21 and 60 days after its ready date, and never a third, because people get cross."
+   ],
+   [
+    15,
+    "c3",
+    "The customer record has a mobile field, and nothing requires it to be filled in."
+   ],
+   [
+    17,
+    "c3",
+    "Planned, not yet built: when a customer has no mobile, the reminder goes by postcard to their address, because older customers who use sticks mostly have no mobile."
+   ],
+   [
+    18,
+    "c3",
+    "The reminder sending is not to be built yet; the developer wants the shelf of about thirty finished items cleared by hand first, so that the reminders do not all go out on day one."
+   ],
+   [
+    19,
+    "c3",
+    "The waiting() listing stays unchanged until the shelf has been cleared by hand."
+   ],
+   [
+    20,
+    "c3",
+    "Planned, not yet built: a finished item that is 180 days past its ready date and has had both reminders moves from the waiting list to an unclaimed list, which the developer takes to the accountant."
+   ],
+   [
+    21,
+    "c3",
+    "A stick is cut by measuring to the wrist with shoes on, rounding to the nearest half centimetre, then sawing 1.5 cm short of that because the ferrule adds it back."
+   ],
+   [
+    22,
+    "c3",
+    "A single test file is run on its own with node --test test/quote.test.js."
+   ],
+   [
+    23,
+    "c3",
+    "Wood glue needs 2 extra days in the clamps before a shaft repair is ready, whatever the queue says, so two days are added to the promised date of any job with a shaft repair."
+   ],
+   [
+    24,
+    "c3",
+    "The two extra days for a shaft repair are added once per job, even when the job has other repairs as well."
+   ],
+   [
+    25,
+    "c4",
+    "The shop does not work on Sundays or Mondays."
+   ],
+   [
+    26,
+    "c4",
+    "The shop's bench is worked on Saturdays, but the market is on then and nobody can get to the drawer."
+   ],
+   [
+    27,
+    "c4",
+    "The shop never promises a customer a Saturday; a promised date that falls on a Saturday moves to the following Tuesday."
+   ],
+   [
+    29,
+    "c4",
+    "Parked: readyText should use first names at some point, but the ticket stores one name string, so taking the first word would go wrong for \"Mrs Aldous\"."
+   ],
+   [
+    28,
+    "c4",
+    "Decided but not yet in promiseDate: anything taken in from 1 October to 31 December gets six further working days on top of its promised date, counted skipping Sunday and Monday, because everyone's umbrella breaks at once in autumn and the estimate is hopeless."
+   ],
+   [
+    30,
+    "c5",
+    "Ferrules come in sizes 19 and 22."
+   ],
+   [
+    31,
+    "c5",
+    "The shop never sands a shaft to make it fit a ferrule, because a sanded shaft splits at the ferrule later."
+   ],
+   [
+    32,
+    "c5",
+    "When a shaft falls between two ferrule sizes, the next size up is used and the gap is packed with waxed thread."
+   ],
+   [
+    33,
+    "c5",
+    "When no ferrule is big enough for a shaft, the counter sends for something special."
+   ],
+   [
+    34,
+    "c5",
+    "Varga is the shop's supplier of ribs."
+   ],
+   [
+    35,
+    "c5",
+    "Ribs come only in packs of 12."
+   ],
+   [
+    36,
+    "c5",
+    "Planned, not yet made: the reorder quantity for every rib part (ids starting with rib-) is rounded up to the next multiple of 12, because ribs come only in packs of 12."
+   ],
+   [
+    37,
+    "c5",
+    "Parts other than ribs are ordered as single units."
+   ],
+   [
+    38,
+    "c5",
+    "The counts in stock.json are guesses until the stocktake is done, and the developer wants the reorder change made only after the counted figures are in."
+   ],
+   [
+    39,
+    "c5",
+    "An item goes on the order list when its stock reaches its minimum, not only when it falls below it, because a runner once sat at exactly the minimum, one was taken, and then there were three weeks with none."
+   ],
+   [
+    40,
+    "c5",
+    "When a part's stock is exactly at its minimum, the order is at least one single part, or one pack for ribs."
+   ],
+   [
+    41,
+    "c5",
+    "Varga has stopped making the 61 steel ribs."
+   ],
+   [
+    42,
+    "c5",
+    "The 61 steel ribs (rib-steel-61) are never put on a supplier order; they are listed apart on a salvage list when low, so Simon pulls them off dead umbrellas."
+   ]
+  ]
+ },
+ "quarry": {
+  "notes": 54,
+  "tokens": 2842,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "A leftover piece must be at least 35 cm on its short side to go back into the rack; anything smaller counts as rubble."
+   ],
+   [
+    2,
+    "c1",
+    "A leftover piece must also be at least 80 cm on its long side, because a 40x50 square just sits in the yard for years."
+   ],
+   [
+    3,
+    "c1",
+    "Quote net totals are always rounded up to the whole euro, never to the nearest euro, and VAT is calculated on that rounded net, while line amounts keep their cents."
+   ],
+   [
+    4,
+    "c1",
+    "Marble leftover pieces are never returned to the rack at any size, because a returned piece cut from another vein would not match the customer's top, and the shop has absorbed that cost twice."
+   ],
+   [
+    5,
+    "c1",
+    "Returned leftover pieces are named after their parent piece's id plus -R and a running number, such as G14-R1 and G14-R2."
+   ],
+   [
+    6,
+    "c1",
+    "Each side of a returned leftover piece is rounded down to a multiple of 5 cm before it goes into the rack, because the sawn edge is chewed."
+   ],
+   [
+    7,
+    "c2",
+    "Raw slabs are trimmed 2 cm from every side before layout because raw edges are never square, so a 200 cm raw slab leaves 196 cm usable."
+   ],
+   [
+    8,
+    "c2",
+    "The blade kerf is 4 mm (0.4 cm) and is applied only between pieces and between rows, never against the trimmed outside boundary."
+   ],
+   [
+    9,
+    "c2",
+    "The Piece class keeps its name; renaming it to Part, which tomek suggested, was declined because the rename touches cutting, pricing, transport and the tests."
+   ],
+   [
+    10,
+    "c3",
+    "A quarry order must never be marked cut unless it has first gone through signed with a date, with no exceptions, not even for trade customers who approve by phone, because an order was once moved to cut before the client had signed the drawing (from quarry/orders.py)"
+   ],
+   [
+    11,
+    "c3",
+    "Skerrow and Little Skerrow are island towns whose ferry hoist takes at most 800 kg per crate, according to the ferry man."
+   ],
+   [
+    12,
+    "c3",
+    "The 800 kg per crate cap applies only to Skerrow and Little Skerrow, and mainland towns keep the 1200 kg crate_limit_kg from data/transport.json."
+   ],
+   [
+    13,
+    "c3",
+    "When plan_loads is next redone, pieces longer than 220 cm are to go upright on the A-frame; this is planned and not yet in the code."
+   ],
+   [
+    14,
+    "c3",
+    "The A-frame holds at most six pieces longer than 220 cm per load, and a seventh such piece waits for the next run even when the weight is within limit."
+   ],
+   [
+    15,
+    "c3",
+    "Truck loads are never filled to the plate figure; they are filled to no more than 85% of payload_kg, because the tail lift and the timbers add weight that nobody counts."
+   ],
+   [
+    16,
+    "c3",
+    "The payload_kg figures in data/transport.json stay as the truck plate values, and the 85% load cap is applied separately on top of them."
+   ],
+   [
+    17,
+    "c3",
+    "In each load, pieces with a cut-out are listed after all the others so they are unloaded first, because they snap at the cutout if something leans on them for half a day; this is planned and not yet implemented."
+   ],
+   [
+    18,
+    "c3",
+    "The change to list pieces with a cut-out last in each load is to wait until after Easter, when plan_loads in quarry/transport.py is reworked."
+   ],
+   [
+    19,
+    "c4",
+    "Each piece is charged for at least 0.25 m² (a quarter metre), because sawing and polishing a tiny piece costs the shop the same as a larger one."
+   ],
+   [
+    20,
+    "c4",
+    "The 0.25 m² minimum charge applies per piece, not per order."
+   ],
+   [
+    21,
+    "c4",
+    "An L-shaped piece is priced as the full outer rectangle it is cut from, and the cut-off inner corner is not deducted, because that corner is of no use to anyone."
+   ],
+   [
+    22,
+    "c4",
+    "A sink cutout does not reduce the charged area of a piece, and cutout_price adds 95 on top of the price."
+   ],
+   [
+    23,
+    "c5",
+    "Only the visible edges of a piece are polished and charged, so an edge against a wall is neither polished nor charged."
+   ],
+   [
+    24,
+    "c5",
+    "Brouwer complained about being charged polish on the side against the wall, because tomek typed all four edges for his piece."
+   ],
+   [
+    25,
+    "c5",
+    "Each polished edge is rounded up to the next 10 cm."
+   ],
+   [
+    26,
+    "c5",
+    "The rounding up to 10 cm is done per edge, not on the sum of the edges, and the developer wants that kept."
+   ],
+   [
+    27,
+    "c5",
+    "The rounded edge lengths are added together and charged at 18 per metre."
+   ],
+   [
+    28,
+    "c5",
+    "Planned, not yet built: when choosing slabs for a whole order, every piece must come from one block, or no slab is chosen."
+   ],
+   [
+    29,
+    "c5",
+    "When no single block can supply a whole order, the developer rings the supplier."
+   ],
+   [
+    30,
+    "c5",
+    "Planned, not yet built: when two blocks could supply an order, the block that has been in the yard longest is taken."
+   ],
+   [
+    31,
+    "c5",
+    "Planned, not yet built: the oldest block is taken even when a newer block would waste less, because old stock is money sat on the floor."
+   ],
+   [
+    32,
+    "c5",
+    "ready_date counts 10 working days from the signature date, plus 5 if there is a cut-out, skipping weekends."
+   ],
+   [
+    33,
+    "c5",
+    "ready_date counts from the signature date and not from the order date, because customers sit on drawings for weeks."
+   ],
+   [
+    34,
+    "c5",
+    "Lindqvist's kitchen was signed on 2026-11-22 and has no sink, so it is ready 10 working days after signing."
+   ],
+   [
+    35,
+    "c5",
+    "ready_date does not know public holidays, so the developer adds them by hand."
+   ],
+   [
+    36,
+    "c5",
+    "Planned, not yet built: one slab of every block is always kept uncut and never used up, because someone cracks a top two years later and wants the same stone."
+   ],
+   [
+    37,
+    "c5",
+    "Planned, not yet implemented: a slab plan that would take the last uncut slab of a block does not count as that block being able to supply the order."
+   ],
+   [
+    38,
+    "c6",
+    "Harbin cancelled its kitchen order on 2026-12-07."
+   ],
+   [
+    39,
+    "c6",
+    "Harbin's order was signed but not yet cut, and its total was 2400 euros."
+   ],
+   [
+    40,
+    "c6",
+    "Harbin's deposit was 960 euros, which is 40% of the 2400 euro total, and 900 euros of it is returned on cancellation."
+   ],
+   [
+    41,
+    "c6",
+    "The 60 euro drawing fee is kept from the ordered stage on, even if the customer never signs the drawing, because the drawing work is done by then."
+   ],
+   [
+    42,
+    "c6",
+    "Once a stone order is on the saw, nothing is refunded on cancellation and the customer owes the whole stone price minus the deposit already paid, because the stone is cut to their kitchen and no one else can use it."
+   ],
+   [
+    43,
+    "c6",
+    "On cancellation, edges and cut-outs that have not been done are not billed; only the stone price is billed."
+   ],
+   [
+    44,
+    "c6",
+    "A message to Harbin saying 900 euros comes back this week and 60 euros is kept for the drawing was drafted on 2026-12-07 for the developer to send himself; it was not sent by the assistant."
+   ],
+   [
+    45,
+    "c6",
+    "The developer sends messages to customers himself; the assistant does not send mail."
+   ],
+   [
+    46,
+    "c7",
+    "Customers dislike the waste line, and Brouwer called it paying for the shop's offcuts."
+   ],
+   [
+    47,
+    "c7",
+    "Planned, not yet built: the waste line is to be charged at 60 percent of the material's per_m2 rate for the wasted area, not at the full stone price."
+   ],
+   [
+    48,
+    "c7",
+    "Planned, not yet built: the 60 percent waste rate applies to all materials, because the leftover offcuts are sold as gravel and garden stone so the shop gets something back."
+   ],
+   [
+    49,
+    "c7",
+    "Amsel's delivery fee at 75 km is 117 euros: 90 flat up to 60 km, plus 15 km at 1.80."
+   ],
+   [
+    50,
+    "c7",
+    "Delivery distance is charged one way and not doubled, because the flat fee covers the drive home."
+   ],
+   [
+    51,
+    "c7",
+    "The ferry's 140 euros is added to the delivery fee only for the island towns."
+   ],
+   [
+    52,
+    "c7",
+    "Planned, not yet built: the waste amount is rounded down to a multiple of 5 euros, always in the customer's favour, because nobody wants to see 187.43 for leftovers."
+   ],
+   [
+    53,
+    "c7",
+    "Planned, not yet built: when the waste amount is under 20 euros, the waste line is left off the quote entirely, because it is not worth the argument; exactly 20 euros still gets the line."
+   ],
+   [
+    54,
+    "c7",
+    "The change to the waste charge in the code waits until the new price list is in."
+   ]
+  ]
+ },
+ "vintner": {
+  "notes": 16,
+  "tokens": 1029,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The vintner tests run with python3 -m unittest from the folder containing the README; started from inside tests/, they fail with No module named vintner, as happened on the shop laptop."
+   ],
+   [
+    2,
+    "c1",
+    "Planned for the closing window list: the shop's own lots with fewer than six bottles are left off it and go to the Friday staff tasting instead."
+   ],
+   [
+    3,
+    "c1",
+    "Planned for the closing window list: magnums and up get two more years on top of drink_to before they count as closing, because Odile reckons they last longer; the printed years in the data stay as they are."
+   ],
+   [
+    4,
+    "c1",
+    "Client-held lots, such as L05, are kept on the closing window list, listed after the shop's own lots with the customer's name on the line, because the shop writes to those customers to come and drink their wine."
+   ],
+   [
+    5,
+    "c1",
+    "The six-bottle minimum on the closing window list applies only to the shop's own stock, so client-held lots are listed even at two bottles."
+   ],
+   [
+    6,
+    "c1",
+    "Priya is one of the tasters on the house panel."
+   ],
+   [
+    7,
+    "c1",
+    "Planned for the house score: if any taster says a bottle was faulty, that wine gets no score and shows as retaste, because the other tasters may have had a flat bottle too."
+   ],
+   [
+    8,
+    "c1",
+    "Odile is the shop's buyer."
+   ],
+   [
+    9,
+    "c1",
+    "Planned for the house score: Odile's score counts double, since she is the buyer."
+   ],
+   [
+    10,
+    "c1",
+    "Planned for the house score, to be done later in the week of 2026-10-01: the score is shown only to the half point and always rounded down, so 15.9 prints as 15.5, because customers think 15.3 is fake precision."
+   ],
+   [
+    11,
+    "c2",
+    "Hotel Bellecombe (C01) must never get delivery notes that show prices, because its porters sign for the deliveries and its accounts people do not want porters seeing what it pays."
+   ],
+   [
+    12,
+    "c2",
+    "All other customer accounts keep priced delivery notes; only Hotel Bellecombe gets notes without prices."
+   ],
+   [
+    13,
+    "c2",
+    "Planned change to the mixed case discount: a magnum counts as two bottles toward the twelve-bottle threshold, so six magnums reach twelve; not yet implemented."
+   ],
+   [
+    14,
+    "c2",
+    "Planned change to the mixed case discount: a wine with fewer than 24 bottles of the shop's own stock left gets no discount; not yet implemented."
+   ],
+   [
+    15,
+    "c2",
+    "Planned change to the mixed case discount: bottles of a wine with fewer than 24 of the shop's own stock still count toward the twelve-bottle threshold but pay full price."
+   ],
+   [
+    16,
+    "c2",
+    "Planned for the mixed case discount: where a discount applies, the order total is rounded down to the whole euro, because nobody at the till has coppers; orders without a discount keep their cents."
+   ]
+  ]
+ },
+ "sextant": {
+  "notes": 29,
+  "tokens": 1721,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The developer runs the sextant tests on a laptop kept in the club hut."
+   ],
+   [
+    2,
+    "c1",
+    "Running python3 -m unittest from the sextant project root fixes the ModuleNotFoundError for sextant, which happens when unittest is started from inside tests/."
+   ],
+   [
+    3,
+    "c1",
+    "Control 47 gave the wrong time behind the -58:12 leg shown on the speaker screen on the Sunday before 1 October 2026, because its battery had been swapped that morning."
+   ],
+   [
+    4,
+    "c1",
+    "Agreed but not yet implemented: a broken leg and the leg right after it are to come out as None, because the speaker screen already shows a dash for a None leg."
+   ],
+   [
+    5,
+    "c1",
+    "Agreed but not yet implemented: any leg under 5 seconds counts as broken, because nobody runs a leg that fast."
+   ],
+   [
+    6,
+    "c1",
+    "For best_splits, skipping only the None values of runners with a broken leg was turned down as not enough."
+   ],
+   [
+    7,
+    "c1",
+    "Runners who came through before a clock reset look fine in best_splits but are measured against another clock, so their times cannot be compared with the rest."
+   ],
+   [
+    8,
+    "c1",
+    "Agreed but not yet implemented for best_splits: if any runner on a course has a broken leg, the best time for that leg is None for the whole course, and so is the following leg."
+   ],
+   [
+    9,
+    "c1",
+    "The best_splits change for broken legs was postponed by the developer."
+   ],
+   [
+    10,
+    "c1",
+    "missing_controls in the sextant package lists course control codes that appear nowhere on the paper card, ignoring order, and nothing in the package calls it."
+   ],
+   [
+    11,
+    "c1",
+    "The developer decided to keep missing_controls in the sextant package even though nothing calls it."
+   ],
+   [
+    12,
+    "c2",
+    "The developer added class W16 to the classes list of the blue course in data/courses.json, next to M16."
+   ],
+   [
+    13,
+    "c2",
+    "Agreed rule for start_time: a runner with a start list slot is timed from the slot if the start punch is less than 180 s after it, and from the punch if the punch is 180 s or more after it, because a long queue at the start box in September sent some runners off 6 min late through no fault of their own. Implementation is not stated."
+   ],
+   [
+    14,
+    "c2",
+    "A runner who punches before their slot is timed from the punch, with 30 s added on top in running_time over start_time, because early starting is cheating even if it is only a few seconds early. This is a proposal that the developer said to implement later, so it is not yet implemented."
+   ],
+   [
+    15,
+    "c2",
+    "Every course must end on control 100, the one at the top of the run-in, because a course ending on control 71 last year made the finish funnel chaos."
+   ],
+   [
+    16,
+    "c3",
+    "Control unit 58 died halfway through the Saturday training of 21 November 2026."
+   ],
+   [
+    17,
+    "c3",
+    "The developer wants the judge, who checks the paper cards, to be able to confirm a control for an individual runner when the pin marks match, not for the whole course."
+   ],
+   [
+    18,
+    "c3",
+    "The developer never wants a missing punch time estimated; an accepted control counts as visited but has no time, so the legs on both sides stay empty."
+   ],
+   [
+    19,
+    "c3",
+    "The Lantern night race is on 21 November 2026 and is listed in the events file."
+   ],
+   [
+    20,
+    "c3",
+    "The Lantern night race has a limit of 150 minutes, not the 120 of the day races, because people are much slower in the dark in that forest."
+   ],
+   [
+    21,
+    "c3",
+    "The Quarry sprint has a limit of 120 minutes in data/events.json."
+   ],
+   [
+    22,
+    "c4",
+    "The federation upload requires semicolons as the column delimiter and rejected the list when commas were used."
+   ],
+   [
+    23,
+    "c4",
+    "The federation wants each runner's name written with the surname first in capitals, for example LIND Ada."
+   ],
+   [
+    24,
+    "c4",
+    "The federation parser cannot read times with hours and wants minutes only, so 1:23:12 must be written as 83:12."
+   ],
+   [
+    25,
+    "c4",
+    "The club wants a league next season in which each runner's points from every race are added up; this is planned and not yet built."
+   ],
+   [
+    26,
+    "c4",
+    "For the planned league, points per race are 100 times the winner's time divided by the runner's own time, always rounded down, because the committee dislikes half points and rounding up."
+   ],
+   [
+    27,
+    "c4",
+    "In the planned league, runners with status dnf or dns get 0 points and runners with status mp get 10 points, because the club wants beginners to come back."
+   ],
+   [
+    28,
+    "c4",
+    "In the planned league, a class with fewer than three runners with status ok has its top score set to 80 instead of 100, with the others in proportion from 80, because a class such as W70 often has a single starter who would otherwise collect 100 every time."
+   ],
+   [
+    29,
+    "c4",
+    "The yellow course has a length_m of 2700 metres because control 34 was moved."
+   ]
+  ]
+ },
+ "plinth": {
+  "notes": 35,
+  "tokens": 1995,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The heron came back from elm park on Tuesday 2026-09-29 with bird muck in every crease and a loose bolt, and was nearly sent to harbour law the next morning."
+   ],
+   [
+    2,
+    "c1",
+    "After a park, 30 days must pass before the item can start another loan, because the conservator needs to get at it; this rule was agreed and is to be built after new year."
+   ],
+   [
+    3,
+    "c1",
+    "After an office loan there is no rest period, and the next loan can start the next day, because offices are clean and dry."
+   ],
+   [
+    4,
+    "c1",
+    "The 30-day rest period counts from returnedOn, the date the item actually came back, not from the planned end date, because parks are always late with the crane slot and the conservator cannot start on an item still in the park."
+   ],
+   [
+    5,
+    "c1",
+    "A loan that just renews the same work for the same borrower after a park needs no rest period; the rest period only applies when the work moves."
+   ],
+   [
+    6,
+    "c2",
+    "Harbour Law asked for a price for borrowing three works for their new floor."
+   ],
+   [
+    7,
+    "c2",
+    "Proposed, not yet in place: when one borrower takes several works, the dearest one is charged full price and every other one gets 25% off, and the board has to see the number first."
+   ],
+   [
+    8,
+    "c2",
+    "Proposed: the several-works discount applies to rent only and not to insurance, because insurance is passed straight to the insurer and is not money the park keeps."
+   ],
+   [
+    9,
+    "c2",
+    "Discounted rent lines are rounded down to the next multiple of 5 euros, so 15.75 becomes 15, because the treasurer invoices them by hand and dislikes odd numbers."
+   ],
+   [
+    10,
+    "c2",
+    "The treasurer invoices discounted lines by hand and dislikes odd numbers."
+   ],
+   [
+    11,
+    "c2",
+    "Fenwick Library does not pay insurance on its quotes, because the town's policy covers anything inside the library; every other borrower pays insurance as normal."
+   ],
+   [
+    12,
+    "c2",
+    "Loans must run at least 3 months, because moving a sculpture costs more than six weeks of rent."
+   ],
+   [
+    13,
+    "c2",
+    "Loans may run at most 24 months for offices and at most 12 months for parks, because people forget they are borrowed otherwise."
+   ],
+   [
+    14,
+    "c2",
+    "Editors on the project disagree between two spaces and tabs for indentation, and an .editorconfig with indent_style = space and indent_size = 2 is the suggested fix."
+   ],
+   [
+    15,
+    "c3",
+    "The folded field weighs 310 kilos."
+   ],
+   [
+    16,
+    "c3",
+    "A load over 80 kg needs two handlers, and a load over 250 kg needs the crane truck instead of the van."
+   ],
+   [
+    17,
+    "c3",
+    "A load of exactly 80 kg needs one handler, because the 80 kg limit is read literally as over 80 kg."
+   ],
+   [
+    18,
+    "c3",
+    "On a day plan, all collections come before all deliveries, so the van is not still full of deliveries when the pickups are loaded."
+   ],
+   [
+    19,
+    "c3",
+    "Within collections and within deliveries, parks come before offices because park gates open at 7 while offices do not let the crew in until 9, and postcode order applies after that."
+   ],
+   [
+    20,
+    "c3",
+    "A day has at most 4 stops, because with 6 stops the crew was out until 8pm and the overtime ate the month."
+   ],
+   [
+    21,
+    "c3",
+    "Stops that do not fit a day's limit go into a separate carried-over list, and the developer rings those people himself."
+   ],
+   [
+    22,
+    "c3",
+    "A withdrawn work keeps its inventory number and that number is never given to another work, because the auditors once matched two different works to one number."
+   ],
+   [
+    23,
+    "c3",
+    "Inventory numbers keep the format PL-year-three digits."
+   ],
+   [
+    24,
+    "c4",
+    "Light marks on the base of a loaned item returned from an office and used indoors are charged a flat 60 euros."
+   ],
+   [
+    25,
+    "c4",
+    "Marks on an item that stood in a park, caused by weather and dogs, count as normal wear, are not charged, and the item can go straight back out as far as its condition is concerned."
+   ],
+   [
+    26,
+    "c4",
+    "Damage at level 2 or 3 on a returned item sends it to repair, and someone has to write a proper report."
+   ],
+   [
+    27,
+    "c4",
+    "Damage at level 2 or 3 is not given a charge automatically; the insurer decides the charge."
+   ],
+   [
+    28,
+    "c5",
+    "The notice letter for a loan is sent 45 days before the loan ends, because the parks department meets once a month and needs the item on its agenda."
+   ],
+   [
+    29,
+    "c5",
+    "Each loan gets only one notice letter and never daily mails, because the recipients got angry about daily mails last year."
+   ],
+   [
+    30,
+    "c5",
+    "A loan extension request must be made at least 30 days before the loan ends, otherwise it is refused, because the crane is already booked by then; this is agreed and is to be built after the trustees meet in March."
+   ],
+   [
+    31,
+    "c5",
+    "A loan extension's new end date must not overlap another loan; this is agreed and is to be built after the trustees meet in March."
+   ],
+   [
+    32,
+    "c5",
+    "A loan may be extended at most twice, and after the second extension the piece comes home so the trustees can see it; this is agreed and is to be built after the trustees meet in March."
+   ],
+   [
+    33,
+    "c5",
+    "For parks, an extension whose new end date falls in December, January or February is cut back to 30 November instead of being refused, because salt and frost wreck the patina and the crane cannot get onto wet grass; this is agreed and is to be built after the trustees meet in March."
+   ],
+   [
+    34,
+    "c5",
+    "The winter cut-back to 30 November does not apply to office loans, because offices are unaffected by the season."
+   ],
+   [
+    35,
+    "c5",
+    "The sentence 'reach the work' in noticeText in src/notices.js stays as it is, because mrs brandt wrote it."
+   ]
+  ]
+ },
+ "semaphore": {
+  "notes": 43,
+  "tokens": 2191,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "A certificate counts as valid through the last day of the month printed as its expiry on the card, and the team has always counted it that way."
+   ],
+   [
+    3,
+    "c1",
+    "suggest() currently sorts members alphabetically by surname, so Ibarra gets asked for every duty and Wren never gets asked, and the developer wants this changed."
+   ],
+   [
+    4,
+    "c1",
+    "The team wants suggest() to order members by time since their last duty, longest waiting first, with someone who has never done a duty counting as waiting longest; this is agreed but not yet built."
+   ],
+   [
+    5,
+    "c1",
+    "The team wants members in their first six months, counted from their joined date, placed ahead of everyone else in suggest() whatever their last duty, because two people were lost last year after joining and hearing nothing."
+   ],
+   [
+    6,
+    "c1",
+    "The team wants members with the driver ticket placed at the very bottom of suggest(), below everyone else, because drivers must stay free for the ambulance and a driver given a foot duty cannot be crewed."
+   ],
+   [
+    7,
+    "c1",
+    "Drivers stay at the bottom of suggest() even if they joined last month."
+   ],
+   [
+    2,
+    "c1",
+    "A single test file is run with `python3 -m unittest tests.test_rota` from the project folder."
+   ],
+   [
+    8,
+    "c2",
+    "Duty D102 of the half marathon runs from 08:30 to 13:30 for opening."
+   ],
+   [
+    9,
+    "c2",
+    "Duty hours for the half marathon are counted from call time, which is 45 minutes before doors, to 30 minutes after close."
+   ],
+   [
+    10,
+    "c2",
+    "The team calls the time after a duty closes 'stay after'."
+   ],
+   [
+    11,
+    "c3",
+    "A concert reminder that gave 19:00 as the time led two people to turn up at 19:00."
+   ],
+   [
+    12,
+    "c3",
+    "Reminders always give the call time, never the doors time, because the public's entry time does not matter to the team."
+   ],
+   [
+    13,
+    "c3",
+    "Owen and Nadia were on the market square duty that was cancelled the Friday before and were unhappy, because a cancelled duty gave them no hours; Meera was not on that duty."
+   ],
+   [
+    14,
+    "c3",
+    "Planned, not yet built: if a duty is called off less than 48 hours before doors open, everyone on the team still gets credit, because they had kept the day free."
+   ],
+   [
+    15,
+    "c3",
+    "Planned, not yet built: a late cancellation gives everyone on the team a flat 2 hours, whatever the planned length of the duty."
+   ],
+   [
+    16,
+    "c3",
+    "A duty called off with more than 48 hours' notice before doors open gives no credit, as it does now."
+   ],
+   [
+    17,
+    "c3",
+    "Duty D107 expects 1500 people."
+   ],
+   [
+    18,
+    "c3",
+    "Duties expecting over 500 people need at least one team member who is a leader."
+   ],
+   [
+    19,
+    "c3",
+    "Rosa, the chair, is strict about the long service award."
+   ],
+   [
+    20,
+    "c3",
+    "Hours from a late cancellation count toward a member's yearly minimum but not toward the 500 hours for the long service award."
+   ],
+   [
+    21,
+    "c3",
+    "The long service award counts only hours actually stood at events."
+   ],
+   [
+    22,
+    "c4",
+    "A replacement in a swap must hold the same level as the person leaving or a higher one, so a leader cannot be replaced by a first aider."
+   ],
+   [
+    23,
+    "c4",
+    "The Coldharbour regatta needs three team members, because one must stay on the pontoon while the other two treat; other venues need two."
+   ],
+   [
+    24,
+    "c5",
+    "A team member who has not answered yes to a date counts as unavailable for it, and silence is never taken as a yes."
+   ],
+   [
+    25,
+    "c5",
+    "The noticeboard sheet is posted in the scout hall."
+   ],
+   [
+    26,
+    "c5",
+    "The noticeboard sheet posted in the scout hall must not show full surnames, because the hall is used by the public."
+   ],
+   [
+    27,
+    "c5",
+    "On the scout hall noticeboard each person is shown as first name plus initial, such as \"Rosa I.\", because the team has two Rosas some years."
+   ],
+   [
+    28,
+    "c5",
+    "Planned, not yet built: on the noticeboard an empty place is printed as a line of ten underscores followed by the level needed, such as \"__________ leader\", instead of \"(vacant)\"."
+   ],
+   [
+    29,
+    "c5",
+    "A cancelled duty must stay on the noticeboard marked CANCELLED, because when a cancelled duty was left off the sheet three people stood in market square in the rain."
+   ],
+   [
+    30,
+    "c5",
+    "On the noticeboard a cancelled duty shows only its marked line with its date, venue and times, with no names and no blank places under it."
+   ],
+   [
+    31,
+    "c6",
+    "The team counts at most 12 hours of training per year toward a member's annual hours, because otherwise people would reach the minimum without ever doing a duty."
+   ],
+   [
+    32,
+    "c6",
+    "The yearly minimum of duty and training hours for each member is 40 hours."
+   ],
+   [
+    33,
+    "c6",
+    "The developer's laptop runs Python 3.12 and the old PC runs Python 3.9."
+   ],
+   [
+    34,
+    "c6",
+    "The project needs no more than Python 3.8, so it runs on both the laptop's Python 3.12 and the old PC's Python 3.9."
+   ],
+   [
+    35,
+    "c7",
+    "A text sent for the carnival went to about everyone, and a person who had moved away in 2024 complained about getting it."
+   ],
+   [
+    36,
+    "c7",
+    "A member with no duty in the past 12 months is put on the reserve list and is not sent shortfall texts."
+   ],
+   [
+    37,
+    "c7",
+    "A member who joined recently and has not yet had a duty is not put on the reserve list, because they have only just started."
+   ],
+   [
+    38,
+    "c7",
+    "The SMS provider invoice for November 2026 was three times the usual amount."
+   ],
+   [
+    39,
+    "c7",
+    "For now, a shortfall text for one duty should never go to more than 8 people, and narrowing who is asked is postponed until after the summer."
+   ],
+   [
+    40,
+    "c7",
+    "When more than eight people qualify for a shortfall text, the eight chosen are those with the fewest hours so far this year, so the usual keen members do not get every duty."
+   ],
+   [
+    41,
+    "c7",
+    "A member already on a duty that is not cancelled in the same Monday-to-Sunday week is not sent a shortfall text, because one duty a week is enough for a volunteer."
+   ],
+   [
+    42,
+    "c7",
+    "The team has been sending shortfall texts too early, and people said yes to duties months ahead and then forgot them."
+   ],
+   [
+    43,
+    "c7",
+    "Planned for after the summer, not yet built: a shortfall text is sent only within 10 days of the duty, and for a duty further off than that nothing is sent."
+   ]
+  ]
+ },
+ "gosling": {
+  "notes": 22,
+  "tokens": 1332,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "For petrels (STOPE records), catches timed before noon belong to the previous day's session because the birds are lured at night; all other species keep their own date."
+   ],
+   [
+    2,
+    "c1",
+    "node --test picks up test files matching test/*.test.js, so returns.test.js runs."
+   ],
+   [
+    3,
+    "c1",
+    "The scheme office wants the ringing group's retraps included in the return from this season on."
+   ],
+   [
+    4,
+    "c1",
+    "For blue tits caught at the feeder net, the scheme office counts a retrap only if 90 days or more have passed since the bird was last in the hand; sooner retraps they call noise."
+   ],
+   [
+    5,
+    "c1",
+    "Retraps are not to be added to the return yet; the developer wants to see the scheme office's letter first."
+   ],
+   [
+    6,
+    "c1",
+    "Controls, meaning birds carrying another ringer's ring, always go into the return regardless of how recently they were ringed, so the other ringer can be told."
+   ],
+   [
+    7,
+    "c1",
+    "The scheme office wants the return sorted by ring number rather than by date, because they tick it off against the strings they issued."
+   ],
+   [
+    8,
+    "c1",
+    "Spoiled rings are already recorded on the strings in the ring book."
+   ],
+   [
+    9,
+    "c1",
+    "Each destroyed or lost ring gets its own line in the return with species code ZZZZZ and an empty date, so the scheme office's system does not show a hole in the ring string."
+   ],
+   [
+    10,
+    "c1",
+    "The project version in package.json is 0.6.0, and the developer tags the release after that version."
+   ],
+   [
+    11,
+    "c2",
+    "A ring is taken from an open string (one with any ring used or spoiled) until that string is finished, before another string is started, so that no two half-used strings sit in the box where someone could grab the wrong one in the dark."
+   ],
+   [
+    12,
+    "c2",
+    "When no string is open, the next ring comes from the string with the earliest received date, not from the lowest ring number, because the scheme office reissues old numbers."
+   ],
+   [
+    13,
+    "c2",
+    "An order of rings takes three weeks to arrive, and the stock of A rings ran out in May."
+   ],
+   [
+    14,
+    "c2",
+    "The ring tool is to warn when fewer than 25 free rings are left of any size, counted across all strings of that size together, because an order takes three weeks."
+   ],
+   [
+    15,
+    "c2",
+    "Ines enters the catch records."
+   ],
+   [
+    16,
+    "c2",
+    "A reed warbler with wing 59 was refused with an error because validateCatch treats any measurement outside the species range as an error and addCatch refuses the record, while the REEWA range starts at 61."
+   ],
+   [
+    17,
+    "c2",
+    "A catch is never refused over a measurement: the bird is stored and marked to be checked."
+   ],
+   [
+    18,
+    "c2",
+    "For young birds (age code 3), the wing may be 3 mm under the species minimum before a check flag is raised, because they are short until the moult is done."
+   ],
+   [
+    19,
+    "c2",
+    "Weight is not checked at all for catches from 1 August to 31 October, because autumn migrants are so fat that every second bird would be flagged and people would stop reading the flags."
+   ],
+   [
+    20,
+    "c2",
+    "A wing length more than 4 mm different from the earlier record of the same bird is flagged even when it is inside the species range, because that usually means a misread ring."
+   ],
+   [
+    21,
+    "c2",
+    "The validation changes (no refusal over a measurement, the juvenile wing tolerance, no weight check from 1 August to 31 October, and the wing comparison with earlier records) are to be made when the data entry is redone, and not before."
+   ],
+   [
+    22,
+    "c2",
+    "Excel on the developer's machine opens the comma-separated CSV from toCsv as one column, so the file is imported with Data, From Text and comma chosen as the delimiter."
+   ]
+  ]
+ },
+ "tarmac": {
+  "notes": 31,
+  "tokens": 1814,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "Closures on local streets are free on weekends and holidays, while main roads are charged every calendar day because the disruption is the same on a Sunday."
+   ],
+   [
+    2,
+    "c1",
+    "The tests run with `python3 -m unittest` from the repository root, since running them from inside `tests/` fails to find the tarmac package."
+   ],
+   [
+    3,
+    "c1",
+    "Emergency permits, such as a burst main at 3am, cost a flat 90 call-out fee with no daily charge and no application fee, because nobody argues about days in an emergency."
+   ],
+   [
+    4,
+    "c1",
+    "The footway-only closure rate is half the lane closure rate and must follow the lane rate whenever it changes, so it is not stored as a separate fixed value."
+   ],
+   [
+    5,
+    "c1",
+    "Northgate Water has a framework agreement with the company, so it is billed per day and pays no application fee, while all other customers still pay the application fee."
+   ],
+   [
+    6,
+    "c2",
+    "Orchard Row is 4.8 m wide according to data/streets.json."
+   ],
+   [
+    7,
+    "c2",
+    "Streets under 5.5 m wide are never signed as a diversion, because two buses cannot pass on them."
+   ],
+   [
+    8,
+    "c2",
+    "School streets are always excluded from diversions, whatever the time of day, because the signs carry no drop-off times and the head teacher has the mayor's number."
+   ],
+   [
+    9,
+    "c2",
+    "When no diversion is possible, the detour returns None and the officer arranges it by hand, which is not treated as an error."
+   ],
+   [
+    10,
+    "c2",
+    "Jan from the counter checks the clash list by hand against the current output and still finds two crews booked into each other."
+   ],
+   [
+    11,
+    "c2",
+    "A gas job that finished on a Friday was followed by an electricity job opening the same stretch the following Wednesday, before the new surface had cured, which is the kind of overlap the clash check must catch."
+   ],
+   [
+    12,
+    "c2",
+    "Two permits on the same street clash when the next one starts less than 5 clear days after the previous one ends on that street."
+   ],
+   [
+    13,
+    "c2",
+    "Two permits from the same firm never count as a clash, because firms sequence their own gangs and had been ringing about it."
+   ],
+   [
+    14,
+    "c2",
+    "Planned, not yet done: each clash pair should be ordered so the permit received first comes first, because Jan reads the second permit as who has to move and the ref numbers come from three different forms and mean nothing."
+   ],
+   [
+    15,
+    "c3",
+    "The closure letters are currently printed in house number order, and nobody phones residents before the post goes out."
+   ],
+   [
+    16,
+    "c3",
+    "Planned for after the June mail merge run is finished: care homes go at the top of the letter print list so the desk phones them before the post goes, because a care home on Bridge Street learned of a closure only when the digger arrived."
+   ],
+   [
+    17,
+    "c3",
+    "Planned for after the June mail merge run is finished: streets that receive a diversion should also get closure letters, because they suddenly take all the traffic and phone the council."
+   ],
+   [
+    18,
+    "c3",
+    "Planned: letters to diverted streets are sent only when the works last more than 3 days, because shorter works are put up with and the postage is not worth it."
+   ],
+   [
+    19,
+    "c3",
+    "The developer wants the leading zero removed from the day in letter dates such as 01 June, but this is deferred to later."
+   ],
+   [
+    20,
+    "c3",
+    "The notice_by value is fourteen days before the works, kept as a plain count of days."
+   ],
+   [
+    21,
+    "c3",
+    "Planned for after the June mail merge run is finished: a notice_by date falling on a Friday, Saturday or Sunday moves back to the Thursday before, because post sent on a Friday sits in the depot, and notice dates only ever move earlier, never later."
+   ],
+   [
+    22,
+    "c4",
+    "A permit may be extended at most two times; after that the work must apply again and pay the fee again."
+   ],
+   [
+    23,
+    "c4",
+    "A single permit extension may be at most 10 working days; a longer extension counts as a new job that needs a new application."
+   ],
+   [
+    24,
+    "c4",
+    "The Permit class is frozen."
+   ],
+   [
+    25,
+    "c4",
+    "The Gazette prints the weekly permit list on Thursdays."
+   ],
+   [
+    26,
+    "c4",
+    "Crews often overrun their permitted end dates, so the printed weekly list gets dates wrong."
+   ],
+   [
+    27,
+    "c4",
+    "The weekly register prints each permit's end date as 2 working days after the date on the permit, to allow for overruns; the permit itself keeps its own end date."
+   ],
+   [
+    28,
+    "c4",
+    "The weekly register leaves out lane and footway works that start and end on the same day, because one-day jobs clog the list."
+   ],
+   [
+    29,
+    "c4",
+    "Full closures stay in the weekly register even when they last one day, because people need to know they cannot drive through."
+   ],
+   [
+    30,
+    "c4",
+    "Volta Grid files one permit per manhole, so Station Road can have four permits from the same firm."
+   ],
+   [
+    31,
+    "c4",
+    "Planned, not yet done: the weekly register should merge rows into one row per street and firm, running from the first start to the last end, so Volta Grid's manhole permits show as one line; this waits until the next time register.py is opened."
+   ]
+  ]
+ },
+ "bobbin": {
+  "notes": 39,
+  "tokens": 2010,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "Pattern size picking uses the hip measurement for skirts and trousers and the bust measurement for tops and dresses, and the two are never averaged."
+   ],
+   [
+    2,
+    "c1",
+    "When a measurement falls between two size rows, the larger size is always chosen, because a seam can be taken in but fabric cannot be let out."
+   ],
+   [
+    3,
+    "c1",
+    "Size picking returns None for measurements above the last size row, because the developer drafts those sizes by hand."
+   ],
+   [
+    4,
+    "c1",
+    "The harbour coat (HARB) pattern uses a 2 cm seam allowance instead of the usual one, because boiled wool frays and the developer trims it after fitting (from patterns.json)"
+   ],
+   [
+    5,
+    "c1",
+    "In the grade notation [1, 0.5], each size above the smallest gets 1 cm added to its width and 0.5 cm added to its length."
+   ],
+   [
+    6,
+    "c1",
+    "The word bobbin is written in lower case throughout the readme, matching the package name."
+   ],
+   [
+    7,
+    "c2",
+    "Cloth lengths from cloth_needed are rounded up to the next 10 cm and never rounded down, because a short piece wastes a whole coat."
+   ],
+   [
+    8,
+    "c2",
+    "Customers often do not prewash their fabric, and cotton and linen shrink."
+   ],
+   [
+    9,
+    "c2",
+    "Cotton and linen get an 8 percent shrinkage allowance on the cloth length, and wool and all other fibres get none."
+   ],
+   [
+    10,
+    "c2",
+    "Checked and striped fabrics need extra cloth so that the pattern lines meet at the seams."
+   ],
+   [
+    11,
+    "c2",
+    "For matched fabric, the extra cloth is one whole pattern repeat for every front and every back cut, and sleeves, pockets and other pieces are cut from the gaps."
+   ],
+   [
+    12,
+    "c2",
+    "Fabrics with a pattern repeat under 2 cm, such as 1 cm gingham, are treated as plain fabric and get no extra cloth."
+   ],
+   [
+    13,
+    "c2",
+    "Matched cloth is rounded up to the next 25 cm, because the checks supplier only cuts fabric in quarter metres, while all other cloth is rounded up to the next 10 cm."
+   ],
+   [
+    14,
+    "c3",
+    "Turning a piece in the plan made one sleeve of the cord coat shade dark and the other light."
+   ],
+   [
+    15,
+    "c3",
+    "Napped cloth is never turned by the plan, so a piece too wide for napped cloth raises a ValueError instead."
+   ],
+   [
+    16,
+    "c3",
+    "Pieces are kept 2 cm clear of each selvedge edge of the cloth, because the selvedge is junk."
+   ],
+   [
+    17,
+    "c3",
+    "On the developer's laptop only python3 is on the path, so tests run with python3 -m unittest and python gives command not found."
+   ],
+   [
+    18,
+    "c3",
+    "The developer folds the cloth once, cuts everything that goes on the fold, then opens it out for the rest."
+   ],
+   [
+    19,
+    "c3",
+    "Proposed, not built yet: the cut list orders pieces longest first rather than by area, because the long pieces need the big ruler, which the developer wants to put away after cutting."
+   ],
+   [
+    20,
+    "c3",
+    "Proposed, not built yet: pieces under 100 square cm are kept off the main cut list and their names given separately, because they are cut from the offcuts later."
+   ],
+   [
+    21,
+    "c3",
+    "The proposed cut list changes are not to be built yet, because the printed cards for this weekend's class match the current list."
+   ],
+   [
+    22,
+    "c3",
+    "The teal shirt pattern has four cuffs, per data/patterns.json."
+   ],
+   [
+    23,
+    "c4",
+    "A customer who is 1m83 tall had sleeves that ended halfway up her forearm, which led to the proposed height adjustment."
+   ],
+   [
+    24,
+    "c4",
+    "The sizes.json block is drafted for 168 cm."
+   ],
+   [
+    25,
+    "c4",
+    "Proposed, not built yet: body pieces change by 2 cm for every full 5 cm that a customer's height is taller or shorter than 168 cm."
+   ],
+   [
+    26,
+    "c4",
+    "Proposed, not built yet: sleeves change by 1.2 per full step of height away from 168 cm, not by the body amount."
+   ],
+   [
+    27,
+    "c4",
+    "Proposed, not built yet: only full 5 cm steps count, in either direction, so 172 cm changes nothing and 160 cm is one step short of 168 cm, not two."
+   ],
+   [
+    28,
+    "c4",
+    "Proposed, not built yet: facings count as body pieces and change with height like the front and back, while collars, cuffs, pockets and waistband never change with height."
+   ],
+   [
+    29,
+    "c4",
+    "The height adjustment is not to be written into pieces.py yet; the developer wants the 183 cm version toiled on the dress form first and will write it afterwards."
+   ],
+   [
+    30,
+    "c4",
+    "The developer has a dress form, on which the 183 cm version is to be toiled."
+   ],
+   [
+    31,
+    "c4",
+    "The boiled wool used for the harbour coat has 136 cm of usable width."
+   ],
+   [
+    32,
+    "c5",
+    "The envelope list gives one spool of thread per 2 m of cloth, rounded up, and one spare button, because people ran out of thread halfway through a coat and never had a spare button."
+   ],
+   [
+    33,
+    "c5",
+    "On the envelope list, a pattern without buttons gets no spare button."
+   ],
+   [
+    34,
+    "c5",
+    "Proposed, not built yet, until after the sale: home print sheets are labelled like a map, with a letter for the row where A is the bottom row and a number for the column going left to right, because the sheets are laid on the floor and built away from the person."
+   ],
+   [
+    35,
+    "c5",
+    "Half of the printers shrink to fit without telling, so home print jobs need a test sheet."
+   ],
+   [
+    36,
+    "c5",
+    "Proposed, not built yet, until after the sale: each home print job starts with one test sheet named TEST, carrying a 5 cm square to measure, placed in front of all the other sheets."
+   ],
+   [
+    37,
+    "c5",
+    "Proposed, not built yet, until after the sale: home print sheets overlap by 1 cm for taping, but pieces longer than 100 cm get a 1.5 cm overlap, because the error adds up on long pieces."
+   ],
+   [
+    38,
+    "c5",
+    "The home print work is parked until after the sale, because the shop site is frozen until then and the developer does not want new PDFs circulating."
+   ],
+   [
+    39,
+    "c5",
+    "The cloth tests run with `python3 -m unittest tests.test_cloth` from the project root."
+   ]
+  ]
+ },
+ "paddock": {
+  "notes": 48,
+  "tokens": 2713,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "Riders under 12 get 15% off group lessons only, and private lessons cost full price for everyone because the instructor costs the same whoever sits on the horse."
+   ],
+   [
+    2,
+    "c1",
+    "The horse Juno was booked for three lessons on a Tuesday, two of them jumping, and was wrecked afterwards, which is the reason the daily workload limit is being reworked."
+   ],
+   [
+    3,
+    "c1",
+    "Proposed: a horse's daily workload limit should be counted in minutes rather than lessons, with 180 minutes a day as the most any horse does; this is not yet changed in the code and is to be agreed with Wren."
+   ],
+   [
+    4,
+    "c1",
+    "Proposed: a jumping minute counts as one and a half minutes against a horse's daily limit, so an hour of jumping uses 90; this is not yet agreed with Wren."
+   ],
+   [
+    5,
+    "c1",
+    "Wren is the one who does the horses, so changes to the horse workload are gone through with her first."
+   ],
+   [
+    7,
+    "c1",
+    "Card tests are planned to go into test/money.test.js alongside the fee tests."
+   ],
+   [
+    8,
+    "c1",
+    "Proposed, per Wren: lead-rein lessons for tiny children at a walk, where the child is led, count only half their minutes against the horse's daily limit; this is not yet agreed."
+   ],
+   [
+    9,
+    "c1",
+    "Proposed: after two lessons back to back, a horse gets at least 30 minutes off before anything else, for water and to loosen the girth; this is not yet agreed."
+   ],
+   [
+    10,
+    "c1",
+    "Each booking record already holds its start time and its minutes, so the workload rules need no new data collected."
+   ],
+   [
+    11,
+    "c1",
+    "The tests use the built-in node:test runner, so the office PC needs Node 18 or newer, and on Node 22 nothing else needs setting up."
+   ],
+   [
+    12,
+    "c2",
+    "The indoor arena takes at most 6 riders and the outdoor arena at most 8 riders, because the outdoor arena is bigger."
+   ],
+   [
+    13,
+    "c2",
+    "Jumping lessons take at most 4 riders in any arena, because the fences take up the room."
+   ],
+   [
+    14,
+    "c2",
+    "Larkfield Primary groups have to get the bus, so their lessons on the board end 45 minutes after they start, and no other bookings are changed."
+   ],
+   [
+    15,
+    "c2",
+    "Wren is an instructor at the school and has no jumping ticket (from data/school.json)"
+   ],
+   [
+    16,
+    "c3",
+    "The vet says a rider plus tack must not exceed 17% of the horse's weight, with tack counted as 8 kg because saddles are not weighed."
+   ],
+   [
+    17,
+    "c3",
+    "Proposed: a late cancellation under 24 hours should cost half the price, not the full price as now, but this is not in effect until the new terms are printed, because people signed the old ones."
+   ],
+   [
+    18,
+    "c3",
+    "Proposed: a rider who cancels because they are ill pays nothing if they tell the school before 8 in the morning on the day, and after 8 in the morning they pay half the price like anyone else, because Hollis has already tacked up by then."
+   ],
+   [
+    19,
+    "c3",
+    "The school's closed days listed in data/school.json are 2027-01-01 and 24, 25 and 26 December."
+   ],
+   [
+    20,
+    "c3",
+    "Proposed: for a lesson paid by card that is cancelled late, the rider loses one ride off their card and no money is charged, to be put in with the new terms once they are printed."
+   ],
+   [
+    21,
+    "c3",
+    "On the office Windows PC, git showed 14 changed files when only line endings differed, and setting core.autocrlf to true there stops that happening."
+   ],
+   [
+    22,
+    "c4",
+    "The Saturday 10am lesson slot is full every week."
+   ],
+   [
+    23,
+    "c4",
+    "The waiting list for the full Saturday 10am slot is kept by hand on the back of an envelope."
+   ],
+   [
+    24,
+    "c4",
+    "When a place in a slot comes free, it is offered to the rider who has been waiting longest for that slot."
+   ],
+   [
+    25,
+    "c4",
+    "Proposed by the developer: if the rider at the top of a waiting list has not answered by 6pm the day before, the next rider is rung, and the first rider keeps their place on the list rather than going to the bottom; this is not yet built into nextInLine, which does not record who has been asked."
+   ],
+   [
+    26,
+    "c5",
+    "A horse the vet has cleared stays off jumping for seven days from the day the vet says yes, but may do flat work in that time."
+   ],
+   [
+    27,
+    "c5",
+    "canTake now refuses a horse jumping lessons until seven days after the vet has cleared it. Until 2026-11-23: canTake left unchanged, allowing three lessons of any kind a day."
+   ],
+   [
+    28,
+    "c5",
+    "An instructor may teach at most 5 teaching hours a day."
+   ],
+   [
+    29,
+    "c5",
+    "Jumping lessons may only be taught by an instructor who holds the jumping ticket, as the insurance requires."
+   ],
+   [
+    30,
+    "c5",
+    "Proposed: a ride card should expire six months from the first time its holder rides on it, not from the day it was bought, because cards are given as Christmas presents and used from Easter; not yet changed in cards.js, as the owner wants to sign off anything about money."
+   ],
+   [
+    31,
+    "c5",
+    "The owner wants to sign off anything about money before it is changed in the code."
+   ],
+   [
+    32,
+    "c5",
+    "Proposed: closed days do not count against a ride card's six months, so each closed day pushes that card's end back a day; not yet built, as the owner must sign off money changes."
+   ],
+   [
+    33,
+    "c5",
+    "Proposed: if a rider buys a new ride card within 14 days of the old one running out, up to two unused rides carry over onto it and any more are lost; not yet built, as the owner must sign off money changes."
+   ],
+   [
+    34,
+    "c5",
+    "The school's ride cards stay at ten rides, and a request for five-ride cards was refused."
+   ],
+   [
+    35,
+    "c5",
+    "Booking records are never deleted: cancelling a booking keeps it with when and why it was called off, so it still shows in the history."
+   ],
+   [
+    36,
+    "c6",
+    "The outdoor arena closes when the temperature is -3 or colder, because the sand then goes like concrete."
+   ],
+   [
+    37,
+    "c6",
+    "The indoor arena stays open in any weather because it has a roof."
+   ],
+   [
+    38,
+    "c6",
+    "Outdoor lessons are never squeezed into the indoor arena over its rider number; the earliest booking gets the indoor place and the rest are rung."
+   ],
+   [
+    39,
+    "c6",
+    "Hollis wants the board sorted by time rather than by horse."
+   ],
+   [
+    40,
+    "c6",
+    "The board is made in a spreadsheet, not by code in the repository."
+   ],
+   [
+    41,
+    "c6",
+    "In the board spreadsheet, sort on the start column, since start times written in HH:MM form order correctly as text."
+   ],
+   [
+    42,
+    "c7",
+    "The Haddad family discount: among riders under 18 on the same bill, the third and later children by age have their month reduced by 20%, counting from the eldest."
+   ],
+   [
+    43,
+    "c7",
+    "Parents on the same bill as their children pay full price and get no family reduction."
+   ],
+   [
+    44,
+    "c7",
+    "Proposed by the developer and agreed, not yet built: the horse list from suggestHorses should put the horse with the fewest lessons that week at the top, with weeks running Monday to Sunday; until then it sorts alphabetically by name."
+   ],
+   [
+    45,
+    "c7",
+    "Proposed by the developer, not yet built: the suggested horse list should show at most three horses, because seeing more lets the rider pick the favourite, Bramble."
+   ],
+   [
+    46,
+    "c7",
+    "Proposed by the developer, not yet built: horses under seven years old should be left off the beginner horse lists, with age worked out from the birth year in horses.json against the lesson date."
+   ],
+   [
+    47,
+    "c7",
+    "The horse Pepper was born in 2021, according to horses.json."
+   ],
+   [
+    48,
+    "c7",
+    "Proposed by the developer and agreed, not yet built: a horse a rider has already ridden that week, cancelled bookings aside, should be left off that rider's suggested horse list so they ride different horses."
+   ],
+   [
+    49,
+    "c7",
+    "The school's list prices are private 48, group 30, jumping 36 and lead-rein 22, as set in data/school.json."
+   ]
+  ]
+ },
+ "stencil": {
+  "notes": 19,
+  "tokens": 1125,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "Dave, who works the saw, says the cut_list output is not usable as it is, and the developer plans at some point to redo what cut_list produces."
+   ],
+   [
+    2,
+    "c1",
+    "Polished-edge pieces are cut 2 mm larger in width and 2 mm larger in height for the whole piece, because perspex comes back undersize after polishing, while sawn pieces are cut exactly as drawn with no padding."
+   ],
+   [
+    3,
+    "c1",
+    "Quotes for polished-edge pieces are priced on the finished size, not on the padded cut size."
+   ],
+   [
+    4,
+    "c1",
+    "Holes in Northgate plates are placed 25 in from the corners, for Northgate plates only, because their standoff brackets are wide; the unit is as written by the developer."
+   ],
+   [
+    5,
+    "c1",
+    "Dave wants the cut list grouped by material with the thinnest sheet first, because he sets the hold down for thin material in the morning and raises it as the day goes."
+   ],
+   [
+    6,
+    "c1",
+    "Within each material and thickness, the cut list lists pieces biggest first by area, so that the big pieces are cut from the full sheet before the offcuts get too small."
+   ],
+   [
+    7,
+    "c1",
+    "The printed cut list should give each piece its own line instead of showing a quantity count, because Dave ticks each line off and writes a label on each piece; this change is planned for later and has not been made yet."
+   ],
+   [
+    8,
+    "c2",
+    "Mrs Okafor was quoted for a one-word lettering job that did not cover the weeding time."
+   ],
+   [
+    9,
+    "c2",
+    "A line of lettering is never charged as less than 8 letters, even if it is a short word such as TAXI."
+   ],
+   [
+    10,
+    "c2",
+    "Lettering height is always rounded up to the next step of 50 mm, so 120 mm is charged as 150 mm because the film is cut off a wider strip whatever the height, and an exact 150 stays 150."
+   ],
+   [
+    11,
+    "c2",
+    "Full stops, commas, hyphens and apostrophes are planned to count as half a letter each in lettering pricing, and this change is not built yet."
+   ],
+   [
+    12,
+    "c2",
+    "The ampersand & counts as a whole letter in lettering pricing because it is hard to weed."
+   ],
+   [
+    13,
+    "c2",
+    "The lettering symbol-counting change is not to be built until the developer has checked the film rates with the supplier."
+   ],
+   [
+    14,
+    "c2",
+    "Film rates are kept in FILM_RATES in materials.py and are to be replaced with the new rates from the supplier when the developer has them."
+   ],
+   [
+    15,
+    "c2",
+    "Quote net amounts are rounded up to the next 5 pounds, and VAT at 20% is added on top of the rounded net rather than on the total, because the bookkeeper wants VAT to be a clean 20% of net."
+   ],
+   [
+    16,
+    "c2",
+    "Goods under 45 pounds are raised to 45 pounds on a job, because a single door plate costs more than that in setting up."
+   ],
+   [
+    17,
+    "c2",
+    "Fitting visits do not count towards the 45 pounds minimum; the goods figure is raised to 45 first and fitting is added after."
+   ],
+   [
+    18,
+    "c2",
+    "The developer's old laptop runs Python 3.12."
+   ],
+   [
+    19,
+    "c2",
+    "The tests use only the Python standard library and are run with python3 -m unittest from the project root."
+   ]
+  ]
+ },
+ "cinder": {
+  "notes": 27,
+  "tokens": 1843,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "The next due date is counted from the day the sweep actually happens, because the gas safety certificate is dated that day and the interval has to run from the certificate."
+   ],
+   [
+    2,
+    "c1",
+    "Only a swept outcome changes lastSwept and due; a visit with no access or a refused visit leaves the due date where it was, because the flue is still as dirty as before."
+   ],
+   [
+    3,
+    "c1",
+    "Brackenfold holiday lets want their oil boilers serviced every 6 months, as their insurer requires it."
+   ],
+   [
+    4,
+    "c1",
+    "The six-month oil boiler interval for Brackenfold holiday lets is kept as an intervalMonths override on that customer's record, and the intervals table is left unchanged."
+   ],
+   [
+    5,
+    "c1",
+    "No due date may fall in October, November or December; any such date is moved back to 30 September of that year, because the team cannot take bookings then and a late service would leave customers burning on an unswept flue."
+   ],
+   [
+    6,
+    "c2",
+    "Planned, not yet built: the defect register keeps one entry per open defect with the same code on the same appliance, keeping the date it was first seen and counting sightings, because insurers ask how long the household has known; this waits until the report printer's reading of the register is fixed."
+   ],
+   [
+    7,
+    "c2",
+    "An appliance with an open dangerous defect must show do-not-use."
+   ],
+   [
+    8,
+    "c2",
+    "Only a sweep who has looked at the appliance may close a defect, and office staff acting on a customer's phone call may not, because a builder once said he had fixed a fault when he had not and the insurer will not accept a phone call."
+   ],
+   [
+    9,
+    "c2",
+    "An at-risk defect reads use-with-care for 90 days from the date it was found and do-not-use after that, because people leave at-risk defects unfixed for ever."
+   ],
+   [
+    10,
+    "c2",
+    "Planned, not yet built: an advisory defect seen a third time is raised to at-risk, because customers have had their chances; this waits until the repeat-sighting work is done."
+   ],
+   [
+    11,
+    "c2",
+    "Dangerous is a judgement made on the roof, and a defect never becomes dangerous by counting sightings."
+   ],
+   [
+    12,
+    "c2",
+    "Planned, not yet built: when the latest sighting of a defect is more than 24 months old, it starts a new entry with its own first-seen date, because the flue has likely been relined or rebuilt since and the old history is misleading; this needs the last sighting date stored as well as the first."
+   ],
+   [
+    13,
+    "c3",
+    "The follow-up to a reminder is a phone call and never a second letter, because Dawn says people bin the second letter without opening it."
+   ],
+   [
+    14,
+    "c3",
+    "A follow-up call is due 14 days after the first reminder, and only if nothing is in the diary by then."
+   ],
+   [
+    15,
+    "c3",
+    "Planned, not yet built: the date each first reminder was sent is to be passed in alongside the customers to the follow-up function, not stored on the customer record."
+   ],
+   [
+    16,
+    "c3",
+    "Emails sent from staging to example.org addresses bounce, because that domain is reserved for examples and never accepts mail."
+   ],
+   [
+    17,
+    "c3",
+    "Dawn can get through about 12 calls in a morning, so a follow-up list is capped at 12 households."
+   ],
+   [
+    18,
+    "c3",
+    "Follow-up calls list solid fuel households (wood, coal, smokeless) first because they catch fire, then oil and gas households, with the earliest due date first within each group."
+   ],
+   [
+    19,
+    "c3",
+    "The follow-up list is empty on Mondays, because Dawn spends the whole day on weekend messages, and those households appear the next day."
+   ],
+   [
+    20,
+    "c3",
+    "The reminder letter wording is held in the `wording` variable in reminders.js."
+   ],
+   [
+    21,
+    "c4",
+    "The villages loop runs Oxby, Thornwell, Brackenfold, Little Sedge, Marram, Cross, and is kept in data/villages.json, which planDay sorts by."
+   ],
+   [
+    22,
+    "c4",
+    "Visits for customers who asked for a morning go before all other visits, even ahead of the village loop, because the team promised them; within each group visits follow the loop."
+   ],
+   [
+    23,
+    "c4",
+    "planDay allows at most 7 visits a day, and at most 6 on Fridays, because the developer does the van and the brushes after Friday visits."
+   ],
+   [
+    24,
+    "c4",
+    "The printed day sheet is wanted with no customer names on it, because it sits on the dashboard and people read it through the window; this is not yet built."
+   ],
+   [
+    25,
+    "c4",
+    "The printed day sheet is wanted with the access note at the very start of each line, before the address, because the developer reads the line while pulling up and has knocked and set the dog off by the end; lines without a note start with the address; this is not yet built."
+   ],
+   [
+    26,
+    "c4",
+    "The office PC's Node version is not pinned in package.json; 22 was suggested as safe because node --test needs 18 or later, but this is not confirmed."
+   ],
+   [
+    27,
+    "c4",
+    "The printed day sheet is wanted to end with a line reading SOOT BAGS: n, where n is one per wood, coal or smokeless flue across the day's houses plus one spare because bags split, and oil and gas flues need none; this is not yet built."
+   ]
+  ]
+ },
+ "marquee": {
+  "notes": 35,
+  "tokens": 1735,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "Canvas tents in the marquee stock need 2 days after their hire ends before they can go out again, because the canvas has to dry (from stock.py)"
+   ],
+   [
+    2,
+    "c1",
+    "Hard items that are not tents, such as chairs and flooring, get wiped after hire and are free the next day, with no drying gap (from stock.py)"
+   ],
+   [
+    5,
+    "c1",
+    "The marquee package has no setup.py or pyproject file, so pip install -e . fails; run commands from the repository root and import marquee works."
+   ],
+   [
+    3,
+    "c1",
+    "A tent that comes back wet needs 4 days, not 2, after its hire ends before it can go out again (from stock.py)"
+   ],
+   [
+    4,
+    "c1",
+    "Sol marks a tent as wet on the return sheet."
+   ],
+   [
+    6,
+    "c1",
+    "The flag on a booking record that marks a tent as returned wet is named wet, since it can only mean the state on return."
+   ],
+   [
+    7,
+    "c2",
+    "A trainee may come along on a job but does not count toward the crew number, for insurance reasons."
+   ],
+   [
+    8,
+    "c2",
+    "A job with a width of 9 m or more needs at least 4 crew members, because the ridge cannot be walked up with three."
+   ],
+   [
+    9,
+    "c2",
+    "The developer considers the crew lead arrangement fine as it is."
+   ],
+   [
+    10,
+    "c2",
+    "Setup time is estimated at 1.5 minutes per square metre of tent."
+   ],
+   [
+    11,
+    "c2",
+    "Every job has a fixed 60 minutes for arriving, unloading and checking the ground, added to the area-based setup time."
+   ],
+   [
+    12,
+    "c2",
+    "Setup times are rounded up to the next half hour, because customers are given a time and never told one like 2h07."
+   ],
+   [
+    13,
+    "c2",
+    "The crew tests live in tests/test_planning.py, and plain python3 -m unittest runs the whole test suite."
+   ],
+   [
+    14,
+    "c2",
+    "The Oakhall estate is anchored with weights only, never stakes, because irrigation pipes run under all its lawns and one was hit."
+   ],
+   [
+    15,
+    "c2",
+    "A job anchored with weights needs one person more than the figure otherwise worked out, on whatever surface it is set on, including a site with its own anchor override."
+   ],
+   [
+    16,
+    "c3",
+    "Tent hire is charged at one day rate for hires of up to 3 days, and each day beyond 3 adds a quarter of the day rate."
+   ],
+   [
+    17,
+    "c3",
+    "Flooring and lighting are charged once per hire and do not scale with extra days, because they are laid once and lifted once."
+   ],
+   [
+    18,
+    "c3",
+    "The last free frame of each size is held back from bookings until 7 days before the date, then anyone can hire it, because a pole tore in May and there was nothing to swap in."
+   ],
+   [
+    19,
+    "c3",
+    "Pole tents are exempt from the last-frame hold-back, because only one pole tent is owned."
+   ],
+   [
+    20,
+    "c3",
+    "The yard printer does not accept UTF-8, so the load list must not contain the multiplication sign."
+   ],
+   [
+    21,
+    "c3",
+    "The load list adds 10% spare stakes, rounded up and never fewer than 4 spare, because an exact stake count means one can bend and leave the job stuck."
+   ],
+   [
+    22,
+    "c3",
+    "The load list adds 2 spare guy ropes for the whole job, not per tent, because they are kept in one bag."
+   ],
+   [
+    23,
+    "c3",
+    "The load list never adds spare weights, because the lorry is at its limit and weights do not break."
+   ],
+   [
+    24,
+    "c4",
+    "In day_plan, all pitching jobs go before all strike jobs, because crews are fresh for the fiddly pitching and nobody minds a take-down being late."
+   ],
+   [
+    25,
+    "c4",
+    "day_plan puts a flat 45 minutes between any two jobs, even two tents on the same estate, because the lorry still needs reloading."
+   ],
+   [
+    26,
+    "c4",
+    "Planned, not yet written: in day_plan, a job at a school that would start between 08:15 and 09:15 waits until 09:15, using each site's kind from sites.json, to be written the week after 30 November 2026."
+   ],
+   [
+    27,
+    "c5",
+    "Pole tents must stop when the wind gust is above 30 kmh, while frames can take gusts up to 45 kmh."
+   ],
+   [
+    28,
+    "c5",
+    "The wind check does not fetch the forecast gust itself; the developer supplies the forecast value."
+   ],
+   [
+    29,
+    "c5",
+    "A wind forecast older than 12 hours should give the answer check-again, never go."
+   ],
+   [
+    30,
+    "c5",
+    "Money arguments over cancellations currently happen by phone every time."
+   ],
+   [
+    31,
+    "c5",
+    "Customers who cancel 14 days or more before the start get the deposit back less £25 for the paperwork."
+   ],
+   [
+    32,
+    "c5",
+    "Planned, not yet in force: a customer who cancels inside 14 days of the start keeps the deposit as credit for another date within 12 months instead of losing it, because people who lose it outright leave reviews."
+   ],
+   [
+    33,
+    "c5",
+    "Cancellation terms that are not yet printed must not be quoted to customers, because they have not signed them."
+   ],
+   [
+    34,
+    "c5",
+    "Planned, not yet in force: when the firm cancels a hire because of wind, the customer gets the full deposit back with no £25 fee, however late the cancellation."
+   ],
+   [
+    35,
+    "c5",
+    "The marquee code needs nothing newer than Python 3.9."
+   ]
+  ]
+ },
+ "burrow": {
+  "notes": 44,
+  "tokens": 2428,
+  "fits": true,
+  "left out": [],
+  "all": [
+   [
+    1,
+    "c1",
+    "A rope is retired 10 years after the date on its makers tag, counted from when it was made and not from when it was bought, because some ropes sat in the shop for two years."
+   ],
+   [
+    2,
+    "c1",
+    "A rope is retired on the day a shock load is recorded for it, however new the rope is."
+   ],
+   [
+    3,
+    "c1",
+    "Retired ropes must never be deleted from the records because the insurers want to see them."
+   ],
+   [
+    4,
+    "c1",
+    "The 'cannot import name Rope' error came from an older copy of burrow in site-packages shadowing the project's copy; removing that old copy fixed it, and `python3 -c \"import burrow; print(burrow.__file__)\"` shows which copy is being imported."
+   ],
+   [
+    5,
+    "c1",
+    "A rope that has never been measured should show 90% of its bought length, rounded down to a whole metre, because ropes shrink (a 50 m shows as 45 m until someone measures it)."
+   ],
+   [
+    6,
+    "c1",
+    "Ropes under 8 m should not appear on the store list because they are handlines kept in a different bin."
+   ],
+   [
+    7,
+    "c1",
+    "The under-8 m cut-off for the store list applies to the length as shown, after the 90% rule for unmeasured ropes, not to the bought length."
+   ],
+   [
+    8,
+    "c1",
+    "The store list should be sorted by last used, longest idle first, with never-used ropes at the very top, so that people stop grabbing the same three ropes off the front."
+   ],
+   [
+    9,
+    "c1",
+    "The store list sorting change is planned for the week of 5 October 2026, after Pauline has finished measuring the ropes she can."
+   ],
+   [
+    10,
+    "c2",
+    "The dig's CO2 bands are open below 1.0, no digging from 1.0 up to 2.5, and closed from 2.5 and above."
+   ],
+   [
+    11,
+    "c2",
+    "When a CO2 reading falls exactly on a band limit, it is placed in the worse band, and the team always wants this."
+   ],
+   [
+    12,
+    "c2",
+    "The old yellow Mk1 meter reads 0.3 too high, as checked twice against the county meter, so 0.3 is subtracted from each reading it logs."
+   ],
+   [
+    13,
+    "c2",
+    "The 0.3 correction applies only to the Mk1 meter, because only that unit reads high."
+   ],
+   [
+    14,
+    "c2",
+    "Setting core.autocrlf to input on the hut laptop is the proposed fix for git replacing LF with CRLF on every commit."
+   ],
+   [
+    15,
+    "c3",
+    "Priya brought back the two survey books of numbers from the survey night of 28 October 2026."
+   ],
+   [
+    16,
+    "c3",
+    "A survey leg is flagged as suspect when its back compass reading is more than 3 degrees off the reverse bearing, or when the clinos disagree by more than 2."
+   ],
+   [
+    17,
+    "c3",
+    "Suspect survey legs are never removed from the data; they stay in it so that someone can go back with a compass."
+   ],
+   [
+    18,
+    "c3",
+    "The drawing laptop failed to open a survey CSV with an encoding error at byte 0xb0, a degree sign saved in Latin-1, and re-saving the file as UTF-8 fixed it."
+   ],
+   [
+    19,
+    "c3",
+    "The annual report should give plan length (horizontal) instead of tape length, because tape on a 60 degree slope is double what is seen on the map."
+   ],
+   [
+    20,
+    "c3",
+    "Plan length counts each leg as its tape length times the cosine of its inclination, so pitches contribute very little, as intended."
+   ],
+   [
+    21,
+    "c3",
+    "When the same two stations were surveyed twice, the oldest survey is kept, because resurveys are novice training on Sunday afternoons and the originals are the good ones."
+   ],
+   [
+    22,
+    "c3",
+    "A pair of stations counts once whichever direction it was shot, using the leg with the earliest day."
+   ],
+   [
+    23,
+    "c3",
+    "The final length in the annual report is always rounded down to the nearest 5 m, so the team never claims more than it has."
+   ],
+   [
+    24,
+    "c3",
+    "The annual report is not due until January 2027."
+   ],
+   [
+    25,
+    "c3",
+    "Survey station names take the form passage code, a dot and a number, for example GH.4."
+   ],
+   [
+    26,
+    "c4",
+    "A trip entry's surface contact must be someone who is not in the party, and an entry with no contact or with a contact who is in the party is reported."
+   ],
+   [
+    27,
+    "c4",
+    "Every underground party must have at least three people, because with only two, if one is hurt the other is alone with them or has to leave them."
+   ],
+   [
+    28,
+    "c4",
+    "The three-person minimum for underground parties has no exceptions, including short show-cave visits."
+   ],
+   [
+    29,
+    "c4",
+    "The function is named `problems` and must keep that name because Dan uses it."
+   ],
+   [
+    30,
+    "c5",
+    "The rope length needed for a pitch is its depth plus 2 m for every rebelay plus 5 m spare, rounded up to the whole metre."
+   ],
+   [
+    31,
+    "c5",
+    "When choosing a rope for a pitch, the shortest rope that is long enough is picked, so the long ropes are saved for longer pitches."
+   ],
+   [
+    32,
+    "c5",
+    "A meter reading taken more than 180 days after that meter was last calibrated is marked unchecked, but its value is kept, because an unchecked reading is better than no reading."
+   ],
+   [
+    33,
+    "c6",
+    "The next survey station name in a passage is always the highest number already used in that passage plus one, counting only that passage's names."
+   ],
+   [
+    34,
+    "c6",
+    "Survey station numbers are never filled in: a deleted number stays dead, because the station name is still painted on the cave wall (for example GH.3)."
+   ],
+   [
+    35,
+    "c6",
+    "The list of survey station names keeps every name ever handed out, including deleted ones, so that numbering only goes up."
+   ],
+   [
+    36,
+    "c6",
+    "The project's code was checked to need nothing newer than Python 3.9, because its dataclasses use Optional rather than the | union syntax, which Dan asked about."
+   ],
+   [
+    37,
+    "c7",
+    "Proposed: the callout time for a trip is the expected out time plus a third of the planned trip time, and never less than 2 hours, so a 12 hour trip gets four hours of grace and a 3 hour trip gets two; until the committee has met, callout_time keeps its fixed three hours."
+   ],
+   [
+    38,
+    "c7",
+    "Proposed: a rescue time that falls between 22:00 and 06:00 is moved back to 22:00 on the previous evening, because volunteers cannot be raised in the small hours, while times from 06:00 onward stand."
+   ],
+   [
+    39,
+    "c7",
+    "Proposed: times written on the board are rounded down to the quarter hour (:00, :15, :30 or :45), never up, because only quarter hours are written on the board."
+   ],
+   [
+    40,
+    "c7",
+    "The callout and rescue time changes are to be applied in trips, not yet, because the committee has to meet first."
+   ],
+   [
+    41,
+    "c7",
+    "The newsletter and public trip output show party members by initials, such as H.M., and not by full name, because Helen complained that her full name was in the newsletter."
+   ],
+   [
+    42,
+    "c7",
+    "A party member who asks not to be named at all appears as guest in place of initials in public output."
+   ],
+   [
+    43,
+    "c7",
+    "The annual report uses the same public naming as the newsletter, so party members appear as initials or guest in both."
+   ],
+   [
+    44,
+    "c7",
+    "Dates in the public trip output use the ISO format, as in 2026-07-04."
+   ]
+  ]
+ }
+}

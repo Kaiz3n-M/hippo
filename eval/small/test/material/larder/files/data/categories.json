@@ -1,0 +1,15 @@
+{
+  "cereal": {"date_type": "best_before"},
+  "pasta": {"date_type": "best_before"},
+  "rice": {"date_type": "best_before"},
+  "pulses": {"date_type": "best_before"},
+  "tinned_meat": {"date_type": "best_before"},
+  "tinned_veg": {"date_type": "best_before"},
+  "tinned_fruit": {"date_type": "best_before"},
+  "soup": {"date_type": "best_before"},
+  "ready_meal": {"date_type": "best_before"},
+  "uht_milk": {"date_type": "best_before"},
+  "bread": {"date_type": "use_by"},
+  "fresh": {"date_type": "use_by"},
+  "toiletries": {"date_type": "none"}
+}

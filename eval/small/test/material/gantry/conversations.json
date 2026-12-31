@@ -1,0 +1,599 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. the QS wants to know how firm_charges gets to 138 in the test"
+   },
+   {
+    "role": "assistant",
+    "text": "MY1 is 92 an hour in `sites.json` and the slot is 08:00 to 09:30, so 92 times 1.5 gives 138."
+   },
+   {
+    "role": "user",
+    "text": "right. problem: hollis booked half a day on monday, rang it off at 16:00 the friday before, paid nothing. crane sat there"
+   },
+   {
+    "role": "assistant",
+    "text": "`firm_charges` only counts slots with status `done`, so every cancelled one is free. Should late cancellations be charged?"
+   },
+   {
+    "role": "user",
+    "text": "yes. called off after 2pm the working day before = they pay half the booked time"
+   },
+   {
+    "role": "assistant",
+    "text": "So a Monday slot has its deadline at 14:00 on Friday. `cancelled_at` already records when the call came."
+   },
+   {
+    "role": "user",
+    "text": "yep. and the site fence contractor wants a login, not our problem right"
+   },
+   {
+    "role": "assistant",
+    "text": "Not from this code; there are no accounts in it at all."
+   },
+   {
+    "role": "user",
+    "text": "good. on the half, we bill in quarter hours so round it up to the next one"
+   },
+   {
+    "role": "assistant",
+    "text": "So 1h30 halved is 45 minutes and stays 45, while 1h45 halved becomes a full hour."
+   },
+   {
+    "role": "user",
+    "text": "thats it. up, never down, the accounts people hate odd minutes"
+   },
+   {
+    "role": "assistant",
+    "text": "Is there any cancellation that should not be charged even when it is late?"
+   },
+   {
+    "role": "user",
+    "text": "wind. if we lose the slot to wind nobody pays a penny, even when its the firm that rings to call it off late"
+   },
+   {
+    "role": "assistant",
+    "text": "Then `reason` needs to say wind, and that overrides the late charge. Shall I change `charges.py`?"
+   },
+   {
+    "role": "user",
+    "text": "after the commercial meeting thursday, they might want it on a separate line. what python does the site laptop need"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything from 3.7 has `dataclasses`; nothing here needs a newer version."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what a firm pays when it gives up a crane slot",
+    "parts": [
+     "A slot called off after 14:00 on the working day before is charged at half the booked time.",
+     "That half is rounded up to the next quarter hour.",
+     "A slot lost to wind is not charged at all, even if the firm calls it off late."
+    ],
+    "tested": true,
+    "signs": [
+     "after 2pm",
+     "pay half",
+     "quarter hours",
+     "lose the slot to wind"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "we had a near thing on MY2 yesterday, can you check how capacity reads the chart"
+   },
+   {
+    "role": "assistant",
+    "text": "`capacity` walks the chart points and returns the figure of the first point at or beyond the radius."
+   },
+   {
+    "role": "user",
+    "text": "so no working it out in between"
+   },
+   {
+    "role": "assistant",
+    "text": "None; a radius of 16 m on MY1 gets the 25 m figure of 5200 kg. Some planners interpolate, which gives a higher number."
+   },
+   {
+    "role": "user",
+    "text": "not us, ever. keep the further point. but it ignores what the slings weigh"
+   },
+   {
+    "role": "assistant",
+    "text": "Right, only `load_kg` is compared. I could add a fixed weight or a share of the load."
+   },
+   {
+    "role": "user",
+    "text": "add 10% of the load for rigging. our riggers carry all sorts so a fixed number is no good"
+   },
+   {
+    "role": "assistant",
+    "text": "Added as `RIGGING_SHARE`. And beyond the last chart point, do you want an error or zero?"
+   },
+   {
+    "role": "user",
+    "text": "zero, cant lift. theres nothing past the jib"
+   },
+   {
+    "role": "assistant",
+    "text": "Done. `can_carry` now says no there, and the test for 60 m passes."
+   },
+   {
+    "role": "user",
+    "text": "cheers. also the test run prints nothing on the site laptop"
+   },
+   {
+    "role": "assistant",
+    "text": "`python3 -m unittest` has to be run from the project root, otherwise it discovers no tests."
+   },
+   {
+    "role": "user",
+    "text": "that was it. next thing, the planner wants the system to offer a free time when a request clashes"
+   },
+   {
+    "role": "assistant",
+    "text": "There is only `clashes` now. A search could walk the day and return the first gap long enough for the job."
+   },
+   {
+    "role": "user",
+    "text": "yes later. some things for when we do it. the driver has his break 12:00 to 12:45 and nothing offered can run over it"
+   },
+   {
+    "role": "assistant",
+    "text": "The bookings themselves don't know about a break, so the search has to treat it as taken."
+   },
+   {
+    "role": "user",
+    "text": "and leave 10 minutes after another firms slot, they never clear the hook on time"
+   },
+   {
+    "role": "assistant",
+    "text": "Ten minutes after any slot, or only when the firm changes?"
+   },
+   {
+    "role": "user",
+    "text": "only when it changes. same firm straight after itself needs no gap"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood. Should it offer anything right up to the end of the day?"
+   },
+   {
+    "role": "user",
+    "text": "no, nothing that starts after 16:00. last hour is for whatever ran over and parking the jib"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the latest offered start is 16:00, and it still has to end by 17:00."
+   },
+   {
+    "role": "user",
+    "text": "yep. can you rename MY2 to MY-2 in the data"
+   },
+   {
+    "role": "assistant",
+    "text": "I would leave the id alone, since bookings refer to it; a display name can carry the hyphen if the printout needs one."
+   },
+   {
+    "role": "user",
+    "text": "leave it then"
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing changed in the data."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "reading a load chart to see if a lift is possible",
+    "parts": [
+     "Between two chart points the figure of the further one counts, with no interpolating.",
+     "Ten percent of the load is added for rigging before comparing.",
+     "Beyond the last chart point the capacity is zero."
+    ],
+    "tested": false,
+    "signs": [
+     "further point",
+     "10% of the load",
+     "past the jib"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "which free time gets offered when a requested slot clashes",
+    "parts": [
+     "An offered slot never runs over the driver's break from 12:00 to 12:45.",
+     "Ten minutes are left free after another firm's slot, but none after a slot of the same firm.",
+     "No offered slot starts after 16:00."
+    ],
+    "tested": true,
+    "signs": [
+     "12:00 to 12:45",
+     "10 minutes after",
+     "same firm straight after",
+     "starts after 16:00"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "new weather mast is in. lets sort the wind side, what do we stop on"
+   },
+   {
+    "role": "assistant",
+    "text": "The sites file has a `stop_gust` per site. `may_lift` could compare the readings against it."
+   },
+   {
+    "role": "user",
+    "text": "gusts not the average. 20 is the stop figure generally, except riverside which is 16 because its open to the water"
+   },
+   {
+    "role": "assistant",
+    "text": "Those are the values in `sites.json`. I will use gusts, and take the site's own figure."
+   },
+   {
+    "role": "user",
+    "text": "sheet materials are worse. panels, formwork, sheeting stop at 12"
+   },
+   {
+    "role": "assistant",
+    "text": "So the limit for those is the lower of 12 and the site's figure."
+   },
+   {
+    "role": "user",
+    "text": "and once it has blown over dont restart on one quiet reading, want 10 clean minutes"
+   },
+   {
+    "role": "assistant",
+    "text": "`may_lift` now looks at all readings in the last ten minutes, and refuses if there are none."
+   },
+   {
+    "role": "user",
+    "text": "good, no reading no lift. the mast logs in knots btw"
+   },
+   {
+    "role": "assistant",
+    "text": "Then convert before passing them in: one knot is 0.514 m/s. The code assumes m/s throughout."
+   },
+   {
+    "role": "user",
+    "text": "ok. now the cab sheet. the driver says it tells him too little"
+   },
+   {
+    "role": "assistant",
+    "text": "It shows time, firm, load kind, weight and radius. What is missing?"
+   },
+   {
+    "role": "user",
+    "text": "anything heavy for where its going. over 75% of what the crane can take at that radius i want AP at the end of the line, appointed person has to be there"
+   },
+   {
+    "role": "assistant",
+    "text": "Should the 75 percent be worked out on the load with rigging, as `can_carry` does?"
+   },
+   {
+    "role": "user",
+    "text": "yes with rigging. also blind lifts, he needs the signallers name on the line"
+   },
+   {
+    "role": "assistant",
+    "text": "`Booking` has `blind` and `signaller`. What should a blind lift with no name show?"
+   },
+   {
+    "role": "user",
+    "text": "NO SIGNALLER in capitals. so he refuses it"
+   },
+   {
+    "role": "assistant",
+    "text": "Clear. And cancelled slots are dropped from the sheet at the moment, is that wanted?"
+   },
+   {
+    "role": "user",
+    "text": "no, show them as FREE with the times, no firm name. otherwise he thinks he misread the gap"
+   },
+   {
+    "role": "assistant",
+    "text": "So a cancelled slot becomes a line with just its times and FREE. I have not changed `sheet.py` yet."
+   },
+   {
+    "role": "user",
+    "text": "leave it til the new printer is in. next: concrete. a pour cant wait so it has to be able to push others off"
+   },
+   {
+    "role": "assistant",
+    "text": "Any booking, however close? A firm may already have its load on the hook."
+   },
+   {
+    "role": "user",
+    "text": "only if the other slot starts 2 hours or more after the pour is asked for"
+   },
+   {
+    "role": "assistant",
+    "text": "And can a pour push off another pour or a steel lift?"
+   },
+   {
+    "role": "user",
+    "text": "never steel, you cant leave a frame half bolted. and not another pour obviously"
+   },
+   {
+    "role": "assistant",
+    "text": "Added to `request`: those bumped get status `bumped` and are returned, so the planner can ring them."
+   },
+   {
+    "role": "user",
+    "text": "nice. commit it"
+   },
+   {
+    "role": "assistant",
+    "text": "Committed the weather and pour changes; tests pass."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "when the wind stops a crane from lifting",
+    "parts": [
+     "The limit is compared with gusts, not the average wind.",
+     "Panels, formwork and sheeting stop at 12 m/s.",
+     "Lifting restarts only after ten minutes with no gust over the limit."
+    ],
+    "tested": false,
+    "signs": [
+     "gusts not the average",
+     "stop at 12",
+     "10 clean minutes"
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "what the operator's printed list for the day shows",
+    "parts": [
+     "A lift over 75 percent of the capacity at its radius, rigging included, has AP at the end of its line.",
+     "A blind lift shows the signaller's name on its line, and NO SIGNALLER if there is none.",
+     "A cancelled slot stays on the sheet as its times and FREE, without the firm's name."
+    ],
+    "tested": true,
+    "signs": [
+     "over 75%",
+     "no signaller",
+     "as free",
+     "appointed person"
+    ]
+   },
+   {
+    "id": "c3c",
+    "about": "when an urgent concrete pour may displace other bookings",
+    "parts": [
+     "A pour may displace a slot only if that slot starts two hours or more after the pour is asked for.",
+     "A steel lift is never displaced.",
+     "One pour never displaces another pour."
+    ],
+    "tested": false,
+    "signs": [
+     "2 hours or more",
+     "never steel",
+     "not another pour"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the main contractor wants the weekly crane figures to mean something. RS1 showed 48% and he says it was flat out"
+   },
+   {
+    "role": "assistant",
+    "text": "`utilisation` divides booked minutes by ten hours times five days. What made the week unusual?"
+   },
+   {
+    "role": "user",
+    "text": "two days half blown off and a morning with the fitters on it"
+   },
+   {
+    "role": "assistant",
+    "text": "So the crane could not have been used then, yet those hours still sit in the available total."
+   },
+   {
+    "role": "user",
+    "text": "right. take wind hours and maintenance hours out of available. theyre not use, they just werent there to sell"
+   },
+   {
+    "role": "assistant",
+    "text": "Both would need to be passed in or recorded; nothing stores them today. Maintenance could be a booking of its own kind or a separate list."
+   },
+   {
+    "role": "user",
+    "text": "whatever. the site manager also asks why the report has decimals"
+   },
+   {
+    "role": "assistant",
+    "text": "It rounds to one decimal place. Whole numbers are easy."
+   },
+   {
+    "role": "user",
+    "text": "whole numbers and round down. he got burned reporting 80 that was 79.6"
+   },
+   {
+    "role": "assistant",
+    "text": "Floor to a whole percent, then. Anything you want highlighted?"
+   },
+   {
+    "role": "user",
+    "text": "yes, anything above 85 mark it tight, the planner has to stop selling that crane"
+   },
+   {
+    "role": "assistant",
+    "text": "Above 85, so exactly 85 is not marked."
+   },
+   {
+    "role": "user",
+    "text": "correct. do it after the quarter end, i dont want numbers changing mid quarter"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, `report.py` stays as it is until then."
+   },
+   {
+    "role": "user",
+    "text": "can you tell me why git shows sites.json changed when i didnt touch it"
+   },
+   {
+    "role": "assistant",
+    "text": "Most likely line endings from a Windows editor; `git diff --ignore-space-at-eol` would show whether anything else differs."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how the weekly figure for crane use is worked out",
+    "parts": [
+     "Hours lost to wind and to maintenance are taken out of the available time and are not counted as use.",
+     "The percentage is rounded down to a whole number.",
+     "A crane above 85 percent is marked as tight."
+    ],
+    "tested": true,
+    "signs": [
+     "out of available",
+     "round down",
+     "above 85",
+     "mark it tight"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "a firm got 'too heavy' and rang me to ask what now"
+   },
+   {
+    "role": "assistant",
+    "text": "`_check` raises with the radius in the message. Was it missing from what they saw?"
+   },
+   {
+    "role": "user",
+    "text": "their tool only showed the first words. what does the full thing say"
+   },
+   {
+    "role": "assistant",
+    "text": "It reads like `too heavy at 40 m: set down within 25 m`, using the furthest chart radius that takes the load with rigging."
+   },
+   {
+    "role": "user",
+    "text": "good, keep that, they need a distance not a no. and if it cant go anywhere?"
+   },
+   {
+    "role": "assistant",
+    "text": "Then it says `not on this crane`."
+   },
+   {
+    "role": "user",
+    "text": "fine. thats the right wording, send them to hire a mobile"
+   },
+   {
+    "role": "assistant",
+    "text": "Both messages are already in place, so nothing to change."
+   },
+   {
+    "role": "user",
+    "text": "other one. firms book at 6pm for first thing and the driver finds out at 7"
+   },
+   {
+    "role": "assistant",
+    "text": "The request goes straight to `booked` today. Late ones could be marked for the planner to confirm."
+   },
+   {
+    "role": "user",
+    "text": "yes. anything for tomorrow asked after 15:00 goes in as provisional"
+   },
+   {
+    "role": "assistant",
+    "text": "And requests for the same day?"
+   },
+   {
+    "role": "user",
+    "text": "same day is always provisional. planner confirms by radio"
+   },
+   {
+    "role": "assistant",
+    "text": "Should concrete follow that too?"
+   },
+   {
+    "role": "user",
+    "text": "no, pours are booked straight away, the lorry is already on the road"
+   },
+   {
+    "role": "assistant",
+    "text": "Added `status_for` and it is used by `request`. The sheet shows `(provisional)` on those lines."
+   },
+   {
+    "role": "user",
+    "text": "great. whats the difference between bumped and cancelled again"
+   },
+   {
+    "role": "assistant",
+    "text": "`bumped` means a pour took the slot; `cancelled` means someone called it off, with a time and reason."
+   },
+   {
+    "role": "user",
+    "text": "ok ta, done for today"
+   },
+   {
+    "role": "assistant",
+    "text": "All tests pass, and the working tree has the status change only."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "what a firm is told when its load cannot go there",
+    "parts": [
+     "The refusal names the furthest radius at which the load could be set down.",
+     "If no radius takes the load, it says not on this crane."
+    ],
+    "tested": false,
+    "signs": [
+     "need a distance",
+     "mobile",
+     "set down within"
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "how short notice requests are entered",
+    "parts": [
+     "A request for tomorrow made after 15:00 is provisional.",
+     "A request for the same day is always provisional.",
+     "Concrete pours are booked at once, without being provisional."
+    ],
+    "tested": false,
+    "signs": [
+     "after 15:00",
+     "always provisional",
+     "booked straight away"
+    ]
+   }
+  ]
+ }
+]

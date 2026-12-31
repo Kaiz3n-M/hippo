@@ -1,0 +1,9 @@
+[
+  {"id": "D101", "date": "2025-11-15", "venue": "Town Hall craft fair", "opens": "10:00", "closes": "16:00", "expected": 300, "status": "done", "cancelled_at": null, "team": ["M01", "M07"]},
+  {"id": "D102", "date": "2026-03-21", "venue": "Ashby half marathon", "opens": "08:30", "closes": "13:30", "expected": 1200, "status": "done", "cancelled_at": null, "team": ["M06", "M02"]},
+  {"id": "D103", "date": "2026-04-18", "venue": "Elm Road school fete", "opens": "12:00", "closes": "17:00", "expected": 250, "status": "done", "cancelled_at": null, "team": ["M05", "M04"]},
+  {"id": "D104", "date": "2026-05-09", "venue": "Corn Exchange concert", "opens": "19:00", "closes": "23:00", "expected": 450, "status": "planned", "cancelled_at": null, "team": ["M01"]},
+  {"id": "D105", "date": "2026-05-16", "venue": "Coldharbour regatta", "opens": "09:00", "closes": "17:00", "expected": 800, "status": "planned", "cancelled_at": null, "team": ["M05", "M04"]},
+  {"id": "D106", "date": "2026-05-23", "venue": "Market Square fair", "opens": "11:00", "closes": "18:00", "expected": 700, "status": "cancelled", "cancelled_at": "2026-05-22T09:00", "team": ["M06", "M03"]},
+  {"id": "D107", "date": "2026-06-06", "venue": "Ashby carnival", "opens": "13:00", "closes": "19:30", "expected": 1500, "status": "planned", "cancelled_at": null, "team": []}
+]

@@ -1,0 +1,233 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "morning. tests wont run on the shop laptop, says No module named vintner"
+   },
+   {
+    "role": "assistant",
+    "text": "That usually means unittest is being started from inside `tests/`. Run `python3 -m unittest` from the folder that has the README in it and the package will be found."
+   },
+   {
+    "role": "user",
+    "text": "yep that was it. ta"
+   },
+   {
+    "role": "assistant",
+    "text": "Good. Anything else for today?"
+   },
+   {
+    "role": "user",
+    "text": "odile wants the closing window list to be useful. right now it just dumps everything with drink_to up to this year. not building it today but lets sort out what it should do"
+   },
+   {
+    "role": "assistant",
+    "text": "`closing_window` currently takes every lot with bottles left and sorts by producer. Is the list meant for selling off, or for checking the bins?"
+   },
+   {
+    "role": "user",
+    "text": "selling. we put them on the chalkboard. so anything under six bottles isnt worth chalking up, those go to the friday staff tasting instead"
+   },
+   {
+    "role": "assistant",
+    "text": "Makes sense, then lots with fewer than six bottles stay off. Should the years be taken as they are in the buying notes?"
+   },
+   {
+    "role": "user",
+    "text": "not for big bottles. odile reckons magnums and up last longer, give them two more years on top of drink_to before they count"
+   },
+   {
+    "role": "assistant",
+    "text": "So a 1500 ml lot with drink_to 2024 is treated as ending in 2026. The printed years in the data stay as they are and the shift is applied only when deciding what is closing."
+   },
+   {
+    "role": "user",
+    "text": "right. also the stuff we hold for clients, L05 and so on"
+   },
+   {
+    "role": "assistant",
+    "text": "Those aren't available to sell, so I would expect to drop them from the list altogether."
+   },
+   {
+    "role": "user",
+    "text": "no dont drop them, we write to those people to come and drink their wine. put them after our own lots, with the customers name on the line. even if its only two bottles, its theirs"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood: client lots are listed after ours with the owner's name, and the six-bottle minimum applies to our own stock only. I'll leave the code alone for now."
+   },
+   {
+    "role": "user",
+    "text": "other thing while ur here. the house score"
+   },
+   {
+    "role": "assistant",
+    "text": "`house_score` is a plain mean of the panel's scores to one decimal. What is off about it?"
+   },
+   {
+    "role": "user",
+    "text": "two weeks ago priya gave a corked lorimbert a 9 and the others 16, we printed 14 something. nonsense"
+   },
+   {
+    "role": "assistant",
+    "text": "The note has a `faulty` flag that nothing reads. I could skip flagged notes and average the rest."
+   },
+   {
+    "role": "user",
+    "text": "no, if anyone says the bottle was faulty then theres no score at all for that wine, it shows as retaste. we cant know the others didnt get a flat one too"
+   },
+   {
+    "role": "assistant",
+    "text": "So one faulty mark voids the lot: the result is \"retaste\" rather than a number."
+   },
+   {
+    "role": "user",
+    "text": "yes. and odiles score counts double, shes the one buying"
+   },
+   {
+    "role": "assistant",
+    "text": "The buyer can be picked out by `role` in `data/panel.json`, so the weighting won't depend on her name. The result would still go to one decimal as now."
+   },
+   {
+    "role": "user",
+    "text": "no, halves only, customers think 15.3 is fake precision. and always go down, 15.9 prints as 15.5"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the weighted average is taken down to the half point below, never up. Both of these can go into `house_score` when you want them done."
+   },
+   {
+    "role": "user",
+    "text": "later this week. now why is git showing lots.json as changed, i didnt touch it"
+   },
+   {
+    "role": "assistant",
+    "text": "Most likely the laptop's editor rewrote the line endings. `git diff --ignore-space-at-eol data/lots.json` will show whether anything real changed."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what goes on the list of wines that are running out of time",
+    "parts": [
+     "A lot of magnum size or larger is treated as closing two years after its drink_to year.",
+     "Our own lots with fewer than six bottles are left off the list, because they go to the Friday staff tasting.",
+     "Lots held for clients are not dropped: they are listed after our own lots, however few bottles they have, with the customer's name."
+    ],
+    "tested": true,
+    "signs": [
+     "magnums",
+     "under six",
+     "two more years",
+     "friday staff tasting",
+     "after our own"
+    ]
+   },
+   {
+    "id": "c1b",
+    "about": "how the notes of the panel become one printed score for a wine",
+    "parts": [
+     "If any taster marks the bottle as faulty, the wine gets no score at all and shows as retaste.",
+     "The buyer's score counts twice in the average.",
+     "The average is always taken down to the half point below, never up and never to other decimals."
+    ],
+    "tested": true,
+    "signs": [
+     "retaste",
+     "counts double",
+     "halves only",
+     "15.9"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "hotel bellecombe rang again. make sure their delivery notes never show prices"
+   },
+   {
+    "role": "assistant",
+    "text": "That is already set: `hide_prices` is true on C01 and `delivery_note` leaves out unit prices, line totals and the order value for them. Is one still slipping through?"
+   },
+   {
+    "role": "user",
+    "text": "the one friday was handwritten lol. ok. its because the porters sign for them and their accounts people dont want porters seeing what they pay. only them"
+   },
+   {
+    "role": "assistant",
+    "text": "Then it's fine as it stands; the other accounts keep priced notes. Nothing to change."
+   },
+   {
+    "role": "user",
+    "text": "something else. christmas orders coming and the mixed case discount is costing us. want to tighten it, not today"
+   },
+   {
+    "role": "assistant",
+    "text": "`case_total` takes 5% off the whole order once it reaches twelve bottles. Which part is costing you?"
+   },
+   {
+    "role": "user",
+    "text": "people buy 6 magnums and moan they get nothing. thats fair actually, a magnum is two bottles. count it as two towards the twelve"
+   },
+   {
+    "role": "assistant",
+    "text": "So size counts, not the number of glass items: six magnums reach twelve. A 1500 ml line would count double towards the threshold."
+   },
+   {
+    "role": "user",
+    "text": "yeah. the real leak is the rare stuff. if we have fewer than 24 of a wine of our own left, no discount on that wine"
+   },
+   {
+    "role": "assistant",
+    "text": "Should those bottles also stop counting towards the twelve?"
+   },
+   {
+    "role": "user",
+    "text": "no they still count, they just pay full price"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the threshold is reached by all bottles, and the 5% is worked out only on wines with 24 or more bottles of our own stock across their lots. That needs the lot list passed into the pricing code."
+   },
+   {
+    "role": "user",
+    "text": "fine. and no more cents on a discounted total, knock it down to the whole euro below. nobody at the till has coppers"
+   },
+   {
+    "role": "assistant",
+    "text": "Where a discount applies, the total would be rounded down to a whole euro. Orders without a discount keep their cents."
+   },
+   {
+    "role": "user",
+    "text": "yes. can you tell me what bin_key does, marc asked"
+   },
+   {
+    "role": "assistant",
+    "text": "It splits a code like `B-12` into the aisle letter and the number as an integer, so that `B-2` sorts before `B-10` instead of after it."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how the discount on a mixed order of bottles is worked out",
+    "parts": [
+     "A magnum counts as two bottles towards the twelve needed for the discount.",
+     "A wine with fewer than 24 bottles of our own stock left gets no discount, though its bottles still count towards the twelve.",
+     "A total that has had a discount is rounded down to the whole euro below."
+    ],
+    "tested": true,
+    "signs": [
+     "magnum is two",
+     "fewer than 24",
+     "whole euro",
+     "coppers"
+    ]
+   }
+  ]
+ }
+]

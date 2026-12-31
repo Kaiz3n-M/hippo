@@ -1,0 +1,13 @@
+{
+  "anchoring": { "grass": "stakes", "hardstanding": "weights", "gravel": "stakes" },
+  "extras": { "flooring": 180, "lighting": 65, "lining": 120 },
+  "tents": [
+    { "id": "F36a", "type": "frame", "width": 3, "length": 6, "stakes": 12, "weights": 6, "guys": 4, "day_rate": 95 },
+    { "id": "F36b", "type": "frame", "width": 3, "length": 6, "stakes": 12, "weights": 6, "guys": 4, "day_rate": 95 },
+    { "id": "F612a", "type": "frame", "width": 6, "length": 12, "stakes": 26, "weights": 10, "guys": 8, "day_rate": 320 },
+    { "id": "F612b", "type": "frame", "width": 6, "length": 12, "stakes": 26, "weights": 10, "guys": 8, "day_rate": 320 },
+    { "id": "F99a", "type": "frame", "width": 9, "length": 9, "stakes": 24, "weights": 12, "guys": 8, "day_rate": 390 },
+    { "id": "F99b", "type": "frame", "width": 9, "length": 9, "stakes": 24, "weights": 12, "guys": 8, "day_rate": 390 },
+    { "id": "P912", "type": "pole", "width": 9, "length": 12, "stakes": 43, "weights": 16, "guys": 18, "day_rate": 450 }
+  ]
+}

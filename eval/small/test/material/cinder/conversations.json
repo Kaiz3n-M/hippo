@@ -1,0 +1,178 @@
+[
+  {
+    "id": "c1",
+    "messages": [
+      {"role": "user", "text": "morning. need the next due date thing in visits.js, right now recordVisit just stamps lastSwept and thats it"},
+      {"role": "assistant", "text": "I can add it from the intervals table. My plan is old due date plus the interval, so households keep the same slot each year."},
+      {"role": "user", "text": "no, count from the day we actually sweep. the certificate is dated that day and it has to run from the certificate"},
+      {"role": "assistant", "text": "Right, so it is the visit date plus the months for that fuel. I will use `addMonths` so the 31st does not spill into the next month."},
+      {"role": "user", "text": "also node --test says Cannot find module '../data/intervals' on my machine"},
+      {"role": "assistant", "text": "Node would find the .json file without the extension, so the file itself is probably missing from your checkout. Run `git status` on the machine that has it and check `data/intervals.json` was committed."},
+      {"role": "user", "text": "ok. what about when nobody is home"},
+      {"role": "assistant", "text": "At the moment any visit would move the date. Should a no-access or refused visit count?"},
+      {"role": "user", "text": "no. if we didnt get in the flue is as dirty as before, due stays where it was"},
+      {"role": "assistant", "text": "Done, only a `swept` outcome changes `lastSwept` and `due`."},
+      {"role": "user", "text": "one thing, brackenfold holiday lets want their oil boilers every 6 months, their insurer asks for it"},
+      {"role": "assistant", "text": "I will put an `intervalMonths` override on their record so it stays with that customer, and leave the table as it is."},
+      {"role": "user", "text": "good. and nothing should ever come due in oct nov dec, we cant take it, everyone is lighting up"},
+      {"role": "assistant", "text": "Should those move into January, or earlier?"},
+      {"role": "user", "text": "earlier. 30 september. late is no use, theyd be burning on an unswept flue"},
+      {"role": "assistant", "text": "Added: any due date in the last quarter is pulled back to 30 September of that year, and there is a test for it."},
+      {"role": "user", "text": "rename the helper to something i can read"},
+      {"role": "assistant", "text": "It is now `outOfTheRush`."}
+    ],
+    "decisions": [
+      {
+        "id": "c1a",
+        "about": "how the next sweep date is worked out after a visit",
+        "parts": [
+          "The next due date is counted from the day the sweep was actually done, not from the old due date.",
+          "A visit where the sweep did not get in or was refused leaves the due date as it was.",
+          "A due date that would fall in October, November or December is brought forward to 30 September."
+        ],
+        "tested": false,
+        "signs": ["actually sweep", "oct nov dec", "30 september", "due stays where it was"]
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "messages": [
+      {"role": "user", "text": "defect register. addDefect works but im worried about how it fills up"},
+      {"role": "assistant", "text": "It appends every finding as given. What goes wrong in practice?"},
+      {"role": "user", "text": "cracked pot at glebe cottage is in there 3 times. same crack. looks like 3 faults on the report"},
+      {"role": "assistant", "text": "I could skip a finding when an open one with the same code exists on that appliance."},
+      {"role": "user", "text": "not skip. keep the one entry with the date we first saw it, and count the sightings on it. insurers ask how long the household has known"},
+      {"role": "assistant", "text": "Understood: one entry, first date kept, a sighting count going up. Same code on a different appliance stays separate."},
+      {"role": "user", "text": "yes. not today though, the report printer reads the register and i want to fix that first"},
+      {"role": "assistant", "text": "Fine, I will leave `addDefect` alone for now. Is it the printer that throws on a closed defect?"},
+      {"role": "user", "text": "TypeError: Cannot read properties of null (reading 'slice')"},
+      {"role": "assistant", "text": "That is something calling `.slice` on `closed`, which is null while a defect is open. Guard it with `d.closed ? d.closed.slice(0, 10) : ''`."},
+      {"role": "user", "text": "that was it. now the important one, dangerous faults. appliance must show do not use"},
+      {"role": "assistant", "text": "I will add `applianceStatus` returning `do-not-use` while any dangerous defect is open. Who is allowed to close one?"},
+      {"role": "user", "text": "only a sweep who has looked at it. had a customer ring saying her builder sorted it, he had not. our insurer wont have a phone call"},
+      {"role": "assistant", "text": "Then `closeDefect` will refuse anyone whose role is not `sweep`, including office staff acting on a call."},
+      {"role": "user", "text": "and at risk ones, people leave them for ever. after 90 days treat it same as dangerous"},
+      {"role": "assistant", "text": "Done: an at-risk defect reads `use-with-care` for 90 days from the date found, then `do-not-use`."},
+      {"role": "user", "text": "back to the repeats for when we do them. an advisory we've now seen 3 times should go up to at-risk, they've had their chances"},
+      {"role": "assistant", "text": "So the third sighting lifts advisory to at-risk. Does at-risk climb to dangerous the same way?"},
+      {"role": "user", "text": "no, dangerous is a judgement on the roof, never by counting"},
+      {"role": "assistant", "text": "Noted, only advisory moves."},
+      {"role": "user", "text": "oh and if the last time we saw it was over 2 years back, its a new one. flue has likely been relined or rebuilt since and the old history is misleading"},
+      {"role": "assistant", "text": "So beyond 24 months since the latest sighting it starts a fresh entry with its own first date. That needs the last sighting date stored as well as the first."},
+      {"role": "user", "text": "fine. commit what we have"},
+      {"role": "assistant", "text": "Committed the status and closing changes with their tests."}
+    ],
+    "decisions": [
+      {
+        "id": "c2a",
+        "about": "what happens to faults when they turn up again on later visits",
+        "parts": [
+          "A fault with the same code on the same appliance adds no second entry: the open entry keeps the date first seen and counts the sightings.",
+          "On the third sighting an advisory fault is raised to at-risk, and counting never raises anything to dangerous.",
+          "If the fault was last seen more than 24 months before, it is entered as a new one with its own first date."
+        ],
+        "tested": true,
+        "signs": ["count the sightings", "seen 3 times", "over 2 years back", "24 months"]
+      },
+      {
+        "id": "c2b",
+        "about": "how serious faults affect whether an appliance may be used",
+        "parts": [
+          "While a dangerous defect is open the appliance reads do-not-use.",
+          "Only a sweep who has looked at it can close a defect; a phone call from the customer does not.",
+          "An at-risk defect open for more than 90 days also makes the appliance do-not-use."
+        ],
+        "tested": false,
+        "signs": ["do not use", "after 90 days", "wont have a phone call", "who has looked at it"]
+      }
+    ]
+  },
+  {
+    "id": "c3",
+    "messages": [
+      {"role": "user", "text": "reminders go out ok. but half of them never ring back"},
+      {"role": "assistant", "text": "`firstReminders` will pick them up again on every run while nothing is booked, so they may get the same letter repeatedly. A separate follow-up list would be cleaner."},
+      {"role": "user", "text": "yes. follow up is a phone call, never a second letter. dawn says people bin the second one without opening it"},
+      {"role": "assistant", "text": "So a `followUps` function listing households to ring. How long after the first reminder?"},
+      {"role": "user", "text": "14 days, and only if theres nothing in the diary by then"},
+      {"role": "assistant", "text": "That needs a record of when each first reminder was sent, passed in alongside the customers. I would not store it on the customer."},
+      {"role": "user", "text": "fine. also the emails from example.org bounce in staging, is that us"},
+      {"role": "assistant", "text": "No, that domain is reserved for examples and never accepts mail. Use a test inbox you control if staging really sends."},
+      {"role": "user", "text": "ha ok. dawn can only get through about 12 calls in a morning so dont give her more than that in one list"},
+      {"role": "assistant", "text": "I can cap it at 12. Which ones should make the cut when there are more, oldest due date first?"},
+      {"role": "user", "text": "solid fuel first. wood coal smokeless, those are the ones that catch fire. then by date"},
+      {"role": "assistant", "text": "Good: solid fuel households ahead of oil and gas, earliest due date within each group."},
+      {"role": "user", "text": "and no calls mondays, she spends the whole day on the weekend messages. list should just come back empty"},
+      {"role": "assistant", "text": "Understood, an empty list on a Monday, and those households appear the next day."},
+      {"role": "user", "text": "not building it now, i need the letter template signed off first"},
+      {"role": "assistant", "text": "Fine. The wording lives in `wording` in reminders.js if she wants changes."}
+    ],
+    "decisions": [
+      {
+        "id": "c3a",
+        "about": "chasing households who have not answered their first reminder",
+        "parts": [
+          "A household with nothing booked 14 days after the first reminder gets a phone call, never a second letter or email.",
+          "One day's list holds at most 12 households, solid fuel ones first and then by due date.",
+          "On a Monday the list to ring is empty."
+        ],
+        "tested": true,
+        "signs": ["never a second letter", "14 days", "12 calls", "solid fuel first", "calls mondays"]
+      }
+    ]
+  },
+  {
+    "id": "c4",
+    "messages": [
+      {"role": "user", "text": "planning the day. can you do planDay, i give it the visits and a date"},
+      {"role": "assistant", "text": "Yes. Should it order the houses by village name, or is there a route you drive?"},
+      {"role": "user", "text": "theres a loop. oxby thornwell brackenfold little sedge marram cross, put it in a data file in that order"},
+      {"role": "assistant", "text": "Added as data/villages.json, and the plan sorts by position in that list."},
+      {"role": "user", "text": "except anyone who asked for a morning goes before everyone else, loop or not"},
+      {"role": "assistant", "text": "Morning visits now sort ahead of the rest, then by the loop within each group. That can mean driving round twice."},
+      {"role": "user", "text": "thats fine, we promised them. and max 7 a day. fridays 6, i do the van and the brushes after"},
+      {"role": "assistant", "text": "The plan returns the first 7, or 6 on a Friday, and hands back the others as `leftOver`."},
+      {"role": "user", "text": "git says detached HEAD, did i break it"},
+      {"role": "assistant", "text": "Nothing is broken. Run `git switch -c planning` to keep your commits on a branch."},
+      {"role": "user", "text": "k. now the sheet i print. basic version is enough today"},
+      {"role": "assistant", "text": "`daySheet` gives a heading and one numbered line per house with name, address and fuels."},
+      {"role": "user", "text": "good. later i want it changed though. no names on it at all, it sits on the dashboard and people read it through the window"},
+      {"role": "assistant", "text": "I can leave out title and name and keep the address, when you want it."},
+      {"role": "user", "text": "and the access note at the very start of the line, before the address. i read it pulling up and by the time i get to the end ive already knocked and set the dog off"},
+      {"role": "assistant", "text": "So the note leads the line where there is one, and lines without a note start with the address."},
+      {"role": "user", "text": "yes. whats the node version on the office pc meant to be"},
+      {"role": "assistant", "text": "package.json does not pin one. `node --test` needs 18 or later, so 22 is a safe choice."},
+      {"role": "user", "text": "one more for the sheet. last line should say how many soot bags to load"},
+      {"role": "assistant", "text": "One per house, or one per flue?"},
+      {"role": "user", "text": "one per solid fuel flue, oil and gas dont fill anything. plus 1 spare bc they split. like SOOT BAGS: 4"},
+      {"role": "assistant", "text": "So wood, coal and smokeless flues across the day's houses, plus one, written as `SOOT BAGS: n`."},
+      {"role": "user", "text": "thats it. leave the sheet for now, i have to go out"},
+      {"role": "assistant", "text": "Left as the basic version; the planning changes are saved and tests pass."}
+    ],
+    "decisions": [
+      {
+        "id": "c4a",
+        "about": "choosing and ordering the houses for one day of the round",
+        "parts": [
+          "Villages are taken in the order the van drives them, as listed in data/villages.json, not by name.",
+          "Households that asked for a morning come before all others, whatever their village.",
+          "A day holds at most 7 visits, and a Friday at most 6."
+        ],
+        "tested": false,
+        "signs": ["theres a loop", "asked for a morning", "max 7 a day", "fridays 6"]
+      },
+      {
+        "id": "c4b",
+        "about": "what the printed sheet for the van says for the day",
+        "parts": [
+          "No customer's name or title is printed on the sheet, only the address.",
+          "Where a house has an access note, its line shows the note first, before the address.",
+          "The last line reads SOOT BAGS: n, one bag for each solid fuel flue of the day plus one spare."
+        ],
+        "tested": true,
+        "signs": ["no names on it", "very start of the line", "soot bags", "1 spare"]
+      }
+    ]
+  }
+]

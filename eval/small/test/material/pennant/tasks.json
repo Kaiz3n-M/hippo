@@ -1,0 +1,33 @@
+[
+ {
+  "id": "c1a",
+  "messages": [
+   "The race officer is often one of our own helms and her boat loses out. Let a result row {\"boat\": \"K14\", \"code\": \"OOD\"} mean that her helm was running that race, and score it in series_table(series, races, entrants, boats, yardsticks) in pennant/series.py. It should still return rows with place, boat, scores, dropped and total, leader first."
+  ]
+ },
+ {
+  "id": "c2a",
+  "messages": [
+   "There were grumbles at the bar about who beat whom on Sunday. Put the single race ordering right: finishing_order(results, boats, yardsticks) in pennant/race.py returns [(boat id, corrected seconds)], winner first, and race_points(results, entrants, boats, yardsticks) returns {boat id: points}. Finisher rows have boat and elapsed in seconds, and the officer now notes \"laps\", the number each boat sailed, on them too."
+  ]
+ },
+ {
+  "id": "c2b",
+  "messages": [
+   "can you tell me what format_duration in pennant/handicap.py does with 59.6 seconds?",
+   "The county website wants our results as a file. Add county_file(key, races, entrants, boats, yardsticks) to pennant/report.py. key is a series key such as \"spring-sunday\", races is a list of (date as \"YYYY-MM-DD\", result rows) in the order sailed, rows as race_points takes them, the rest as series_table takes them. Return (filename, text): the name to save it under and the whole contents."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "Add the autumn Sunday series to the club's list of series: key autumn-sunday, name Autumn Sunday Series, sailed on Sundays. I'll check it with load_series(\"autumn-sunday\") and discards_for in pennant/series.py, and the standings should work for it like for any other."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "Add junior_text(title, table, boats) to pennant/report.py for the junior trophy sheet: it takes a full series table as series_table returns it and gives back one string laid out like standings_text, showing only the junior helms, placed among themselves as junior_table does it."
+  ]
+ }
+]

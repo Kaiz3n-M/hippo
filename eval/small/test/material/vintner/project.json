@@ -1,0 +1,12 @@
+{
+  "name": "vintner",
+  "language": "python",
+  "what": "Back-office code for a small wine merchant: cellar lots and drinking windows, tasting panel scores, mixed-order totals and delivery notes.",
+  "near": {
+    "conversation": "c2",
+    "kind": "customer",
+    "said": "Delivery notes for Hotel Bellecombe carry no prices at all, because their porters sign for them and their accounts office does not want the porters seeing what is paid.",
+    "elsewhere": "Every other account's delivery note shows unit prices, line totals and the order value, as README.md says under delivery notes.",
+    "asks": "add a second copy of the delivery note for a bistro order"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "red": {
+    "classes": ["M21", "W21"],
+    "length_m": 7400,
+    "controls": [41, 52, 47, 63, 38, 55, 71, 44, 100]
+  },
+  "blue": {
+    "classes": ["M50", "W40", "M16"],
+    "length_m": 5100,
+    "controls": [33, 47, 58, 38, 66, 44, 100]
+  },
+  "yellow": {
+    "classes": ["M12", "W12", "Open"],
+    "length_m": 2600,
+    "controls": [31, 32, 34, 36, 100]
+  }
+}

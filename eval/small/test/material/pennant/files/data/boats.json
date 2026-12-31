@@ -1,0 +1,20 @@
+{
+  "yardsticks": {
+    "ILCA 7": 1100,
+    "ILCA 6": 1154,
+    "Solo": 1143,
+    "Mirror": 1387,
+    "Wayfarer": 1102,
+    "Enterprise": 1122,
+    "Optimist": 1642
+  },
+  "boats": [
+    {"id": "K14", "helm": "Rosa Quill", "class": "Solo", "junior": false},
+    {"id": "K22", "helm": "Tam Oduya", "class": "ILCA 6", "junior": true},
+    {"id": "K31", "helm": "Bren Haskett", "class": "Wayfarer", "junior": false},
+    {"id": "K40", "helm": "Ilse Marrow", "class": "Mirror", "junior": true},
+    {"id": "K57", "helm": "Devin Sorrel", "class": "ILCA 7", "junior": false},
+    {"id": "K63", "helm": "Ana Pettifer", "class": "Enterprise", "junior": false},
+    {"id": "K70", "helm": "Noor Vance", "class": "Optimist", "junior": true}
+  ]
+}

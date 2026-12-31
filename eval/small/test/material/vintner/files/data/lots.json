@@ -1,0 +1,12 @@
+[
+  {"id": "L01", "wine": "Clos des Aumones", "producer": "Domaine Perrel", "vintage": 2016, "format_ml": 750, "bottles": 18, "bin": "A-3", "drink_from": 2020, "drink_to": 2026, "owner": null, "price": 24.5},
+  {"id": "L02", "wine": "Clos des Aumones", "producer": "Domaine Perrel", "vintage": 2016, "format_ml": 1500, "bottles": 4, "bin": "A-4", "drink_from": 2020, "drink_to": 2026, "owner": null, "price": 52.0},
+  {"id": "L03", "wine": "Les Terrasses", "producer": "Mas Ventoline", "vintage": 2019, "format_ml": 750, "bottles": 60, "bin": "A-11", "drink_from": 2022, "drink_to": 2029, "owner": null, "price": 16.0},
+  {"id": "L04", "wine": "Vieilles Vignes", "producer": "Chateau Lorimbert", "vintage": 2012, "format_ml": 750, "bottles": 5, "bin": "B-2", "drink_from": 2018, "drink_to": 2025, "owner": null, "price": 38.0},
+  {"id": "L05", "wine": "Vieilles Vignes", "producer": "Chateau Lorimbert", "vintage": 2012, "format_ml": 750, "bottles": 12, "bin": "B-7", "drink_from": 2018, "drink_to": 2025, "owner": "C02", "price": 38.0},
+  {"id": "L06", "wine": "Cuvee du Meunier", "producer": "Maison Galtier", "vintage": 2018, "format_ml": 750, "bottles": 30, "bin": "B-9", "drink_from": 2021, "drink_to": 2027, "owner": null, "price": 19.5},
+  {"id": "L07", "wine": "Pierre Blanche", "producer": "Domaine Oriel", "vintage": 2020, "format_ml": 750, "bottles": 14, "bin": "C-1", "drink_from": 2022, "drink_to": 2026, "owner": null, "price": 21.0},
+  {"id": "L08", "wine": "Grande Reserve", "producer": "Chateau Lorimbert", "vintage": 2010, "format_ml": 1500, "bottles": 8, "bin": "C-5", "drink_from": 2017, "drink_to": 2024, "owner": null, "price": 95.0},
+  {"id": "L09", "wine": "Le Verger", "producer": "Cave Sainte-Aline", "vintage": 2022, "format_ml": 750, "bottles": 96, "bin": "D-2", "drink_from": 2023, "drink_to": 2028, "owner": null, "price": 11.5},
+  {"id": "L10", "wine": "Pierre Blanche", "producer": "Domaine Oriel", "vintage": 2017, "format_ml": 750, "bottles": 6, "bin": "D-8", "drink_from": 2019, "drink_to": 2023, "owner": "C03", "price": 23.0}
+]

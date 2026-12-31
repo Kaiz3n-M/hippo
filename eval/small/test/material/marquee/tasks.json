@@ -1,0 +1,39 @@
+[
+  {
+    "id": "c2a",
+    "messages": [
+      "for the job sheets, add crew_for(tent_ids, site, busy=()) to marquee/crews.py. site is a dict as in data/sites.json and busy is names already out. it returns {\"count\": how many go, \"names\": [who goes]} for pitching those tents there, and raises ValueError if we can't staff it. pick_crew should give the same names."
+    ]
+  },
+  {
+    "id": "c3b",
+    "messages": [
+      "the lorry crew want a sheet for the hold-down kit. add holding_kit(tent_ids, site) to marquee/stock.py, site being a dict as in data/sites.json. it returns a dict of item name to count: everything that has to go on the lorry to keep those tents down at that site. load_list should agree with it."
+    ]
+  },
+  {
+    "id": "c4a",
+    "messages": [
+      "what does the key= in the sorted() call inside day_plan do? one sentence.",
+      "ok now sort out day_plan in marquee/pitching.py. it takes one crew's jobs for a day, dicts with id, type ('pitch' or 'strike'), site (a site id) and minutes, and should return a list of (id, 'HH:MM') in the order they're done with the time each starts. we want to hand that straight to the crew."
+    ]
+  },
+  {
+    "id": "c5b",
+    "messages": [
+      "people are calling off and the office works the money out by hand. make cancel(booking, today) in marquee/booking.py return the cancelled booking with an extra \"settlement\" dict: {\"refund\", \"kept\", \"still_owed\", \"credit\"}, all pounds. booking is what make_booking returns, today is a date."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "new booking on the village cricket field, grass. add it to data/sites.json with id \"cricket\", and add cricket_load(tent_ids) to marquee/stock.py returning the dict of item name to count that we need to put on the lorry for those tents there."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "whoever is on the phone needs to see what we can promise. add available_tents(start, end, bookings, today) to marquee/stock.py, taking dates and the list of booking dicts, and returning a sorted list of the ids of the tents in the catalogue that can_hire says yes to for that span."
+    ]
+  }
+]

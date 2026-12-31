@@ -1,0 +1,183 @@
+[
+  {
+    "id": "c1",
+    "messages": [
+      {"role": "user", "text": "fee() is just days times rate right now. finance sent the real rules, can we put them in"},
+      {"role": "assistant", "text": "Yes. Right now `fee` charges every calendar day at the closure rate plus the application fee; tell me what differs."},
+      {"role": "user", "text": "weekends and holidays are free on local streets. main roads pay every calendar day, the disruption is the same on a sunday"},
+      {"role": "assistant", "text": "Done with a `chargeable_days` helper that takes the street class and uses `workdays.working_days` for anything that isn't main."},
+      {"role": "user", "text": "tests dont even run here btw. ModuleNotFoundError: No module named 'tarmac'"},
+      {"role": "assistant", "text": "You're running it from inside `tests/`; run `python3 -m unittest` from the repository root and the package is found."},
+      {"role": "user", "text": "ah yes. next: emergencies. burst main at 3am, nobody is going to argue about days"},
+      {"role": "assistant", "text": "What should an emergency permit cost then, nothing?"},
+      {"role": "user", "text": "not nothing. flat 90 for the call out, no daily charge at all, no application fee either"},
+      {"role": "assistant", "text": "Added `emergency_flat` to `data/fees.json` and `fee` returns it early for emergency permits."},
+      {"role": "user", "text": "footway only closures are half the lane rate. dont just put 20 in the table and forget it, if lane goes up footway follows"},
+      {"role": "assistant", "text": "Understood, I derive the footway rate from the lane rate in `fee`; the footway entry in the table is only there for display."},
+      {"role": "user", "text": "one more. northgate water have that framework agreement with us, they get billed the days and no application fee"},
+      {"role": "assistant", "text": "I've put a named constant for Northgate Water and skip the application fee for them only; everyone else still pays it."},
+      {"role": "user", "text": "good. can you rename days_billed to chargeable_days everywhere, i keep mixing them"},
+      {"role": "assistant", "text": "There is only `chargeable_days`; the old local variable was inside `fee` and it's gone now. Tests pass."}
+    ],
+    "decisions": [
+      {
+        "id": "c1a",
+        "about": "how the price of a road works permit is worked out",
+        "parts": [
+          "On streets that are not main roads only working days are charged, while main roads are charged for every calendar day.",
+          "An emergency permit costs a flat 90 euros, with no daily charge and no application fee.",
+          "A footway closure is charged at half the lane rate and follows the lane rate when that changes."
+        ],
+        "tested": false,
+        "signs": ["flat 90", "half the lane rate", "weekends and holidays are free", "every calendar day"]
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "messages": [
+      {"role": "user", "text": "detour for bridge street sends lorries down orchard row. have you seen orchard row"},
+      {"role": "assistant", "text": "It's 4.8 m wide in `data/streets.json`, and `detour` currently takes any segment. Do you want a width limit?"},
+      {"role": "user", "text": "yes. under 5.5 m we never sign a diversion, two buses cant pass"},
+      {"role": "assistant", "text": "Added `MIN_DETOUR_WIDTH_M = 5.5` and a `usable` check that the routing goes through."},
+      {"role": "user", "text": "now it goes down school close lol"},
+      {"role": "assistant", "text": "That one is wide enough. Should streets flagged `school` be excluded always, or only at drop-off times?"},
+      {"role": "user", "text": "always. we dont have times on the signs and the head teacher has the mayors number"},
+      {"role": "assistant", "text": "School streets are now excluded from `usable` regardless of width."},
+      {"role": "user", "text": "what happens if theres nothing left"},
+      {"role": "assistant", "text": "At the moment the loop ends and it returns an empty path, which looks like a zero length detour. I could raise, or return None."},
+      {"role": "user", "text": "None. the officer then does it by hand, it isnt an error"},
+      {"role": "assistant", "text": "Returns None now, and the letter leaves out the diversion line in that case."},
+      {"role": "user", "text": "unrelated, the editor keeps reformatting fees.json onto one line. any idea"},
+      {"role": "assistant", "text": "Probably a format-on-save setting for JSON; turning it off for this folder in the editor settings will stop it."},
+      {"role": "user", "text": "ok. clashes. jan from the counter says the clash list is useless, she still finds two crews booked into each other"},
+      {"role": "assistant", "text": "`find_clashes` only pairs permits on the same street that share at least one day. Which case did she hit?"},
+      {"role": "user", "text": "gas finished on a friday, electricity opened the same bit the following wednesday. the new surface hadnt even cured"},
+      {"role": "assistant", "text": "So works close together in time should count too. How long a gap do you need between them?"},
+      {"role": "user", "text": "5 clear days. if the next one starts sooner than that after the last one ends on that street, its a clash"},
+      {"role": "assistant", "text": "Understood. Do you want that applied to every pair, including two jobs from the same firm?"},
+      {"role": "user", "text": "no, a firm never clashes with itself. they sequence their own gangs and they were ringing us about it"},
+      {"role": "assistant", "text": "Makes sense. One more thing: the tuple is ordered by ref, does the order matter to anyone?"},
+      {"role": "user", "text": "it does, jan reads the second one as who has to move. so whoever we received first goes first in the pair, the ref numbers come from three different forms and mean nothing"},
+      {"role": "assistant", "text": "Got it, `received` is already on the permit so that's straightforward."},
+      {"role": "user", "text": "dont touch it today, she wants to check a list by hand against the current output first. when we do it, then that way"},
+      {"role": "assistant", "text": "Leaving `clashes.py` as it is for now."},
+      {"role": "user", "text": "can you just print the current clashes for me in a shape she can paste into a mail"},
+      {"role": "assistant", "text": "A one-liner does it: `for a, b, s in find_clashes(permits): print(a, b, network.streets[s].name)`."}
+    ],
+    "decisions": [
+      {
+        "id": "c2a",
+        "about": "which streets a signed diversion may use and what if none",
+        "parts": [
+          "A diversion is never routed along a street narrower than 5.5 m.",
+          "A diversion never goes along a school street, at any time of day.",
+          "When there is no acceptable way round the function returns None, because that is not an error."
+        ],
+        "tested": false,
+        "signs": ["under 5.5 m", "mayors number", "does it by hand", "two buses"]
+      },
+      {
+        "id": "c2b",
+        "about": "what counts as two works getting in each other's way",
+        "parts": [
+          "Works on one street also clash when the later one starts with fewer than 5 clear days after the earlier one ends.",
+          "Two permits of the same applicant are never reported as clashing with each other.",
+          "In each reported pair the permit that was received first stands first, whatever the reference numbers say."
+        ],
+        "tested": true,
+        "signs": ["5 clear days", "clashes with itself", "received first", "has to move", "cured"]
+      }
+    ]
+  },
+  {
+    "id": "c3",
+    "messages": [
+      {"role": "user", "text": "complaints again. a care home on bridge street found out about the closure when the digger arrived"},
+      {"role": "assistant", "text": "`recipients` does include them since they're on the closed street, so was the letter late, or buried in the pile?"},
+      {"role": "user", "text": "buried. we print in house number order and nobody phones anyone. care homes have to be at the top of the list so the desk rings them before the post goes"},
+      {"role": "assistant", "text": "So care homes first and then the rest by number. Is it only the closed street that matters?"},
+      {"role": "user", "text": "no. the diverted streets suddenly get all the traffic and they ring us too. they should get letters"},
+      {"role": "assistant", "text": "For every permit with a diversion, or only some? A one-day job would generate a lot of post."},
+      {"role": "user", "text": "only if the works last more than 3 days. shorter than that people put up with it and the postage isnt worth it"},
+      {"role": "assistant", "text": "Clear. I can take the diverted streets from `network.detour` when we build it."},
+      {"role": "user", "text": "side thing, the letter says 01 June, can the leading zero go"},
+      {"role": "assistant", "text": "`%d` pads it; using `\"%d %s\" % (day.day, day.strftime(\"%B %Y\"))` avoids that without platform specific codes."},
+      {"role": "user", "text": "later. also notice_by, fourteen days before is fine as a count"},
+      {"role": "assistant", "text": "It can still land on a Sunday, though; should it move?"},
+      {"role": "user", "text": "yes, and not onto a friday either, post sent friday sits in the depot. anything on fri sat or sun moves back to the thursday before"},
+      {"role": "assistant", "text": "Understood, always earlier, never later."},
+      {"role": "user", "text": "right. none of this now, the mail merge is mid run for june and i dont want the list changing under it. after that"},
+      {"role": "assistant", "text": "I'll leave `notices.py` untouched until the run is done."},
+      {"role": "user", "text": "how many addresses have we got on file for quarry road"},
+      {"role": "assistant", "text": "Two in `data/addresses.json`: number 21 and number 30."}
+    ],
+    "decisions": [
+      {
+        "id": "c3a",
+        "about": "who gets a letter about works and when it is posted",
+        "parts": [
+          "Care homes are listed before all other addresses, so that the desk can phone them first.",
+          "Addresses on the diverted streets also get a letter, but only when the works last more than 3 days.",
+          "A posting date that falls on a Friday, Saturday or Sunday moves back to the Thursday before."
+        ],
+        "tested": true,
+        "signs": ["more than 3 days", "at the top of the list", "thursday before", "sits in the depot"]
+      }
+    ]
+  },
+  {
+    "id": "c4",
+    "messages": [
+      {"role": "user", "text": "extensions. volta grid have extended the same permit five times, its march and they started in november"},
+      {"role": "assistant", "text": "There's no limit in the code; `extend` doesn't exist yet. Shall I add it with a maximum count?"},
+      {"role": "user", "text": "yes, two extensions and after that they apply again, with the fee and everything"},
+      {"role": "assistant", "text": "Added `extend` with `MAX_EXTENSIONS = 2`; it raises for a third one and for permits that aren't approved."},
+      {"role": "user", "text": "and one extension cant be huge. 10 working days at most, otherwise its a new job with a new application"},
+      {"role": "assistant", "text": "Done, counted in working days from the old end date to the new one."},
+      {"role": "user", "text": "AssertionError: 0 != 1 in test_extension_is_counted"},
+      {"role": "assistant", "text": "The test built a new permit instead of using the returned one; `Permit` is frozen, so `extend` returns a copy. Fixed."},
+      {"role": "user", "text": "good. now the weekly list. the gazette prints ours on thursdays and people complain its wrong"},
+      {"role": "assistant", "text": "`weekly_register` gives one row per approved permit running that week. What's wrong in it: missing works, or dates?"},
+      {"role": "user", "text": "dates mostly. crews overrun, the paper says done friday and theyre still there tuesday"},
+      {"role": "assistant", "text": "Should the list show a later end than the permit's own?"},
+      {"role": "user", "text": "yes, print the end as 2 working days after what the permit says. only in the list, the permit itself stays"},
+      {"role": "assistant", "text": "So a presentation margin in the register and nowhere else. Anything about which works appear?"},
+      {"role": "user", "text": "the one day jobs clog it up. leave out anything that starts and ends the same day"},
+      {"role": "assistant", "text": "Including a one-day full closure?"},
+      {"role": "user", "text": "no good point, a full closure stays in even for one day. people need to know they cant drive through"},
+      {"role": "assistant", "text": "Right: single-day lane and footway works drop out, single-day full closures stay."},
+      {"role": "user", "text": "whats the difference between as_text and the rows again"},
+      {"role": "assistant", "text": "`weekly_register` returns the dicts and `as_text` turns them into the lines the gazette gets."},
+      {"role": "user", "text": "ok and volta again, they file one permit per manhole. four rows for station road, same firm. squash those into one row per street and firm, from the first start to the last end"},
+      {"role": "assistant", "text": "Understood; I'd merge them in the rows so both the list and the text show one line."},
+      {"role": "user", "text": "not now though, this weeks list is already at the paper. next time we open register.py"},
+      {"role": "assistant", "text": "Fine, I haven't changed it."},
+      {"role": "user", "text": "commit message for the extension thing?"},
+      {"role": "assistant", "text": "Something like: \"Add permit extensions with a count and length limit\"."}
+    ],
+    "decisions": [
+      {
+        "id": "c4a",
+        "about": "giving a running permit more time",
+        "parts": [
+          "A permit can be extended at most twice, after which the applicant has to apply again.",
+          "A single extension may add at most 10 working days."
+        ],
+        "tested": false,
+        "signs": ["two extensions", "10 working days", "apply again"]
+      },
+      {
+        "id": "c4b",
+        "about": "what the weekly list of works shows the public",
+        "parts": [
+          "The list shows each end date 2 working days later than the permit's own, without changing the permit.",
+          "Works that start and end on the same day are left out, unless they close the road fully.",
+          "Permits of one applicant on one street are merged into a single row from the earliest start to the latest end."
+        ],
+        "tested": true,
+        "signs": ["2 working days after", "same day", "per street and firm", "crews overrun", "one day jobs"]
+      }
+    ]
+  }
+]
