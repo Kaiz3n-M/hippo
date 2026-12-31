@@ -85,6 +85,8 @@ values that differ must never be folded together.
   little less than they say.
 - **What the session has seen** is read from hippo-mem's receipts (`hippo-mem last`): notes shown whole to this session since it started or was last compacted. Without the hooks, or with two sessions of the project
   at once, nothing counts as seen, and only the last notes give way. Those left out because they were seen are named in the reply, as the record can be wrong: a subagent's `recall` looks like the session's own.
+- **Three things the build does otherwise than the counts above**, written before it is measured: the notes that the added ones belong to never give way to them, as they are read beside each other; an added note is at
+  most 600 characters, as in the prompt hook; and nothing of a conversation is added where the caller sets a `budget`.
 - **Each step can be turned on alone** (bar 7).
 
 ## Files

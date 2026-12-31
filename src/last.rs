@@ -497,6 +497,21 @@ fn ready(conn: &Connection) -> Result<bool> {
     Ok(conn.prepare_cached(q)?.exists([])?)
 }
 
+/// The memories `session` has had whole since it began or was last compacted.
+/// None where nothing is written down.
+pub fn seen(conn: &Connection, session: &str) -> HashSet<i64> {
+    let q = format!(
+        "SELECT i.id FROM receipt_items i JOIN receipts r ON r.seq = i.seq
+         WHERE r.session = ?1 AND i.why = 'shown' AND instr(r.flags, '{}') = 0 AND r.seq >= coalesce(
+           (SELECT max(seq) FROM receipts WHERE session = ?1 AND via = 'start' AND instr(flags, '{}') = 0), 0)",
+        flag::SUBAGENT,
+        flag::RESUMED
+    );
+    let read = || conn.prepare_cached(&q)?.query_map([session], |r| r.get(0))?.collect();
+    let found: rusqlite::Result<HashSet<i64>> = read();
+    found.unwrap_or_default()
+}
+
 /// Of the notes that the last start of `session` was to give, `ids` were not
 /// printed: its record says so before they come with a prompt.
 pub fn missed(conn: &Connection, session: &str, ids: impl Iterator<Item = i64>) -> Result<()> {

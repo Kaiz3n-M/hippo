@@ -88,6 +88,7 @@ mod versions;
 mod waiting;
 mod when;
 mod whole;
+mod wide;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -207,6 +208,18 @@ struct Cli {
         global = true
     )]
     first_note: Option<bool>,
+    /// `recall` for more than ten notes: use the question's other wordings too, and
+    /// bring more of the conversation most of the notes are from (off by default).
+    #[arg(
+        hide_short_help = true,
+        long,
+        global = true,
+        env = "HIPPO_WIDE_RECALL",
+        value_name = "WHAT",
+        value_enum,
+        default_value_t
+    )]
+    wide_recall: wide::Setting,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
@@ -1215,6 +1228,7 @@ fn search_as_set(engine: &mut Engine, cli: &Cli) {
         p.name_min = engine::NAME_MIN;
     }
     p.close = !cli.strict;
+    p.wide = cli.wide_recall.into();
     p.stop_mistakes = cli.stop_mistakes;
     p.pass = !cli.no_look_back;
     p.asked_check = !cli.no_attribute_check;

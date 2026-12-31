@@ -105,6 +105,7 @@ pub struct Params {
     /// An agent that asks gets what is close as well as what matches (see
     /// `recall_asked`). Off with HIPPO_STRICT: only what matches.
     pub close: bool,
+    pub wide: Wide,
     /// Known mistakes are asked about and stopped (HIPPO_STOP_MISTAKES, see
     /// `guard`). Off, everything is as if there were no `avoid`.
     pub stop_mistakes: bool,
@@ -146,6 +147,7 @@ impl Default for Params {
             asked_check: true,
             qualifier_check: true,
             close: true,
+            wide: Wide::default(),
             stop_mistakes: crate::guard::ON_BY_DEFAULT,
             pass: true,
             tau_playbook_rr: 0.0,
@@ -197,7 +199,29 @@ pub struct Close {
     /// What the best match leads to (`Engine::leads_to`), wherever it stands
     /// in `hits` or if it is not there: for a reply, not for what is nearest.
     pub next: Vec<Hit>,
+    /// Of a wider search in which something matches, with `Params::wide`: the
+    /// nearest to the question and to each of its other wordings, each alone.
+    pub each: Vec<Vec<i64>>,
+    /// And all by the mean over them, nearest first.
+    pub order: Vec<i64>,
 }
+
+/// What `recall` with more than ten memories does beside today's order (see
+/// eval/arrive). Both off by default.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wide {
+    /// The other wordings of the question have their places in the reply.
+    pub wordings: bool,
+    /// More comes from the conversation that most of the reply is from.
+    pub conversation: bool,
+}
+
+/// How many memories of a wide reply must be from one conversation for more of
+/// it to come, and how many more.
+const TALK_LEAST: usize = 3;
+const TALK_MOST: usize = 3;
+/// How far down the memories near one wording count.
+const EACH: usize = 400;
 
 /// Raw scoring components of one candidate, kept separate so the benchmark
 /// can re-score under different `Params` without searching again.
@@ -885,13 +909,17 @@ struct Readers {
 struct Asked {
     own: Vec<f32>,
     further: Option<Vec<f32>>,
+    /// The vectors of each wording, by the first encoder and by the further ones.
+    each: [Vec<Vec<f32>>; 2],
 }
 
 impl Readers {
     fn read(&self, asks: &[&str]) -> Result<Asked> {
-        let read = |m: &Arc<dyn Encode>| m.ask_all(asks).map(|v| sentence::middle(&v));
+        let read = |m: &Arc<dyn Encode>| m.ask_all(asks).map(|v| (sentence::middle(&v), v));
         let (own, further) = rayon::join(|| read(&self.own), || self.further.as_ref().map(read));
-        Ok(Asked { own: own?, further: further.and_then(|q| q.map_err(further_failed).ok()) })
+        let (own, each) = own?;
+        let (further, more) = further.and_then(|q| q.map_err(further_failed).ok()).unzip();
+        Ok(Asked { own, further, each: [each, more.unwrap_or_default()] })
     }
 }
 
@@ -2651,9 +2679,18 @@ impl Engine {
         });
         let (cands, hints) = found?;
         let hits = self.matches(nss, query, cands.clone(), &hints, k, spread)?;
+        let timed = !hints.events.is_empty() || hints.window.is_some();
+        let wide =
+            spread == Spread::Best && self.params.wide != Wide::default() && !hits.is_empty() && !timed;
+        let mut each = Vec::new();
         let order = match (readers, read) {
             (Err(e), _) | (_, Some(Err(e))) => Err(e),
-            (Ok(_), Some(Ok(asked))) => self.by_meaning(nss, &asked).map(Some),
+            (Ok(_), Some(Ok(asked))) => {
+                if wide && self.params.wide.wordings {
+                    each = self.by_each(nss, &asked)?;
+                }
+                self.by_meaning(nss, &asked).map(Some)
+            }
             (Ok(_), None) => Ok(None),
         };
         let words: HashMap<i64, f32> =
@@ -2687,6 +2724,7 @@ impl Engine {
             false => HashSet::new(),
         };
         let top = order.iter().map(|o| o.1).find(|id| !ended.contains(id));
+        let all: Vec<i64> = if wide && by_meaning { order.iter().map(|o| o.1).collect() } else { vec![] };
         order.retain(|(_, id)| hits.iter().take(kept).all(|h| h.memory.id != *id));
         let fits = |(score, id): (f32, i64)| {
             let h = Hit { memory: self.doc(id)?.mem.clone(), score };
@@ -2719,7 +2757,7 @@ impl Engine {
             };
             order.sort_by(|a, b| place(b).total_cmp(&place(a)));
         }
-        let nearest = order
+        let nearest: Vec<Hit> = order
             .into_iter()
             .filter_map(fits)
             .filter(|h| {
@@ -2730,7 +2768,12 @@ impl Engine {
             })
             .take(k)
             .collect();
-        Ok((hits, Close { hits: nearest, mixed, next }))
+        // What the reply may hold of the user's own is what it may today.
+        let known: HashSet<i64> = hits.iter().chain(&nearest).map(|h| h.memory.id).collect();
+        for ids in &mut each {
+            ids.retain(|&id| known.contains(&id) || !personal(id) && fits((0.0, id)).is_some());
+        }
+        Ok((hits, Close { hits: nearest, mixed, next, each, order: all }))
     }
 
     /// A second step: "who reviews changes to the service Petra owns?" is
@@ -2996,6 +3039,68 @@ impl Engine {
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
         Ok(out)
+    }
+
+    /// The memories of `nss` nearest to each wording by itself. The question
+    /// alone is one wording.
+    fn by_each(&self, nss: &[&str], asked: &Asked) -> Result<Vec<Vec<i64>>> {
+        let [own, further] = &asked.each;
+        let one = |(i, v): (usize, &Vec<f32>)| {
+            let a = Asked { own: v.clone(), further: further.get(i).cloned(), each: Default::default() };
+            Ok(self.by_meaning(nss, &a)?.into_iter().take(EACH).map(|x| x.1).collect())
+        };
+        own.iter().enumerate().map(one).collect()
+    }
+
+    /// Memory `id`, if it is live here and hidden by nothing.
+    pub fn shows(&self, id: i64) -> Result<Option<Hit>> {
+        let d = self.doc(id).map(|d| Hit { memory: d.mem.clone(), score: 0.0 });
+        Ok(d.filter(|_| !self.hides(id).unwrap_or(true)))
+    }
+
+    /// For a wide reply that shows `shown`: which of these come from the
+    /// conversation that most of them do, if at least `TALK_LEAST`, and up to
+    /// `TALK_MOST` others that were noted in it, the first in `order` first.
+    /// Nothing the session has `seen`, nor what a reply leaves out elsewhere;
+    /// not the conversation that goes on, which the agent has before it.
+    pub fn of_conversation(
+        &self,
+        nss: &[&str],
+        query: &str,
+        shown: &[i64],
+        seen: &HashSet<i64>,
+        order: &[i64],
+    ) -> Result<(Vec<i64>, Vec<Hit>)> {
+        let from = crate::origin::sessions(&self.conn, shown);
+        let mut best: (&str, Vec<i64>) = ("", vec![]);
+        for (_, s) in from.iter().filter(|(_, s)| self.session.as_deref() != Some(s)) {
+            let ids: Vec<i64> = from.iter().filter(|(_, x)| x == s).map(|x| x.0).collect();
+            if ids.len() > best.1.len() {
+                best = (s, ids);
+            }
+        }
+        let (session, of) = best;
+        if of.len() < TALK_LEAST {
+            return Ok((vec![], vec![]));
+        }
+        let hidden = self.hidden()?;
+        let place: HashMap<i64, usize> = order.iter().enumerate().map(|(n, id)| (*id, n)).collect();
+        let fits = |id: &i64| {
+            let idx = nss.iter().filter(|ns| **ns != GLOBAL).filter_map(|ns| self.indexes.get(*ns));
+            let d = idx.filter_map(|i| i.get(*id)).find(|d| d.alive)?;
+            let ok = !shown.contains(id)
+                && !seen.contains(id)
+                && !hidden.contains(id)
+                && !crate::playbook::is_memory(&d.mem)
+                && crate::inject::of(&d.mem).is_none()
+                && crate::stack::asks::fits(query, &d.mem)
+                && d.mem.text.chars().count() <= crate::named::WHOLE;
+            ok.then(|| Some((*place.get(id)?, Hit { memory: d.mem.clone(), score: 0.0 })))?
+        };
+        let mut found: Vec<(usize, Hit)> =
+            crate::origin::from_session(&self.conn, session)?.iter().filter_map(fits).collect();
+        found.sort_by_key(|x| x.0);
+        Ok((of, found.into_iter().take(TALK_MOST).map(|x| x.1).collect()))
     }
 
     /// Every live memory of `nss` by how close the encoders find it to `text`;
