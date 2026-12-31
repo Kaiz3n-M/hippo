@@ -14,7 +14,7 @@ impl Place {
         let d = std::env::temp_dir().join(format!("hippo-forget-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("shop")).unwrap();
-        Place(d)
+        Place(dunce::canonicalize(d).unwrap())
     }
 
     fn hippo(&self, args: &[&str]) -> Command {
@@ -23,6 +23,7 @@ impl Place {
             .args(args)
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)
+            .env("USERPROFILE", &self.0)
             .env("HIPPO_HOME", self.0.join("home"))
             .env("HIPPO_NO_MODEL", "1")
             .env_remove("HIPPO_DB")
@@ -254,6 +255,7 @@ impl Place {
         c.args(args)
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)
+            .env("USERPROFILE", &self.0)
             .env("HIPPO_HOME", self.0.join("home"))
             .env("HIPPO_NO_MODEL", "1")
             .env_remove("HIPPO_DB")
@@ -320,7 +322,7 @@ impl Place {
     fn transcript(&self, sid: &str, cwd: &Path, said: &str) {
         let dir = self.0.join("claude/projects/p");
         std::fs::create_dir_all(&dir).unwrap();
-        let line = json!({"type": "user", "sessionId": sid, "cwd": std::fs::canonicalize(cwd).unwrap(),
+        let line = json!({"type": "user", "sessionId": sid, "cwd": dunce::canonicalize(cwd).unwrap(),
                           "timestamp": "2026-01-10T10:00:00.000Z",
                           "message": {"role": "user", "content": said}});
         std::fs::write(dir.join(format!("{sid}.jsonl")), format!("{line}\n")).unwrap();
@@ -355,7 +357,7 @@ fn what_past_sessions_still_say_is_said_without_saying_it() {
     let dir = p.0.join("claude/projects/p");
     std::fs::create_dir_all(&dir).unwrap();
     let line = json!({"type": "user", "sessionId": "11111111-1111-1111-1111-111111111111",
-                      "cwd": std::fs::canonicalize(p.0.join("shop")).unwrap(), "timestamp": "2026-01-10T10:00:00.000Z",
+                      "cwd": dunce::canonicalize(p.0.join("shop")).unwrap(), "timestamp": "2026-01-10T10:00:00.000Z",
                       "message": {"role": "user", "content": said}});
     std::fs::write(dir.join("11111111-1111-1111-1111-111111111111.jsonl"), format!("{line}\n")).unwrap();
     // Saved by hand: no session is noted, and there is no index yet.
