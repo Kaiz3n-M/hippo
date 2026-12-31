@@ -1,0 +1,33 @@
+{
+ "t": {
+  "bin": "hippo-heading",
+  "sha256": "e5671822f9c18258f305acbb94a8620cdc1c30fd4d07446d3b37602b94038500",
+  "setup": [
+   "--all-notes",
+   "4000"
+  ],
+  "env": {}
+ },
+ "a": {
+  "bin": "hippo-heading",
+  "sha256": "e5671822f9c18258f305acbb94a8620cdc1c30fd4d07446d3b37602b94038500",
+  "setup": [
+   "--all-notes",
+   "4000"
+  ],
+  "env": {
+   "HIPPO_NOTES_HEAD": "applies"
+  }
+ },
+ "n": {
+  "bin": "hippo-heading",
+  "sha256": "e5671822f9c18258f305acbb94a8620cdc1c30fd4d07446d3b37602b94038500",
+  "setup": [
+   "--all-notes",
+   "4000"
+  ],
+  "env": {
+   "HIPPO_NOTES_HEAD": "name"
+  }
+ }
+}
