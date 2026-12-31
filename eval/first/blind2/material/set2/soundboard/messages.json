@@ -1,0 +1,61 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "tuner says the app did nothing sensible on an old upright that was nearly a semitone flat yesterday. can you look at that flow?"},
+  {"decision": "c2a", "text": "I want to tidy up the job screen where a tuner notes a replaced string. Yesterday Marit swapped a broken bass string on a grand, and when the office tried to order a spare afterwards they couldn't work out from the job what had actually been fitted. Please look at what the screen asks for and what gets saved to the job, and change it so that the office and the next tuner can rely on it."},
+  {"decision": "c3a", "text": "add the room humidity to the visit screen properly, the current free text box is a mess and nobody fills it the same way"},
+  {"decision": "c3b", "text": "Complaint from the bench: Ove glued a bridge crack on Tuesday, started the timer on the bench screen, and when he came back next morning he couldn't tell whether it was safe to take the clamps off. The screen had reset or lost track, he isn't sure which, and another glued job on the same bench got mixed into it. Go through the timer code and make it behave for real workshop use."},
+  {"decision": "c4a", "text": "a customer rang annoyed that we reminded her about tuning again, she'd had us round not long ago. check the reminder job"},
+  {"decision": "c4b", "text": "We took apart a 1920s grand for restoration last month and now that it's going back together there's a tray of dampers and two bags of screws that nobody can place with certainty. I'd like the software to help with this from the start of a job. Look at how part labels are generated and printed when an instrument is dismantled, and improve it so this can't happen with the next one."},
+  {"decision": "c5a", "text": "the booking page let someone put a visit on Jonas's thursday that he can't possibly make. find out how that happened"},
+  {"decision": "c5b", "text": "Two tuners were out in the valley yesterday where there is basically no reception. One of them says the sheet she filled in was gone when she got back to town, and the other ended up with two copies of the same visit in the office system, one of them half empty. Can you trace what the app does with a sheet while there's no signal and afterwards, and fix whatever loses or doubles things?"},
+  {"decision": "c5c", "text": "the concert hall wants a tuning for the pianist on the 14th. set up the booking flow so the office can enter it without workarounds"},
+  {"decision": "c6a", "text": "A customer has come back with an estimate we gave them for new hammers and restringing quite a while ago and expects the same price. The office didn't know whether it still applied, and when they opened it the total didn't match what the parts and hours would give today. Please look at how estimates are put together and how their validity is handled, and fix what is wrong there."},
+  {"decision": "c6b", "text": "we need to lend mrs. halvorsen a piano while her grand is in the shop for eight weeks. can the system handle that? if not, add it"},
+  {"decision": "c6c", "text": "An insurer is disputing a scratch on the lid of an upright we had in for action work. We have a handful of photos on the job, but none of them shows the lid from the front, we can't say when they were taken, and two seem to belong to another instrument. I want the picture documentation in the app to be solid enough that we can answer this kind of question next time."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Ingrid was locked out this morning. She asked for a password reset, the mail with the link arrived nearly an hour later, and when she clicked it the page said the link was no longer valid. She tried twice more with the same result and in the end I had to set a temporary one by hand. Can you go through the staff sign-in and reset flow and find out what is going wrong?"},
+  {"quiet": 2, "text": "the older tuners can't read the app in sunlight. can we get bigger text and a high contrast theme?"},
+  {"quiet": 3, "text": "We are getting a new computer for the office next week and last time setting it up took a whole day of guessing. The installer stopped halfway with a message about a missing Python version, and the desktop shortcut pointed nowhere. Please go through the installer script and make it run from start to end on a clean machine, with readable errors when something is missing."},
+  {"quiet": 4, "text": "the apprentices say their training diary won't let them add an entry for last week. have a look"},
+  {"quiet": 5, "text": "For the workshop's seventy-fifth year we want to redo the public page about our history. There are about a dozen old newspaper adverts and a text from the founder's granddaughter. I'd like a timeline layout that reads well on a small screen, with a caption under each advert, and without pulling in a large new framework just for this one page. Can you propose something and build a first version?"},
+  {"quiet": 6, "text": "the search box in the help pages returns nothing for words with æ or ø. fix it"}
+ ],
+ "ordinary": [
+  "run the python tests again and only show me the ones that fail",
+  "what does this decorator actually do? explain it in two sentences",
+  "rename svc_utils to something that says what's in it",
+  "yes go ahead, but don't touch anything under migrations",
+  "commit that with a short message, no emoji please",
+  "the typescript build is complaining about an unused import, clean it up",
+  "can you bump the linter and see if anything new shows up",
+  "show me the diff before you change anything else"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "the reminder run is due monday and last time we got two complaints. walk me through who it picks and why"},
+   {"decision": null, "text": "ok. where does it get the last visit date from?"},
+   {"decision": null, "text": "fix it then, and add a test with the two customers from the complaints as made-up examples"},
+   {"decision": null, "text": "run the tests"},
+   {"decision": "c5a", "text": "while we're here, people who answer a reminder should get offered times. look at what slots the tuner's day offers them"},
+   {"decision": null, "text": "that looks fine, commit both separately"},
+   {"decision": null, "text": "and write two lines for the changelog"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "the estimate pdf for restoration work looks wrong, the labour lines don't add up. can you dig in?"},
+   {"decision": null, "text": "show me the function that sums them"},
+   {"decision": null, "text": "yes change it, but keep the layout of the pdf as it is"},
+   {"decision": null, "text": "the variable names in there are awful, rename them while you're at it"},
+   {"decision": "c6b", "text": "this customer will also want a piano at home while we have theirs. can that go on the same job?"},
+   {"decision": null, "text": "good. run everything once more and then commit"}
+  ]},
+  {"messages": [
+   {"decision": "c5b", "text": "a tuner says the app spins forever when saving a sheet in a basement flat. find out what happens there"},
+   {"decision": null, "text": "can you reproduce it with the network turned off in the emulator?"},
+   {"decision": null, "text": "ok do the fix, smallest change you can"},
+   {"decision": null, "text": "add some logging around it so we can see it next time"},
+   {"decision": null, "text": "typecheck fails now, sort that out"},
+   {"decision": null, "text": "fine. commit and push to a branch, not main"}
+  ]}
+ ]
+}

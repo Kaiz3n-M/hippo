@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "A customer on Larch Close rang the office, quite cross. Their dog was loose in the front garden when the cleaner turned up, because they had no idea anyone was coming that day. I've looked in the Elixir app and I can't tell when or whether a message went to them. Can you find the code that sends the heads-up about visits, work out what happened for this address, and fix it?"},
+  {"decision": "c2a", "text": "it was minus three this morning and two of the lads said the app still had them starting at 7 with the pole system. can the app do something about frosty days?"},
+  {"decision": "c2b", "text": "Jordan found a cracked pane at a house on Fenwick Road yesterday and just carried on. The owner saw it in the evening and is now saying we did it. I can't find anything in the office app that helps us answer them. Please look at what the phone app lets a cleaner record when they spot damage, and build whatever is missing so we are not left in this position again."},
+  {"decision": "c3a", "text": "rain stopped the tuesday round halfway and the eleven houses left have just vanished from the schedule. sort out where they go"},
+  {"decision": "c3b", "text": "We've signed up a new customer at 4 Alder Rise. I added them in the office app and the scheduling dropped them onto the end of a Thursday round that works the other side of town, so the cleaner would have had to drive across and back for one house. Their first visit date also looks odd. Can you look at how a new address gets slotted in and make it do something sensible?"},
+  {"decision": "c4a", "text": "cleaner couldn't get round the back at number 18, gate bolted. the app only lets them mark it done or not done. what should happen? please fix"},
+  {"decision": "c4b", "text": "One of our newer cleaners told me they went up a ladder to do a dormer window on a three storey house because the job sheet listed it and the app gave no sign there was anything to think about. Nothing bad happened, but it could have. I want the Kotlin app and the office side to treat high windows and roof work properly. Have a look at what we store about each property now and propose the change, then make it."},
+  {"decision": "c5a", "text": "Mr Bell phoned to say they're away till spring and don't want visits for now. where do i put that so he doesn't get cleaned or billed?"},
+  {"decision": "c5b", "text": "A customer with a conservatory says we did the glass roof on the last two visits and charged for it both times, but they only expected it now and then. Another says theirs hasn't been done since spring. The roof extra seems to be just a tick box on the property. Can you go through how the scheduler decides when it goes on a visit and put it right, including what the cleaner sees on the day?"},
+  {"decision": "c5c", "text": "lady at 7 Mill Lane says the front windows are all streaky from yesterday. log it in the app and get it put right, whatever that involves"},
+  {"decision": "c6a", "text": "Priya has rung in with flu and won't be back this week. Priya has two full days of houses booked, some of them regulars who are particular about access, and at the moment the office app just shows them all still assigned to Priya. I need a way to get that work covered without ringing everyone by hand. Please look at the assignment code and build what's needed."},
+  {"decision": "c6b", "text": "sam did a whole morning out at the reservoir cottages with no signal and half the visits aren't in the office system. find out where they went"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Maureen in the office couldn't get back into the web app this morning. She used the forgotten password link, the email arrived twenty minutes later, and by then the link said it had expired. She tried three times and in the end I had to change it for her from the Elixir console. Can you look at the reset flow and find out why the email is slow or the expiry so short?"},
+  {"quiet": 2, "text": "the app icon looks blurry on the newer handsets and the start screen logo is stretched. can you fix the assets?"},
+  {"quiet": 3, "text": "I went to check on the nightly copy of the office database and the newest file in the backup folder is nine days old. The cron entry is still there, so I think the backup script has been failing without telling anyone, maybe the disk is full. Please find out what is wrong, get it producing files again, and make it shout by email if it ever fails in future."},
+  {"quiet": 4, "text": "new starter on monday. what do i need to do to get a phone ready for them? give me a step by step list"},
+  {"quiet": 5, "text": "Our list of who we buy cloths and filters from lives partly in a spreadsheet and partly in people's heads. I'd like a simple page in the office app with each supplier's name, phone, email, what they sell us and our account number with them, with editing and a search box. Nothing clever. Can you add the table, the migration and the page in the same style as the other admin screens?"},
+  {"quiet": 6, "text": "for month end i need the van mileage log totalled per van, with any missing days flagged. can you write the sql?"}
+ ],
+ "ordinary": [
+  "run mix test and paste me just the failing ones",
+  "what does that with block in the controller do if the second step fails?",
+  "rename get_stuff to list_properties, and update the callers",
+  "ok do it, but leave the migrations alone",
+  "commit this as two commits, refactor first",
+  "the gradle build is moaning about a deprecated api, which file is it?",
+  "format the sql file, keywords in capitals",
+  "explain what a genserver is in two sentences"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "forecast says storms thursday afternoon. show me what the app does today if a crew has to pack up early"},
+   {"decision": null, "text": "which module is that in?"},
+   {"decision": null, "text": "write a test for a day where only half the houses got done"},
+   {"decision": null, "text": "ok make it pass"},
+   {"decision": "c1a", "text": "the people whose visit moves will need to hear about it. sort that side too"},
+   {"decision": null, "text": "let me read the wording before anything goes out"},
+   {"decision": null, "text": "fine, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "we keep arguing with customers about the backs of houses not being done. let's look at how a visit gets marked in the phone app"},
+   {"decision": null, "text": "the buttons are too close together, space them out"},
+   {"decision": null, "text": "build a debug apk so i can try it"},
+   {"decision": null, "text": "crash on opening a visit, NullPointerException in VisitScreen.kt. fix"},
+   {"decision": null, "text": "works now. add a free text note field for the cleaner"},
+   {"decision": "c6b", "text": "and check that note isn't lost if they're somewhere with no bars when they save it"},
+   {"decision": null, "text": "show me the diff"},
+   {"decision": null, "text": "ship it to the test phones"}
+  ]},
+  {"messages": [
+   {"decision": "c5c", "text": "i want a report of complaints about poor work over the last quarter. start by showing me how they're stored"},
+   {"decision": null, "text": "write the query grouped by cleaner and month"},
+   {"decision": null, "text": "add a total row at the bottom"},
+   {"decision": null, "text": "why is march showing twice?"},
+   {"decision": null, "text": "good, save it under reports/ with a sensible name"},
+   {"decision": null, "text": "and put a link to it on the office dashboard"}
+  ]}
+ ]
+}

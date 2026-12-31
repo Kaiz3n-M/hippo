@@ -1,0 +1,8 @@
+{"name": "derailleur",
+ "what": "The workshop software (TypeScript, SQLite, a small Python script for the tag printer) of a bicycle repair shop: job intake, price quotes, workshop planning, e-bike batteries, loaner bikes, pickup messages and service history",
+ "quiet": ["the dark theme of the counter screen",
+  "the nightly database backup to the office disk",
+  "the keyboard shortcuts of the counter screen",
+  "the built-in help pages for new staff",
+  "the sounds the program plays on errors",
+  "the torque value lookup table for mechanics"]}

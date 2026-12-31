@@ -1,0 +1,8 @@
+{"name": "tinter",
+ "what": "The software (Python server, Kotlin tablet app at the mixing bench) of a car body shop mixing its own paint: colour lookup, weighing, camera readings, cup labels, pot life, leftovers and solvent records.",
+ "quiet": ["the holiday calendar of the workers",
+  "the photos of damage taken when a car arrives",
+  "the nightly backup of the office database",
+  "the screen in the customers' waiting corner",
+  "the reminder for the compressor's yearly service",
+  "clocking in and out at the workshop door"]}

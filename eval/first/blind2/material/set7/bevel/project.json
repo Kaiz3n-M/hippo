@@ -1,0 +1,10 @@
+{"name": "bevel",
+ "what": "Workshop software (C# desktop app, Python edger driver) for an optician who grinds and fits lenses: frame tracing, blank choice, edging, drilled mounts, final checks, job queue",
+ "quiet": [
+  "the staff holiday and shift calendar",
+  "the help pages built into the app",
+  "the diary of appointments for eye tests",
+  "the dark theme and text size settings",
+  "the automatic update of the desktop app",
+  "the monthly turnover chart for the owner"
+ ]}

@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Aylin in trench 3 says the stickers coming off the little printer are useless once the bag has been in a wet crate overnight, and twice this week the finds assistant couldn't tell which bag was which back at the hut. She is fed up and so is the finds assistant. Can you look at what the tablet sends to the printer when a bag is made up and sort it out? I think the code is in the Kotlin app somewhere, but I have never had to open that part and I don't know what it is meant to produce."},
+  {"decision": "c1b", "text": "A level taken off the site level this morning shows up in the record as 1.42 when the layer is obviously around 34 m above sea level. Fix how those readings get into the record."},
+  {"decision": "c2a", "text": "The surveyor dropped off today's file from the total station and the import on the hut laptop went through without a word, but half the points landed somewhere out in the estuary and a few that we already had from Monday now appear twice. I don't know if the file was in a different grid or if our loader is just taking whatever it gets. Please go through the Python import and make it behave properly with files like this, because the next one arrives Friday."},
+  {"decision": "c2b", "text": "We lifted a coin and two brooch fragments from the same spot today and the app only let me enter them as one line. Change the entry for objects like these so that works."},
+  {"decision": "c3a", "text": "I was drawing up the matrix for the north end of trench 2 and the diagram has gone mad: a pit fill is showing as earlier than the layer the pit was cut through, and there's a loop somewhere because the drawing never finishes laying out. I don't know who typed what. Can you have a look at how relationships are entered and drawn, and fix it so we can trust the picture again? The supervisor wants it for the interim report next week."},
+  {"decision": "c4a", "text": "Two tablets in different trenches both have a context 214 today, one is a wall and one is a ditch fill. Sort out how the numbers get given out."},
+  {"decision": "c4b", "text": "The director signed off the sheets for trench 1 last Friday, then a student noticed the soil colour was wrong on one of them and simply could not do anything about it from the tablet. Someone else apparently did manage to change a signed sheet the week before, and I can't tell how. I need you to look at what sign-off actually does in the app and on the server, and make editing afterwards work the way it should."},
+  {"decision": "c5a", "text": "The environmental specialist is coming on the 14th and the list of soil samples waiting for flotation is a jumble. Can you fix the sample entry and that list?"},
+  {"decision": "c5b", "text": "We now have over two thousand pictures on the server with names like IMG_4471.jpg and descriptions such as 'trench' or nothing at all. Writing the archive report is going to be impossible like this. Please change what the app does with the name and description when a photo is taken, so we stop adding to the mess. Existing ones can stay as they are for now."},
+  {"decision": "c5c", "text": "The pottery totals for context 118 on the tablet don't match the bags on the shelf. Look at how the sherds are tallied and fix whatever is wrong."},
+  {"decision": "c6a", "text": "Marek and Jo were both working on the sheet for the big rubbish pit yesterday, each on their own tablet, out of signal. When they got back to the hut and synced, Marek's whole description had vanished and only Jo's interpretation was left. We recovered it from Marek's tablet by luck because they hadn't closed the app. Please find out what the server does in this situation and put it right before it happens again."},
+  {"decision": "c6b", "text": "A skeleton has just turned up at the bottom of trench 4, so check the app is ready for recording it and change whatever is needed."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Nobody can get into the admin page of the server since the laptop was restarted this morning. It asks for the name and password, takes them, shows the spinning wheel and then drops me straight back on the empty login form with no error at all. Tried two browsers and a private window, same thing. The server log has a line about a session cookie being rejected. Can you work out why and get me back in? I need it before the end of the day."},
+  {"quiet": 2, "text": "Add a way to mark on the weekly volunteers' rota who has done the trench safety induction, so I don't put an untrained person down for Monday."},
+  {"quiet": 3, "text": "We keep losing hand tools. At the end of last week we were two trowels, a mattock and the long tape short, and nobody could say who had them. There is a borrowed equipment list in the app but it only notes that something went out, not whether it came back, and you can't see it by person. Could you make it so that each loan is closed when the thing is returned, and so I can pull up everything still out on Friday afternoon?"},
+  {"quiet": 4, "text": "The first aid register won't save an entry if the time of the accident is after midnight UTC but still evening here. Please fix that."},
+  {"quiet": 5, "text": "Several of the older volunteers can't read the tablet outdoors. The text is small and thin, and the dark theme that somebody switched on turns into a mirror in the sun. I tried raising the font size in Android settings but our app ignores it completely. Can you make the app respect the system text size, add a high contrast light theme, and put the choice somewhere a person can reach it without digging through menus?"},
+  {"quiet": 6, "text": "The help pages inside the app for new diggers have dead links on every page. Can you find out why and fix them?"}
+ ],
+ "ordinary": [
+  "run the server tests again and just show me the ones that fail",
+  "what does this gradle warning about a deprecated api actually mean?",
+  "rename that variable from tmp2 to something a human can read",
+  "yes go ahead, but don't touch the database migrations",
+  "commit what we have with a short message",
+  "explain what the spatial index in that query is doing, briefly",
+  "the emulator is crawling again, any setting that helps?",
+  "bump the python dependencies one minor version and see if anything breaks"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "new tablet arrived for trench 5 and i want it making context records today. check how it will get its numbers"},
+   {"decision": null, "text": "ok. show me where that lives in the server code"},
+   {"decision": null, "text": "and what happens if it has no signal all day?"},
+   {"decision": null, "text": "fine, make that change and run the tests"},
+   {"decision": "c6a", "text": "while you're in the sync code, one sheet edited on the old and new tablet at once worries me. look at that too"},
+   {"decision": null, "text": "write me a test that reproduces it first"},
+   {"decision": null, "text": "good. commit both separately"}
+  ]},
+  {"messages": [
+   {"decision": "c5a", "text": "we're taking a lot of soil from the hearth tomorrow and the sample screen is clumsy. tidy it up"},
+   {"decision": null, "text": "the save button is off the bottom of the screen on the small tablet"},
+   {"decision": null, "text": "better. can you show me a diff of just the layout file"},
+   {"decision": null, "text": "why is the build taking four minutes now"},
+   {"decision": null, "text": "ok leave the build for later, finish the sample screen"},
+   {"decision": null, "text": "commit it"}
+  ]},
+  {"messages": [
+   {"decision": "c3a", "text": "trench 2 supervisor says adding a 'cuts' relationship takes too many taps. make that entry quicker"},
+   {"decision": null, "text": "before you change it, explain how it's stored in postgis or postgres or wherever"},
+   {"decision": null, "text": "yes do it, keep the old screen reachable until i've tried it"},
+   {"decision": null, "text": "the diagram preview is very slow with 300 boxes, profile it"},
+   {"decision": "c5b", "text": "different thing: photos of that section are impossible to find afterwards. can you improve how they're labelled when taken?"},
+   {"decision": null, "text": "run the app tests"},
+   {"decision": null, "text": "ship it to the test tablet"}
+  ]}
+ ]
+}

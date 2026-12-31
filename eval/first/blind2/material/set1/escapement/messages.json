@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "a customer brought back a diver's watch with fog under the glass, three weeks after we serviced it. i looked at the job in the counter app and i can't tell whether it was ever checked for leaks, or with what result, before it went out. can you go through how the app handles that check from bench to handover and make sure this can't slip through again? i need something to show the customer too."},
+  {"decision": "c2a", "text": "customer swears their watch came in with the original bracelet and we have no note of it. fix the intake form so this can't happen."},
+  {"decision": "c2b", "text": "we opened a chronograph this week that we serviced last spring and the oil on the escapement has gone gummy. i suspect it came from an old bottle, but i have no way of knowing which oil or grease went into which job, or when any bottle was opened. could you add something to the ruby app so the bench can keep track of this, without it being a chore for the watchmaker while working?"},
+  {"decision": "c3a", "text": "the mantel clock job was quoted at 180 and now needs a new mainspring on top. make the app deal with that."},
+  {"decision": "c3b", "text": "mr hallam collected a pocket watch yesterday and asked for the old crown and the cracked crystal we replaced. nobody could find them, and nobody could say whether they had been thrown out, put in the scrap tin or were still in a tray somewhere. it was awkward at the counter. please look at what the app records about parts we take out and make it so we always know where they are."},
+  {"decision": "c3c", "text": "the receipt we print at collection says nothing about a guarantee. can you add it and have the app know when one is still running?"},
+  {"decision": "c4a", "text": "the rust tool passed a 1960s hand-wound watch yesterday that i would not let out of the door: fine lying flat, but it gains a lot crown down and the amplitude drops badly after a day. then the same afternoon it failed a modern automatic that was perfectly good. please look at how the tool decides pass or fail from the timing machine readings and tell me what it actually does before changing it."},
+  {"decision": "c4b", "text": "a 1950s military watch came in with a dial that sets off the geiger counter. what should the app do with a job like this? build it in."},
+  {"decision": "c5a", "text": "the safe is filling up. i counted 23 finished watches and two clocks that have been sitting there, some since the summer before last, a few with nothing paid. we have rung some of them once, i think, but nothing is written down. can you make the counter app chase these properly, so that we know who has been told what and when, and what we are going to do about the ones that never turn up?"},
+  {"decision": "c5b", "text": "mrs okafor wants us to fetch a longcase clock from their house for repair. can you set that up in the app, including getting it back to them?"},
+  {"decision": "c6a", "text": "i bought a box of about forty old movements at a house clearance, and we already have a drawer full from scrapped watches. yesterday i needed a balance staff for an old calibre and spent an hour going through them by hand. i want to be able to look up in the app what we have and what has already been taken from each one. how would you add that, and what would i need to type in to get started?"},
+  {"decision": "c6b", "text": "the job list on the bench screen shows things in a strange order and a promised one was missed on friday. sort it out."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "the counter computer logs us out while we are with a customer, and typing the long password again in front of them is slow. we are three people sharing that one machine and often the name at the top is the wrong person. is there a sensible way to switch between us quickly, with a short code each perhaps, and still have it lock when the shop is left alone? tell me the options before you build one."},
+  {"quiet": 2, "text": "the nightly database backup mail hasn't arrived since sunday. can you find out why and get it going again?"},
+  {"quiet": 3, "text": "the opening hours page on the website still shows last year's christmas closing and says we are open saturday afternoons, which we stopped doing in the autumn. people have turned up to a locked door. can you correct it, and make it so that i can change the normal hours and add one-off closing days myself from somewhere simple, without asking you or editing any code each time?"},
+  {"quiet": 4, "text": "add a staff holiday calendar to the app where the three of us can put in days off and see clashes."},
+  {"quiet": 5, "text": "the two bench computers are still on an operating system that stops getting security fixes soon. one of them has an old label printer on a usb serial adapter and i am nervous that an upgrade will break the driver. can you help me plan it: what to check first, what to save off, which machine to do first and how to get back if it goes wrong? we can only spare a machine on a monday."},
+  {"quiet": 6, "text": "the text on the counter screen is too small and pale for my eyes. make it bigger and darker."}
+ ],
+ "ordinary": [
+  "run cargo clippy and fix whatever it complains about",
+  "what's the difference between has_many through and has_and_belongs_to_many again?",
+  "rename the Cust model to Customer everywhere, carefully",
+  "commit that, message in one line, no push",
+  "ok do it, but only if the migration can be rolled back",
+  "bundle install fails on nokogiri, what now?",
+  "explain this lifetime error in main.rs in plain words",
+  "can you make the test run quieter, i only want to see failures"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c2a", "text": "i want to redo the intake screen, it takes too long with someone waiting at the counter. start by showing me what it saves now."},
+   {"decision": null, "text": "put the customer search at the top"},
+   {"decision": null, "text": "the tab order jumps around, fix that"},
+   {"decision": null, "text": "run the tests"},
+   {"decision": "c3a", "text": "also the estimate we give at intake: a job last week ended up well above it and the customer only learned at pickup. handle that."},
+   {"decision": null, "text": "show me the diff first"},
+   {"decision": null, "text": "good, commit both"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "the timing tool's output is hard to read at the bench. can you tidy it and check the pass/fail logic while you're at it?"},
+   {"decision": null, "text": "columns are misaligned when a value is negative"},
+   {"decision": null, "text": "yes, like that. add a --json flag too"},
+   {"decision": null, "text": "what does the unwrap on line 88 do if the machine is unplugged?"},
+   {"decision": null, "text": "handle it with a proper message then"},
+   {"decision": null, "text": "run cargo test and commit if green"}
+  ]},
+  {"messages": [
+   {"decision": "c6b", "text": "monday mornings we argue about what to start on. make the bench list decide it for us."},
+   {"decision": null, "text": "can it show the customer's surname next to each job number"},
+   {"decision": null, "text": "no, surname only, not the full name"},
+   {"decision": "c5a", "text": "some on that list are long done and just waiting to be picked up. deal with those, they clutter it."},
+   {"decision": null, "text": "what did you change in the model? short version"},
+   {"decision": null, "text": "write the migration and run it on the dev database only"},
+   {"decision": null, "text": "ok commit"}
+  ]}
+ ]
+}

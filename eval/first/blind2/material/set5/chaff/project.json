@@ -1,0 +1,2 @@
+{"name": "chaff", "what": "Software for a small coffee roastery (Python controller and service, TypeScript tablet screen, SQLite): roast control, green coffee lots, blends, cupping, bag labels, café orders and roaster upkeep",
+ "quiet": ["the holiday calendar for the roastery staff", "the nightly backup of the database file", "the setup script for a fresh roastery computer", "switching the tablet screen between two languages", "the music playlist on the shop speaker", "the opening hours display beside the shop door"]}

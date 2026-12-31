@@ -1,0 +1,63 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Three people sent in the same washed-out footbridge and the warden now has three separate entries to chase. Can you sort that out?"},
+  {"decision": "c2a", "text": "Last Saturday was a mess. Heavy rain was forecast from Thursday, the app still showed the work party at the north ridge as on, four people drove an hour to get there, and the leader had stayed at home assuming everyone else would do the same. I don't want a repeat of that this spring. Please look at how the server decides a party is happening and how people find out, and fix what's wrong."},
+  {"decision": "c2b", "text": "We're marking the new link path from the quarry to the mill next month. Make the server suggest a blaze colour for it when I add it."},
+  {"decision": "c3a", "text": "A family planned a Sunday walk in the route planner and got to the gorge section only to find a barrier across it. We had closed it on the Tuesday after the rockfall and the closure was in the database, I checked. But they say nothing on screen made them think twice when they put the walk together. Can you go through what someone planning a route actually sees for a closed stretch and change it so this doesn't happen again?"},
+  {"decision": "c3b", "text": "Sending a damage report with four photos from the valley just spins and then fails. Please fix the upload in the Kotlin app."},
+  {"decision": "c4a", "text": "Our inspector pulled up the due list this morning and it has the lakeside loop on it, which was walked five weeks ago, while the scree path under the col, which floods and slides every spring, is not due until autumn. That can't be right. Please look at the query that works out when each marked path is next due for a walk-through and correct how the date is calculated."},
+  {"decision": "c4b", "text": "The county wants our volunteer time for the year by the 15th. Can you make the server produce that report?"},
+  {"decision": "c4c", "text": "We've lost track of the brushcutter again. The shed book says nothing, two people think a third person has it, and meanwhile Saturday's crew needs it. I'd like the app to handle taking tools out and bringing them back properly, because the paper book plainly isn't working and I'm tired of ringing round the members to find things. Can you build that on top of the existing tool table in the server?"},
+  {"decision": "c5a", "text": "I want to put a work party on the crag path for the second week of May. Will the planner let me, and should it?"},
+  {"decision": "c5b", "text": "The printer needs the new sheet for the eastern valley by Friday. I ran the Python script and the proof that came out is so crowded around the village that you can't read the path names, and I can't send something like that to be printed and then sold to the public. Can you go through the layer list in the map script and sort out what gets drawn for the paper edition?"},
+  {"decision": "c6a", "text": "The signpost positions saved from my phone are landing in the middle of the stream, sometimes thirty metres off. Fix how the app records them."},
+  {"decision": "c6b", "text": "We had an angry phone call yesterday. A crew turned up with a chainsaw to clear the fallen ash on the stretch across the lower pasture, and the farmer had no idea anyone was coming. The sheep were in that field and the gate got left open while they unloaded. Please look at what the server does when a work party is scheduled and make sure the people who own the land hear about it properly."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "A member wrote that the password reset never works for them. They tap the link in the mail, the app opens on the ordinary login screen instead of the one for typing a new password, and the old one is of course still refused. They tried three times over two days. Can you follow the reset flow from the Go handler through to the deep link in the app and find where it gets lost?"},
+  {"quiet": 2, "text": "The nightly database backup job has been green all month, but I have never once restored one of the dumps. Set up a way to prove they can actually be restored, PostGIS extension and all."},
+  {"quiet": 3, "text": "One of our sponsors says their logo on the club's home page is squashed."},
+  {"quiet": 4, "text": "The secretary is after the minutes of the annual general meeting from 2019 and can't find them. The archive page lists some years twice and skips others, and two of the links give a not found error. I suspect it sorts on the date each file was added and not on the date of the meeting. Please check how the archive builds its list, repair the broken links and tell me which years we are actually missing."},
+  {"quiet": 5, "text": "In the dark theme the buttons on the settings screen are nearly invisible, dark grey on black. Please fix the contrast."},
+  {"quiet": 6, "text": "Two people ended up with the same bunk at the club hut for the first weekend in June. Both say the form told them it was confirmed, and the warden only found out when they both arrived with their sleeping bags. Can you look at what the reservation form does when two submissions come in close together, and make sure the second person is told the bunk is gone instead of being confirmed?"}
+ ],
+ "ordinary": [
+  "run the go tests and tell me what fails",
+  "what does this do: defer tx.Rollback(ctx)",
+  "rename HandlerV2 to Handler everywhere, v1 is long gone",
+  "yes go ahead, but don't touch the migration files",
+  "commit this with a short message",
+  "why is gradle taking four minutes on a clean build? have a look",
+  "can you explain the difference between the two Dockerfiles in this repo",
+  "bump the go version in CI to match what i have locally"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c1a", "text": "the warden says the damage list is full of doubles since the storm. have a look at how incoming ones are stored"},
+   {"decision": null, "text": "show me the table definition first"},
+   {"decision": null, "text": "ok. write it so the existing rows get cleaned up too, but print what you'd change before changing it"},
+   {"decision": null, "text": "run the tests"},
+   {"decision": "c3b", "text": "while we're here, some of these came in with no pictures although the person says they attached them. check the sending side in the app"},
+   {"decision": null, "text": "add a log line there so we can see it next time"},
+   {"decision": null, "text": "good. commit both separately"}
+  ]},
+  {"messages": [
+   {"decision": "c4c", "text": "i want a screen in the app for the shed: borrow a tool, give it back. start with the server endpoints"},
+   {"decision": null, "text": "use the same error format as the other handlers"},
+   {"decision": null, "text": "now the kotlin screen, keep it plain"},
+   {"decision": null, "text": "the build fails with unresolved reference: ToolDto. fix"},
+   {"decision": null, "text": "can you rename that to ToolItem while you're at it"},
+   {"decision": null, "text": "looks fine, commit"}
+  ]},
+  {"messages": [
+   {"decision": "c2a", "text": "the leader of sunday's work party wants to know if it's still on, the river is very high. what does the server go by?"},
+   {"decision": null, "text": "where in the code is that"},
+   {"decision": null, "text": "ok make the status show on the first screen of the app, not three taps down"},
+   {"decision": null, "text": "run it on the emulator and tell me if the layout breaks on a small screen"},
+   {"decision": "c6b", "text": "also if it does go ahead it crosses the farm below the weir. handle letting them know"},
+   {"decision": null, "text": "show me the text before anything gets sent"},
+   {"decision": null, "text": "yes, but leave sending switched off on staging"},
+   {"decision": null, "text": "commit and push to a branch"}
+  ]}
+ ]
+}

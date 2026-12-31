@@ -1,0 +1,8 @@
+{"name": "hemline",
+ "what": "A command-line formatter and checker (written in Rust, with a TypeScript editor plugin) for teams' Python and TypeScript code: import sorting, line wrapping, suppression comments, automatic fixes, configuration files, exit codes and caching.",
+ "quiet": ["the project's documentation website and its search box",
+  "the install script for macOS and Linux",
+  "shell tab completions for bash and zsh",
+  "the benchmark suite that times very large repositories",
+  "how outside authors register a new rule plugin",
+  "the crash report printed when the program panics"]}

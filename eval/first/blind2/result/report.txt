@@ -1,0 +1,278 @@
+42 projects; the build b968533c5693ec11416e8fc29dc1214eeb317a1785c4e157b404bf4d727e8f60
+
+
+## small, 621 to 708 notes; 1594 of 1686 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. needed parts in view at tasks, at least +10 points, lower end above +4 | 48.6% to 68.0%, +19.4 (14.9 to 23.9) | held |
+| 2. tasks with all parts in view, more | 162 to 276 of 504 | held |
+| 3. notes at `open` messages, no more | 425 to 249 at 252 messages | held |
+| 3. notes at `ordinary` messages, no more | 942 to 493 at 336 messages | held |
+| 4. `open` messages with any note, at most 21 more | 111 to 115 of 252 | held |
+| 5. notes at a task, at most 1,500 characters, on average 2.2 times | at most 1970; 609 to 859, 1.41 times | **missed** |
+| 7. off, and without a server, the released program's bytes | 1218 of 1218 the same | held |
+
+Bar 2 goes by the parts that a note says. With a part that no note says counted as missed: 137 to 242 of 504.
+
+The server chose at 1581 of 1631 messages that brought notes, at 478 of 497 tasks. At 5 its answer came too late; at 45 it leaves the choice to the hook. Load 2.9 to 9.9.
+
+Beside the bars:
+
+| | parts in view | | all parts | |
+|---|---|---|---|---|
+| long reports, 252 | 39.9% | 70.7% | 74 | 150 |
+| short ones, 252 | 57.3% | 65.3% | 88 | 126 |
+| decisions over two conversations, 168 | 44.7% | 55.7% | 34 | 53 |
+| - their parts from the earlier one, 144 | 46.5% | 45.8% | 63 | 64 |
+| - from the later one, 168 | 43.2% | 58.5% | 49 | 84 |
+| decisions of one conversation, 336 | 50.5% | 74.1% | 128 | 223 |
+
+| project | parts in view | | |
+|---|---|---|---|
+| canopy | 31.9% | 51.4% | +19.4 |
+| decibel | 49.3% | 64.6% | +15.3 |
+| escapement | 34.0% | 61.8% | +27.8 |
+| platen | 56.9% | 68.1% | +11.1 |
+| squeegee | 36.1% | 33.3% | -2.8 |
+| tailboard | 33.6% | 68.5% | +34.9 |
+| counterweight | 56.9% | 88.9% | +31.9 |
+| fader | 35.4% | 79.2% | +43.8 |
+| sillage | 22.2% | 66.8% | +44.6 |
+| soundboard | 57.2% | 68.9% | +11.7 |
+| stepstone | 47.9% | 62.5% | +14.6 |
+| trowel | 52.8% | 75.7% | +22.9 |
+| backdrop | 49.3% | 72.9% | +23.6 |
+| bouquet | 25.7% | 47.2% | +21.5 |
+| derailleur | 47.9% | 70.8% | +22.9 |
+| needle | 56.9% | 77.1% | +20.1 |
+| tinter | 51.4% | 80.6% | +29.2 |
+| waymark | 41.7% | 53.5% | +11.8 |
+| apiary | 52.8% | 61.1% | +8.3 |
+| chisel | 44.4% | 52.8% | +8.3 |
+| downlink | 50.7% | 70.1% | +19.4 |
+| hemline | 41.7% | 50.0% | +8.3 |
+| penstock | 46.5% | 86.1% | +39.6 |
+| worktop | 70.1% | 90.3% | +20.1 |
+| belay | 62.5% | 63.9% | +1.4 |
+| chaff | 82.6% | 86.8% | +4.2 |
+| fairlead | 53.5% | 83.3% | +29.9 |
+| standpipe | 58.3% | 72.2% | +13.9 |
+| theodolite | 45.1% | 81.2% | +36.1 |
+| welt | 62.5% | 78.5% | +16.0 |
+| cellophane | 35.7% | 55.0% | +19.3 |
+| crayon | 23.6% | 43.8% | +20.1 |
+| halter | 60.4% | 82.6% | +22.2 |
+| lanyard | 35.4% | 68.8% | +33.3 |
+| recess | 45.8% | 70.8% | +25.0 |
+| umbrella | 47.2% | 63.9% | +16.7 |
+| bevel | 59.7% | 71.5% | +11.8 |
+| breadboard | 37.5% | 50.7% | +13.2 |
+| burner | 54.2% | 74.3% | +20.1 |
+| clutch | 72.2% | 80.6% | +8.3 |
+| fairway | 61.1% | 74.7% | +13.6 |
+| masthead | 49.3% | 50.0% | +0.7 |
+
+Of the notes at tasks 888 of 1784, now 1279 of 2505 belong to the decision; 7 and 8 say what was replaced.
+Sessions of several messages, off: 20.0 notes and 3575 characters a session, 145 notes again.
+Sessions of several messages, on: 13.7 notes and 2542 characters a session, 129 notes again.
+
+## large, 1621 to 1708 notes; 1594 of 1686 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. needed parts in view at tasks, at least +10 points, lower end above +4 | 44.0% to 66.5%, +22.4 (18.1 to 26.7) | held |
+| 2. tasks with all parts in view, more | 142 to 267 of 504 | held |
+| 3. notes at `open` messages, no more | 495 to 441 at 252 messages | held |
+| 3. notes at `ordinary` messages, no more | 923 to 599 at 336 messages | held |
+| 4. `open` messages with any note, at most 21 more | 139 to 142 of 252 | held |
+| 5. notes at a task, at most 1,500 characters, on average 2.2 times | at most 1975; 577 to 886, 1.53 times | **missed** |
+| 7. off, and without a server, the released program's bytes | 1218 of 1218 the same | held |
+
+Bar 2 goes by the parts that a note says. With a part that no note says counted as missed: 122 to 236 of 504.
+
+The server chose at 1271 of 1734 messages that brought notes, at 435 of 498 tasks. At 8 its answer came too late; at 455 it leaves the choice to the hook. Load 3.5 to 12.1.
+
+Beside the bars:
+
+| | parts in view | | all parts | |
+|---|---|---|---|---|
+| long reports, 252 | 33.9% | 68.7% | 57 | 144 |
+| short ones, 252 | 54.2% | 64.3% | 85 | 123 |
+| decisions over two conversations, 168 | 39.7% | 53.1% | 26 | 48 |
+| - their parts from the earlier one, 144 | 41.0% | 44.4% | 55 | 61 |
+| - from the later one, 168 | 37.9% | 56.3% | 41 | 79 |
+| decisions of one conversation, 336 | 46.2% | 73.2% | 116 | 219 |
+
+| project | parts in view | | |
+|---|---|---|---|
+| canopy | 25.0% | 53.5% | +28.5 |
+| decibel | 39.6% | 71.5% | +31.9 |
+| escapement | 34.0% | 59.0% | +25.0 |
+| platen | 58.3% | 81.9% | +23.6 |
+| squeegee | 34.0% | 48.6% | +14.6 |
+| tailboard | 24.6% | 50.6% | +26.0 |
+| counterweight | 54.2% | 83.3% | +29.2 |
+| fader | 27.1% | 79.2% | +52.1 |
+| sillage | 18.3% | 58.5% | +40.1 |
+| soundboard | 48.9% | 71.7% | +22.8 |
+| stepstone | 41.7% | 58.3% | +16.7 |
+| trowel | 45.1% | 75.7% | +30.6 |
+| backdrop | 38.2% | 57.6% | +19.4 |
+| bouquet | 25.7% | 45.1% | +19.4 |
+| derailleur | 36.1% | 70.8% | +34.7 |
+| needle | 46.5% | 72.2% | +25.7 |
+| tinter | 51.4% | 86.1% | +34.7 |
+| waymark | 39.6% | 56.2% | +16.7 |
+| apiary | 52.8% | 63.9% | +11.1 |
+| chisel | 27.8% | 47.2% | +19.4 |
+| downlink | 50.7% | 70.1% | +19.4 |
+| hemline | 41.7% | 51.4% | +9.7 |
+| penstock | 42.4% | 86.1% | +43.7 |
+| worktop | 61.8% | 86.1% | +24.3 |
+| belay | 54.2% | 66.0% | +11.8 |
+| chaff | 63.2% | 89.6% | +26.4 |
+| fairlead | 51.4% | 80.6% | +29.2 |
+| standpipe | 38.9% | 69.4% | +30.6 |
+| theodolite | 42.4% | 63.9% | +21.5 |
+| welt | 57.6% | 70.1% | +12.5 |
+| cellophane | 39.9% | 54.4% | +14.6 |
+| crayon | 20.8% | 46.5% | +25.7 |
+| halter | 60.4% | 82.6% | +22.2 |
+| lanyard | 35.4% | 59.0% | +23.6 |
+| recess | 48.6% | 72.9% | +24.3 |
+| umbrella | 50.0% | 66.7% | +16.7 |
+| bevel | 56.9% | 71.5% | +14.6 |
+| breadboard | 34.7% | 47.2% | +12.5 |
+| burner | 52.1% | 58.3% | +6.2 |
+| clutch | 63.9% | 80.6% | +16.7 |
+| fairway | 61.1% | 71.9% | +10.8 |
+| masthead | 52.1% | 55.6% | +3.5 |
+
+Of the notes at tasks 798 of 1653, now 1243 of 2564 belong to the decision; 3 and 6 say what was replaced.
+Sessions of several messages, off: 19.9 notes and 3612 characters a session, 103 notes again.
+Sessions of several messages, on: 15.7 notes and 2878 characters a session, 111 notes again.
+
+## near, no bar: each project alone, 66 to 83 notes; 1594 of 1686 parts are in a note
+
+| bar | | |
+|---|---|---|
+| 1. needed parts in view at tasks, at least +10 points, lower end above +4 | 57.1% to 63.2%, +6.1 (2.0 to 10.2) | no bar |
+| 2. tasks with all parts in view, more | 194 to 241 of 504 | no bar |
+| 3. notes at `open` messages, no more | 214 to 104 at 252 messages | no bar |
+| 3. notes at `ordinary` messages, no more | 409 to 247 at 336 messages | no bar |
+| 4. `open` messages with any note, at most 21 more | 59 to 59 of 252 | no bar |
+| 5. notes at a task, at most 1,500 characters, on average 2.2 times | at most 1603; 610 to 661, 1.08 times | no bar |
+
+Bar 2 goes by the parts that a note says. With a part that no note says counted as missed: 167 to 215 of 504.
+
+The server chose at 1174 of 1214 messages that brought notes, at 464 of 485 tasks. At 8 its answer came too late; at 32 it leaves the choice to the hook. Load 3.4 to 11.9.
+
+Beside the bars:
+
+| | parts in view | | all parts | |
+|---|---|---|---|---|
+| long reports, 252 | 50.7% | 64.6% | 88 | 131 |
+| short ones, 252 | 63.5% | 61.7% | 106 | 110 |
+| decisions over two conversations, 168 | 53.2% | 52.0% | 43 | 43 |
+| - their parts from the earlier one, 144 | 52.1% | 43.4% | 70 | 59 |
+| - from the later one, 168 | 53.8% | 56.3% | 63 | 74 |
+| decisions of one conversation, 336 | 59.0% | 68.8% | 151 | 198 |
+
+| project | parts in view | | |
+|---|---|---|---|
+| canopy | 36.1% | 61.1% | +25.0 |
+| decibel | 52.1% | 67.4% | +15.3 |
+| escapement | 42.4% | 50.7% | +8.3 |
+| platen | 68.1% | 61.1% | -6.9 |
+| squeegee | 48.6% | 37.5% | -11.1 |
+| tailboard | 52.4% | 71.2% | +18.9 |
+| counterweight | 62.5% | 81.2% | +18.8 |
+| fader | 50.0% | 81.2% | +31.2 |
+| sillage | 37.5% | 50.8% | +13.3 |
+| soundboard | 77.2% | 76.1% | -1.1 |
+| stepstone | 50.0% | 60.4% | +10.4 |
+| trowel | 67.4% | 74.3% | +6.9 |
+| backdrop | 52.1% | 58.3% | +6.3 |
+| bouquet | 32.6% | 44.4% | +11.8 |
+| derailleur | 54.2% | 56.2% | +2.1 |
+| needle | 65.3% | 79.2% | +13.9 |
+| tinter | 62.5% | 50.0% | -12.5 |
+| waymark | 54.2% | 56.9% | +2.8 |
+| apiary | 63.9% | 75.0% | +11.1 |
+| chisel | 51.4% | 56.9% | +5.6 |
+| downlink | 52.8% | 67.4% | +14.6 |
+| hemline | 61.1% | 51.4% | -9.7 |
+| penstock | 57.6% | 81.9% | +24.3 |
+| worktop | 70.1% | 70.8% | +0.7 |
+| belay | 77.1% | 72.2% | -4.9 |
+| chaff | 88.2% | 81.2% | -6.9 |
+| fairlead | 62.5% | 70.8% | +8.3 |
+| standpipe | 63.9% | 80.6% | +16.7 |
+| theodolite | 45.1% | 64.6% | +19.4 |
+| welt | 69.4% | 62.5% | -6.9 |
+| cellophane | 47.4% | 39.4% | -7.9 |
+| crayon | 39.6% | 34.7% | -4.9 |
+| halter | 60.4% | 68.8% | +8.3 |
+| lanyard | 37.5% | 54.9% | +17.4 |
+| recess | 56.9% | 70.1% | +13.2 |
+| umbrella | 55.6% | 58.3% | +2.8 |
+| bevel | 72.2% | 66.0% | -6.2 |
+| breadboard | 50.7% | 54.9% | +4.2 |
+| burner | 45.8% | 50.7% | +4.9 |
+| clutch | 76.4% | 73.6% | -2.8 |
+| fairway | 70.3% | 73.3% | +3.1 |
+| masthead | 56.9% | 55.6% | -1.4 |
+
+Of the notes at tasks 980 of 1859, now 1142 of 2022 belong to the decision; 7 and 6 say what was replaced.
+Sessions of several messages, off: 13.2 notes and 2226 characters a session, 227 notes again.
+Sessions of several messages, on: 8.5 notes and 1476 characters a session, 121 notes again.
+
+## Time
+
+| bar | | |
+|---|---|---|
+| 6. 621 notes, server, first message, long: median +20, 95% +60 | 94 to 86, -9; at 95% -5; 45 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server, later message, long: median +20, 95% +60 | 95 to 92, -3; at 95% +7; 45 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server, first message, short: median +20, 95% +60 | 97 to 65, -31; at 95% -11; 45 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server, later message, short: median +20, 95% +60 | 97 to 66, -31; at 95% -11; 45 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server hangs, first message, long: median +30 | 92 to 110, +18; at 95% -12; 15 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server hangs, first message, short: median +30 | 100 to 115, +16; at 95% +19; 15 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, no server, first message, long: median +30 | 97 to 95, -2; at 95% -9; 15 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, no server, first message, short: median +30 | 97 to 96, -1; at 95% -1; 15 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server started 0 s before, first message, long: median +30 | 110 to 110, -0; at 95% -4; 6 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server started 0 s before, first message, short: median +30 | 117 to 125, +8; at 95% -0; 6 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server started 0.25 s before, first message, long: median +30 | 141 to 148, +6; at 95% -7; 6 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server started 0.25 s before, first message, short: median +30 | 157 to 111, -46; at 95% -269; 6 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server started 1 s before, first message, long: median +30 | 149 to 151, +2; at 95% -3; 6 times; load 3.8 to 4.8 | held |
+| 6. 621 notes, server started 1 s before, first message, short: median +30 | 155 to 125, -31; at 95% -12; 6 times; load 3.8 to 4.8 | held |
+| 6. 1621 notes, server, first message, long: median +20, 95% +60 | 98 to 87, -11; at 95% +3; 45 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server, later message, long: median +20, 95% +60 | 97 to 90, -7; at 95% +5; 45 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server, first message, short: median +20, 95% +60 | 99 to 54, -45; at 95% -4; 45 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server, later message, short: median +20, 95% +60 | 99 to 54, -45; at 95% -9; 45 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server hangs, first message, long: median +30 | 98 to 113, +15; at 95% -12; 15 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server hangs, first message, short: median +30 | 103 to 120, +17; at 95% +22; 15 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, no server, first message, long: median +30 | 96 to 99, +2; at 95% -2; 15 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, no server, first message, short: median +30 | 97 to 98, +0; at 95% -7; 15 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server started 0 s before, first message, long: median +30 | 109 to 120, +11; at 95% +2; 6 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server started 0 s before, first message, short: median +30 | 123 to 126, +3; at 95% +4; 6 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server started 0.25 s before, first message, long: median +30 | 144 to 151, +7; at 95% +2; 6 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server started 0.25 s before, first message, short: median +30 | 143 to 125, -18; at 95% +4; 6 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server started 1 s before, first message, long: median +30 | 153 to 157, +5; at 95% +8; 6 times; load 3.7 to 3.6 | held |
+| 6. 1621 notes, server started 1 s before, first message, short: median +30 | 163 to 125, -39; at 95% -7; 6 times; load 3.7 to 3.6 | held |
+| 6. 10000 notes, server, first message, long: median +30, 95% +60 | 113 to 102, -11; at 95% -3; 45 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server, later message, long: median +30, 95% +60 | 112 to 99, -13; at 95% -5; 45 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server, first message, short: median +30, 95% +60 | 118 to 107, -11; at 95% +1; 45 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server, later message, short: median +30, 95% +60 | 113 to 106, -6; at 95% +7; 45 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server hangs, first message, long: median +30 | 113 to 131, +18; at 95% +3; 15 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server hangs, first message, short: median +30 | 116 to 134, +18; at 95% +47; 15 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, no server, first message, long: median +30 | 116 to 113, -2; at 95% +9; 15 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, no server, first message, short: median +30 | 115 to 114, -1; at 95% +8; 15 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server started 0 s before, first message, long: median +30 | 120 to 133, +12; at 95% -7; 6 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server started 0 s before, first message, short: median +30 | 131 to 130, -1; at 95% +7; 6 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server started 0.25 s before, first message, long: median +30 | 135 to 142, +7; at 95% +23; 6 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server started 0.25 s before, first message, short: median +30 | 146 to 135, -12; at 95% +11; 6 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server started 1 s before, first message, long: median +30 | 163 to 171, +8; at 95% -7; 6 times; load 3.6 to 4.8 | held |
+| 6. 10000 notes, server started 1 s before, first message, short: median +30 | 163 to 155, -8; at 95% +3; 6 times; load 3.6 to 4.8 | held |
+
+MISSED: 5 (notes at a task, at most 1,500 characters, on average 2.2 times)

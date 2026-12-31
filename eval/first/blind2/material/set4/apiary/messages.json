@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "A member has complained that someone they hardly know turned up at their out-apiary last weekend and said they had found the location in the members' system. The committee is taking it seriously. Can you go through every page, export and map where a colony's location can show up, tell me who can currently see it in each place, and close whatever shouldn't be open? Please write up what you changed so I can report back at the next meeting."},
+{"decision": "c1b", "text": "The treasurer says several people haven't paid this year and are still using everything. Can you sort out what the system does about that?"},
+{"decision": "c2a", "text": "One of our members nearly took a honey crop off while the strips had only just come out, and only stopped because their mentor noticed. The treatment was entered in the records, but the system didn't say anything about harvesting. Could you look at how a treatment record is stored and what, if anything, it tells the keeper about when they may take honey again? I'd like it to be clear and correct for each of the treatments we list."},
+{"decision": "c2b", "text": "We need the list of jars allowed on the association's stall at Saturday's market. Can you make the system check which batches qualify?"},
+{"decision": "c3a", "text": "An inspector called on one of our members on Monday and suspects foulbrood. The member logged the inspection in the app and, as far as I can tell, the system just saved it like any other visit and nothing else happened. Please check what it does with an inspection result like that, tell me what you find, and put right whatever is wrong. This is a serious disease, so treat it as urgent."},
+{"decision": "c3b", "text": "We have five new beginners this spring and nobody has sorted mentors for them. Can you get the matching in the app working properly?"},
+{"decision": "c4a", "text": "Yesterday a woman rang about a swarm in her apple tree and three of our collectors drove out to it, while another call in the next village sat untouched all afternoon until the bees had moved into a chimney. Please look at how a reported cluster gets offered to someone, what happens when they accept or don't answer, and fix it so this can't happen again. Swarm season is only just starting."},
+{"decision": "c4b", "text": "The queen rearing group want somewhere in the system to keep their grafting and mating records. Can you add it?"},
+{"decision": "c5a", "text": "The honey spinner came back late and sticky last August and the next person on the list lost a weekend waiting for it. People are getting fed up, and the committee would like the system to help instead of leaving it all to whoever happens to remember. Can you look at the booking pages for the spinner, see what actually happens from request to return, and tell me where it falls down before you change anything?"},
+{"decision": "c5b", "text": "Wax exchange day is in three weeks. Can you make the system handle people handing in old wax and getting foundation back?"},
+{"decision": "c6a", "text": "Several members say they got a flurry of messages from their hive scales during the cold snap, at all hours, and one says they've now switched them off altogether, which rather defeats the purpose. Can you look at the Python on the scales and the sending side in the web app, work out what triggers a warning and why there were so many, and make them useful again? The log from the Brook Lane scale would be a good place to start."},
+{"decision": "c6b", "text": "The extractor went straight from one member to the next without anything being checked. Can you make the system stop that?"}
+],
+"open": [
+{"quiet": 1, "text": "The secretary has a box of scanned committee minutes going back to the eighties and wants them in the system where people can search them. Some are typed, some are photos of handwriting, and the file names are all over the place. Can you suggest how to store and index them in our setup, what it would cost in disk space, and how we'd get any text out of the handwritten pages? A plan first, please."},
+{"quiet": 2, "text": "The photos from the summer open day load terribly slowly on the gallery page. Can you generate thumbnails?"},
+{"quiet": 3, "text": "A few older members say the sign-in link in their email has already expired or says it was used when they click it. I suspect some mail programs open links in advance to scan them, but I haven't confirmed it. Can you check how the emailed link is issued and consumed, find out from the logs what is really happening to these people, and fix it without making the sign-in any less safe?"},
+{"quiet": 4, "text": "Can you set up a poll so people can vote on the date of the summer outing? Three or four dates, one vote each."},
+{"quiet": 5, "text": "For the annual show we print certificates by hand from a word processor template and it takes a whole evening, with misspelt names every year. I'd like to enter the classes and winners once and get a print-ready PDF for all of them, with the chairman's signature image and a border. Can you work out the least fiddly way to do this from the Elixir app and build a first version?"},
+{"quiet": 6, "text": "We've recorded the winter evening talks. How would you embed them on the public site without the pages getting heavy?"}
+],
+"ordinary": [
+"run mix test and show me only the failing ones",
+"what does this line do: Enum.group_by(rows, & &1.member_id)",
+"rename the Folk context to Members, and update the aliases",
+"commit that with a short message, but don't push it yet",
+"yes, do it, as long as you take a copy of the sqlite file first",
+"the formatter check fails on CI and passes on my machine, any idea why?",
+"can you bump Phoenix to the latest patch release and check the changelog",
+"the dev server says port 4000 is already in use, find what's holding it"
+],
+"sessions": [
+{"messages": [
+{"decision": "c4a", "text": "A swarm call came in last night and nobody was told until morning. Can you trace how a call gets to a collector?"},
+{"decision": null, "text": "show me the log lines for that one"},
+{"decision": null, "text": "ok, fix it, and add a test that would have caught this"},
+{"decision": null, "text": "the test is slow, can you avoid the sleep in it?"},
+{"decision": null, "text": "show me the diff"},
+{"decision": null, "text": "good, commit it"}
+]},
+{"messages": [
+{"decision": "c5a", "text": "Two people have the honey spinner booked for the same weekend. Please look at the booking code."},
+{"decision": null, "text": "which of the two booked first?"},
+{"decision": null, "text": "write me a polite note to the second one that I can send myself"},
+{"decision": null, "text": "now stop it happening again, a database constraint if sqlite can do it"},
+{"decision": "c6b", "text": "Also, the last borrower says it arrived dirty. What does the system ask for between one loan and the next?"},
+{"decision": null, "text": "if that isn't enough to catch a dirty one, add what's needed, smallest version you can"},
+{"decision": null, "text": "run the tests and tell me if anything else broke"}
+]},
+{"messages": [
+{"decision": "c2b", "text": "A jar on our stall was questioned by a customer. Can you find out how the system decides what may be sold there?"},
+{"decision": null, "text": "which batch was it? search by the label number 0147"},
+{"decision": null, "text": "put that lookup on the admin page so the stall volunteers can use it"},
+{"decision": "c2a", "text": "That batch was taken off not long after a mite treatment. Check what the system made of the dates."},
+{"decision": null, "text": "explain the date comparison to me in plain words"},
+{"decision": null, "text": "ok, fix what's wrong and add a test"},
+{"decision": null, "text": "commit, but keep the admin page change in its own commit"}
+]}
+]
+}

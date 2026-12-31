@@ -1,0 +1,8 @@
+{"name": "standpipe",
+ "what": "Software for a volunteer fire brigade (Go server, Kotlin phone app, Python pager gateway): callout alerting, breathing apparatus and hose checks, qualifications, hydrant inspections, incident reports and crew availability.",
+ "quiet": ["the password reset for the web login",
+           "the nightly backup of the server's database",
+           "the recruitment page on the public website",
+           "the dark theme of the phone app",
+           "the list of long service medals and anniversaries",
+           "the minutes of the committee meetings"]}

@@ -1,0 +1,7 @@
+{"name": "platen", "what": "The job software (Go server, Svelte counter screen, Python file checks) of a small print shop: incoming artwork, booklets, sheet and roll labels, the large format queue, proofs, finishing and collection",
+ "quiet": ["the pin login on the counter screen",
+  "the nightly backup of the job database",
+  "dark mode and text size on the screens",
+  "setting up a new counter computer",
+  "searching for a customer by name or phone",
+  "the owner's yearly chart of jobs per month"]}

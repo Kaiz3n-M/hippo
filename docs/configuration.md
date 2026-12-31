@@ -153,7 +153,14 @@ hippo-mem setup claude-code --first-note          # from the next session on
 hippo-mem setup claude-code --first-note=false    # off again
 ```
 
-**It is off, because it missed its bar.** In a test on six new projects, 72 tasks, 17 points more of the needed parts of earlier decisions
+**It is off, because it missed a bar in each of two blind tests.** The second and larger one: 42 new projects, 504 tasks, and stores of about 680 and 1,680 notes.
+
+- Needed parts of earlier decisions in view went from 49 to 68% (+19.4 points, 95%: +14.9 to +23.9) and from 44 to 67% (+22.4, +18.1 to +26.7). Tasks with all parts in view that a note says went from 162 to 276 and from 142 to 267 of 504. Fewer notes came at messages that ask for nothing.
+- **The bar it missed: at most 1,500 characters of notes at a task.** There were up to 1,970 and 1,975. So it stays off, and this version gets no third test ([the record](../eval/first/blind2/RESULT.md)).
+- **It gains less near the limit of all notes:** +6.1 points (+2.0 to +10.2) for a project alone just above 4,000 tokens, and 13 of the 42 projects had fewer parts in view. Parts from the earlier of two conversations hardly gain, or lose.
+- This is about notes in view with replayed messages, not about tasks that agents solve.
+
+**The first test** was on six new projects, 72 tasks: 17 points more of the needed parts of earlier decisions
 came into view (37 to 55% with 679 notes in the store, 32 to 49% with 1,679). That is more than the 10 we had asked for, but the projects
 differ so much that the range reaches down to 3.8 and 2.4 points (95%), and we had asked for more than 4. In one of the six, and in two with the larger store, it was a little worse than before.
 Tasks with all parts in view that a note says went from 17 to 27 and from 12 to 23 of 72 (24 of the 245 parts are in no note; tasks with all their parts: from 10 to 15 and from 6 to 15). At messages that ask for nothing fewer notes came than before; at tasks

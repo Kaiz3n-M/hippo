@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "lift 2 at the harbour block sent the same door fault forty times overnight and we got a pile of jobs for it. sort out the intake"},
+  {"decision": "c2a", "text": "Yesterday a mechanic switched off the goods lift at the Norrgate offices to work on the door operator, and in the afternoon it was started again. The building manager says our system still showed it as out of service this morning, while two old faults from before the stop popped up as new. Please follow what happens in the services from switch-off through restart and fix what is wrong."},
+  {"decision": "c3a", "text": "a trapped passenger call last night went to someone 50 minutes away while another mechanic was around the corner. check the dispatch"},
+  {"decision": "c3b", "text": "We can't find the motor room key for the block on Vester Street. The app says it was returned, the cabinet hook is empty, and two mechanics each think the other one had it last. I'd like you to go through how handing out and returning keys is recorded, both in the Kotlin app and in the Go service behind it, and tighten it so we can always say who has which key."},
+  {"decision": "c4a", "text": "the planner put three maintenance visits in the same apartment block in one week, residents are fed up. fix the placement"},
+  {"decision": "c4b", "text": "An inspector asked to see the history for the suspension ropes on lift B in the Kanal building, and what we have is a few free-text remarks like \"ropes ok\" and one number without a unit. That is no use to anyone, and it was embarrassing to hand over. Please look at the rope check screen in the mechanic app and the service that stores it, and make it record proper measurements and act on them."},
+  {"decision": "c5a", "text": "Petter was alone in a shaft on friday and nobody noticed his phone had died for two hours. look at the lone worker check-in"},
+  {"decision": "c5b", "text": "The lift at Birkely 14 has been out again, I think it's the fourth or fifth callout this month, and each time a different mechanic resets it and leaves. The residents' association is now writing to our director. We have all the callouts on record, so the system should have made somebody notice this long ago. Find out what it does about a lift that keeps failing and make it do the job."},
+  {"decision": "c5c", "text": "Sana says the new on-call rota is unfair to them and I think they're right. look at how it gets checked"},
+  {"decision": "c6a", "text": "A building manager is disputing the availability figure in last month's report. They say their lift stood still for most of a week while we waited for a part, yet the report shows something above 99 percent. Please go through the calculation from the raw stop and start events to the number in the PDF, tell me where it goes wrong, and correct it before the next reports are sent out."},
+  {"decision": "c6b", "text": "a lift passed its statutory inspection with remarks and nothing seems to have happened in the system since. what should it do with that?"},
+  {"decision": "c6c", "text": "One of our building managers got eleven messages in a single night about a lift with a flickering sensor, full of internal fault codes they can't read, and then heard nothing at all when it was actually taken out of service the next day. Please look at what we send to managers and when, and rework it so it's something a person would want to receive."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The sales team keeps their list of prospective new buildings in our system, and they say it now holds the same address up to three times with different spellings, so two salespeople have been approaching the same owner. Can you find a sensible way to detect likely duplicates, show them side by side and let someone merge them without losing the notes on either entry?"},
+  {"quiet": 2, "text": "the mechanic app flips back to english after every update even though I chose polish. fix it"},
+  {"quiet": 3, "text": "IT wants the office web pages behind the company's single sign-on by the end of the quarter. At the moment each page has its own login form and its own session cookie. Please look at what we have, propose how to put an OpenID Connect flow in front of all of them in the Go services, and say what would need to be configured on the identity provider's side."},
+  {"quiet": 4, "text": "can we show which college course days each apprentice has attended this term? the current list is just blank"},
+  {"quiet": 5, "text": "Keeping track of tyre changes and services for the vans is a mess. The garage sends confirmations, somebody types them into the booking page, and twice this autumn a van turned up for a slot that had never been saved. Please look at the van booking form and its handler, find out why entries disappear, and add a clear confirmation once something is stored."},
+  {"quiet": 6, "text": "the canteen menu on the intranet shows last week's dishes on mondays. have a look"}
+ ],
+ "ordinary": [
+  "run go vet and the tests, tell me only what's broken",
+  "explain what this context.WithoutCancel call is doing here",
+  "rename the package misc to something less vague",
+  "yes, but keep the public function signatures as they are",
+  "commit what we have with a one line message",
+  "the gradle build is slow again, can you see what takes the time",
+  "bump the go version in go.mod and check it still builds",
+  "show me the diff first, then we'll talk"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "the on-duty coordinator says the stuck-passenger screen is confusing about who is being sent. let's look at how that gets chosen"},
+   {"decision": null, "text": "show me where the travel time comes from"},
+   {"decision": null, "text": "ok, change it and make the screen say why that person was picked"},
+   {"decision": null, "text": "add a table test for it"},
+   {"decision": "c5a", "text": "also, the one who goes out to these at night is usually on their own. what does the app do to make sure they're ok?"},
+   {"decision": null, "text": "fine, leave a todo for the rest and commit"},
+   {"decision": null, "text": "write me a short PR description"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "monthly reports go out on the 3rd and I don't trust the uptime number. walk me through how it's computed"},
+   {"decision": null, "text": "which table are the stop events in?"},
+   {"decision": null, "text": "fix it, but don't change the report layout"},
+   {"decision": null, "text": "regenerate last month's for one building so I can compare"},
+   {"decision": "c6c", "text": "and when that report is ready, how does the building manager hear about it? check what we actually send them"},
+   {"decision": null, "text": "good. run the tests"},
+   {"decision": null, "text": "commit it in two pieces"}
+  ]},
+  {"messages": [
+   {"decision": "c1a", "text": "a new controller model is going in at two sites next week and its codes look different. we need them to come through into jobs"},
+   {"decision": null, "text": "here's the vendor sheet, codes are E followed by three digits. write the parser"},
+   {"decision": null, "text": "handle the lowercase ones too"},
+   {"decision": null, "text": "add fixtures and run the tests"},
+   {"decision": null, "text": "the linter hates that switch, split it up"},
+   {"decision": null, "text": "ok commit on a branch"}
+  ]}
+ ]
+}

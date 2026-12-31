@@ -1,0 +1,8 @@
+{"name": "halter",
+ "what": "The software of a riding school (an Elixir web app and a small Go service for the stable tablet): lesson booking, which horse carries whom, the horses' workload, feeding, the farrier, paddocks and hacks",
+ "quiet": ["how parents sign in to their accounts",
+  "the photo gallery of the horses",
+  "printed gift vouchers for a first lesson",
+  "the page with the map and directions",
+  "the nightly backup of the database",
+  "the logo and colour theme of the website"]}

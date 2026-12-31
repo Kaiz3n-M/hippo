@@ -1,0 +1,7 @@
+{"name": "downlink", "what": "Ground station software (Rust for the tracker and decoder, Python ops scripts, a TypeScript dashboard) for a volunteer club receiving small satellites: pass scheduling, antenna control, orbit data, recordings, commanding and telemetry alerts",
+ "quiet": ["the booking form for school visits to the station",
+           "the installer for a new station computer",
+           "the printable reception cards sent to radio listeners",
+           "the built-in help pages for new volunteers",
+           "the dark and light colour themes of the dashboard",
+           "the nightly backup of the station's configuration files"]}

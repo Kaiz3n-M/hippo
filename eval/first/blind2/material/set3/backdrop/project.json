@@ -1,0 +1,8 @@
+{"name": "backdrop",
+ "what": "A desktop tool (C# with some Python scripts) for photographers who take class pictures in schools: class lists, camera card import, matching faces to pupils, cropping, class sheets, retake days and print lab export",
+ "quiet": ["the light and dark colour theme of the app",
+  "how the app updates itself on the laptops",
+  "the reminder to calibrate the studio monitors",
+  "the built-in help pages and their search",
+  "crash reports gathered after the app freezes",
+  "the route planner for driving between schools"]}

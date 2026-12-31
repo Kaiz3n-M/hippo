@@ -1,0 +1,10 @@
+{"name": "burner",
+ "what": "Software (Go backend, Swift pilot app, a small booking website) for a hot-air balloon passenger company: bookings, passenger weights, flight calls, basket loading, propane, landing sites, retrieval",
+ "quiet": [
+  "the online photo album and its picture sizes",
+  "how office staff sign in on the desktop",
+  "the page about the company and its pilots",
+  "the colour theme of the pilot app",
+  "the nightly backup of the booking database",
+  "crash reports sent in by the pilot app"
+ ]}

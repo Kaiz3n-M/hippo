@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "had a moan from one of the officers after last night's callout. he was in the cab looking at the answers list and couldn't make sense of it, who was actually coming and who had only seen it. he said the whole list was a muddle and he gave up and counted who walked through the door. can you go through how a member answers on the phone and on the pager and how it ends up on the officer's screen, and sort out what's confusing there?"},
+  {"decision": "c1b", "text": "add a button on the set's page in the phone app to put a BA set back on the truck after it's been used."},
+  {"decision": "c2a", "text": "annual hose testing is on saturday and last year it was a mess. we had three people writing lengths down on paper and someone typed them in a week later, nobody could say afterwards which results belonged to which hose. i want this year's testing to go through the software properly, from the yard to whatever we keep at the end. have a look at what we have now and build what's missing."},
+  {"decision": "c2b", "text": "the chief spotted a wrong address on an incident report that was already finished. make it possible to correct it."},
+  {"decision": "c3a", "text": "tuesday 10:40 we had a chimney fire call and only two people answered. the officer sat at the station for nearly ten minutes waiting and then rang the neighbouring brigade himself from his own phone. he says the system just sat there showing two names. i need you to look at what happens after an alarm goes out when the answers don't come in, and make it actually help him. server and pager gateway both, whatever is needed."},
+  {"decision": "c3b", "text": "a member's boss is refusing to pay them for monday's callout without proof. can you make the app produce a pdf they can hand in?"},
+  {"decision": "c4a", "text": "we're building the crew list for the training night and the app happily let me put anyone down for breathing apparatus, including a couple of people i really wouldn't expect to see offered for it. can you check what the server looks at when somebody is assigned to BA, and fix it so the list we get is one we can trust? training night is next week, so before then if you can."},
+  {"decision": "c4b", "text": "two new youth section kids joined this week. check that adding them in the member admin does the right thing, i don't want surprises."},
+  {"decision": "c5a", "text": "the water company sent back our hydrant list saying half of it is stale. looking at it, some hydrants haven't been looked at since spring two years ago and nothing in the app ever nagged anyone. and a few of the entries look odd to me, though i can't tell how they got in. can you work out how inspections are scheduled and recorded now and tighten it up so the list we send them means something?"},
+  {"decision": "c5b", "text": "one of the handheld radios is missing since sunday's call. can the system tell me who had it?"},
+  {"decision": "c6a", "text": "the officer on days wants to know in the morning whether we could actually turn out a truck if something happened at lunchtime. at the moment he texts round. there's the availability screen in the app but he says it's just a list of names and he can't make head or tail of it in a hurry. could you make that screen answer the question for him? have a look at what data we already collect first."},
+  {"decision": "c6b", "text": "when the truck rolls, the crew screen on the tablet in the cab shows seats in a random order with people in odd places. fix how it fills them."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "several of the older members say they never get the email when they click forgot password on the web login. one got it three hours later and by then the link didn't work, another got two and neither did anything. can you trace the whole reset flow in the server, from the form to the mail going out to the link being opened, and tell me where it goes wrong? then fix it, with a test."},
+  {"quiet": 2, "text": "the nightly database backup has been zero bytes for four days. find out why."},
+  {"quiet": 3, "text": "we want to get some new people in this spring and the recruitment page on the public site is embarrassing. it still has a photo from the old station, the contact form goes nowhere as far as i can tell, and on a phone the text runs off the side. can you redo the layout so it works on small screens, check where the form posts to, and give me placeholders where new text and photos should go?"},
+  {"quiet": 4, "text": "in the dark theme on the phone app the text fields are dark grey on black, unreadable outside. fix the colours."},
+  {"quiet": 5, "text": "it's the annual dinner in february and i have to hand out long service medals. last year we missed someone who had done 25 years, which did not go down well. can you make a list of everyone who reaches 10, 25 or 40 years of service during the coming year, with the date they reach it, and flag anyone whose joining date looks missing or odd? a csv i can open is fine."},
+  {"quiet": 6, "text": "i need somewhere to put the committee meeting minutes so they stop living in the secretary's inbox. suggest something simple."}
+ ],
+ "ordinary": [
+  "run the go tests again, just the server package, and paste me anything that fails",
+  "what does this do exactly: ctx, cancel := context.WithTimeout(r.Context(), 0)",
+  "rename cfgX to config everywhere in the gateway, it's driving me mad",
+  "commit what you've got with a short message, don't push",
+  "yes go ahead, but only if it doesn't pull in a new dependency",
+  "gradle is complaining about the kotlin version again, can you see why",
+  "add a line to the readme on how to start the server locally",
+  "can you split that function up, it's too long to follow"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c3a", "text": "had another call where hardly anyone replied. let's look at what the server does in the minutes after the alarm goes out."},
+   {"decision": null, "text": "which file is that in? i can't find it"},
+   {"decision": null, "text": "ok. can you log each step it takes with a timestamp so i can follow it afterwards"},
+   {"decision": null, "text": "run it against the fake pager and paste the output"},
+   {"decision": "c6a", "text": "while we're here, the officer also wants to see before anything happens whether weekdays are looking thin. where would that go?"},
+   {"decision": null, "text": "fine, do the small version first"},
+   {"decision": null, "text": "commit it in two commits please, logging separate"}
+  ]},
+  {"messages": [
+   {"decision": "c5a", "text": "hydrant day next month. i want the app side of inspections to be less fiddly, start by showing me how an inspection gets saved."},
+   {"decision": null, "text": "why is there both a HydrantCheck and a HydrantVisit struct?"},
+   {"decision": null, "text": "merge them if nothing else uses the second one"},
+   {"decision": null, "text": "the build fails now: unresolved reference: visitId"},
+   {"decision": null, "text": "good. add a photo field to the form, optional"},
+   {"decision": null, "text": "run the tests once more and commit"}
+  ]},
+  {"messages": [
+   {"decision": "c2b", "text": "the incident report screen loses what you typed if the phone locks. can you fix that in the app."},
+   {"decision": null, "text": "is that the viewmodel or the fragment losing it?"},
+   {"decision": null, "text": "ok do it, but keep the diff small"},
+   {"decision": null, "text": "lint is shouting about a deprecated call on line 88, deal with that too"},
+   {"decision": "c3b", "text": "different thing: a member asked for something for their employer about that same fire. what can we give them from here?"},
+   {"decision": null, "text": "show me what it would look like before you wire it up"},
+   {"decision": null, "text": "yep, that'll do. commit."}
+  ]}
+ ]
+}

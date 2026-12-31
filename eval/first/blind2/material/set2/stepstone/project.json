@@ -1,0 +1,7 @@
+{"name": "stepstone", "what": "A command-line tool (Go, SQL, a small TypeScript dashboard) for teams changing tables in live PostgreSQL databases: locks, backfills, indexes, table swaps, replica lag and aborts",
+ "quiet": ["shell completion for the command line",
+  "building release packages for Linux and macOS",
+  "the search box of the documentation site",
+  "the dark theme of the web dashboard",
+  "how people sign in to the dashboard",
+  "reading connection settings from environment variables"]}

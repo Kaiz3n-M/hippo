@@ -1,0 +1,7 @@
+{"name": "worktop", "what": "Software for a joinery's kitchen work (TypeScript tablet app, Python cutting service, Postgres): site measuring, cut lists, drilling, offcuts, customer drawings and fitting days",
+ "quiet": ["the sign-in screen on the workshop tablets",
+  "nightly backup of the office database",
+  "dark mode and text size on office screens",
+  "van servicing and roadworthiness test reminders",
+  "crash reporting from the tablet app",
+  "importing the old spreadsheet of past enquiries"]}

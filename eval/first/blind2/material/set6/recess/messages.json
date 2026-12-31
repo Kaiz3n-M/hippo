@@ -1,0 +1,63 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "the chemistry lab is closed from monday because of a leak and the app has put 10b's practical into the music room. sort out how it picks the new room."},
+{"decision": "c1b", "text": "Mr. Abara says he reported himself ill from his phone at about quarter to eight this morning, but nobody at the school knew until first lesson had already started and 8c sat in the corridor. I can see his entry in the database with today's date, so the app did receive something. Can you follow what happens to a sickness report from the moment a teacher presses send, and change whatever let this one go unnoticed? I don't want to hear about the next one from a pupil."},
+{"decision": "c2a", "text": "the solver gave Ms. Brandt, who is on 60%, lessons on all five days with big holes in between. she's furious. fix it."},
+{"decision": "c2b", "text": "We had two complaints this week about the yard. On Tuesday nobody was outside at the second break, and on Thursday the same young colleague was rostered for both breaks and then had to run to the far building for a double lesson. The deputy head builds next month's roster on Friday using the software, so I'd like you to look at how it assigns people to the yard and correct what produced these two cases before then. The roster code is somewhere under the solver, I think."},
+{"decision": "c3a", "text": "for Mr. Ortiz's absence the app suggested a PE teacher to take the final year maths class, while a maths teacher was free that period. why? please fix the suggestions."},
+{"decision": "c3b", "text": "Year 9 French and Spanish run at the same time, with pupils drawn from 9a, 9b and 9c. Yesterday the French teacher was away and the app marked the whole period as cancelled for 9a, including the pupils who take Spanish and whose teacher was in the building. Parents have already phoned. Can you work out how the software represents these groups and fix what happened there?"},
+{"decision": "c4a", "text": "the screen in the entrance hall was showing so many lines this morning that pupils couldn't find their class before the bell. make it readable."},
+{"decision": "c4b", "text": "The written finals start in the second week of May and the sports hall plus rooms 201 to 204 will be taken for the mornings. Last year, according to the office, younger classes were still timetabled into 203 and a bell-time supervisor was pulled out of an exam room to cover a sick colleague. I want this year to go without that. Please look at what the software does during the finals period and change what needs changing."},
+{"decision": "c5a", "text": "a mother drove her son in for first period yesterday and only then found out it had been cancelled the evening before. why didn't she hear? fix that."},
+{"decision": "c5b", "text": "The Monday import from the registry ran again last night and this morning three pupils in year 7 have vanished from their class lists, one new pupil appears twice with slightly different spellings of the surname, and a girl who moved to 10a in autumn is back in 10c. The office has been correcting these by hand. Please go through the import script and make it cope with what the registry sends. The log from the run is in the usual folder."},
+{"decision": "c6a", "text": "payroll says Mr. Haddad was paid for 3 stand-in lessons in november but claims 5. check how the monthly figures are put together and fix it."},
+{"decision": "c6b", "text": "From the first of February a new timetable applies because two teachers are leaving and one is joining. I loaded it on Wednesday as a test and the hall screen and the teachers' phones switched to it immediately, and the stand-in entries already made for this week were pointing at lessons that no longer existed. I undid it from a backup. Please look at how a timetable gets activated and sort this out before I load the February one again."}
+],
+"open": [
+{"quiet": 1, "text": "Several colleagues say the link for resetting a forgotten password arrives but then tells them it is no longer valid, even when they click it straight away. It seems to happen mostly to people who read their mail in the school's webmail, which I suspect opens links in advance to scan them. Can you look at how the reset link is checked and make it work for them? Staff sign-in itself is fine once they have a password."},
+{"quiet": 2, "text": "in the dark theme the table headers are nearly invisible, and at the largest font size the menu overlaps the page title. please fix both."},
+{"quiet": 3, "text": "The nightly database backup has been finishing with a warning since the server was updated, and nobody has ever actually tried restoring one of the files. I would like you to find out what the warning means, fix it, and then write a small script that restores the latest backup into a scratch database and compares row counts, so that we know the files are usable. Do not touch the live database while doing it."},
+{"quiet": 4, "text": "the sign-up page for after-school clubs let 31 pupils join robotics, which has 20 places. fix it."},
+{"quiet": 5, "text": "We lend laptops to pupils and at the moment the list in the software only says who has which device. The IT technician wants to record the condition at hand-out and at return, note missing chargers, and see at a glance which loans are still open after the end of the school year. Could you propose the database changes and a simple page for this, and then build it once I've had a look at the proposal?"},
+{"quiet": 6, "text": "when the server crashes people get a blank white page with a stack trace. give them a proper error page."}
+],
+"ordinary": [
+"run the solver tests again and paste me only the failures",
+"what does this kotlin line do? val x = items.associateBy { it.id }",
+"rename the variable tmp2 in the file you just edited to something readable",
+"commit what we have, message in one line, no push",
+"yes go ahead, but only if the build stays green",
+"the svelte dev server says port 5173 is in use, can you sort that",
+"update the README section on how to start the server locally",
+"why is gradle downloading everything again, can you check"
+],
+"sessions": [
+{"messages": [
+{"decision": "c3a", "text": "the deputy says the stand-in suggestions are odd lately, same two people come up every time. have a look."},
+{"decision": null, "text": "where is the ranking computed, show me the function"},
+{"decision": null, "text": "ok. add a test with three free teachers so we can see the order"},
+{"decision": null, "text": "run it"},
+{"decision": "c6a", "text": "while we're here, the lessons they stand in for, do they end up right in what goes to payroll each month? check that too"},
+{"decision": null, "text": "show me the diff first"},
+{"decision": null, "text": "fine, commit it"}
+]},
+{"messages": [
+{"decision": "c4a", "text": "new, bigger screen arrives in the entrance hall next week. go through what it shows and adapt the page."},
+{"decision": null, "text": "it's 1080x1920, mounted upright"},
+{"decision": null, "text": "can you give me a way to preview it in my browser at that size"},
+{"decision": null, "text": "the clock in the corner is a bit small, make it larger"},
+{"decision": null, "text": "what's that warning from vite about a circular import?"},
+{"decision": null, "text": "get rid of that warning, as long as nothing else changes"}
+]},
+{"messages": [
+{"decision": "c1a", "text": "the gym floor is being redone for three weeks from monday. make the app move the lessons that are in there."},
+{"decision": null, "text": "which tables hold the rooms? list them"},
+{"decision": null, "text": "add a column for a closure note, with a migration"},
+{"decision": null, "text": "run the migration on my local db"},
+{"decision": "c5a", "text": "some of those sports lessons will probably just drop out. make sure the families get to know"},
+{"decision": null, "text": "let me read the message text before anything goes out"},
+{"decision": null, "text": "shorter, and no exclamation mark"},
+{"decision": null, "text": "good, commit"}
+]}
+]
+}

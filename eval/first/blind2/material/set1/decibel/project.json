@@ -1,0 +1,7 @@
+{"name": "decibel", "what": "Software for an airport's noise office (Python processing, Go on the monitoring terminals, a TypeScript web map): noise events, matching them to flights, weather exclusion, calibration, resident complaints and monthly reports",
+ "quiet": ["the staff sign-in through the airport's single account",
+  "the Dutch version of the public site's wording",
+  "the booking calendar for school visits to the office",
+  "export of runway and district outlines to planners' GIS",
+  "the on-call and holiday rota of office staff",
+  "the dark colour theme of the staff dashboard"]}

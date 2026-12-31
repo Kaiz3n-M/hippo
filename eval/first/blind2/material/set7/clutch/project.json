@@ -1,0 +1,10 @@
+{"name": "clutch",
+ "what": "Software for a driving school with several branches (Django, a React office site, a Kotlin app for instructors): lesson booking, instructor schedules, training cars, theory classes, exam registration and student records",
+ "quiet": [
+  "the colours and logo of each branch's website",
+  "how office staff sign in and reset access",
+  "the scheduled backup of the database",
+  "the photo gallery on the public website",
+  "the one-time import of records from the old system",
+  "the printed name badges for new office staff"
+ ]}

@@ -31,6 +31,10 @@
 
 ### Measured
 
+- **`--first-note`, second blind test: it missed one bar and stays off by default.** 42 new projects, 504 tasks. Needed parts of earlier decisions in view
+  went from 49 to 68% with about 680 notes in the store (+19.4 points, 95%: +14.9 to +23.9) and from 44 to 67% with about 1,680 (+22.4, +18.1 to +26.7). The missed
+  bar: at most 1,500 characters of notes at a task; there were up to 1,975. Just above the limit of all notes the gain was +6.1 (+2.0 to +10.2), with 13 of 42
+  projects worse. About notes in view, not about tasks agents solve ([record](eval/first/blind2/RESULT.md)).
 - **With Claude Sonnet 5.6, starting with all notes made no difference in small projects.** 27 of 36 tasks were done as decided with all notes and 27
   without, at the same price; Sonnet searched the notes itself in every session. The gain that 0.34.0 names (49% against 32%) was measured
   with Claude Haiku 5.5, which seldom searches. All 71 tasks with all notes: Sonnet 53, Haiku 49% of its sessions. One session each on projects used

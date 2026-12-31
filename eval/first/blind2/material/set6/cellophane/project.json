@@ -1,0 +1,3 @@
+{"name": "cellophane",
+ "what": "A mirror of public package registries (Go server, Rust transfer tool, TypeScript web page) for companies without internet access: syncing, checksums, offline bundles, licence blocking, advisories, storage cleanup and build machine access",
+ "quiet": ["ranking of results in the web page's search box", "keyboard shortcuts on the web page", "the first-time setup wizard on new hardware", "the logo shown in the page header", "the manual pages of the command line tool", "shell tab completion for the command line"]}

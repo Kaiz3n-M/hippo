@@ -1,0 +1,61 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "got a call from the parks officer this morning. the big beech by the primary school shows its next inspection in 2029, but the last record from october notes a cavity at the base and a split limb. that can't be right, nobody would leave a tree like that for three years next to a school. can you go through how the server arrives at that date, find why this one came out so far ahead, and fix it? there may be others like it."},
+  {"decision": "c2a", "text": "two of the lads edited the same lime on their tablets yesterday and now the server only shows what one of them typed. sort that out."},
+  {"decision": "c2b", "text": "the field crews are complaining that syncing takes forever in the evenings, and it's nearly all photos. one inspection of the avenue on mill road had 140 pictures and the tablet sat there for half an hour on the depot wifi, then gave up and started again from the beginning. the office also says they sometimes open a tree and the pictures are not there yet. can you look at the upload path in the app and the server and make this work properly?"},
+  {"decision": "c3a", "text": "we need a button in the app so an inspector can send the town a warning about a dangerous tree right from the spot. can you build it?"},
+  {"decision": "c3b", "text": "the planner gave crew two a day yesterday with a job in the far north of town, then one by the river, then back north again, about nine hours of work plus all the driving. they got through three of five jobs and the other two customers had been told we were coming. please look at how the day is put together in the office page and the server and make it produce days that a crew can actually finish."},
+  {"decision": "c3c", "text": "the job on station road is booked for thursday but it needs the road shut and nothing shows that in the plan. can you make the planner handle that?"},
+  {"decision": "c4a", "text": "yesterday the planner put a crew on a crown reduction up a 20 metre poplar and only one of them turned out to be able to climb, the other two were ground staff, one of them a new starter in the second week. they had to drive back to the depot and we lost the morning. can you check how the office page picks people for climbing work and stop this happening? the foreman is not happy about it."},
+  {"decision": "c4b", "text": "it was blowing a gale on tuesday and the app still showed the felling job on church lane as good to go. look into the weather check."},
+  {"decision": "c5a", "text": "a crew cut back the wrong sycamore last week. there are four of them in a row behind the library and the tablet just listed them all as 'sycamore, library car park', so they picked the one that looked worst. the customer is the council and they want to know how we will stop it. please look at how trees are identified in the app and on the job sheet, and propose a change before you write it."},
+  {"decision": "c5b", "text": "we've had ash dieback confirmed on three trees in the cemetery road group. can the app treat jobs on those differently?"},
+  {"decision": "c6a", "text": "the office just had a very uncomfortable phone call. a crew was due to take down an oak on priory gardens and a neighbour stopped them, saying it is protected. the job was in the plan as ready, with nothing about any approval. i need you to find out how a felling job gets to ready in the server and office page, and make sure we cannot send a crew out to cut something we are not allowed to cut."},
+  {"decision": "c6b", "text": "the trunk diameter field takes anything, i found a birch listed as 412 and another as 1.3. can you tidy up how it's entered and stored?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "since the start of the week two people in the office get thrown back to the sign-in screen on the web page every few minutes, in the middle of typing. it happens in the browser on the older desktop and on the new laptop, so i don't think it is the machine. one of them says it began after the clocks on the server were adjusted, but i can't confirm that. can you find out what ends the session and fix it?"},
+  {"quiet": 2, "text": "we bought three new tablets and the app won't install on them, it stops at 'app not installed'. what do we need to change?"},
+  {"quiet": 3, "text": "i went to check last night's database backup and the newest file in the folder is from nineteen days ago. nobody noticed because nothing complains when it fails. can you work out why the nightly job stopped, get it running again, and make it tell us by email to the office address when it doesn't produce a file? i'd also like to know that the files it writes can actually be restored, so please try one into a scratch database."},
+  {"quiet": 4, "text": "the new logo is in the shared folder. put it on the printed quotes and change the footer to show the new company number line, without the old fax number."},
+  {"quiet": 5, "text": "the chipper missed its service by two months and the hire firm noticed before we did. i'd like the office page to remind us when the chipper and each of the trucks are due, by date and also by running hours or mileage where that applies, a few weeks ahead so we can book the garage. where would that fit in the current code, and can you make a first version that i can fill with our machines?"},
+  {"quiet": 6, "text": "in dark mode the grey text on the app's buttons is nearly invisible outdoors. can you fix the theme colours?"}
+ ],
+ "ordinary": [
+  "run the server tests again and paste me only the failures",
+  "what does this kotlin error mean: 'smart cast is impossible because it is a mutable property'?",
+  "rename fetchData in the office page to something that says what it fetches",
+  "commit what we have with a short message, don't push yet",
+  "yes go ahead, but keep the old function around until i've tried it",
+  "bump the typescript version and tell me if anything breaks",
+  "explain what this regex in utils.py is doing, i didn't write it",
+  "the gradle build is slow today, can you see if the cache is being used?"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c1a", "text": "the parks officer wants a list of all trees due for inspection in march. looking at it, some of the dates seem odd. check how they're calculated."},
+   {"decision": null, "text": "which file is that logic in? show me the function"},
+   {"decision": null, "text": "write a test for one of the odd ones before you change anything"},
+   {"decision": null, "text": "ok make the change, smallest diff you can"},
+   {"decision": "c6b", "text": "while you're in there, the calculation reads the trunk size, and some of those values look like circumference. clean up how that gets captured."},
+   {"decision": null, "text": "run the whole test suite"},
+   {"decision": null, "text": "fine, commit it in two commits, one for each thing"}
+  ]},
+  {"messages": [
+   {"decision": "c3b", "text": "i want a better view of tomorrow's crew days in the office page, and the way jobs get bundled into them needs a look too."},
+   {"decision": null, "text": "the list flickers when i drag a job, can you see why"},
+   {"decision": null, "text": "yes that fixed it. now sort the crews by name"},
+   {"decision": "c3c", "text": "crew one has a job on a bus route where we'd have to close a lane. make sure the plan deals with that."},
+   {"decision": null, "text": "show me what changed since this morning"},
+   {"decision": null, "text": "commit it and write two lines for the changelog"}
+  ]},
+  {"messages": [
+   {"decision": "c2a", "text": "an inspector says their notes on the walnut in abbey close vanished after syncing. can you trace what the sync does with them?"},
+   {"decision": null, "text": "add some logging around that so we can see it next time"},
+   {"decision": null, "text": "not so verbose, one line per tree is enough"},
+   {"decision": null, "text": "can you build a debug apk i can put on my own tablet"},
+   {"decision": null, "text": "it crashed on start: 'lateinit property db has not been initialized'"},
+   {"decision": null, "text": "that works now. commit it on a branch called sync-logging"}
+  ]}
+ ]
+}

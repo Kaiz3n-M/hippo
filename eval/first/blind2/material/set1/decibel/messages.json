@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "The terminal by the primary school logged nothing yesterday between 16:00 and 17:00, yet the teacher says at least four departures went right over the playground and drowned out the lesson. The neighbouring terminal further along the same track recorded all of them. The school one is online and its live level moves when I clap next to it. Can you go through how the terminal code decides something is an event and fix whatever is making it miss these?"},
+  {"decision": "c1b", "text": "An event at 07:14 is tied to a small turboprop, but a heavy jet passed the same terminal half a minute earlier. Fix the matching."},
+  {"decision": "c2a", "text": "Terminal 7 reported a failed microphone self-check at 03:00 on Monday and again this morning, and in between it passed. I only found out by scrolling through the raw log. The acoustics consultant is asking whether the numbers from that terminal for this week can be trusted, and I could not tell them. Please look at what the processing does when a self-check comes in, and change what needs changing so we can give a clear answer."},
+  {"decision": "c2b", "text": "The council says our night flight total for November is 11 higher than the figure from the tower. Find out where the difference comes from."},
+  {"decision": "c3a", "text": "During Saturday's storm we still have a string of 80 dB events at the harbour terminal, none of which has a flight anywhere near it. They are clearly gusts hitting the windscreen, and they ended up in the daily averages, which now look absurd for a day when half the departures were cancelled. Please check how the weather exclusion handled that afternoon and correct it, including rerunning whatever needs rerunning for that day."},
+  {"decision": "c3b", "text": "The village terminal lost its mobile link for two days and now there is a hole in its data. Can you get the missing stretch back and stop it happening?"},
+  {"decision": "c4a", "text": "A journalist rang the office to say that on our public web map they could follow a police helicopter circling over the town centre last night, with its registration shown when they clicked on it. My manager is not happy and wants to know by tomorrow exactly what a member of the public can see there and when. Please go through the TypeScript map and the feed behind it, tell me what is exposed, and fix what should not be."},
+  {"decision": "c4b", "text": "One resident on Elm Row has sent 46 complaints since Friday and each got its own reply. Sort out how these are handled."},
+  {"decision": "c5a", "text": "Last Wednesday night the maintenance hangar ran an engine test for twenty minutes and it shows up as fourteen separate aircraft noise events at the western terminal, two of which were even matched to overflying traffic. The hangar manager sent us the start and end times afterwards by email. Please work out how a ground run is supposed to get into the system and make sure this one is treated properly."},
+  {"decision": "c5b", "text": "The draft quarterly report shows one average for the south terminal that is 6 dB off what the consultant calculated by hand. Please check the report code."},
+  {"decision": "c6a", "text": "We moved terminal 3 from the water tower to the roof of the sports hall last week, about 400 metres away, and I just changed its coordinates in the config. Now the yearly trend graph for that terminal shows a sharp drop, and a councillor is already quoting it as proof that the new departure route works. That is wrong, it is only the move. Please look at what happens to the stored history in a case like this and put it right."},
+  {"decision": "c6b", "text": "A resident wants to hear the recording of the bang at 23:52 on Sunday, but I can't find any audio for it. Why not?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Two colleagues who started on Monday cannot get into the staff dashboard. They sign in with their airport account, get bounced back to the start page and then round again, with no error shown. Everyone who already had access is fine. IT says their accounts are active and in the same group as mine. Can you trace what our side does with the reply from the single sign-on and tell me where these two get dropped?"},
+  {"quiet": 2, "text": "Several buttons and headings on the Dutch version of the public site are still in English. Find the missing strings and list them for me."},
+  {"quiet": 3, "text": "The booking calendar for school visits let two classes reserve the same Thursday morning, and we only found out when both teachers wrote to confirm. We only have room and staff for one group at a time. Please find out how the double booking got through, stop it from happening again, and give me a list of any other dates this year where two bookings overlap so I can ring the schools before the holidays."},
+  {"quiet": 4, "text": "The planners say the district outlines we export land about a hundred metres off in their GIS. Can you check the coordinate system we write out?"},
+  {"quiet": 5, "text": "I need the on-call and holiday rota to stop me from putting someone on call during their own leave. Last month Priya was listed for the weekend while abroad, and nobody noticed until the phone went unanswered. It should refuse or at least warn loudly when saving, and it would help to have a view of the next eight weeks showing gaps where nobody is on call at all, so we can fill them before they arrive."},
+  {"quiet": 6, "text": "In the dark theme the table header text on the staff dashboard is nearly invisible. Fix the colours."}
+ ],
+ "ordinary": [
+  "run the python tests again and paste me just the failures",
+  "can you explain what this goroutine is waiting on? i don't follow the select",
+  "rename parse_row to parse_csv_row everywhere and keep the tests green",
+  "yes, do it, but don't touch the go.mod versions",
+  "commit what you have with a short message, no push yet",
+  "why is the typescript build so slow since yesterday? have a look",
+  "bump the linter and fix only the warnings it newly reports",
+  "write a docstring for that function, two lines is enough"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c1a", "text": "people near the north fence say quiet cargo planes never show up in our data. can you look at how the terminal picks events out?"},
+   {"decision": null, "text": "show me where that lives in the go code first"},
+   {"decision": null, "text": "are there tests for it? run them"},
+   {"decision": null, "text": "add a test that feeds it one quiet flyover"},
+   {"decision": "c6b", "text": "while we're in the terminal code, the audio clips for those quiet ones would help the consultant. check what gets captured and how someone can play it"},
+   {"decision": null, "text": "ok. keep the change small"},
+   {"decision": null, "text": "commit it on a branch and give me two lines for the pull request"}
+  ]},
+  {"messages": [
+   {"decision": "c4b", "text": "the monday pile of resident complaints took me three hours. can the system bundle them and draft the answers?"},
+   {"decision": null, "text": "what does the complaints table look like at the moment"},
+   {"decision": null, "text": "ok go ahead, but nothing gets sent without me clicking"},
+   {"decision": null, "text": "the preview button throws a 500, fix that"},
+   {"decision": null, "text": "rename that helper, the name is confusing"},
+   {"decision": null, "text": "run everything once more and commit if green"}
+  ]},
+  {"messages": [
+   {"decision": "c2b", "text": "the council wants the night flights for december by friday. can you produce the numbers and check the counting is right?"},
+   {"decision": null, "text": "put it in a csv i can open in excel"},
+   {"decision": null, "text": "why are there two rows for the 14th?"},
+   {"decision": null, "text": "fine. fix that and regenerate"},
+   {"decision": "c5b", "text": "they also want the average levels for the month in the same pack, the way our published report shows them. add that"},
+   {"decision": null, "text": "the column headers need to be readable for non engineers"},
+   {"decision": null, "text": "good, commit and tell me where the file is"}
+  ]}
+ ]
+}

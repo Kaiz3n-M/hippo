@@ -1,0 +1,7 @@
+{"name": "fader", "what": "A booking system (Python server, TypeScript phone app) for recording studios that musicians book by the hour: calendar, cancellations, door access, engineers, extra gear and session recordings",
+ "quiet": ["the photo gallery of each room",
+  "the map and directions to each studio",
+  "dark mode in the phone app",
+  "collecting crash reports from the phone app",
+  "the help pages with common questions",
+  "how staff sign in to the admin pages"]}

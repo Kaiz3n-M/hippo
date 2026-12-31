@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "The survey for the Okafor move came out at 22 cubic metres and we sent one Luton. On the day the crew found it was closer to 35, mostly because of a packed garage, a loft nobody had been into and a lot of flat-pack furniture that could not be taken apart. They had to make a second trip and the customer is disputing the extra. Please look at how the office app turns survey answers into a volume and fix what let this through."},
+  {"decision": "c1b", "text": "Mrs Lindqvist moves on Friday and says no boxes or tape have turned up. Find out why nothing was sent and fix it."},
+  {"decision": "c2a", "text": "A customer emailed photos today of a cracked marble table top and says it happened during their move three weeks ago. The office app let Jenny open a damage claim from those, and nobody else here had heard anything about it until now. Our insurer is asking on what basis we took the report at all. Please check what the app does when a claim is opened and put right anything that is wrong."},
+  {"decision": "c3a", "text": "A customer has just accepted a quote we sent back in August at the old fuel price. The app let them click accept without complaint. Fix that."},
+  {"decision": "c3b", "text": "We turned up to a job in Harrow yesterday and found an upright piano on the second floor that two lads were expected to carry down a narrow stair. The piano was mentioned in the survey notes, but the job went into the planner like any other, and the lads had to give up and leave it behind. Please work out how heavy items should flow from the survey into planning and confirmation, and fix it."},
+  {"decision": "c3c", "text": "Two boxes from the Brennan job are unaccounted for. The app says all 64 were scanned off, the customer counts 62. How can that happen? Please fix."},
+  {"decision": "c4a", "text": "One of our crew leads just told me the job sheet on their phone still shows the door code and key safe number for a house we moved someone out of in October. The new owners live there now. That is the sort of thing that gets us in the local paper. Please go through how the office app and the Kotlin app store and show keys and entry details, and put right whatever is leaving them lying around."},
+  {"decision": "c4b", "text": "The app charged Mr Adeyemi the full fee for moving his date by a week because his house sale fell through. Check the calculation."},
+  {"decision": "c5a", "text": "We booked a move from Brighton to Inverness and the planner put it down as a normal single day job for one crew, leaving at 8 and unloading the same afternoon. Nobody can drive that and unload in one shift, and we only spotted it the evening before. Please look at how the planner treats very long jobs and make it schedule this one, and any like it, in a way that can actually be carried out."},
+  {"decision": "c5b", "text": "A customer waited in all morning and the crew arrived at 2pm. She says the text told her 9. Look into the arrival messages."},
+  {"decision": "c6a", "text": "The crew at this morning's job in Croydon found two gas bottles, half a dozen tins of paint and a petrol mower in the shed, and the customer insisted we had agreed to take the lot. The lead had to argue on the doorstep for half an hour, the job ran late and the next customer of the day was left waiting. Please make sure the office app and what we send out deal with items like these properly."},
+  {"decision": "c6b", "text": "Deano says his pay for last week is three hours short of what he worked. Check what the app counted and sort it."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "Marta in the office clicked the password reset link and got a page saying the token is invalid, three times in a row, each with a fresh email. She can't sign in at all now and I have had to do the morning's admin from my own account. It started some time after last week's Rails upgrade. Can you reproduce it, find the cause and fix it, and tell me whether anyone else in the office is likely to be hit?"},
+  {"quiet": 2, "text": "The reviews page on the public site shows the oldest reviews first. Put the newest at the top and add simple paging."},
+  {"quiet": 3, "text": "We nearly missed the roadworthiness test on one of our vehicles because the reminder never arrived. Looking at the list, two other vehicles have dates in the past and nothing was sent for them either. Please find out why the reminder job is silent, get it sending again, and add a simple screen that lists every vehicle with its next service and test date, soonest first, so we don't depend on an email alone."},
+  {"quiet": 4, "text": "The seasonal porter application form rejects CVs saved as .docx. Please allow them, up to 5 MB."},
+  {"quiet": 5, "text": "The nightly database backup says success every night, but when I tried a test restore on the spare machine this afternoon it stopped halfway with an error about a missing extension. That means we may not have had a usable backup for some time. Please work out what is wrong with the dump or the restore script, fix it, and set up the test restore to run by itself once a week and complain loudly if it fails."},
+  {"quiet": 6, "text": "The training videos page in the app just spins on older phones. Can you find out why and make it load?"}
+ ],
+ "ordinary": [
+  "run rspec for the models only and show me what fails",
+  "the gradle build is complaining about a deprecated api, can you sort it",
+  "explain what this scope is doing, i can't read it",
+  "rename JobPresenter to JobSummary and update the references",
+  "yes go on, but don't write a migration yet",
+  "commit that with a sensible message, don't push",
+  "rubocop is moaning about line length in the file you touched",
+  "what's the difference between these two kotlin functions? looks duplicated"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4b", "text": "a customer wants to push their move back two days and is asking what it'll cost. check the app gets that figure right"},
+   {"decision": null, "text": "where is that calculated? show me"},
+   {"decision": null, "text": "write a spec for their case, booked for the 18th, asking today"},
+   {"decision": null, "text": "ok fix it, smallest change you can"},
+   {"decision": "c3a", "text": "their new date also means i have to resend the price. make sure the quote they get is still a valid one"},
+   {"decision": null, "text": "preview the email for me"},
+   {"decision": null, "text": "good. commit both separately"}
+  ]},
+  {"messages": [
+   {"decision": "c3c", "text": "crews say scanning boxes at the drop is painfully slow. can you speed up that screen in the kotlin app"},
+   {"decision": null, "text": "profile it first, don't guess"},
+   {"decision": null, "text": "whatever you change, keep the scan sound"},
+   {"decision": null, "text": "the unit test for the list adapter is red now"},
+   {"decision": null, "text": "bump the version code so i can put it on the test phone"},
+   {"decision": null, "text": "commit and give me a line for the release notes"}
+  ]},
+  {"messages": [
+   {"decision": "c5b", "text": "the office wants the day-before text to be friendlier and clearer about when we'll get there. have a go at it"},
+   {"decision": null, "text": "show me the current wording next to yours"},
+   {"decision": null, "text": "shorter. it has to fit one sms"},
+   {"decision": null, "text": "fine, put it in and run the mailer specs too"},
+   {"decision": "c4a", "text": "they also want it to remind people about handing over keys and the gate code. sort that in the same flow"},
+   {"decision": null, "text": "let me see the diff"},
+   {"decision": null, "text": "ok commit it"}
+  ]}
+ ]
+}

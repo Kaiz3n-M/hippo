@@ -1,0 +1,62 @@
+{
+"tasks": [
+{"decision": "c1a", "text": "We had two pairs this week where the lens wouldn't sit in the frame, loose at the temple side and tight at the nose. Both were full-rim acetate frames with quite a lot of wrap, and the shapes on screen look lopsided compared with the frames in my hand. I think the trouble starts when we take the shape in. Can you go over the tracing code in the desktop app and change how a customer's frame is captured so this stops happening?"},
+{"decision": "c1b", "text": "The job labels came off the printer with a customer's name cut in half and two trays got mixed up. Please fix the label layout."},
+{"decision": "c2a", "text": "Yesterday the app proposed a 65 blank for a wide wraparound frame with a lot of decentration and it didn't cover the shape, so we wasted the lens and had to reorder. On the same afternoon it suggested a 75 for a small round child's frame, which is just throwing money away and leaves the edge thicker than needed. Please look at how the uncut size is chosen and make the proposal trustworthy."},
+{"decision": "c2b", "text": "The wheel is glazing over and chipping edges again. Can you make the app do something so people actually dress it?"},
+{"decision": "c3a", "text": "A polycarbonate pair came off the edger this morning with a melted, smeary bevel, and last week a high-index one had small flakes broken out along the back. CR-39 seems fine. I suspect the Python driver is treating them all much the same. Please go through what it sends to the machine for each material, feed, water, passes and so on, and set it up properly so we stop spoiling the harder and softer ones."},
+{"decision": "c3b", "text": "A welder wants safety glasses with his prescription. Add a safety option to the job form so we can make them."},
+{"decision": "c4a", "text": "The bench is a mess on Mondays. Aoife picks whatever tray is nearest, a lady who was promised her reading glasses for Friday got them the following Wednesday, and two quick remakes sat behind a pile of ordinary work. I want the job queue screen to sort waiting jobs so that whoever sits down just takes the top one. Please work out a sensible ordering and put it into the app."},
+{"decision": "c4b", "text": "The outside lab says our last parcel of lenses for coating arrived with no clear paperwork. Fix the send-out screen so this doesn't happen."},
+{"decision": "c5a", "text": "A customer brought back a pair today with the right axis a good few degrees off and a scratch across the left lens. It was handed over on Saturday and the job shows as complete with nothing filled in. I need the final check in the app to be something that really stops a bad pair from leaving. Please look at what the screen asks for now and what lets a job be marked ready, and tighten it."},
+{"decision": "c5b", "text": "A minus nine came out with a thick shiny rim that the customer hated. Change what the edger does for strong short-sight lenses."},
+{"decision": "c6a", "text": "We cracked a lens drilling a rimless mount yesterday, the hole on the temple side was right out near the edge, and on another pair last month the arm sat crooked because the two holes didn't line up with the old demo lens. Please check how the app places drill holes and what it permits, and change it so that it refuses or warns where a hole is going to cause trouble. It's the Python driver that does the drilling."},
+{"decision": "c6b", "text": "The left lens on Mr Doyle's job chipped and has to be made again. Add a remake button that sorts it out."}
+],
+"open": [
+{"quiet": 1, "text": "The staff holiday calendar lets two people book the same week off even when that leaves nobody in on a Saturday, and bank holidays are still being counted against people's leave. I'd like it to show a warning when a day drops below two staff, leave public holidays out of the totals, and let part-timers have their allowance worked out from the days they normally do. Can you have a look at the shift and leave code?"},
+{"quiet": 2, "text": "The search in the in-app help returns nothing if you type a plural. Can you make it more forgiving?"},
+{"quiet": 3, "text": "The eye test diary shows appointments an hour out since the clocks changed in October, but only the ones that were booked before the change. Reception has been ringing people to confirm times, which can't go on. Please find out how times are stored and displayed in the diary, correct the existing entries without shifting the newer ones, and make sure the spring change won't do the same thing again."},
+{"quiet": 4, "text": "In dark theme with text set to large, the buttons at the bottom of the settings window are cut off. Please fix that."},
+{"quiet": 5, "text": "The desktop app tried to update itself in the middle of the morning, closed without asking and then failed halfway, so the front desk PC would not start it until I reinstalled by hand. I want updates downloaded quietly, installed only when the app is next closed or out of hours, and rolled back to the previous version if the new one does not start. Please rework the updater along those lines."},
+{"quiet": 6, "text": "The owner's monthly turnover chart is showing December twice and no January. Can you sort out the grouping by month?"}
+],
+"ordinary": [
+"run the unit tests for the python driver and paste me the failures",
+"what does this async void handler do if it throws?",
+"rename that variable, pd2 means nothing to anyone",
+"yes, but only if it doesn't change the database schema",
+"commit that with a sensible message, don't push",
+"the build is failing on a nullable warning, can you sort it",
+"explain this serial port read loop to me line by line",
+"format the file we just touched and nothing else"
+],
+"sessions": [
+{"messages": [
+{"decision": "c3a", "text": "i want to clean up the edger driver, the material handling especially. show me where it decides how to run a lens"},
+{"decision": null, "text": "pull those numbers out into one table"},
+{"decision": null, "text": "add trivex to it, we've started stocking it"},
+{"decision": null, "text": "show me the diff"},
+{"decision": "c6a", "text": "while you're in the driver, rimless jobs with drill holes came out a touch off today, have a go at the hole positioning"},
+{"decision": null, "text": "run the tests"},
+{"decision": null, "text": "ok commit them as two commits"}
+]},
+{"messages": [
+{"decision": "c4a", "text": "the job queue screen needs rework, people can't tell what to pick up next. start with how the list is sorted"},
+{"decision": null, "text": "which view model feeds that grid?"},
+{"decision": null, "text": "add a column with the date it was promised"},
+{"decision": null, "text": "make the column narrower, it's pushing the rest off"},
+{"decision": "c6b", "text": "now a lens that's got to be done over, how does that show up in there? sort that out too"},
+{"decision": null, "text": "write a test for it"},
+{"decision": null, "text": "fine, commit"}
+]},
+{"messages": [
+{"decision": "c5a", "text": "we're redoing the final check window before a pair goes to the customer. open it and tell me what it does at the moment"},
+{"decision": null, "text": "the layout is cramped, group the fields by right and left eye"},
+{"decision": null, "text": "tab order should follow the same grouping"},
+{"decision": null, "text": "yes, but keep the old shortcut keys"},
+{"decision": null, "text": "launch it so i can have a look"},
+{"decision": null, "text": "good. commit that and tag nothing"}
+]}
+]
+}

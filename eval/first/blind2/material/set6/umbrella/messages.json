@@ -1,0 +1,61 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "A clerk took in a wallet this morning with cash in it and says the intake screen made a mess of the money: the amount shows on the wallet's record as free text in the description, the receipt for the finder has no figure at all, and when a colleague opened the record an hour later they could not tell whether anyone had counted it. Please go through how intake handles cash found inside an item and fix it."},
+  {"decision": "c2a", "text": "Newly registered finds keep getting sent to shelves that are already full. Can you fix how the place is picked?"},
+  {"decision": "c2b", "text": "We had a bad week with keys. Three bunches came in from the tram depot, all look alike in the system, and when a man came for his on Thursday the clerk had to open every envelope on the hook board. One bunch also had a car fob and a tiny name tag that nobody had noted anywhere. Can you rework the registration form for key bunches so we can actually tell them apart and find them again?"},
+  {"decision": "c3a", "text": "For a loss report about a black umbrella the matching screen lists over two hundred finds. Please make the suggestions useful."},
+  {"decision": "c3b", "text": "A phone was handed in on Monday, still switched on, and it rang twice at the counter. The clerk did not know whether to answer it, charge it, switch it off or take out the SIM, and the record has only 'phone, black'. Later someone from a mobile provider asked whether we could give them the number off the card. Please look at what the software tells the clerk to do when a phone is registered and put it right."},
+  {"decision": "c4a", "text": "Two people both say the same camera is theirs and the hand-back screen is no help. Please sort that out."},
+  {"decision": "c5b", "text": "The tags coming out of the label script are causing trouble at the counter. The printer in the back room smears if you touch a tag too soon, the long ones wrap so the shelf code gets cut off, and on the small jewellery bags the print is so tiny that the clerks write the number again by hand. Can you redo the layout in the Python script and decide what goes on it?"},
+  {"decision": "c4b", "text": "A woman who handed in a ring wants her reward and the screen has nowhere to put that. Add what is needed."},
+  {"decision": "c5a", "text": "The overnight job that lists things for disposal put a suitcase on the list that was registered only about a month ago, while a box of gloves from last spring is still not on it. The team lead is nervous about anything being thrown out or auctioned by mistake and has stopped the job for now. Please find out how it works out when something's time is up and correct it, then tell me what you changed."},
+  {"decision": "c5c", "text": "There is a drawer full of passports, ID cards and bank cards that nobody knows what to do with. Make the system handle them."},
+  {"decision": "c6a", "text": "The transit company dropped off four sacks from the end of the line today, about ninety items: scarves, gloves, two laptops, a violin case, a bag of groceries gone soft and a purse. Entering them one at a time through the normal intake screen took a clerk the whole afternoon and the queue backed up to the door. Can you build a way to get a delivery like this into the system quickly without losing track of anything valuable?"},
+  {"decision": "c6b", "text": "People keep phoning to ask if their thing has turned up. Can the public lookup page show more, so they can check for themselves?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "The roster for the clerks is still a spreadsheet on somebody's desktop and it has gone wrong twice: two people booked leave for the same week in August and nobody noticed until the Friday before. I would like a page in the app where each clerk enters leave and shift wishes, the lead approves them, and it warns when fewer than two people would be on a day. Where would you start?"},
+  {"quiet": 2, "text": "Did last night's database backup run? The disk on the server looks fuller than it should."},
+  {"quiet": 3, "text": "The queue ticket machine in the waiting room started again from number 1 in the middle of the day after someone pulled its plug to vacuum. We then had two people with ticket 14 and an argument at window two. The display board also lags by a few seconds. Can you look at how the number is stored and make it survive a power cut, and see why the board is slow to update?"},
+  {"quiet": 4, "text": "In the dark theme the disabled buttons are nearly invisible, and one clerk wants a larger font size that stays after a restart."},
+  {"quiet": 5, "text": "The city council wants the yearly figures by the fifteenth of January and this time they ask for a month by month table of visitors at the counter, opening hours, staff hours and average waiting time, as a PDF with a short cover page and also as a CSV for their own people. Last year someone assembled it by hand over three days. Please write something that produces both from what we have."},
+  {"quiet": 6, "text": "The installer for a new counter computer fails on a fresh machine with a missing certificate. Can you make it check for that first?"}
+ ],
+ "ordinary": [
+  "run the server tests again and paste me only the failing ones",
+  "what does this regex in the form validation actually match?",
+  "rename that variable to something clearer and commit it",
+  "yes go ahead, but don't touch the gradle files",
+  "bump the typescript version and see if it still compiles",
+  "write a commit message for what's staged, one line",
+  "why is the dev server picking port 8081 instead of 8080?",
+  "explain what this coroutine scope is for, briefly"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c2a", "text": "the back room got rearranged, we have a new rack of deep shelves by the door. make new finds get assigned there where it makes sense"},
+   {"decision": null, "text": "show me where the shelf codes are defined"},
+   {"decision": null, "text": "add the new rack as R7 with four levels"},
+   {"decision": null, "text": "the test for the place picker is red now, have a look"},
+   {"decision": "c5b", "text": "also the sticker has to show the new rack code properly, R7 codes are longer than the old ones"},
+   {"decision": null, "text": "ok commit both, separately"}
+  ]},
+  {"messages": [
+   {"decision": "c4a", "text": "we want a proper step in the counter screen for handing a thing over to whoever comes for it. start with the screen flow"},
+   {"decision": null, "text": "the back button loses what was typed, keep it"},
+   {"decision": null, "text": "move the confirm button to the right, clerks keep hitting cancel"},
+   {"decision": null, "text": "run the typescript checks"},
+   {"decision": "c3b", "text": "now what about when the thing they're collecting is a mobile? walk me through that case and fix what's missing"},
+   {"decision": null, "text": "fine. rename the component to HandoverDialog"},
+   {"decision": null, "text": "commit it and give me a short summary for the team"}
+  ]},
+  {"messages": [
+   {"decision": "c6a", "text": "another big load is coming from the stadium after the new year's concert. can we get a bulk entry screen ready"},
+   {"decision": null, "text": "the table should be usable with just the keyboard"},
+   {"decision": null, "text": "tab order is wrong on the second column"},
+   {"decision": null, "text": "save a draft every minute so nothing is lost if the browser dies"},
+   {"decision": null, "text": "seed some fake rows so i can try it"},
+   {"decision": null, "text": "looks good, remove the seed data and push"}
+  ]}
+ ]
+}

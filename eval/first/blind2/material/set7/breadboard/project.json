@@ -1,0 +1,10 @@
+{"name": "breadboard",
+ "what": "A nightly test farm for firmware engineers running builds on real circuit boards (a Go scheduler, Python tests, C helpers): flashing, power control, serial logs, retries, board health, reservations and morning reports",
+ "quiet": [
+  "the dark theme of the web dashboard",
+  "how people sign in to the dashboard",
+  "the sticker labels printed for new boards",
+  "the wiki pages describing how racks are wired",
+  "the backup of the old results database",
+  "the setup script for a new developer's laptop"
+ ]}

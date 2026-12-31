@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "ran an ALTER on the orders table through the tool at lunch and the whole api stalled for almost a minute. looks like our statement sat waiting for the lock and everything queued behind it. In pg_stat_activity I could see about two hundred selects stuck behind our one statement, and there was an old reporting query that had been open for 12 minutes. Please change how we get the lock so this cant take the site down again."},
+  {"decision": "c1b", "text": "adding an index on events(account_id) failed partway and now there's a leftover one in the schema marked invalid. sort out how we build these."},
+  {"decision": "c2a", "text": "the dry run is not telling us enough. Yesterday Priit ran it before a change on the invoices table, it printed the statements and said ok, and then the real apply took 25 minutes and blocked writes for part of that. Nobody had any idea that was coming. I want the dry run to be something we can actually trust before pressing go. Look at what it does today and improve it, and tell me what you changed."},
+  {"decision": "c2b", "text": "the pod running a backfill got OOM killed at around 60% last night. what happens when I start it again? make sure that's right."},
+  {"decision": "c3a", "text": "We need to add a foreign key from shipments.order_id to orders.id, and both tables are big and busy. Last time someone did this by hand it held locks on both for ages and checkout started timing out. There are also some orphan rows in shipments from an old import bug, maybe a few thousand. Can you make the tool handle this case properly, so that we can run it during the day without anyone noticing?"},
+  {"decision": "c3b", "text": "Jun and I both kicked off changes against prod within a minute of each other this morning and it got messy. the tool should deal with that."},
+  {"decision": "c4a", "text": "the backfill of users.normalized_email is hammering the primary. CPU went to 95% and stayed there, p99 on login tripled, and we had to kill it by hand. It's 40 million rows with a uuid primary key, so it's going to run for a long time whatever we do, and it needs to be able to run during business hours without hurting anyone. Please rework how it moves through the table and how fast it goes."},
+  {"decision": "c4b", "text": "need to rename customers.fullname to display_name. old app versions will still be running during the rollout. set it up."},
+  {"decision": "c5a", "text": "The table swap for the payments rebuild went badly last night. It swapped at 23:40 while the copy was barely finished, a couple of views still pointed at the old table afterwards, and we had no quick way to go back when the error rate rose. I ended up renaming things by hand in psql, which I never want to do again. Please go through the swap step and fix when it happens and how it is done."},
+  {"decision": "c5b", "text": "replica-2 was 4 minutes behind during yesterday's run and the read traffic served stale carts. make the tool react to that."},
+  {"decision": "c6a", "text": "The rename on accounts went live last week and the old column is still sitting there. I'd like to get rid of it, but I'm nervous: there is a nightly export job owned by another team that I think may still read it, and once it's dropped the data is gone. Can you write the step that removes old columns after a change is live, with whatever safety you think it needs before it actually does the drop?"},
+  {"decision": "c6b", "text": "I hit ctrl-c on a migration halfway through and now there's a half-filled column and a trigger still on the table. abort needs fixing."}
+ ],
+ "open": [
+  {"quiet": 1, "text": "tab completion in zsh is broken since the last release. typing `stepstone ap<tab>` gives nothing, and in bash it completes the subcommands but then offers file names where it should offer flags. A couple of people on the team use fish and have nothing at all. Can you look at how we generate the completion scripts, fix zsh and bash, and add fish if it's not much work?"},
+  {"quiet": 2, "text": "the macos build in the release job produces a binary that says \"killed\" on apple silicon. can you check the packaging script?"},
+  {"quiet": 3, "text": "The search box on the docs site is nearly useless. If I type \"proxy\" I get the changelog entries first and the configuration page is somewhere on the second screen, and typos give no results at all. It also takes a second or two to react on the first keystroke. See what we're using for it and make the results sensible, with real pages ranked above release notes."},
+  {"quiet": 4, "text": "in the dashboard's dark theme the chart axis labels are almost invisible. fix the colours."},
+  {"quiet": 5, "text": "People keep getting logged out of the dashboard after a few minutes and have to sign in again through the company SSO, sometimes twice in a row. It happens more in Firefox than in Chrome as far as we can tell. Marta says she ends up in a redirect loop when her laptop wakes from sleep. Can you find out how sign-in and the session cookie are handled and stop this from happening?"},
+  {"quiet": 6, "text": "PGSSLMODE from the environment seems to be ignored when I also pass a connection URL. which one wins, and is that intended?"}
+ ],
+ "ordinary": [
+  "run go test ./... and only show me the failures",
+  "what does this func in cmd/root.go actually return when the flag is empty?",
+  "rename `cfg2` to something that says what it is",
+  "commit this with a short message, no body",
+  "yes go ahead, but don't touch the go.mod",
+  "the linter is complaining about an unused import in the ts code, clean it up",
+  "can you explain what that generic constraint means, in two lines",
+  "bump the node version in the dashboard Dockerfile and see if it still builds"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c4a", "text": "filling in the new region field on the orders table is going to take three days at the current rate. can we speed it up without upsetting prod?"},
+   {"decision": null, "text": "show me the loop that does the batches first"},
+   {"decision": null, "text": "ok. make the batch numbers show up in the progress output"},
+   {"decision": null, "text": "run the tests for that package"},
+   {"decision": "c5b", "text": "also, if the standbys start falling behind while it goes faster, what do we do? handle that"},
+   {"decision": null, "text": "good. commit it, two commits if that's cleaner"}
+  ]},
+  {"messages": [
+   {"decision": "c1b", "text": "I need a unique index on sessions(token_hash) in prod this week. add support for unique ones"},
+   {"decision": null, "text": "wait, explain the diff in the sql file before going on"},
+   {"decision": null, "text": "rename that helper, `doIt` is not a name"},
+   {"decision": null, "text": "write a test for the case where there are duplicate values already"},
+   {"decision": null, "text": "it fails with `pq: could not create unique index`, is that the expected path in the test?"},
+   {"decision": null, "text": "fine, print a clearer message there"},
+   {"decision": null, "text": "commit and push to a branch, not main"}
+  ]},
+  {"messages": [
+   {"decision": "c6b", "text": "support asked for a way to stop a running change from the dashboard. add a button for it"},
+   {"decision": null, "text": "which endpoint will the button call?"},
+   {"decision": null, "text": "put a confirm dialog on it"},
+   {"decision": null, "text": "the ts build says `Property 'runId' does not exist on type 'Run'`, fix"},
+   {"decision": "c3b", "text": "what if a colleague has another one queued up behind the one I stop? check that part too"},
+   {"decision": null, "text": "ok looks right. update the readme"},
+   {"decision": null, "text": "and commit"}
+  ]}
+ ]
+}

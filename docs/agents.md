@@ -270,7 +270,7 @@ the right things at the right moments.
   socket in `~/.hippo/run` that only you can open; nothing leaves the computer. It makes its own choice at the same time and
   stops when notes come from there; if it is done first, it waits up to 12 ms more, and then its own choice is shown.
   Until the server has loaded, some tenths of a second after its start, the hook chooses alone; so it does at the first message of `claude -p`.
-  It is off because it missed its bar in a blind test ([what it brings, and when the hook chooses alone](configuration.md#first-note)).
+  It is off because it missed a bar in each of two blind tests ([what it brings, and when the hook chooses alone](configuration.md#first-note)).
 - **After a command, an edit or a failure** (Claude Code 2.1.118 or newer),
   hippo-mem tells the agent a stored note that clearly bears on it, once each, at
   most five in a session and five for each subagent, and none it was shown

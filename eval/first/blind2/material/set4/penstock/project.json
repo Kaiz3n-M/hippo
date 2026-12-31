@@ -1,0 +1,7 @@
+{"name": "penstock", "what": "The control system (Go central server, C on the pump station boxes, a Svelte web panel) of a polder water board: pump duty, sluices, level sensors, weed screens, night pumping, fish passage and alarms",
+ "quiet": ["the sign-in of the web panel",
+           "the list of spare parts for each station",
+           "the address book of landowners and their parcels",
+           "the import of old handwritten logbooks",
+           "the public page about the polder's history",
+           "the photo archive of dike inspections"]}

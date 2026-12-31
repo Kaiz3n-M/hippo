@@ -1,0 +1,62 @@
+{
+ "tasks": [
+  {"decision": "c1a", "text": "Night desk says the mock-up for Friday's front had a betting firm's strip along the bottom and the editor went spare. The planning board accepted it with no warning at all, and the Lua export wrote it into the page file like any other booking. Can you find where placement on page one is checked and make it do the right thing? I'd rather not hear about this from the editor twice."},
+  {"decision": "c2a", "text": "Two car dealers ended up side by side on page 9 yesterday and one of them is asking for their money back. Fix the placement."},
+  {"decision": "c2b", "text": "Readers' editor complains that today's correction about the council vote ran somewhere nobody would ever find it, page 17 under the TV listings. The original story was on page 3. I looked at the board and it let the sub drop the correction box into any free slot without saying anything. Please look at how we handle placing these and sort it out so it can't land just anywhere."},
+  {"decision": "c3a", "text": "The flood feature spills from page 4 and the continuation is a mess, readers can't tell where it picks up. Sort out how we carry a story over."},
+  {"decision": "c3b", "text": "We've got an unusual number of death notices for Saturday, 61 so far, and the board has laid them out in a way the classified lady says is wrong. Some are split across the foot of one column and the top of the next, the order looks random to me, and the last page of them has a car advert wedged underneath. Can you go through the layout code for these and fix what it's doing?"},
+  {"decision": "c4a", "text": "The issue for the 14th came out at 46 and the print plant rejected it. Make the board get the total right."},
+  {"decision": "c4b", "text": "At 23:40 last night a sub found a wrong name in a headline on page 5, which had already gone to the plant. They pressed send again from the board and it just went, no question asked, and the plant says they got two files and aren't sure which one they printed for the first run. We need the board to handle a resend properly. Have a look at the sending code in the Elixir side."},
+  {"decision": "c5a", "text": "The furniture shop pulled its half page on 12 at five o'clock and the board just shows a white hole. Make it deal with that."},
+  {"decision": "c5b", "text": "Production rang about Thursday: we asked for colour on more pages than the press can actually do in that run, and two adverts that had paid for colour would have printed black and white if the plant hadn't caught it. The board showed everything as fine. Please look at how it hands out colour among the pages and fix it, the ad department is furious and I need something to tell them."},
+  {"decision": "c5c", "text": "Ines and Tom both had page 7 open and Tom's changes wiped out hers. That must not happen again."},
+  {"decision": "c6a", "text": "The northern edition went out with the southern town's planning notices on page 6. Looks like someone in the north desk edited what they thought was their own copy of the page, and it changed for everyone, or the other way round, I can't tell from the history. Please work out how editions share pages in our code and make the board behave so this can't happen. The history table might help you."},
+  {"decision": "c6b", "text": "Tomorrow's paper is nearly all adverts, the editor counted more advertising than news on eight pages. Why did the board let sales book that much?"}
+ ],
+ "open": [
+  {"quiet": 1, "text": "One of the subs forgot their password on Sunday night and the reset link never worked for them: they clicked it on their phone, got a blank screen, then tried on the desk machine and were told the link was already used. They ended up borrowing a colleague's login to get in, which I don't want. Can you go through the reset flow and tell me what's wrong with it?"},
+  {"quiet": 2, "text": "Searching the archive for an old plan from last spring takes forever and then times out. Can you make it usable?"},
+  {"quiet": 3, "text": "The late shift keeps asking for a dark theme on the planning board, they say the white screen at 1am is giving them headaches. I don't want a second stylesheet that drifts out of step with the first one. Can you look at how the TypeScript side does its styling now and propose a way to do dark mode, then start on the toolbar and sidebar? I'd like to try it on the late shift's own screens before we switch it on for everyone."},
+  {"quiet": 4, "text": "Did last night's database backup actually run? I can't find the file."},
+  {"quiet": 5, "text": "Add keyboard shortcuts to the board so I can move left, right, up and down around it without the mouse."},
+  {"quiet": 6, "text": "The server was down for about twenty minutes on Saturday morning and nobody got an alert, we only found out because the early sub rang me at home. The monitoring is supposed to send a message to my phone and to the ops list. Can you check what it watches, why it stayed silent, and set up a way for me to test the alert without pulling the server down?"}
+ ],
+ "ordinary": [
+  "run the elixir tests again, just the ones that failed last time",
+  "what does this `with` block in the router actually do? explain it briefly",
+  "rename fetch_stuff to load_issue everywhere it's used",
+  "commit what you have with a short message, don't push",
+  "yes go ahead, but only if the typescript build still passes",
+  "why is mix complaining about an unused alias? clean that up",
+  "can you bump the eslint version and tell me if anything new breaks",
+  "show me the diff before you do anything else"
+ ],
+ "sessions": [
+  {"messages": [
+   {"decision": "c5a", "text": "a client cancelled their quarter page on 8 for tomorrow. walk me through what the board does with that gap now"},
+   {"decision": null, "text": "ok. where in the code is that handled, give me file and function"},
+   {"decision": null, "text": "that function is way too long, split it up without changing behaviour"},
+   {"decision": null, "text": "run the tests"},
+   {"decision": "c6b", "text": "also sales want to squeeze a late booking onto page 10, check whether the board will let them"},
+   {"decision": null, "text": "fine. write a test for what you just showed me"},
+   {"decision": null, "text": "commit it, two commits, refactor first"}
+  ]},
+  {"messages": [
+   {"decision": "c3b", "text": "the death notices for monday need another look, the families' names are coming out oddly on the second page of them"},
+   {"decision": null, "text": "can you dump the input the export script gets for that page"},
+   {"decision": null, "text": "the lua is choking on the ü i think. check the encoding"},
+   {"decision": null, "text": "good, fix that and add a test with a few umlauts"},
+   {"decision": null, "text": "what's that warning in the console when the board loads?"},
+   {"decision": null, "text": "leave it for now, just commit the encoding fix"}
+  ]},
+  {"messages": [
+   {"decision": "c4b", "text": "when we resend a fixed page the plant wants a version number in the file name, look at how that goes out now"},
+   {"decision": null, "text": "show me an example of the name you'd produce"},
+   {"decision": null, "text": "use two digits, and keep the edition code at the front"},
+   {"decision": null, "text": "update the lua script to match"},
+   {"decision": "c5c", "text": "unrelated, a sub says their edits vanished when a colleague saved the same page. can you see how that could happen?"},
+   {"decision": null, "text": "add logging around the save so we catch it next time"},
+   {"decision": null, "text": "ok run everything and then commit"}
+  ]}
+ ]
+}
