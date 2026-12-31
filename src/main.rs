@@ -198,6 +198,11 @@ struct Cli {
     /// sets up 4000, or the number given here; see docs/configuration.md#all-notes.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_ALL_NOTES", value_name = "TOKENS")]
     all_notes: Option<usize>,
+    /// Claude Code, being tried: where the notes do not fit `--all-notes`, but twice as
+    /// much would hold them, start with the newest conversations instead of the brief. Set
+    /// it where the hooks run.
+    #[arg(hide = true, long, global = true, env = "HIPPO_NEWEST_NOTES", value_parser = clap::builder::BoolishValueParser::new())]
+    newest_notes: bool,
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo-mem project`), or "default" outside one. Recall also searches
     /// "global".
@@ -1646,7 +1651,8 @@ fn run_hook(
     let start = || whole::Start { at: began, source: input.source.clone().unwrap_or_default() };
     if let Some(p) = part {
         let i = p - 2;
-        let Ok(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts)? else {
+        let Ok(mut all) = whole::all(&mut engine, &ns, at_edits(), budget, whole_parts, cli.newest_notes)?
+        else {
             if let Some(id) = id.filter(|_| !matches!(input.source.as_deref(), Some("resume" | "fork"))) {
                 whole::forget(&home(), id, i);
             }
@@ -1703,7 +1709,7 @@ fn run_hook(
             // Notes for some files are left to the hook after an edit, where
             // it is known that there is one.
             let at_edits = at_edits();
-            let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts)?;
+            let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts, cli.newest_notes)?;
             let mut out = String::new();
             let left = root
                 .as_ref()
@@ -1736,6 +1742,7 @@ fn run_hook(
                     whole::sweep(&home(), id, began);
                     whole::started(&mut st, all.as_ref().ok(), whole_parts, start());
                     st.begun = match &all {
+                        Ok(w) if w.older > 0 => Some(whole::Begun::Newest(w.notes().len(), w.older)),
                         Ok(w) => Some(whole::Begun::All(w.notes().len())),
                         Err(whole::Not::Fits) => Some(whole::Begun::Over(budget)),
                         Err(_) if claude && (off_here || cli.all_notes == Some(0)) => Some(whole::Begun::Off),

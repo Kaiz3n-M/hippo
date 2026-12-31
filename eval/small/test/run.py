@@ -439,6 +439,9 @@ def talk(cmd, e, cwd, messages, log, err):
     return "timeout" if late.is_set() else None
 
 
+store, ALL_ARMS = lambda n, i, rep: f"{WORK}/stores/{n}/home", "abcd"  # others for ../edgetest  # noqa: E731
+
+
 def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     d = d or f"{WORK}/u/{uuid.uuid4().hex[:10]}"
     r, h, t0 = f"{d}/{n}", d + "/home", time.time()
@@ -447,7 +450,7 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     repo(n, r, notes(n) if arm == "c" else None)
     conf, mcp, own = {"autoMemoryEnabled": False}, {}, {}
     if arm in ARMS:
-        shutil.copytree(f"{WORK}/stores/{n}/home", h, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(store(n, i, rep), h, symlinks=True, dirs_exist_ok=True)
         conf.update(json.load(open(f"{WORK}/setup/{arm}.json")))
         mcp = {"hippo-mem": {"type": "stdio", "command": f"{WORK}/bin/{arm}/hippo-mem", "args": ["serve"], "env": {}}}
         own = {"HIPPO_HOME": h, **ARMS[arm]["env"]}
@@ -657,7 +660,7 @@ def dry(only):
         two = [t["id"] for t in M.load(MAT, n, "tasks.json") if len(t["messages"]) == 2]
         i = two[0] if two else "none"
         sol = f"{MAT}/{n}/checks/{i}/right"
-        for arm in "abcd":
+        for arm in ALL_ARMS:
             got.clear()
             steps.clear()
             d = f"{WORK}/u/{uuid.uuid4().hex[:10]}"

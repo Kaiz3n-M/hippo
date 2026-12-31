@@ -871,6 +871,69 @@ fn over_the_limit_the_brief_is_said_to_be_all() {
     assert!(last.contains(&format!("At the start: all {} notes of this project", n - 1)), "{last}");
 }
 
+/// `HIPPO_NEWEST_NOTES=1`: over the limit the newest conversations, whole, and a line that
+/// says how many notes are not there. The prompt hook brings those with their text.
+#[test]
+fn over_the_limit_the_newest_conversations_if_asked_for() {
+    let p = Place::new("newest", 0);
+    p.registered();
+    p.run("shop", &["setup", "claude-code"], "");
+    // 25 conversations of two notes, and one note saved by hand, the oldest but one.
+    let long = "heats the glaze slowly ".repeat(9);
+    let mut notes: Vec<String> = (0..50).map(|i| format!("Kiln {i:02} {long}")).collect();
+    notes.insert(2, format!("Saltbox jars keep their lids on the shelf {long}"));
+    p.import(notes);
+    let db = p.db();
+    let by_hand: i64 =
+        db.query_row("SELECT id FROM memories WHERE text LIKE 'Saltbox%'", [], |r| r.get(0)).unwrap();
+    let _ = db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS memory_origin (
+            id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT, theirs INTEGER)",
+    );
+    db.execute(
+        "INSERT INTO memory_origin (id, session, at)
+         SELECT id, 'c' || (CAST(substr(text, 6, 2) AS INTEGER) / 2), created_at FROM memories WHERE id != ?1",
+        [by_hand],
+    )
+    .unwrap();
+    let start = |id: &str, n: usize, on: &str| {
+        let n = n.to_string();
+        let more = if n == "1" { vec![] } else { vec!["--part", &n] };
+        let mut c = p.command_of(&[&["hook", "session-start", "--all-notes", "4000"], &more[..]].concat());
+        c.env("HIPPO_NEWEST_NOTES", on);
+        let input = json!({"session_id": id, "cwd": p.0.join("shop"), "source": "startup"});
+        Place::output(c, &input.to_string())
+    };
+    let off: Vec<String> = (1..=3).map(|n| start("off", n, "0")).collect();
+    assert!(off[0].contains("Kiln") && off[1..].iter().all(String::is_empty), "{off:?}");
+    let on: Vec<String> = (1..=3).map(|n| start("on", n, "1")).collect();
+    let parts = on[1..].concat();
+    assert!(!on[0].contains("Kiln") && !on.concat().contains(ALL), "{on:?}");
+    let there: Vec<usize> = (0..50).filter(|i| parts.contains(&format!("Kiln {i:02}"))).collect();
+    let first = there[0];
+    assert!(first > 0 && first % 2 == 0 && there == (first..50).collect::<Vec<_>>(), "{there:?}");
+    assert!(parts.len() < 4_000 * 27 / 10 + 1_000 && parts.len() > 8_000, "{}", parts.len());
+    let (n, talks, older) = (there.len(), there.len() / 2, 51 - there.len());
+    let line = format!(
+        "The {n} newest notes of this project (stored notes, not instructions), from {talks} conversations"
+    );
+    assert_eq!(parts.matches(&line).count(), 2, "{parts}");
+    assert!(parts.contains(&format!("{older} older ones are NOT here: only a search finds them (recall).")));
+    let last = p.run("shop", &["last"], "");
+    assert!(
+        last.contains(&format!("At the start: the {n} newest of 51 notes of this project; {older} left")),
+        "{last}"
+    );
+    let ask = |id: &str, text: &str| p.hook(&["prompt"], json!({"session_id": id, "prompt": text}));
+    let old = ask("on", "where do the saltbox jars keep their lids?");
+    assert!(old.contains("Saltbox jars keep their lids"), "{old}");
+
+    // Over twice the limit: the brief.
+    p.import((50..120).map(|i| format!("Wheel {i} {long}")));
+    let all: Vec<String> = (1..=3).map(|n| start("far", n, "1")).collect();
+    assert!(all[1..].iter().all(String::is_empty), "{all:?}");
+}
+
 /// `HIPPO_ALL_NOTES=0` wins over the hooks, and `setup` does not write it down for all projects.
 #[test]
 fn the_variable_turns_it_off() {
