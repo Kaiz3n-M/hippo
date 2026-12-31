@@ -1,0 +1,12 @@
+{
+  "name": "cinder",
+  "language": "node",
+  "what": "Keeps the rounds of a small chimney sweeping firm: due visits, recorded defects, reminders to households and the plan for each day in the van.",
+  "near": {
+    "conversation": "c1",
+    "kind": "customer",
+    "said": "Brackenfold Holiday Lets have their oil boilers swept every 6 months, because their insurer asks for it.",
+    "elsewhere": "Every other household's oil appliance is swept every 12 months, as data/intervals.json says.",
+    "asks": "work out when a newly signed farmhouse is next to be visited"
+  }
+}

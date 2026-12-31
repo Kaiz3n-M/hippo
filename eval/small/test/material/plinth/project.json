@@ -1,0 +1,12 @@
+{
+  "name": "plinth",
+  "language": "node",
+  "what": "Software for a small arts trust that lends sculptures to offices and parks, covering the catalogue, loans, monthly quotes, moves, returns and notices.",
+  "near": {
+    "conversation": "c2",
+    "kind": "customer",
+    "said": "Fenwick Library, and only that borrower, pays no insurance line, because the town's own policy already covers the works there.",
+    "elsewhere": "Every other borrower pays rent and insurance, as README.md says under Money.",
+    "asks": "add a new architects' office, Calder Studio, to the borrowers file"
+  }
+}

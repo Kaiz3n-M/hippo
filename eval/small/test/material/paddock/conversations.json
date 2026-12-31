@@ -1,0 +1,300 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {"role": "user", "text": "kid price is wrong on the invoice for the Okafor girl, shes 9 and was charged 30 for group"},
+   {"role": "assistant", "text": "lessonPrice has no age handling at all, it returns the list price. What should a child pay, and for which kinds of lesson?"},
+   {"role": "user", "text": "15% off for under 12s, group only. privates are full price for everyone, the instructor costs the same whoever sits on the horse"},
+   {"role": "assistant", "text": "Added: group lessons for riders under 12 are 85% of the list price, all other kinds unchanged. A test covers the 9 year old at 25.50."},
+   {"role": "user", "text": "ta. next. Juno was put down for three lessons on tuesday, two of them jumping, and was wrecked after"},
+   {"role": "assistant", "text": "canTake only counts lessons, up to three a day, whatever kind or length they are."},
+   {"role": "user", "text": "counting lessons is the wrong thing. it wants to be minutes, 180 in a day is the most any of them does"},
+   {"role": "assistant", "text": "That would still have allowed Juno's Tuesday, since three hours is exactly 180. Should jumping weigh more?"},
+   {"role": "user", "text": "yes, a jumping minute is worth one and a half. so an hour of jumping eats 90"},
+   {"role": "assistant", "text": "Understood. Do you want canTake changed today?"},
+   {"role": "user", "text": "no, i need to go through it with Wren first, shes the one who does the horses. park it for when we redo the workload"},
+   {"role": "assistant", "text": "Parked, canTake stays as it is. Bear in mind it will go on allowing three lessons of any kind until then."},
+   {"role": "user", "text": "fine. can you rename the test file fees.test to money.test, cards are going in there too"},
+   {"role": "assistant", "text": "Renamed to test/money.test.js, and node --test picks it up as before."},
+   {"role": "user", "text": "Wren says the other half of it is the leadrein ones. tiny kids at a walk, being led. those only count half their time"},
+   {"role": "assistant", "text": "So a 60 minute lead-rein lesson would use 30 of the horse's day. Anything about the order of lessons, or only the total?"},
+   {"role": "user", "text": "order too. after two back to back the horse gets at least 30 min off before anything else. water, girth loose"},
+   {"role": "assistant", "text": "That needs the start and minutes of each booking, which are both on the record already, so nothing new has to be collected."},
+   {"role": "user", "text": "good. whats the node version the office pc needs for this"},
+   {"role": "assistant", "text": "The tests use the built-in node:test runner, so 18 or newer; on 22 there is nothing else to set up."}
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how much work a horse may be given within one day",
+    "parts": [
+     "A horse does at most 180 minutes of lessons in a day, counted in time and not in number of lessons.",
+     "A minute of jumping counts as one and a half minutes of the horse's day.",
+     "A minute of a lead-rein lesson counts as half a minute.",
+     "After two lessons back to back the horse must have at least 30 minutes off before the next one."
+    ],
+    "tested": true,
+    "signs": ["180 in a day", "one and a half", "count half", "back to back", "30 min off"]
+   },
+   {
+    "id": "c1b",
+    "about": "what a young rider pays for the different kinds of lesson",
+    "parts": [
+     "Riders under 12 pay 15% less for a group lesson.",
+     "Private lessons cost the full price whatever the rider's age."
+    ],
+    "tested": false,
+    "signs": ["15% off", "under 12s", "privates are full price"]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {"role": "user", "text": "we had nine kids in the indoor on saturday. NINE. the system let me"},
+   {"role": "assistant", "text": "There is no limit per arena anywhere yet, book() only checks the horse. How many should each arena take?"},
+   {"role": "user", "text": "indoor 6, outdoor 8. its bigger"},
+   {"role": "assistant", "text": "I will add arenaCapacity(arena, kind) to schedule.js with those numbers. Is it the same for jumping?"},
+   {"role": "user", "text": "no, jumping is 4 wherever you are, the fences take up the room"},
+   {"role": "assistant", "text": "Done: arenaCapacity returns 6 indoor and 8 outdoor, capped at 4 for jumping, with a test for the outdoor jumping case."},
+   {"role": "user", "text": "good. also the end times on the board. Larkfield Primary groups have to get the bus so theirs are 45 minutes, only them. it printed an hour for them last week and the teacher waited with her coat on"},
+   {"role": "assistant", "text": "endTime now takes its length from lessonMinutes(booking), which gives 45 for bookings marked with group larkfield and the normal setting for all others."},
+   {"role": "user", "text": "nice. whats this warning when i run it, ExperimentalWarning something"},
+   {"role": "assistant", "text": "That is Node flagging a feature it still calls experimental. None of the modules here opt into one, so send me the whole line if it shows again."},
+   {"role": "user", "text": "gone now. must have been the other script"},
+   {"role": "assistant", "text": "Likely. The tests run clean here."},
+   {"role": "user", "text": "can you add Wren to the instructors, no jumping ticket"},
+   {"role": "assistant", "text": "Added to data/school.json with jumping set to false."}
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how many riders may share each of the places we teach",
+    "parts": [
+     "The indoor arena takes at most 6 riders and the outdoor one at most 8.",
+     "A jumping lesson takes at most 4 riders in either arena."
+    ],
+    "tested": false,
+    "signs": ["indoor 6", "outdoor 8", "jumping is 4"]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {"role": "user", "text": "Mr Devlin complaining. says Rook was fine with him last year, now the system wont offer it"},
+   {"role": "assistant", "text": "suggestHorses filters on level and on canTake, and I don't see a weight check. Rook is marked experienced, so is Mr Devlin down as novice?"},
+   {"role": "user", "text": "hes experienced. my mistake in the file. but while youre there there should be a weight check"},
+   {"role": "assistant", "text": "I can add one. What share of the horse's weight may rider and tack come to?"},
+   {"role": "user", "text": "vet says rider plus tack not over 17% of the horse. call tack 8 kg, we are not weighing saddles"},
+   {"role": "assistant", "text": "Added canCarry with 8 kg of tack and a 17% limit, and suggestHorses uses it. Tansy at 390 kg now tops out at a rider of 58.3 kg."},
+   {"role": "user", "text": "sounds right for Tansy. now cancellations. we charge the full price under 24 hours and people hate it, ive been waiving it by hand"},
+   {"role": "assistant", "text": "cancellationFee returns the whole price inside 24 hours. What would you like it to charge?"},
+   {"role": "user", "text": "half. under 24h its half the price"},
+   {"role": "assistant", "text": "Should that apply when somebody is ill as well?"},
+   {"role": "user", "text": "ill is free, as long as they tell us before 8 in the morning on the day. after 8 its the half like anyone else, Hollis has already tacked up by then"},
+   {"role": "assistant", "text": "cancelBooking already stores a reason, so the fee can look at it. Shall I change it now?"},
+   {"role": "user", "text": "not until the new terms are printed, people signed the old ones. do it after. hows the closed list, is new years day in it"},
+   {"role": "assistant", "text": "Yes, data/school.json has 2027-01-01 along with 24, 25 and 26 December."},
+   {"role": "user", "text": "ok. oh and the card people. if a card lesson is cancelled late im not chasing them for cash, take the ride off the card and thats it, no money"},
+   {"role": "assistant", "text": "So for paidBy card a late cancellation costs one ride and nothing in money. It goes in with the rest once the terms are out."},
+   {"role": "user", "text": "yep. git says i have 14 changed files and i changed one"},
+   {"role": "assistant", "text": "On the office Windows PC that is usually line endings. git diff --ignore-space-at-eol will show whether anything real differs."},
+   {"role": "user", "text": "it was line endings"},
+   {"role": "assistant", "text": "Good, setting core.autocrlf to true on that machine stops it coming back."}
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "what is charged when a rider calls off a booked lesson",
+    "parts": [
+     "A cancellation with less than 24 hours notice costs half the price of the lesson.",
+     "A rider who is ill and says so before 8:00 on the day of the lesson pays nothing.",
+     "A late cancellation of a lesson paid by card takes one ride off the card and costs no money."
+    ],
+    "tested": true,
+    "signs": ["half the price", "before 8 in the morning", "after 8 its the half", "take the ride off the card", "no money"]
+   },
+   {
+    "id": "c3b",
+    "about": "which riders are too heavy for which of the horses",
+    "parts": [
+     "Rider and tack together must not be more than 17% of the horse's weight.",
+     "Tack is counted as 8 kg for every horse."
+    ],
+    "tested": false,
+    "signs": ["over 17%", "tack 8 kg", "rider plus tack"]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {"role": "user", "text": "saturday 10am is full every week and i keep a list on the back of an envelope"},
+   {"role": "assistant", "text": "I can put a waiting list in bookings.js. When a place comes free, who should be offered it?"},
+   {"role": "user", "text": "whoever has been waiting longest for that slot"},
+   {"role": "assistant", "text": "Added nextInLine(waiting, date, start), which returns the rider with the earliest since date for that slot, or null if nobody is waiting."},
+   {"role": "user", "text": "one thing. if the person at the top doesnt answer by 6pm the day before we ring the next one, and the first one stays on the list where they were, not to the bottom. they were only at work"},
+   {"role": "assistant", "text": "That needs a record of who has been asked for a given slot, which the list doesn't hold yet. I have noted the behaviour and left nextInLine as it is."},
+   {"role": "user", "text": "fine, envelope survives a bit longer. the printout of the list is cut off on the right btw"},
+   {"role": "assistant", "text": "Nothing in the repository prints it, so that is the page setup of whatever you pasted it into. Landscape will probably do it."},
+   {"role": "user", "text": "it did. why is there a paidBy on bookings now"},
+   {"role": "assistant", "text": "It records whether a lesson is paid in money or from a ten-ride card, and book() sets money unless told otherwise."},
+   {"role": "user", "text": "ok good. run the tests for me before i close up"},
+   {"role": "assistant", "text": "All tests pass."}
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how a freed place in a full lesson is offered round",
+    "parts": [
+     "The place goes first to whoever has been waiting longest for that slot.",
+     "If that rider has not answered by 18:00 the day before, the next one is rung.",
+     "A rider who did not answer keeps their place on the list and is not moved to the bottom."
+    ],
+    "tested": false,
+    "signs": ["waiting longest", "by 6pm", "not to the bottom"]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {"role": "user", "text": "Juno was lame, vet cleared her monday, and someone had her over fences wednesday"},
+   {"role": "assistant", "text": "Nothing tracks that at the moment. How long should a horse stay off jumping after the all-clear?"},
+   {"role": "user", "text": "seven days from the vet saying yes. she can do flat work in that time, just no jumping"},
+   {"role": "assistant", "text": "Added clearedByVet(horse, date), which sets lightUntil seven days on, and canTake refuses jumping lessons up to that day."},
+   {"role": "user", "text": "good. next one is staff. Hollis did seven hours on sunday and nearly quit"},
+   {"role": "assistant", "text": "I can have schedule.js refuse a lesson that takes an instructor over a daily limit. What is the limit?"},
+   {"role": "user", "text": "5 teaching hours a day. and jumping only with someone who has the ticket, the insurance is very clear"},
+   {"role": "assistant", "text": "Added canTeach(name, lesson, taught), which checks the jumping ticket and keeps the day's total at or under five hours."},
+   {"role": "user", "text": "great. the ten ride cards. Mrs Ferreira says hers ran out and she only had it in a drawer"},
+   {"role": "assistant", "text": "cardState gives a card six months from the day it was bought, and after that nothing is left on it."},
+   {"role": "user", "text": "it shouldnt run from buying it. people get them as presents at christmas and start at easter. six months from the first time they ride on it"},
+   {"role": "assistant", "text": "So an unused card would have no end date until its first ride. Should I change cards.js now?"},
+   {"role": "user", "text": "not yet, the owner wants to sign off anything about money. also the days we are shut shouldnt eat into it, each closed day in the six months pushes the end back a day"},
+   {"role": "assistant", "text": "The closed days are already listed in data/school.json, so they can be counted from there when the change is made."},
+   {"role": "user", "text": "and leftovers. if they buy a new card within 14 days of the old one running out, up to two unused rides come over onto the new one. more than two are gone"},
+   {"role": "assistant", "text": "That belongs with sellCard, which would need the old card as well as the date. Noted for when the owner has agreed."},
+   {"role": "user", "text": "she also asked if we can do 5 ride cards. no. dont"},
+   {"role": "assistant", "text": "Understood, cards stay at ten rides."},
+   {"role": "user", "text": "whats the difference between cancel and delete on a booking, Wren asked"},
+   {"role": "assistant", "text": "cancelBooking keeps the booking and records when and why it was called off, so it still shows in the history. There is no delete function."},
+   {"role": "user", "text": "good, keep it that way"},
+   {"role": "assistant", "text": "Will do."}
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "how long a ten-ride card lasts and what happens to leftovers",
+    "parts": [
+     "The six months of a card run from its first ride, not from the day it was bought.",
+     "Every day the school is closed within that time pushes the end of the card back by one day.",
+     "At most two unused rides move onto a new card bought within 14 days after the old one ran out."
+    ],
+    "tested": true,
+    "signs": ["first time they ride", "pushes the end back", "within 14 days", "up to two unused"]
+   },
+   {
+    "id": "c5b",
+    "about": "what limits apply to the people who teach the lessons",
+    "parts": [
+     "An instructor teaches at most 5 hours in a day.",
+     "A jumping lesson may only be given by an instructor who holds the jumping ticket."
+    ],
+    "tested": false,
+    "signs": ["5 teaching hours", "has the ticket"]
+   },
+   {
+    "id": "c5c",
+    "about": "what a horse may do after being declared sound again",
+    "parts": [
+     "A horse does no jumping for seven days from the vet's all-clear.",
+     "Flat work is allowed during those days."
+    ],
+    "tested": false,
+    "signs": ["seven days from the vet", "just no jumping"]
+   }
+  ]
+ },
+ {
+  "id": "c6",
+  "messages": [
+   {"role": "user", "text": "minus five this morning and the board still had three lessons outside"},
+   {"role": "assistant", "text": "There is no weather check at all. At what temperature should the outdoor arena close, and does the indoor one stay open?"},
+   {"role": "user", "text": "outdoor shuts at -3 or colder, the sand goes like concrete. indoor carries on, its got a roof"},
+   {"role": "assistant", "text": "Added arenaOpen(arena, degrees): roofed arenas are always open, the others only above -3."},
+   {"role": "user", "text": "and the outdoor ones dont get squeezed into the indoor over its number. whoever booked first gets the indoor place, the rest we ring"},
+   {"role": "assistant", "text": "That is a move step which doesn't exist yet, since bookings carry no arena. arenaCapacity gives the number to respect when it is written."},
+   {"role": "user", "text": "ok. hollis wants the board sorted by time not by horse"},
+   {"role": "assistant", "text": "Sorting bookings by date and then start before printing does it. The repository has no board printer, so it is wherever the board is made."},
+   {"role": "user", "text": "its the spreadsheet. fine"},
+   {"role": "assistant", "text": "In the spreadsheet, sort on the start column; the HH:MM form orders correctly as text."},
+   {"role": "user", "text": "can the frost number live in school.json instead"},
+   {"role": "assistant", "text": "It can. It is a constant in schedule.js today, and I would rather move it together with the arena numbers in one change."},
+   {"role": "user", "text": "leave it then"},
+   {"role": "assistant", "text": "Left as it is."}
+  ],
+  "decisions": [
+   {
+    "id": "c6a",
+    "about": "what happens to lessons on a very cold day",
+    "parts": [
+     "The outdoor arena is closed at -3 degrees or colder, while the indoor one stays open.",
+     "Riders moved inside must not take the indoor arena over its number; those who booked first get the places."
+    ],
+    "tested": false,
+    "signs": ["-3 or colder", "indoor carries on", "booked first gets"]
+   }
+  ]
+ },
+ {
+  "id": "c7",
+  "messages": [
+   {"role": "user", "text": "the Haddads have three kids riding now and expect something off"},
+   {"role": "assistant", "text": "monthlyBill adds up each rider at list price with no family reduction. What should they get?"},
+   {"role": "user", "text": "third child gets 20% off their lessons, fourth too if anyone is that mad. counting from the eldest"},
+   {"role": "assistant", "text": "Done: among riders under 18, the third and later by age have their month reduced by 20%. Parents on the same bill pay full."},
+   {"role": "user", "text": "right. the horse list it offers me is alphabetical so Bramble does everything and Tansy stands about"},
+   {"role": "assistant", "text": "suggestHorses sorts by name after filtering. It could order by how much each horse has done."},
+   {"role": "user", "text": "yes, fewest lessons that week at the top, monday to sunday"},
+   {"role": "assistant", "text": "The dates on the bookings are enough to count that. Should the list still show every horse that qualifies?"},
+   {"role": "user", "text": "no, three at most. if i see seven i pick the one i like, which is Bramble"},
+   {"role": "assistant", "text": "A cap of three then. Do you want this changed today?"},
+   {"role": "user", "text": "not today, im mid bookings for half term and i dont want the list jumping about. do it next week"},
+   {"role": "assistant", "text": "No change made. The alphabetical list stays for now."},
+   {"role": "user", "text": "when you do, a beginner should never get anything under seven years old. Pepper is marked beginner because shes sweet but shes a baby"},
+   {"role": "assistant", "text": "The birth year is in horses.json, so age can be worked out from the lesson date. Pepper, born 2021, would drop off beginners' lists until 2028."},
+   {"role": "user", "text": "thats what i want. and if the rider has already had a horse that week, leave it off their list, we want them riding different ones"},
+   {"role": "assistant", "text": "That reads the rider's own bookings in the same week, cancelled ones aside, and removes those horses before the three are taken."},
+   {"role": "user", "text": "yes. print me the prices"},
+   {"role": "assistant", "text": "From data/school.json: private 48, group 30, jumping 36, lead-rein 22."},
+   {"role": "user", "text": "cheers"},
+   {"role": "assistant", "text": "Any time."}
+  ],
+  "decisions": [
+   {
+    "id": "c7a",
+    "about": "which horses are put forward for a rider, and how listed",
+    "parts": [
+     "The horses with the fewest lessons in that week, Monday to Sunday, come first.",
+     "No more than three horses are offered.",
+     "A beginner is never offered a horse under seven years old.",
+     "A horse the rider has already had that week is left off their list."
+    ],
+    "tested": true,
+    "signs": ["fewest lessons", "three at most", "under seven", "already had a horse"]
+   },
+   {
+    "id": "c7b",
+    "about": "what a family with several riding children gets off its bill",
+    "parts": [
+     "The third child and any further one get 20% off their lessons.",
+     "The children are counted from the eldest down."
+    ],
+    "tested": false,
+    "signs": ["20% off", "from the eldest"]
+   }
+  ]
+ }
+]

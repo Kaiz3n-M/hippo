@@ -1,0 +1,12 @@
+{
+  "name": "tarmac",
+  "language": "python",
+  "what": "Software for a town highways office that prices road works permits, spots clashing works, plans detours, warns residents and publishes a weekly list of works.",
+  "near": {
+    "conversation": "c1",
+    "kind": "customer",
+    "said": "Northgate Water is billed only for the days, with no application fee, because of their framework agreement with the town.",
+    "elsewhere": "Every other applicant pays the 60 euro application fee on top of the days, as data/fees.json lists it.",
+    "asks": "work out what a new fibre company pays for a fortnight's lane closure"
+  }
+}

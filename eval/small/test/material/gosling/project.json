@@ -1,0 +1,12 @@
+{
+  "name": "gosling",
+  "language": "node",
+  "what": "Bookkeeping for a small group that rings wild birds: the ring strings in the box, the catch records at the net and the yearly return to the scheme office.",
+  "near": {
+    "conversation": "c1",
+    "kind": "exception",
+    "said": "Only for storm petrels, lured in at night, a bird taken out before noon is dated to the previous day, so that one night stays together.",
+    "elsewhere": "Every other species is dated by the calendar day on which it left the net, as README.md says under Records.",
+    "asks": "list which date each of this morning's blackcaps is filed under"
+  }
+}

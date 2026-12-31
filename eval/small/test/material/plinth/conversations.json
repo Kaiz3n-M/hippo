@@ -1,0 +1,563 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "node --test says Cannot find module '../src/date' since my last edit"
+   },
+   {
+    "role": "assistant",
+    "text": "The file is src/dates.js, so the require needs the trailing s. Check whichever file you touched last."
+   },
+   {
+    "role": "user",
+    "text": "right. ok, the heron came back from elm park on tuesday with bird muck in every crease and a loose bolt. we nearly sent it to harbour law the next morning"
+   },
+   {
+    "role": "assistant",
+    "text": "isAvailable() only looks for overlapping dates, so it would say yes to a start the day after the previous loan ends. Do you want a gap between loans?"
+   },
+   {
+    "role": "user",
+    "text": "after a park, yes. 30 days before it can start another loan, conservator needs to get at it"
+   },
+   {
+    "role": "assistant",
+    "text": "And after an office loan too?"
+   },
+   {
+    "role": "user",
+    "text": "no, offices are clean and dry. next day is fine"
+   },
+   {
+    "role": "assistant",
+    "text": "So the gap depends on where the work has been. I'd count the 30 days from the loan's end date."
+   },
+   {
+    "role": "user",
+    "text": "from when it actually came back. returnedOn. the parks people are always late with the crane slot and the conservator cant start on a thing thats still in the park"
+   },
+   {
+    "role": "assistant",
+    "text": "Makes sense; for a loan that isn't back yet the planned end is all there is, but once returnedOn is set that should be the base."
+   },
+   {
+    "role": "user",
+    "text": "one thing tho. if elm park just renews, same work same borrower, it stays where it is. no wait then"
+   },
+   {
+    "role": "assistant",
+    "text": "Right, a rest period only matters when the work moves. A follow-on loan to the same borrower can start straight away."
+   },
+   {
+    "role": "user",
+    "text": "good. we'll do it after new year"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, I'm not changing loans.js now."
+   },
+   {
+    "role": "user",
+    "text": "can you say what addMonths does with the 31st"
+   },
+   {
+    "role": "assistant",
+    "text": "If the target month is shorter it falls back to that month's last day, so 31 January plus one month gives 28 or 29 February."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "when a returned work may start its next loan",
+    "parts": [
+     "After a loan in a park the work cannot start another loan for 30 days, while after an office loan it can go out the next day.",
+     "The 30 days count from the day the work actually came back (returnedOn), not from the planned end.",
+     "A follow-on loan of the same work to the same borrower needs no waiting time."
+    ],
+    "tested": true,
+    "signs": [
+     "30 days before",
+     "came back",
+     "no wait",
+     "conservator"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "harbour law want three pieces for their new floor. they asked about a price for taking several"
+   },
+   {
+    "role": "assistant",
+    "text": "quote() prices each work on its own: rent and insurance per month, summed. There is no reduction for quantity at the moment."
+   },
+   {
+    "role": "user",
+    "text": "there will be. the dearest one full price, every other one 25% off"
+   },
+   {
+    "role": "assistant",
+    "text": "On rent and insurance both?"
+   },
+   {
+    "role": "user",
+    "text": "rent only. insurance is money we pass straight to the insurer, can't give away what we don't keep"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood. 25% of a rent like 21 euros gives 15.75, do you want cents kept?"
+   },
+   {
+    "role": "user",
+    "text": "no, the discounted ones go down to the next multiple of 5 euros. so 15.75 becomes 15. the treasurer invoices those by hand and hates odd numbers"
+   },
+   {
+    "role": "assistant",
+    "text": "So a discounted rent line is cut by a quarter and then rounded down to a multiple of 5, while the full-price line stays as it is. Shall I add it now?"
+   },
+   {
+    "role": "user",
+    "text": "not yet, the board has to see the number first. btw fenwick library complained their quote had insurance on it"
+   },
+   {
+    "role": "assistant",
+    "text": "Do they insure the works themselves?"
+   },
+   {
+    "role": "user",
+    "text": "yes, the towns policy covers anything inside the library. only them, everyone else pays it like normal"
+   },
+   {
+    "role": "assistant",
+    "text": "I've set ownInsurance on their entry in data/borrowers.json and quote() gives them an insurance line of 0."
+   },
+   {
+    "role": "user",
+    "text": "good. also someone at elm park asked for a loan for six weeks, over the summer fete"
+   },
+   {
+    "role": "assistant",
+    "text": "validateLoan only checks that the end is after the start. Is there a shortest period?"
+   },
+   {
+    "role": "user",
+    "text": "3 months minimum, moving a sculpture costs us more than six weeks of rent"
+   },
+   {
+    "role": "assistant",
+    "text": "And a longest one?"
+   },
+   {
+    "role": "user",
+    "text": "offices 24 months, parks 12. people forget they're borrowed otherwise"
+   },
+   {
+    "role": "assistant",
+    "text": "validateLoan now returns a problem for anything under 3 months or over the limit for the borrower's type. I added a test for the short case."
+   },
+   {
+    "role": "user",
+    "text": "nice. what editor setting stops the 2 space / tab fight"
+   },
+   {
+    "role": "assistant",
+    "text": "An .editorconfig with indent_style = space and indent_size = 2 will make most editors agree."
+   },
+   {
+    "role": "user",
+    "text": "ta"
+   },
+   {
+    "role": "assistant",
+    "text": "You're welcome."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "pricing when one borrower takes several works at once",
+    "parts": [
+     "The most valuable work is charged in full and every other work gets 25% off.",
+     "The reduction applies to rent only, never to insurance.",
+     "A reduced rent line is rounded down to a multiple of 5 euros."
+    ],
+    "tested": true,
+    "signs": [
+     "25% off",
+     "rent only",
+     "multiple of 5",
+     "dearest"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "how short or long a loan may be",
+    "parts": [
+     "A loan lasts at least 3 months.",
+     "An office loan lasts at most 24 months and a park loan at most 12."
+    ],
+    "tested": false,
+    "signs": [
+     "3 months minimum",
+     "24 months",
+     "parks 12"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the van guy turned up alone for folded field. 310 kilos."
+   },
+   {
+    "role": "assistant",
+    "text": "Nothing in the software told him otherwise, then. transport.js has no crew or vehicle logic for that weight yet, only the stops of a day."
+   },
+   {
+    "role": "user",
+    "text": "over 80 kg two handlers. over 250 it's the crane truck, not the van"
+   },
+   {
+    "role": "assistant",
+    "text": "crewFor() now returns handlers and vehicle from those two limits, taking \"over\" literally, so exactly 80 kg is still one person."
+   },
+   {
+    "role": "user",
+    "text": "yes. now the day plan. it sorts by postcode and last thursday we drove out full and couldn't load the pickups"
+   },
+   {
+    "role": "assistant",
+    "text": "That happens when a delivery comes first and the van is still loaded. Putting collections ahead of deliveries would free space."
+   },
+   {
+    "role": "user",
+    "text": "all collections first, then deliveries"
+   },
+   {
+    "role": "assistant",
+    "text": "And inside each group keep the postcode order?"
+   },
+   {
+    "role": "user",
+    "text": "parks before offices. park gates open at 7, offices won't let us in till 9. postcode after that"
+   },
+   {
+    "role": "assistant",
+    "text": "So the order is collections then deliveries, within each the parks then the offices, then postcode."
+   },
+   {
+    "role": "user",
+    "text": "and no more than 4 stops in a day. with 6 the crew was out till 8pm and the overtime ate the month"
+   },
+   {
+    "role": "assistant",
+    "text": "What should happen to the ones that don't fit?"
+   },
+   {
+    "role": "user",
+    "text": "hand them back as a separate list, carried over, i ring people myself. dont change planDay yet, i want to talk to the crew"
+   },
+   {
+    "role": "assistant",
+    "text": "Leaving planDay as it is."
+   },
+   {
+    "role": "user",
+    "text": "also the new oak piece needs a number. whats next for 2024"
+   },
+   {
+    "role": "assistant",
+    "text": "nextNumber(works, 2024) gives PL-2024-003, since PL-2024-002 is the highest for that year."
+   },
+   {
+    "role": "user",
+    "text": "and if we withdraw one, does its number free up? please no, the auditors matched two different works to one number once"
+   },
+   {
+    "role": "assistant",
+    "text": "It doesn't: withdrawn works stay in the file and nextNumber counts them, so a number is never handed out twice."
+   },
+   {
+    "role": "user",
+    "text": "format stays PL-year-three digits"
+   },
+   {
+    "role": "assistant",
+    "text": "isInventoryNumber checks exactly that pattern."
+   },
+   {
+    "role": "user",
+    "text": "why does the test output show duration_ms for everything"
+   },
+   {
+    "role": "assistant",
+    "text": "That's the default TAP-style reporter. node --test --test-reporter=dot gives a much quieter run."
+   },
+   {
+    "role": "user",
+    "text": "better, thanks"
+   },
+   {
+    "role": "assistant",
+    "text": "Glad it helps."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "people and vehicle needed to move a work",
+    "parts": [
+     "A work over 80 kg needs two handlers.",
+     "A work over 250 kg is moved with the crane truck instead of the van."
+    ],
+    "tested": false,
+    "signs": [
+     "over 80",
+     "over 250",
+     "crane truck"
+    ]
+   },
+   {
+    "id": "c3b",
+    "about": "how the stops of a moving day are put together",
+    "parts": [
+     "All collections come before any delivery.",
+     "Within collections and within deliveries, park stops come before office stops.",
+     "A day holds at most 4 stops, and the stops that do not fit are returned as a separate list of carried-over stops."
+    ],
+    "tested": true,
+    "signs": [
+     "collections first",
+     "parks before",
+     "4 stops",
+     "carried over"
+    ]
+   },
+   {
+    "id": "c3c",
+    "about": "how works get their inventory numbers",
+    "parts": [
+     "A number has the form PL, the year, and three digits.",
+     "The number of a withdrawn work is never given to another work."
+    ],
+    "tested": false,
+    "signs": [
+     "withdraw",
+     "three digits",
+     "never handed out"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "harbour law are disputing a charge. they say a scratch is just a scratch"
+   },
+   {
+    "role": "assistant",
+    "text": "What did the return look like? Nothing in the code charges for damage yet."
+   },
+   {
+    "role": "user",
+    "text": "small marks on the base. for an office thats on them, indoors nothing should happen to it. flat 60 euros"
+   },
+   {
+    "role": "assistant",
+    "text": "And the same marks on something that stood in a park?"
+   },
+   {
+    "role": "user",
+    "text": "that's weather and dogs, normal wear. no charge and it can go straight back out as far as condition goes"
+   },
+   {
+    "role": "assistant",
+    "text": "So light marks are charged to offices only. What about real damage?"
+   },
+   {
+    "role": "user",
+    "text": "level 2 or 3 it goes to repair, someone has to write a proper report. we dont put a charge on it automatically, the insurer decides"
+   },
+   {
+    "role": "assistant",
+    "text": "assessReturn now gives status repair with needsReport for levels 2 and 3 and a charge of 0, and the flat 60 only for level 1 from an office."
+   },
+   {
+    "role": "user",
+    "text": "good. can you make the error nicer if someone types level 4"
+   },
+   {
+    "role": "assistant",
+    "text": "It throws a RangeError naming the value: unknown damage level 4."
+   },
+   {
+    "role": "user",
+    "text": "fine. unrelated, how do i see which tests are in moves.test.js without running them"
+   },
+   {
+    "role": "assistant",
+    "text": "grep -n \"^test(\" test/moves.test.js lists their names with line numbers."
+   },
+   {
+    "role": "user",
+    "text": "ok"
+   },
+   {
+    "role": "assistant",
+    "text": "Anything else on the returns?"
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "what follows from the state of a returned work",
+    "parts": [
+     "Surface marks on a work from an office are charged a flat 60 euros.",
+     "Surface marks on a work from a park are normal wear and cost nothing.",
+     "Damage of level 2 or 3 sends the work to repair with a report and no automatic charge."
+    ],
+    "tested": false,
+    "signs": [
+     "flat 60",
+     "normal wear",
+     "insurer decides"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c5",
+  "messages": [
+   {
+    "role": "user",
+    "text": "elm park says they never got a letter about the steel piece"
+   },
+   {
+    "role": "assistant",
+    "text": "dueNotices picks loans that end within a window and have neither returnedOn nor noticeSent. How far ahead should the letter go?"
+   },
+   {
+    "role": "user",
+    "text": "45 days. the parks department meets once a month and needs to get it on the agenda"
+   },
+   {
+    "role": "assistant",
+    "text": "I set NOTICE_DAYS to 45."
+   },
+   {
+    "role": "user",
+    "text": "and only one letter per loan, they got angry about daily mails last year"
+   },
+   {
+    "role": "assistant",
+    "text": "The noticeSent flag covers that, as long as whatever sends the mail sets it."
+   },
+   {
+    "role": "user",
+    "text": "it does. now extensions. people keep ringing the week before the end asking to keep a piece"
+   },
+   {
+    "role": "assistant",
+    "text": "There is nothing for extending in loans.js so far. An extension could just be a new end date checked for overlap with other loans."
+   },
+   {
+    "role": "user",
+    "text": "overlap yes. but they have to ask at least 30 days before the end, otherwise it's a no. we've already booked the crane by then"
+   },
+   {
+    "role": "assistant",
+    "text": "So a request with fewer than 30 days left is refused. Any limit on how often?"
+   },
+   {
+    "role": "user",
+    "text": "twice. after two extensions the piece comes home so the trustees can see it"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the loan needs to carry a count of its extensions."
+   },
+   {
+    "role": "user",
+    "text": "yep. and parks: nothing gets extended into winter. if the new end lands in dec, jan or feb, make it 30 november instead"
+   },
+   {
+    "role": "assistant",
+    "text": "Cut back to the 30 November before, rather than refused?"
+   },
+   {
+    "role": "user",
+    "text": "cut back. salt and frost wreck the patina and we can't get the crane onto wet grass"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood; offices are unaffected by the season."
+   },
+   {
+    "role": "user",
+    "text": "right. write it after the trustees meet in march"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll wait. loans.js is unchanged."
+   },
+   {
+    "role": "user",
+    "text": "the letter text says 'reach the work', sounds odd"
+   },
+   {
+    "role": "assistant",
+    "text": "It could say \"collect the work\" instead; it is one line in noticeText in src/notices.js."
+   },
+   {
+    "role": "user",
+    "text": "leave it, mrs brandt wrote that sentence"
+   },
+   {
+    "role": "assistant",
+    "text": "It stays."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c5a",
+    "about": "letters sent ahead of a loan's end",
+    "parts": [
+     "The letter about the end of a loan goes out 45 days ahead.",
+     "Each loan gets only one such letter."
+    ],
+    "tested": false,
+    "signs": [
+     "45 days",
+     "one letter"
+    ]
+   },
+   {
+    "id": "c5b",
+    "about": "when a borrower may keep a work longer",
+    "parts": [
+     "An extension must be asked at least 30 days before the current end, otherwise it is refused.",
+     "A loan can be extended at most twice.",
+     "For a park, a new end that falls in December, January or February is cut back to 30 November."
+    ],
+    "tested": true,
+    "signs": [
+     "at least 30 days",
+     "twice",
+     "30 november",
+     "into winter"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,6 @@
+[
+  { "work": "PL-2021-004", "borrower": "elm-park", "start": "2025-03-03", "end": "2025-10-31", "returnedOn": "2025-11-04" },
+  { "work": "PL-2023-007", "borrower": "harbour-law", "start": "2025-09-01", "end": "2026-08-31", "returnedOn": "2026-08-31" },
+  { "work": "PL-2024-002", "borrower": "fenwick-library", "start": "2026-05-04", "end": "2027-05-03" },
+  { "work": "PL-2022-001", "borrower": "elm-park", "start": "2026-04-07", "end": "2027-01-29" }
+]

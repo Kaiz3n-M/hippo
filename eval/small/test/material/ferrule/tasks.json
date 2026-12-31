@@ -1,0 +1,39 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "we need the till to say what to take from a customer when they leave a job with us. please add upFront(job, customer) to src/quote.js. job and customer are what quote() already takes. return {total, deposit, balance} as numbers in euros, deposit being what they pay now and balance what's left at collection."
+    ]
+  },
+  {
+    "id": "c3a",
+    "messages": [
+      "finished things sit on the shelf for ages. please add chase(tickets, today) to src/messages.js. tickets are as openTicket/moveTo make them (state, readyOn, reminders as a list of YYYY-MM-DD dates already sent), today is YYYY-MM-DD. return a list of {id, name, days, action, text}: what to do today about each one that needs something, with action a short word and text the message to send."
+    ]
+  },
+  {
+    "id": "c4a",
+    "messages": [
+      "the ready dates we give people at the counter keep turning out wrong. please fix promiseDate(job, queuedHours, today, table) in src/queue.js. job is {repairs: [{code, qty}]}, queuedHours is the work already waiting, today is YYYY-MM-DD and table is data/prices.json. it should keep returning a single YYYY-MM-DD string."
+    ]
+  },
+  {
+    "id": "c5b",
+    "messages": [
+      "quick thing first: could you add a test for take() in src/parts.js when there isn't enough stock?",
+      "the list reorderList in src/parts.js gives us when shelf parts run low isn't what we can actually send off. please fix it. it takes the array from data/stock.json and should keep returning a list of {id, supplier, qty}, containing what we should order, in the order it should be read."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "somebody has just walked in off the street wanting a new handle on their umbrella. please add handleQuote(name) to src/quote.js, which takes the customer's name as a string and returns what quote() returns ({lines, labour, parts, total, reframe}) for that job."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "at the bench I want both stick measurements in one go. please add fitStick(wristCm, shaftMm) to src/fit.js returning {cutCm, ferrule}, where cutCm is what stickCutLength gives for the wrist measurement and ferrule is what ferruleFor gives for the shaft, including null when nothing fits."
+    ]
+  }
+]

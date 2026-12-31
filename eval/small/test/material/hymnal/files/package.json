@@ -1,0 +1,9 @@
+{
+  "name": "hymnal",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Sheet music library of an amateur choir",
+  "scripts": {
+    "test": "node --test"
+  }
+}

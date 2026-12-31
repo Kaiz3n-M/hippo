@@ -1,0 +1,64 @@
+[
+  {
+    "id": "k01",
+    "title": "Mrs",
+    "name": "Hale",
+    "house": "4",
+    "street": "Mill Lane",
+    "village": "Oxby",
+    "phone": "01632 960114",
+    "email": null,
+    "access": "dog in the yard, knock at the side",
+    "booked": null,
+    "appliances": [
+      { "id": "a1", "fuel": "wood", "lastSwept": "2026-03-12", "due": "2026-09-12" }
+    ]
+  },
+  {
+    "id": "k02",
+    "title": "Mr",
+    "name": "Okafor",
+    "house": "Glebe Cottage",
+    "street": "Church Row",
+    "village": "Thornwell",
+    "phone": "01632 960377",
+    "email": "okafor@example.org",
+    "access": "key under the blue pot",
+    "booked": null,
+    "appliances": [
+      { "id": "a2", "fuel": "coal", "lastSwept": "2026-05-20", "due": "2026-09-20" },
+      { "id": "a3", "fuel": "gas", "lastSwept": "2026-05-20", "due": "2027-05-20" }
+    ]
+  },
+  {
+    "id": "k03",
+    "title": "Messrs",
+    "name": "Brackenfold Holiday Lets",
+    "house": "The Barns",
+    "street": "Fold Road",
+    "village": "Brackenfold",
+    "phone": "01632 960801",
+    "email": "desk@example.com",
+    "access": "ask at reception",
+    "intervalMonths": { "oil": 6 },
+    "booked": "2026-09-02",
+    "appliances": [
+      { "id": "a4", "fuel": "oil", "lastSwept": "2026-03-03", "due": "2026-09-03" }
+    ]
+  },
+  {
+    "id": "k04",
+    "title": "Ms",
+    "name": "Verrin",
+    "house": "17",
+    "street": "Dyke End",
+    "village": "Little Sedge",
+    "phone": null,
+    "email": null,
+    "access": "",
+    "booked": null,
+    "appliances": [
+      { "id": "a5", "fuel": "smokeless", "lastSwept": "2025-08-28", "due": "2026-08-28" }
+    ]
+  }
+]

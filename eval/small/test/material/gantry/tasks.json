@@ -1,0 +1,39 @@
+[
+ {
+  "id": "c1a",
+  "messages": [
+   "Firms give up crane slots and it never shows on their bill. Fix firm_charges(bookings) in gantry/charges.py: the list it gets includes slots cancelled with cancel(booking, at, reason) from gantry/bookings.py, at all sorts of times before or after the start, next to done ones. It should still return a dict of firm name to amount in pounds, with whatever they owe for the cancelled ones included."
+  ]
+ },
+ {
+  "id": "c2b",
+  "messages": [
+   "When request() says the crane is taken, the planner has to hunt for another time by hand. Add suggest(bookings, new, asked_at) to gantry/bookings.py: new is the Booking that clashed, asked_at a datetime. Return a list of (crane_id, start, end) offers with datetimes, the one to put to the firm first at the head of the list, or an empty list if there is nothing to offer. It must not change any booking."
+  ]
+ },
+ {
+  "id": "c3b",
+  "messages": [
+   "quick one: what does furthest_radius in gantry/cranes.py give back when the load is too heavy at every point of the chart?",
+   "The driver says the printed list leaves him guessing. Change day_sheet(bookings, crane_id, day) in gantry/sheet.py so it shows what he needs in the cab. Same arguments, the Booking fields are what you have to work with, and it still returns a list of strings, one per printed line, in the order printed."
+  ]
+ },
+ {
+  "id": "c4a",
+  "messages": [
+   "The main contractor doesn't believe our weekly crane use figure. Rework utilisation(bookings, crane_id, monday) in gantry/report.py so it is the figure they should get. The list holds slots of every status (booked, provisional, done, cancelled with cancelled_at and reason, bumped). Keep returning a dict with crane, booked_minutes, available_minutes and percent; more keys are fine if you need them."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "Add our new Station Road site to the data, id station, with one crane, SR1. Its rate is 88 an hour and its load chart is 7000 kg to 15 m, 4500 kg to 25 m and 2800 kg to 35 m. I'll try it through capacity() in gantry/cranes.py and may_lift() in gantry/weather.py, and it should be in the README table too."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "Add cranes_for(site_id, load_kg, radius) to gantry/cranes.py: given a site id from data/sites.json, a load in kg and a radius in metres, return a list of the ids of that site's cranes that can carry it there, sorted by id, or an empty list."
+  ]
+ }
+]

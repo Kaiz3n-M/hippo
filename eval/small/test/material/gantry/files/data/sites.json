@@ -1,0 +1,17 @@
+{
+  "sites": [
+    {"id": "malt", "name": "Malt Yard", "stop_gust": 20},
+    {"id": "riverside", "name": "Riverside", "stop_gust": 16},
+    {"id": "orchard", "name": "Orchard Court", "stop_gust": 20}
+  ],
+  "cranes": [
+    {"id": "MY1", "site": "malt", "rate": 92,
+     "chart": [[15, 8000], [25, 5200], [35, 3400], [45, 2400]]},
+    {"id": "MY2", "site": "malt", "rate": 78,
+     "chart": [[15, 6000], [25, 3600], [35, 2300]]},
+    {"id": "RS1", "site": "riverside", "rate": 110,
+     "chart": [[20, 10000], [30, 6500], [40, 4600], [50, 3200]]},
+    {"id": "OC1", "site": "orchard", "rate": 74,
+     "chart": [[12, 4000], [22, 2500], [30, 1600]]}
+  ]
+}

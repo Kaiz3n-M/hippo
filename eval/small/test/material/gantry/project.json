@@ -1,0 +1,12 @@
+{
+ "name": "gantry",
+ "language": "python",
+ "what": "Software for booking tower cranes on building sites, covering load charts, wind limits, slot requests, charges to trade firms, operator day sheets and use figures.",
+ "near": {
+  "conversation": "c3",
+  "kind": "exception",
+  "said": "The stop figure for gusts is 16 m/s at Riverside, because that site is open to the water.",
+  "elsewhere": "Other sites stop for gusts above 20 m/s, as the table in README.md and data/sites.json show.",
+  "asks": "Add our new Station Road site with one crane, SR1, to the data."
+ }
+}

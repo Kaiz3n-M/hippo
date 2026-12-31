@@ -1,0 +1,9 @@
+{
+  "application": 60,
+  "emergency_flat": 90,
+  "daily": {
+    "full": 85,
+    "lane": 40,
+    "footway": 20
+  }
+}

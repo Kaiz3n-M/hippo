@@ -1,0 +1,12 @@
+{
+  "name": "hymnal",
+  "language": "node",
+  "what": "Keeps the sheet music of an amateur choir in order for its librarian: numbered copies, voice parts, concert folders, buying and borrowed sets.",
+  "near": {
+    "conversation": "c1",
+    "kind": "exception",
+    "said": "Sets borrowed from the cathedral have to be back 14 days after they arrive, because their own choir needs them on a fortnight's rota.",
+    "elsewhere": "Sets from any other lender are due after 28 days, as README.md says.",
+    "asks": "when must we give the music school its sheets again"
+  }
+}

@@ -1,0 +1,6 @@
+[
+  {"name": "Heron Wood long", "date": "2026-09-13", "format": "long", "limit_min": 120},
+  {"name": "Quarry sprint", "date": "2026-10-04", "format": "sprint", "limit_min": 120},
+  {"name": "Lantern night race", "date": "2026-11-21", "format": "night", "limit_min": 150},
+  {"name": "Alder Ridge middle", "date": "2027-03-21", "format": "middle", "limit_min": 120}
+]

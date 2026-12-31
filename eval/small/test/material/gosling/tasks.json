@@ -1,0 +1,33 @@
+[
+ {
+  "id": "c1a",
+  "messages": [
+   "can you explain what toRow in src/returns.js does, and why it goes through sessionDate?",
+   "time to get the yearly file for the scheme office finished. add returnFile(log, stock, year) to src/returns.js: log is the list of catch records, stock the ring book as rings.js keeps it, year a number. it gives back one string, the whole contents of the file we send in for that year, as CSV with a header line."
+  ]
+ },
+ {
+  "id": "c2a",
+  "messages": [
+   "sort out how we hand out the next ring. i want handOut(stock, size) in src/rings.js: stock is the ring book as addString and friends build it, size is 'A', 'B' etc. it should give back {ring, stock}, the full ring code to take from the box and the book with that ring marked used, or null if there is nothing to hand out."
+  ]
+ },
+ {
+  "id": "c2b",
+  "messages": [
+   "at the net we type a bird in and want to know straight away how it went. add enterCatch(log, record) to src/catches.js: log is the earlier catches, record the new one with its measurements (wing, weight and so on). it returns {stored, log, errors, warnings}: stored true or false, log as it stands afterwards, the other two arrays of strings."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "i want to see which date each of this morning's blackcaps is filed under. add blackcapDates(log, date) to src/catches.js, where date is 'YYYY-MM-DD'. for every blackcap record carrying that date it returns {ring, time, filedUnder}, filedUnder also as 'YYYY-MM-DD', as an array."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "add gaps(log, ring) to src/history.js. it takes the catch log and a ring code and returns an array of whole days between each handling of that ring and the next one, in time order. a bird seen fewer than two times gives an empty array."
+  ]
+ }
+]

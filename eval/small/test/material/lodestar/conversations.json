@@ -1,0 +1,450 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "tests fail on my laptop: ModuleNotFoundError: No module named 'lodestar'"
+   },
+   {
+    "role": "assistant",
+    "text": "That happens when unittest is started from inside tests/. Run `python3 -m unittest` from the project root and the package is found."
+   },
+   {
+    "role": "user",
+    "text": "yep that was it. other thing, last night the plan sent us to M 13 and we were looking straight into the poplars"
+   },
+   {
+    "role": "assistant",
+    "text": "The planner only knows one altitude limit, min_alt_deg in site.json. M 13 rises in the north east, so it can pass that limit while still behind trees."
+   },
+   {
+    "role": "user",
+    "text": "right. the poplars run from azimuth 60 to 130, both ends included. in that stretch nothing under 38 degrees is any use"
+   },
+   {
+    "role": "assistant",
+    "text": "So a second, higher floor for that azimuth range on top of the general one. Should I change is_up now?"
+   },
+   {
+    "role": "user",
+    "text": "not now, the dome firmware update is tonight and i dont want the planner moving under us. when we do it"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, I'll leave is_up as it is for now."
+   },
+   {
+    "role": "user",
+    "text": "one catch for then. from november to the end of march the leaves are off and you can see through the tops, so 31 is enough there"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, 31 in that sector for November through March and 38 the rest of the year, going by the month the night starts in."
+   },
+   {
+    "role": "user",
+    "text": "also M 13 last night was fine halfway through and already in the branches when we started"
+   },
+   {
+    "role": "assistant",
+    "text": "That's because a block is only tested at its midpoint."
+   },
+   {
+    "role": "user",
+    "text": "that has to go for the trees. the first minute of the block needs to clear it and so does the last, middle is not good enough"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, with something rising or setting both ends tell you what the midpoint hides."
+   },
+   {
+    "role": "user",
+    "text": "can you rename _fits to something clearer some time"
+   },
+   {
+    "role": "assistant",
+    "text": "`_block_is_usable` would say more. I can do it with the next change to planner.py so it isn't a commit of its own."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "how high a target must be on the tree side of the dome",
+    "parts": [
+     "Between azimuth 60 and 130 degrees, both included, the altitude floor is 38 degrees instead of the general one.",
+     "For nights starting from November through March the floor in that sector is 31 degrees.",
+     "A block must clear the floor at both its first and its last minute, not merely at its midpoint."
+    ],
+    "tested": true,
+    "signs": [
+     "poplars",
+     "38 degrees",
+     "azimuth 60",
+     "31 is enough",
+     "first minute"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "the variable star list is useless, it gives me all of them every night"
+   },
+   {
+    "role": "assistant",
+    "text": "due_variables only drops stars already logged that evening. Everything else is listed."
+   },
+   {
+    "role": "user",
+    "text": "these are slow long period things. once a star has a good estimate it can wait 5 nights, list it again on the fifth"
+   },
+   {
+    "role": "assistant",
+    "text": "So due when the last estimate is at least five nights before the evening being planned."
+   },
+   {
+    "role": "user",
+    "text": "yes. and a cloud entry is not an estimate, ignore it completely, as if we never tried"
+   },
+   {
+    "role": "assistant",
+    "text": "The log already has the quality column, so that is easy to tell apart. What about uncertain ones?"
+   },
+   {
+    "role": "user",
+    "text": "uncertain ones we redo sooner, 2 nights and its due again"
+   },
+   {
+    "role": "assistant",
+    "text": "Two nights after an uncertain one, five after an ok one, judged by the latest entry that isn't cloud."
+   },
+   {
+    "role": "user",
+    "text": "and stars nobody has ever logged go at the bottom of the list, not the top. someone has to print a comparison chart first and that holds up the whole run at the eyepiece"
+   },
+   {
+    "role": "assistant",
+    "text": "Makes sense: stars with history first, new ones last. Do you want it written now?"
+   },
+   {
+    "role": "user",
+    "text": "after the spring agm, Priyanka wants to check the log for typos first"
+   },
+   {
+    "role": "assistant",
+    "text": "Then I'll wait for the cleaned log."
+   },
+   {
+    "role": "user",
+    "text": "meanwhile: we have the primary school coming friday"
+   },
+   {
+    "role": "assistant",
+    "text": "frames.exposure_for only knows the members' value from the target list. Anything special for the visit?"
+   },
+   {
+    "role": "user",
+    "text": "cap the subs at 60 s on school nights. the kids want to see pictures come in, they wont wait five minutes. members nights keep whatever the csv says"
+   },
+   {
+    "role": "assistant",
+    "text": "Added a night argument to exposure_for, with \"school\" capping at 60 seconds and members' nights unchanged."
+   },
+   {
+    "role": "user",
+    "text": "good. now the moon. we wasted an hour on M 81 with a fat moon next to it"
+   },
+   {
+    "role": "assistant",
+    "text": "The planner has no moon check at all. What should count as too close?"
+   },
+   {
+    "role": "user",
+    "text": "moon more than 40 percent lit, above the horizon, and within 60 degrees: skip the target"
+   },
+   {
+    "role": "assistant",
+    "text": "For every target, or only some kinds?"
+   },
+   {
+    "role": "user",
+    "text": "only broadband, galaxies reflection clusters. the emission and planetary stuff goes through narrowband filters and doesnt care"
+   },
+   {
+    "role": "assistant",
+    "text": "Done in moon_in_the_way: skipped only when all three hold and the kind is galaxy, reflection or cluster."
+   },
+   {
+    "role": "user",
+    "text": "does plan_night still work without a moon given"
+   },
+   {
+    "role": "assistant",
+    "text": "Yes, moon defaults to None and then nothing is skipped for it. The tests pass."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "which variable stars appear on the evening's list and in what order",
+    "parts": [
+     "A star with a good estimate is due again only from the fifth night after it.",
+     "Log entries with quality cloud are ignored entirely.",
+     "A star whose latest counted estimate is uncertain is due again after 2 nights.",
+     "Stars never logged are put at the bottom of the list, after those with a history."
+    ],
+    "tested": true,
+    "signs": [
+     "5 nights",
+     "cloud entry",
+     "2 nights",
+     "at the bottom",
+     "comparison chart"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "when moonlight keeps a target out of the night plan",
+    "parts": [
+     "A target is skipped when the moon is more than 40 percent lit, above the horizon and within 60 degrees of it.",
+     "Only broadband kinds (galaxy, reflection, cluster) are skipped; emission and planetary targets are not."
+    ],
+    "tested": false,
+    "signs": [
+     "40 percent",
+     "within 60 degrees",
+     "only broadband",
+     "fat moon"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c3",
+  "messages": [
+   {
+    "role": "user",
+    "text": "git says detached HEAD on the dome pc, did i break it"
+   },
+   {
+    "role": "assistant",
+    "text": "No, it only means a commit is checked out instead of a branch. `git switch main` gets you back, and nothing is lost if you made no commits there."
+   },
+   {
+    "role": "user",
+    "text": "ok. bigger thing. at 23:10 the mount drove the filter wheel to within a finger of the pier, M 101 was crossing the meridian"
+   },
+   {
+    "role": "assistant",
+    "text": "It's a German equatorial mount, so a long block through transit needs a flip. plan_night doesn't look at transit at all, though sky.transit_utc can tell when it is."
+   },
+   {
+    "role": "user",
+    "text": "the planner must never lay a block across transit. cut it in two"
+   },
+   {
+    "role": "assistant",
+    "text": "Cut exactly at transit, with the second half following straight on?"
+   },
+   {
+    "role": "user",
+    "text": "no. with our long camera stack the first half has to stop 6 minutes before transit"
+   },
+   {
+    "role": "assistant",
+    "text": "And the second half starts as soon as the flip is done?"
+   },
+   {
+    "role": "user",
+    "text": "8 minutes after transit. flip, plate solve, guider settle, never seen it quicker"
+   },
+   {
+    "role": "assistant",
+    "text": "So the block stops at transit minus 6 and resumes at transit plus 8."
+   },
+   {
+    "role": "user",
+    "text": "and dont tack the lost time on the end. it finishes when it would have finished anyway, else everything after slides and the last target falls off the night"
+   },
+   {
+    "role": "assistant",
+    "text": "The split block keeps its original end, and the 14 minutes are simply lost."
+   },
+   {
+    "role": "user",
+    "text": "if one of the halves comes out tiny, under 20 minutes, throw it away. not worth refocusing for"
+   },
+   {
+    "role": "assistant",
+    "text": "Halves shorter than 20 minutes are dropped, and a half of exactly 20 stays. I can write the split now if you like."
+   },
+   {
+    "role": "user",
+    "text": "hold that till Tobiah has measured the pier clearance with the new dovetail, weekend probably"
+   },
+   {
+    "role": "assistant",
+    "text": "All right, nothing changed in planner.py today."
+   },
+   {
+    "role": "user",
+    "text": "can the readme say how to run tests"
+   },
+   {
+    "role": "assistant",
+    "text": "It already does, under Tests at the bottom."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c3a",
+    "about": "how a long block behaves when its target crosses the meridian",
+    "parts": [
+     "A block that would run across transit is cut, and the first piece stops 6 minutes before transit.",
+     "The second piece starts 8 minutes after transit.",
+     "The second piece ends when the uncut block would have ended; lost time is not added on.",
+     "A piece shorter than 20 minutes is dropped."
+    ],
+    "tested": true,
+    "signs": [
+     "before transit",
+     "8 minutes after",
+     "across transit",
+     "under 20 minutes",
+     "tack the lost time"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c4",
+  "messages": [
+   {
+    "role": "user",
+    "text": "Hyun-woo renamed half the night's frames by hand again. whats the naming meant to be"
+   },
+   {
+    "role": "assistant",
+    "text": "frame_name currently gives target without spaces, filter, the date the frame was taken and a three digit sequence."
+   },
+   {
+    "role": "user",
+    "text": "the taken date is the problem. after midnight the folder splits in two days. use the date the evening started, all night long"
+   },
+   {
+    "role": "assistant",
+    "text": "I'll take twelve hours off the timestamp before reading the date, so 00:40 on the 15th is filed under the 14th."
+   },
+   {
+    "role": "user",
+    "text": "yes. keep the rest, M51_L_20260314_007.fits is what the stacking script likes, no spaces in the target"
+   },
+   {
+    "role": "assistant",
+    "text": "Done: frame_name uses evening_date, and there's a test for a frame after midnight."
+   },
+   {
+    "role": "user",
+    "text": "next. the filter split is daft, it shoots L R G B the same every time"
+   },
+   {
+    "role": "assistant",
+    "text": "filter_plan divides the frames evenly and always in that order, whatever the target is doing."
+   },
+   {
+    "role": "user",
+    "text": "our camera is weak in blue. blue should get half as many again as red or green"
+   },
+   {
+    "role": "assistant",
+    "text": "And luminance?"
+   },
+   {
+    "role": "user",
+    "text": "luminance gets double what red gets. so 4 : 2 : 2 : 3 for L R G B"
+   },
+   {
+    "role": "assistant",
+    "text": "Eleven parts then, with four to L, two each to R and G, three to B."
+   },
+   {
+    "role": "user",
+    "text": "counts have to be even, round each filter down. we dither between pairs and a lone frame gets thrown out by the script"
+   },
+   {
+    "role": "assistant",
+    "text": "Each count rounded down to an even number, leftovers unused."
+   },
+   {
+    "role": "user",
+    "text": "also the order. if the target is already west of the meridian when the block starts its only going lower, so take B first: B G R L"
+   },
+   {
+    "role": "assistant",
+    "text": "Blue suffers most low down, so that fits. East of the meridian it stays L R G B?"
+   },
+   {
+    "role": "user",
+    "text": "yes L first while its still climbing"
+   },
+   {
+    "role": "assistant",
+    "text": "sky.hour_angle gives the side at the block start, positive meaning west."
+   },
+   {
+    "role": "user",
+    "text": "leave filter_plan alone this week, the autumn survey is running off the current output"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood, only the file naming went in."
+   },
+   {
+    "role": "user",
+    "text": "is the venv on the dome pc still 3.9"
+   },
+   {
+    "role": "assistant",
+    "text": "I can't see that machine from here. `python3 --version` in the venv will tell you; nothing in the package needs more than 3.9."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c4a",
+    "about": "how a block is divided between the filters and in what order",
+    "parts": [
+     "Frames are shared between L, R, G and B in the ratio 4 : 2 : 2 : 3.",
+     "Each filter's count is rounded down to an even number.",
+     "If the target is west of the meridian when the block starts the order is B, G, R, L, otherwise L, R, G, B."
+    ],
+    "tested": true,
+    "signs": [
+     "weak in blue",
+     "4 : 2 : 2 : 3",
+     "counts have to be even",
+     "b g r l",
+     "half as many again"
+    ]
+   },
+   {
+    "id": "c4b",
+    "about": "how saved image files are named over the course of a night",
+    "parts": [
+     "The date in a frame's name is the date the evening began, also for frames taken after midnight.",
+     "The name is target without spaces, filter, date and three digit sequence, such as M51_L_20260314_007.fits."
+    ],
+    "tested": false,
+    "signs": [
+     "evening started",
+     "hand again",
+     "stacking script",
+     "m51_l_20260314"
+    ]
+   }
+  ]
+ }
+]

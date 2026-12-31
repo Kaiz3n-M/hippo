@@ -1,0 +1,12 @@
+{
+  "name": "marquee",
+  "language": "python",
+  "what": "Runs the desk of a small tent hire firm for weddings, fairs and fetes: stock and lorry loads, crews, set-up days, prices and bookings.",
+  "near": {
+    "conversation": "c2",
+    "kind": "customer",
+    "said": "At the Oakhall Estate tents are anchored with weights and never staked, because irrigation pipes run under the lawns.",
+    "elsewhere": "At other sites with a grass surface tents are staked, as the anchoring table in data/catalogue.json shows.",
+    "asks": "work out what to load for a newly booked village cricket field"
+  }
+}

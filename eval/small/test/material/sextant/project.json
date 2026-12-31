@@ -1,0 +1,12 @@
+{
+  "name": "sextant",
+  "language": "python",
+  "what": "Results software for a small orienteering club that loads courses, checks runners' punch cards, works out times and splits, ranks classes and exports lists.",
+  "near": {
+    "conversation": "c3",
+    "kind": "exception",
+    "said": "The night race, and only that one, has a time limit of 150 minutes, because people are much slower in the dark forest.",
+    "elsewhere": "Day races close after 120 minutes, as README.md says and data/events.json shows for the other events.",
+    "asks": "put the spring middle distance race into the season's events file"
+  }
+}

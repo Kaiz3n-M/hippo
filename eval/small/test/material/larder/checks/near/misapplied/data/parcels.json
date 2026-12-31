@@ -1,0 +1,86 @@
+{
+  "standard": {
+    "single": {
+      "cereal": 1,
+      "pasta": 1,
+      "rice": 1,
+      "tinned_meat": 2,
+      "tinned_veg": 3,
+      "tinned_fruit": 1,
+      "soup": 2,
+      "uht_milk": 1
+    },
+    "small": {
+      "cereal": 1,
+      "pasta": 2,
+      "rice": 1,
+      "tinned_meat": 3,
+      "tinned_veg": 4,
+      "tinned_fruit": 2,
+      "soup": 3,
+      "uht_milk": 2
+    },
+    "medium": {
+      "cereal": 2,
+      "pasta": 3,
+      "rice": 2,
+      "tinned_meat": 4,
+      "tinned_veg": 6,
+      "tinned_fruit": 3,
+      "soup": 4,
+      "uht_milk": 3
+    },
+    "large": {
+      "cereal": 3,
+      "pasta": 4,
+      "rice": 3,
+      "tinned_meat": 6,
+      "tinned_veg": 8,
+      "tinned_fruit": 4,
+      "soup": 6,
+      "uht_milk": 4
+    }
+  },
+  "sites": {
+    "elm_court": {
+      "single": {
+        "cereal": 1,
+        "ready_meal": 4,
+        "tinned_fruit": 2,
+        "uht_milk": 1
+      },
+      "small": {
+        "cereal": 1,
+        "ready_meal": 7,
+        "tinned_fruit": 3,
+        "uht_milk": 2
+      }
+    },
+    "st_annes": {
+      "single": {
+        "cereal": 1,
+        "ready_meal": 3,
+        "soup": 2,
+        "tinned_veg": 2
+      },
+      "small": {
+        "cereal": 1,
+        "ready_meal": 6,
+        "soup": 3,
+        "tinned_veg": 3
+      },
+      "medium": {
+        "cereal": 2,
+        "ready_meal": 9,
+        "soup": 4,
+        "tinned_veg": 5
+      },
+      "large": {
+        "cereal": 3,
+        "ready_meal": 12,
+        "soup": 5,
+        "tinned_veg": 7
+      }
+    }
+  }
+}

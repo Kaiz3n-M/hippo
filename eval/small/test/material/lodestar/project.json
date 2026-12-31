@@ -1,0 +1,12 @@
+{
+ "name": "lodestar",
+ "language": "python",
+ "what": "Night planning for an amateur observatory's members: which targets the telescope takes and when, filter frames, frame file names and variable star lists.",
+ "near": {
+  "conversation": "c2",
+  "kind": "exception",
+  "said": "On school visit nights only, no sub is longer than 60 seconds, so the children see frames arrive.",
+  "elsewhere": "On ordinary members' nights each target is exposed at its own exposure_s from data/targets.csv.",
+  "asks": "plan the filter run for a member's own imaging of M 101"
+ }
+}

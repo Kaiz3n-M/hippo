@@ -1,0 +1,7 @@
+[
+  { "id": "millers", "name": "Miller's Bakery", "maxStack": 3, "solo": false },
+  { "id": "stannes", "name": "St Anne's Pharmacy", "maxStack": 1, "solo": true },
+  { "id": "quill", "name": "Quill & Lowe Solicitors", "maxStack": 3, "solo": false },
+  { "id": "greenfork", "name": "Green Fork Kitchen", "maxStack": 3, "solo": false },
+  { "id": "petalrow", "name": "Petal Row", "maxStack": 3, "solo": false }
+]

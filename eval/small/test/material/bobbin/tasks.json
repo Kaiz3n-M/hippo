@@ -1,0 +1,39 @@
+[
+ {
+  "id": "c2b",
+  "messages": [
+   "customers buying tartan and stripes keep running out of cloth. fix cloth_needed(pieces, fabric) in bobbin/yardage.py: pieces is what pieces_for returns, fabric an entry from data/fabrics.json, repeat_cm included. it returns the whole number of centimetres to buy."
+  ]
+ },
+ {
+  "id": "c3c",
+  "messages": [
+   "the sewer needs a better list to work through at the cutting table. change cut_list(pieces) in bobbin/layout.py, where pieces is what pieces_for returns, so that it returns a list of strings, one line each, ready to print and tick off."
+  ]
+ },
+ {
+  "id": "c4a",
+  "messages": [
+   "can you rename _first_fitting in bobbin/sizing.py to something that says better what it does?",
+   "tall and short customers want the pattern to fit them. let pieces_for(pattern, size, height_cm=None) in bobbin/pieces.py take the wearer's height in cm and return the list of Piece objects adapted to it, with width, height, count and on_fold as now. without a height it works as it does today."
+  ]
+ },
+ {
+  "id": "c5b",
+  "messages": [
+   "people print our patterns at home and tape them together. add pages(pieces) to bobbin/printing.py, pieces being what pieces_for returns. it returns a list with one dict for each sheet that comes out of the printer, in print order: {\"piece\", \"label\", \"x\", \"y\", \"width\", \"height\"}, where x, y, width and height say in cm which part of the piece is on that sheet (x from the piece's left edge, y from its top edge) and label is the text printed on it."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "add a simple apron to the shop, code APRN, garment 'apron', in data/patterns.json, so pieces_for(load_patterns()['APRN'], '34') gives its Piece list ready to cut. drawn sizes in cm, the same for all sizes: bib 14 x 30 on the fold, skirt 35 x 55 on the fold, neck strap 6 x 60, two waist ties 6 x 80, one pocket 30 x 20."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "for the shop page i want to say which sizes we cover. add size_range(chart=None) to bobbin/sizing.py: it returns a tuple (smallest size name, largest size name) from the chart passed in, or from data/sizes.json when none is."
+  ]
+ }
+]

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "c1a",
+    "messages": [
+      "quick one first: can you explain what shortages() in src/folders.js hands back?",
+      "we often have fewer usable copies than singers and what buildFolders in src/folders.js does then is no good for rehearsals. please sort that out. buildFolders(choir, date) should still return one {singer, voice, items} per singer, each item {piece, title, copy} with copy a cover number or null. if an item has to say more than that, add a `note` string to it. folderSlip and shortages should agree with whatever the folders now say."
+    ]
+  },
+  {
+    "id": "c2a",
+    "messages": [
+      "the numbers we get for ordering new copies aren't what I actually want to send to the printers. can you fix copiesToBuy(choir, pieceId) in src/shop.js so it works out properly how many to order for a piece? it should still give back a single whole number (0 if none), and shoppingList(choir, date) should carry the same figure as {piece, title, count} entries."
+    ]
+  },
+  {
+    "id": "c2b",
+    "messages": [
+      "the folders are awkward to use on concert night because of how the things inside them are arranged. please fix that in buildFolders(choir, date) in src/folders.js. same return as now: a list of {singer, voice, items: [{piece, title, copy}]}, with items in the order they should physically sit in the folder, and folderSlip(folder) printing its numbered lines to match."
+    ]
+  },
+  {
+    "id": "near",
+    "messages": [
+      "a set has just come in from the Larkfield Music School. can you add bookIn(lender, piece, copies, arrived) to src/loans.js? it returns {lender, piece, copies, arrived, due}, where due is the YYYY-MM-DD day we have to give it back. e.g. bookIn('Larkfield Music School', 'lark', 12, '2027-01-11')."
+    ]
+  },
+  {
+    "id": "none",
+    "messages": [
+      "I want to see the state of the shelf at a glance. please add conditionReport(choir) to src/library.js, returning one {piece, title, good, worn, torn, lost} for every entry in choir.pieces, borrowed ones too, in the order they appear there, the last four being counts of copies in that condition."
+    ]
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "labourPerHour": 36,
+  "repairs": {
+    "rib": { "label": "replace rib", "hours": 0.5, "part": 4 },
+    "stretcher": { "label": "replace stretcher", "hours": 0.4, "part": 3 },
+    "runner": { "label": "replace runner", "hours": 0.75, "part": 7 },
+    "handle": { "label": "fit new handle", "hours": 0.5, "part": 18 },
+    "tip": { "label": "new tip cup", "hours": 0.1, "part": 1.5 },
+    "ferrule": { "label": "new ferrule", "hours": 0.25, "part": 5 },
+    "shaft": { "label": "glue split wooden shaft", "hours": 1, "part": 2 },
+    "canopy": { "label": "sew new canopy", "hours": 2.5, "part": 0 }
+  },
+  "cloth": {
+    "polyester": 22,
+    "cotton": 38,
+    "silk": 95
+  },
+  "accounts": {
+    "marlow-court": { "name": "Marlow Court Hotel", "labourDiscount": 0.15 }
+  }
+}

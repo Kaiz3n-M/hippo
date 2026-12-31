@@ -1,0 +1,16 @@
+name,kind,ra_h,dec_deg,exposure_s,minutes,priority
+M 51,galaxy,13.50,47.20,180,90,1
+M 81,galaxy,9.93,69.07,180,90,2
+M 101,galaxy,14.05,54.35,240,120,3
+M 13,cluster,16.69,36.46,90,45,2
+M 27,planetary,19.99,22.72,120,60,2
+M 57,planetary,18.89,33.03,60,40,3
+NGC 7000,emission,20.99,44.33,300,100,1
+IC 1396,emission,21.65,57.50,300,100,4
+M 42,emission,5.59,-5.39,120,60,1
+M 45,reflection,3.79,24.12,150,60,3
+R Leo,variable,9.79,11.43,0,5,1
+Mira,variable,2.32,-2.98,0,5,1
+chi Cyg,variable,19.84,32.91,0,5,1
+R CrB,variable,15.81,28.16,0,5,1
+Z UMa,variable,11.94,57.87,0,5,1

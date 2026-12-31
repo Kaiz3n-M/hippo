@@ -1,0 +1,6 @@
+[
+  {"id": "C01", "name": "Hotel Bellecombe", "address": "4 quai des Tanneurs", "hide_prices": true},
+  {"id": "C02", "name": "Dr Amadou Ferrant", "address": "17 rue Haute"},
+  {"id": "C03", "name": "Ines Marchetti", "address": "2 impasse du Lavoir"},
+  {"id": "C04", "name": "Bistro Le Halage", "address": "9 place du Port"}
+]

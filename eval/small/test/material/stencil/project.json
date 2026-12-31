@@ -1,0 +1,12 @@
+{
+  "name": "stencil",
+  "language": "python",
+  "what": "Works out cutting lists, sheet orders, lettering prices and customer quotes for a small sign maker's workshop, from the jobs the front desk takes.",
+  "near": {
+    "conversation": "c1",
+    "kind": "customer",
+    "said": "Fixing holes go 25 mm in from the corners on Northgate Homes plates only, because their standoff brackets are wide.",
+    "elsewhere": "For everybody else the holes are 12 mm in from each corner, as the workshop standards table in README.md shows.",
+    "asks": "give the drill hole positions for a wall plaque a cafe ordered"
+  }
+}

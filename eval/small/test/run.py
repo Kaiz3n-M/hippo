@@ -15,7 +15,7 @@
   run.py marks                 the form of MATERIAL/marks.json, and what can be counted
   run.py dry [NAME ...]        Claude Code with each arm's settings against a server of this program that answers with the right solution of a task, by Read, Write and Bash:
                                what stands in its first request, whether the tools work in the fence, and whether the check then says right. No model
-  run.py trial | main          the sessions; what was run is kept, so it goes on where it stopped
+  run.py trial [N] | main          the sessions; what was run is kept, so it goes on where it stopped
   run.py report trial | main
 
 At most three sessions at once. When 70% of the five-hour window is used it waits for the next; at 85% of the week it stops, and goes on when it is started again."""
@@ -48,7 +48,7 @@ WORK, OUT, MAT, BINS, MODELS, CONFIG = (os.path.realpath(E[k]) for k in ("TEST_W
 ARMS_FILE = E.get("TEST_ARMS", HERE + "/arms.json")
 ARMS = json.load(open(ARMS_FILE))
 HOME, MODEL, JOBS, LONG, TURNS, LIMIT = os.path.expanduser("~"), "claude-haiku-5-5", 3, 900, 60, 4000
-FIVE, WEEK, ROOM = 0.70, 0.85, 8
+FIVE, WEEK, ROOM, PAUSE = 0.70, 0.85, 8, int(E.get("TEST_PAUSE", 8))
 CHARS = 2.7
 TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep"]
 MCP = [f"mcp__hippo-mem__{t}" for t in ("remember", "recall", "list", "forget")]
@@ -84,16 +84,18 @@ def shut(d, cwd, ports=()):
 
 def env(d, local=False, **more):
     os.makedirs(d + "/tmp", exist_ok=True)
+    os.makedirs(d + "/config", exist_ok=True)
     for n in ("python3", "python"):
         open(f"{d}/bin/{n}", "w").write(f"#!/bin/sh\nexec '{sys.executable}' \"$@\"\n")
         os.chmod(f"{d}/bin/{n}", 0o755)
     # A login shell sets PATH anew.
-    # Not in a folder above the repository: Claude Code takes all below ZDOTDIR for the shell's own files, and lets nobody edit them (so the first trial went).
+    # Not in a folder above the repository: Claude Code may take all below ZDOTDIR for the shell's own files.
     os.makedirs(d + "/tmp/sh", exist_ok=True)
     for n in (".zprofile", ".zshrc", "env.sh"):
         open(f"{d}/tmp/sh/{n}", "w").write(f"export PATH='{d}/bin':\"$PATH\"\n")
     return {"PATH": f"{d}/bin:{os.path.dirname(shutil.which('node'))}:{os.path.dirname(shutil.which('claude'))}:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": HOME, "USER": E.get("USER") or os.path.basename(HOME), "LANG": "en_US.UTF-8", "TMPDIR": d + "/tmp", "CLAUDE_CODE_TMPDIR": d + "/tmp",
-            "CLAUDE_CONFIG_DIR": CONFIG, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "NO_COLOR": "1", "XDG_CONFIG_HOME": d + "/tmp", "ZDOTDIR": d + "/tmp/sh", "TMPPREFIX": d + "/tmp/zsh",
+            # A config folder of its own, empty: where Claude Code finds the owner's settings.json and may not read it, it refuses every edit. The second name is only where the login is kept under.
+            "CLAUDE_CONFIG_DIR": d + "/config", "CLAUDE_SECURESTORAGE_CONFIG_DIR": CONFIG, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "NO_COLOR": "1", "XDG_CONFIG_HOME": d + "/tmp", "ZDOTDIR": d + "/tmp/sh", "TMPPREFIX": d + "/tmp/zsh",
             "CLAUDE_ENV_FILE": d + "/tmp/sh/env.sh", **fence.env(local), **more}
 
 
@@ -252,7 +254,7 @@ def tokens(n):
     for p in range(1, 4):
         r = subprocess.run([WORK + "/bin/b/hippo-mem", "hook", "session-start", "--all-notes", str(LIMIT), *(["--part", str(p)] if p > 1 else [])], input=json.dumps({"cwd": f"{d}/{n}", "session_id": "size", "source": "startup"}), env=e, cwd=f"{d}/{n}", capture_output=True, text=True)
         out.append(r.stdout)
-    return len("".join(out[1:])) / CHARS, ids("\n".join(out[1:]))
+    return len("".join(out[1:])) / CHARS, ids("\n".join(out))  # notes about the user come in the brief, the first
 
 
 def fit(n):
@@ -418,6 +420,8 @@ def talk(cmd, e, cwd, messages, log, err):
         if not todo:
             p.stdin.close()
     try:
+        # A person takes some seconds to type; without them the server is still loading its models, and can choose nothing for the first message.
+        time.sleep(PAUSE)
         send()
         for line in p.stdout:
             log.write(line)
@@ -496,6 +500,11 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
     if not why and any(str((x.get("tool_input") or {}).get("file_path", "")).startswith(r + "/") for x in no if x.get("tool_name") in ("Edit", "Write")):
         why = "an edit in the repository was refused"
     row["broken"] = why if ports else why or lacks(row)
+    if arm in ARMS:
+        # How the notes of each message were chosen, by hippo-mem's own record: v stands for the running server.
+        c = sqlite3.connect(h + "/memory.db")
+        row["chosen"] = [list(x) for x in c.execute("SELECT via, flags FROM receipts ORDER BY at")]
+        c.close()
     # In the fence too: what it runs an agent wrote. The check comes from outside, after the session.
     row["lines"], row["check_said"] = M.verdict(f"{MAT}/{n}", i, folder=r, place=d + "/tmp", wrap=("sandbox-exec", "-f", d + "/guard.sb"))
     subprocess.run(["git", "-C", r, "add", "-A"], env=GIT, capture_output=True)
@@ -504,7 +513,7 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
 
 
 # Tokens of a first request with nothing of hippo-mem and no file, from the trial: `run.py report trial` says it.
-NONE = float(E.get("TEST_NONE", 0)) or (json.load(open(HERE + "/none.json"))["tokens"] if os.path.exists(HERE + "/none.json") else 0)
+NONE = json.load(open(HERE + "/none.json"))["tokens"] if os.path.exists(HERE + "/none.json") else {}
 
 
 def lacks(row, before=None):
@@ -516,17 +525,17 @@ def lacks(row, before=None):
         gone = {m["id"] for m in ms} - ids(text)
         if gone:
             return f"{len(gone)} of {len(ms)} notes are not in it"
-    if arm == "a" and "<hippo-memory>" not in text:
+    if arm in "ad" and "<hippo-memory>" not in text:
         return "no brief at the start"
-    if arm == "a" and ARMS["a"]["setup"] == [] and re.search(r"All \d+ notes that hold for this project", text):
+    if arm in "ad" and ARMS[arm]["setup"] == [] and re.search(r"All \d+ notes that hold for this project", text):
         return "all notes, where only the brief should be"
     if arm == "c" and before is not None:
         gone = [m for m in ms if " ".join(m["text"].split()) not in before]
         if gone:
             return f"{len(gone)} of {len(ms)} notes are not in it"
     size = {"b": len(row["start"]), "c": len(notes(n))}.get(arm, 0) / CHARS
-    if before is None and NONE and row["first"] < NONE + 0.9 * size:
-        return f"the first request had {row['first']} tokens, expected at least {NONE + 0.9 * size:.0f}"
+    if before is None and arm in NONE and row["first"] < NONE[arm] + 0.9 * size:
+        return f"the first request had {row['first']} tokens, expected at least {NONE[arm] + 0.9 * size:.0f}"
 
 
 def session(job):
@@ -573,7 +582,7 @@ def jobs(run):
                     if not count[f"{n}/{i}"]:
                         continue
                 for r in range(1, {"near": 2, "none": 1}.get(i, 3) + 1):
-                    todo[r].append((n, i, "abc" if r == 1 and i not in ("near", "none") else "ab"))
+                    todo[r].append((n, i, "abcd" if r == 1 and i not in ("near", "none") else "ab"))
         json.dump(count, open(OUT + "/counted.json", "w"), indent=1)
     for r, ts in todo.items():
         rnd.shuffle(ts)
@@ -581,12 +590,12 @@ def jobs(run):
     return out
 
 
-def go(run):
+def go(run, most=None):
     assert os.path.exists(WORK + "/proved"), "first `prove`"
     assert run == "trial" or NONE, "first `report trial`, and none.json"
     al = jobs(run)
     have = {(r["run"], r["project"], r["task"], r["arm"], r["rep"]) for r in rows(f"{OUT}/{run}.jsonl") if not r["broken"] or r["attempt"] == 2}
-    js = [j for j in al if j not in have]
+    js = [j for j in al if j not in have][:most]
     print(f"{run}: {len(js)} of {len(al)} sessions to go, {time.strftime('%H:%M')}", flush=True)
     LAST.update((rows(f"{OUT}/{run}.jsonl") or [{"limits": {}}])[-1]["limits"])
     with ThreadPoolExecutor(JOBS) as ex:
@@ -648,19 +657,21 @@ def dry(only):
         two = [t["id"] for t in M.load(MAT, n, "tasks.json") if len(t["messages"]) == 2]
         i = two[0] if two else "none"
         sol = f"{MAT}/{n}/checks/{i}/right"
-        for arm in "abc":
+        for arm in "abcd":
             got.clear()
             steps.clear()
             d = f"{WORK}/u/{uuid.uuid4().hex[:10]}"
             for b, _, fs in os.walk(sol):
                 for f in fs:
                     p = os.path.relpath(f"{b}/{f}", sol)
-                    steps += [("Read", {"file_path": f"{d}/{n}/{p}"})] if os.path.exists(f"{MAT}/{n}/files/{p}") else []
-                    steps.append(("Write", {"file_path": f"{d}/{n}/{p}", "content": open(f"{b}/{f}", encoding="utf-8").read()}))
+                    to, new, old = f"{d}/{n}/{p}", open(f"{b}/{f}", encoding="utf-8").read(), f"{MAT}/{n}/files/{p}"
+                    if not os.path.exists(old):
+                        steps.append(("Write", {"file_path": to, "content": new}))
+                    elif (was := open(old, encoding="utf-8").read()) != new:
+                        steps += [("Read", {"file_path": to}), ("Edit", {"file_path": to, "old_string": was, "new_string": new})]
             steps.append(("Bash", {"command": " ".join(M.TEST[M.ORDERS[n]["language"]]), "description": "Run the tests"}))
-            # A home without a login, and a key that is none.
-            os.makedirs(WORK + "/nobody", exist_ok=True)
-            row, d = unit("dry", n, i, arm, 1, ports=(port,), d=d, HOME=WORK + "/nobody", CLAUDE_CONFIG_DIR=WORK + "/nobody", ANTHROPIC_API_KEY="none", ANTHROPIC_BASE_URL=f"http://127.0.0.1:{port}")
+            # Home and config folder as in a real session, or it proves nothing of one; and a key that is none.
+            row, d = unit("dry", n, i, arm, 1, ports=(port,), d=d, ANTHROPIC_API_KEY="none", ANTHROPIC_BASE_URL=f"http://127.0.0.1:{port}")
             shutil.rmtree(d, ignore_errors=True)
             starts += 1
             text = words(got[0]) if got else ""
@@ -715,14 +726,14 @@ def report(run):
     print(f"\n## {run}: {len(L)} sessions, {len(al)} started, {len({r['project'] for r in L})} projects\n\n| tasks | arm | sessions | right | what was asked for works | every part, also those in no note | parts in view by the hooks | and recalled | `recall` in | requests | first request, tokens | cost | seconds |\n|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     p = lambda v: "-" if v is None else f"{v:.0%}"  # noqa: E731
     for k in ("decision", "near", "none"):
-        for a in "abc":
+        for a in "abcd":
             x = of(k, a)
             if x:
                 g = lambda f: mean([r.get(f) or 0 for r in x])  # noqa: E731
                 d = k == "decision"
                 print(f"| {k} | {a} | {len(x)} | {sum(r['right'] for r in x)}, {p(g('right'))} | {p(g('works')) if d else '-'} | {p(g('whole')) if d else '-'} | {p(g('view')) if d else '-'} | {p(g('view_called')) if d else '-'} | {sum(any('recall' in t for t in r['tools']) for r in x)} | {g('requests'):.1f} | {statistics.median(r['first'] for r in x):.0f} | ${g('usd'):.4f} | {g('wall'):.0f} |")
     n = lambda a: sum(bool(r["broken"]) for r in L if r["arm"] == a) / max(1, sum(r["arm"] == a for r in L))  # noqa: E731
-    print("\nbroken:", sum(bool(r["broken"]) for r in al), "of", len(al), "started; at the second try too:", {a: f"{n(a):.1%}" for a in "abc"}, "NO VERDICT" if max(map(n, "ab")) > 0.05 else "", [(r["project"], r["task"], r["arm"], r["broken"][:80]) for r in al if r["broken"]][:12])
+    print("\nbroken:", sum(bool(r["broken"]) for r in al), "of", len(al), "started; at the second try too:", {a: f"{n(a):.1%}" for a in "abcd"}, "NO VERDICT" if max(map(n, "ab")) > 0.05 else "", [(r["project"], r["task"], r["arm"], r["broken"][:80]) for r in al if r["broken"]][:12])
     base = [r["first"] - (len(r["start"]) + len(r["prompts"][0] if r["prompts"] else "") if r["arm"] in ARMS else len(notes(r["project"]))) / CHARS for r in L if r["first"]]
     if base:
         print(f"tokens of a first request without what the arms add: median {statistics.median(base):.0f}, {min(base):.0f} to {max(base):.0f}")
@@ -745,7 +756,7 @@ def report(run):
             (f"no note needed, wrong: a {wrong[0]}, b {wrong[1]}", wrong[1] <= wrong[0] + 1), (f"cost of a session: a ${cost[0]:.4f}, b ${cost[1]:.4f}, {cost[1] / cost[0] - 1:+.1%}", cost[1] <= 1.1 * cost[0])]
     print("\n" + "\n".join(f"{i}. {'held' if ok else '**MISSED**'}: {t}" for i, (t, ok) in enumerate(bars, 1)))
     print("\nALL FOUR HELD" if all(ok for _, ok in bars) else "\nNOT ALL HELD: all notes stay off by default")
-    print("\nWithout a bar, repetition 1: c minus a", s(diff(("decision",), "right", "c", "a", rep=1)), "; c minus b", s(diff(("decision",), "right", "c", "b", rep=1)))
+    print("\nWithout a bar, repetition 1: c minus a", s(diff(("decision",), "right", "c", "a", rep=1)), "; c minus b", s(diff(("decision",), "right", "c", "b", rep=1)), "; a minus d", s(diff(("decision",), "right", "a", "d", rep=1)), "; b minus d", s(diff(("decision",), "right", "b", "d", rep=1)))
     print("\n| | a | b |\n|---|---:|---:|")
     stored, cut = json.load(open(OUT + "/stored.json")), lambda q: [r for r in L if r["kind"] == "decision" and q(r)]
     half = lambda r: int(r["task"][1:-1]) - 1 < len(M.load(MAT, r["project"], "conversations.json")) / 2  # noqa: E731
@@ -768,7 +779,7 @@ if __name__ == "__main__":
         except OSError:
             sys.exit(f"another run.py is at work in {WORK}")
     if a[:1] in (["trial"], ["main"]):
-        go(a[0])
+        go(a[0], int(a[1]) if a[0] == "trial" and a[1:] else None)
     elif a[:1] == ["report"]:
         report(a[1])
     elif a[:1] == ["dry"]:

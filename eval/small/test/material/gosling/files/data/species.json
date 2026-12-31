@@ -1,0 +1,10 @@
+{
+  "ROBIN": { "name": "Robin", "ring": "A", "wing": [68, 78], "weight": [15, 23] },
+  "BLACP": { "name": "Blackcap", "ring": "A", "wing": [70, 80], "weight": [14, 25] },
+  "REEWA": { "name": "Reed Warbler", "ring": "A", "wing": [61, 72], "weight": [9, 17] },
+  "BLUTI": { "name": "Blue Tit", "ring": "A", "wing": [59, 70], "weight": [9, 13] },
+  "GRETI": { "name": "Great Tit", "ring": "B", "wing": [70, 81], "weight": [16, 22] },
+  "SANMA": { "name": "Sand Martin", "ring": "A", "wing": [99, 115], "weight": [11, 17] },
+  "STOPE": { "name": "Storm Petrel", "ring": "C", "wing": [113, 128], "weight": [22, 32] },
+  "SONTH": { "name": "Song Thrush", "ring": "C", "wing": [110, 123], "weight": [65, 100] }
+}

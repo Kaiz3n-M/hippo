@@ -1,0 +1,12 @@
+{
+ "name": "pennant",
+ "language": "python",
+ "what": "Race results and series standings for a small sailing club: clock times, yardstick correction, points per race, the series table and the sheet for the clubhouse board.",
+ "near": {
+  "conversation": "c1",
+  "kind": "exception",
+  "said": "On Wednesday evenings every race counts and none is dropped, so that people turn up every week.",
+  "elsewhere": "Weekend series drop one race from the fifth and two from the ninth, as README.md and data/series.json show.",
+  "asks": "add the autumn Sunday series to the club's list of series"
+ }
+}

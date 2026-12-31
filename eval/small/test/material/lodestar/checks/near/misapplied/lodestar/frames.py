@@ -1,0 +1,42 @@
+"""Exposures, frames per filter and file names."""
+
+from datetime import timedelta
+
+FILTERS = ("L", "R", "G", "B")
+DOWNLOAD_S = 6
+SCHOOL_MAX_EXPOSURE_S = 60
+
+
+def exposure_for(target, night="members"):
+    """Sub length in seconds. `night` is "members" or "school"."""
+    if night == "school":
+        return min(target["exposure_s"], SCHOOL_MAX_EXPOSURE_S)
+    return target["exposure_s"]
+
+
+def filter_plan(target, start, minutes, site, night="members"):
+    """Frames per filter for a block beginning at `start` (UTC).
+
+    Returns a list of (filter, count) in the order the wheel takes them.
+    """
+    exposure = exposure_for(target, night)
+    total = int(minutes * 60 // (exposure + DOWNLOAD_S))
+    share = total // len(FILTERS)
+    return [(name, share) for name in FILTERS]
+
+
+def evening_date(taken):
+    """The date on which the night began; after midnight it is still that one."""
+    return (taken - timedelta(hours=12)).date()
+
+
+def frame_name(target_name, filter_name, taken, seq):
+    """File name of one frame, for example M51_L_20260314_007.fits."""
+    short = target_name.replace(" ", "")
+    return f"{short}_{filter_name}_{evening_date(taken):%Y%m%d}_{seq:03d}.fits"
+
+
+def own_run(target, start, minutes, site):
+    """A member's own imaging run."""
+    return {"exposure_s": exposure_for(target, "school"),
+            "filters": filter_plan(target, start, minutes, site, "school")}

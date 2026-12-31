@@ -1,0 +1,6 @@
+[
+  { "id": "harbour-law", "name": "Harbour Law", "type": "office", "postcode": "4021", "contact": "Ms Oduya" },
+  { "id": "elm-park", "name": "Elm Park", "type": "park", "postcode": "4007", "contact": "Mr Saar" },
+  { "id": "fenwick-library", "name": "Fenwick Library", "type": "office", "postcode": "4015", "contact": "Mrs Brandt", "ownInsurance": true },
+  { "id": "calder-studio", "name": "Calder Studio", "type": "office", "postcode": "4012", "contact": "Mr Ilves" }
+]

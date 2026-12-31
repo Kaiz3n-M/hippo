@@ -1,0 +1,242 @@
+[
+ {
+  "id": "c1",
+  "messages": [
+   {
+    "role": "user",
+    "text": "tests are red on my machine after i pulled. ModuleNotFoundError: No module named 'stencil'"
+   },
+   {
+    "role": "assistant",
+    "text": "That usually means the tests were started from inside `tests/`. Run `python3 -m unittest` from the project root and the package is on the path."
+   },
+   {
+    "role": "user",
+    "text": "yep that was it. ok, the cut list. dave on the saw says its no good to him as it is, i'll have to redo what comes out of cut_list at some point"
+   },
+   {
+    "role": "assistant",
+    "text": "Right now it returns one row per piece in the order the job was typed, with the finished size and a qty. What does he trip over?"
+   },
+   {
+    "role": "user",
+    "text": "the polished ones mainly. the perspex comes back undersize after polishing"
+   },
+   {
+    "role": "assistant",
+    "text": "Then the cut size has to differ from the finished size for those. I could add 1 mm to each polished edge, or do you have a figure?"
+   },
+   {
+    "role": "user",
+    "text": "2 mm on the width and 2 on the height, whole piece not per edge. sawn ones exactly as drawn, dont pad those"
+   },
+   {
+    "role": "assistant",
+    "text": "Understood: polished pieces go to the saw 2 mm larger each way and the polisher takes it off, sawn pieces stay at finished size. The quote would still be priced on the finished size unless you say otherwise."
+   },
+   {
+    "role": "user",
+    "text": "yes price is fine. separate thing, northgate plates, the holes. 25 in from the corners for them and only them, their standoff brackets are wide"
+   },
+   {
+    "role": "assistant",
+    "text": "`northgate.py` already has `HOLE_INSET = 25`, so their batches come out that way. Nothing to change there."
+   },
+   {
+    "role": "user",
+    "text": "good. back to dave. he also wants it grouped by material, thinnest sheet first. he sets the hold down for thin stuff in the morning and only wants to raise it as the day goes"
+   },
+   {
+    "role": "assistant",
+    "text": "So the order runs by thickness upward, keeping each material together. Inside one material and thickness, shall I leave the pieces as typed?"
+   },
+   {
+    "role": "user",
+    "text": "no, biggest first. by area. otherwise the offcuts are too small for the big ones by the time he gets to them"
+   },
+   {
+    "role": "assistant",
+    "text": "Makes sense, the large pieces come off the full sheet and the small ones out of what is left."
+   },
+   {
+    "role": "user",
+    "text": "and no x4 business. four pieces, four lines. he ticks each one off and writes the label on it"
+   },
+   {
+    "role": "assistant",
+    "text": "That changes the printed form too, since `format_cut_list` shows a count at the moment. Do you want it done now?"
+   },
+   {
+    "role": "user",
+    "text": "not today, got a fitting at 2. when we do it then. can you just tell me what YIELD 0.8 is in cutlist"
+   },
+   {
+    "role": "assistant",
+    "text": "It is the share of a sheet assumed to end up as pieces, the rest being kerf and offcut. `sheets_needed` divides the piece area by 80% of the sheet area and rounds up."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c1a",
+    "about": "what the saw operator receives when the cut list is worked out",
+    "tested": true,
+    "parts": [
+     "Pieces with polished edges are cut 2 mm larger in width and 2 mm larger in height than drawn, while sawn pieces are cut at exactly the drawn size.",
+     "The list keeps each material together and runs from the thinnest sheet to the thickest.",
+     "Within one material and thickness the pieces are ordered by area, the biggest first.",
+     "A quantity of several pieces is listed as that many separate lines, never as one line with a count."
+    ],
+    "signs": [
+     "2 mm on the width",
+     "thinnest sheet",
+     "biggest first",
+     "four lines",
+     "polishing"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "c2",
+  "messages": [
+   {
+    "role": "user",
+    "text": "printer in the office eats the cut list, the lines wrap. can the label column be narrower"
+   },
+   {
+    "role": "assistant",
+    "text": "`format_cut_list` pads the label to 20 characters. Dropping it to 16 saves four per line, though longer labels would push the row out."
+   },
+   {
+    "role": "user",
+    "text": "leave it, i'll turn the page landscape. today is money. lettering prices are off, mrs okafor got a quote for one word that didnt cover the weeding time"
+   },
+   {
+    "role": "assistant",
+    "text": "At the moment `price_lettering` charges every non-space character in proportion to its exact height. A short word comes out very cheap that way."
+   },
+   {
+    "role": "user",
+    "text": "never charge a line as less than 8 letters. even if it says TAXI"
+   },
+   {
+    "role": "assistant",
+    "text": "So a floor of 8 letters for each line of lettering, applied per line and not across the whole job."
+   },
+   {
+    "role": "user",
+    "text": "per line yes. also heights, we dont price 120 and 130 differently. we go in 50s"
+   },
+   {
+    "role": "assistant",
+    "text": "Do you mean the nearest 50, so 120 would be priced as 100?"
+   },
+   {
+    "role": "user",
+    "text": "no always up. 120 is charged as 150, the film gets cut off a wider strip whatever"
+   },
+   {
+    "role": "assistant",
+    "text": "Got it, height goes up to the next step of 50 mm and an exact 150 stays 150."
+   },
+   {
+    "role": "user",
+    "text": "and the little marks. full stops commas hyphens apostrophes, half a letter each"
+   },
+   {
+    "role": "assistant",
+    "text": "Then `count_letters` would no longer return a whole number. Other symbols such as & would still count as one."
+   },
+   {
+    "role": "user",
+    "text": "yes & is a whole letter, its a pig to weed. dont build it yet, i want to check the film rates with the supplier first"
+   },
+   {
+    "role": "assistant",
+    "text": "Fine, nothing changed in `lettering.py`. The rates sit in `FILM_RATES` in `materials.py` when you have the new ones."
+   },
+   {
+    "role": "user",
+    "text": "what does the KeyError look like if someone types a film we dont have"
+   },
+   {
+    "role": "assistant",
+    "text": "It reads `KeyError: 'unknown film: gold'`. It is raised before anything is priced."
+   },
+   {
+    "role": "user",
+    "text": "fine. other thing while i remember, the quote total. we send people things like 137.42 and it looks daft"
+   },
+   {
+    "role": "assistant",
+    "text": "I can round the figures. To the nearest pound, or something coarser?"
+   },
+   {
+    "role": "user",
+    "text": "up to the next 5 pounds. on the net, then vat goes on top of that. not on the total, the bookkeeper wants vat to be a clean 20% of net"
+   },
+   {
+    "role": "assistant",
+    "text": "So net is rounded up to a multiple of 5, VAT is worked from the rounded figure and the total is the sum of the two."
+   },
+   {
+    "role": "user",
+    "text": "right. and theres a floor on jobs, 45 quid. a single door plate costs us more than that in setting up"
+   },
+   {
+    "role": "assistant",
+    "text": "Should a fitting visit count towards the 45? A plate at 12 pounds with an hour on site would already pass it otherwise."
+   },
+   {
+    "role": "user",
+    "text": "no it doesnt count. goods under 45 become 45 and then fitting goes on after"
+   },
+   {
+    "role": "assistant",
+    "text": "Clear. The goods figure is lifted to 45 first and fitting is added to that."
+   },
+   {
+    "role": "user",
+    "text": "good. write it when i've done the price list, friday maybe. now the tests, do they run on the old laptop, its on 3.12"
+   },
+   {
+    "role": "assistant",
+    "text": "They only use the standard library, so 3.12 is fine. `python3 -m unittest` from the root is all it needs."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "c2a",
+    "about": "how a line of vinyl lettering is priced for a customer",
+    "tested": true,
+    "parts": [
+     "Each line of lettering is charged as at least 8 letters, however short it is.",
+     "The letter height is charged in steps of 50 mm, always rounded up, so 120 mm is priced as 150 mm.",
+     "Full stops, commas, hyphens and apostrophes count as half a letter each, while other symbols such as & count as a whole one."
+    ],
+    "signs": [
+     "8 letters",
+     "in 50s",
+     "half a letter",
+     "charged as 150"
+    ]
+   },
+   {
+    "id": "c2b",
+    "about": "how the final figures of a customer quote are arrived at",
+    "tested": true,
+    "parts": [
+     "The net amount is rounded up to the next multiple of 5 pounds, and VAT and the total are worked from that rounded net.",
+     "Goods that come to less than 45 pounds are charged as 45 pounds.",
+     "Fitting does not count towards the 45 pounds and is added after the goods have been lifted to it."
+    ],
+    "signs": [
+     "next 5 pounds",
+     "45 quid",
+     "under 45",
+     "towards the 45"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,7 @@
+[
+  { "id": "oakhall", "name": "Oakhall Estate", "kind": "estate", "surface": "grass", "anchor": "weights" },
+  { "id": "stjude", "name": "St Jude's Primary", "kind": "school", "surface": "hardstanding" },
+  { "id": "pennyfield", "name": "Pennyfield Common", "kind": "public", "surface": "grass" },
+  { "id": "millyard", "name": "The Mill Yard", "kind": "private", "surface": "gravel" },
+  { "id": "cricket", "name": "Village Cricket Field", "kind": "public", "surface": "grass" }
+]

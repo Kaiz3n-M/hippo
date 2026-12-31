@@ -1,0 +1,11 @@
+{
+  "vat": 0.21,
+  "edge_per_m": 18,
+  "cutout": 95,
+  "materials": {
+    "granite": {"per_m2": 210, "density": 2700},
+    "marble": {"per_m2": 320, "density": 2650},
+    "limestone": {"per_m2": 140, "density": 2400},
+    "slate": {"per_m2": 165, "density": 2750}
+  }
+}

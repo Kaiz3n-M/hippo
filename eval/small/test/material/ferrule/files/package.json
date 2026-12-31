@@ -1,0 +1,9 @@
+{
+  "name": "ferrule",
+  "version": "1.2.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  }
+}

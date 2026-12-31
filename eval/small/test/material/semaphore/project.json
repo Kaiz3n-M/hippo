@@ -1,0 +1,12 @@
+{
+  "name": "semaphore",
+  "language": "python",
+  "what": "Duty rota for a volunteer first-aid service's coordinator: members and certificates, event teams, suggestions and swaps, hours, texts and the noticeboard sheet.",
+  "near": {
+    "conversation": "c4",
+    "kind": "exception",
+    "said": "A team for the Coldharbour regatta is three people, not two, because one of them has to stay on the pontoon while the other two treat.",
+    "elsewhere": "Every other duty is covered by a team of two, as README.md says under duties.",
+    "asks": "check whether the school fete team of two counts as fully staffed"
+  }
+}

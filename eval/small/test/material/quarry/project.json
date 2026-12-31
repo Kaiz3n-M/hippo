@@ -1,0 +1,12 @@
+{
+  "name": "quarry",
+  "language": "python",
+  "what": "Order handling for a small stone yard: slabs in the rack, sawing layouts and waste, quotes, order stages and transport to the customer.",
+  "near": {
+    "conversation": "c3",
+    "kind": "environment",
+    "said": "For deliveries over to the island a crate may weigh at most 800 kg, because the ferry's hoist takes no more.",
+    "elsewhere": "Everywhere on the mainland the limit is 1200 kg, as crate_limit_kg in data/transport.json says.",
+    "asks": "box up the stone for a customer in a village inland"
+  }
+}

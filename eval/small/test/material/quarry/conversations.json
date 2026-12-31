@@ -1,0 +1,776 @@
+[
+  {
+    "id": "c1",
+    "messages": [
+      {
+        "role": "user",
+        "text": "morning. the yard guys binned half a marble end yesterday and the granite bits are piling up behind the shed, we need to sort out what goes back in the rack"
+      },
+      {
+        "role": "assistant",
+        "text": "`leftovers` in quarry/cutting.py already gives the free rectangles after a layout, but nothing puts them back into stock. Do you want me to look at that now?"
+      },
+      {
+        "role": "user",
+        "text": "not now, we're doing stocktake first. just so you know how it'll go: under 35 on the short side its rubble"
+      },
+      {
+        "role": "assistant",
+        "text": "So a minimum of 35 cm on the short side. Is there a minimum length as well?"
+      },
+      {
+        "role": "user",
+        "text": "yeh 80 on the long side. a 40x50 square just sits there for years"
+      },
+      {
+        "role": "assistant",
+        "text": "Then both have to hold: at least 35 by at least 80. Anything smaller is waste."
+      },
+      {
+        "role": "user",
+        "text": "also quote for hollis came out 1843.0000000002 on the old sheet. does ours do that"
+      },
+      {
+        "role": "assistant",
+        "text": "Ours rounds each line to cents and then rounds the net up to whole euros, so no stray decimals in the net."
+      },
+      {
+        "role": "user",
+        "text": "up to whole euros, good, thats what we want. never to the nearest, up. and vat on that rounded net, lines keep their cents"
+      },
+      {
+        "role": "assistant",
+        "text": "That is what `quote` does now: lines in cents, net rounded up to the euro, VAT worked out on that net."
+      },
+      {
+        "role": "user",
+        "text": "ok. back to the ends, marble never goes back. doesnt matter how big"
+      },
+      {
+        "role": "assistant",
+        "text": "Even a large marble piece? That's the most expensive stone in rates.json."
+      },
+      {
+        "role": "user",
+        "text": "veins. customer gets a sill that doesnt match his top and we eat it. its happened twice"
+      },
+      {
+        "role": "assistant",
+        "text": "Understood, marble leftovers are never returned to the rack. Granite, limestone and slate follow the size limits."
+      },
+      {
+        "role": "user",
+        "text": "right. can you tell me why test_cutting imports mark_cut, is that used"
+      },
+      {
+        "role": "assistant",
+        "text": "`test_cut_slab_is_not_offered_again` uses it to check that a used slab drops out of `choose_slab`."
+      },
+      {
+        "role": "user",
+        "text": "k. the ones that do go back, call them after the parent, G14-R1, G14-R2"
+      },
+      {
+        "role": "assistant",
+        "text": "Parent id plus -R and a running number. Dimensions as sawn?"
+      },
+      {
+        "role": "user",
+        "text": "no, knock them down to whole 5s. the edge is chewed, a 83.6 is an 80 to me"
+      },
+      {
+        "role": "assistant",
+        "text": "So each side is rounded down to a multiple of 5 cm before it goes into the rack."
+      },
+      {
+        "role": "user",
+        "text": "yep. stocktake now, print me area by material"
+      },
+      {
+        "role": "assistant",
+        "text": "`area_by_material` in quarry/stock.py gives that from the list of slabs; feed it the rack and it totals the unused ones per material."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c1a",
+        "about": "what happens to the stone left over after sawing a slab",
+        "parts": [
+          "A leftover goes back into the rack only if it is at least 35 cm on the short side and at least 80 cm on the long side.",
+          "Marble leftovers never go back into the rack, whatever their size, because the veins will not match.",
+          "A returned piece is named after its parent slab with -R and a running number, such as G14-R1.",
+          "The sides of a returned piece are rounded down to whole multiples of 5 cm."
+        ],
+        "tested": true,
+        "signs": [
+          "short side",
+          "marble never",
+          "veins",
+          "g14-r1",
+          "whole 5s",
+          "80 on the long"
+        ]
+      },
+      {
+        "id": "c1b",
+        "about": "how the money amounts on a quote are rounded",
+        "parts": [
+          "Each line of a quote keeps its cents.",
+          "The net sum is always rounded up to whole euros, never to the nearest.",
+          "VAT is worked out on the rounded net."
+        ],
+        "tested": false,
+        "signs": [
+          "whole euros",
+          "rounded net",
+          "to the nearest",
+          "keep their cents"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "messages": [
+      {
+        "role": "user",
+        "text": "the layout says two 98 pieces fit on a 200 slab. they dont, tomek just tried"
+      },
+      {
+        "role": "assistant",
+        "text": "A raw 200 cm slab only has 196 usable after the rough sides come off, and two 98s plus the blade don't fit in that. Which figure did tomek work from?"
+      },
+      {
+        "role": "user",
+        "text": "the layout on the screen, an old printout. what do we take off again"
+      },
+      {
+        "role": "assistant",
+        "text": "`TRIM` is 2 cm from every side and `KERF` is 0.4 cm between pieces."
+      },
+      {
+        "role": "user",
+        "text": "right, 2 all round because raw edges are never square. dont change that"
+      },
+      {
+        "role": "assistant",
+        "text": "It stays. The printout may predate the trim."
+      },
+      {
+        "role": "user",
+        "text": "and the blade is 4mm between pieces only. not against the outside, thats already the trimmed line"
+      },
+      {
+        "role": "assistant",
+        "text": "That matches `lay_out`: the kerf is added between neighbours and between rows, never at the trimmed boundary."
+      },
+      {
+        "role": "user",
+        "text": "good. unrelated, python on the office pc says ModuleNotFoundError: No module named 'quarry'"
+      },
+      {
+        "role": "assistant",
+        "text": "It's being run from outside the project folder. Run it from the folder that contains `quarry/`, for example `python3 -m unittest` there."
+      },
+      {
+        "role": "user",
+        "text": "that was it. also can we call the Piece thing Part, tomek says part"
+      },
+      {
+        "role": "assistant",
+        "text": "I can, but it touches cutting, pricing, transport and the tests. It's only a name in the code, so I'd leave it."
+      },
+      {
+        "role": "user",
+        "text": "fine leave it"
+      },
+      {
+        "role": "assistant",
+        "text": "OK, `Piece` stays."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c2a",
+        "about": "allowances the saw layout makes on a raw slab",
+        "parts": [
+          "A strip of 2 cm is taken off every side of a raw slab before pieces are placed, because raw edges are never square.",
+          "The saw blade takes 4 mm between neighbouring pieces.",
+          "No blade width is added against the outer edge of the trimmed slab."
+        ],
+        "tested": false,
+        "signs": [
+          "2 all round",
+          "4mm between",
+          "between pieces only",
+          "never square"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c3",
+    "messages": [
+      {
+        "role": "user",
+        "text": "had a near miss. someone moved an order to cut and the client hadnt signed the drawing"
+      },
+      {
+        "role": "assistant",
+        "text": "`advance` in quarry/orders.py only allows one stage at a time, so cut has to come after signed, and signing needs a date. It couldn't have gone through the code."
+      },
+      {
+        "role": "user",
+        "text": "it was on the whiteboard. keep it that way in the code tho, no skipping ever, not even for trade customers who say go ahead on the phone"
+      },
+      {
+        "role": "assistant",
+        "text": "No exceptions: nothing is marked cut unless it went through signed with a date first."
+      },
+      {
+        "role": "user",
+        "text": "good. next, deliveries to the island. ferry man says their hoist takes 800 kg a crate, no more"
+      },
+      {
+        "role": "assistant",
+        "text": "`crates` currently uses crate_limit_kg from data/transport.json, which is 1200 for everyone. I can give Skerrow and Little Skerrow their own limit of 800."
+      },
+      {
+        "role": "user",
+        "text": "do it. only over there, mainland stays as is"
+      },
+      {
+        "role": "assistant",
+        "text": "Done: island towns are capped at 800 kg per crate, everywhere else still takes the 1200 from the settings file. Tests pass."
+      },
+      {
+        "role": "user",
+        "text": "ta. now the lorry. plan_loads just stacks by weight right"
+      },
+      {
+        "role": "assistant",
+        "text": "Yes, it fills in the order given until the truck's payload is reached, then starts the next load."
+      },
+      {
+        "role": "user",
+        "text": "thats going to get us in trouble. not today but when we redo it, long stuff over 220 goes upright on the a-frame"
+      },
+      {
+        "role": "assistant",
+        "text": "Is there a limit to how much the A-frame holds?"
+      },
+      {
+        "role": "user",
+        "text": "six. seventh long one waits for the next run, even if the weight is fine"
+      },
+      {
+        "role": "assistant",
+        "text": "So at most six pieces longer than 220 cm in any one load."
+      },
+      {
+        "role": "user",
+        "text": "and dont load to the plate. 85 percent of payload, the tail lift and the timbers weigh and nobody counts them"
+      },
+      {
+        "role": "assistant",
+        "text": "Loads are filled to no more than 85% of the truck's payload_kg. The figures in transport.json stay as the plate values."
+      },
+      {
+        "role": "user",
+        "text": "yes. btw the fuel receipt folder, is there anything in here that reads it"
+      },
+      {
+        "role": "assistant",
+        "text": "No, nothing in the repository reads receipts; delivery cost is only the fee worked out in `delivery_fee`."
+      },
+      {
+        "role": "user",
+        "text": "ok. one more on loading, anything with a sink hole goes on the list last"
+      },
+      {
+        "role": "assistant",
+        "text": "Last within its load, so it is loaded after the rest?"
+      },
+      {
+        "role": "user",
+        "text": "last on the list = last on = first off. they snap at the cutout if something leans on them for half a day"
+      },
+      {
+        "role": "assistant",
+        "text": "Understood: in each load the pieces with a cut-out are listed after all the others."
+      },
+      {
+        "role": "user",
+        "text": "right. thats a job for after easter"
+      },
+      {
+        "role": "assistant",
+        "text": "Fine, `plan_loads` in quarry/transport.py is the place when you get to it."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c3a",
+        "about": "when an order may be moved on to sawing",
+        "parts": [
+          "An order is never marked as cut before the customer has signed the drawing.",
+          "The signature is recorded with its date.",
+          "There is no exception, not even for trade customers who give the go-ahead by phone."
+        ],
+        "tested": false,
+        "signs": [
+          "no skipping",
+          "on the phone",
+          "signed the drawing",
+          "trade customers"
+        ]
+      },
+      {
+        "id": "c3b",
+        "about": "how pieces are spread over the runs of a truck",
+        "parts": [
+          "A load holds at most six pieces longer than 220 cm, which travel upright on the A-frame.",
+          "A truck is filled to no more than 85 percent of its payload.",
+          "Within each load the pieces with a sink cut-out are listed last, so that they come off first."
+        ],
+        "tested": true,
+        "signs": [
+          "a-frame",
+          "85 percent",
+          "over 220",
+          "sink hole",
+          "last on",
+          "tail lift"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c4",
+    "messages": [
+      {
+        "role": "user",
+        "text": "mrs lindqvist wants a soap shelf, 40 by 20 in slate. quote says 41.25, thats right?"
+      },
+      {
+        "role": "assistant",
+        "text": "Yes. The shelf is only 0.08 m\u00b2, and `stone_price` charges at least 0.25 m\u00b2 for any piece, so 0.25 \u00d7 165 = 41.25."
+      },
+      {
+        "role": "user",
+        "text": "good. the min is a quarter metre, sawing and polishing a tiny thing costs us the same"
+      },
+      {
+        "role": "assistant",
+        "text": "That's the `MIN_AREA` in quarry/pricing.py, applied per piece, not per order."
+      },
+      {
+        "role": "user",
+        "text": "per piece yes. and an L shaped one, what does it pay"
+      },
+      {
+        "role": "assistant",
+        "text": "A piece only has a length and a width, so it is charged as that rectangle."
+      },
+      {
+        "role": "user",
+        "text": "thats what we want, the full rectangle it comes out of. the inner corner is no use to anyone"
+      },
+      {
+        "role": "assistant",
+        "text": "So L shapes are entered with their outer length and width, and the cut-off corner is not deducted."
+      },
+      {
+        "role": "user",
+        "text": "also sink cutouts, do we take off the hole"
+      },
+      {
+        "role": "assistant",
+        "text": "No, the area isn't reduced, and `cutout_price` adds 95 on top."
+      },
+      {
+        "role": "user",
+        "text": "right, leave it. can you add a docstring to area_by_material"
+      },
+      {
+        "role": "assistant",
+        "text": "It has none indeed. Something like \"Square metres of unused stone per material\" would do; I'll add it when I next touch stock.py."
+      },
+      {
+        "role": "user",
+        "text": "sure whenever"
+      },
+      {
+        "role": "assistant",
+        "text": "Noted."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c4a",
+        "about": "the area of stone that a customer pays for on each piece",
+        "parts": [
+          "Every piece is charged for at least a quarter of a square metre.",
+          "The minimum applies to each piece on its own, not to the order as a whole.",
+          "A shaped piece is charged as the full rectangle it is cut from, with nothing taken off for corners or holes."
+        ],
+        "tested": false,
+        "signs": [
+          "quarter metre",
+          "per piece",
+          "full rectangle",
+          "inner corner"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c5",
+    "messages": [
+      {
+        "role": "user",
+        "text": "edges. brouwer is moaning he paid polish on the side against the wall"
+      },
+      {
+        "role": "assistant",
+        "text": "`edge_price` only charges the edges listed on the piece. His piece would need \"back\" in its list for that to happen."
+      },
+      {
+        "role": "user",
+        "text": "tomek typed all four. so rule of thumb only what you can see gets polished and only that gets charged"
+      },
+      {
+        "role": "assistant",
+        "text": "The code already works that way as long as the drawing names only visible edges. Each edge is rounded up to the next 10 cm."
+      },
+      {
+        "role": "user",
+        "text": "up per edge, not the sum. keep that"
+      },
+      {
+        "role": "assistant",
+        "text": "Yes, per edge, then added and multiplied by 18 a metre."
+      },
+      {
+        "role": "user",
+        "text": "ok. different thing. we cut a kitchen last month from two different blocks and the colour was off by a mile"
+      },
+      {
+        "role": "assistant",
+        "text": "`choose_slab` looks at one piece at a time and takes the smallest slab that fits, so it pays no attention to blocks."
+      },
+      {
+        "role": "user",
+        "text": "when we make it pick slabs for a whole order it has to stay in one block. all of it or none"
+      },
+      {
+        "role": "assistant",
+        "text": "So if no single block can supply every piece, it should report nothing rather than mix."
+      },
+      {
+        "role": "user",
+        "text": "yes, then i ring the supplier. and if two blocks could do it take the one thats been in the yard longest"
+      },
+      {
+        "role": "assistant",
+        "text": "Oldest arrival date first, even if a newer block would waste less?"
+      },
+      {
+        "role": "user",
+        "text": "even then. old stock is money sat on the floor"
+      },
+      {
+        "role": "assistant",
+        "text": "Understood. The slabs carry `block` and `arrived`, so both can be worked out from the rack."
+      },
+      {
+        "role": "user",
+        "text": "dates. when can i tell lindqvist it's ready, signed yesterday"
+      },
+      {
+        "role": "assistant",
+        "text": "`ready_date` counts 10 working days from the signature date, plus 5 if there is a cut-out."
+      },
+      {
+        "role": "user",
+        "text": "from signature yes, not from when they ordered, people sit on drawings for weeks. her one has no sink so 10"
+      },
+      {
+        "role": "assistant",
+        "text": "Then it is ten working days after yesterday, skipping weekends. It does not know about public holidays."
+      },
+      {
+        "role": "user",
+        "text": "fine, i add those in my head. oh and on the slab picking, never use up a block completely"
+      },
+      {
+        "role": "assistant",
+        "text": "How many slabs should be left?"
+      },
+      {
+        "role": "user",
+        "text": "one. one slab of every block stays uncut, someone always cracks a top two years later and wants the same stone"
+      },
+      {
+        "role": "assistant",
+        "text": "So a plan that would take the last uncut slab of a block doesn't count as that block being able to do it."
+      },
+      {
+        "role": "user",
+        "text": "exactly. not this week"
+      },
+      {
+        "role": "assistant",
+        "text": "Right, I'm not changing anything now."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c5a",
+        "about": "what a customer pays for finishing work on a piece",
+        "parts": [
+          "Only the edges that can be seen are polished and charged.",
+          "Each edge is rounded up to the next 10 cm on its own, before the lengths are added together."
+        ],
+        "tested": false,
+        "signs": [
+          "you can see",
+          "per edge",
+          "against the wall",
+          "polish"
+        ]
+      },
+      {
+        "id": "c5b",
+        "about": "which slabs from the rack an order is sawn from",
+        "parts": [
+          "All pieces of one order are sawn from slabs of a single block, and if no block can supply them all, nothing is chosen.",
+          "When several blocks could supply the order, the one that arrived in the yard first is taken, even if another would waste less.",
+          "At least one slab of every block is always left uncut, for later repairs."
+        ],
+        "tested": true,
+        "signs": [
+          "one block",
+          "longest",
+          "old stock",
+          "stays uncut",
+          "all of it or none"
+        ]
+      },
+      {
+        "id": "c5c",
+        "about": "how the date promised for a finished order is counted",
+        "parts": [
+          "The time is counted from the day the drawing was signed, not from the day of the order.",
+          "It is ten working days.",
+          "An order with a sink cut-out gets five working days more."
+        ],
+        "tested": false,
+        "signs": [
+          "from signature",
+          "10 working days",
+          "plus 5",
+          "sit on drawings"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c6",
+    "messages": [
+      {
+        "role": "user",
+        "text": "harbin is cancelling. what do we owe them"
+      },
+      {
+        "role": "assistant",
+        "text": "It depends on the stage. Before cutting, `cancel` returns the deposit less the 60 euro drawing fee; after cutting it returns nothing and asks for the rest of the stone price."
+      },
+      {
+        "role": "user",
+        "text": "they signed, not cut. total was 2400"
+      },
+      {
+        "role": "assistant",
+        "text": "Deposit is 40%, so 960, and they get 900 back."
+      },
+      {
+        "role": "user",
+        "text": "thats right. the 60 is for the drawing, we've done the work by then even if they never sign it"
+      },
+      {
+        "role": "assistant",
+        "text": "It is kept from the ordered stage on, signed or not."
+      },
+      {
+        "role": "user",
+        "text": "and once its on the saw theyre paying the whole stone, its cut to their kitchen, nobody else can use it"
+      },
+      {
+        "role": "assistant",
+        "text": "Yes: nothing is refunded and they owe the stone amount minus what the deposit already covered."
+      },
+      {
+        "role": "user",
+        "text": "good. but not the edges or cutout if we havent done those"
+      },
+      {
+        "role": "assistant",
+        "text": "`owed` is worked out from `stone` only, so edges and cut-outs are not billed."
+      },
+      {
+        "role": "user",
+        "text": "fine. also the test run printed 17 tests, i thought there were more"
+      },
+      {
+        "role": "assistant",
+        "text": "There are 17 across the four files in tests/, none skipped."
+      },
+      {
+        "role": "user",
+        "text": "ok my memory. draft me two lines to harbin saying 900 comes back this week"
+      },
+      {
+        "role": "assistant",
+        "text": "\"Dear Harbin, we have cancelled your order. 900 euros of your deposit will be returned this week; 60 euros is retained for the drawing.\""
+      },
+      {
+        "role": "user",
+        "text": "send it from me. i mean i'll send it"
+      },
+      {
+        "role": "assistant",
+        "text": "It's yours to send; nothing here sends mail."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c6a",
+        "about": "money going back or still due when an order is called off",
+        "parts": [
+          "Before cutting, the customer gets the deposit back less a drawing fee of 60 euros.",
+          "Once cut, nothing is refunded and the customer owes the whole stone price, less the deposit paid.",
+          "Edges and cut-outs not yet done are not billed."
+        ],
+        "tested": false,
+        "signs": [
+          "drawing fee",
+          "on the saw",
+          "whole stone",
+          "900 back"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c7",
+    "messages": [
+      {
+        "role": "user",
+        "text": "customers hate the waste line. brouwer called it paying for your offcuts"
+      },
+      {
+        "role": "assistant",
+        "text": "At the moment `waste_charge` bills the whole difference between slab area and piece area at the full stone price."
+      },
+      {
+        "role": "user",
+        "text": "yeah thats too steep. when we change it, waste goes at 60 percent of the m2 price"
+      },
+      {
+        "role": "assistant",
+        "text": "60% of the material's per_m2 rate for the wasted area. Should it apply to all materials?"
+      },
+      {
+        "role": "user",
+        "text": "all of them. we sell the rest as gravel and garden stone so we get something back"
+      },
+      {
+        "role": "assistant",
+        "text": "Understood. Anything else about the line, or only the rate?"
+      },
+      {
+        "role": "user",
+        "text": "is the delivery fee right for amsel, 75 km, it says 117"
+      },
+      {
+        "role": "assistant",
+        "text": "Yes: 90 flat up to 60 km, then 15 km at 1.80, which makes 117."
+      },
+      {
+        "role": "user",
+        "text": "ok. one way km, dont double it. the flat covers the drive home"
+      },
+      {
+        "role": "assistant",
+        "text": "It is one way in `delivery_fee`, with the ferry's 140 added only for the island towns."
+      },
+      {
+        "role": "user",
+        "text": "keep it. back to waste, nobody wants to see 187.43 for leftovers. chop it to a 5"
+      },
+      {
+        "role": "assistant",
+        "text": "Round to the nearest 5 euros, or downwards?"
+      },
+      {
+        "role": "user",
+        "text": "down. always in their favour on that line"
+      },
+      {
+        "role": "assistant",
+        "text": "So the waste amount is taken at 60% and then rounded down to a multiple of 5 euros."
+      },
+      {
+        "role": "user",
+        "text": "and if it comes out under 20 just leave the line off. not worth the argument"
+      },
+      {
+        "role": "assistant",
+        "text": "Below 20 euros there is no waste line at all, and nothing for it in the net. Exactly 20 stays."
+      },
+      {
+        "role": "user",
+        "text": "yes 20 stays. leave the code till the new price list is in"
+      },
+      {
+        "role": "assistant",
+        "text": "Will do; `waste_charge` and the line in `quote` are where it goes."
+      }
+    ],
+    "decisions": [
+      {
+        "id": "c7a",
+        "about": "what a quote charges for stone the job does not use",
+        "parts": [
+          "Waste is charged at 60 percent of the material's price per square metre.",
+          "The waste amount is rounded down to a multiple of 5 euros.",
+          "If it comes to less than 20 euros, the quote has no waste line and nothing is charged for it."
+        ],
+        "tested": true,
+        "signs": [
+          "60 percent",
+          "chop it to a 5",
+          "under 20",
+          "gravel"
+        ]
+      },
+      {
+        "id": "c7b",
+        "about": "how the fee for bringing an order out is worked out",
+        "parts": [
+          "Up to 60 km the fee is a flat 90 euros.",
+          "Beyond that 1.80 euros is added per kilometre, counted one way only.",
+          "Deliveries to the island towns add 140 euros for the ferry."
+        ],
+        "tested": false,
+        "signs": [
+          "one way",
+          "flat covers",
+          "90 flat",
+          "1.80"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,33 @@
+[
+ {
+  "id": "c2b",
+  "messages": [
+   "we keep approving works that trip over each other. add in_the_way(permit, others, network) to tarmac/clashes.py: permit is a Permit, others a list of Permits, network a tarmac.roads.Network. it returns a list of the refs of those works among the others that get in the way of this one, empty if none do. use it for clashes_for as well if that fits."
+  ]
+ },
+ {
+  "id": "c3a",
+  "messages": [
+   "the letters need doing properly. add mailing(permit, network, addresses) to tarmac/notices.py, with addresses as load_addresses returns them. it should return {\"post_by\": date, \"recipients\": [address dicts]}: the day the letters for this permit have to be in the post, and every address that is to get one."
+  ]
+ },
+ {
+  "id": "c4b",
+  "messages": [
+   "quick one first: what does monday_of in tarmac/workdays.py give for a sunday?",
+   "get the weekly list of works ready to go on the town website. add public_list(permits, network, day) to tarmac/register.py. permits is a list of Permits, day any date in the wanted week. return (rows, text): rows a list of dicts, one for each entry shown, and text the whole list as one string, just as the public will read it."
+  ]
+ },
+ {
+  "id": "near",
+  "messages": [
+   "a new fibre company, Skein Fibre, wants to know what a fortnight's lane closure will cost them. add quote_fortnight(applicant, street_id, start) to tarmac/permits.py: a planned (not emergency) lane closure from start through start plus 13 days, on a street from data/streets.json. return the amount in euros as a float."
+  ]
+ },
+ {
+  "id": "none",
+  "messages": [
+   "add next_working_day(day) to tarmac/workdays.py: it takes a date and returns the first working day of the town hall strictly after it, as a date. put a test or two for it in tests/."
+  ]
+ }
+]
