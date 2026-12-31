@@ -77,13 +77,13 @@ impl Scratch {
     /// In the shell of an agent.
     fn agent(&self, args: &[&str]) -> (bool, String) {
         let mut c = self.command(HIPPO);
-        let o = c.env("CLAUDECODE", "1").env("CLAUDE_CODE_SESSION_ID", "ab12").args(args).output().unwrap();
+        let o = c.env("CLAUDECODE", "1").env("CLAUDE_CODE_SESSION_ID", "zq12").args(args).output().unwrap();
         let s = [o.stdout, o.stderr].concat();
         (o.status.success(), String::from_utf8_lossy(&s).into_owned())
     }
 
     fn hook(&self, event: &str, more: Value) -> String {
-        let mut input = json!({"session_id": "ab12", "cwd": self.0.join("shop")});
+        let mut input = json!({"session_id": "zq12", "cwd": self.0.join("shop")});
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         let mut c = self.command(HIPPO);
         c.args(["hook", event]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -130,12 +130,12 @@ fn a_memory_says_where_it_came_from_when_asked_for_and_nowhere_else() {
     s.hook("prompt", json!({"prompt": "We always use pnpm in this repo, never npm. Please fix the export."}));
     assert!(s.tool("remember", json!({"text": "The till listens on port 8080"})).starts_with("saved #2"));
     let words = "you said on ";
-    has(&s.ok(&["show", "1"]), &[words, "in session ab12: \"We always use pnpm", "sessions show ab12"]);
-    has(&s.ok(&["show", "2"]), &["in session ab12; the words are not recorded"]);
+    has(&s.ok(&["show", "1"]), &[words, "in session zq12: \"We always use pnpm", "sessions show zq12"]);
+    has(&s.ok(&["show", "2"]), &["in session zq12; the words are not recorded"]);
     let v: Value = serde_json::from_str(&s.ok(&["show", "1", "--json"])).unwrap();
     assert_eq!(v["memory"]["quote"], "We always use pnpm in this repo, never npm");
     // An agent sees it for the one memory it asks for by its number.
-    has(&s.tool("recall", json!({"query": "#1"})), &["#1 We always use pnpm", "in session ab12"]);
+    has(&s.tool("recall", json!({"query": "#1"})), &["#1 We always use pnpm", "in session zq12"]);
     for out in [
         s.tool("recall", json!({"query": "which package manager, pnpm?"})),
         s.tool("list", json!({})),
@@ -145,9 +145,9 @@ fn a_memory_says_where_it_came_from_when_asked_for_and_nowhere_else() {
         s.ok(&["export"]),
     ] {
         has(&out, &["pnpm"]);
-        assert!(!out.contains("ab12") && !out.contains(words), "{out}");
+        assert!(!out.contains("zq12") && !out.contains(words), "{out}");
     }
-    has(&s.ok(&["export", "--with-sources"]), &["\"session\":\"ab12\"", "\"quote\":\"We always use pnpm"]);
+    has(&s.ok(&["export", "--with-sources"]), &["\"session\":\"zq12\"", "\"quote\":\"We always use pnpm"]);
     assert!(!s.person(&["export", "--format", "markdown", "--with-sources"]).0);
     // By hand, outside a session.
     s.ok(&["remember", "The office is on floor 3"]);
@@ -156,7 +156,7 @@ fn a_memory_says_where_it_came_from_when_asked_for_and_nowhere_else() {
     s.ok(&["team", "init"]);
     s.ok(&["team", "share", "1"]);
     let file = std::fs::read_to_string(s.0.join("shop/.hippo/memories.jsonl")).unwrap();
-    assert!(file.contains("pnpm") && !file.contains("ab12") && !file.contains("quote"), "{file}");
+    assert!(file.contains("pnpm") && !file.contains("zq12") && !file.contains("quote"), "{file}");
     // Gone with the memory, from the files too.
     s.ok(&["forget", "1"]);
     let left = std::fs::read_dir(s.0.join("hippo")).unwrap().flatten().filter(|f| f.path().is_file());
@@ -187,7 +187,7 @@ fn what_the_agent_saves_waits_for_a_person_and_what_the_user_states_does_not() {
         s.hook("prompt", json!({"prompt": "which port has the till, and where do carts live?"})),
         s.ok(&["export"]),
     ] {
-        assert!(!out.contains("8080") && !out.contains("Redis"), "{out}");
+        assert!(!out.contains("port 8080") && !out.contains("Redis"), "{out}");
     }
     // Told once a day.
     has(&s.hook("session-start", json!({"source": "startup"})), &["2 memories wait"]);

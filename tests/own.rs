@@ -146,7 +146,8 @@ fn never_holds_on_every_path() {
     assert!(p.run(&["never"]).contains("salary  (in shop)"));
     let nothing = || {
         let all = p.run(&["export"]);
-        assert!(!all.contains("9000") && !all.contains("Elm"), "{all}");
+        // After a space: an export holds times too.
+        assert!(!all.contains(" 9000") && !all.contains("Elm"), "{all}");
     };
     // The command, by text and by key, to the project and to global.
     for args in [
@@ -574,7 +575,8 @@ fn never_holds_for_paths_and_the_team_file() {
     assert!(s.contains("never-save") && !s.contains("9000"), "{s}");
     p.run(&["remember", "--share", "The till is on port 7"]);
     let all = p.run(&["export"]);
-    assert!(all.contains("Debian") && !all.contains("9000") && !all.contains("salary"), "{all}");
+    // After a space: an export holds times too.
+    assert!(all.contains("Debian") && !all.contains(" 9000") && !all.contains("salary"), "{all}");
     let left = std::fs::read_to_string(file(&p)).unwrap();
     assert!(left.contains("9000 server") && left.contains("port 7"), "{left}");
 }

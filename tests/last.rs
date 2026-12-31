@@ -192,7 +192,9 @@ fn a_forgotten_memory_leaves_nothing_and_no_text_is_noted() {
         p.db().query_row(q, [id], |r| r.get(0)).unwrap()
     };
     assert!(left(id) > 1 && left(other) > 0);
-    let all = p.noted().join(" ").to_lowercase();
+    // Without the times: any four digits come up in them.
+    let words = p.noted().into_iter().filter(|v| !v.starts_with("Real("));
+    let all = words.collect::<Vec<_>>().join(" ").to_lowercase();
     // SQLite gives text back as bytes there.
     let bytes = |s: &str| s.bytes().map(|b| b.to_string()).collect::<Vec<_>>().join(", ");
     for w in ["quoll", "9417", "wombat", "which"] {

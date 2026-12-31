@@ -78,7 +78,7 @@ fn a_line_deleted_by_the_team_leaves_your_own_note() {
     assert_eq!(sync(&mut a, NS, &dir).unwrap().removed, 1);
     let m = a.list(NS, 9, None).unwrap();
     assert_eq!((m.len(), m[0].id, m[0].key.as_deref()), (1, mine, Some("till.port")));
-    assert!(!std::fs::read_to_string(file_in(&dir)).unwrap().contains("7000"), "it stays yours");
+    assert!(!std::fs::read_to_string(file_in(&dir)).unwrap().contains("port 7000"), "it stays yours");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -167,7 +167,7 @@ fn a_teammate_never_deletes_what_you_wrote() {
     t.bob.forget(theirs).unwrap();
     let file = std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap();
     let r = t.sync(false);
-    assert!(file.contains("7000"), "{file}");
+    assert!(file.contains("port 7000"), "{file}");
     let mut kept = r.kept.clone();
     kept.sort_unstable();
     assert_eq!(kept, [mine, lamp]);
@@ -257,7 +257,8 @@ fn a_new_value_of_a_shared_one_is_shared_unless_it_was_unshared_first() {
     t.sync(true);
     assert!(texts(&mut t.bob).is_empty());
     let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
-    assert!(!file.contains("7003") && !file.contains("7004"), "{file}");
+    // With the words around them: the file holds times and ids too, where any four digits come up.
+    assert!(!file.contains("uses 7003") && !file.contains("got 7004"), "{file}");
 }
 
 #[test]
@@ -416,7 +417,7 @@ fn a_private_edit_leaves_a_teammates_line_in_the_file() {
     let r = t.sync(false);
     assert!(r.kept.is_empty() && texts(&mut t.ann) == ["The till listens on port 7000"], "{}", r.summary());
     let file = std::fs::read_to_string(file_in(&t.dir.join("bob"))).unwrap();
-    assert!(file.contains("7000") && !file.contains("7001") && !file.contains("deleted"), "{file}");
+    assert!(file.contains("port 7000") && !file.contains("port 7001") && !file.contains("deleted"), "{file}");
 }
 
 #[test]
@@ -475,7 +476,7 @@ fn a_note_that_a_teammate_has_too_stays_private_when_it_is_edited() {
         t.ann.remember(NS, "The till listens on port 7001 in my copy", None, &[], Some(mine)).unwrap().id;
     t.sync(true);
     let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
-    assert!(!file.contains("7001"), "{file}");
+    assert!(!file.contains("port 7001"), "{file}");
     assert_eq!(texts(&mut t.bob), [text]);
     // Shared by its writer, it goes on as every shared one does.
     share(&mut t.ann, NS, &[new]).unwrap();
@@ -1060,7 +1061,7 @@ fn a_sync_that_is_stopped_goes_on_with_the_next() {
             assert_eq!(first.is_err(), stop == 1 || stop > 1 && first.is_err(), "{what} {stop}");
             if first.is_err() && what == 0 {
                 let not_yet = not_yet(&t.ann, NS).unwrap();
-                let in_file = std::fs::read_to_string(file_in(&root)).unwrap().contains("7000");
+                let in_file = std::fs::read_to_string(file_in(&root)).unwrap().contains("port 7000");
                 assert!(in_file || not_yet.contains(&a), "{stop}: it does not pass for shared");
             }
             let done = first.is_ok();
@@ -1473,7 +1474,7 @@ fn an_edit_of_an_unshared_note_stays_private_when_a_teammate_says_the_same() {
     t.ann.remember(NS, "The till listens on port 9999, says Ann", key, &[], None).unwrap();
     t.sync(true);
     let file = std::fs::read_to_string(file_in(&t.dir.join("ann"))).unwrap();
-    assert!(file.contains("8003") && !file.contains("9999"), "{file}");
+    assert!(file.contains("port 8003") && !file.contains("port 9999"), "{file}");
 }
 
 /// Bob's note stood behind Ann's, whose clock is behind his. As hers goes and comes back,
