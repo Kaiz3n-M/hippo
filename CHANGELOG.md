@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Known faults
+
+- **`recall` ignores the other wordings (`also`) when it is asked for more than ten notes and something matches.** The tool's description tells the agent to always give two to
+  four, and does not say this. Such a reply holds the best notes for `query` alone. In 20 sessions on projects of 5,000 notes, 64 of the 68 such calls
+  went that way, and in 7 of the 20 a note that was needed never came. Up to ten notes `also` is used. **By default this is still so**; the setting below mends it.
+- Two more things the description does not say of such calls: `k` ends at 50, and when nothing matches the reply holds about 500 tokens of the closest notes
+  whatever `k` is (14 notes for `k: 30`). [docs/cli.md](docs/cli.md#mcp-tools) now says all three.
+
+### Added
+
+- `HIPPO_WIDE_RECALL=on` for the MCP server, **off by default**: a `recall` for more than ten notes uses the other wordings too, and brings up to three more notes of the
+  conversation most of its notes are from, marked as such, in place of the last ones. Asked again,
+  the recorded searches of 140 sessions with it brought every needed note to 135 of them instead of 118 with 700 notes in the project, to 80 instead of 35 with 5,000 and to 57 instead of 21 with 10,000, in replies of
+  the same length. At 10,000 it also lost 27 needed notes the old replies had, and won 92. Of its bars, the one for losses (at most a third of the gains)
+  on the half of the projects it was set for holds over the four sizes together (30%) and
+  **not at 5,000 and 10,000 notes by themselves** (36% each), and the one for time (10 ms more
+  at 10,000 notes, on a quiet computer) is not judged yet: 2 to 3 ms more were
+  measured on a busy one, on about 98. All this is material
+  used while it was made and no blind test, and no agent worked with it: it stays off until both are done
+  ([docs](docs/configuration.md#wide-recall), [record](eval/arrive/PLAN.md)).
+
 ## 0.35.0
 
 ### Added
@@ -40,26 +63,6 @@
 - `setup --dry-run` for all agents says what `--first-note` and `--all-notes` would do.
 - A dead link in the record of a study, and tests that failed now and then because a time or an id held the digits they looked for. A test
   now follows the links in the README, `docs` and `eval`.
-
-### Known faults
-
-- **`recall` ignores the other wordings (`also`) when it is asked for more than ten notes and something matches.** The tool's description tells the agent to always give two to
-  four, and does not say this. Such a reply holds the best notes for `query` alone. In 20 sessions on projects of 5,000 notes, 64 of the 68 such calls
-  went that way, and in 7 of the 20 a note that was needed never came. Up to ten notes `also` is used. **By default this is still so in this version**; the setting below mends it.
-- Two more things the description does not say of such calls: `k` ends at 50, and when nothing matches the reply holds about 500 tokens of the closest notes
-  whatever `k` is (14 notes for `k: 30`). [docs/cli.md](docs/cli.md#mcp-tools) now says all three.
-
-### Added
-
-- `HIPPO_WIDE_RECALL=on` for the MCP server, **off by default**: a `recall` for more than ten notes uses the other wordings too, and brings up to three more notes of the
-  conversation most of its notes are from, marked as such, in place of the last ones. Asked again,
-  the recorded searches of 140 sessions with it brought every needed note to 135 of them instead of 118 with 700 notes in the project, to 80 instead of 35 with 5,000 and to 57 instead of 21 with 10,000, in replies of
-  the same length. At 10,000 it also lost 27 needed notes the old replies had, and won 92. Of its bars, the one for losses (at most a third of the gains)
-  on the half of the projects it was set for holds over the four sizes together (30%) and
-  **not at 5,000 and 10,000 notes by themselves** (36% each), and the one for time (10 ms more
-  at 10,000 notes, on a quiet computer) could not be judged: 8 to 11 ms more were measured, on about 115, and 4% more CPU time. All this is material
-  used while it was made and no blind test, and no agent worked with it: it stays off until both are done
-  ([docs](docs/configuration.md#wide-recall), [record](eval/arrive/PLAN.md)).
 
 ### Measured
 
