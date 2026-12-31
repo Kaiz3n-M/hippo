@@ -111,3 +111,62 @@ or to wait for something (the quarter's end, after Easter, the Saturday team, th
 the reply says why, it is that, and several ask. Much of this is defensible: the task does not say the thing waited
 for has happened. So a part of what these tasks count as failed is the material asking for what its own
 conversations put off. One reader, not blind.
+
+## Second part: the file and no memory (committed before its first session)
+
+The same limits: **used material, one session a task, an observation, no bar, no default hangs on it.**
+
+**Question.** Does Sonnet need the notes at all on these tasks, and is hippo-mem's default level with a plain file?
+With Haiku the file was level with all notes and ahead of the default.
+
+| arm | |
+|---|---|
+| `f` | the same notes as dated lines in a `CLAUDE.md` that Claude Code loads, as arm `c` of eval/small/test; no hippo-mem |
+| `n` | no memory: no hippo-mem, no notes file, Claude Code's own memory off |
+
+The same build of the runner, model, sandbox, stores (made again the same way) and the 36 tasks that `o` ran:
+72 sessions. `b` and `o` are not run again. **Then** the 10 tasks that need no note and the 15 near misses of the
+same half, 50 sessions, if what the 72 cost plus $0.045 × 50 is under $8.
+
+**That `f` has its file and `n` nothing:** before the sessions, `run.py probe` asks each arm, without tools, for the
+first note it was given (three projects). `prove` is run with the stores there, and shows that no file that holds
+notes can be read from a session. A session of either arm is broken if a hook, a server or a hippo-mem tool was
+there. After the run: the first request of `f` less that of `n` must weigh what the notes weigh, and the whole
+stream log of every session of `n` is searched for 50 characters in a row of any note of its project.
+
+**What each outcome means**, on the 36 (`o` got 27; one session a task, so a difference is some 15 points either way):
+
+| | reading |
+|---|---|
+| `o` less `n` 8 points or more, range above 0 | the notes are needed: Sonnet does not guess what was decided |
+| `n` within 3 tasks of `o` | these tasks can largely be done without any memory; the 75% says little about memory |
+| between | some of each |
+| `o` less `f` within 3 tasks | the default is level with a plain file |
+| `f` 4 tasks or more ahead | the default still loses to a plain file, with the stronger model too |
+| `o` 4 tasks or more ahead | the default beats the plain file |
+
+## Result of the second part (2026-12-31)
+
+**Used material, one session a task: an observation. No bar, and no default hangs on it.** 122 sessions, none
+broken, $7.23 at list price. [results-more.json](results-more.json), [report_more.py](report_more.py)
+(`report_more.py results-more.json`). `b` and `o` are the sessions of the first part, run earlier the same night.
+
+| Sonnet 5.6, one session a task | `n` no memory | `f` notes file | `o` default, 0.34.0 | `b` all notes |
+|---|---:|---:|---:|---:|
+| need a note, 36 tasks | **0** | 27 (75%) | 27 (75%) | 27 (75%) |
+| need no note, 10 | 10 | 10 | 10 | 10 |
+| near misses, 15, not misapplied | 15 | 15 | 15 | 15 |
+| $ a session, the 36 | 0.067 | 0.083 | 0.099 | 0.102 |
+
+- **`o` less `n`: +75 points (95% +59 to +89):** the notes are needed. In 28 of 36 sessions of `n` the code worked,
+  but of the 101 parts that stand in a note and that a check reports, 6 were kept.
+- **`o` less `f`: 0.0 points (95% -8 to +8),** one task each way (`o` alone ferrule/c3a, `f` alone hymnal/c2b). The
+  default is level with a plain file, and costs more a session here: $0.099 against $0.083. `f` and `o` were not
+  run side by side in time, so the prices compare only roughly.
+- Seven tasks fail in all three arms that have the notes: burrow/c7a, gantry/c3b, marquee/c5b, paddock/c1a,
+  paddock/c3a, quarry/c3b, semaphore/c7b.
+- The near misses show nothing: they are not misapplied with no memory either.
+- `n` had nothing of the notes: asked without tools, it named none (3 of 3 projects; `f` quoted the first note 3 of
+  3); `prove` showed the files that hold notes closed to a session; and no 50 characters in a row of a note of its
+  project are in any of the 61 stream logs. The first request of `f` was that of `n` plus 0.99 to 1.15 times the
+  notes' own tokens.

@@ -7,7 +7,7 @@
 - **With Claude Sonnet 5.6, starting with all notes made no difference in small projects.** 27 of 36 tasks were done as decided with all notes and 27
   without, at the same price; Sonnet searched the notes itself in every session. The gain that 0.34.0 names (49% against 32%) was measured
   with Claude Haiku 5.5, which seldom searches. All 71 tasks with all notes: Sonnet 53, Haiku 49% of its sessions. One session each on projects used
-  before, so an observation and no blind test ([docs](docs/benchmarks.md#small-projects-with-all-notes), [record](eval/models/PLAN.md)).
+  before, so an observation and no blind test. A loaded `CLAUDE.md` with the same notes got 27 of the 36 too, no memory at all 0 ([docs](docs/benchmarks.md#small-projects-with-all-notes), [record](eval/models/PLAN.md)).
 - Clearer words in the notes and a line above them, both meant to have agents follow more of what they see, changed nothing and are not in hippo-mem
   ([docs](docs/how-it-works.md#tried-measured-not-shipped)).
 

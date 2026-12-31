@@ -1223,7 +1223,8 @@ What a session starts with by default in Claude Code since 0.34.0, while a proje
 | without them: the brief, the notes with each message, and `recall` | 27 of 36 | 11 of 36 (0.33.0) |
 
 - Between the two ways with Sonnet: 0 points (95%: -15 to +12), at the same price. Sonnet called `recall` in all 36 sessions without all notes, Haiku in 10 of 36.
-- A `CLAUDE.md` and sessions without any memory were not run with Sonnet.
+- **The same 36 tasks with a loaded `CLAUDE.md` that holds the same notes: 27, level again.** hippo-mem's default less the file: 0 points (95%: -8 to +8).
+- **Without any memory: 0 of 36.** The tasks are made so that the answer lies in an earlier conversation, so this is no measure of memory in general; it shows that Sonnet cannot guess it.
 - Of the 18 that failed with all notes, 14 named the decision and left it out; in each the note itself said that it was planned, not agreed, or waiting for something. Part of what these tasks count as failed is defensible.
 
 ## Doing multi-step work again
