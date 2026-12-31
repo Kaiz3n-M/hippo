@@ -2,6 +2,7 @@
 
   built.py run [SIZE ...]       REACH_* as in replay.py; REACH_OLD: the released program; writes KEEP/built.jsonl (goes on where it stopped)
   built.py report [json OUT]
+  built.py same OTHER           replies of REACH_OUT against those of another file: old, off and on
   built.py hooks [SIZE]         what the start and prompt hooks print for the first message of every task, 0.34.0, off and on
   built.py time [SIZE]          two servers, off and on, the recorded wide calls by turns; the threads a user has
 One server at a time. Every recorded session begins with the session start hook, so the server knows from its receipts what was seen."""
@@ -18,7 +19,7 @@ from collections import Counter, defaultdict
 E, ARGS = os.environ, sys.argv[1:]
 KINDS = ("near", "none", "hard")
 ARMS = {"old": None, "off": {}, "on": {"HIPPO_WIDE_RECALL": "on"}, "wordings": {"HIPPO_WIDE_RECALL": "wordings"}, "conversation": {"HIPPO_WIDE_RECALL": "conversation"}}
-OUT = E["REACH_KEEP"] + "/built.jsonl"
+OUT = E.get("REACH_OUT", E["REACH_KEEP"] + "/built.jsonl")
 load = lambda: [json.loads(l) for l in open(OUT, encoding="utf-8")] if os.path.exists(OUT) else []  # noqa: E731
 
 
@@ -39,6 +40,8 @@ def run(sizes):
     for size in sizes:
         keep = {x[2] for x in S.notes(size)}
         for arm, more in ARMS.items():
+            if arm not in E.get("REACH_ARMS", ",".join(ARMS)).split(","):
+                continue
             if (size, arm) in done:
                 continue
             exe = E["REACH_OLD"] if arm == "old" else E["REACH_BIN"]
@@ -71,6 +74,17 @@ def run(sizes):
                     o.write(json.dumps({"size": size, "arm": arm, "k": k, "from": f, "project": n, "task": i, "seen": seen, "calls": calls, "parts": [[of[text[p]] for p in ps] for ps in parts if ps], "last": k == len(rows) - 1}, ensure_ascii=False) + "\n")
             s.close()
             print(size, arm, f"{time.time() - t0:.0f} s", flush=True)
+
+
+def same(other):
+    at = lambda f: {(r["size"], r["arm"], r["k"]): r["calls"] for r in map(json.loads, open(f, encoding="utf-8"))}  # noqa: E731
+    new, was = at(OUT), at(other)
+    for arm, by, name in (("off", new, "old"), ("on", was, "on"), ("off", was, "off")):
+        pairs = [(k, c, d) for k, cs in new.items() if k[1] == arm for c, d in zip(cs, by[k[0], name, k[2]]) if "reply" in c]
+        diff = [(k, c["reply"], d["reply"]) for k, c, d in pairs if c["reply"] != d["reply"]]
+        print(f"{arm} against {name} of {'this file' if by is new else 'the other'}: {len(pairs) - len(diff)} of {len(pairs)} replies the same")
+        for k, a, b in diff:
+            print(k, "\n--- new\n" + a + "\n--- was\n" + b)
 
 
 def hooks(size):
@@ -199,6 +213,8 @@ def report():
 if __name__ == "__main__":
     if ARGS[0] == "run":
         run([int(x) for x in ARGS[1:]] or [700, 2000, 5000, 10000])
+    elif ARGS[0] == "same":
+        same(ARGS[1])
     elif ARGS[0] == "hooks":
         hooks(int(ARGS[1]) if ARGS[1:] else 5000)
     elif ARGS[0] == "time":

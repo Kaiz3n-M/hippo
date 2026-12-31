@@ -37,7 +37,10 @@
 - `HIPPO_WIDE_RECALL=on` for the MCP server, **off by default**: a `recall` for more than ten notes uses the other wordings too, and brings up to three more notes of the
   conversation most of its notes are from, marked as such, in place of the last ones. Asked again,
   the recorded searches of 140 sessions with it brought every needed note to 135 of them instead of 118 with 700 notes in the project, to 80 instead of 35 with 5,000 and to 57 instead of 21 with 10,000, in replies of
-  the same length. At 10,000 it also lost 27 needed notes the old replies had, and won 92. That is material used while it was made and no blind test, and no agent worked with it: it stays off until both are done
+  the same length. At 10,000 it also lost 27 needed notes the old replies had, and won 92. Of its bars, the one for losses (at most a third of the gains)
+  on the half of the projects it was set for holds over the four sizes together (30%) and
+  **not at 5,000 and 10,000 notes by themselves** (36% each), and the one for time (10 ms more at 10,000 notes) @@TIME@@. All this is material
+  used while it was made and no blind test, and no agent worked with it: it stays off until both are done
   ([docs](docs/configuration.md#wide-recall), [record](eval/arrive/PLAN.md)).
 
 ### Measured

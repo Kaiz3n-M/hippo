@@ -242,4 +242,41 @@ mod tests {
         let out = ask(&mut e, Setting::Conversation, Some(12), &[]);
         assert!(!out.contains("left out"), "{out}");
     }
+    /// What a start gave in full, all notes or the newest: also in several parts,
+    /// but not what was only named or never printed.
+    #[test]
+    fn what_a_start_gave_in_full_was_seen() {
+        for newest in [false, true] {
+            let mut e = Engine::in_memory(None).unwrap();
+            let mut put = |session, at, text: &str| {
+                let id = e.remember("p", text, None, &[], None).unwrap().id;
+                crate::origin::note(&e, id, Some(session), at, None);
+                e.conn().execute("UPDATE memories SET created_at = ?2 WHERE id = ?1", [id, at]).unwrap();
+                id
+            };
+            let old: Vec<i64> = (0..30)
+                .map(|i| put("a", 100 + i, &format!("Shelf {i} {}", "holds jars ".repeat(9))))
+                .collect();
+            let new: Vec<i64> = (0..3).map(|i| put("b", 900 + i, &format!("The kiln {i} is hot"))).collect();
+            let long = put("b", 950, &format!("The glaze {}", "is mixed with water ".repeat(120)));
+            let budget = if newest { 800 } else { 3_000 };
+            e.trace.start();
+            let given = crate::whole::all(&mut e, "p", false, budget, 1, newest).unwrap();
+            let Ok(given) = given else { panic!("newest: {newest}") };
+            assert_eq!(given.older, if newest { 30 } else { 0 });
+            let mut n = last::Note::begin(e.conn(), "now", "p", last::Via::Start);
+            n.took(e.trace.take());
+            n.write(e.conn(), None).unwrap();
+            let mut want: HashSet<i64> = new.iter().copied().collect();
+            if !newest {
+                want.extend(&old);
+            }
+            let seen = last::seen(e.conn(), "now");
+            assert_eq!(seen, want, "{newest}");
+            assert!(!seen.contains(&long));
+            // A part that never printed is found out with the next message.
+            last::missed(e.conn(), "now", new[..1].iter().copied()).unwrap();
+            assert!(!last::seen(e.conn(), "now").contains(&new[0]));
+        }
+    }
 }

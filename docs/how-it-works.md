@@ -1586,7 +1586,8 @@ With `k` above 10 the reply is in the reranker's order for `query`, as long as a
    conversation, up to three others of it, nearest first, take the place of others, never of the first five or of that conversation's own. They pass the filters of every close memory: ended and
    instruction-like ones stay out, personal ones and those of other projects too, and what the running conversation itself noted.
 
-Memories the session has had give way first. The server reads that from the receipts behind `hippo-mem last`: what the hooks and the tools gave this session in full since its last start. A compaction is a start,
+Memories the session has had give way first. The server reads that from the receipts behind `hippo-mem last`: what the hooks and the tools gave this session in full since its last start, with all notes or the newest
+if it began with them. A long one that was only named does not count. A compaction is a start,
 because what came before it may be gone from the context; resuming is not. **Where this is wrong:** a subagent that calls `recall` looks to the server like the session, so the session may be taken to have
 seen what only the subagent did. So the reply names what it left out for this reason, and `recall "#12"` brings it back. Without hooks, or with two sessions of a project at once, the server cannot tell
 whose the receipts are and takes nothing as seen.
