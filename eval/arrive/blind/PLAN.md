@@ -149,6 +149,14 @@ Projects 3 and 4 (`bellows`, `grit`) add one rule to the form: a check that puts
 files nor the task has is a fault (the weak check of the trial, seven guessed field names). The blind solver's price
 is part of a project's from here on. Projects 5 to 20 are written only if the remedy passes its bars.
 
+**Both count** ($3.01, $1.61 and $1.40 with the solver; form as above, unchanged since): no note, nothing wrong, and
+the blind solver passes `works` on all 12 decision tasks and fails at least one part of each, so none is left out. Of
+the four near tasks it misapplies one (`grit` near1) with no note at all: the data invites it, so that task can show
+little of what notes spoil. It stays in, as the rules stand.
+
+18 rows of FIELDS.md are still in play (two were thrown away), 16 of them unwritten: one more project thrown away puts
+the test under 18 unless rows are added first.
+
 ## Order
 
 1. The second blind test's report is out. The remedy is built, passes eval/arrive's bars on used material and is
