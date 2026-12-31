@@ -15,7 +15,8 @@ import uuid
 sys.dont_write_bytecode = True
 import scale as S  # noqa: E402
 
-WORK, OUT, BINS, MODELS = (os.path.realpath(os.environ[k]) for k in ("TEST_WORK", "TEST_OUT", "TEST_BINS", "TEST_MODELS"))
+# Not needed by `report`.
+WORK, OUT, BINS, MODELS = (os.path.realpath(os.environ.get(k, "/nowhere")) for k in ("TEST_WORK", "TEST_OUT", "TEST_BINS", "TEST_MODELS"))
 ARM = json.load(open(S.H + "/../models/arms-large.json"))["o"]
 HIPPO = f"{WORK}/bin/o/hippo-mem"
 QUERIES = json.load(open(S.H + "/queries.json", encoding="utf-8"))
