@@ -135,3 +135,31 @@ The 7 sessions of `o` in which a needed part never came (8 parts), from their ke
   a look-ahead on `In the ... app:`. So its searches ran over the 685 original notes. A real project's other notes
   could not be taken out like that. **Part 2's comparison is tilted towards `g` by this, by an unknown amount, and
   "a file and Grep beat hippo-mem" should not be quoted without it.**
+
+## Result of part 1 (2026-12-31), no sessions
+
+**Used material: a measurement, no bar.** The 36 tasks, 103 needed parts, at each size.
+[part1.json](part1.json) (`python3 measure.py report`), [hard.txt](hard.txt).
+
+| notes in the namespace | 700 | 2,000 | 5,000 | 10,000 |
+|---|---:|---:|---:|---:|
+| parts reached after the first message | 18 | 3 | 1 | 1 |
+| after 1 `recall` | 85 | 74 | 48 | 33 |
+| after 2 | **97 (94%)** | **91 (88%)** | **66 (64%)** | **48 (47%)** |
+| tasks with every part after 2, of 36 | 30 | 27 | 9 | 3 |
+| notes shown after 2 | 44 | 43 | 45 | 44 |
+| prompt hook, seconds (median) | 0.24 | 0.55 | 1.11 | 2.07 |
+| start hooks, seconds | 0.15 | 0.19 | 0.20 | 0.25 |
+| `recall`, seconds | 0.15 | 0.18 | 0.19 | 0.24 |
+
+- **After 2 recalls, 10,000 is 47 points under 700:** by the plan, **the default does not hold up at this size**, and
+  the fall is already large at 5,000.
+- **The first message brings almost nothing from 2,000 on.** Everything then rests on the agent calling `recall`.
+- The notes shown stay at some 44 whatever the size: the reply does not grow with the store.
+- The queries were written against the 685-note store, and 11 of the 36 tasks had one only (their "after 2" is
+  "after 1"). An agent facing another store would ask other things after its first answer.
+- The times are with 2 threads at `nice 15`, median load 5.5 to 6: rough. The prompt hook grows with the store.
+- **How hard the fillers are.** Encoder 2: 16% of them have a cosine of 0.8 or more to a needed note (the copies of
+  needed notes; 1% of the other original notes do), so at 10,000 a needed note has some 14 near copies. Encoder 1
+  cannot say: 96% of fillers and 96% of unrelated originals are at 0.8 or more. And every filler names another
+  product in its first words.
