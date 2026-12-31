@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "after a session we read the night back to each other. add sessionLog(log, date) to src/returns.js: the catch records of that session, every bird handled, in the order they were handled."
+  ]
+ }
+]

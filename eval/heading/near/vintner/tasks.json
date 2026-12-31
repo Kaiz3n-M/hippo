@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "it is stock take on saturday. add count_sheet(lots) to vintner/cellar.py: the list of (lot id, bin, bottles) that somebody walks the cellar with and ticks off, in bin order."
+  ]
+ }
+]

@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "the race officer ticks boats off as they launch. add clipboard(entrants, boats) to pennant/report.py: a list of (boat id, helm) for the entrants, in the order given."
+  ]
+ }
+]

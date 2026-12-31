@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "the coach wants to see how far off the pace people were. add pace(rows) to sextant/results.py, rows as rank_class gives them: a dict from the name of each runner with status ok to the winner's time as a percentage of their own, one decimal."
+  ]
+ }
+]
