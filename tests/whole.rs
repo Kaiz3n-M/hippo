@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const ALL: &str = "notes that hold for this project";
 const BUDGET: &str = "24000";
@@ -27,7 +28,10 @@ impl Drop for Place {
 impl Place {
     /// Claude Code's settings with hooks for `parts` outputs.
     fn new(name: &str, parts: usize) -> Self {
-        let p = std::env::temp_dir().join(format!("hippo-whole-{name}-{}", std::process::id()));
+        // Counted: tests side by side that give the same name would delete each other's folder.
+        static NTH: AtomicUsize = AtomicUsize::new(0);
+        let nth = NTH.fetch_add(1, Ordering::Relaxed);
+        let p = std::env::temp_dir().join(format!("hippo-whole-{name}-{}-{nth}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         for d in ["home", "shop", "claude"] {
             std::fs::create_dir_all(p.join(d)).unwrap();
