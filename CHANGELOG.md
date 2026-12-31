@@ -10,6 +10,20 @@
 - A dead link in the record of a study, and tests that failed now and then because a time or an id held the digits they looked for. A test
   now follows the links in the README, `docs` and `eval`.
 
+### Known faults
+
+- **`recall` ignores the other wordings (`also`) when it is asked for more than ten notes and something matches.** The tool's description tells the agent to always give two to
+  four, and does not say this. Such a reply holds the best notes for `query` alone. In 20 sessions on projects of 5,000 notes, 64 of the 68 such calls
+  went that way, and in 7 of the 20 a note that was needed never came. Up to ten notes `also` is used. **By default this is still so in this version**; the setting below mends it.
+- Two more things the description does not say of such calls: `k` ends at 50, and when nothing matches the reply holds about 500 tokens of the closest notes
+  whatever `k` is (14 notes for `k: 30`). [docs/cli.md](docs/cli.md#mcp-tools) now says all three.
+
+### Added
+
+- `HIPPO_WIDE_RECALL=on` for the MCP server, **off by default**: a `recall` for more than ten notes uses the other wordings too, and brings up to three more notes of the
+  conversation most of its notes are from, marked as such, in place of the last ones. @@
+  ([docs](docs/configuration.md#wide-recall), [record](eval/arrive/PLAN.md)).
+
 ### Measured
 
 - **With Claude Sonnet 5.6, starting with all notes made no difference in small projects.** 27 of 36 tasks were done as decided with all notes and 27

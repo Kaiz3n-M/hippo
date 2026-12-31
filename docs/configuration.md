@@ -25,6 +25,7 @@ flag. Flags win over variables.
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
 | `HIPPO_FIRST_NOTE=1` / `--first-note` | off | Claude Code, macOS and Linux: let the running server choose the notes that come with a message ([first note](#first-note)). `setup` writes it into the prompt hook, and the server reads it there; `HIPPO_FIRST_NOTE=0` in the agent's environment turns it off again, for the server and for the hook. `setup` goes by the option only, not by the variable |
+| `HIPPO_WIDE_RECALL=on` / `--wide-recall on` | off | what `recall` does when the agent asks for more than ten notes: use the question's other wordings (`also`) too, and bring more of the conversation most of the notes are from ([wide recall](#wide-recall)). Set it for the MCP server. `wordings` and `conversation` turn on one half, for tests |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
 | `HIPPO_ALL_NOTES=0` / `--all-notes 3000` | 4000 | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. `hippo-mem setup claude-code` writes it into the hooks: 4000, the number given, or what an earlier setup had. `HIPPO_ALL_NOTES=0` where the hooks run turns it off whatever they say ([all notes](#all-notes)) |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
@@ -134,6 +135,21 @@ Tasks with all parts in view that a note says went from 17 to 27 and from 12 to 
 - **Turn it off before you go back to 0.33.0 or older** (`--first-note=false`). Those versions don't know the option: the hook then ends with an
   error and no notes come with a message until you run `hippo-mem setup claude-code` with the old version.
 - Not with the plugin: its hooks don't have it. There, set `HIPPO_FIRST_NOTE=1` in the environment Claude Code starts with.
+
+## Wide recall
+
+An agent can ask `recall` for more than ten notes (`k`). If anything matches, such a reply holds the best notes for the question **as it was put; the other
+wordings the agent sent in `also` are not used**. Up to ten notes they are. With `HIPPO_WIDE_RECALL=on` for the MCP server (off by default):
+
+- each other wording has its say in which notes come. The first three stay as they are;
+- if three or more notes of the reply were noted in one conversation, up to three others of it take the place of the last ones, under
+  "(From the same conversation as #12, #14, #15:)". Notes that read like instructions, have ended, are personal or belong to another project never come this way.
+
+The reply holds as many notes as before. Notes that this session has had already give way first, and a line names them, so that the agent can ask for one
+by its number. hippo-mem knows them from what its hooks and server wrote down for the session (what `hippo-mem last` shows), since it started or was last compacted. It can be
+wrong: what a subagent was given counts as given to the session. Without hooks, or with two sessions of the project at once, no note counts as given.
+
+It needs the sentence encoders and does nothing for questions about a time, very long questions, or when nothing matches. It was measured on used material only ([the record](../eval/arrive/PLAN.md)).
 
 ## Models and offline use
 

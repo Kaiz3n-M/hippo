@@ -25,6 +25,7 @@ use crate::text;
 use crate::tidy;
 use crate::when;
 use anyhow::{Result, bail, ensure};
+use rayon::prelude::*;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -3021,14 +3022,31 @@ impl Engine {
     /// was asked, best first.
     fn by_meaning(&self, nss: &[&str], asked: &Asked) -> Result<Vec<(f32, i64)>> {
         let hidden = self.hidden()?;
-        let mut out: Vec<(f32, i64)> = Vec::new();
-        for ns in nss {
+        Ok(Self::near(&self.read_in(nss), &hidden, &asked.own, asked.further.as_ref()))
+    }
+
+    /// The memories of `nss` with their vectors.
+    fn read_in(&self, nss: &[&str]) -> Vec<(&NsIndex, &Vectors, Option<&Vectors>)> {
+        let of = |ns: &&str| {
             let vectors = |place| self.vectors.get(&(place, ns.to_string()));
-            let (Some(idx), Some(v)) = (self.indexes.get(*ns), vectors(Place::Own)) else { continue };
+            Some((self.indexes.get(*ns)?, vectors(Place::Own)?, vectors(Place::Further)))
+        };
+        nss.iter().filter_map(of).collect()
+    }
+
+    fn near(
+        stores: &[(&NsIndex, &Vectors, Option<&Vectors>)],
+        hidden: &HashSet<i64>,
+        own: &[f32],
+        further: Option<&Vec<f32>>,
+    ) -> Vec<(f32, i64)> {
+        let asked = own;
+        let mut out: Vec<(f32, i64)> = Vec::new();
+        for (idx, v, more) in stores {
             let live = idx.docs.iter().filter(|d| d.alive && !hidden.contains(&d.mem.id));
-            let more = asked.further.as_ref().zip(vectors(Place::Further));
+            let more = further.zip(*more);
             out.extend(live.filter_map(|d| {
-                let own = v.cosine(d.mem.id, &asked.own)?;
+                let own = v.cosine(d.mem.id, asked)?;
                 let score = match more {
                     Some((more, v)) => sentence::mean(own, v.cosine(d.mem.id, more)?),
                     None => own,
@@ -3038,18 +3056,17 @@ impl Engine {
             }));
         }
         out.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
-        Ok(out)
+        out
     }
 
-    /// The memories of `nss` nearest to each wording by itself. The question
-    /// alone is one wording.
+    /// The memories of `nss` nearest to each wording by itself, side by side.
+    /// The question alone is one wording.
     fn by_each(&self, nss: &[&str], asked: &Asked) -> Result<Vec<Vec<i64>>> {
-        let [own, further] = &asked.each;
+        let ([own, further], hidden, stores) = (&asked.each, self.hidden()?, self.read_in(nss));
         let one = |(i, v): (usize, &Vec<f32>)| {
-            let a = Asked { own: v.clone(), further: further.get(i).cloned(), each: Default::default() };
-            Ok(self.by_meaning(nss, &a)?.into_iter().take(EACH).map(|x| x.1).collect())
+            Self::near(&stores, &hidden, v, further.get(i)).into_iter().take(EACH).map(|x| x.1).collect()
         };
-        own.iter().enumerate().map(one).collect()
+        Ok(own.par_iter().enumerate().map(one).collect())
     }
 
     /// Memory `id`, if it is live here and hidden by nothing.

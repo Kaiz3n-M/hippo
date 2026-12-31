@@ -2,6 +2,7 @@
 
   built.py run [SIZE ...]       REACH_* as in replay.py; REACH_OLD: the released program; writes KEEP/built.jsonl (goes on where it stopped)
   built.py report [json OUT]
+  built.py time [SIZE]          two servers, off and on, the recorded wide calls by turns; the threads a user has
 One server at a time. Every recorded session begins with the session start hook, so the server knows from its receipts what was seen."""
 import json
 import os
@@ -69,6 +70,44 @@ def run(sizes):
                     o.write(json.dumps({"size": size, "arm": arm, "k": k, "from": f, "project": n, "task": i, "seen": seen, "calls": calls, "parts": [[of[text[p]] for p in ps] for ps in parts if ps], "last": k == len(rows) - 1}, ensure_ascii=False) + "\n")
             s.close()
             print(size, arm, f"{time.time() - t0:.0f} s", flush=True)
+
+
+def times(size):
+    sys.argv[1:] = ["none"]
+    import replay as P
+    R, base = P.R, P.R.env
+    R.E["BLIND_BIN"] = exe = E["REACH_BIN"]
+    ss, calls = {}, []
+    for arm in ("off", "on"):
+        def env(h, _a=arm, **kw):
+            e = base(h, **kw, HIPPO_WIDE_RECALL=_a)
+            e.pop("RAYON_NUM_THREADS", None)
+            return e
+        R.env = env
+        h = R.home(f"time-{arm}")
+        R.copy(f"{E['REACH_WORK']}/h/built-{size}-on/hippo/memory.db" if os.path.exists(f"{E['REACH_WORK']}/h/built-{size}-on/hippo/memory.db") else P.K + "/master.db", h + "/hippo/memory.db")
+        c = sqlite3.connect(h + "/hippo/memory.db")
+        c.execute("UPDATE memories SET namespace = ?", (R.NS,))
+        c.commit()
+        print(arm, c.execute("SELECT count(*) FROM memories").fetchone()[0], "notes")
+        c.close()
+        R.hook(exe, h, "session-start", "s")
+        ss[arm] = R.Server(h).ready()
+    for x in map(json.loads, open(P.K + "/scale.jsonl", encoding="utf-8")):
+        calls += [a for a, _ in x.get("recalled") or [] if a.get("query") and (a.get("k") or 0) > 10]
+    got, load = defaultdict(list), []
+    for round_ in range(4):
+        for j, a in enumerate(calls):
+            load.append(os.getloadavg()[0])
+            for arm in ("off", "on") if (j + round_) % 2 else ("on", "off"):
+                t = time.perf_counter()
+                ss[arm].call("tools/call", {"name": "recall", "arguments": a})
+                if round_:  # the first warms up
+                    got[arm].append(1e3 * (time.perf_counter() - t))
+    d = [y - x for x, y in zip(got["off"], got["on"])]
+    print(f"{len(d)} pairs, load {statistics.median(load):.1f}: off {statistics.median(got['off']):.0f} ms, on {statistics.median(got['on']):.0f}; the difference of a pair {statistics.median(d):+.1f}, quarters {statistics.quantiles(d)[0]:+.1f} and {statistics.quantiles(d)[2]:+.1f}")
+    for s in ss.values():
+        s.close()
 
 
 def view(r):
@@ -144,6 +183,8 @@ def report():
 if __name__ == "__main__":
     if ARGS[0] == "run":
         run([int(x) for x in ARGS[1:]] or [700, 2000, 5000, 10000])
+    elif ARGS[0] == "time":
+        times(int(ARGS[1]) if ARGS[1:] else 10000)
     else:
         sys.argv[1:] = [E["REACH_KEEP"]]
         report()
