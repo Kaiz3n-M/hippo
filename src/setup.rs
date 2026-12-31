@@ -45,11 +45,11 @@ thread_local!(pub static TEST_CLAUDE: std::cell::RefCell<Option<PathBuf>> = cons
 #[cfg(test)]
 thread_local!(static TEST_CAPTURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
-/// Where Claude Code keeps the user's settings and rules.
 pub fn codex_dir() -> PathBuf {
     env_dir("CODEX_HOME", || user_home().join(".codex"))
 }
 
+/// Where Claude Code keeps the user's settings and rules.
 pub fn claude_dir() -> PathBuf {
     #[cfg(test)]
     if let Some(d) = TEST_CLAUDE.with_borrow(Clone::clone) {

@@ -1452,8 +1452,6 @@ pub fn lines_of(engine: &Engine, id: i64) -> Result<Vec<(PathBuf, String)>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Whether the file at `path` still has the text of line `sid`, or cannot be
-/// read to tell.
 /// Whether git tracks the file, so that its history and clones have it. Where
 /// git cannot be run, it may.
 pub fn in_git(path: &Path) -> bool {
@@ -1466,6 +1464,8 @@ pub fn in_git(path: &Path) -> bool {
         .map_or(true, |o| o.status.success())
 }
 
+/// Whether the file at `path` still has the text of line `sid`, or cannot be
+/// read to tell.
 pub fn still_says(path: &Path, sid: &str) -> bool {
     match std::fs::read_to_string(path) {
         Ok(t) => lines(&t).0.get(sid).is_some_and(|l| {
@@ -1476,9 +1476,18 @@ pub fn still_says(path: &Path, sid: &str) -> bool {
     }
 }
 
-/// The team files that hold what looks like a secret, each with the numbers of
-/// the memories here that its lines are.
-pub fn files_with_secrets(engine: &Engine) -> Result<Vec<(PathBuf, Vec<i64>)>> {
+/// Lines of a team's file that hold what looks like a secret.
+#[derive(Default)]
+pub struct Held {
+    /// Memories here, each with whether its line is known to be the user's:
+    /// `forget` takes a line that was replaced out only for who wrote it.
+    pub notes: Vec<(i64, bool)>,
+    /// How many lines have no memory here.
+    pub others: usize,
+}
+
+/// The team files that hold what looks like a secret, each with those lines.
+pub fn files_with_secrets(engine: &Engine) -> Result<Vec<(PathBuf, Held)>> {
     if !has_schema(engine)? {
         return Ok(vec![]);
     }
@@ -1487,6 +1496,8 @@ pub fn files_with_secrets(engine: &Engine) -> Result<Vec<(PathBuf, Vec<i64>)>> {
         .prepare("SELECT namespace, root FROM team_repos ORDER BY namespace")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
+    let has_wrote =
+        c.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'team_wrote'")?.exists([])?;
     let mut out = Vec::new();
     for (ns, root) in repos {
         let path = file_in(Path::new(&root));
@@ -1495,18 +1506,27 @@ pub fn files_with_secrets(engine: &Engine) -> Result<Vec<(PathBuf, Vec<i64>)>> {
         if held.is_empty() {
             continue;
         }
-        let mut ids = Vec::new();
+        let mut lines = Held::default();
         let q = "SELECT memory_id FROM team_memories WHERE namespace = ?1 AND sid = ?2
                  AND memory_id IN (SELECT id FROM memories)";
         for l in held {
             let v: serde_json::Value = serde_json::from_str(l).unwrap_or_default();
             let sid = v["id"].as_str().unwrap_or_default();
             let id: Option<i64> = c.query_row(q, [ns.as_str(), sid], |r| r.get(0)).optional()?;
-            ids.extend(id);
+            let Some(id) = id else {
+                lines.others += 1;
+                continue;
+            };
+            // What an older version synced has no row: it may be a teammate's.
+            let own = has_wrote
+                && c.query_row("SELECT own FROM team_wrote WHERE memory_id = ?1", [id], |r| r.get(0))
+                    .optional()?
+                    .unwrap_or(false);
+            lines.notes.push((id, own));
         }
-        ids.sort_unstable();
-        ids.dedup();
-        out.push((path, ids));
+        lines.notes.sort_unstable();
+        lines.notes.dedup();
+        out.push((path, lines));
     }
     Ok(out)
 }

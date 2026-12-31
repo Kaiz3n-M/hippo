@@ -565,12 +565,17 @@ pub fn holds_secret(home: &Path) -> Result<bool> {
         return Ok(false);
     }
     let c = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    c.busy_timeout(Duration::from_secs(1))?;
     // Column by column, as each was masked: two together can read like a
     // secret that neither holds.
     let q = "SELECT user FROM ex UNION ALL SELECT said FROM ex
              UNION ALL SELECT ran FROM ex UNION ALL SELECT title FROM files";
     // A damaged index is built again at its next use.
-    let Ok(mut q) = c.prepare(q) else { return Ok(false) };
+    let mut q = match c.prepare(q) {
+        Ok(q) => q,
+        Err(e) if e.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy) => return Err(e.into()),
+        Err(_) => return Ok(false),
+    };
     let mut rows = q.query([])?;
     while let Some(r) = rows.next()? {
         if !crate::secrets::find(&r.get::<_, String>(0)?).is_empty() {

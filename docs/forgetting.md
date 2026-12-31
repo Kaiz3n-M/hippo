@@ -41,9 +41,10 @@ or title in it holds one. The index is built again from the transcripts, which
 still hold the secret, with what the patterns recognise masked. It does not
 rewrite a team's file, but says if one holds a secret. If the note here is clean,
 `forget` alone would delete it for everybody: save it corrected with
-`remember --replaces <id>` first, then forget the old id, which takes the old
-line out. Secrets are found by patterns,
-which miss some. Rotate a credential that was stored.
+`remember --replaces <id>` first, then forget the old id. That takes the old
+line out if it is yours. A line that a teammate wrote stays, secret included,
+until they forget the old note on their machine; `scan` says which of the two it
+is. Secrets are found by patterns, which miss some. Rotate a credential that was stored.
 
 ## never-save
 
@@ -67,7 +68,7 @@ transcripts.
 | Saves that wait for your yes | **stay** | masked | deleted |
 | Index of past sessions | **stays** | deleted if it holds a secret | deleted |
 | Rule files hippo-mem wrote | cleared | written with secrets masked | removed |
-| The team's file | the line's text is removed | **not rewritten** | **stays** |
+| The team's file | the line's text is removed (not a teammate's line that you had replaced) | **not rewritten** | **stays** |
 | Git history, other clones | **stays** | **stays** | **stays** |
 | Transcripts, exports, backups, files you imported from | **stay** | **stay** | **stay** |
 | A hash of the text (below) | **stays** | **stays** | deleted |

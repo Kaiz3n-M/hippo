@@ -104,22 +104,44 @@ fn beside(engine: &mut Engine, apply: bool, home: &Path, out: &mut dyn Write) ->
         )?,
         Err(x) => writeln!(out, "the index of past sessions could not be looked at: {x:#}")?,
     }
-    for (path, ids) in team::files_with_secrets(engine)? {
-        // To forget a note that is clean here would delete it for everybody.
-        let (mut clean, mut held) = (Vec::new(), Vec::new());
-        for id in ids {
-            if replaceable(engine, id)? { clean.push(id) } else { held.push(id.to_string()) }
-        }
+    for (path, lines) in team::files_with_secrets(engine)? {
         write!(out, "{} holds what looks like a secret, and masking does not rewrite it.", path.display())?;
-        if !held.is_empty() {
-            write!(out, " `hippo-mem forget {}` takes those lines out.", held.join(" "))?;
+        let mut goes = Vec::new();
+        let mut more = String::new();
+        for (id, own) in lines.notes {
+            match state(engine, id)? {
+                // To forget a note that is clean here would delete it for everybody.
+                State::Clean => {
+                    let then = if own {
+                        format!("then forget {id}, which takes the old line out.")
+                    } else {
+                        "then ask who wrote the line to forget the old note on their machine: if that is a \
+                         teammate, your `forget` leaves the line as it is."
+                            .to_string()
+                    };
+                    more.push_str(&format!(
+                        " The note here (#{id}) is clean, and `hippo-mem forget {id}` alone would delete it for \
+                         everybody. First save it corrected with `hippo-mem remember --replaces {id} \"the note\"`, \
+                         {then}"
+                    ));
+                }
+                State::Replaced if !own => more.push_str(&format!(
+                    " #{id} is replaced already: ask who wrote its line to forget the old note on their machine. \
+                     If that is a teammate, your `forget` leaves the line as it is."
+                )),
+                _ => goes.push(id.to_string()),
+            }
         }
-        for id in clean {
+        if !goes.is_empty() {
+            write!(out, " `hippo-mem forget {}` takes those lines out.", goes.join(" "))?;
+        }
+        out.write_all(more.as_bytes())?;
+        if lines.others > 0 {
             write!(
                 out,
-                " The note here (#{id}) is clean, and `hippo-mem forget {id}` alone would delete it for \
-                 everybody. First save it corrected with `hippo-mem remember --replaces {id} \"the note\"`, \
-                 then forget {id}, which takes the old line out."
+                " Lines without a note here: {}. Who wrote them can take them out, by forgetting the note on \
+                 their machine.",
+                lines.others
             )?;
         }
         if team::in_git(&path) {
@@ -130,14 +152,25 @@ fn beside(engine: &mut Engine, apply: bool, home: &Path, out: &mut dyn Write) ->
     Ok(())
 }
 
-/// Whether memory `id` is a note that still holds and has nothing in it that
-/// looks like a secret: one to correct, not only to forget.
-fn replaceable(engine: &Engine, id: i64) -> Result<bool> {
+/// How a memory stands whose line in a team's file holds a secret.
+enum State {
+    /// It holds and has nothing in it that looks like a secret: one to
+    /// correct, not only to forget.
+    Clean,
+    Secret,
+    Replaced,
+}
+
+fn state(engine: &Engine, id: i64) -> Result<State> {
     let q = "SELECT text, key, tags, superseded_by IS NOT NULL FROM memories WHERE id = ?1";
     let (text, key, tags, old): (String, Option<String>, String, bool) =
         engine.conn().query_row(q, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
     let tags: Vec<String> = tags.split(',').map(str::to_string).collect();
-    Ok(!old && secrets::redact_memory(&text, key.as_deref(), &tags).kinds.is_empty())
+    Ok(match secrets::redact_memory(&text, key.as_deref(), &tags).kinds.is_empty() {
+        _ if old => State::Replaced,
+        true => State::Clean,
+        false => State::Secret,
+    })
 }
 
 fn describe(r: &Row, text: &str) -> String {
@@ -247,17 +280,49 @@ mod tests {
             beside(&mut e, apply, &dir, &mut out).unwrap();
             String::from_utf8(out).unwrap()
         };
+        // Another process has the index: said, not taken for clean.
+        let other = rusqlite::Connection::open(&index).unwrap();
+        other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        assert!(said(false).contains("could not be looked at"));
+        drop(other);
         let out = said(false);
         assert!(out.contains("w1 The bot logs in with [redacted]") && !out.contains(&tok), "{out}");
         assert!(out.contains("index of past sessions holds") && index.exists(), "{out}");
         // The note here is clean: forgetting it would take it from everybody.
         assert!(out.contains(&format!("remember --replaces {id}")), "{out}");
         assert!(out.contains("would delete it for everybody"), "{out}");
+        // Who wrote the line is not known: it may be a teammate's.
+        assert!(
+            out.contains("ask who wrote the line") && !out.contains(&format!("then forget {id}")),
+            "{out}"
+        );
         assert!(!out.contains("Git history"), "no repository: {out}");
         assert!(said(true).contains("masked where they wait"));
         assert!(!index.exists());
         let out = said(true);
         assert!(!out.contains("wait") && !out.contains("past sessions") && out.contains("forget"), "{out}");
+        let line = |e: &mut Engine| {
+            let mut out = Vec::new();
+            beside(e, false, &dir, &mut out).unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        let sql = format!(
+            "CREATE TABLE team_wrote (memory_id INTEGER PRIMARY KEY, own INTEGER);
+             INSERT INTO team_wrote VALUES ({id}, 1);"
+        );
+        e.conn().execute_batch(&sql).unwrap();
+        let out = line(&mut e);
+        assert!(out.contains(&format!("then forget {id}, which takes the old line out")), "{out}");
+        // Replaced: only who wrote it can take the line out.
+        e.conn().execute("UPDATE memories SET superseded_by = 99 WHERE id = ?1", [id]).unwrap();
+        assert!(line(&mut e).contains(&format!("`hippo-mem forget {id}` takes those lines out")));
+        e.conn().execute("UPDATE team_wrote SET own = 0", []).unwrap();
+        let out = line(&mut e);
+        assert!(out.contains("replaced already: ask who wrote") && !out.contains("takes those"), "{out}");
+        // Forgotten here, and the line is still there.
+        e.conn().execute("DELETE FROM team_memories", []).unwrap();
+        let out = line(&mut e);
+        assert!(out.contains("Lines without a note here: 1.") && !out.contains("takes those"), "{out}");
         let body: String = e.conn().query_row("SELECT body FROM waiting_saves", [], |r| r.get(0)).unwrap();
         assert!(!body.contains(&tok) && body.contains("[redacted]"), "{body}");
         drop(e);

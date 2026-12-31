@@ -7,8 +7,10 @@
   What it has to do is now noted before the commit, and the next start does it.
 - Fixed: `scan --apply` did not look at saves that wait for your yes, at the
   index of past sessions or at a team's file. It masks the first, deletes the
-  index (it is built again, masked), and says when a team's file holds what
-  looks like a secret, which it does not rewrite.
+  index if it holds one (it is built again, with what the patterns recognise
+  masked), and says when a team's file holds what looks like a secret, which it
+  does not rewrite, and who can take the line out: you, or the teammate who wrote
+  it.
 - Fixed: `forget --restore` of a note saved under a `manifest.` key of your own
   left its text in the database's files (also in 0.35.0), and `forget --about`
   did not find such a note. What hippo-mem read from your manifests is told
