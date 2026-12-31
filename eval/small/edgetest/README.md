@@ -12,7 +12,7 @@
 ## To be said with every figure
 
 - **This is no blind test.** The 20 repositories, tasks and checks had been used before, and the idea was kept because of what they showed.
-- **Haiku 5.5 only.** With Sonnet 5.6 on the same 20 projects all notes and the default came out level (27 and 27 of 36, branch p-models, eval/models), because Sonnet searched in every default session. So no default follows from this result.
+- **Haiku 5.5 only.** With Sonnet 5.6 on the same 20 projects all notes and the default came out level (27 and 27 of 36, [eval/models](../../models/PLAN.md)), because Sonnet searched in every default session. So no default follows from this result.
 - **Results were seen before the end.** At about 01:25, with some 108 of 568 sessions done, about 15 lines of the run's log were read with their results during a look at its progress. The plan says that nobody looks. Nothing was decided or changed because of it. From now on the log says only that a session is done.
 - **It costs more:** a session cost 21% more with the decision left out and 17% more with it in view ($0.0076 against $0.0063 and $0.0065). There was no bar for this.
 - **Only just over the limit:** 80 to 89 notes, about 4,100 to 5,200 tokens, 86% of the notes among the newest. Nothing is known about projects further over it.
@@ -42,4 +42,4 @@
 
 `--newest-notes` can be offered as an option that says the above. It stays off.
 
-Next, not started: the same with Sonnet 5.6, as an observation without a bar, 36 of the tasks, both places of the decision, both arms, once each: 144 sessions, about $11 at the $0.076 a session that Sonnet cost in eval/models. Were Sonnet to search in every session with the brief too, there would be little for the newest conversations to add. A default would need new repositories.
+Next ([plan and result](SONNET.md)): the same with Sonnet 5.6, as an observation without a bar, 36 of the tasks, both places of the decision, both arms, once each: 144 sessions, about $11 at the $0.076 a session that Sonnet cost in eval/models. Were Sonnet to search in every session with the brief too, there would be little for the newest conversations to add. A default would need new repositories.

@@ -3,7 +3,7 @@
 31 December 2026. Read from our own records; nothing was built and no model was called.
 
 **The loss.** Just over the limit of all notes ([record](edgetest/README.md)) Haiku 5.5 called `recall` in 83 of 213 sessions with the brief and in 103 of 213 with the newest notes. Where a part of the decision was not in view, 2 of 151 sessions that did not search were right, and 45 of 112 that did.
-That is no proof of cause: a session that searches may be the better one anyway. Every search found the decision's conversation. Sonnet 5.6 searched in 36 of 36 sessions ([models](../models/PLAN.md)), so this is about models like Haiku.
+That is no proof of cause: a session that searches may be the better one anyway. Every search found the decision's conversation. Sonnet 5.6 searched in 36 of 36 sessions ([models](../models/PLAN.md)) and in [all 144](edgetest/SONNET.md) just over the limit, so this is about models like Haiku.
 
 **What tells the agent to search today.** The server's instructions ("Call recall before answering anything that may depend on the user, this project or earlier sessions") and the tool's description, in every session. Both were there in the sessions above, and `recall` was in the tool list from the start.
 

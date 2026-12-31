@@ -27,6 +27,7 @@ flag. Flags win over variables.
 | `HIPPO_FIRST_NOTE=1` / `--first-note` | off | Claude Code, macOS and Linux: let the running server choose the notes that come with a message ([first note](#first-note)). `setup` writes it into the prompt hook, and the server reads it there; `HIPPO_FIRST_NOTE=0` in the agent's environment turns it off again, for the server and for the hook. `setup` goes by the option only, not by the variable |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
 | `HIPPO_ALL_NOTES=0` / `--all-notes 3000` | 4000 | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. `hippo-mem setup claude-code` writes it into the hooks: 4000, the number given, or what an earlier setup had. `HIPPO_ALL_NOTES=0` where the hooks run turns it off whatever they say ([all notes](#all-notes)) |
+| `HIPPO_NEWEST_NOTES=1` / `--newest-notes` | off | Claude Code: where a project's notes do not fit `--all-notes`, but twice as much would hold them, start with the newest conversations instead of the brief ([newest notes](#newest-notes)). `setup` writes it into the hooks and goes by the option only, not by the variable; where the hooks run the variable, 1 or 0, wins over them |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
 | `HIPPO_SESSIONS_HINT=1` | off | when a message asks about an earlier session, the prompt hook tells the agent how to search them (about 40 tokens, on such messages only; see [past sessions](how-it-works.md#search-of-past-sessions)). Set it where the hooks run |
 | `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo-mem scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
@@ -56,7 +57,7 @@ off with `--all-notes 0`, do so once more: earlier versions did not write that d
 As long as all notes of the project fit, a session starts with every one of them, by
 conversation, and the hook on your messages then only gives the numbers of those
 that match. **Above the limit a session starts with the brief alone**, and the rest is found by search: one note too
-many, and the next session has much less in view. `hippo-mem doctor` says how near a project is and what number
+many, and the next session has much less in view, unless you turn on [the newest notes](#newest-notes). `hippo-mem doctor` says how near a project is and what number
 would hold all its notes, `hippo-mem last` what the last session began with. What is left out of the brief stays out here too: notes of other
 projects, ended and replaced ones, those that read like instructions; secrets
 are masked, and notes for certain files wait for those files. Notes that wait, and those that read like instructions, don't count
@@ -102,6 +103,39 @@ better than not at all.
 The hooks run at the same time. If a note is saved or forgotten just then, or one of the hooks
 does not run, a note can be missing at the start. The hook on your next message then brings
 it, and until then it is not said to have been given.
+
+## Newest notes
+
+Just over the limit of [all notes](#all-notes) a session can start with a part of them, the newest conversations, instead of the brief:
+
+```sh
+hippo-mem setup claude-code --newest-notes          # from the next session on
+hippo-mem setup claude-code --newest-notes=false    # off again
+```
+
+| the project's notes take, with the limit of 4,000 tokens | off (the default) | on |
+|---|---|---|
+| up to 4,000 | all of them | all of them |
+| above 4,000, up to 8,000 | the brief | the newest conversations, whole, as many as fit 4,000 |
+| more | the brief | the brief |
+
+With another `--all-notes N` it is N and twice N; with 0 it does nothing. The first line then says how many older notes are not there and that only a search
+finds them. `hippo-mem doctor` and `setup` say how many of the project's notes a session starts with, `hippo-mem last` how many the last one did. If the newest
+conversation alone is too long, or a hook is missing, it is the brief.
+
+**It is off, and it costs more: 17 to 21% more a session with Claude Haiku 5.5.** What [the test](../eval/small/edgetest/README.md) found, 568 sessions, both bars set before and held:
+
+| the decision that the task needs | the brief | the newest | difference, points (95%) | bar |
+|---|---:|---:|---|---|
+| in an old conversation, left out | 56 of 213, 26% | 68 of 213, 32% | +5.6 (+1.8 to +10.0) | at least -5, the range not below -15 |
+| among the newest, in view | 21 of 71, 30% | 37 of 71, 52% | +22.5 (+11.1 to +34.3) | at least +5 |
+
+- **Haiku 5.5, in projects that had been used for tests before**, so this is no blind test.
+- **Only just over the limit:** 80 to 89 notes, 4,100 to 5,200 tokens, 86% of them among the newest. Between 5,200 and 8,000 nothing is measured, and the more is left out, the less it can help.
+- About 15 lines of results were read before the run was over, against its plan. Nothing was changed because of it.
+- **With Claude Sonnet 5.6 no clear gain, at 11 to 15% more a session** ([36 tasks, once each way](../eval/small/edgetest/SONNET.md), an observation): 26 against 25 right with the decision left out, 27 against 23 with it in view. With so few,
+  differences under some 15 points are noise. Sonnet called `recall` in every session, so it had the notes either way.
+- **Turn it off before you go back to 0.34.0 or older** (`--newest-notes=false`). Those versions don't know the option: the hooks then end with an error and a session starts without the brief.
 
 ## First note
 
