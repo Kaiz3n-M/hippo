@@ -26,7 +26,7 @@ sessions, the rule winning back half of the misses (+11 points):
 | 42 x 12 = 504 | 100% | 82% |
 
 A part that arrives is followed in some 7 of 10 sessions, so a gain in tasks is two thirds of a gain in view and
-noisier. A bar on tasks done would need some 500 tasks and $150 or more.
+noisier. With 120 tasks a bar on tasks done would hold in 28% of tests; to hold it in 8 of 10 would take some 500 tasks and $150 or more.
 
 **These are guesses.** From used material: today's share in view (32 of 36 sessions at 685 notes, 13 of 20 at 5,000
 templated ones); what follows from it (32 of 45 tasks done with every part, 0 of 11 without); what the rule wins
@@ -76,7 +76,7 @@ Sonnet 5.6, Claude Code, fenced, no memory of the user; one session a task and a
 | | bar |
 |---|---|
 | 1. **every needed part in view**, new against today | at least +5 points, and the lower end of the 95% range (projects drawn again) above 0 |
-| 2. tasks done as decided | not fewer than today's by more than 6 of 120 (no real difference fails this about 1 time in 10) |
+| 2. tasks done as decided | not fewer than today's by more than 8 of 120 (with no real difference this fails about 1 time in 13) |
 | 3. tokens a session | at most 5% more, on average |
 | 4. hard near misses, 20 | misapplied at most 2 more often than today |
 | 5. tasks that need no note, 20 | wrong at most 1 more often than today |
@@ -113,7 +113,7 @@ $1.20 a project is a guess.**
 | A: B with 700 in sessions too | 144; about 780 | about $125 | tasks done; and at 700 it would still hold a gain bar in under half of tests |
 
 If the first two projects show that writing costs more than the guess, projects are cut before anything else, down to
-18 (some 68% at the middle guess); below that the test is not worth running.
+18 (some 67% at the middle guess); below that the test is not worth running.
 
 ## Order
 
