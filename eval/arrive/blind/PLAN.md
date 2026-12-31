@@ -163,6 +163,15 @@ little of what notes spoil. It stays in, as the rules stand.
 (before any of the 16 is written), each written only to replace a thrown project, until 18 are sound. A project with a
 thrown desk is thrown whole and not written again.
 
+**One change to the desks' own check, during the writing and before any arm had run** (no session of an arm has run).
+`crampon` was first thrown away: its blind solver's search gave more output than is shown, Claude Code saved it in
+that desk's own config folder, and the solver read it back; `desk.py` threw any path outside `desk/`. That is a false
+alarm: nothing from outside reached the session. The check now lets through exactly this desk's own folder, this
+session's own `tool-results`, and throws all else as before; the fence is unchanged and was proved again. `crampon`'s
+solver is run once more in a fresh desk, and `crampon` counts if that is sound. The spare `hoop`, owed for it, is
+written too and counts if it is sound: decided before either was seen, so that nobody picks between them. Every sound
+project goes in.
+
 ## Order
 
 1. The second blind test's report is out. The remedy is built, passes eval/arrive's bars on used material and is

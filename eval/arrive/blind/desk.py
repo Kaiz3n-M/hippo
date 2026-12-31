@@ -113,11 +113,15 @@ def strange(d, lines):
     added = [p for p in start.get("plugins") or [] if p.get("path") != "builtin" or not str(p.get("source")).endswith("@builtin")]
     if start.get("mcp_servers") or start.get("memory_paths") or start.get("skills") or added or set(start.get("tools", ())) - set(TOOLS):
         bad.append("given more than its tools: " + json.dumps({k: start.get(k) for k in ("mcp_servers", "memory_paths", "skills", "plugins", "tools")}))
+    # An output too large to show is saved by Claude Code itself, under this desk's own config folder and this session's
+    # id, for the session to read. That one place is not outside material; all else outside of desk/ is.
+    own = f"{os.path.realpath(d)}/config/projects/{re.sub('[^A-Za-z0-9]', '-', os.path.realpath(d + '/desk'))}/{start.get('session_id')}/tool-results/"
     for x in lines:
         for b in (x.get("message") or {}).get("content") or [] if x.get("type") == "assistant" else ():
             i = b.get("input") or {} if b.get("type") == "tool_use" else {}
             for p in (i.get("file_path"), i.get("path")):
-                if p and not (os.path.realpath(os.path.join(d + "/desk", p)) + "/").startswith(os.path.realpath(d + "/desk") + "/"):
+                q = p and os.path.realpath(os.path.join(d + "/desk", p))
+                if p and not (q + "/").startswith(os.path.realpath(d + "/desk") + "/") and not (start.get("session_id") and q.startswith(own)):
                     bad.append(f"it asked for {p}")
         if x.get("type") in ("user", "assistant") and (m := NEVER.search(json.dumps(x.get("message"), ensure_ascii=False))):
             bad.append(f"the words {m[0]!r} came up")
