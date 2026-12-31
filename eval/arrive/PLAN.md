@@ -180,6 +180,23 @@ CPU in 113 ms), so the timing itself brings the load to 12 and more, and the loa
 
 What does not depend on the load: with it on a search takes **229 to 241 million instructions more, 6%** (3,790 without), and 26 to 36 ms more CPU time, 4%. Off, the difference to 7af7b55 is within 14 million, both ways.
 
+## Where the extra work was, and the same replies for less
+
+A profile of the server at 10,000 notes (one thread, 1 ms): nearly all that the switch added was one thing, going over all notes once more for each wording: some 13 ms a search, against 3 for the mean over the
+wordings. Encoding the wordings, the conversations and the reply took what they take without it. Now all wordings and their mean are read in one pass, side by side, so a note's vector is looked up and brought to floats once; only the 400
+nearest to a wording are sorted; and whether a note reads as an instruction is found once and kept while the note stays (this was the first guess and was a small part: some 35 million instructions).
+
+Before is the build above, after the new one; medians of two runs of 204 searches each, at loads of 14 and more, so for comparing with each other only:
+
+| 10,000 notes | on less off, before | after |
+|---|---:|---:|
+| ms a search | +7.8 to +10.6 | **+1.9 and +2.9** |
+| ms in the first round of a new server | not measured | +1.6 and +4.2 |
+| million instructions | +229 to +241 | +121 and +140 |
+| ms of CPU time | +26 to +36 | +7 and +17 |
+
+With it off a search is quicker too (97 and 98 ms against 108), partly by the glossary's new lookup, which came with the merge. @@SAME2@@
+
 ## Files
 
 [dump.patch](dump.patch): every signal for every note, for development only, not in `src`. [replay.py](replay.py): the stores and the replays. [causes.py](causes.py), [ways.py](ways.py), [phrases.py](phrases.py), [choose.py](choose.py): the counts.
