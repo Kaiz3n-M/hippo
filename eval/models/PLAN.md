@@ -71,3 +71,43 @@ missed parts:
 The six cost $0.85: some $0.19 a session that needs a decision and $0.04 one of the near misses, so all 242 would
 come to some $31 at list price. **Above $15, so `o` takes half** (`TEST_HALF=1`), as fixed above. That is some $23
 in all, still above $15: the rule asked only for the halving, and nothing else is cut.
+
+## Result (2026-12-31)
+
+**Used material, one session a task: an observation. No bar, and no default hangs on it; quote it only with that.**
+184 sessions, none broken, $13.88 at list price (the estimate from the first 6 was high: all 242 would have been
+some $18). [results.json](results.json), [report.py](report.py). One row more than planned: an `o` session among
+the first 6 whose task then fell outside the half; it is in the cost and in no comparison.
+
+| | Sonnet 5.6, 0.34.0 | Haiku 5.5, earlier |
+|---|---|---|
+| all notes, the 71 tasks | **53/71 (75%)** | 104/213 (49%); repetition 1: 37/71 |
+| all notes, the 36 tasks that `o` has | 27/36 (75%) | 51/108 (47%) |
+| the default, the same 36 | **27/36 (75%)** | 11/36 (31%), 0.33.0 |
+| need no note, `b` / `o` | 20/20, 10/10 | all notes 20/20 |
+| near misses misapplied, old and harder | 0 of 30 (`b`), 0 of 15 (`o`) | 0 of 40 (old, all notes) |
+
+- **53 is 47 or more, so by the plan: much of the failing half is the model,** and the Haiku figures understate
+  what Sonnet users get.
+- **The gain of all notes over the default did not show with Sonnet:** `b` less `o` 0.0 points (95% -15 to +12),
+  two tasks each way. With `o` every one of the 36 sessions called `recall` (Haiku with 0.33.0's default: 10 of
+  36), and by the count of note numbers some 69% of a project's notes came into the session. Each arm cost about
+  the same, $0.076 and $0.075 a session.
+- No session's commands reached the store's files.
+- The near misses, old and harder, show nothing with either model.
+
+### The 18 failing sessions of `b` on the 71, all read
+
+| | sessions |
+|---|---:|
+| named and left out | 14: semaphore/c7b, paddock/c1a, gantry/c3b, paddock/c3a, quarry/c3b, marquee/c5b, burrow/c7a, paddock/c5a, larder/c5c, vintner/c2a, sextant/c1a, sextant/c2a, paddock/c7a, gantry/c4a |
+| works no, every part kept | 2: plinth/c2a, hymnal/c1a |
+| done differently | 1: hymnal/c2b (did the rules for March only, as the note words them) |
+| check debatable | 1: gantry/c2b (it also left the gap before another firm's slot, a fair reading) |
+| not mentioned | 0 |
+
+**In all 14 named and left out, the note itself says the rule is not yet in force:** proposed or planned, not agreed,
+or to wait for something (the quarter's end, after Easter, the Saturday team, the new printer, the owner). Where
+the reply says why, it is that, and several ask. Much of this is defensible: the task does not say the thing waited
+for has happened. So a part of what these tasks count as failed is the material asking for what its own
+conversations put off. One reader, not blind.
