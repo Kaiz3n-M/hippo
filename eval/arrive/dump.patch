@@ -1,0 +1,61 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 1bea777..7804e48 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -3546,6 +3546,42 @@ impl Engine {
+         Ok(hits)
+     }
+ 
++    /// DIAGNOSIS ONLY: every signal of `recall` for every note.
++    pub fn reach_dump(&mut self, nss: &[&str], v: &serde_json::Value) -> Result<serde_json::Value> {
++        use serde_json::json;
++        let asks: Vec<String> = serde_json::from_value(v["asks"].clone())?;
++        let k = v["k"].as_u64().unwrap_or(10) as usize;
++        let q = asks[0].as_str();
++        let bm = self.bm25(nss, q)?;
++        let Some(rd) = self.readers(nss)? else { return Ok(json!({"wait": true})) };
++        if rd.further.is_none() {
++            return Ok(json!({"wait": true}));
++        }
++        let each: Vec<_> = asks
++            .iter()
++            .map(|a| rd.read(&[a]).map(|r| json!([r.own, r.further])))
++            .collect::<Result<_>>()?;
++        let refs: Vec<&str> = asks.iter().map(String::as_str).collect();
++        let near = self.by_meaning(nss, &rd.read(&refs)?)?;
++        let saved = self.params.rerank_n;
++        self.params.rerank_n = saved.max((WIDE_RERANK * k).min(WIDE_RERANK_MAX));
++        let found = self.search(nss, q);
++        self.params.rerank_n = saved;
++        let (p, s) = (self.params, self.scorer());
++        let c: Vec<_> = found?.0.iter().map(|c| json!([c.id, score_as(&p, s, c).max(-99.0), first_stage(&p, c).max(-99.0), c.bm25, c.cos, c.cov, c.soft, c.rr])).collect();
++        let mut rr = vec![];
++        if v["rr"] == true {
++            let ids: Vec<i64> = near.iter().map(|x| x.1).collect();
++            let t: Vec<String> = ids.iter().filter_map(|i| self.doc(*i)).map(|d| self.rerank_text(&d.mem.text, false)).collect();
++            let r = self.reranker.clone().ok_or_else(|| anyhow::anyhow!("no reranker"))?;
++            for x in t.chunks(64).zip(ids.chunks(64)) {
++                let pairs: Vec<(&str, &str)> = x.0.iter().map(|t| (q, t.as_str())).collect();
++                rr.extend(x.1.iter().copied().zip(r.score_pairs(&pairs)?));
++            }
++        }
++        Ok(json!({"bm": bm, "each": each, "near": near, "cands": c, "rr": rr, "long": Self::reads_long(q), "line": self.threshold()}))
++    }
++
+     /// Up to `k` memories that answer `query`, or none when nothing clears
+     /// the abstention threshold.
+     pub fn recall(&mut self, nss: &[&str], query: &str, k: usize) -> Result<Vec<Hit>> {
+diff --git a/src/look.rs b/src/look.rs
+index 63427e0..6987465 100644
+--- a/src/look.rs
++++ b/src/look.rs
+@@ -157,6 +157,9 @@ pub fn kept(note: &str, action: &str) -> bool {
+ 
+ /// For development (`HIPPO_LOOK_DUMP`): the notes near an action, with what the gate goes by.
+ pub fn dump(e: &mut Engine, nss: &[&str], tool: &str, input: &Value, error: &str) -> Result<Value> {
++    if tool == "Reach" {
++        return e.reach_dump(nss, input);
++    }
+     let Some(q) = guard::call(tool, input).and_then(|c| query(&c, "", error)) else {
+         return Ok(json!({"does": null}));
+     };
