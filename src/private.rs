@@ -67,7 +67,7 @@ pub fn close(home: &Path) {
     for f in ["memory.db", "memory.db-wal", "memory.db-shm", "llm-usage.json"] {
         chmod(&home.join(f), 0o600);
     }
-    for d in ["memory.db-index", "sessions"] {
+    for d in ["memory.db-index", "sessions", "run"] {
         chmod(&home.join(d), 0o700);
     }
 }

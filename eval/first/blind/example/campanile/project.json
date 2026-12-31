@@ -1,0 +1,12 @@
+{
+ "name": "campanile",
+ "what": "The control software (Python, a small web page, a C program on the motor board) of a town's carillon: the hourly strike, tunes on feast days, a practice keyboard, motor protection, a log for the bell founder",
+ "quiet": [
+  "the login of the web page",
+  "the backup of the configuration",
+  "the wind display in the belfry stairs",
+  "the installer for a new tower computer",
+  "the help pages for volunteers",
+  "the dark theme of the settings"
+ ]
+}

@@ -1,20 +1,21 @@
-"""Time of a prompt: the hook alone as today, and hook + server asked at once (when both are done)."""
-import os,sys,time,json,re,pickle,statistics as st
-from concurrent.futures import ThreadPoolExecutor
+"""Time of a prompt: the hook as before, with the running server asked, with one that hangs, one that still loads and none. In turns, long and short apart."""
+import signal,os,sys,time,json,re,pickle,statistics as st
 U=os.environ["FIRST_WORK"]; K=os.environ["FIRST_KEEP"]; E=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.dont_write_bytecode=True; OLD=K+"bin/hippo033rel"; BIN=U+"/hippo-first"; os.environ.update(BLIND_MODELS=K+"models",BLIND_BIN=BIN); sys.argv[1:]=["run",E+"/unseen/blind/example",U+"/tim"]; sys.path[:0]=[E+"/unseen/blind"]
+sys.dont_write_bytecode=True; BIN=U+"/hippo-first"; os.environ.update(BLIND_MODELS=K+"models",BLIND_BIN=BIN); sys.argv[1:]=["run",E+"/unseen/blind/example",U+"/q"]; sys.path[:0]=[E+"/unseen/blind"]
 import run as R
-e0=R.env; pool=ThreadPoolExecutor(2)
-A=[a for a in pickle.load(open(U+"/f/blind-small.pkl","rb"))["asks"]]; pick=[a for i,a in enumerate(A) if a["kind"]!="open"][::5]
+e0=R.env; env=lambda on:(lambda h,**m:e0(h,HIPPO_FIRST_NOTE=on,**m))
+A=pickle.load(open(U+"/f/blind-small.pkl","rb"))["asks"]; pick=[a for a in A if a["kind"]!="open"][::5]
+q=lambda v,p:sorted(v)[min(len(v)-1,int(p*len(v)))]
 for n,db in (("650","small"),("1,650","large"),("10,000","ten")):
-    R.NS="proj"; h=R.home("t-"+n,f"{K}unseen/blind/work/{db}.db"); 
-    R.env=lambda h,**m:e0(h,HIPPO_FIRST="1",**m); s=R.Server(h).ready(); T={"today":[],"new":[],"server":[]}; by={k:([],[]) for k in T}
-    for r in range(3):
-        for i,a in enumerate(pick):
-            for w in (("today","new") if (i+r)%2 else ("new","today")):
-                sess=f"{w}{r}x{i}"; t=time.perf_counter()
-                if w=="today": R.env=e0; R.hook(BIN,h,"prompt",sess,a["text"])
-                else:
-                    R.env=lambda h,**m:e0(h,HIPPO_FIRST="1",**m); y=pool.submit(lambda:(s.asked(sess,a["text"]),time.perf_counter()-t)[1]); R.hook(BIN,h,"prompt",sess,a["text"]); by["server"][a["long"]].append(1e3*y.result())
-                by[w][a["long"]].append(1e3*(time.perf_counter()-t))
-    s.close(); print(n,"notes:"," | ".join(f"{w} short {st.median(v[0]):.0f} long {st.median(v[1]):.0f} p90 {sorted(v[0]+v[1])[int(.9*len(v[0]+v[1]))]:.0f}" for w,v in by.items()),flush=True)
+    R.NS="proj"; h=R.home("t",f"{K}unseen/blind/work/{db}.db"); R.env=env("1"); s=R.Server(h).ready(); by={k:([],[]) for k in ("0","1")}
+    def go(names):
+        for r in range(3):
+            for i,a in enumerate(pick):
+                for w in (names if (i+r)%2 else names[::-1]):
+                    R.env=env(w[0]); t=time.perf_counter(); R.hook(BIN,h,"prompt",f"{w}{r}x{i}",a["text"]); by.setdefault(w,([],[]))[a["long"]].append(1e3*(time.perf_counter()-t))
+    go(["0","1"]); os.kill(s.p.pid,signal.SIGSTOP); go(["0 beside hung","1 hung"]); os.kill(s.p.pid,signal.SIGCONT); s.close(); go(["0 none","1 no server"])
+    for r in range(8):
+        for i,a in enumerate(pick[:4]):
+            for w in ("0 beside loading","1 loading"):
+                s=R.Server(h); R.env=env(w[0]); t=time.perf_counter(); R.hook(BIN,h,"prompt",f"{w[0]}l{r}x{i}",a["text"]); by.setdefault(w,([],[]))[a["long"]].append(1e3*(time.perf_counter()-t)); s.close()
+    print(n,"notes:","\n   ".join(f"{dict([('0','off'),('1','on')]).get(w,w)} short {st.median(v[0]):.0f} long {st.median(v[1]):.0f} p95 {q(v[0],.95):.0f}/{q(v[1],.95):.0f}" for w,v in by.items()),flush=True)

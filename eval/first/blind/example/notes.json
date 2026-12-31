@@ -1,0 +1,162 @@
+{
+ "campanile/c1": [
+  {
+   "quote": "a strike that would come more than 5 seconds late is left out.",
+   "text": "A strike that would come more than 5 seconds late is left out."
+  },
+  {
+   "quote": "a left-out strike is written to the founder's log with the motor's temperature.",
+   "text": "A left-out strike is written to the founder's log with the motor's temperature."
+  },
+  {
+   "quote": "the noon strike is never left out, it waits for the motor to cool.",
+   "text": "The noon strike is never left out, it waits for the motor to cool."
+  },
+  {
+   "quote": "tune files are kept as plain MIDI, converted files are thrown away after each boot.",
+   "text": "Tune files are kept as plain MIDI, converted files are thrown away after each boot."
+  },
+  {
+   "quote": "a tune over 60 seconds is refused at upload.",
+   "text": "A tune over 60 seconds is refused at upload."
+  }
+ ],
+ "campanile/c2": [
+  {
+   "quote": "the practice keyboard plays through headphones only after 20:00.",
+   "text": "The practice keyboard plays through headphones only after 20:00."
+  },
+  {
+   "quote": "on Sundays the practice keyboard stays mute until 11:00, even for the city carillonneur.",
+   "text": "On Sundays the practice keyboard stays mute until 11:00, even for the city carillonneur."
+  },
+  {
+   "quote": "a pupil's practice run is cut after 25 minutes, with a warning light at 22.",
+   "text": "A pupil's practice run is cut after 25 minutes, with a warning light at 22."
+  },
+  {
+   "quote": "a tune by hand needs the PIN of the week, which the sacristan gets on Monday.",
+   "text": "A tune by hand needs the PIN of the week, which the sacristan gets on Monday."
+  },
+  {
+   "quote": "between 23:00 and 06:00 the start button is hidden for everybody.",
+   "text": "Between 23:00 and 06:00 the start button is hidden for everybody."
+  }
+ ],
+ "campanile/c3": [
+  {
+   "quote": "a stuck clapper is retried twice with half the current, never with more.",
+   "text": "A stuck clapper is retried twice with half the current, never with more."
+  },
+  {
+   "quote": "after the second retry only that bell is locked, the others go on.",
+   "text": "After the second retry only that bell is locked, the others go on."
+  },
+  {
+   "quote": "visitors never see a fault, only that the carillon is resting.",
+   "text": "Visitors never see a fault, only that the carillon is resting."
+  }
+ ],
+ "campanile/c4": [
+  {
+   "quote": "if two feasts fall on one day the local saint's tune wins over the national one.",
+   "text": "If two feasts fall on one day the local saint's tune wins over the national one."
+  },
+  {
+   "quote": "the tune that lost is played on the next day at 18:00.",
+   "text": "The tune that lost is played on the next day at 18:00."
+  },
+  {
+   "quote": "during Holy Week no feast tune is played at all.",
+   "text": "During Holy Week no feast tune is played at all."
+  },
+  {
+   "quote": "a tune over 90 seconds is refused at upload.",
+   "text": "A tune over 90 seconds is refused at upload."
+  },
+  {
+   "quote": "the last three versions of a tune stay on the card.",
+   "text": "The last three versions of a tune stay on the card."
+  }
+ ],
+ "campanile/c5": [
+  {
+   "quote": "the founder's log counts strokes per bell, not per tune.",
+   "text": "The founder's log counts strokes per bell, not per tune."
+  },
+  {
+   "quote": "the log goes out on the 3rd of the month, because the founder's office is closed on the 1st.",
+   "text": "The log goes out on the 3rd of the month, because the founder's office is closed on the 1st."
+  },
+  {
+   "quote": "strokes from the practice keyboard are listed apart.",
+   "text": "Strokes from the practice keyboard are listed apart."
+  },
+  {
+   "quote": "after a power cut the clock is set from the radio signal, never from the network.",
+   "text": "After a power cut the clock is set from the radio signal, never from the network."
+  },
+  {
+   "quote": "missed strikes are not made up for after a power cut.",
+   "text": "Missed strikes are not made up for after a power cut."
+  },
+  {
+   "quote": "the web page shows an orange bar until the clock was checked by hand.",
+   "text": "The web page shows an orange bar until the clock was checked by hand."
+  },
+  {
+   "quote": "between 22:00 and 07:00 the start button is hidden for everybody.",
+   "text": "Between 22:00 and 07:00 the start button is hidden for everybody."
+  },
+  {
+   "quote": "a tune by hand is stopped by any scheduled strike.",
+   "text": "A tune by hand is stopped by any scheduled strike."
+  },
+  {
+   "quote": "the motor board is only updated on Tuesdays between 14:00 and 15:00.",
+   "text": "The motor board is only updated on Tuesdays between 14:00 and 15:00."
+  }
+ ],
+ "campanile/c6": [
+  {
+   "quote": "of bells that strike together the heaviest starts 120 ms before the others.",
+   "text": "Of bells that strike together the heaviest starts 120 ms before the others."
+  },
+  {
+   "quote": "never more than four hammers draw current at once.",
+   "text": "Never more than four hammers draw current at once."
+  },
+  {
+   "quote": "bell 7 is always last because its hammer rebounds.",
+   "text": "Bell 7 is always last because its hammer rebounds."
+  },
+  {
+   "quote": "below minus 8 degrees the great bell is silent and bell 3 takes its strokes.",
+   "text": "Below minus 8 degrees the great bell is silent and bell 3 takes its strokes."
+  },
+  {
+   "quote": "the frost rule goes by the mean of the last hour, not by one reading.",
+   "text": "The frost rule goes by the mean of the last hour, not by one reading."
+  },
+  {
+   "quote": "after a frost the great bell starts again only at plus 1 degree.",
+   "text": "After a frost the great bell starts again only at plus 1 degree."
+  },
+  {
+   "quote": "staff see a fault with the name of the bell in the town's dialect.",
+   "text": "Staff see a fault with the name of the bell in the town's dialect."
+  },
+  {
+   "quote": "a fault that is older than a week turns grey, it does not vanish.",
+   "text": "A fault that is older than a week turns grey, it does not vanish."
+  },
+  {
+   "quote": "the old program stays in the second slot for 30 days.",
+   "text": "The old program stays in the second slot for 30 days."
+  },
+  {
+   "quote": "an update without a signature from the tower's laptop is refused.",
+   "text": "An update without a signature from the tower's laptop is refused."
+  }
+ ]
+}

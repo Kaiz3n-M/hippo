@@ -293,6 +293,8 @@ pub mod flag {
     /// Of a session start: every memory without a key that it looked at is
     /// in the note. Not so in those of hippo up to 0.17.2.
     pub const LOOKED: char = 'l';
+    /// The running server chose the notes for the prompt (`first`).
+    pub const SERVER: char = 'v';
 }
 
 /// One time hippo spoke, or could have.
@@ -887,6 +889,11 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
         }
         Via::Prompt if has(flag::WINDOW) => {
             "the prompt asked about a time, and it was not saved in that time".to_string()
+        }
+        Via::Prompt if has(flag::SERVER) => {
+            "others were nearer to the prompt by what they say, or their conversation was, or none was near \
+             enough (the running server compared all notes)"
+                .into()
         }
         Via::Prompt => format!(
             "it was not close enough to the prompt: not among the closest few, which alone are compared in full, \

@@ -15,6 +15,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Namespace for facts about the user that hold in every project.
@@ -37,6 +38,10 @@ pub struct Hippo {
     had: Arc<Mutex<std::collections::HashSet<i64>>>,
     /// Whether `look` answers (HIPPO_SECOND_LOOK).
     looks: bool,
+    /// Whether prompt hooks may ask it (HIPPO_FIRST_NOTE), and whether it has made
+    /// its first search ahead for them.
+    warms: bool,
+    warmed: Arc<AtomicBool>,
     /// The encoders, while they load: `recall` waits for them.
     coming: Option<crate::coming::Coming>,
     /// A name for this server in the notes of `last`.
@@ -833,6 +838,8 @@ impl Hippo {
             session: Arc::new(Mutex::new(None)),
             had: Default::default(),
             looks: true,
+            warms: false,
+            warmed: Default::default(),
             coming: None,
             server: format!("{}{}-{}", last::SERVER, std::process::id(), last::clock() as i64).into(),
             llm: None,
@@ -849,6 +856,12 @@ impl Hippo {
     /// Whether the second look (`look`) says anything.
     pub fn with_look(mut self, on: bool) -> Self {
         self.looks = on;
+        self
+    }
+
+    /// It makes its first search ahead for the prompt hook (`first`).
+    pub fn with_first(mut self, on: bool) -> Self {
+        self.warms = on;
         self
     }
 
@@ -1680,21 +1693,12 @@ impl Hippo {
         reply
     }
 
-    /// `first`: asked beside the prompt hook, which says what is chosen here.
-    fn first_now(&self, session: &str, prompt: &str) -> Result<CallToolResult, McpError> {
-        let on = crate::first::on() && !session.is_empty();
-        if let Some(home) = self.home.as_deref().filter(|_| on) {
-            crate::first::leave(home, session, prompt, None);
-            let mut e = lock(&self.engine);
-            let scope = e.scope(&self.namespace);
-            let nss: Vec<&str> = scope.iter().map(String::as_str).collect();
-            let c = match e.lost() {
-                Some(_) => crate::first::Choice::Yours,
-                None => crate::first::choose(&mut e, &nss, prompt).unwrap_or(crate::first::Choice::Yours),
-            };
-            crate::first::leave(home, session, prompt, Some(c));
+    /// Claude Code is there, whose prompt hook asks this server: `first::warm`, once.
+    fn warm(&self, client: &str) {
+        if self.warms && client.starts_with("claude-code") && !self.warmed.swap(true, Ordering::Relaxed) {
+            let (e, scope) = (self.engine.clone(), lock(&self.engine).scope(&self.namespace));
+            std::thread::spawn(move || crate::first::warm(&e, &scope));
         }
-        ok("{}".into())
     }
 
     /// `look`: what a tool hook of Claude Code asks. The reply is the hook's own
@@ -1702,9 +1706,6 @@ impl Hippo {
     fn look_now(&self, a: &serde_json::Value) -> Result<CallToolResult, McpError> {
         let s = |k: &str| a[k].as_str().unwrap_or("");
         let input: serde_json::Value = serde_json::from_str(s("input")).unwrap_or_default();
-        if s("event") == crate::first::EVENT {
-            return self.first_now(s("session"), s("input"));
-        }
         if !self.looks {
             return ok("{}".into());
         }
@@ -1781,6 +1782,19 @@ impl ServerHandler for Hippo {
         self.tool_router.call(tcc).await
     }
 
+    /// Newer clients (MCP 2026-07-28, Claude Code among them) open with this and
+    /// may never send `initialize`.
+    async fn discover(
+        &self,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::DiscoverResult, McpError> {
+        self.warm(&context.client_info().map(|c| c.name).unwrap_or_default());
+        Ok(rmcp::model::DiscoverResult::from_server_info(
+            self.supported_protocol_versions().into_owned(),
+            self.get_info(),
+        ))
+    }
+
     /// An agent without hippo's hooks passes a typed "hippo-mem pause" to its model
     /// alone, which may say that it is done. Claude Code and Codex, whose hooks
     /// answer it, are not told: it would be in every session's context.
@@ -1790,6 +1804,7 @@ impl ServerHandler for Hippo {
         context: RequestContext<RoleServer>,
     ) -> Result<InitializeResult, McpError> {
         context.peer.set_peer_info(request.clone());
+        self.warm(&request.client_info.name);
         let mut r = self.negotiate_initialize(&request)?;
         let name = request.client_info.name.to_ascii_lowercase();
         if !["claude-code", "codex"].iter().any(|c| name.starts_with(c))

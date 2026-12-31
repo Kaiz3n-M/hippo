@@ -308,7 +308,7 @@ impl One {
         let ids: Vec<u32> = enc.iter().flat_map(|e| e.get_ids().iter().copied()).collect();
         let seqs = Seqs::new(lens, self.bert.heads, self.bert.hidden);
         let h = self.bert.hidden;
-        let states = self.bert.forward(&ids, &vec![0; ids.len()], &seqs, false, &Device::Cpu)?;
+        let states = self.bert.forward(&ids, &vec![0; ids.len()], &seqs, false, &Device::Cpu, None)?;
         let states = states.flatten_all()?.to_vec1::<f32>()?;
         for (&n, &from) in seqs.lens.iter().zip(&seqs.starts) {
             let mut v = vec![0f32; h];

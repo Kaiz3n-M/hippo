@@ -263,6 +263,14 @@ the right things at the right moments.
   hippo-mem stops one that looks
   like a mistake a memory is about, once per agent, with the memory as the
   reason. See [Known mistakes](how-it-works.md#known-mistakes).
+- **With each message** (Claude Code, macOS and Linux), the prompt hook asks the server of this
+  project that runs already which notes fit. The server has the sentence encoders: it goes by what a note says, by
+  its neighbours in the conversation it comes from and by shared words, and gives eight notes at most. The hook asks over a
+  socket in `~/.hippo/run` that only you can open; nothing leaves the computer. The hook chooses alone, as before, if no
+  server runs or it is still loading, if few of the notes near the message have a known conversation (imported ones have
+  none), and for messages in other languages than English. It chooses at the same time as the server and
+  stops when notes come from there; if it is done first, it waits up to 12 ms more. A server that hangs costs a message no
+  more than that, and then, too, the hook's own choice is shown. `hippo-mem doctor` says which it is, and `HIPPO_FIRST_NOTE=0` turns it off.
 - **After a command, an edit or a failure** (Claude Code 2.1.118 or newer),
   hippo-mem tells the agent a stored note that clearly bears on it, once each, at
   most five in a session and five for each subagent, and none it was shown

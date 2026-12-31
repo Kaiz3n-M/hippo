@@ -191,6 +191,22 @@ struct Cli {
         global = true
     )]
     second_look: bool,
+    /// Ask the running server which notes a message brings in: it finds them by
+    /// what they say and by their conversation too (Claude Code).
+    #[arg(
+        hide_short_help = true,
+        long,
+        env = "HIPPO_FIRST_NOTE",
+        value_name = "BOOL",
+        num_args = 0..=1,
+        require_equals = true,
+        default_value_t = true,
+        default_missing_value = "true",
+        value_parser = clap::builder::BoolishValueParser::new(),
+        action = clap::ArgAction::Set,
+        global = true
+    )]
+    first_note: bool,
     /// Do not have the agent look back, every few prompts, for facts it did not save.
     #[arg(hide_short_help = true, long, global = true, env = "HIPPO_NO_LOOK_BACK", value_parser = clap::builder::BoolishValueParser::new())]
     no_look_back: bool,
@@ -1081,6 +1097,13 @@ fn load_reranker(cli: &Cli) -> Option<Arc<Reranker>> {
     reranker_from(&cli.reranker, &home().join("models"))
 }
 
+/// `load_embedder` on another thread.
+fn load_embedder_in_background(cli: &Cli) -> Option<std::thread::JoinHandle<Option<Arc<dyn Embedder>>>> {
+    let (id, cache) = (cli.model.clone(), home().join("models"));
+    let load = move || Model2Vec::load(&id, &cache).ok().map(|m| Arc::new(m) as Arc<dyn Embedder>);
+    std::thread::Builder::new().spawn(load).ok()
+}
+
 /// `load_reranker` on another thread, so that it overlaps the hook's other
 /// start-up work (loading the embedder and the index, the first stage).
 fn load_reranker_in_background(cli: &Cli) -> Option<std::thread::JoinHandle<Option<Arc<Reranker>>>> {
@@ -1511,10 +1534,22 @@ fn run_hook(
         && !cli.no_model
         && embed::is_available(&cli.model, &cache);
     let rerank_ok = models && !cli.no_rerank && embed::is_available(&cli.reranker, &cache);
+    // A server that runs finds more, and then no model is needed here (`first`).
+    let asks = rerank_ok
+        && cli.first_note
+        && wants_encoder(cli)
+        && format == hook::Format::Claude
+        && input.session_id.is_some()
+        && first::may_run(&home())
+        && first::asks(&input.prompt)
+        && pause::command(&input.prompt).is_none();
     // Started before anything else: by the time the first stage says
     // whether to rerank, the reranker is usually loaded.
     let reranker = if rerank_ok { load_reranker_in_background(cli) } else { None };
-    let embedder = if models { load_embedder(cli) } else { None };
+    // What the hook saves needs a vector.
+    let beside = asks && !hook::saves(&input.prompt);
+    let mut later = if beside { load_embedder_in_background(cli) } else { None };
+    let embedder = if models && !beside { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
@@ -1522,6 +1557,9 @@ fn run_hook(
     engine.project = Some(ns.clone());
     engine.code = here(&project, input.cwd.as_deref());
     engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
+    let asked = asks
+        .then(|| first::ask(&home(), &db_path(cli), &ns, input.session_id.as_deref()?, &input.prompt))
+        .flatten();
     let root = project.place.as_ref().map(|p| p.root.clone());
     let names = engine.own_names(&ns);
     let id = input.session_id.as_deref();
@@ -1554,6 +1592,11 @@ fn run_hook(
     // Session-scoped memories: this session's only (none without an id).
     engine.session = Some(input.session_id.clone().unwrap_or_default());
     if let Some(root) = &root {
+        // What teammates wrote needs a vector as well.
+        if beside && team::file_in(root).is_file() {
+            let m = later.take().map_or_else(|| load_embedder(cli), |h| h.join().ok().flatten());
+            m.into_iter().for_each(|m| engine.set_embedder(m));
+        }
         // Pick up what teammates pulled in; never fail the hook over it.
         let _ = team::maybe_sync(&mut engine, &ns, root);
     }
@@ -1686,10 +1729,29 @@ fn run_hook(
             let scope = hook::refs(&scope);
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             engine.as_english = crate::lang::of(&query).is_some_and(|l| crate::lang::hook(l, 0).is_none());
+            if let Some(mut a) = asked {
+                engine.first = a.answer(std::time::Instant::now());
+                while engine.first.is_none() && later.as_ref().is_some_and(|h| !h.is_finished()) {
+                    engine.first = a.answer(std::time::Instant::now() + first::LOOK);
+                }
+                engine.asked = engine.first.is_none().then_some(a);
+            }
+            let theirs = matches!(engine.first, Some(first::Choice::These(_)));
+            // Then only a playbook still needs a model.
+            let mut books = !theirs;
+            for q in std::iter::once(query.clone()).chain(hook::clauses(&input.prompt)) {
+                books = books || engine.playbooks_for(&scope, &q)?;
+            }
+            if books && engine.model_id().is_none() {
+                let m = later.take().map_or_else(|| load_embedder(cli), |h| h.join().ok().flatten());
+                m.into_iter().for_each(|m| engine.set_embedder(m));
+            }
             let mut worth = false;
-            if rerank_ok && switch.is_none() {
+            if rerank_ok && switch.is_none() && books {
                 for q in std::iter::once(query).chain(hook::clauses(&input.prompt)) {
-                    if engine.worth_reranking(&scope, &q)? || engine.playbooks_worth_reranking(&scope, &q)? {
+                    if !theirs && engine.worth_reranking(&scope, &q)?
+                        || engine.playbooks_worth_reranking(&scope, &q)?
+                    {
                         worth = true;
                         break;
                     }
@@ -1705,7 +1767,6 @@ fn run_hook(
                 whole::taken_in(&mut st, &home(), id);
                 engine.given = st.given;
             }
-            engine.first = first::on().then(home);
             let out = hook::prompt(&mut engine, &ns, ask, recall, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.
@@ -1839,7 +1900,9 @@ fn run_hook(
 /// What the search for a prompt left behind goes into its note.
 fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall: bool) {
     n.took(engine.trace.take());
-    n.flag(last::flag::WORDS, engine.scorer() == engine::Scorer::Lexical);
+    let theirs = engine.theirs;
+    n.flag(last::flag::SERVER, theirs);
+    n.flag(last::flag::WORDS, !theirs && engine.scorer() == engine::Scorer::Lexical);
     let p = input.prompt.trim();
     n.flag(last::flag::COMMAND, p.is_empty() || p.starts_with(['/', '!']));
     n.flag(last::flag::SHORT, p.split_whitespace().count() < 3);
@@ -2322,7 +2385,10 @@ async fn run() -> Result<()> {
         Cmd::Serve { ref http, ref token } => {
             let (http, token) = (*http, token.clone());
             let (stops, looks) = (engine.params.stop_mistakes, cli.second_look);
+            let asked = cli.first_note && http.is_none() && wants_encoder(&cli);
+            let (name, db) = (ns.clone(), db_path(&cli));
             let mut hippo = mcp::Hippo::new(engine, ns)
+                .with_first(asked)
                 .with_avoid(stops)
                 .with_look(looks)
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
@@ -2330,6 +2396,10 @@ async fn run() -> Result<()> {
                 .with_home(home())
                 .with_llm(llm_cfg.map(Arc::new));
             let shared = hippo.engine();
+            let e = shared.clone();
+            let own = name.clone();
+            let answer = move |session: &str, prompt: &str| first::answer(&e, &own, session, prompt);
+            let _listening = asked.then(|| first::listen(&home(), &db, &name, answer)).flatten();
             scrub::watch(db_path(&cli), scrub::EVERY);
             if defer {
                 models_in_background(cli, shared, true);
@@ -3027,6 +3097,8 @@ async fn run() -> Result<()> {
             for (status, msg) in setup::claude_code_status() {
                 say(shown(status), msg);
             }
+            let (ok, msg) = first::state(&home(), &db_path(&cli), &ns, cli.first_note && wants_encoder(&cli));
+            say(mark(ok), msg);
             if let Some(hint) = all_notes_hint(&cli, &mut engine, &ns) {
                 say("--  ", hint);
             }

@@ -12,6 +12,11 @@
 
 ### Changed
 
+- **Claude Code: the running server chooses the notes that come with a message** (macOS and Linux). On the material it was
+  fitted on, 19 to 28 points more of the needed parts were in view, at 1.4 to 2 times the text; on sde-bench's notes 2.5 points,
+  and one task fewer with all of them. Of twelve notes about the user that a message asked for, one fewer was found. A message
+  takes 63 ms rather than 90 with 650 notes, a long one 77 rather than 88. On a very busy computer the server's answer can come
+  too late, and the hook's own choice is shown. It has not been tested on new material yet ([eval/first](eval/first/PLAN.md)). `HIPPO_FIRST_NOTE=0` turns it off.
 - **`--all-notes` takes up to 24,000 tokens, about 320 notes; 8,000 before.** That is what the test above was run with. It stays off
   by default: every session then costs more ([the prices](docs/configuration.md#all-notes)), and starts later by about 30 ms
   with 320 notes, more than the 20 ms we had set as the limit. We accept that for a setting people turn on themselves.
