@@ -104,6 +104,15 @@ def session(d, first, after, e):
     return out
 
 
+def seen(message):
+    """A message without the one thing in it that is no text: the signature of a thinking block, random base64 in which
+    any short word turns up by chance. The thinking itself and all else stays."""
+    c = (message or {}).get("content")
+    if not isinstance(c, list):
+        return message
+    return {**message, "content": [{k: v for k, v in b.items() if k != "signature"} if isinstance(b, dict) and b.get("type") == "thinking" else b for b in c]}
+
+
 def strange(d, lines):
     """What this session had, did or saw that a desk must not."""
     bad, start = [], next((x for x in lines if x.get("subtype") == "init"), None)
@@ -133,7 +142,7 @@ def strange(d, lines):
                 q = p and os.path.realpath(os.path.join(d + "/desk", p))
                 if p and not (q + "/").startswith(os.path.realpath(d + "/desk") + "/") and q not in saved:
                     bad.append(f"it asked for {p}")
-        if x.get("type") in ("user", "assistant") and (m := NEVER.search(json.dumps(x.get("message"), ensure_ascii=False))):
+        if x.get("type") in ("user", "assistant") and (m := NEVER.search(json.dumps(seen(x.get("message")), ensure_ascii=False))):
             bad.append(f"the words {m[0]!r} came up")
     return sorted(set(bad))
 

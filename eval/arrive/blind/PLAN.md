@@ -163,15 +163,23 @@ little of what notes spoil. It stays in, as the rules stand.
 (before any of the 16 is written), each written only to replace a thrown project, until 18 are sound. A project with a
 thrown desk is thrown whole and not written again.
 
-**One change to the desks' own check, during the writing and before any arm had run** (no session of an arm has run).
-`crampon` was first thrown away: its blind solver's search gave more output than is shown, Claude Code saved it in
-that desk's own config folder, and the solver read it back; `desk.py` threw any path outside `desk/`. That is a false
-alarm: nothing from outside reached the session. The check now lets through exactly the files that Claude
-Code told this session it had saved, in this desk's own config folder under `tool-results`, and throws all else as
-before; the fence is unchanged and was proved again. `crampon`'s
-solver is run once more in a fresh desk, and `crampon` counts if that is sound. The spare `hoop`, owed for it, is
-written too and counts if it is sound: decided before either was seen, so that nobody picks between them. Every sound
-project goes in.
+**Two false alarms of the desks' own check, both while the projects were written and before any arm had run** (no
+session of an arm has run). Each was thrown by the rule as written first, then ruled on.
+
+1. `crampon`'s blind solver got more output from a search than is shown; Claude Code saved it in that desk's own config
+   folder and the solver read it back. `desk.py` threw any path outside `desk/`. Ruled a false alarm: nothing from
+   outside reached the session. The check now lets through exactly the files that Claude Code told this session it had
+   saved, in this desk's own config folder under `tool-results`. The solver was run once more in a fresh desk.
+2. That second run was thrown for the word `Mem0`, which stood only inside the signature of a thinking block, random
+   base64 that is no text. Ruled a false alarm: the search for forbidden words now skips the `signature` field of
+   thinking blocks and only that; thinking text, tool calls, results and texts are searched as before. This second run
+   stands, no third one: it had no fault, and running until it passes would be the worse habit.
+
+The check as changed was run over the logs of all desks until then, thrown ones included (81): no other verdict changes.
+It flags none of them; the check as it first stood flags three: both of `crampon`'s solver runs and `swatch`'s solver,
+which read back its saved output after the first ruling was in. The fence is unchanged and was proved again.
+`crampon` counts. The spare `hoop`, owed for it when it was first thrown, is written too and counts if it is sound:
+decided before either was seen, so that nobody picks between them. Every sound project goes in.
 
 ## Order
 
