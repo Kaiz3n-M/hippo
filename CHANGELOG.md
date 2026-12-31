@@ -24,7 +24,8 @@
 - **Text you had forgotten or masked could stay on disk in an index snapshot** (`memory.db-index/`, for a project with 200 or more memories), from
   0.11.2, which began deleting snapshots with a memory, to 0.34.0.
   - A process that was building a snapshot while you ran `forget`, or `scan --apply` masked a memory, could write it after the old one was deleted.
-    It takes a deletion inside the fraction of a second (at 10,000 memories) that a build takes. A memory moved to another project's name stayed in
+    A build takes a fraction of a second at 10,000 memories. **With an `import` into the same project it was the whole time the import ran:** a `forget` at any
+    moment of it left the words of the forgotten memory in the file (3 of 3 tries). A memory moved to another project's name stayed in
     the first name's snapshot when forgotten later, and a write that was killed left its temporary file for an hour or more.
   - The text stayed until that project's snapshot was next written, which may be never for one you don't open again. hippo-mem did not show it: a
     snapshot is checked against the database. It is readable only by you, like the database.
