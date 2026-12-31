@@ -1,5 +1,7 @@
 # Why needed notes never reach the agent
 
+**The blind test is done and missed its main bar** (31 December 2026: every needed note in view in 85 of 88 tasks against 80, +5.7 points, 95% 0.0 to +12.5, the lower end had to be above 0): the rule stays off by default and gets no third try. [Result](blind/RESULT.md). What follows is the record from before it.
+
 No model was called. The queries are those that agents sent to `recall` in finished sessions (eval/models, eval/heading, the pilot, eval/scale), asked again of
 eval/scale's stores of 700 to 10,000 notes: 685 real ones and made fillers. **All of it is used material: it can choose a rule, not prove one.**
 
