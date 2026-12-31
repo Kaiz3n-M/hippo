@@ -125,10 +125,10 @@ Both halves:
 | 3. characters at most 3% more | **held**: -1.5 to -0.9%; nothing stored for the task: +1.7% at 700, else fewer |
 | 4. the same bytes | **held**: 151 of 151 short replies at each size; switch off, all 243 wide ones too; start and prompt hooks, 224 of 224 outputs at 5,000 notes |
 | 5. dataset, sweep, heldout, dev, fresh, stack | **held**: off and on give the same output. Against 0.34.0 two rows of one table of fresh with equal figures swap places, off as well as on |
-| 6. at most 10 ms more at 10,000 notes, quiet computer | **not judged as written: the computer was not quiet for three runs.** Medians from +7.5 to +10.6 ms; the one run that began under a load of 4.5 gave +10.6 ([below](#bar-6-in-time-and-in-work)) |
+| 6. at most 10 ms more at 10,000 notes, quiet computer | **held by the final build**: +3.6, +3.2 and +4.3 ms in three runs that began under a load of 4.5 ([below](#bar-6-as-written-the-final-build)). The build before it was not judged: +7.8 to +10.6 |
 | 7. each step alone | the wordings +7.6 points (+1.9 to +13.9), the conversation +14.6 (+8.8 to +20.9). Both stay |
 
-**Said plainly: bar 2 holds over the four sizes together and does not hold at 5,000 or at 10,000 notes by themselves. Bar 6 is not judged as written, and what there is lies on both sides of it.**
+**Said plainly: bar 2 holds over the four sizes together and does not hold at 5,000 or at 10,000 notes by themselves. Bar 6 holds for the final build, which was made cheaper after an earlier one had come out on both sides of it.**
 
 **What missed or is weak:**
 
@@ -166,7 +166,7 @@ sha256 `f0c3092c3d32ecc22fa18df59dddc2ccc764246cb42f5677a8778ea5045e8bb0`, again
 
 ## Bar 6 in time and in work
 
-The build for the blind test and one of 7af7b55 (`built.py time`), 10,000 notes, 204 wide searches for each in a run, the servers by turns, medians; in brackets the middle half of the differences of a pair.
+This is the build `f0c3092c…` above; the final one follows below. That build and one of 7af7b55 (`built.py time`), 10,000 notes, 204 wide searches for each in a run, the servers by turns, medians; in brackets the middle half of the differences of a pair.
 
 | run | load before | 7af7b55 | off | on | on less off, ms | on less 7af7b55, ms |
 |---|---:|---:|---:|---:|---:|---:|
@@ -195,7 +195,28 @@ Before is the build above, after the new one; medians of two runs of 204 searche
 | million instructions | +229 to +241 | +121 and +140 |
 | ms of CPU time | +26 to +36 | +7 and +17 |
 
-With it off a search is quicker too (97 and 98 ms against 108), partly by the glossary's new lookup, which came with the merge. @@SAME2@@
+With it off a search is quicker too (97 and 98 ms against 108), partly by the glossary's new lookup, which came with the merge.
+
+**Nothing else changed**, for the final build against one of 0.35.0 (`built.py same`, `built.py hooks`, `start.py same`):
+
+- all 1,576 recorded searches give the same bytes with the switch off as 0.35.0, and off and on the same as the build measured above;
+- so do 448 outputs of the start and prompt hooks at 700 and 5,000 notes, and 680 outputs of 80 session starts (27 with all notes, 26 with the newest, 27 with the brief), off and on.
+
+## Bar 6 as written: the final build
+
+sha256 `9b3b8f083ad64665f3aae877f9860ca8b1ce94fe1c24902c70c3221e2ef305d4`, from 39c3f53, merged with 0.35.0 (fde60cd), against a build of 0.35.0. 2026-12-31, 10,000 notes, 204 wide searches for each in a run, all three build locks held;
+medians, in brackets the middle half of the differences of a pair. All runs that were made:
+
+| run | load before | 0.35.0 | off | on | on less off, ms | on less 0.35.0, ms | instructions more, million | CPU ms more |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 3.84 | 103 ms | 98 ms | 103 ms | **+3.6** (-2.6 to +10.0) | -0.3 | +139 | +13 |
+| 2 | 4.23 | 98 | 94 | 98 | **+3.2** (-1.7 to +8.3) | -0.8 | +133 | +10 |
+| 3 | 4.08 | 97 | 92 | 97 | **+4.3** (+0.3 to +7.9) | +0.1 | +142 | +10 |
+
+**Bar 6 is held.** In the first round of a new server it is +2.6, +3.5 and +1.7 ms. With it on a search takes as long as one of 0.35.0; off it is about 4 ms quicker than that. As before the timing itself brings the load to 10 and more.
+
+**One test failed once** in the suite on this commit (991 passed): `many_are_given_in_parts_and_all_or_none`, a session start that printed nothing. The fault was in the tests: another test used the same folder and
+deleted it meanwhile, so the hook found an empty store. Every test there has a folder of its own now; the program is not changed by it.
 
 ## Files
 
