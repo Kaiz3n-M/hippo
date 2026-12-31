@@ -258,5 +258,6 @@ note (3 projects of 3), and the request was 38,774 tokens against 2,690 with not
 - **A change from the plan:** after 6 sessions the projection was $16.70 with all extras, so half of them by hash
   (13 tasks), projected $14.36. The file cost more for the extras than projected, so they stopped at 8 tasks, 16
   sessions, to stay under $15.
-- How a user meets the file's size: Claude Code warns that instruction files "will impact performance" and loads
-  all of it.
+- How a user would meet the file's size: the Claude Code program holds the warning "Instruction files will impact
+  performance". These sessions run without its interface, so it was not seen, nor at what size it shows. Nothing
+  is cut.
