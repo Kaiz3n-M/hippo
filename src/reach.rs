@@ -172,6 +172,22 @@ impl Reach {
         out
     }
 
+    /// After `forget --about` and the Forget page: the same lines, and then of
+    /// the other copies only what those have not said.
+    pub fn about_lines(&self) -> Vec<String> {
+        let mut kinds = vec!["backups", "files made by hippo-mem export"];
+        if !self.team {
+            kinds.push("the git history of a memories file shared with a team");
+        }
+        let own = if self.transcripts { "notes" } else { "transcripts and notes" };
+        let mut out = self.lines();
+        out.push(format!(
+            "This does not reach copies elsewhere: {}, and your agent's own {own}.",
+            kinds.join(", ")
+        ));
+        out
+    }
+
     /// For the agent, after "forgot": ids only, and short.
     pub fn told(&self) -> String {
         let mut out = String::new();
@@ -196,5 +212,26 @@ impl Reach {
             ));
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn after_about_each_thing_is_said_once() {
+        let nothing = Reach::default();
+        assert!(nothing.lines().is_empty() && nothing.told().is_empty());
+        assert_eq!(nothing.about_lines(), [crate::about::BEYOND]);
+        for (transcripts, team) in [(true, false), (false, true), (true, true)] {
+            let r = Reach { transcripts, team, facts: vec![(7, "Depot is in Bergen.".into())], waits: vec![2] };
+            let said = r.about_lines();
+            assert_eq!(said[..said.len() - 1], r.lines());
+            let said = said.join("\n");
+            let once = |word: &str| assert_eq!(said.to_lowercase().matches(word).count(), 1, "{word}: {said}");
+            ["transcripts", "git history", "backups", "export"].into_iter().for_each(once);
+            assert!(said.contains("#7 \"Depot is in Bergen.\"") && said.contains("review drop w2"), "{said}");
+        }
     }
 }

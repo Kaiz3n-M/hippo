@@ -12,8 +12,8 @@ database, and the write-ahead log is emptied. If another program is reading, or
 hippo-mem is stopped right after the deletion, the log is emptied later, and
 hippo-mem says so where it can.
 
-From the command line and the `forget` tool, it also says where the text may
-still be, when that applies (the memory page does not):
+From the command line, the `forget` tool and the memory page, it also says where
+the text may still be, when that applies:
 
 - **Past sessions.** What was said in them stays in Claude Code's transcripts,
   and `hippo-mem sessions` can find it there. Delete the transcript to remove

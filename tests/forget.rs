@@ -210,6 +210,22 @@ fn the_tool_says_it_and_the_server_removes_it_unasked() {
     assert!(call("list", json!({})).contains("Tesla"));
 }
 
+/// One request of the page, and its answer.
+fn post(at: &str, key: &str, path: &str, body: Value) -> Value {
+    let mut s = std::net::TcpStream::connect(at).unwrap();
+    let body = body.to_string();
+    write!(
+        s,
+        "POST {path} HTTP/1.1\r\nHost: {at}\r\nx-hippo-token: {key}\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    serde_json::from_str(out.split_once("\r\n\r\n").unwrap().1).unwrap_or_else(|_| panic!("{out}"))
+}
+
 #[test]
 fn the_page_says_it_and_removes_it_unasked() {
     let p = Place::new("page");
@@ -218,20 +234,7 @@ fn the_page_says_it_and_removes_it_unasked() {
     let mut l = String::new();
     BufReader::new(c.0.stdout.take().unwrap()).read_line(&mut l).unwrap();
     let (at, key) = l.trim().split_once("http://").unwrap().1.split_once("/#").unwrap();
-    let post = |path: &str, body: Value| -> Value {
-        let mut s = std::net::TcpStream::connect(at).unwrap();
-        let body = body.to_string();
-        write!(
-            s,
-            "POST {path} HTTP/1.1\r\nHost: {at}\r\nx-hippo-token: {key}\r\nContent-Type: application/json\r\n\
-             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        )
-        .unwrap();
-        let mut out = String::new();
-        s.read_to_string(&mut out).unwrap();
-        serde_json::from_str(out.split_once("\r\n\r\n").unwrap().1).unwrap_or_else(|_| panic!("{out}"))
-    };
+    let post = |path: &str, body: Value| post(at, key, path, body);
     let n = |i: usize| ids[i].parse::<i64>().unwrap();
     let reader = p.reader();
     // One memory, and those chosen on the Forget page.
@@ -428,4 +431,40 @@ fn a_save_that_waits_on_the_same_subject_is_named() {
     let out = p.tool(json!({"id": depot}));
     assert!(out.contains("w2") && !out.contains("w1") && !out.contains("ocelot"), "{out}");
     assert!(!holds(&p.0.join("home"), "in Leeds") && !holds(&p.0.join("home"), "in Hull"));
+}
+
+#[test]
+fn the_page_says_after_a_deletion_where_the_text_still_is() {
+    let p = Place::new("page-reach");
+    p.git_init();
+    p.with(&["team", "init"], &[], "");
+    let share = |text: &str| -> i64 {
+        let out = p.with(&["remember", "--share", text], &[], "");
+        out.split("saved #").nth(1).unwrap().split_whitespace().next().unwrap().parse().unwrap()
+    };
+    let (one, two) = (share("The narwhal desk is shared"), share("The narwhal chair is shared"));
+    // A fact that model mode made of the second, and a save that waits and names it.
+    let fact: i64 = p.keep("Furniture stands by the window").parse().unwrap();
+    let db = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
+    db.execute_batch(&format!(
+        "CREATE TABLE IF NOT EXISTS model_derived (id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL);
+         INSERT INTO model_derived VALUES ({fact}, {two});"
+    ))
+    .unwrap();
+    p.with(&["review", "on"], &[], "");
+    p.with(&["remember", "A narwhal lamp arrives in May"], &[("CLAUDECODE", "1")], "");
+    let mut c = Running(p.bare(&["ui", "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap());
+    let mut l = String::new();
+    BufReader::new(c.0.stdout.take().unwrap()).read_line(&mut l).unwrap();
+    let (at, key) = l.trim().split_once("http://").unwrap().1.split_once("/#").unwrap();
+    let v = post(at, key, "/api/forget", json!({"id": one, "ns": "shop"}));
+    assert_eq!(v["elsewhere"], json!([TEAM]), "{v}");
+    let v = post(at, key, "/api/about/forget", json!({"ns": "shop", "ids": [two], "names": ["narwhal"]}));
+    let said = v["elsewhere"].to_string();
+    for part in [TEAM, "Furniture stands by the window", "review drop w1", "backups", "transcripts and notes"] {
+        assert!(said.contains(part), "no {part:?} in {said}");
+    }
+    assert!(!said.contains("git history of a memories file") && !said.contains("narwhal chair"), "{said}");
+    let list = p.with(&["list"], &[], "");
+    assert!(list.contains("Furniture stands"), "it was not asked to go: {list}");
 }

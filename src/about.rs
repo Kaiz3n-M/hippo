@@ -32,7 +32,8 @@ const NEAR: usize = 8;
 const RARE: usize = 8;
 const RARE_WORD: usize = 3;
 
-/// What deleting here does not reach, said after every deletion.
+/// What deleting here does not reach, said before it on the Forget page. After
+/// it, `reach` says what of this applies.
 pub const BEYOND: &str = "This does not reach copies elsewhere: backups, files made by hippo-mem export, the git history \
                           of a memories file shared with a team, and your agent's own transcripts and notes.";
 
@@ -246,7 +247,7 @@ pub fn ask(
     }
     let before = reach::look(e, &ids)?;
     let kept = delete(e, home, ns, &ids)?;
-    writeln!(out, "Deleted {}. {BEYOND}", many(ids.len() - kept.len()))?;
+    writeln!(out, "Deleted {}.", many(ids.len() - kept.len()))?;
     if let Some(left) = e.left() {
         writeln!(out, "But {left}.")?;
     }
@@ -627,7 +628,7 @@ mod tests {
             assert!(!done && e.get(boss).is_some() && e.get(crates).is_some(), "{typed:?}: {said}");
         }
         let (done, said) = run(&mut e, Some(&format!("{both}\nyes\n")));
-        assert!(done && said.contains("Deleted 2 memories. This does not reach"), "{said}");
+        assert!(done && said.contains("Deleted 2 memories.\n"), "{said}");
         assert!([boss, old, crates].iter().all(|&i| e.stored_text(i).is_none()) && e.get(other).is_some());
     }
 

@@ -1010,10 +1010,10 @@ function show(id, opener) {
     del.disabled = true;
     let n, old;
     try { ({ older: n, again: old } = await api("/api/behind", { id: m.id, ns: m.namespace })); } catch (x) { say.textContent = x.message; body.append(say); return; } finally { del.disabled = false; }
-    const go = (restore) => run(async () => { const { left, again: back, lost, alone } = await api("/api/forget", { id: m.id, ns: m.namespace, restore }); await again(); const what = (back?.length ? `. Your agent gets this again: “${back[0]}”` : restore ? ". Nothing older holds again" : "") + (lost?.length ? `. Not brought back, as a teammate replaced it or took it back since: “${lost[0]}”` : "") + (alone?.length ? ". Only you have it, as a teammate had taken it back" : ""); $("say").textContent = "Deleted" + what + but(left); if (left || lost?.length || alone?.length) {
+    const go = (restore) => run(async () => { const { left, again: back, lost, alone, elsewhere = [] } = await api("/api/forget", { id: m.id, ns: m.namespace, restore }); await again(); const what = (back?.length ? `. Your agent gets this again: “${back[0]}”` : restore ? ". Nothing older holds again" : "") + (lost?.length ? `. Not brought back, as a teammate replaced it or took it back since: “${lost[0]}”` : "") + (alone?.length ? ". Only you have it, as a teammate had taken it back" : ""); $("say").textContent = ["Deleted" + what + but(left), ...elsewhere].join(" "); if (left || lost?.length || alone?.length || elsewhere.length) {
       const p = el("p", { role: "status" }, "Deleted" + what + but(left));
       const share = alone?.length ? btn("btn", async (e) => { const b = e.currentTarget; b.disabled = true; try { for (const id of alone) await api("/api/share", { id, ns: m.namespace, share: true }); p.textContent = $("say").textContent = "Shared with your team again"; b.remove(); await refresh(); } catch (x) { p.textContent = x.message; b.disabled = false; } }, "Share with team") : null;
-      ($("main").querySelector(".scroll") || $("main")).prepend(el("div", { class: "ask-first" }, p, share && el("div", { class: "acts" }, share)));
+      ($("main").querySelector(".scroll") || $("main")).prepend(el("div", { class: "ask-first" }, p, elsewhere.map((l) => el("p", { class: "small", style: "margin-top:4px" }, l)), share && el("div", { class: "acts" }, share)));
     } $("main").focus(); });
     const yes = btn("btn bad", go(false), n ? "Delete all of it" : "Delete for good"), one = n ? btn("btn", go(true), "Delete only this one") : null;
     body.append(el("div", { class: "ask-first", role: "group", "aria-label": "Confirm" }, el("p", {}, n ? `Delete this memory and its ${many(n, "earlier version")}? You can't undo this. If you delete only this one, ${old ? `your agent gets the version before it again: “${old.length > 120 ? old.slice(0, 120) + "…" : old}”` : "the version before it does not hold again, as your team has replaced it"}` : "Delete this memory? You can't undo this."), el("div", { class: "acts" }, yes, one, btn("btn", () => { show(m.id); }, "Keep it"))), say);
@@ -1201,7 +1201,7 @@ async function forget(done, left) {
   const r = left || await inNs("/api/about", `&q=${encodeURIComponent(q)}`);
   if (S.view !== "forget" || S.q !== q || D !== d) return;
   for (const id of [...ids]) if (!r.found.some((m) => m.id === id)) ids.delete(id);
-  const note = done ? el("div", { class: "ask-first" }, el("p", {}, done), el("p", { class: "small", style: "margin-top:4px" }, r.beyond)) : null;
+  const note = done ? el("div", { class: "ask-first" }, el("p", {}, done), (r.elsewhere || [r.beyond]).map((l) => el("p", { class: "small", style: "margin-top:4px" }, l))) : null;
   if (!r.found.length) return out.replaceChildren(note || "", el("p", { class: "lead", style: "margin-top:18px" }, `hippo-mem found ${done ? "nothing else" : "no memory"} that may be about “${q}”. Try another name for it.`));
   r.texts ||= new Map(r.found.map((m) => [m.id, plain(m)]));
   const name = (id) => { const t = r.texts.get(id) || ""; return t.length > 60 ? t.slice(0, 60).trimEnd() + "…" : t; };
@@ -1219,9 +1219,9 @@ async function forget(done, left) {
     const yes = btn("btn bad", async () => {
       yes.disabled = true; say.textContent = "";
       try {
-        const { kept, left } = await api("/api/about/forget", { ns: S.ns, ids: ms.map((m) => m.id) });
+        const { kept, left, elsewhere } = await api("/api/about/forget", { ns: S.ns, ids: ms.map((m) => m.id), names: q.split(",") });
         const n = ms.length - kept.length, text = `Deleted ${mems(n)}.${kept.length ? ` ${mems(kept.length)} had changed in the meantime, so hippo-mem left ${kept.length > 1 ? "them" : "it"}.` : ""}${left ? ` But ${left}.` : ""}`;
-        ids.clear(); await refresh(); frame(); await forget(text, { ...r, found: r.found.filter((m) => !ms.includes(m)) }); $("say").textContent = text; $("main").focus();
+        ids.clear(); await refresh(); frame(); await forget(text, { ...r, elsewhere, found: r.found.filter((m) => !ms.includes(m)) }); $("say").textContent = text; $("main").focus();
       } catch (x) { say.textContent = x.message; yes.disabled = false; }
     }, "Delete for good");
     const no = () => { out.replaceChildren(...shown); count(); dock.querySelector("button")?.focus(); };

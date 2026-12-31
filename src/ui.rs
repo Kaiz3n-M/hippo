@@ -10,6 +10,7 @@ use crate::engine::{self, Candidate, Engine, Memory, Scorer, TidyGroup, first_st
 use crate::links;
 use crate::mcp::{GLOBAL, date};
 use crate::playbook;
+use crate::reach;
 use crate::secrets;
 use crate::stale;
 use crate::team;
@@ -468,6 +469,10 @@ async fn stands_behind(State(app): State<App>, Json(b): Json<ForgetB>) -> Respon
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
+    let before = match reach::look(&e, &[b.id]) {
+        Ok(b) => b,
+        Err(err) => return fail(err),
+    };
     let mut back = None;
     let r = if b.restore {
         behind::restore(&mut e, &[b.id]).map(|r| back.insert(r).gone > 0)
@@ -488,6 +493,11 @@ async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
                 let texts = |ms: &[Memory]| ms.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
                 (v["again"], v["lost"]) = (json!(texts(&back.again)), json!(texts(&back.lost)));
                 v["alone"] = json!(back.alone);
+            }
+            // It is deleted: that is answered also if this can't be told.
+            let lines = reach::after(&e, Some(&app.home), before, &[]).map(|r| r.lines()).unwrap_or_default();
+            if !lines.is_empty() {
+                v["elsewhere"] = json!(lines);
             }
             Json(with_left(v, left.as_deref())).into_response()
         }
@@ -533,15 +543,32 @@ async fn subject(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
 struct ChosenB {
     ns: String,
     ids: Vec<i64>,
+    /// What was asked about.
+    #[serde(default)]
+    names: Vec<String>,
 }
 
 async fn forget_chosen(State(app): State<App>, Json(b): Json<ChosenB>) -> Response {
     let mut e = engine::lock(&app.engine);
+    let before = match reach::look(&e, &b.ids) {
+        Ok(b) => b,
+        Err(err) => return fail(err),
+    };
     let r = about::delete(&mut e, &app.home, &b.ns, &b.ids);
     let left = e.left();
     team_sync(&mut e, &b.ns);
     match r {
-        Ok(kept) => Json(with_left(json!({"kept": kept}), left.as_deref())).into_response(),
+        Ok(kept) => {
+            let mut v = json!({"kept": kept});
+            if kept.len() < b.ids.len() {
+                let named: Vec<i64> = waiting::naming(e.conn(), &b.names)
+                    .map(|w| w.iter().map(|w| w.id).collect())
+                    .unwrap_or_default();
+                let reach = reach::after(&e, Some(&app.home), before, &named);
+                v["elsewhere"] = json!(reach.map(|r| r.about_lines()).unwrap_or_default());
+            }
+            Json(with_left(v, left.as_deref())).into_response()
+        }
         Err(err) => fail(err),
     }
 }

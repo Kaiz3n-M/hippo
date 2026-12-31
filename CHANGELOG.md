@@ -14,7 +14,9 @@
 - `forget` says where the text may still be, only where that applies: in the
   transcripts of past sessions, in git history of a team's file, in facts model
   mode made from it and in saves that wait on the same subject, with the command
-  for the last two. The `forget` tool tells the agent the same in short.
+  for the last two. The memory page shows the same lines, and the `forget` tool
+  tells the agent the same in short. After `forget --about`, the general line on
+  copies elsewhere leaves out what these lines have said.
 - New page: [what forgetting clears, and what it doesn't](docs/forgetting.md).
 
 ## 0.35.0

@@ -3027,6 +3027,7 @@ async fn run() -> Result<()> {
                     behind::lines(&older)
                 );
             };
+            let by_about = chosen.is_some();
             let before = match chosen {
                 Some(before) => before,
                 None => reach::look(&engine, &ids)?,
@@ -3078,7 +3079,8 @@ async fn run() -> Result<()> {
             done?;
             team_sync(&mut engine);
             let reach = reach::after(&engine, Some(&home()), before, &named_waits)?;
-            reach.lines().iter().for_each(|l| println!("{l}"));
+            let lines = if by_about { reach.about_lines() } else { reach.lines() };
+            lines.iter().for_each(|l| println!("{l}"));
             anyhow::ensure!(!none, "nothing was deleted");
         }
         Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {
