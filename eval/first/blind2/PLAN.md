@@ -7,7 +7,7 @@
 A test that is repeated until it passes proves nothing. Therefore, fixed before any text is written:
 
 - **There is no third test of this version of the choice.** If a bar is missed here, it stays off by default.
-- **The choice is the one of the first test**, commit f3aad25, unchanged. The build is newer (048c134, sha256 `f137905f76accdc35882fe135f9ab32706cb0e96cf73fcbf88b809b81423ad1e`). Turned on, it differs from the first test's (`14486050…`) only in how soon its encoders are loaded. The evidence: both give the same notes, byte for byte, at all 560 messages of the first test. Besides, the choice now has to be turned on by name. What the first record says about the parts that are still missing (the line, notes without a known conversation, the earlier of two conversations) is not put in before this test. A changed choice is another one and needs a test of its own.
+- **The choice is the one of the first test**, commit f3aad25, unchanged. The build is newer (93fd0c7, sha256 `b968533c5693ec11416e8fc29dc1214eeb317a1785c4e157b404bf4d727e8f60`). Turned on, it differs from the first test's (`14486050…`) only in how soon its encoders are loaded. The evidence: both give the same notes, byte for byte, at all 560 messages of the first test. Besides, the choice now has to be turned on by name, and what a review found in the setting, in `doctor` and in the folder of the sockets is mended. What the first record says about the parts that are still missing (the line, notes without a known conversation, the earlier of two conversations) is not put in before this test. A changed choice is another one and needs a test of its own.
 - **New projects only.** This test is judged alone. The first one's texts are not in it, and its figures are not pooled with these, not even beside the result.
 - **Nobody looks at what came out before all seven sets are run.** `run` doesn't say it, and `report` refuses.
 
@@ -46,7 +46,7 @@ What it can't show: the notes that fill it up are about other projects. They are
 Those of the [first test](../PLAN.md), each over all seven sets together, in each of the two stores, the one of about 680 notes and the one of about 1,680. "Today" is 0.33.0.
 
 1. Needed parts in view at tasks: at least +10 points, lower end of the 95% range (projects, and conversations in them, drawn again) above +4.
-2. Tasks with all parts in view: more.
+2. Tasks with all parts in view: more. **Counted as in the first test, over the parts that a note says**: a task whose other part is in no note can hold it too. The stricter count, where such a part counts as missed, is reported beside it and has no say. (In the first test: 17 to 27 and 12 to 23 by this count, 10 to 15 and 6 to 15 by the stricter one.)
 3. Notes at `open` and at `ordinary` messages: no more than today, each counted apart, in total.
 4. `open` messages that get any note: at most 21 of 252 more than today (3 of 36, as before).
 5. Text at a task: at most 1,500 characters of notes, on average at most 2.2 times today's.
@@ -64,6 +64,6 @@ Those of the [first test](../PLAN.md), each over all seven sets together, in eac
 5. The computer has to be quiet: `run` waits before each case until the load is under 8, for half an hour at most. A program that breaks off goes on after the last finished case. No case is run again because of what came out.
 6. The result is published with all texts and marks, whatever it is.
 
-What changed in the runner since the first test: it turns the choice on by name, as that is no longer the default; `check` looks at each project in full, whatever their number; `report` goes over seven sets, with bar 4 in proportion; the store of 10,000 notes is made for set 1 only. The third store is new. In FORMAT.md: names and fields are given, the fields of the first test are taken, and a writer who sees notes about this project stops. The marking and the bars are computed by the same lines as before.
+What changed in the runner since the first test: it turns the choice on by name, as that is no longer the default; `check` looks at each project in full, whatever their number; `report` goes over seven sets, with bar 4 in proportion, and says the stricter count for bar 2 beside it; the store of 10,000 notes is made for set 1 only. The third store is new. In FORMAT.md: names and fields are given, the fields of the first test are taken, and a writer who sees notes about this project stops. The marking and the bars are computed by the same lines as before.
 
 [FROZEN.md](FROZEN.md) has the checksums of the build, the runner and the form.
