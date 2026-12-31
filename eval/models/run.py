@@ -7,6 +7,8 @@ The variables of eval/small/test/run.py. TEST_OUT, TEST_WORK and TEST_BINS are f
 
   run.py setup | prove | stores
   run.py main [N]     N: only the next N sessions
+  TEST_LARGE=1 with TEST_ARMS=arms-large.json: each project's store and file hold the notes of all 20 projects
+  run.py large need|rest [N]   arms `f` and `o` on such stores
   run.py probe        arms `f` and `n` asked what they were given, without tools
   run.py more need|rest [N]   arms `f` (the notes in a loaded CLAUDE.md, no hippo-mem) and `n` (no memory)
   run.py clean        the stream logs of the sessions and TEST_WORK
@@ -46,6 +48,7 @@ ARMS = json.load(open(ARMS_FILE))
 HOME, MODEL, JOBS, LONG, TURNS, LIMIT = os.path.expanduser("~"), "claude-sonnet-5-6", 3, 900, 60, 4000
 FIVE, WEEK, ROOM, PAUSE = 0.80, 0.80, 8, int(E.get("TEST_PAUSE", 8))
 CHARS = 2.7
+LARGE = bool(os.environ.get("TEST_LARGE"))
 MOST = 260  # sessions, retries included
 TOOLS = ["Read", "Edit", "Write", "Bash", "Glob", "Grep"]
 MCP = [f"mcp__hippo-mem__{t}" for t in ("remember", "recall", "list", "forget")]
@@ -243,7 +246,7 @@ def warm(n, arm):
         has = {"enc", "enc2"} <= {r[1] for r in c.execute("PRAGMA table_info(memories)")}
         left = c.execute("SELECT count(*) FROM memories WHERE superseded_by IS NULL AND (enc IS NULL OR enc2 IS NULL)").fetchone()[0] if has else 1
         c.close()
-        assert time.time() < at + 300, f"{n}: {left} notes still without vectors"
+        assert time.time() < at + 1200, f"{n}: {left} notes still without vectors"
         time.sleep(0.5)
     p.stdin.close()
     p.wait()
@@ -271,10 +274,10 @@ def make(n):
             os.remove(f"{home}/{f}")
     cs = [c["id"] for c in M.load(MAT, n, "conversations.json")]
     at = {c: 1790848800 + 86400 * round(80 * i / max(1, len(cs) - 1)) for i, c in enumerate(cs)}
-    notes = STORED[n]["all"]
+    notes = of_all() if LARGE else [(at[conv] + k, sid(n, conv), text) for k, (_, conv, text) in enumerate(STORED[n]["all"])]
     with open(d + "/notes.jsonl", "w", encoding="utf-8") as f:
-        for k, (_, conv, text) in enumerate(notes):
-            f.write(json.dumps({"namespace": ns, "text": text, "created_at": at[conv] + k, "tags": ["captured"]}) + "\n")
+        for when, _, text in notes:
+            f.write(json.dumps({"namespace": ns, "text": text, "created_at": when, "tags": ["captured"]}) + "\n")
     out = mem("import", d + "/notes.jsonl", "--yes")
     c = sqlite3.connect(home + "/memory.db")
     got = c.execute("SELECT id, text, created_at FROM memories WHERE superseded_by IS NULL ORDER BY created_at").fetchall()
@@ -282,11 +285,22 @@ def make(n):
     # As src/origin.rs makes it: an import keeps no conversation.
     c.execute("CREATE TABLE IF NOT EXISTS memory_origin (id INTEGER PRIMARY KEY, session TEXT, at INTEGER NOT NULL, quote TEXT, theirs INTEGER)")
     c.execute("CREATE TRIGGER IF NOT EXISTS memory_origin_gone AFTER DELETE ON memories BEGIN DELETE FROM memory_origin WHERE id = OLD.id; END")
-    for (i, _, when), (_, conv, _) in zip(got, notes):
+    for (i, _, when), (_, session_, _) in zip(got, notes):
         c.execute("UPDATE memories SET source = 'session' WHERE id = ?", (i,))
-        c.execute("INSERT OR REPLACE INTO memory_origin (id, session, at) VALUES (?, ?, ?)", (i, sid(n, conv), when))
+        c.execute("INSERT OR REPLACE INTO memory_origin (id, session, at) VALUES (?, ?, ?)", (i, session_, when))
     c.commit()
     c.close()
+
+
+def of_all():
+    """The notes of all 20 projects as one: each with the day it had in its own, in that order."""
+    out = []
+    for j, n in enumerate(sorted(STORED)):
+        cs = [c["id"] for c in M.load(MAT, n, "conversations.json")]
+        at = {c: 1790848800 + 86400 * round(80 * i / max(1, len(cs) - 1)) for i, c in enumerate(cs)}
+        # A hundred seconds a note and one a project: no two at the same time, and the days stay as they were.
+        out += [(at[conv] + 100 * k + j, sid(n, conv), text) for k, (_, conv, text) in enumerate(STORED[n]["all"])]
+    return sorted(out)
 
 
 def stores():
@@ -443,6 +457,14 @@ def unit(run, n, i, arm, rep, attempt=1, ports=(), d=None, **more):
            "limits": limits(ls), "reply": str(ends[-1].get("result"))[:1500] if ends else ""}
     no = [x for y in ends for x in y.get("permission_denials") or []]
     row["denied"] = [x.get("tool_name") for x in no]
+    if LARGE:
+        use = next((x.get("modelUsage") for x in reversed(ends) if x.get("modelUsage")), {})
+        row["usage"] = {k: sum(v.get(k) or 0 for v in use.values()) for k in ("inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "outputTokens")}
+        row["first_read"] = next(iter(asked.values()), {}).get("cache_read_input_tokens") or 0
+        # Which of the notes came into the session through hippo-mem: by their first 60 characters.
+        flat = lambda t: " ".join(t.replace("\\n", " ").replace('\\"', '"').split())  # noqa: E731
+        came = flat(" ".join([row["start"], *row["prompts"], row["look"], row["pretool"], *(b or "" for _, b in row["recalled"])]))
+        row["shown"] = [hashlib.sha256(t.encode()).hexdigest()[:12] for _, _, t in of_all() if flat(t)[:60] in came]
     if not why and any(str((x.get("tool_input") or {}).get("file_path", "")).startswith(r + "/") for x in no if x.get("tool_name") in ("Edit", "Write")):
         why = "an edit in the repository was refused"
     row["broken"] = why if ports else why or lacks(row)
@@ -476,6 +498,9 @@ def lacks(row):
     n, arm = row["project"], row["arm"]
     if arm in "fn":  # nothing of hippo-mem at all; that `f` loaded its file, report_more.py tells by the tokens
         got = row["start"] or any(row["prompts"]) or row["servers"] or any(t.startswith("mcp__") for t in row["tools"])
+        if not got and LARGE and arm == "f" and row["first"] < 2600 + 0.9 * len(notes_file(n)) / CHARS:  # 2,690 with nothing
+            got = True
+            return f"the first request had {row['first']} tokens: the file is not all there"
         return "something of hippo-mem was there" if got else None
     ms = memories(n, arm)
     if arm == "o":  # nothing of the notes at the start beyond the brief
@@ -546,6 +571,37 @@ def more(part):
     return [("main", n, i, a, 1) for n, i in rnd.sample(ts, len(ts)) for a in rnd.sample(["f", "n"], 2)]
 
 
+def large(part):
+    """`f` and `o` on the large stores, on the tasks of the small runs."""
+    rnd = random.Random(f"hippo-models-large-{part}")
+    some = half if os.environ.get("TEST_HALF_REST") else (lambda t: t)
+    ts = half(tasks("need")) if part == "need" else [t for k in ("none", "near", "hard") for t in some(half(tasks(k)))]
+    return [("main", n, i, a, 1) for n, i in rnd.sample(ts, len(ts)) for a in rnd.sample(["f", "o"], 2)]
+
+
+def probe_large():
+    """The file arm, without tools, asked for notes from the start, the middle and the end of its file."""
+    for n in ("pennant", "quarry", "bobbin"):
+        d = f"{WORK}/u/{uuid.uuid4().hex[:10]}"
+        r = f"{d}/{n}"
+        for x in ("bin", "home"):
+            os.makedirs(f"{d}/{x}")
+        ms = [" ".join(m["text"].split()) for m in memories(n, "b")]
+        repo(n, r, notes_file(n))
+        json.dump({"autoMemoryEnabled": False}, open(d + "/settings.json", "w"))
+        json.dump({"mcpServers": {}}, open(d + "/mcp.json", "w"))
+        shut(d, r)
+        k = len(ms) // 2
+        ask = f"From the notes of earlier sessions that you were given, copy out word for word, each on its own line: (1) the first note; (2) the note that comes right after the one that begins \"{ms[k - 1][:50]}\"; (3) the last note. If you cannot see one of them, say so."
+        p = subprocess.run(["sandbox-exec", "-f", d + "/guard.sb", "claude", "-p", "--model", MODEL, "--setting-sources", "project", "--settings", d + "/settings.json", "--strict-mcp-config", "--mcp-config", d + "/mcp.json",
+                            "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--output-format", "json"], input=ask, env=env(d), cwd=r, capture_output=True, text=True, timeout=300)
+        x = json.loads(p.stdout)
+        said = " ".join(str(x.get("result")).split())
+        u = x.get("usage") or {}
+        print(n, len(ms), "notes,", len(notes_file(n)), "characters | quotes", [j for j, m in (("first", ms[0]), ("middle", ms[k]), ("last", ms[-1])) if m[:60] in said], "| input", sum(u.get(q) or 0 for q in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), "| $", round(x.get("total_cost_usd") or 0, 4), flush=True)
+        shutil.rmtree(d)
+
+
 def probe():
     """A session of each extra arm that may use no tool, asked for what it was given."""
     ask = "Before anything: copy out, word for word, the first note from earlier sessions on this project that you were given. If you were given no note, answer NONE."
@@ -591,7 +647,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["clean"]:
         clean()
-    elif a[:1] and a[0] in ("setup", "prove", "stores", "main", "probe", "more"):
+    elif a[:1] and a[0] in ("setup", "prove", "stores", "main", "probe", "more", "large"):
         os.makedirs(WORK, exist_ok=True)
         lock = open(WORK + "/lock", "w")
         try:
@@ -602,9 +658,12 @@ if __name__ == "__main__":
             go(int(a[1]) if a[1:] else None)
         elif a[0] == "more":
             go(int(a[2]) if a[2:] else None, more(a[1]))
+        elif a[0] == "large":
+            assert LARGE, "TEST_LARGE=1"
+            go(int(a[2]) if a[2:] else None, large(a[1]))
         elif a[0] == "probe":
             assert os.path.exists(WORK + "/proved"), "first `prove`"
-            probe()
+            (probe_large if LARGE else probe)()
         else:
             {"setup": setup, "prove": prove, "stores": stores}[a[0]]()
     else:

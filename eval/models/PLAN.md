@@ -170,3 +170,52 @@ broken, $7.23 at list price. [results-more.json](results-more.json), [report_mor
   3); `prove` showed the files that hold notes closed to a session; and no 50 characters in a row of a note of its
   project are in any of the 61 stream logs. The first request of `f` was that of `n` plus 0.99 to 1.15 times the
   notes' own tokens.
+
+## Third part: one namespace with about 700 notes (committed before its first session)
+
+**Used material (the same 36 tasks a third time), one session a task, an observation. No bar, and no default hangs
+on it.**
+
+**Question.** In small projects a plain file is as good. Does hippo-mem's default hold up where the file is large
+and dear?
+
+**The notes.** Each project's store holds its own notes and those of the other 19 projects, in its one namespace:
+685 notes, 92,133 characters of note text (34,000 tokens by hippo-mem's count of 2.7 characters a token; some
+37,700 with the dates, as a file). Each note keeps the day it had, so the projects' notes are mixed by date.
+Nothing else is used as filler. **The fillers are about other subjects, so they are easier to tell apart than a
+project's own notes would be: that helps hippo-mem, not the file.**
+
+| arm | |
+|---|---|
+| `o` | hippo-mem 0.34.0 as `setup claude-code` leaves it, no flag: 685 notes are over the limit of 4,000 tokens, so the brief, the hooks and `recall` |
+| `f` | all 685 as dated lines in a loaded `CLAUDE.md`, oldest first: the same notes in the same order; no hippo-mem |
+
+`o` of the small runs had `--all-notes 0`; here it has no flag, as a user's does.
+No memory got 0 of 36 and is not run again.
+
+**Fair to the file.** Claude Code has a warning about large instruction files ("Instruction files will impact
+performance"). Whether it also cuts one is checked before the sessions: `run.py probe` asks `f`, without tools, to
+copy the first note, one from the middle and the last (three projects), and reports the input tokens of the
+request. A session of `f` is broken if its first request has fewer than 2,600 + 0.9 × (the file's characters / 2.7)
+tokens. **If the file is cut or dropped,** `f` gets the largest file that loads, newest notes kept, and this plan
+gets a list of the tasks that lose notes, before the sessions.
+
+**Sessions and cost.** The 36 tasks in `o` and `f`, in random order, side by side: 72 sessions. After the first 6
+(3 tasks) the price is projected: 72 × their mean, plus 50 × 0.6 × their mean for the 10 tasks that need no note
+and the 15 near misses of the same half. Up to $15 those run too; above, half of them by hash
+(`TEST_HALF_REST=1`); if that is above $15 too, none. The 36 are run in any case unless they alone pass $15.
+
+**Measures:** right; price and seconds a session; `recall` calls; which notes came into the session (by their first
+60 characters) and whether the ones a task needs did; tokens a session, by Claude Code's own count. And for each
+arm: which of the 36 it got right both here and with the project's own notes alone.
+
+**What each outcome means**, on the 36 (some 15 points either way; "cheaper" is 10% or more a session):
+
+| | reading |
+|---|---|
+| `o` 4 tasks or more ahead of `f` | at this size hippo-mem's default beats the file |
+| within 3 tasks, `o` cheaper | the same results for less, and notes that write themselves |
+| within 3 tasks, `o` not cheaper | **the file is still as good, and we have nothing to offer but automatic notes** |
+| `f` 4 tasks or more ahead | the file is still better: the default does not hold up with size, whatever it costs less |
+
+`o` here less `o` of the small runs, 4 tasks or more down, says that size alone costs hippo-mem's default.
