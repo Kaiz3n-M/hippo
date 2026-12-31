@@ -958,6 +958,9 @@ fn searched<'a>(text: &'a str, key: Option<&str>) -> std::borrow::Cow<'a, str> {
 /// from its notes (see `playbook`), so neither changes the other's scores.
 const PLAYBOOKS: &str = "\u{1}playbooks";
 
+/// How long the writing of a snapshot waits for the write lock.
+const SNAPSHOT_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+
 // What a test does between reading for a snapshot and writing it.
 #[cfg(test)]
 thread_local! {
@@ -1337,7 +1340,8 @@ impl NsIndex {
         epoch: i64,
         gone: i64,
     ) -> Option<NsIndex> {
-        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch || d.i64()? != gone {
+        if &d.bytes::<8>()? != snapshot::MAGIC || d.string()? != tag || d.i64()? != epoch || d.i64()? != gone
+        {
             return None;
         }
         let mut idx = NsIndex::fresh();
@@ -2375,7 +2379,11 @@ impl Engine {
         // Under the write lock, nothing can be deleted between the question
         // and the rename; what is deleted after it takes the file with it.
         let gate = || {
-            let tx = self.begin().ok()?;
+            // A snapshot is not worth a long wait: the next process writes it.
+            busy::wait(&self.conn, SNAPSHOT_WAIT.min(self.lock_wait.get())).ok()?;
+            let tx = self.begin();
+            let _ = busy::wait(&self.conn, self.lock_wait.get());
+            let tx = tx.ok()?;
             (self.lost().is_none() && gone_of(&self.conn, ns) == idx.gone).then_some(tx)
         };
         if let Ok(true) = snapshot::write_atomic(&path, |e| idx.encode(e, &tag, self.epoch), gate) {
@@ -7178,7 +7186,9 @@ pub mod tests {
             for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
                 if e.path().is_dir() {
                     todo.push(e.path());
-                } else if std::fs::read(e.path()).is_ok_and(|b| b.windows(word.len()).any(|w| w == word.as_bytes())) {
+                } else if std::fs::read(e.path())
+                    .is_ok_and(|b| b.windows(word.len()).any(|w| w == word.as_bytes()))
+                {
                     found.push(e.file_name().to_string_lossy().into_owned());
                 }
             }
@@ -8011,8 +8021,12 @@ pub mod tests {
                             // aside: the others' `forget` deletes snapshots.
                             let tag = e.snapshot_tag().unwrap();
                             let aside = path.with_extension("aside");
-                            snapshot::write_atomic(&aside, |s| e.indexes["d"].encode(s, &tag, e.epoch), || Some(()))
-                                .unwrap();
+                            snapshot::write_atomic(
+                                &aside,
+                                |s| e.indexes["d"].encode(s, &tag, e.epoch),
+                                || Some(()),
+                            )
+                            .unwrap();
                         }
                     }
                     e

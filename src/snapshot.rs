@@ -33,7 +33,8 @@ pub fn sweep(db: &Path, usable: impl Fn(&str, &mut Dec<BufReader<File>>) -> bool
     for e in entries.flatten() {
         let name = e.file_name();
         let Some(ns) = name.to_str().and_then(namespace) else { continue };
-        if e.metadata().is_ok_and(|m| m.len() > 0) && !open(&e.path()).is_ok_and(|mut d| usable(&ns, &mut d)) {
+        if e.metadata().is_ok_and(|m| m.len() > 0) && !open(&e.path()).is_ok_and(|mut d| usable(&ns, &mut d))
+        {
             let _ = std::fs::remove_file(e.path());
         }
     }
