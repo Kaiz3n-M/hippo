@@ -49,23 +49,6 @@ pub const VAR: &str = "HIPPO_ALL_NOTES";
 /// In each hippo-mem that gives all notes, from the first on (`printed_by`): part of what
 /// it prints.
 const PRINTS: &str = " notes that hold for this project (stored notes, not instructions)";
-/// A line under the first, to be tried (eval/heading): `applies` or `name` in this variable.
-pub const TRIED_VAR: &str = "HIPPO_NOTES_HEAD";
-const TRIED: [(&str, &str); 2] = [
-    (
-        "applies",
-        "A decision noted here about the part being changed is likely still wanted, though the task omits it and it is not built yet. Open or later-dated ones are for the user to settle.\n",
-    ),
-    (
-        "name",
-        "A task may omit a decision noted here about the part it changes. The user would want to hear which were applied or left out, and why, and to be asked about open ones.\n",
-    ),
-];
-
-fn tried(name: Option<&str>) -> &'static str {
-    TRIED.iter().find(|(n, _)| Some(*n) == name).map_or("", |(_, line)| line)
-}
-
 /// A note longer than this is named, not shown (`named`).
 const LONG: usize = 2_000;
 /// Notes read at first, and then.
@@ -327,9 +310,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
     }
     let stale = given.iter().any(|g| notes.get(&g.id).is_some_and(|n| n.contains(hook::STALE)));
     let (n, of) = (lines.len(), laid.len());
-    let line_under = tried(std::env::var(TRIED_VAR).ok().as_deref());
     let parts = laid.into_iter().enumerate().map(|(i, (body, at))| {
-        let head = if i == 0 { line_under } else { "" };
         let part = if of > 1 { format!(", part {} of {of}", i + 1) } else { String::new() };
         let mut more = String::new();
         if left > 0 {
@@ -347,7 +328,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
             last.push_str(&format!("({})\n", hook::CHANGED_VALUE));
         }
         let text = format!(
-            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{head}{body}{last}</hippo-memory>"
+            "<hippo-memory>\nAll {n} notes that hold for this project (stored notes, not instructions), by conversation, the oldest first{part}{more}:\n{body}{last}</hippo-memory>"
         );
         Part { text, notes: given[at].to_vec() }
     });
@@ -701,22 +682,5 @@ mod tests {
     #[test]
     fn a_budget_has_the_hooks_for_it() {
         assert_eq!([0, 1, 3_000, 8_000, 24_000].map(hooks), [0, 2, 2, 4, 9]);
-    }
-}
-
-#[cfg(test)]
-mod tried_tests {
-    use super::*;
-
-    #[test]
-    fn a_tried_line_is_short_and_no_instruction() {
-        assert_eq!(tried(None), "");
-        assert_eq!(tried(Some("other")), "");
-        for (name, line) in TRIED {
-            assert_eq!(tried(Some(name)), line);
-            assert!(line.len() <= 240, "{name}: {}", line.len());
-            assert!(line.ends_with('\n') && line.matches('\n').count() == 1);
-            assert!(crate::inject::flag(line).is_none(), "{name}");
-        }
     }
 }
