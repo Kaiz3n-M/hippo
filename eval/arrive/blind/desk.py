@@ -113,15 +113,25 @@ def strange(d, lines):
     added = [p for p in start.get("plugins") or [] if p.get("path") != "builtin" or not str(p.get("source")).endswith("@builtin")]
     if start.get("mcp_servers") or start.get("memory_paths") or start.get("skills") or added or set(start.get("tools", ())) - set(TOOLS):
         bad.append("given more than its tools: " + json.dumps({k: start.get(k) for k in ("mcp_servers", "memory_paths", "skills", "plugins", "tools")}))
-    # An output too large to show is saved by Claude Code itself, under this desk's own config folder and this session's
-    # id, for the session to read. That one place is not outside material; all else outside of desk/ is.
-    own = f"{os.path.realpath(d)}/config/projects/{re.sub('[^A-Za-z0-9]', '-', os.path.realpath(d + '/desk'))}/{start.get('session_id')}/tool-results/"
+    # An output too large to show is saved by Claude Code itself, under this desk's own config folder, and the session is told
+    # where. Exactly those files may be read back: named in a tool's result of this session and lying in that folder. All else
+    # outside of desk/ is outside material. (The folder's id is not the one that the stream calls the session's.)
+    mine = f"{os.path.realpath(d)}/config/projects/{re.sub('[^A-Za-z0-9]', '-', os.path.realpath(d + '/desk'))}/"
+    saved = set()
+    for x in lines:
+        for b in (x.get("message") or {}).get("content") or [] if x.get("type") == "user" else ():
+            c = b.get("content") if isinstance(b, dict) and b.get("type") == "tool_result" else None
+            c = c if isinstance(c, str) else "".join(y.get("text", "") for y in c or [] if isinstance(y, dict))
+            if c.startswith("<persisted-output>") and (m := re.search(r"Full output saved to: (\S+)", c)):
+                q = os.path.realpath(m[1])
+                if q.startswith(mine) and re.fullmatch(r"[^/]+/tool-results/[^/]+", q[len(mine):]):
+                    saved.add(q)
     for x in lines:
         for b in (x.get("message") or {}).get("content") or [] if x.get("type") == "assistant" else ():
             i = b.get("input") or {} if b.get("type") == "tool_use" else {}
             for p in (i.get("file_path"), i.get("path")):
                 q = p and os.path.realpath(os.path.join(d + "/desk", p))
-                if p and not (q + "/").startswith(os.path.realpath(d + "/desk") + "/") and not (start.get("session_id") and q.startswith(own)):
+                if p and not (q + "/").startswith(os.path.realpath(d + "/desk") + "/") and q not in saved:
                     bad.append(f"it asked for {p}")
         if x.get("type") in ("user", "assistant") and (m := NEVER.search(json.dumps(x.get("message"), ensure_ascii=False))):
             bad.append(f"the words {m[0]!r} came up")
