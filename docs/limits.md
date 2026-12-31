@@ -55,7 +55,8 @@
   By default hippo-mem did not show every note that was needed. With [all notes](configuration.md#all-notes) at the
   session start, a setting for up to 24,000 tokens, it reached 68 of 81, at 2.6 times the cost of a session by default.
   A store that is larger can't have it. Small projects have all notes by default since 0.34.0, up to 4,000 tokens; there a loaded
-  `CLAUDE.md` with the same notes [did as well](benchmarks.md#small-projects-with-all-notes) as hippo-mem (36 and 37 of 71 tasks). One note over the limit, a session starts with the brief again.
+  `CLAUDE.md` with the same notes [did as well](benchmarks.md#small-projects-with-all-notes) as hippo-mem (36 and 37 of 71 tasks).
+  Those were sessions with Claude Haiku 5.5; with Sonnet 5.6 all notes and the default [came out level](benchmarks.md#small-projects-with-all-notes). One note over the limit, a session starts with the brief again.
 - **Not all parts of a decision reach the agent.** Since 0.31.0 notes from the same
   conversation come along where two are shown; at half of the tasks of a test a part was still
   missing, and a third of the notes that came along were about something else

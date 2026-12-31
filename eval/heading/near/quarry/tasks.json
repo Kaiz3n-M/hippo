@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "customers want one paper with everything on it. let quote() in quarry/pricing.py also take delivery=None, a tuple (km, town), and when it is given put a line ('delivery', amount) into lines, counted into net like the others. nothing else changes."
+  ]
+ }
+]

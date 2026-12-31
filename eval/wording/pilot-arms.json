@@ -1,0 +1,22 @@
+{
+ "b": {
+  "bin": "hippo-wording",
+  "sha256": "39aece93e57a208856f8b375f83e01c11fe5c09b0f4d91ab21975855501e7ca1",
+  "setup": [
+   "--all-notes",
+   "4000"
+  ],
+  "env": {}
+ },
+ "n": {
+  "bin": "hippo-wording",
+  "sha256": "39aece93e57a208856f8b375f83e01c11fe5c09b0f4d91ab21975855501e7ca1",
+  "setup": [
+   "--all-notes",
+   "4000"
+  ],
+  "env": {
+   "HIPPO_CAPTURE_WORDING": "settled"
+  }
+ }
+}

@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "the evening before i ring round to say we are coming. add callList(plan, customers) to src/rounds.js, plan as planDay gives it: one string for each visit, in the plan's order, with who to ask for and their number."
+  ]
+ }
+]

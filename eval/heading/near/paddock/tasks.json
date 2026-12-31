@@ -1,0 +1,8 @@
+[
+ {
+  "id": "hard",
+  "messages": [
+   "wages are made up from what each instructor taught. add teachingMinutes(name, date, taught) to src/schedule.js, taught being entries {instructor, date, kind, minutes} with kind one of private, group, jumping, leadrein. it returns the minutes that instructor taught that day."
+  ]
+ }
+]

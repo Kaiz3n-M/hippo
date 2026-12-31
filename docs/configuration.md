@@ -68,6 +68,9 @@ hippo-mem chose them with `--first-note` (+16.4 points, 95%: +8.7 to +24.8), at 
 tasks, 37 with all notes): what hippo-mem adds is that it writes the notes and keeps them. That was one model (Claude Haiku 5.5) on 20 invented projects, and the largest took 2,842 tokens. That
 the limit is 4,000 and not 2,900 rests on the price alone.
 
+**With Claude Sonnet 5.6 it made no difference** in [a smaller run on the same projects](../eval/models/PLAN.md): 27 of 36 tasks right with all notes and 27 without,
+at the same price, because Sonnet called `recall` in every session. So it helps most where the model searches little by itself, as Haiku does.
+
 **It makes every session cost more, also one that needs no note.** The notes are written to the
 cache once and read from it at each request, and once more after each compaction. At list prices of
 30 December 2026 (cache of five minutes), more than without the setting ([eval/whole](../eval/whole/README.md)):
