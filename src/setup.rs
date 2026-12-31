@@ -440,22 +440,35 @@ fn flag_of(command: &str, flag: &str) -> Option<usize> {
     words.nth(1)?.parse().ok()
 }
 
-/// The budget that `--all-notes` set up in these settings.
+/// The budget that `--all-notes` set up in these settings; 0: turned off.
 fn all_notes(settings: &Value) -> Option<usize> {
     starts(settings).into_iter().find_map(|c| flag_of(c, "--all-notes"))
 }
 
-/// The same of the user's settings; None without our hooks there.
-pub fn all_notes_here() -> Option<usize> {
+/// The same of the user's settings; None without our hooks there, Some(None) where they
+/// are of a hippo-mem that did not write one.
+pub fn all_notes_here() -> Option<Option<usize>> {
     let settings = read_config(&settings_path());
-    (!starts(&settings).is_empty()).then(|| all_notes(&settings).unwrap_or(0))
+    (!starts(&settings).is_empty()).then(|| all_notes(&settings))
 }
 
-/// `--all-notes` in the session start hook, and the further ones it needs.
+/// Whether `HIPPO_ALL_NOTES=0` turns it off for sessions at `cwd`: by Claude Code's settings,
+/// which count before what is set where this runs.
+pub fn all_notes_off(cwd: Option<&str>) -> bool {
+    let files = hook_files(cwd);
+    let set = files.iter().rev().map(|f| &f["env"][crate::whole::VAR]).find(|v| !v.is_null());
+    let set = set.map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
+    set.or_else(|| std::env::var(crate::whole::VAR).ok()).is_some_and(|v| v.trim().parse() == Ok(0))
+}
+
+/// The budget to write into `settings`: as given, as it is there, or the default.
+fn budget_for(given: Option<usize>, settings: &Value) -> usize {
+    given.or_else(|| all_notes(settings)).unwrap_or(crate::whole::DEFAULT).min(crate::whole::MOST)
+}
+
+/// `--all-notes` in the session start hook, and the further ones it needs. 0 is written
+/// too: without it, a later `setup` would take it for never set.
 fn give_all(specs: &mut Vec<HookSpec>, exe: &Path, tokens: usize) {
-    if tokens == 0 {
-        return;
-    }
     let arg = format!("session-start --all-notes {tokens}");
     for h in specs.iter_mut().filter(|h| h.event == "SessionStart") {
         h.handler["command"] = json!(hook_command(exe, &arg, None));
@@ -1399,7 +1412,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     let old: Vec<String> = our_servers(!o.dry_run).into_iter().filter(|n| *n != name).collect();
     let add = !o.remove && !o.no_hooks;
     let mut specs = claude_specs(&exe);
-    let tokens = o.all_notes.or_else(|| all_notes(&read_config(&path)));
+    let before = read_config(&path);
     let most = crate::whole::MOST;
     if let Some(n) = o.all_notes.filter(|n| *n > most && !o.remove) {
         println!("    --all-notes {n}: {most} tokens are the most; set to {most}");
@@ -1407,7 +1420,15 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if o.no_hooks && o.all_notes.is_some_and(|n| n > 0) {
         println!("    --all-notes needs the hooks: with --no-hooks nothing of it is set up");
     }
-    give_all(&mut specs, &exe, tokens.unwrap_or(0).min(most));
+    if add && o.all_notes.is_none() && all_notes(&before).is_none() {
+        println!(
+            "    {} a project's notes fit {} tokens, a session starts with all of them. Off: {} setup claude-code --all-notes 0",
+            if starts(&before).is_empty() { "While" } else { "New: while" },
+            crate::count(crate::whole::DEFAULT),
+            crate::onboard::command_name()
+        );
+    }
+    give_all(&mut specs, &exe, budget_for(o.all_notes, &before));
     let mut no_look = None;
     if add {
         match looks(&read_config(&path), &name) {
@@ -3286,8 +3307,7 @@ pub fn claude_preview(remove: bool, no_hooks: bool, tokens: Option<usize>) -> Re
     let ours = our_servers(true);
     let add = !remove && !no_hooks;
     let mut specs = claude_specs(&exe);
-    let tokens = tokens.or_else(|| all_notes(&before)).unwrap_or(0);
-    give_all(&mut specs, &exe, tokens.min(crate::whole::MOST));
+    give_all(&mut specs, &exe, budget_for(tokens, &before));
     if add && let Ok(l) = looks(&before, &name) {
         specs.extend(l);
     }
@@ -3584,7 +3604,7 @@ mod tests {
         };
         let mine = json!({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "date"}]}]}});
         let plain = set(mine.clone(), 0);
-        assert_eq!((all_notes(&plain), starts(&plain).len()), (None, 1));
+        assert_eq!((all_notes(&plain), starts(&plain).len()), (Some(0), 1), "off is written");
         let on = set(plain.clone(), 24_000);
         assert_eq!((all_notes(&on), starts(&on).len()), (Some(24_000), crate::whole::hooks(24_000)));
         assert!(starts(&on)[1].ends_with("hook session-start --all-notes 24000 --part 2"));
@@ -3592,6 +3612,30 @@ mod tests {
         assert_eq!(set(on.clone(), 2_000), set(plain.clone(), 2_000), "fewer");
         assert_eq!(set(on.clone(), 0), plain, "off");
         assert_eq!(with_nested_hooks(on, &[], false), mine);
+    }
+
+    /// Every hook of a new setup names the program as a shell reads it, and is known again.
+    #[test]
+    fn the_hooks_for_all_notes_are_quoted() {
+        let (exe, word) = match cfg!(windows) {
+            true => (r"C:\Program Files\hippo\hippo-mem.exe", r#""C:/Program Files/hippo/hippo-mem.exe""#),
+            false => ("/opt/my tools/hippo-mem", r#""/opt/my tools/hippo-mem""#),
+        };
+        let mut s = claude_specs(Path::new(exe));
+        let tokens = budget_for(None, &Value::Null);
+        give_all(&mut s, Path::new(exe), tokens);
+        let on = with_nested_hooks(json!({}), &s, true);
+        let head = format!("{word} hook session-start --all-notes 4000");
+        assert_eq!(starts(&on), [head.clone(), format!("{head} --part 2"), format!("{head} --part 3")]);
+        assert!(starts(&on).into_iter().all(namesake::is_our_hook));
+        assert_eq!((parts_missing(&on), budget_for(None, &on)), (None, 4_000));
+        let set = |n: usize| {
+            json!({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+            "command": format!("{word} hook session-start --all-notes {n}")}]}]}})
+        };
+        assert_eq!([0, 1_500, 24_000].map(|n| budget_for(None, &set(n))), [0, 1_500, 24_000], "kept");
+        assert_eq!((budget_for(Some(0), &on), budget_for(Some(90_000), &on)), (0, 24_000), "as given");
+        assert_eq!(with_nested_hooks(on, &[], false), json!({}));
     }
 
     #[test]

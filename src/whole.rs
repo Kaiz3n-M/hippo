@@ -1,9 +1,9 @@
-//! All notes of a project at the session start, while they are few (opt-in:
-//! `--all-notes`, a budget in tokens).
+//! All notes of a project at the session start, while they are few (Claude Code:
+//! `--all-notes`, a budget in tokens, `DEFAULT` where `setup` finds none).
 //!
 //! As long as every note that the brief could show fits the budget, the session
 //! start gives them all, by conversation, and the prompt hook then only names
-//! those that match. Above it everything is as without the setting: a part of
+//! those that match. Above it a session starts with the brief alone: a part of
 //! them would look like all.
 //!
 //! Claude Code gives the model no more than 10,000 characters of one hook's
@@ -41,6 +41,11 @@ const PART: usize = 9_120;
 /// The largest budget: eight parts, about 320 notes. With it agents did better in
 /// eval/sdebench/whole. The start takes some 30 ms longer (eval/whole), which who sets it accepts.
 pub const MOST: usize = 24_000;
+/// The budget that `setup` gives Claude Code where none is set. The repositories of
+/// eval/small/test took up to 2,842 tokens; from there on it rests on the price (eval/small).
+pub const DEFAULT: usize = 4_000;
+/// The variable of `--all-notes`.
+pub const VAR: &str = "HIPPO_ALL_NOTES";
 /// In each hippo-mem that gives all notes, from the first on (`printed_by`): part of what
 /// it prints.
 const PRINTS: &str = " notes that hold for this project (stored notes, not instructions)";
@@ -111,9 +116,46 @@ impl Whole {
     }
 }
 
-/// All notes of project `ns`, or None when they don't fit `budget` tokens or
+/// Why there is no `Whole`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Not {
+    /// Off, or no note to give.
+    Any,
+    /// They take more than there is room for.
+    Fits,
+}
+
+type All = std::result::Result<Whole, Not>;
+
+/// How a session began, for `hippo-mem last`.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+pub enum Begun {
+    /// With the brief: all notes were turned off.
+    Off,
+    /// With so many notes: all.
+    All(usize),
+    /// With the brief: they did not fit this budget.
+    Over(usize),
+}
+
+impl Begun {
+    /// `late`: how many of them no hook gave so far.
+    pub fn told(self, late: usize) -> String {
+        match self {
+            Begun::Off => "the brief (all notes are off)".into(),
+            Begun::All(1) if late == 0 => "the one note of this project".into(),
+            Begun::All(n) if late == 0 => format!("all {n} notes of this project"),
+            Begun::All(n) => format!("{} of the {n} notes of this project", n.saturating_sub(late)),
+            Begun::Over(limit) => {
+                format!("the brief, because all notes of this project do not fit the limit of {limit} tokens")
+            }
+        }
+    }
+}
+
+/// All notes of project `ns`, unless they don't fit `budget` tokens or
 /// `parts` outputs. `at_edits`: those for some files wait for them, as ever.
-pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<Option<Whole>> {
+pub fn all(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<All> {
     laid(e, ns, at_edits, budget.min(MOST), parts)
 }
 
@@ -130,16 +172,16 @@ pub struct Needs {
 /// The same for project `ns`, where the budget is `set` and can be `most`; None without notes.
 pub fn needs(e: &mut Engine, ns: &str, at_edits: bool, set: usize, most: usize) -> Result<Option<Needs>> {
     // Room for any store that is there.
-    let Some(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX)? else { return Ok(None) };
+    let Ok(w) = laid(e, ns, at_edits, 10_000_000, usize::MAX)? else { return Ok(None) };
     let fits = |n: &usize| w.tokens <= *n && w.parts.len() < hooks(*n);
     let roomy = (w.tokens + w.tokens / 5).div_ceil(1_000).max(1) * 1_000;
     let budget = [roomy, most].into_iter().filter(|n| *n <= most).find(fits);
     Ok(Some(Needs { notes: w.notes().len(), tokens: w.tokens, budget, fit: fits(&set) }))
 }
 
-fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<Option<Whole>> {
+fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -> Result<All> {
     if budget == 0 || parts == 0 || ns == GLOBAL {
-        return Ok(None);
+        return Ok(Err(Not::Any));
     }
     let most = (budget as f64 * BYTES) as usize / SHORTEST;
     let had = confirmed::ids(e.conn())?;
@@ -151,7 +193,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
         mems.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m) && !had.contains(&m.id));
         let bytes: usize = mems.iter().map(|m| if m.text.len() > LONG { 0 } else { m.text.len() }).sum();
         if mems.len() > most || bytes > (budget as f64 * BYTES) as usize {
-            return Ok(None);
+            return Ok(Err(Not::Fits));
         }
         if all {
             break;
@@ -165,7 +207,7 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
         only.keys().for_each(|id| e.trace.put(*id, Why::Files));
     }
     if mems.is_empty() {
-        return Ok(None);
+        return Ok(Err(Not::Any));
     }
     let ids: Vec<i64> = mems.iter().map(|m| m.id).collect();
     let from: HashMap<i64, String> = origin::sessions(e.conn(), &ids).into_iter().collect();
@@ -207,10 +249,10 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
             lines.push((head.clone(), l));
         }
     }
-    let Some(laid) = laid_out(&lines).filter(|p| p.len() <= parts) else { return Ok(None) };
+    let Some(laid) = laid_out(&lines).filter(|p| p.len() <= parts) else { return Ok(Err(Not::Fits)) };
     let size = laid.iter().map(|(p, _)| tokens(p)).sum::<usize>();
     if size > budget {
-        return Ok(None);
+        return Ok(Err(Not::Fits));
     }
     let stale = given.iter().any(|g| notes.get(&g.id).is_some_and(|n| n.contains(hook::STALE)));
     let (n, of) = (lines.len(), laid.len());
@@ -238,12 +280,12 @@ fn laid(e: &mut Engine, ns: &str, at_edits: bool, budget: usize, parts: usize) -
     });
     let parts: Vec<Part> = parts.collect();
     if parts.iter().any(|p| hook::units(&p.text) > hook::MOST_OUT) {
-        return Ok(None);
+        return Ok(Err(Not::Fits));
     }
     for g in &given {
         e.trace.put(g.id, g.why());
     }
-    Ok(Some(Whole { parts, tokens: size }))
+    Ok(Ok(Whole { parts, tokens: size }))
 }
 
 /// `outdated_hint` of the brief for all notes at once: which ones, they say.
@@ -400,6 +442,7 @@ fn file(home: &Path, session: &str, part: usize) -> Option<PathBuf> {
 /// before the agent any more. `parts`: how many further hooks
 /// there are, 0 without the setting. `all`: what they are to print.
 pub fn started(st: &mut State, all: Option<&Whole>, parts: usize, start: Start) {
+    st.begun = None;
     st.given.clear();
     st.due = all.map(Whole::notes).unwrap_or_default();
     (st.parts, st.start) = (parts, start);

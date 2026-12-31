@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Changed
+
+- **Claude Code: while a project's notes fit 4,000 tokens, a session starts with all of them.** `hippo-mem setup claude-code` sets it up, with
+  two more session start hooks. In a test on 20 invented projects, agents did what an earlier conversation had decided in 49% of 213 sessions, against 32%
+  where hippo-mem chose the notes (+16.4 points, 95%: +8.7 to +24.8), at 5% more a session. A loaded `CLAUDE.md` with the same notes
+  did as well (36 of 71 tasks, all notes 37). It was one model, Claude Haiku 5.5, and the largest project took 2,842 tokens: from 2,900 to 4,000 the limit
+  rests on the price ([docs](docs/configuration.md#all-notes), [test](eval/small/test/README.md)).
+  - **If you are set up already, nothing changes until you run `setup` again**, and then it says so. A number set with `--all-notes` stays.
+  - **Off:** `hippo-mem setup claude-code --all-notes 0`, which later setups now keep. Before, it was not written down: if you had turned it
+    off, do so once more. `HIPPO_ALL_NOTES=0`, for example in one project's settings, wins over the hooks.
+  - One note over the limit, and a session starts with the brief as before. `hippo-mem doctor` says how near a project is, and what would hold
+    all its notes; `hippo-mem last` says what the session began with. `doctor` also says if the hooks are from an earlier version.
+  - The plugin and other agents start with the brief, as before.
+
 ### Fixed
 
 - `hippo-mem setup claude-code` ended in a panic if `.claude.json` was JSON of another form than Claude Code writes (`[]`,

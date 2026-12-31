@@ -1080,7 +1080,9 @@ fn an_event_of_the_wrong_kind_is_named_and_not_passed_over() {
         std::fs::write(&file, json!({"hooks": {event: null}}).to_string()).unwrap();
         let (code, said) = run(&["setup", agent]);
         assert_eq!(code, 0, "{agent}: {said}");
-        assert_eq!(h.json(&file)["hooks"][event].as_array().map(Vec::len), Some(1), "{agent}: {said}");
+        // Claude Code's start has further ones, for all notes.
+        let ours = if agent == "claude-code" { 3 } else { 1 };
+        assert_eq!(h.json(&file)["hooks"][event].as_array().map(Vec::len), Some(ours), "{agent}: {said}");
         std::fs::remove_file(&file).unwrap();
     }
 }
@@ -1365,7 +1367,9 @@ fn versions_by_name_know_each_others_entries() {
         assert_eq!(servers.as_object().unwrap().len(), 2, "{servers}");
         assert_eq!(servers["hippo-mem"]["command"], b.display().to_string());
         let hooks = h.json(&h.at("claude/settings.json"))["hooks"].to_string();
-        assert_eq!(hooks.matches("hook session-start").count(), 1, "{hooks}");
+        // Each of the three once, by the later program.
+        let of = |x: &PathBuf| hooks.matches(&format!("{} hook session-start", x.display())).count();
+        assert_eq!((hooks.matches("hook session-start").count(), of(b)), (3, 3), "{hooks}");
         h.exe = a.clone();
         let out = h.run_on(&["bin"], &["uninstall"], "");
         let out = String::from_utf8_lossy(&out.stdout).to_string();

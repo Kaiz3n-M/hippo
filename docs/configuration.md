@@ -25,7 +25,7 @@ flag. Flags win over variables.
 | `HIPPO_NO_ATTRIBUTE_CHECK=1` / `--no-attribute-check` | off | answer even when the question asks for an attribute ("who is Miso's vet?", "which Terraform version?") that the best match neither names nor holds a value of (see [the attribute check](how-it-works.md#the-attribute-check)) |
 | `HIPPO_SECOND_LOOK=0` / `--second-look=false` | on | Claude Code: after a command, an edit or a failure, tell the agent a stored note that bears on it. It is read by the server, so set it where the server starts, and restart the agent |
 | `HIPPO_NO_LOOK_BACK=1` / `--no-look-back` | off | don't ask the agent, every few messages, to go through the session for facts it did not save (see [the look back](agents.md#the-look-back)). Set it where the hooks run |
-| `HIPPO_ALL_NOTES=3000` / `--all-notes 3000` | off | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. It takes effect through `hippo-mem setup claude-code`, which adds the hooks for it ([all notes](#all-notes)) |
+| `HIPPO_ALL_NOTES=0` / `--all-notes 3000` | 4000 | Claude Code: give the agent all notes of the project at the session start while they fit this many tokens. `hippo-mem setup claude-code` writes it into the hooks: 4000, the number given, or what an earlier setup had. `HIPPO_ALL_NOTES=0` where the hooks run turns it off whatever they say ([all notes](#all-notes)) |
 | `HIPPO_STOP_MISTAKES=1` / `--stop-mistakes` | off | Claude Code: stop a command or an edit that a memory's `avoid` describes, once per session, and ask about mistakes when the agent stops. Off, `remember` does not offer `avoid` and nothing is stopped. It has to be set for the hooks and for the MCP server (see [known mistakes](how-it-works.md#known-mistakes)) |
 | `HIPPO_SESSIONS_HINT=1` | off | when a message asks about an earlier session, the prompt hook tells the agent how to search them (about 40 tokens, on such messages only; see [past sessions](how-it-works.md#search-of-past-sessions)). Set it where the hooks run |
 | `HIPPO_NO_MANIFEST=1` | off | don't read the repository's manifests into stack facts at session start or in `hippo-mem scan`; the facts already stored for the project are removed the next time either runs (see [project facts from manifests](how-it-works.md#project-facts-from-manifests)) |
@@ -39,19 +39,31 @@ Agent config locations that `hippo-mem setup` honours: `CODEX_HOME` (Codex),
 ## All notes
 
 A session starts with a brief of 1,500 characters, and each message brings the
-few notes that match it. While a project has only some dozens of notes, the
-agent can have them all instead:
+few notes that match it. In Claude Code, while a project's notes take no more than
+4,000 tokens (some 60 to 70 notes), the agent has them all instead:
 
 ```sh
-hippo-mem setup claude-code --all-notes 3000    # tokens; 0 turns it off
+hippo-mem setup claude-code                     # 4,000 tokens, or what was set before
+hippo-mem setup claude-code --all-notes 8000    # another limit, 24,000 at most
+hippo-mem setup claude-code --all-notes 0       # off, also for later setups
 ```
+
+**Set up before 0.34.0?** Nothing changes until you run `setup` again; a number you had set stays. If you had turned it
+off with `--all-notes 0`, do so once more: earlier versions did not write that down. For one project only, put
+`"env": {"HIPPO_ALL_NOTES": "0"}` into its `.claude/settings.json`: it wins over the hooks. The plugin and other agents start with the brief, as before.
 
 As long as all notes of the project fit, a session starts with every one of them, by
 conversation, and the hook on your messages then only gives the numbers of those
-that match. Above the budget all is as without the setting, never a part of the
-notes. What is left out of the brief stays out here too: notes of other
+that match. **Above the limit a session starts with the brief alone**, and the rest is found by search: one note too
+many, and the next session has much less in view. `hippo-mem doctor` says how near a project is and what number
+would hold all its notes, `hippo-mem last` what the last session began with. What is left out of the brief stays out here too: notes of other
 projects, ended and replaced ones, those that read like instructions; secrets
 are masked, and notes for certain files wait for those files.
+
+**In [one test](../eval/small/test/README.md) agents did more as it had been decided**: in 49% of 213 sessions with all notes, in 32% where
+hippo-mem chose them (+16.4 points, 95%: +8.7 to +24.8), at 5% more a session. A `CLAUDE.md` with the same notes that Claude Code loads did as well (36 of 71
+tasks, 37 with all notes): what hippo-mem adds is that it writes the notes and keeps them. That was one model (Claude Haiku 5.5) on 20 invented projects, and the largest took 2,842 tokens. That
+the limit is 4,000 and not 2,900 rests on the price alone.
 
 **It makes every session cost more, also one that needs no note.** The notes are written to the
 cache once and read from it at each request, and once more after each compaction. At list prices of
@@ -63,16 +75,16 @@ cache once and read from it at each request, and once more after each compaction
 | 110 | about 7,000 | $0.0009 / $0.035 | $0.0029 / $0.076 |
 | 320 | about 22,000 | $0.0028 / $0.11 | $0.0091 / $0.24 |
 
-It is therefore off. `hippo-mem setup claude-code`, run in a project, says how many notes it has and what they
-take, and a number to set. `hippo-mem doctor` points to the setting where 8,000 tokens would do for ten notes or more. The most is 24,000. A session also starts later: about 30 ms with 24,000 tokens and
+Hence the limit. `hippo-mem setup claude-code`, run in a project, says how many notes it has and what they
+take. The most that can be set is 24,000. A session also starts later: about 30 ms with 24,000 tokens and
 320 notes, about 10 ms where the notes do not fit, about 1 ms with 3,000 tokens.
 
-**In [one test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided) it helped**: an agent fixed 68 of 81 bugs the way it had been
-decided with all notes at the start, 53 with hippo-mem by default (+18.5 points, 95%: +6.2 to +33.3). A bug fixed cost about twice as much. That was one library
-with some 320 notes and 24,000 tokens, and bugs that the setting was made for. What it does for a small project has not been measured ([eval/sdebench/whole](../eval/sdebench/whole/README.md)).
+**With many notes** it helped in [another test](benchmarks.md#sde-bench-a-bug-fixed-the-way-it-was-decided): an agent fixed 68 of 81 bugs the way it had been
+decided with all notes at the start, 53 with hippo-mem as it was by default (+18.5 points, 95%: +6.2 to +33.3). A bug fixed cost about twice as much. That was one library
+with some 320 notes and 24,000 tokens, and bugs that the setting was made for ([eval/sdebench/whole](../eval/sdebench/whole/README.md)).
 
 Claude Code cuts the output of one hook at 10,000 characters, so `setup` adds
-hooks for the notes, one for each 8,800 characters or so: one at 3,000 tokens, three at
+hooks for the notes, one for each 8,800 characters or so: two at 4,000 tokens, three at
 8,000, eight at 24,000. Only these hooks give the notes. With only the variable set where the
 hooks run, with the plugin, or with settings given by `claude --settings`, which hippo-mem does not see,
 there is none, and a session starts as without the setting. `setup` run again keeps the
