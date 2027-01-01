@@ -3084,6 +3084,8 @@ async fn run() -> Result<()> {
                 let close = mcp::reply(&mut engine, &scope, &query, Some(k), None)?;
                 if close == "no memory" {
                     println!("no memory");
+                } else if let Some(ended) = close.strip_prefix(&format!("no memory\n{}\n", mcp::ENDED)) {
+                    println!("no memory matches; ended, not so any more:\n{ended}");
                 } else {
                     println!("no memory matches; the closest:\n{close}");
                 }
@@ -3560,6 +3562,10 @@ async fn run() -> Result<()> {
                 mark(true),
                 format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
+            // Read-only by itself, it opens and nothing can be saved.
+            if db.is_file() && std::fs::OpenOptions::new().append(true).open(&db).is_err() {
+                say(BROKEN, engine::read_only(&db));
+            }
             let damaged = wants_encoder(&cli)
                 .then(|| sentence::Sentences::damaged(&cli.encoder, &home().join("models")))
                 .flatten();

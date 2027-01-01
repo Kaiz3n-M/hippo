@@ -1885,6 +1885,15 @@ fn cannot_open(path: &Path, e: anyhow::Error) -> anyhow::Error {
     if is_read_only(&e) {
         return e.context(read_only(path));
     }
+    // A sandbox that forbids writing gives this one, and so do other things.
+    if code == Some(rusqlite::ErrorCode::CannotOpen) {
+        let dir = path.parent().unwrap_or(Path::new("."));
+        return e.context(format!(
+            "{p} could not be opened. hippo-mem has to write it, the -wal and -shm files beside it and the folder \
+             {}: if permissions or a sandbox forbid that, allow it",
+            dir.display()
+        ));
+    }
     if !matches!(code, Some(DatabaseCorrupt | NotADatabase)) {
         return e.context(format!("opening {p}"));
     }
@@ -1906,7 +1915,7 @@ fn is_read_only(e: &anyhow::Error) -> bool {
     e.chain().any(|x| code(x) == Some(rusqlite::ErrorCode::ReadOnly))
 }
 
-fn read_only(path: &Path) -> String {
+pub fn read_only(path: &Path) -> String {
     let dir = path.parent().unwrap_or(Path::new("."));
     format!(
         "{} can't be written to, so nothing is saved: make it, the -wal and -shm files beside it and the folder {} \
@@ -1928,28 +1937,10 @@ pub fn said_read_only(e: anyhow::Error) -> anyhow::Error {
 /// `said_read_only` where only the words of the error are left.
 pub fn said_read_only_too(said: String) -> String {
     match OPENED.get().filter(|_| said.contains("readonly database")) {
-        Some(p) => format!("{}: {said}", read_only(p)),
+        // A file that was read-only when it was opened stays so for that process.
+        Some(p) => format!("{}. If it still fails then, start the agent again: {said}", read_only(p)),
         None => said,
     }
-}
-
-/// For reading a database that can't be written to and has no log beside it,
-/// so that nobody has it open: SQLite then needs to make no file.
-fn still(path: &Path) -> Option<Connection> {
-    let mut log = path.as_os_str().to_owned();
-    log.push("-wal");
-    if std::fs::metadata(log).is_ok_and(|m| m.len() > 0) {
-        return None;
-    }
-    let mut at = path.to_str()?.replace('%', "%25").replace('?', "%3f").replace('#', "%23");
-    if cfg!(windows) {
-        at = at.replace('\\', "/");
-        if at.get(1..2) == Some(":") {
-            at.insert(0, '/');
-        }
-    }
-    let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_URI;
-    Connection::open_with_flags(format!("file:{at}?immutable=1"), flags).ok()
 }
 
 /// Which file is at `path`: a number of it where the system has one, and 0
@@ -2026,17 +2017,10 @@ impl Engine {
             private::create_new(path)
                 .with_context(|| format!("can't make the database {}", path.display()))?;
         }
-        let opened = Connection::open(path)
+        let mut e = Connection::open(path)
             .map_err(anyhow::Error::from)
-            .and_then(|c| Self::with_conn(c, embedder.clone()));
-        let mut e = match opened {
-            Err(x) if is_read_only(&x) => match still(path) {
-                Some(c) => Self::with_conn(c, embedder).map_err(|_| x),
-                None => Err(x),
-            },
-            r => r,
-        }
-        .map_err(|e| cannot_open(path, e))?;
+            .and_then(|c| Self::with_conn(c, embedder))
+            .map_err(|e| cannot_open(path, e))?;
         e.db = Some(path.to_path_buf());
         e.file = file_id(path);
         e.sweep_snapshots();

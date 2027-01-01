@@ -12,9 +12,11 @@
 
 - **A prompt such as "Remember that the deploy token is ..." saved nothing and said nothing.** It now says that it did not save all of the message, without repeating any of it.
 - **An `--expires` day that has passed, and an empty `--key`, were accepted.** Both are refused, also by the `remember` tool. An import keeps a note with an empty key, without the key, as before.
-- **A read-only database failed with an SQLite error code.** It now says which file and what to make writable, and where no process has it open it can still be read. A folder that
-  can't be made for `--db` is named.
-- **A `--model`, `--reranker` or `--encoder` path that is not there was taken for a name on Hugging Face and asked for there.** What looks like a path never leaves the computer.
+- **A database that can't be written to or opened failed with an SQLite error code.** The error now says which file and what to make writable, on the command line, in the hooks and from the
+  server's tools, and `hippo-mem doctor` fails. A folder that can't be made for `--db` is named.
+- **A `--model`, `--reranker` or `--encoder` path that is not there was taken for a name on Hugging Face and asked for there.** What begins with `/`, `./`, `../` or `~`, has a drive letter or
+  backslashes, or more than one `/`, is now taken as a path and never asked for. Two parts such as `models/gte-small` are also how Hugging Face names a model, and are still asked for there:
+  name a relative folder as `./models/gte-small`.
 - **The docs said that close matches are marked as possibly not answering.** An agent's `recall` gets them without a mark.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
