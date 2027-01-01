@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.44.0
 
 Found by a trial of 0.43.0. Update if you have had two repositories one after the other in the same folder, or use team files that others write.
 
