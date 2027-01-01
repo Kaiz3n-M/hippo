@@ -216,7 +216,12 @@ pub fn run(engine: &mut Engine, apply: bool, home: &Path) -> Result<()> {
             s.flagged.len()
         );
         for r in &s.flagged {
-            println!("  {} -- {}", describe(r, &r.clean.text), r.why);
+            // With its labels: it may be one of those.
+            let tags: Vec<&str> = r.clean.tags.iter().map(String::as_str).collect();
+            let key = r.clean.key.as_deref().map(|k| format!("[{}] ", crate::limits::key_shown(k)));
+            let all =
+                format!("{}{}{}", key.unwrap_or_default(), r.clean.text, crate::limits::tags_shown(&tags));
+            println!("  {} -- {}", describe(r, &all), r.why);
         }
         println!("delete any you did not write with: hippo-mem forget <id>");
     }

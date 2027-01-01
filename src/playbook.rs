@@ -1032,7 +1032,13 @@ pub fn by_id(query: &str) -> Option<i64> {
 /// One line instead of the steps, saying how to get them.
 pub fn pointer(m: &Memory) -> String {
     let n = parse(&m.text).map_or(0, |p| p.steps.len());
-    format!("#{0} {HEAD}{1} ({n} steps, not shown; recall \"#{0}\" returns them all)", m.id, name(&m.text))
+    // Its name is shown, and its steps are marked when they are read.
+    let mark = crate::inject::mark(m);
+    format!(
+        "{mark}#{0} {HEAD}{1} ({n} steps, not shown; recall \"#{0}\" returns them all)",
+        m.id,
+        name(&m.text)
+    )
 }
 
 /// The whole playbook as the agent sees it, with a mark on each step whose
