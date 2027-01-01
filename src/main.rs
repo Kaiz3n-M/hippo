@@ -2771,10 +2771,9 @@ async fn run() -> Result<()> {
     let project = find_project(engine.conn(), &cli.namespace, None);
     let ns = project.ns.clone();
     engine.project = Some(ns.clone());
-    // Imports carry memories saved elsewhere and earlier: no provenance.
-    if !matches!(cli.cmd, Cmd::Import { .. }) {
-        engine.code = here(&project, None);
-    }
+    // An imported note too: the files and scripts it names that are there now
+    // are watched from now on. One that is not there is never reported.
+    engine.code = here(&project, None);
     // Commands about the whole store see all of it.
     if !matches!(
         cli.cmd,
@@ -3510,6 +3509,10 @@ async fn run() -> Result<()> {
             }
             let ask = import::Ask::new(ns.clone(), repo.clone(), into, again, all);
             let plan = import::plan(&mut engine, &ask, rest)?;
+            if !show {
+                // Those imported before hippo watched what they name.
+                engine.record_imported()?;
+            }
             if show {
                 print!("{}", import::describe(&plan, full));
                 println!(

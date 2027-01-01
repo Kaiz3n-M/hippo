@@ -180,7 +180,7 @@ Code moves under memories: a file is renamed, a script is dropped, npm gives
 way to pnpm, Jest to Vitest. A memory that still says otherwise is worse than
 none, because the agent trusts it. So when a memory is saved to a project
 namespace from inside its git repository, hippo-mem records, in a separate table
-(`memory_code`; older versions ignore it):
+(`memory_code`; older versions ignore it). A note that `import` brings in gets the same record, of what is there at the time of the import (for notes imported by 0.41.0 or earlier, at the next `import` in the project):
 
 - the repository root and the commit (HEAD, read from `.git` without running git);
 - the **files and folders** the text names (`src/foo.rs`, `./scripts/deploy.sh`,

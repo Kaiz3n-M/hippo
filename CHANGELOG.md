@@ -13,6 +13,8 @@
 - **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs now go to the model's question.
 - **`hippo-mem forget <id>` deleted a note of another project,** for the whole team where it was shared, and said only "forgot". It now says whose the note is and asks in a terminal, and
   otherwise deletes nothing and gives the `--namespace` command. `rules --add` and `--remove` do the same.
+- **Imported notes were never marked "may be outdated".** `import` now records the files, scripts and tools that a note names and that are there at that time. For notes imported before,
+  run `hippo-mem import` again in the project: what is there then is watched from then on. What had gone by then is not reported.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
 - **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.

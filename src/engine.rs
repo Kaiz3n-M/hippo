@@ -6136,6 +6136,26 @@ impl Engine {
         Ok(self.conn.prepare_cached(q)?.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
     }
 
+    /// Record the code that imported notes of this project name, where none is:
+    /// those of hippo 0.41.0 and earlier had nothing recorded. Only what is
+    /// there now is recorded, so nothing is reported gone that never was there.
+    pub fn record_imported(&self) -> Result<usize> {
+        let Some(repo) = self.code.as_ref().filter(|_| !self.paused) else { return Ok(0) };
+        let q = "SELECT m.id, m.text FROM imported i JOIN memories m ON m.id = i.memory AND m.namespace = i.namespace
+                 WHERE i.namespace = ?1 AND m.superseded_by IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM memory_code c WHERE c.id = m.id)";
+        stale::migrate(&self.conn)?;
+        let rows: Vec<(i64, String)> = self
+            .conn
+            .prepare(q)?
+            .query_map([&repo.ns], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, text) in &rows {
+            stale::record(&self.conn, *id, text, repo)?;
+        }
+        Ok(rows.len())
+    }
+
     /// Whether memory `id`, live or not, is of one of the projects `names`.
     pub fn within(&self, names: &[String], id: i64) -> Result<bool> {
         let q = "SELECT namespace FROM memories WHERE id = ?1";
