@@ -3109,7 +3109,7 @@ async fn run() -> Result<()> {
                     format!("redacted {}: the value was not stored", secrets::describe(&o.redacted)),
                 );
             }
-            if let Some(why) = inject::flag(&text).or_else(|| inject::key(key.as_deref())) {
+            if let Some(why) = inject::memory(&text, key.as_deref(), &[]) {
                 eprintln_or(
                     json,
                     format!(

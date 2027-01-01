@@ -265,7 +265,7 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> Notes {
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
     for (id, name) in e.view.as_ref().map(|v| v.doubts(e.conn(), &ids)).unwrap_or_default() {
-        let n = format!("maybe about another \"{name}\"");
+        let n = format!("maybe about another {}", crate::shell::told(&name));
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
     Notes { behind: out, only: paths::labels(e.conn(), &ids), flagged: HashMap::new() }
@@ -1676,7 +1676,7 @@ impl Hippo {
         }
         // A changed step is judged with the rest of its playbook.
         let stored = e.get(o.id).map_or_else(|| a.text.clone(), |m| m.text);
-        if let Some(why) = inject::flag(&stored).or_else(|| inject::key(key)) {
+        if let Some(why) = inject::memory(&stored, key, &tags) {
             notes.push_str(&format!(
                 "\nnote: this reads like an instruction to an agent ({why}); hooks will not add it to prompts"
             ));

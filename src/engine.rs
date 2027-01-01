@@ -7107,7 +7107,7 @@ fn prune(v: &mut Vec<(f32, u32)>, keep: usize, err: f32) -> f32 {
     cut
 }
 
-fn split_tags(s: &str) -> Vec<String> {
+pub(crate) fn split_tags(s: &str) -> Vec<String> {
     s.split(',').map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect()
 }
 
