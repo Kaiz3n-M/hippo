@@ -512,6 +512,15 @@ pub fn not_working(x: &anyhow::Error) -> String {
     )
 }
 
+/// What a stop notes of a playbook is read from the transcript again by the
+/// next one: it is not what the reply waits or fails for.
+fn or_later(written: Result<()>) -> Result<()> {
+    match written {
+        Err(x) if is_locked(&x) => Ok(()),
+        r => r,
+    }
+}
+
 /// `patiently`, where a failure is told and stops neither recall nor the prompt.
 fn try_save<T>(
     engine: &mut Engine,
@@ -1022,7 +1031,7 @@ pub fn stop(
         // Whatever the agent makes of the question, the playbook says that
         // the run went on.
         if let Some(m) = session::covering(p, &books) {
-            playbook::set_went_on(engine, m.id, &p.went_on(&m.text), true)?;
+            or_later(playbook::set_went_on(engine, m.id, &p.went_on(&m.text), true))?;
             found = true;
         }
     }
@@ -1033,7 +1042,7 @@ pub fn stop(
         for m in books.iter().filter(taught).filter(|m| m.created_at >= st.started) {
             let steps = routine::past(&turns, &m.text);
             if !steps.is_empty() {
-                playbook::set_went_on(engine, m.id, &steps, false)?;
+                or_later(playbook::set_went_on(engine, m.id, &steps, false))?;
             }
         }
     }

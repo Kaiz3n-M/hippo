@@ -1087,6 +1087,10 @@ copy, which goes with the process. In trials with the models a hook then took 0.
 copy fails, a hook says nothing and the command stops with the reason. The look after an edit and the check before a command (`HIPPO_STOP_MISTAKES`) take no team file in: they read it, and leave
 out a note that it deletes or replaces.
 
+A hook gives what it writes down besides the same 50 to 200 ms, and a later hook or server call writes it: the facts read from the manifests, team news and other things told once, the rule files
+and their record, the "this note changed" lines, the capture bookkeeping and the session's note for `hippo-mem last`. Not made up later: after a compaction or `/clear` a known mistake that was
+already stopped once in that session is not stopped again.
+
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name
 checks read the memory's own words, and for a question that asks for an

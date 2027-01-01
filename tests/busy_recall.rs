@@ -436,6 +436,29 @@ impl Shop {
     }
 }
 
+/// A session start waits about a moment in all while another process writes.
+#[test]
+fn a_session_start_leaves_its_writes_to_a_later_hook() {
+    let shop = Shop::new("start");
+    std::fs::write(shop.0.join("shop/Cargo.toml"), "[package]\nname = \"shop\"\nedition = \"2021\"\n")
+        .unwrap();
+    let never = shop.hippo(&["never", "add", "Gargamel"]).output().unwrap();
+    assert!(never.status.success(), "{never:?}");
+    let first = shop.hippo(&["remember", "The shop API listens on port 7001"]).output().unwrap();
+    assert!(first.status.success(), "{first:?}");
+    let db = shop.db();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    // Before: 10 s, waiting to write the project's facts and what is told once.
+    // The margin is for a slow machine.
+    let (said, took) = shop.hook("session-start", "a", json!({}));
+    assert!(said.contains("7001") && took < Duration::from_secs(4), "{took:?}\n{said}");
+    db.execute_batch("COMMIT").unwrap();
+    // What was left out is written by the next one.
+    shop.hook("session-start", "b", json!({}));
+    assert!(shop.count("written in Rust") == 1, "the facts of the manifests");
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
+
 /// The look after an edit and the check before a command take no team file in,
 /// and say nothing of what it has since deleted.
 #[test]

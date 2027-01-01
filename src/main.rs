@@ -1841,6 +1841,11 @@ fn run_hook(
     let embedder = if models && !beside { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
+    // The user's message waits for this hook. What it only writes down besides
+    // gets a moment for another process that is writing, and less where one is at
+    // it already; what can't be written then is written by a later hook.
+    let wait = if engine.locked() { busy::GLANCE } else { busy::BRIEF };
+    engine.wait_for_lock(wait)?;
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
     engine.project = Some(ns.clone());
@@ -1871,18 +1876,26 @@ fn run_hook(
             (format!("{why}\nTell the user.\n"), why)
         });
         (said, *sign) = (agent, Some(user));
+        engine.wait_for_lock(wait)?;
     }
     // Another hook of the same start does all but print its part.
     if let (HookEvent::SessionStart, Some(id), None) = (event, id, part) {
         let tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
         let from = (input.source.as_deref(), input.before.as_deref());
+        // A pause that is passed on is waited for: without it, what is said would
+        // be saved.
+        engine.wait_for_lock(busy::WAIT)?;
         pause::go_on(engine.conn(), &home(), &names, &tree, id, from, last::clock() as i64)?;
+        engine.wait_for_lock(wait)?;
     }
     let paused = pause::of(engine.conn(), &names, id)?;
     engine.paused = paused.is_some();
     pause::learn(engine.conn(), &names)?;
-    if let Some(p) = &paused {
-        pause::alive(engine.conn(), p)?;
+    if let Some(p) = &paused
+        && let Err(x) = pause::alive(engine.conn(), p)
+        && !engine::is_busy(&x)
+    {
+        return Err(x);
     }
     if engine.paused && matches!(event, HookEvent::Stop) {
         return Ok(("{}".into(), None));
@@ -1981,7 +1994,12 @@ fn run_hook(
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
                 if matches!(input.source.as_deref(), Some("compact" | "clear")) {
-                    guard::forget_stops(engine.conn(), id)?;
+                    // Where it can't be, a stop given before is not given again.
+                    if let Err(x) = guard::forget_stops(engine.conn(), id)
+                        && !engine::is_busy(&x)
+                    {
+                        return Err(x);
+                    }
                 }
             }
             // A copy's new facts would have numbers that are not theirs.
