@@ -614,6 +614,55 @@ fn is_notes(file: &Path) -> bool {
     matches!(ext.as_str(), "md" | "mdc" | "markdown") || is_instructions(file)
 }
 
+/// The instruction files and rules at the root of a repository.
+fn repo_files(root: &Path, say: &mut Vec<String>) -> Vec<PathBuf> {
+    let mut own: Vec<PathBuf> = AT_ROOT.iter().map(|f| root.join(f)).filter(|f| f.is_file()).collect();
+    RULES.iter().for_each(|d| walk(&root.join(d), &|_| false, &is_notes, &mut own));
+    // A link out of the repository is not the repository's to give.
+    let real = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    own.retain(|f| {
+        let inside = dunce::canonicalize(f).is_ok_and(|f| f.starts_with(&real));
+        if !inside {
+            say.push(format!("left out: {} is a link to a file outside the repository", f.display()));
+        }
+        inside
+    });
+    own
+}
+
+/// Claude Code's memory folders for a repository.
+fn memory_dirs(root: &Path, claude: &Path) -> Vec<PathBuf> {
+    let mut kept = vec![root.to_path_buf(), main_root(root)];
+    kept.dedup();
+    kept.iter().map(|r| claude.join("projects").join(encoded(r)).join("memory")).collect()
+}
+
+/// The files of one project that agents read: those of the repository at
+/// `root` (in subfolders too, where git tracks them), and Claude Code's
+/// memory folder for it. Not the user's own files: they are about every
+/// project.
+pub fn project_notes(root: &Path, claude: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut own = repo_files(root, &mut Vec::new());
+    let mut below = Vec::new();
+    crate::stale::for_each_file(root, |p, _| {
+        let mut parts: Vec<&str> = p.split('/').collect();
+        let name = parts.pop().unwrap_or_default();
+        if ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"].contains(&name)
+            && !parts.is_empty()
+            && !parts.iter().any(|d| skip(d) || *d == ".claude")
+        {
+            below.push(root.join(p));
+        }
+    });
+    below.truncate(MAX_FILES);
+    own.extend(below);
+    let mut memory = Vec::new();
+    for dir in memory_dirs(root, claude) {
+        walk(&dir, &|_| false, &is_notes, &mut memory);
+    }
+    (own, memory)
+}
+
 /// The notes agents keep for this project and user, and what to say about
 /// the other stores on this machine: those are named, never opened.
 fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
@@ -625,23 +674,9 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
         folders.push(Folder { shown: named(ask, at), under });
     };
     if let Some(root) = &ask.root {
-        let mut own: Vec<PathBuf> = AT_ROOT.iter().map(|f| root.join(f)).filter(|f| f.is_file()).collect();
-        RULES.iter().for_each(|d| walk(&root.join(d), &|_| false, &is_notes, &mut own));
-        // A link out of the repository is not the repository's to give.
-        let real = dunce::canonicalize(root).unwrap_or_else(|_| root.clone());
-        own.retain(|f| {
-            let inside = dunce::canonicalize(f).is_ok_and(|f| f.starts_with(&real));
-            if !inside {
-                say.push(format!("left out: {} is a link to a file outside the repository", f.display()));
-            }
-            inside
-        });
-        files.extend(own);
+        files.extend(repo_files(root, &mut say));
         looked(root, &[AT_ROOT, RULES].concat());
-        let mut kept = vec![root.clone(), main_root(root)];
-        kept.dedup();
-        for r in kept {
-            let dir = ask.claude.join("projects").join(encoded(&r)).join("memory");
+        for dir in memory_dirs(root, &ask.claude) {
             walk(&dir, &|_| false, &is_notes, &mut files);
             looked(&dir, &[""]);
         }

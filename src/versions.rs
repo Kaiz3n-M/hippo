@@ -436,13 +436,37 @@ fn candidates(root: &Path) -> Vec<String> {
     all.into_iter().take(MAX_FILES).take_while(within).map(|(p, _)| p).collect()
 }
 
+/// Where a project's files are read: on disk, or as they were at a commit.
+#[derive(Clone, Copy)]
+enum Source<'a> {
+    Disk(&'a Path),
+    /// (path, text) of the files that set versions.
+    Kept(&'a [(String, String)]),
+}
+
+impl Source<'_> {
+    fn candidates(self) -> Vec<String> {
+        match self {
+            Source::Disk(root) => candidates(root),
+            Source::Kept(all) => all.iter().map(|(p, _)| p.clone()).collect(),
+        }
+    }
+
+    fn read(self, rel: &str, wanted: files::Wanted) -> Option<File> {
+        match self {
+            Source::Disk(root) => read(root, rel, wanted),
+            Source::Kept(all) => all.iter().find(|(p, _)| p == rel).map(|(p, t)| parse(p, t, wanted)),
+        }
+    }
+}
+
 /// The pins that are `wanted` in all of a project's files.
-fn pins(root: &Path, wanted: impl Fn(&str, &str) -> bool + Sync) -> Vec<(String, Pin)> {
+fn pins(from: Source, wanted: impl Fn(&str, &str) -> bool + Sync) -> Vec<(String, Pin)> {
     let of = |f: String| {
-        let pins = read(root, &f, &wanted).map_or(vec![], |r| r.pins);
+        let pins = from.read(&f, &wanted).map_or(vec![], |r| r.pins);
         pins.into_iter().map(|p| (f.clone(), p)).collect::<Vec<_>>()
     };
-    candidates(root).into_par_iter().flat_map_iter(of).collect()
+    from.candidates().into_par_iter().flat_map_iter(of).collect()
 }
 
 /// Whether a key is one of an image: `FROM node`, `ARG NODE`.
@@ -521,7 +545,7 @@ struct Place {
 }
 
 /// The places the versions in `text` are pinned in the project at `root`.
-fn find(text: &str, root: &Path) -> Vec<Place> {
+fn find(text: &str, from: Source) -> Vec<Place> {
     let claims = if text.starts_with(crate::playbook::HEAD) { vec![] } else { claims(text) };
     if claims.is_empty() {
         return vec![];
@@ -534,7 +558,7 @@ fn find(text: &str, root: &Path) -> Vec<Place> {
         let own = squash(name);
         of.iter().any(|n| own.contains(n)) || exact.iter().any(|v| raw.contains(v))
     };
-    let pins = pins(root, wanted);
+    let pins = pins(from, wanted);
     let called: Vec<Vec<String>> = pins.iter().map(|(_, p)| names(&p.name)).collect();
     let mut out = Vec::new();
     for (n, c) in claims.iter().enumerate() {
@@ -580,7 +604,7 @@ fn find(text: &str, root: &Path) -> Vec<Place> {
         let other = |f: &str, p: &Pin| {
             // By its exact version it was found alone: is it, in its file?
             let split = || {
-                let all = read(root, f, &|name, _| name == p.name).map_or(vec![], |r| r.pins);
+                let all = from.read(f, &|name, _| name == p.name).map_or(vec![], |r| r.pins);
                 all.iter().any(|x| x.key == p.key && x.split)
             };
             p.split
@@ -626,7 +650,7 @@ fn find(text: &str, root: &Path) -> Vec<Place> {
 /// Record where the versions in `text`, memory `id`, are pinned in `root`;
 /// replaces what was recorded before. Returns whether any was found.
 pub fn record(conn: &Connection, id: i64, text: &str, root: &Path) -> anyhow::Result<bool> {
-    keep(conn, id, &calmly(|| find(text, root)))
+    keep(conn, id, &calmly(|| find(text, Source::Disk(root))))
 }
 
 fn keep(conn: &Connection, id: i64, places: &[Place]) -> anyhow::Result<bool> {
@@ -689,8 +713,107 @@ pub fn reasons(conn: &Connection, of: &[Memory], full: bool) -> HashMap<i64, Vec
     calmly(|| changed(conn, of, if full || cfg!(test) { FULL } else { QUICK }))
 }
 
-fn changed(conn: &Connection, of: &[Memory], mut left: Limits) -> HashMap<i64, Vec<String>> {
-    type Of<'a> = Vec<(i64, &'a str, Vec<Place>)>;
+/// Which of `texts` state a version that the project at `root` does not have
+/// now (or has nowhere: `since_written` tells which).
+pub fn unmet(root: &Path, texts: &[&str]) -> Vec<bool> {
+    let claimed: Vec<usize> = texts.iter().map(|t| calmly(|| claims(t).len())).collect();
+    if claimed.iter().all(|n| *n == 0) {
+        return vec![false; texts.len()];
+    }
+    let now = files_now(root);
+    let holds = |t: &str| calmly(|| find(t, Source::Kept(&now)).iter().map(|p| p.n).collect::<HashSet<_>>());
+    texts.iter().zip(claimed).map(|(t, n)| n > 0 && holds(t).len() < n).collect()
+}
+
+/// The files that set versions as they are on disk, each read once.
+fn files_now(root: &Path) -> Vec<(String, String)> {
+    let text = |f: String| {
+        read(root, &f, &|_, _| false)?;
+        let t = std::fs::read_to_string(root.join(&f)).ok()?;
+        Some((f, t))
+    };
+    candidates(root).into_par_iter().filter_map(text).collect()
+}
+
+/// `reasons` for sentences that nobody saved: each is (id, the commit that
+/// wrote it, its text) in the project at `root`. What a sentence says that
+/// still holds is left alone; the rest is looked up at its commit.
+pub fn since_written(root: &Path, of: &[(i64, String, String)]) -> HashMap<i64, Vec<String>> {
+    calmly(|| {
+        let of: Vec<_> = of.iter().filter(|(.., text)| !claims(text).is_empty()).collect();
+        if of.is_empty() {
+            return HashMap::new();
+        }
+        let now = files_now(root);
+        let commits: BTreeSet<&str> = of.iter().map(|(_, c, _)| c.as_str()).collect();
+        let kept = files_at(root, &commits, &now);
+        let mut found = Vec::new();
+        for (id, commit, text) in of {
+            let Some(files) = kept.get(commit.as_str()) else { continue };
+            let holds: HashSet<usize> = find(text, Source::Kept(&now)).iter().map(|p| p.n).collect();
+            let mut places = find(text, Source::Kept(files));
+            places.retain(|p| !holds.contains(&p.n));
+            if !places.is_empty() {
+                found.push((*id, commit.as_str(), places));
+            }
+        }
+        moved_since(HashMap::from([(root, found)]), FULL)
+    })
+}
+
+/// The files that set versions now, as each of `commits` had them. Most
+/// commits have the same ones, so git is asked which differ and reads each
+/// once.
+fn files_at<'a>(
+    root: &Path,
+    commits: &BTreeSet<&'a str>,
+    now: &[(String, String)],
+) -> HashMap<&'a str, Vec<(String, String)>> {
+    let mut out = HashMap::new();
+    let mut left = FULL;
+    let ask: Vec<(&str, &str)> =
+        commits.iter().flat_map(|c| now.iter().map(move |(f, _)| (*c, f.as_str()))).collect();
+    let input: String = ask.iter().map(|(c, f)| format!("{c}:{f}\n")).collect();
+    let Some(Some(ids)) =
+        git(root, &["cat-file", "--batch-check=%(objectname) %(objecttype)"], input, &mut left)
+    else {
+        return out;
+    };
+    let ids: Vec<Option<String>> =
+        String::from_utf8_lossy(&ids).lines().map(|l| l.strip_suffix(" blob").map(str::to_string)).collect();
+    let blobs: BTreeSet<&str> = ids.iter().flatten().map(String::as_str).collect();
+    let input = blobs.iter().map(|b| format!("{b}\n")).collect();
+    let Some(Some(read)) = git(root, &["cat-file", "--batch"], input, &mut left) else { return out };
+    let texts: HashMap<&str, String> =
+        blobs.iter().zip(batch(&read, blobs.len())).filter_map(|(b, t)| Some((*b, t?.1))).collect();
+    for ((c, f), id) in ask.iter().zip(&ids) {
+        let text = id.as_deref().and_then(|i| texts.get(i)).filter(|t| t.len() as u64 <= MAX_FILE);
+        let files: &mut Vec<_> = out.entry(*c).or_insert_with(Vec::new);
+        files.extend(text.map(|t| (f.to_string(), t.clone())));
+    }
+    out
+}
+
+/// What `git cat-file --batch` printed for `n` names: (object, text), or
+/// None where there is no such file.
+fn batch(mut rest: &[u8], n: usize) -> Vec<Option<(String, String)>> {
+    let mut one = || {
+        // "<id> blob <size>", the content; or "<name> missing".
+        let end = rest.iter().position(|b| *b == b'\n')?;
+        let head = String::from_utf8_lossy(&rest[..end]).into_owned();
+        rest = &rest[end + 1..];
+        let Some((id, n)) = head.split_once(" blob ").and_then(|(i, n)| Some((i, n.parse::<usize>().ok()?)))
+        else {
+            return Some(None);
+        };
+        let body = rest.get(..n)?;
+        rest = rest.get(n + 1..)?;
+        Some(Some((id.to_string(), String::from_utf8_lossy(body).into_owned())))
+    };
+    (0..n).map_while(|_| one()).collect()
+}
+
+fn changed(conn: &Connection, of: &[Memory], left: Limits) -> HashMap<i64, Vec<String>> {
     let mut by_root: HashMap<&Path, Of> = HashMap::new();
     for (id, commit, root) in of {
         let places = places(conn, *id);
@@ -698,6 +821,13 @@ fn changed(conn: &Connection, of: &[Memory], mut left: Limits) -> HashMap<i64, V
             by_root.entry(root).or_default().push((*id, commit, places));
         }
     }
+    moved_since(by_root, left)
+}
+
+/// Memories of one project, with their commit and the places of their versions.
+type Of<'a> = Vec<(i64, &'a str, Vec<Place>)>;
+
+fn moved_since(by_root: HashMap<&Path, Of>, mut left: Limits) -> HashMap<i64, Vec<String>> {
     let mut out: HashMap<i64, Vec<String>> = HashMap::new();
     for (root, of) in by_root {
         let now = Now::read(root, of.iter().flat_map(|(.., p)| p), &mut left.files);
@@ -773,7 +903,7 @@ impl Now {
         let gone = places.filter(|p| now.files.contains_key(&p.file) && now.pin(p).is_none());
         let gone: HashSet<&str> = gone.map(|p| p.name.as_str()).collect();
         if !gone.is_empty() {
-            for (f, p) in pins(root, |name, _| gone.contains(name)) {
+            for (f, p) in pins(Source::Disk(root), |name, _| gone.contains(name)) {
                 now.gone.entry(p.name.clone()).or_default().push((f, p));
             }
         }
@@ -863,23 +993,16 @@ fn at_parting<'a>(
     }
     let list = ask.iter().map(|(c, f)| format!("{}:{f}\n", base[c])).collect();
     let text = git(root, &["cat-file", "--batch"], list, left)??;
-    let (mut rest, mut seen, mut out) = (&text[..], HashMap::new(), HashMap::new());
-    for (c, f) in ask {
-        // "<id> blob <size>", the content; or "<name> missing".
-        let end = rest.iter().position(|b| *b == b'\n')?;
-        let head = String::from_utf8_lossy(&rest[..end]).into_owned();
-        rest = &rest[end + 1..];
-        let Some((id, n)) = head.split_once(" blob ").and_then(|(i, n)| Some((i, n.parse::<usize>().ok()?)))
-        else {
-            continue;
-        };
-        let body = rest.get(..n)?;
-        rest = rest.get(n + 1..)?;
-        if n as u64 <= MAX_FILE {
+    let all = batch(&text, ask.len());
+    if all.len() < ask.len() {
+        return None;
+    }
+    let (mut seen, mut out) = (HashMap::new(), HashMap::new());
+    for ((c, f), found) in ask.iter().zip(all) {
+        let Some((id, body)) = found else { continue };
+        if body.len() as u64 <= MAX_FILE {
             // Most commits have the same file.
-            let file = seen
-                .entry((id.to_string(), *f))
-                .or_insert_with(|| parse(f, &String::from_utf8_lossy(body), &|_, _| true));
+            let file = seen.entry((id, *f)).or_insert_with(|| parse(f, &body, &|_, _| true));
             out.insert((*c, *f), file.clone());
         }
     }

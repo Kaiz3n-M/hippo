@@ -492,6 +492,8 @@ pub fn mentions(text: &str) -> Mentions {
 /// What hippo reads of a repository, each file at most once.
 pub struct Probe {
     root: PathBuf,
+    /// Read the repository as it was at a commit instead of as it is now.
+    at: Option<At>,
     exists: HashMap<String, bool>,
     /// Script names per defining file (package.json, Makefile, justfile).
     scripts: HashMap<String, Option<HashSet<String>>>,
@@ -508,6 +510,7 @@ impl Probe {
     pub fn new(root: &Path) -> Probe {
         Probe {
             root: root.to_path_buf(),
+            at: None,
             exists: HashMap::new(),
             scripts: HashMap::new(),
             listing: None,
@@ -517,14 +520,42 @@ impl Probe {
         }
     }
 
-    fn exists(&mut self, rel: &str) -> bool {
-        let root = &self.root;
-        *self.exists.entry(rel.to_string()).or_insert_with(|| root.join(rel).exists())
+    /// The repository as it was at `commit`. None if git can't list it.
+    pub fn at(root: &Path, commit: &str) -> Option<Probe> {
+        let s = git(root, &["ls-tree", "-r", "-z", "--name-only", "--full-tree", commit])?;
+        let files = s.split('\0').filter(|p| !p.is_empty()).map(str::to_string).collect();
+        Some(Probe { at: Some(At { commit: commit.to_string(), files }), ..Probe::new(root) })
+    }
+
+    pub fn exists(&mut self, rel: &str) -> bool {
+        let (root, at) = (&self.root, &self.at);
+        *self.exists.entry(rel.to_string()).or_insert_with(|| match at {
+            Some(at) => at.has(rel),
+            None => root.join(rel).exists(),
+        })
+    }
+
+    /// The one file called `name` at the commit, when there is exactly one.
+    pub fn only(&self, name: &str) -> Option<String> {
+        let mut of = self.at.as_ref()?.files.iter().filter(|p| p.rsplit('/').next() == Some(name));
+        of.next().filter(|_| of.next().is_none()).cloned()
+    }
+
+    fn read(root: &Path, at: &Option<At>, rel: &str) -> Option<String> {
+        match at {
+            Some(at) => git(root, &["cat-file", "blob", &format!("{}:{rel}", at.commit)]),
+            None => std::fs::read_to_string(root.join(rel)).ok(),
+        }
     }
 
     fn listing(&mut self) -> &[String] {
-        let root = &self.root;
+        let (root, at) = (&self.root, &self.at);
         self.listing.get_or_insert_with(|| {
+            if let Some(at) = at {
+                let tops: std::collections::BTreeSet<&str> =
+                    at.files.iter().filter_map(|p| p.split('/').next()).collect();
+                return tops.into_iter().map(str::to_string).collect();
+            }
             std::fs::read_dir(root)
                 .map(|d| {
                     d.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()
@@ -534,10 +565,10 @@ impl Probe {
     }
 
     fn pkg(&mut self) -> &HashSet<String> {
-        let root = &self.root;
+        let (root, at) = (&self.root, &self.at);
         self.pkg.get_or_insert_with(|| {
             let mut s = HashSet::new();
-            let Ok(txt) = std::fs::read_to_string(root.join("package.json")) else { return s };
+            let Some(txt) = Probe::read(root, at, "package.json") else { return s };
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { return s };
             if let Some(o) = v.as_object() {
                 for (k, val) in o {
@@ -554,13 +585,14 @@ impl Probe {
     }
 
     /// Scripts defined in `file` (relative to the root), None if it can't be read.
-    fn scripts(&mut self, file: &str) -> Option<&HashSet<String>> {
-        let root = &self.root;
-        self.scripts.entry(file.to_string()).or_insert_with(|| read_scripts(&root.join(file))).as_ref()
+    pub fn scripts(&mut self, file: &str) -> Option<&HashSet<String>> {
+        let (root, at) = (&self.root, &self.at);
+        let read = || read_scripts(file, &Probe::read(root, at, file)?);
+        self.scripts.entry(file.to_string()).or_insert_with(read).as_ref()
     }
 
     /// Whether the repository visibly uses `tool`.
-    fn present(&mut self, tool: &str) -> bool {
+    pub fn present(&mut self, tool: &str) -> bool {
         let listed =
             |p: &mut Probe, pre: &[&str]| p.listing().iter().any(|f| pre.iter().any(|x| f.starts_with(x)));
         let dep = |p: &mut Probe, d: &str| p.pkg().contains(d);
@@ -603,7 +635,7 @@ impl Probe {
     }
 
     /// Whether some tracked file (on disk) is called `name`, in any folder.
-    fn has_name(&mut self, name: &str) -> bool {
+    pub fn has_name(&mut self, name: &str) -> bool {
         if let Some(&b) = self.names.get(name) {
             return b;
         }
@@ -614,13 +646,12 @@ impl Probe {
     }
 
     fn pyproject(&mut self) -> &str {
-        let root = &self.root;
-        self.pyproject
-            .get_or_insert_with(|| std::fs::read_to_string(root.join("pyproject.toml")).unwrap_or_default())
+        let (root, at) = (&self.root, &self.at);
+        self.pyproject.get_or_insert_with(|| Probe::read(root, at, "pyproject.toml").unwrap_or_default())
     }
 
     /// The rival `tool` lost to, if the repository uses one instead of it.
-    fn replaced_by(&mut self, tool: &str) -> Option<&'static str> {
+    pub fn replaced_by(&mut self, tool: &str) -> Option<&'static str> {
         if self.present(tool) {
             return None;
         }
@@ -632,13 +663,27 @@ impl Probe {
     }
 }
 
+/// A commit and the files in it.
+struct At {
+    commit: String,
+    files: std::collections::BTreeSet<String>,
+}
+
+impl At {
+    /// A file or a folder of this name.
+    fn has(&self, rel: &str) -> bool {
+        let under = format!("{rel}/");
+        self.files.contains(rel)
+            || self.files.range(under.clone()..).next().is_some_and(|p| p.starts_with(&under))
+    }
+}
+
 /// Names of the scripts a package.json, Makefile or justfile defines.
-fn read_scripts(path: &Path) -> Option<HashSet<String>> {
-    let txt = std::fs::read_to_string(path).ok()?;
-    let name = path.file_name()?.to_string_lossy().to_lowercase();
+fn read_scripts(file: &str, txt: &str) -> Option<HashSet<String>> {
+    let name = file.rsplit('/').next()?.to_lowercase();
     let mut s = HashSet::new();
     if name == "package.json" {
-        let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+        let v: serde_json::Value = serde_json::from_str(txt).ok()?;
         if let Some(o) = v.get("scripts").and_then(|x| x.as_object()) {
             s.extend(o.keys().cloned());
         }
@@ -672,7 +717,7 @@ fn read_scripts(path: &Path) -> Option<HashSet<String>> {
 }
 
 /// The file defining a runner's scripts, nearest `cwd` (both relative to the root).
-fn script_file(probe: &mut Probe, runner: &str, cwd_rel: &Path) -> Option<String> {
+pub fn script_file(probe: &mut Probe, runner: &str, cwd_rel: &Path) -> Option<String> {
     let names: &[&str] = match runner {
         "make" => &["GNUmakefile", "makefile", "Makefile"],
         "just" => &["justfile", "Justfile", ".justfile"],
@@ -689,7 +734,7 @@ fn script_file(probe: &mut Probe, runner: &str, cwd_rel: &Path) -> Option<String
     None
 }
 
-fn rel_str(p: &Path) -> String {
+pub fn rel_str(p: &Path) -> String {
     p.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
@@ -1108,10 +1153,13 @@ pub struct Finding {
     pub fix: Option<String>,
 }
 
-fn git(root: &Path, args: &[&str]) -> Option<String> {
+pub fn git(root: &Path, args: &[&str]) -> Option<String> {
     let o = Command::new("git")
         .arg("-C")
         .arg(root)
+        // Reading only: no program the repository's settings name, no lock, no network.
+        .args(["-c", "core.fsmonitor=false"])
+        .envs([("GIT_OPTIONAL_LOCKS", "0"), ("GIT_NO_LAZY_FETCH", "1")])
         .args(args)
         .stderr(std::process::Stdio::null())
         .output()
@@ -1120,7 +1168,7 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 }
 
 /// Renames between `commit` and the working tree: old path -> new path.
-fn renames(root: &Path, commit: &str) -> HashMap<String, String> {
+pub fn renames(root: &Path, commit: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
     let Some(s) = git(root, &["diff", "-M", "--name-status", "-z", "--diff-filter=R", commit]) else {
         return out;
@@ -1140,7 +1188,12 @@ fn renames(root: &Path, commit: &str) -> HashMap<String, String> {
 
 /// Which of `words` occur as whole words in the code: at `commit`, or in the
 /// working tree (tracked and untracked files) when None.
-fn grep_words(root: &Path, words: &[&String], commit: Option<&str>) -> Option<HashSet<String>> {
+pub fn grep_words(
+    root: &Path,
+    words: &[&String],
+    commit: Option<&str>,
+    without: &[&str],
+) -> Option<HashSet<String>> {
     if words.is_empty() {
         return Some(HashSet::new());
     }
@@ -1154,6 +1207,10 @@ fn grep_words(root: &Path, words: &[&String], commit: Option<&str>) -> Option<Ha
     }
     if let Some(c) = commit {
         args.push(c);
+    }
+    if !without.is_empty() {
+        args.extend(["--", "."]);
+        args.extend(without);
     }
     let o = Command::new("git")
         .arg("-C")
@@ -1193,12 +1250,12 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
     let mut then: HashMap<(PathBuf, String), Option<HashSet<String>>> = HashMap::new();
     for (k, syms) in &by_commit {
         let w: Vec<&String> = syms.iter().collect();
-        then.insert(k.clone(), grep_words(&k.0, &w, Some(&k.1)));
+        then.insert(k.clone(), grep_words(&k.0, &w, Some(&k.1), &[]));
     }
     let mut now: HashMap<PathBuf, Option<HashSet<String>>> = HashMap::new();
     for (root, syms) in &by_root {
         let w: Vec<&String> = syms.iter().collect();
-        now.insert(root.clone(), grep_words(root, &w, None));
+        now.insert(root.clone(), grep_words(root, &w, None, &[]));
     }
 
     let mut out = Vec::new();
@@ -1287,7 +1344,7 @@ pub fn scan(conn: &Connection, nss: &[&str], here: Option<&Repo>) -> Result<Vec<
 }
 
 /// Where a file went: renamed itself, or inside a renamed directory.
-fn renamed_to(map: &HashMap<String, String>, f: &str) -> Option<String> {
+pub fn renamed_to(map: &HashMap<String, String>, f: &str) -> Option<String> {
     if let Some(n) = map.get(f) {
         return Some(n.clone());
     }
@@ -1368,9 +1425,9 @@ mod tests {
             "set shell := [\"bash\"]\nserve port=\"80\": build\n  x\n@lint:\n  y\n",
         )
         .unwrap();
-        let mk = read_scripts(&dir.join("Makefile")).unwrap();
+        let mk = read_scripts("Makefile", &std::fs::read_to_string(dir.join("Makefile")).unwrap()).unwrap();
         assert!(mk.contains("build") && mk.contains("test") && !mk.contains("VAR") && !mk.contains(".PHONY"));
-        let j = read_scripts(&dir.join("justfile")).unwrap();
+        let j = read_scripts("justfile", &std::fs::read_to_string(dir.join("justfile")).unwrap()).unwrap();
         assert!(j.contains("serve") && j.contains("lint") && !j.contains("set"), "{j:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
