@@ -525,7 +525,10 @@ fn uninstall_gives_back_after_setup_with_options_and_from_elsewhere() {
         std::fs::write(file, had).unwrap();
     }
     p.ok(&["setup", "claude-code", "--all-notes", "9000", "--first-note"]);
-    let other = p.0.join("bin").join(format!("hippo-mem{}", std::env::consts::EXE_SUFFIX));
+    // A backslash in it, as every path on Windows has.
+    let other =
+        p.0.join(if cfg!(windows) { "bin" } else { "b\\in" })
+            .join(format!("hippo-mem{}", std::env::consts::EXE_SUFFIX));
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
     std::fs::copy(env!("CARGO_BIN_EXE_hippo-mem"), &other).unwrap();
     let mut c = p.command(&[]);

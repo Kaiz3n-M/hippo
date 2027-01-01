@@ -235,7 +235,8 @@ fn the_page_says_it_and_removes_it_unasked() {
     let ids = [p.save(&format!("Crates are stamped {TEXT}")), p.save(&format!("{TEXT} pays late"))];
     let mut c = Running(p.hippo(&["ui", "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap());
     let mut l = String::new();
-    BufReader::new(c.0.stdout.take().unwrap()).read_line(&mut l).unwrap();
+    let mut out = BufReader::new(c.0.stdout.take().unwrap());
+    out.read_line(&mut l).unwrap();
     let (at, key) = l.trim().split_once("http://").unwrap().1.split_once("/#").unwrap();
     let post = |path: &str, body: Value| post(at, key, path, body);
     let n = |i: usize| ids[i].parse::<i64>().unwrap();
@@ -582,7 +583,8 @@ fn the_page_says_after_a_deletion_where_the_text_still_is() {
     p.with(&["remember", "A narwhal lamp arrives in May"], &[("CLAUDECODE", "1")], "");
     let mut c = Running(p.bare(&["ui", "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap());
     let mut l = String::new();
-    BufReader::new(c.0.stdout.take().unwrap()).read_line(&mut l).unwrap();
+    let mut out = BufReader::new(c.0.stdout.take().unwrap());
+    out.read_line(&mut l).unwrap();
     let (at, key) = l.trim().split_once("http://").unwrap().1.split_once("/#").unwrap();
     let v = post(at, key, "/api/forget", json!({"id": one, "ns": "shop"}));
     assert_eq!(v["elsewhere"], json!([TEAM]), "{v}");

@@ -110,7 +110,8 @@ pub async fn serve(engine: Arc<Mutex<Engine>>, port: u16, open: bool, home: &Pat
         _ => anyhow::Error::from(e).context(format!("listening on port {port}")),
     })?;
     let url = format!("http://{}/#{}", listener.local_addr()?, app.token);
-    println!("hippo-mem ui at {url}\n(local only; the part after # is this session's key. Ctrl-C to stop)");
+    // In one go: whoever reads only the first line may have closed the pipe by the second.
+    print!("hippo-mem ui at {url}\n(local only; the part after # is this session's key. Ctrl-C to stop)\n");
     if open {
         let cmd = if cfg!(target_os = "macos") {
             "open"

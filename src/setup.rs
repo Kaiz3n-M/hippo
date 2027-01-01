@@ -2968,7 +2968,8 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
 /// may have been run from another path.
 fn with_program(path: &Path, text: &str, exe: &Path) -> String {
     let mut found = Vec::new();
-    if path.extension().is_some_and(|e| e == "toml") {
+    let toml = path.extension().is_some_and(|e| e == "toml");
+    if toml {
         if let Ok(doc) = text.parse::<toml_edit::DocumentMut>()
             && let Some(servers) = doc.get("mcp_servers").and_then(toml_edit::Item::as_table_like)
         {
@@ -2985,6 +2986,11 @@ fn with_program(path: &Path, text: &str, exe: &Path) -> String {
         s[1..s.len() - 1].to_string()
     };
     found.iter().fold(text.to_string(), |text, other| {
+        if toml {
+            // TOML has a path with backslashes, as on Windows, in single quotes.
+            let written = |s: &str| toml_edit::Value::from(s).to_string();
+            return text.replace(&written(other), &written(&exe.display().to_string()));
+        }
         // As the path of a server, and as the first word of a hook's command.
         let as_command = shell_path(exe);
         text.replace(
