@@ -200,6 +200,33 @@ fn lines_that_speak_of_a_removal_or_a_ban_are_left_alone() {
 }
 
 #[test]
+fn a_command_named_like_a_change_silences_nothing() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("named");
+    p.write("Makefile", "migrate:\n\techo\nmocks:\n\techo\n");
+    p.write("package.json", "{\"scripts\":{\"db:drop\":\"x\",\"gen\":\"x\"}}\n");
+    p.write(
+        "CLAUDE.md",
+        "```\n\
+         make migrate\n\
+         make mocks      # writes them again\n\
+         npm run db:drop\n\
+         npm run gen\n\
+         ```\n",
+    );
+    p.commit("first");
+    p.write("Makefile", "migrate:\n\techo\n");
+    p.write("package.json", "{\"scripts\":{\"db:drop\":\"x\"}}\n");
+    p.commit("gone");
+    let out = p.lint();
+    assert!(line(&out, "CLAUDE.md:3:").contains("target 'mocks' (make)"), "{out}");
+    assert!(line(&out, "CLAUDE.md:5:").contains("script 'gen' (npm)"), "{out}");
+    assert!(out.contains("2 lines to look at"), "{out}");
+}
+
+#[test]
 fn what_git_does_not_give_back_is_not_gone() {
     if no_git() {
         return;

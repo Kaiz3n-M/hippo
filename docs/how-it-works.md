@@ -372,9 +372,10 @@ git together have 20 seconds.
   ends a tracked one; a name another folder also has; one removed in a commit
   that also changed the notes file; a line rewritten after the removal, also by
   rewrapping.
-- **Scripts:** a command outside backticks and fenced blocks; one beside a `cd`,
-  `--workspace`, `--filter`, `-C` or the like; one that any other manifest
-  still has; all `make` or `just` scripts where some Makefile or justfile takes
+- **Scripts:** a command outside backticks and fenced blocks, also in a code
+  block made by indenting; every command of a block or paragraph that has a
+  `cd`, `--workspace`, `--filter`, `-C` or the like anywhere in its code; one
+  that any other manifest still has; all `make` or `just` scripts where some Makefile or justfile takes
   others in or has a pattern rule.
 - **Not checked at all:** tools, identifiers, versions; Claude Code's memory
   files and other files git does not track; your own files for all projects;
@@ -386,13 +387,17 @@ git together have 20 seconds.
 30,000 files and 900 commits with 300 outdated lines written over 150 of them;
 0.2 s on a small one with a few.
 
-**Not yet shown to be right often enough.** A first, wider version was right on
-every warning about the made-up repositories it was measured on, and wrong on
-26 of 37 warnings about a reviewer's realistic notes files. This version was
-made from those findings and has not been measured on files its author had not
-seen. It also says less: on the made-up repositories, 60 of 138 outdated lines
-(and none of 176 current ones). The [plan](../eval/files/PLAN.md) has the rule that decides whether it
-stays.
+**How often it is right.** In a blind test (2027-01-01) a judge wrote 24
+made-up repositories, and which lines in them were outdated, before seeing the
+tool. All 43 warnings were right, the 8 healthy repositories got none, and it
+found 43 of the 67 outdated lines: files 31 of 42, folders 8 of 13, scripts 4
+of 11. Read that with its limits: the repositories were made up, one judge wrote
+the material and the labels and gave the verdicts, and each notes file was
+written in one commit and never edited, so real ones will likely show less.
+`MEMORY.md`'s length, the time it takes and shallow clones were not part of it.
+The figures are those of the version tested; one mistake found afterwards has
+been mended (a `make migrate` silenced its whole block). The
+[record](../eval/files/PLAN.md) has both.
 
 ## Playbooks
 

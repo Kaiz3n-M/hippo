@@ -4,8 +4,13 @@
 
 ### Added
 
-- **`hippo-mem lint`** reads `CLAUDE.md`, `AGENTS.md` and rules folders where they are and says which committed lines name a file or folder, or a script of the same folder, that has gone since the line was written, and when
-  Claude Code's `MEMORY.md` is longer than is loaded. It changes nothing. How often it is right on real notes is not measured yet; ctxlint and agentslint check such files too
+- **`hippo-mem lint`** reads `CLAUDE.md`, `AGENTS.md` and rules folders where
+  they are and says which committed lines name a file or folder, or a script of
+  the same folder, that has gone since the line was written, and when Claude
+  Code's `MEMORY.md` is longer than is loaded. It changes nothing. In a blind
+  test on 24 made-up repositories all 43 warnings were right, the 8 healthy ones
+  got none, and it found 43 of 67 outdated lines; real notes will likely show
+  less. ctxlint and agentslint check such files too
   ([details](docs/how-it-works.md#notes-files)).
 
 ## 0.39.0

@@ -84,3 +84,39 @@ who has not seen this code, decides: at least 90% of warnings right and at
 most 1 false alarm per healthy file. If either is missed, the command is
 dropped and recorded under "Tried, measured, not shipped". Nothing measured on
 the author's own material counts towards it.
+
+## RESULT (2027-01-01): passed
+
+Blind test of `hippo-mem lint` at 71c9495. The judge wrote 24 made-up
+repositories and the labels before seeing the tool.
+
+- Warnings right: 43 of 43 (the bar was 90%).
+- False alarms on the 8 healthy repositories: none (the bar was at most one per
+  healthy file).
+- Outdated lines found: 43 of 67. Files 31 of 42, folders 8 of 13, scripts 4
+  of 11.
+
+Limits. The repositories are made up. One judge wrote the material and the
+labels and gave the verdicts. Each notes file was written in one commit and
+never edited, so real ones will likely show less. `MEMORY.md` length, timing and
+shallow clones were not part of it.
+
+It goes into 0.41.
+
+### After the blind test
+
+The figures above are those of 71c9495 and stand as they are. All three
+outdated `make` targets had been missed, and the causes were looked at:
+
+- `make mocks`: a plain bug. Another line of the same block was `make migrate`,
+  and "migrate" is on the list of words that say something changed. The names of
+  commands set as code no longer count as such words. Test added.
+- `make docs`: the commands are in a block made by indenting, which is not read
+  as code. Left as it is, and said in the docs.
+- `make load`: `cd web && npm run e2e` stands in the same block, and a `cd`
+  silences the scripts of its block. Intended caution, said in the docs.
+
+With the first mended, all 24 repositories were run again. One warning is new,
+`make mocks`, and it is right (labelled outdated); every other output is the
+same. This was seen on the material it was mended from, so it is no blind
+figure. Nothing else was tuned on this material.

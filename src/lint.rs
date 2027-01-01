@@ -348,14 +348,25 @@ fn block(lines: &[String], i: usize) -> std::ops::Range<usize> {
 /// Whether line `i` speaks of a removal, a change or a ban: itself, the rest
 /// of its item or paragraph, the line that leads into its list, or a heading
 /// above it.
-fn about_change(lines: &[String], i: usize) -> bool {
+fn about_change(lines: &[String], code: &[String], i: usize) -> bool {
     let std::ops::Range { start: from, end: to } = block(lines, i);
-    let mut said: Vec<&str> = lines[from..to].iter().map(String::as_str).collect();
+    let mut said: Vec<usize> = (from..to).collect();
     if item(&lines[from]) {
-        let lead =
-            lines[..from].iter().rev().find(|l| !(l.trim().is_empty() || item(l) || l.starts_with(' ')));
-        said.extend(lead.filter(|l| l.trim_end().ends_with(':')).map(String::as_str));
+        let lead = (0..from)
+            .rev()
+            .find(|&j| !(lines[j].trim().is_empty() || item(&lines[j]) || lines[j].starts_with(' ')));
+        said.extend(lead.filter(|&j| lines[j].trim_end().ends_with(':')));
     }
+    // The name of a command is not speech: `make migrate` changes nothing here.
+    let said: Vec<String> = said
+        .into_iter()
+        .map(|j| {
+            let run = code[j].split('#').next().unwrap_or_default();
+            stale::mentions(run).commands.iter().fold(lines[j].clone(), |l, (runner, name)| {
+                l.replace(&format!("{runner} run {name}"), "").replace(&format!("{runner} {name}"), "")
+            })
+        })
+        .collect();
     let arrow = said.iter().any(|l| ["->", "=>", "\u{2192}"].iter().any(|a| l.contains(a)));
     let used_to = said.iter().any(|l| l.to_lowercase().contains("used to "));
     if arrow || used_to || said.iter().any(|l| words(l).any(|w| ABOUT_CHANGE.contains(&w.as_str()))) {
@@ -536,7 +547,7 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
         for (i, line) in n.lines.iter().enumerate() {
             let m = stale::mentions(line);
             let commands = stale::mentions(&code[i]).commands;
-            if m.paths.is_empty() && commands.is_empty() || about_change(&n.lines, i) {
+            if m.paths.is_empty() && commands.is_empty() || about_change(&n.lines, &code, i) {
                 continue;
             }
             for p in &m.paths {
