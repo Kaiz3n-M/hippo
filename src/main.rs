@@ -2426,7 +2426,7 @@ fn lint_command(check: bool, json: bool) -> Result<()> {
     let report = lint::check(&dir, &setup::claude_dir(), &setup::user_home(), json);
     if check {
         // Output that nobody reads (`| head`) must not turn the status into 0.
-        let mut out = visible::Shown(std::io::stdout().lock());
+        let mut out = visible::Shown::new(std::io::stdout().lock());
         let _ = match json {
             true => writeln!(out, "{}", json::under("lint", lint::json(&report))),
             false => write!(out, "{}", lint::describe(&report)),
@@ -2522,6 +2522,8 @@ fn parse() -> Cli {
             (None, Some(typed), Some(meant)) => eprintln!(
                 "hippo-mem: no command `{typed}`. Did you mean `hippo-mem {meant}`?\n`hippo-mem -h` lists the commands."
             ),
+            // What clap quotes of the command line, without its colours then.
+            _ if args.iter().any(|a| visible::text(a) != a.as_str()) => eprint!("{}", e.render()),
             _ => {
                 let _ = e.print();
             }
@@ -2542,7 +2544,19 @@ fn closed_pipe(e: &anyhow::Error) -> bool {
 /// Windows gives a program's first thread 1 MB of stack, and an unoptimised
 /// build needs more to read the command line. A thread of our own has the same
 /// room everywhere.
-fn main() -> Result<()> {
+///
+/// An error is printed here, through `visible`: it may quote what was typed.
+fn main() -> std::process::ExitCode {
+    match on_own_thread() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn on_own_thread() -> Result<()> {
     let t = std::thread::Builder::new().name("hippo".into()).stack_size(8 << 20).spawn(run)?;
     match t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)) {
         Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
@@ -3528,7 +3542,7 @@ async fn run() -> Result<()> {
         }
         Cmd::Export { only, format, to, with_sources } => match (format, to) {
             (ExportAs::Jsonl, None) => {
-                let out = &mut visible::Shown(std::io::stdout().lock());
+                let out = &mut visible::Shown::new(std::io::stdout().lock());
                 let n = transfer::export(&mut engine, only.as_deref(), with_sources, out)?;
                 eprintln!("exported {n} memories");
             }

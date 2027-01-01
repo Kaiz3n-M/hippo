@@ -47,6 +47,11 @@ pub fn export(engine: &mut Engine, only: Option<&str>, sources: bool, out: &mut 
             if let Some(o) = crate::origin::exported(engine.conn(), m.id).filter(|_| sources) {
                 v["said"] = o;
             }
+            // An older hippo stored what this one would not (`visible`). The
+            // project's name stays: it is where the memory is found again.
+            if let Some(o) = v.as_object_mut() {
+                o.iter_mut().filter(|f| f.0 != "namespace").for_each(|f| _ = crate::visible::value(f.1));
+            }
             writeln!(out, "{v}")?;
             n += 1;
         }
