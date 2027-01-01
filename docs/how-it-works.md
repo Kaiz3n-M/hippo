@@ -2241,6 +2241,13 @@ changed since.
   does not: at 10,000 memories that prompt took 0.20 s where it takes 0.38 (0.55 on a store never read), as long as a first prompt that finds the
   snapshot (0.20) and 0.06 s more than the same one sent again. A server never asked then peaked at 194 MB instead of 174 (12% more).
 
+Measured in December 2026, on 0.39:
+- **Searching also with the code a message names** ("fix `cloth_needed` in `bobbin/yardage.py`"): the definition's names, comments and
+  docstrings as one more query, merged with what the message finds, as many notes as today. On 10 invented projects in one store the best of
+  162 ways put 40.8% of the parts of a decision in view instead of 37.7% (+3.1, 95% -0.9 to +6.8; 8 points were asked for), so it was not built.
+  The names alone, split into words, gained nothing. The code does find missing notes, but no more than the message's own ranking further
+  down ([eval/codequery](../eval/codequery/RESULT.md)).
+
 Measured in December 2026, on 0.33 and 0.34, each in a small trial on projects used before that could only stop the idea:
 - **Clearer words in the notes that `capture` writes**: "Decided, not built yet" and "Still open, waiting for" instead of "planned" or "proposed".
   Agents had followed notes worded like that less often than plain ones. The new words changed nothing for the better: 127 of 200 such parts of a
