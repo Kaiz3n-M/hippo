@@ -263,6 +263,15 @@ fn team_sync(e: &mut Engine, ns: &str) {
     }
 }
 
+/// The answer to what is asked of memory `id` when the page is out of date and
+/// another holds in its place: that one, for the person to choose.
+fn changed(e: &Engine, id: i64) -> Option<Response> {
+    let (ns, now) = behind::now(e, id).ok()??;
+    let said = "This memory has changed since you opened it. Nothing was done.";
+    let now = with_files(e, mem_json(&now, &ns));
+    Some((StatusCode::CONFLICT, Json(json!({"error": said, "now": now}))).into_response())
+}
+
 #[derive(Deserialize)]
 struct ShareB {
     id: i64,
@@ -284,6 +293,9 @@ async fn share(State(app): State<App>, Json(b): Json<ShareB>) -> Response {
         }
         Err(err) => return fail(err),
     };
+    if let Some(r) = changed(&e, b.id) {
+        return r;
+    }
     let marked = if b.share {
         team::share(&mut e, &b.ns, &[b.id]).map(|_| ())
     } else {
@@ -462,6 +474,9 @@ async fn stands_behind(State(app): State<App>, Json(b): Json<ForgetB>) -> Respon
     if let Some(ns) = &b.ns {
         team_sync(&mut e, ns);
     }
+    if let Some(r) = changed(&e, b.id) {
+        return r;
+    }
     let r = || -> anyhow::Result<Option<Value>> {
         if e.stored(b.id)?.is_none() {
             return Ok(None);
@@ -486,6 +501,9 @@ async fn stands_behind(State(app): State<App>, Json(b): Json<ForgetB>) -> Respon
 
 async fn forget(State(app): State<App>, Json(b): Json<ForgetB>) -> Response {
     let mut e = engine::lock(&app.engine);
+    if let Some(r) = changed(&e, b.id) {
+        return r;
+    }
     let before = match reach::look(&e, &[b.id]) {
         Ok(b) => b,
         Err(err) => return fail(err),
@@ -604,7 +622,10 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
         Ok(v) => v.into_iter().find(|m| m.id == b.id),
         Err(err) => return fail(err),
     };
-    let Some(old) = old else { return (StatusCode::NOT_FOUND, "no such memory").into_response() };
+    let Some(old) = old else {
+        return changed(&e, b.id)
+            .unwrap_or_else(|| (StatusCode::NOT_FOUND, "no such memory").into_response());
+    };
     // An edit keeps when the memory expires.
     let expiry = e.expiry_of(b.id).unwrap_or_default();
     let book = match playbook::handles(&e, &b.ns, &b.text, None, Some(b.id)) {
@@ -806,7 +827,11 @@ struct KeepB {
 
 /// "Still true": check the memory against the code as it is now from here on.
 async fn still_true(State(app): State<App>, Json(b): Json<KeepB>) -> Response {
-    match stale::reanchor(engine::lock(&app.engine).conn(), b.id) {
+    let e = engine::lock(&app.engine);
+    if let Some(r) = changed(&e, b.id) {
+        return r;
+    }
+    match stale::reanchor(e.conn(), b.id) {
         Ok(true) => Json(json!({"ok": true})).into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "no such memory, or its repository is gone").into_response(),
         Err(err) => fail(err),
@@ -976,6 +1001,39 @@ mod tests {
         assert_eq!(engine::lock(&engine).list("p", 9, None).unwrap().len(), 2);
     }
 
+    /// Two windows, or an agent beside the page: what it shows was edited since.
+    #[tokio::test]
+    async fn a_page_that_is_out_of_date_is_told_what_holds_now() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let old = e.remember("p", "The gate opens at nine", None, &[], None).unwrap().id;
+        let now = e.remember("p", "The gate opens at ten", None, &[], Some(old)).unwrap().id;
+        let (at, engine) = start(e).await;
+        let post = async |path: &str, b: Value| {
+            ask_with(at, "POST", path, "127.0.0.1", Some(KEY), &b.to_string()).await
+        };
+        for (path, b) in [
+            ("/api/behind", json!({"id": old, "ns": "p"})),
+            ("/api/forget", json!({"id": old, "ns": "p"})),
+            ("/api/forget", json!({"id": old, "ns": "p", "restore": true})),
+            ("/api/edit", json!({"id": old, "ns": "p", "text": "The gate opens at eight"})),
+            ("/api/stale/keep", json!({"id": old})),
+        ] {
+            let (code, said) = post(path, b).await;
+            assert_eq!(code, 409, "{path}: {said}");
+            let v: Value = serde_json::from_str(&said).unwrap();
+            assert_eq!((&v["now"]["id"], &v["now"]["text"]), (&json!(now), &json!("The gate opens at ten")));
+            assert!(
+                v["now"]["namespace"] == "p" && v["error"].as_str().unwrap().contains("Nothing was done")
+            );
+        }
+        assert!(engine::lock(&engine).stored(old).unwrap().is_some());
+        // Chosen: the present one.
+        let (code, said) = post("/api/forget", json!({"id": now, "ns": "p"})).await;
+        assert_eq!(code, 200, "{said}");
+        assert!(engine::lock(&engine).list("p", 9, None).unwrap().is_empty());
+        assert_eq!(post("/api/forget", json!({"id": now, "ns": "p"})).await.0, 404);
+    }
+
     #[tokio::test]
     async fn an_edit_by_a_full_stop_is_saved() {
         let (at, engine) = start(store()).await;
@@ -1085,6 +1143,17 @@ mod tests {
                 let b = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
                 serde_json::from_slice::<Value>(&b).unwrap()
             };
+            if n == 2 {
+                // Ann's 9000 took its place: the page learns that, and nothing goes.
+                let asked = stands_behind(State(app.clone()), body(false)).await;
+                let done = forget(State(app.clone()), body(true)).await;
+                for r in [asked, done] {
+                    assert_eq!(r.status(), StatusCode::CONFLICT);
+                    let b = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+                    assert!(String::from_utf8_lossy(&b).contains("port 9000"));
+                }
+                continue;
+            }
             let asked = of(stands_behind(State(app.clone()), body(false)).await).await;
             let done = of(forget(State(app.clone()), body(true)).await).await;
             let old = json!("The till is on port 7000");

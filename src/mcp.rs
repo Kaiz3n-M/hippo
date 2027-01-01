@@ -7,7 +7,9 @@ use crate::last::{self, Via};
 use crate::named::{WHOLE, mentioned, named};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, look, off_record, origin, paths, playbook, project, rules, secrets, waiting};
+use crate::{
+    behind, guard, inject, look, off_record, origin, paths, playbook, project, rules, secrets, waiting,
+};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -1870,6 +1872,27 @@ impl Hippo {
         {
             return ok(format!("no memory #{id} here"));
         }
+        // Two that say different things: which was meant is not known.
+        if let (Some(id), Some(k)) = (a.id, a.key.as_deref().filter(|k| !k.trim().is_empty()))
+            && let Some(m) = e.stored(id).map_err(err)?.filter(|m| m.key.as_deref() != Some(k.trim()))
+        {
+            return ok(format!(
+                "Nothing is deleted: the key given is not that of #{id}, which is\n  {}\nGive only the id, or only \
+                 the key.",
+                line(&m)
+            ));
+        }
+        // Read before it was changed: the old version would go, and the note stay.
+        let replaced = behind::replaced(&e, &a.id.into_iter().collect::<Vec<_>>()).map_err(err)?;
+        if let [(old, now, _)] = &replaced[..]
+            && older != Some(Older::Delete)
+        {
+            return ok(format!(
+                "Nothing is deleted yet:\n{}\nIf that is what should go, call forget with id {now}. To delete only the \
+                 old version, with what it had replaced: id {old} with older: \"delete\".",
+                behind::replaced_said(&replaced)
+            ));
+        }
         let named: Vec<i64> = match (a.id, &a.key) {
             (Some(id), _) => vec![id],
             (None, Some(k)) => {
@@ -1934,7 +1957,11 @@ impl Hippo {
                 (n, _) => format!("forgot {n}{left}. {}{fresh}{elsewhere}", back.said()),
             });
         }
-        ok(reply? + &elsewhere)
+        let still = match &replaced[..] {
+            [] => String::new(),
+            v => format!("\nStill there:\n{}", behind::replaced_said(v)),
+        };
+        ok(reply? + &elsewhere + &still)
     }
 
     /// Claude Code is there, whose prompt hook asks this server: `first::warm`, once.
@@ -2491,6 +2518,46 @@ mod tests {
             .await
         };
         assert!(save(&long).await.unwrap_err().message.contains("at most 20000"));
+    }
+
+    async fn said(h: &Hippo, tool: &str, args: serde_json::Value) -> Result<String, String> {
+        fn of<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Parameters<T> {
+            Parameters(serde_json::from_value(v).unwrap())
+        }
+        let r = match tool {
+            "remember" => h.remember(of(args), Default::default()).await,
+            "recall" => h.recall(of(args)).await,
+            "forget" => h.forget(of(args)).await,
+            _ => h.list(of(args)).await,
+        };
+        let text = |r: CallToolResult| {
+            serde_json::to_value(&r).unwrap()["content"][0]["text"].as_str().unwrap().to_string()
+        };
+        r.map(text).map_err(|e| e.message.to_string())
+    }
+
+    #[tokio::test]
+    async fn forget_says_when_its_number_is_not_what_was_read() {
+        use serde_json::json;
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let (old, now, lamp) = {
+            let mut e = lock(&h.engine);
+            let mut say = |t: &str, k, r| e.remember("shop", t, k, &[], r).unwrap().id;
+            let old = say("The gate opens at nine", Some("gate"), None);
+            (old, say("The gate opens at ten", Some("gate"), Some(old)), say("The lamp is red", None, None))
+        };
+        for args in [json!({"id": old}), json!({"id": old, "older": "restore"})] {
+            let r = said(&h, "forget", args).await.unwrap();
+            assert!(r.starts_with("Nothing is deleted") && r.contains("opens at ten"), "{r}");
+            assert!(r.contains(&format!("id {now}")), "{r}");
+        }
+        let r = said(&h, "forget", json!({"id": lamp, "key": "gate"})).await.unwrap();
+        assert!(r.starts_with("Nothing is deleted") && r.contains("The lamp is red"), "{r}");
+        let r = said(&h, "forget", json!({"id": old, "older": "delete"})).await.unwrap();
+        assert!(r.starts_with("forgot") && r.contains("Still there") && r.contains("opens at ten"), "{r}");
+        let r = said(&h, "forget", json!({"id": now, "key": "gate"})).await.unwrap();
+        assert!(r.starts_with("forgot"), "{r}");
+        assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 1);
     }
 
     #[test]

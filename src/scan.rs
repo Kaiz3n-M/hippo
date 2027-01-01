@@ -106,14 +106,14 @@ fn beside(engine: &mut Engine, apply: bool, home: &Path, out: &mut dyn Write) ->
     }
     for (path, lines) in team::files_with_secrets(engine)? {
         write!(out, "{} holds what looks like a secret, and masking does not rewrite it.", path.display())?;
-        let mut goes = Vec::new();
+        let (mut goes, mut old) = (Vec::new(), Vec::new());
         let mut more = String::new();
         for (id, own) in lines.notes {
             match state(engine, id)? {
                 // To forget a note that is clean here would delete it for everybody.
                 State::Clean => {
                     let then = if own {
-                        format!("then forget {id}, which takes the old line out.")
+                        format!("then `hippo-mem forget {id} --with-older`, which takes the old line out.")
                     } else {
                         "then ask who wrote the line to forget the old note on their machine: if that is a \
                          teammate, your `forget` leaves the line as it is."
@@ -129,11 +129,15 @@ fn beside(engine: &mut Engine, apply: bool, home: &Path, out: &mut dyn Write) ->
                     " #{id} is replaced already: ask who wrote its line to forget the old note on their machine. \
                      If that is a teammate, your `forget` leaves the line as it is."
                 )),
-                _ => goes.push(id.to_string()),
+                State::Replaced => old.push(id.to_string()),
+                State::Secret => goes.push(id.to_string()),
             }
         }
         if !goes.is_empty() {
             write!(out, " `hippo-mem forget {}` takes those lines out.", goes.join(" "))?;
+        }
+        if !old.is_empty() {
+            write!(out, " `hippo-mem forget {} --with-older` takes those lines out.", old.join(" "))?;
         }
         out.write_all(more.as_bytes())?;
         if lines.others > 0 {
@@ -312,10 +316,12 @@ mod tests {
         );
         e.conn().execute_batch(&sql).unwrap();
         let out = line(&mut e);
-        assert!(out.contains(&format!("then forget {id}, which takes the old line out")), "{out}");
+        assert!(out.contains(&format!("forget {id} --with-older`, which takes the old line out")), "{out}");
         // Replaced: only who wrote it can take the line out.
         e.conn().execute("UPDATE memories SET superseded_by = 99 WHERE id = ?1", [id]).unwrap();
-        assert!(line(&mut e).contains(&format!("`hippo-mem forget {id}` takes those lines out")));
+        assert!(
+            line(&mut e).contains(&format!("`hippo-mem forget {id} --with-older` takes those lines out"))
+        );
         e.conn().execute("UPDATE team_wrote SET own = 0", []).unwrap();
         let out = line(&mut e);
         assert!(out.contains("replaced already: ask who wrote") && !out.contains("takes those"), "{out}");

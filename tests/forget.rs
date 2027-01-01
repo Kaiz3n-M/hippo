@@ -86,6 +86,23 @@ fn without_a_terminal_it_only_lists() {
     assert!(!holds(&p.0.join("home"), "HX-7") && !holds(&p.0.join("home"), "Okafor"));
 }
 
+/// The number was read before the note was edited.
+#[test]
+fn a_number_that_was_replaced_deletes_nothing_unasked() {
+    let p = Place::new("replaced");
+    let old = p.save("The gate opens at nine");
+    let (ok, s) = p.run(&["remember", "--replaces", &old, "The gate opens at ten"]);
+    assert!(ok, "{s}");
+    for more in [&[][..], &["--restore"]] {
+        let (ok, s) = p.run(&[&["forget", &old], more].concat());
+        assert!(!ok && s.contains("nothing is deleted") && s.contains("opens at ten"), "{s}");
+    }
+    assert!(holds(&p.0.join("home"), "at nine"));
+    let (ok, s) = p.run(&["forget", &old, "--with-older"]);
+    assert!(ok && s.contains("forgot") && s.contains("Still there") && s.contains("opens at ten"), "{s}");
+    assert!(!holds(&p.0.join("home"), "at nine"));
+}
+
 #[test]
 fn one_number_works_as_before_and_both_at_once_do_not() {
     let p = Place::new("one");
@@ -610,7 +627,7 @@ fn a_corrected_note_and_then_the_old_one_forgotten_mend_the_line() {
     p.with(&["remember", "--replaces", id, "The deploy user is in the vault"], &[], "");
     // The old line stays, marked as replaced, until the old note is forgotten.
     assert!(file().contains("heron-raw"), "{}", file());
-    p.with(&["forget", id], &[], "");
+    p.with(&["forget", id, "--with-older"], &[], "");
     assert!(!file().contains("heron-raw") && file().contains("in the vault"), "{}", file());
     assert!(p.with(&["list"], &[], "").contains("in the vault"));
 }

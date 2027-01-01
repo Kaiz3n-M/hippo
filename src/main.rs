@@ -3364,6 +3364,23 @@ async fn run() -> Result<()> {
                 println!("nothing was deleted");
                 return Ok(());
             }
+            // By a number that was read before the note was edited, its old version would
+            // go and the note stay.
+            let numbers: Vec<i64> = given.iter().filter_map(|g| number(g)).collect();
+            let replaced = behind::replaced(&engine, &numbers)?;
+            if !replaced.is_empty() && !with_older {
+                let said = behind::replaced_said(&replaced);
+                let (old, now) = (&replaced[0].0, &replaced[0].1);
+                anyhow::ensure!(
+                    person && !restore,
+                    "nothing is deleted yet:\n{said}\nWhat holds now goes with: hippo-mem forget {now}. Only the old \
+                     version, with what it had replaced: hippo-mem forget {old} --with-older"
+                );
+                if !behind::meant_old(&said, &mut std::io::stdin().lock(), &mut visible::stdout())? {
+                    println!("nothing was deleted");
+                    return Ok(());
+                }
+            }
             let mut older = if with_older || restore { vec![] } else { behind::of(&engine, &ids)? };
             // A key is a fact with its history.
             older.retain(|m| m.key.as_ref().is_none_or(|k| !given.contains(k)));
@@ -3433,6 +3450,9 @@ async fn run() -> Result<()> {
             let reach = reach::after(&engine, Some(&home()), before, &named_waits);
             let lines = if by_about { reach.about_lines() } else { reach.lines() };
             lines.iter().for_each(|l| println!("{l}"));
+            if !replaced.is_empty() {
+                println!("Still there:\n{}", behind::replaced_said(&replaced));
+            }
             anyhow::ensure!(!none, "nothing was deleted");
         }
         Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {
