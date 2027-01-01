@@ -83,6 +83,10 @@ and `hippo-mem demo` shows what it does without touching anything of yours.
 and Copilot rules, Claude Code's memory folder and more. It can also read other
 memory servers' data ([what it reads](docs/cli.md#import-the-notes-you-already-have)).
 
+`hippo-mem lint` reads the same files where they are and names lines that point to
+files, folders or scripts that are gone. It changes nothing, and does not find all
+of them (43 of 67 in [a test](docs/how-it-works.md#notes-files)).
+
 In Claude Code there is also a [plugin](docs/agents.md#the-claude-code-plugin).
 The script covers macOS and Linux. For Windows, building with cargo and
 checksums, see [installing](docs/agents.md#installing-the-binary). Setup
