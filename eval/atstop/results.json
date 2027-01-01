@@ -1,0 +1,337 @@
+{
+ "tasks": [
+  46,
+  42
+ ],
+ "changed files a task": 1.0,
+ "choose": {
+  "nothing more": {
+   "parts": "62/141",
+   "tasks": "13/46",
+   "added about the task": "0/0",
+   "parts over nothing": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parts over base": [
+    -12.1,
+    -15.1,
+    -9.4
+   ],
+   "tasks over base": [
+    -2.2,
+    -6.4,
+    0.0
+   ]
+  },
+  "base": {
+   "parts": "79/141",
+   "tasks": "14/46",
+   "added about the task": "24/138",
+   "parts over nothing": [
+    12.1,
+    9.4,
+    15.1
+   ],
+   "parts over base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tasks over base": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "d700": {
+   "parts": "86/141",
+   "tasks": "16/46",
+   "added about the task": "30/138",
+   "parts over nothing": [
+    17.0,
+    13.0,
+    21.9
+   ],
+   "parts over base": [
+    5.0,
+    0.6,
+    10.7
+   ],
+   "tasks over base": [
+    4.3,
+    0.0,
+    11.4
+   ]
+  },
+  "d1500": {
+   "parts": "85/141",
+   "tasks": "15/46",
+   "added about the task": "30/138",
+   "parts over nothing": [
+    16.3,
+    12.3,
+    21.2
+   ],
+   "parts over base": [
+    4.3,
+    0.0,
+    9.9
+   ],
+   "tasks over base": [
+    2.2,
+    0.0,
+    7.0
+   ]
+  },
+  "file": {
+   "parts": "85/141",
+   "tasks": "15/46",
+   "added about the task": "30/138",
+   "parts over nothing": [
+    16.3,
+    12.3,
+    21.2
+   ],
+   "parts over base": [
+    4.3,
+    0.0,
+    9.9
+   ],
+   "tasks over base": [
+    2.2,
+    0.0,
+    7.0
+   ]
+  },
+  "msg": {
+   "parts": "92/141",
+   "tasks": "17/46",
+   "added about the task": "40/138",
+   "parts over nothing": [
+    21.3,
+    16.2,
+    26.2
+   ],
+   "parts over base": [
+    9.2,
+    4.2,
+    13.7
+   ],
+   "tasks over base": [
+    6.5,
+    0.0,
+    12.8
+   ]
+  },
+  "all": {
+   "parts": "84/141",
+   "tasks": "16/46",
+   "added about the task": "26/138",
+   "parts over nothing": [
+    15.6,
+    10.1,
+    21.1
+   ],
+   "parts over base": [
+    3.5,
+    -3.8,
+    9.4
+   ],
+   "tasks over base": [
+    4.3,
+    0.0,
+    10.4
+   ]
+  },
+  "names": {
+   "parts": "79/141",
+   "tasks": "15/46",
+   "added about the task": "21/138",
+   "parts over nothing": [
+    12.1,
+    5.8,
+    19.7
+   ],
+   "parts over base": [
+    0.0,
+    -7.0,
+    7.4
+   ],
+   "tasks over base": [
+    2.2,
+    -4.3,
+    10.0
+   ]
+  }
+ },
+ "chosen": [
+  "msg",
+  "all"
+ ],
+ "judge": {
+  "nothing more": {
+   "parts": "55/126",
+   "tasks": "14/42",
+   "added about the task": "0/0",
+   "parts over nothing": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parts over base": [
+    -13.5,
+    -20.3,
+    -7.3
+   ],
+   "tasks over base": [
+    -2.4,
+    -7.7,
+    0.0
+   ]
+  },
+  "base": {
+   "parts": "72/126",
+   "tasks": "15/42",
+   "added about the task": "24/126",
+   "parts over nothing": [
+    13.5,
+    7.3,
+    20.3
+   ],
+   "parts over base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tasks over base": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "msg": {
+   "parts": "74/126",
+   "tasks": "16/42",
+   "added about the task": "25/126",
+   "parts over nothing": [
+    15.1,
+    8.6,
+    21.7
+   ],
+   "parts over base": [
+    1.6,
+    -5.0,
+    7.2
+   ],
+   "tasks over base": [
+    2.4,
+    -5.1,
+    10.0
+   ]
+  },
+  "all": {
+   "parts": "70/126",
+   "tasks": "15/42",
+   "added about the task": "23/126",
+   "parts over nothing": [
+    11.9,
+    6.4,
+    17.5
+   ],
+   "parts over base": [
+    -1.6,
+    -9.6,
+    7.6
+   ],
+   "tasks over base": [
+    0.0,
+    -7.5,
+    6.8
+   ]
+  }
+ },
+ "judge, all the agent saw counted": {
+  "nothing more": {
+   "parts": "120/126",
+   "tasks": "38/42",
+   "added about the task": "0/0",
+   "parts over nothing": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "parts over base": [
+    -1.6,
+    -3.5,
+    0.0
+   ],
+   "tasks over base": [
+    -2.4,
+    -7.1,
+    0.0
+   ]
+  },
+  "base": {
+   "parts": "122/126",
+   "tasks": "39/42",
+   "added about the task": "3/125",
+   "parts over nothing": [
+    1.6,
+    0.0,
+    3.5
+   ],
+   "parts over base": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tasks over base": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "msg": {
+   "parts": "121/126",
+   "tasks": "39/42",
+   "added about the task": "2/123",
+   "parts over nothing": [
+    0.8,
+    0.0,
+    2.4
+   ],
+   "parts over base": [
+    -0.8,
+    -2.3,
+    0.0
+   ],
+   "tasks over base": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "all": {
+   "parts": "122/126",
+   "tasks": "38/42",
+   "added about the task": "4/126",
+   "parts over nothing": [
+    1.6,
+    0.0,
+    3.7
+   ],
+   "parts over base": [
+    0.0,
+    -2.2,
+    2.5
+   ],
+   "tasks over base": [
+    -2.4,
+    -7.1,
+    0.0
+   ]
+  }
+ }
+}
