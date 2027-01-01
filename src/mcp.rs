@@ -8,7 +8,8 @@ use crate::named::{WHOLE, mentioned, named};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{
-    behind, guard, inject, look, off_record, origin, paths, playbook, project, rules, secrets, waiting,
+    behind, fields, guard, inject, look, off_record, origin, paths, playbook, project, rules,
+    secrets, waiting,
 };
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -110,6 +111,9 @@ pub struct RememberArgs {
     #[serde(default, deserialize_with = "avoid")]
     #[schemars(with = "Option<String>", !default)]
     pub avoid: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -129,6 +133,9 @@ pub struct RecallArgs {
     /// Only to search another project's memories instead, by its name. Leave it
     /// out for this project and the user.
     pub namespace: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -142,6 +149,9 @@ pub struct ForgetArgs {
     /// For what it replaced: "delete" or "restore".
     pub older: Option<String>,
     pub namespace: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -151,6 +161,9 @@ pub struct ListArgs {
     /// Only memories whose key starts with this.
     pub key_prefix: Option<String>,
     pub namespace: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 /// An id as models write it: 12, "12" or "#12".
@@ -173,6 +186,16 @@ fn id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
 
 fn ok(s: String) -> Result<CallToolResult, McpError> {
     Ok(CallToolResult::success(vec![ContentBlock::text(s)]))
+}
+
+/// The reply, and under it the fields that hippo does not know.
+fn with(r: Result<CallToolResult, McpError>, more: fields::Unknown) -> Result<CallToolResult, McpError> {
+    let (r, note) = (r?, more.note());
+    if note.is_empty() {
+        return Ok(r);
+    }
+    let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
+    ok(said + &note)
 }
 
 fn err(e: impl std::fmt::Display) -> McpError {
@@ -1425,10 +1448,22 @@ impl Hippo {
             let said = "key is empty: give a name such as \"user.city\", or leave key out";
             return Err(McpError::invalid_params(said, None));
         }
+        let has =
+            ["text", "key", "replaces", "tags", "scope", "namespace", "shared", "expires", "cues", "avoid"];
+        let more = fields::unknown(&a.more, &has);
+        if let Some(why) = more.refuse() {
+            return Err(McpError::invalid_params(why, None));
+        }
+        let scope = a.scope.as_deref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+        if let Some(s) = scope.as_ref().filter(|s| *s != "project" && *s != "global") {
+            let why = format!("nothing is saved: scope is \"project\" or \"global\", not {s:.40?}");
+            return Err(McpError::invalid_params(why, None));
+        }
+        let a = RememberArgs { scope, ..a };
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
         self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),
-            None => self.noted(Via::Remember, None, || self.remember_now(a)),
+            None => with(self.noted(Via::Remember, None, || self.remember_now(a)), more),
         })
     }
 
@@ -1444,19 +1479,25 @@ impl Hippo {
         if let Some(c) = &self.coming {
             c.wait();
         }
-        self.caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
+        let more = fields::unknown(&a.more, &["query", "also", "k", "budget", "namespace"]);
+        self.caught(|| with(self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)), more))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]
     async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        self.caught(|| self.forget_now(a))
+        let more = fields::unknown(&a.more, &["id", "key", "older", "namespace"]);
+        if let Some(why) = more.refuse() {
+            return Err(McpError::invalid_params(why, None));
+        }
+        self.caught(|| with(self.forget_now(a), more))
     }
 
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        self.caught(|| self.noted(Via::List, a.namespace.clone(), || self.list_now(a)))
+        let more = fields::unknown(&a.more, &["limit", "key_prefix", "namespace"]);
+        self.caught(|| with(self.noted(Via::List, a.namespace.clone(), || self.list_now(a)), more))
     }
 }
 
@@ -2296,6 +2337,7 @@ mod tests {
                 k: None,
                 budget: None,
                 namespace: n.map(Into::into),
+                more: Default::default(),
             };
             let r = h.recall(Parameters(args)).await.unwrap();
             serde_json::to_string(&r).unwrap()
@@ -2537,6 +2579,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn what_a_call_says_wrong_is_not_passed_over() {
+        use serde_json::json;
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let t = "The freeze ends soon";
+        for (args, says) in [
+            (json!({"text": t, "expire": "7d"}), "no field \"expire\". Did you mean expires"),
+            (json!({"text": t, "global": true}), "no field \"global\". Did you mean scope"),
+            (json!({"text": t, "scope": "everyone"}), "not \"everyone\""),
+        ] {
+            let e = said(&h, "remember", args).await.unwrap_err();
+            assert!(e.contains(says), "{e}");
+        }
+        assert_eq!(said(&h, "list", json!({})).await.unwrap(), "no memory");
+        // What a client sends along is no reason to lose a memory.
+        let r = said(
+            &h,
+            "remember",
+            json!({"text": t, "toolSummary": "saves", "_meta": {"a": 1}, "scope": "Global"}),
+        );
+        let r = r.await.unwrap();
+        assert!(r.contains("#1") && r.ends_with("(not a field, so ignored: \"toolSummary\")"), "{r}");
+        assert_eq!(lock(&h.engine).list(GLOBAL, 9, None).unwrap().len(), 1);
+        let r = said(&h, "recall", json!({"query": "freeze", "limit": 3})).await.unwrap();
+        assert!(r.contains(t) && r.contains("ignored: \"limit\""), "{r}");
+        // The schema that agents read says nothing of it.
+        let schema =
+            serde_json::to_string(&Hippo::tool_router().get("remember").unwrap().input_schema).unwrap();
+        assert!(!schema.contains("\"more\"") && !schema.contains("additionalProperties"), "{schema}");
+    }
+
+    #[tokio::test]
     async fn forget_says_when_its_number_is_not_what_was_read() {
         use serde_json::json;
         let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
@@ -2553,6 +2626,7 @@ mod tests {
         }
         let r = said(&h, "forget", json!({"id": lamp, "key": "gate"})).await.unwrap();
         assert!(r.starts_with("Nothing is deleted") && r.contains("The lamp is red"), "{r}");
+        assert!(said(&h, "forget", json!({"id": lamp, "keys": "x"})).await.is_err());
         let r = said(&h, "forget", json!({"id": old, "older": "delete"})).await.unwrap();
         assert!(r.starts_with("forgot") && r.contains("Still there") && r.contains("opens at ten"), "{r}");
         let r = said(&h, "forget", json!({"id": now, "key": "gate"})).await.unwrap();
