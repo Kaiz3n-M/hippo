@@ -159,10 +159,12 @@ name it. You pick and confirm. There can be more than it finds, and it does not
 reach backups, exports, git history or your agent's transcripts
 ([docs/cli.md](cli.md#forgetting-a-subject)).
 
-**Tidy up.** `hippo-mem tidy` proposes merging near-duplicates ("We deploy to
-Fly.io" / "The shop deploys to Fly.io from main") and older values ("editor is
-Helix" / "editor is Neovim"). It is a dry run unless you pass `--apply`,
-nothing is deleted, and `--undo` restores. See [docs/cli.md](cli.md#tidy).
+**Tidy up.** `hippo-mem tidy` lists notes in the same words, what may be the
+same ("We deploy to Fly.io" / "The shop deploys to Fly.io from main") and what
+may be an older value ("editor is Helix" / "editor is Neovim"). It is a dry run
+unless you pass `--apply`, which merges only the notes in the same words and asks
+about each of the others in a terminal. Nothing is deleted, and `--undo`
+restores. See [docs/cli.md](cli.md#tidy).
 
 **Memories that name code that changed.** A project memory saved inside a git
 repository remembers the commit and the files, `npm`/`make`/`just` scripts and
@@ -210,7 +212,7 @@ hippo-mem sessions search "flaky test"      # what was said in past Claude Code 
 hippo-mem forget --about Thistlewood        # list what may be about it, choose what goes
 hippo-mem pause                             # store nothing in this project until `hippo-mem resume`
 hippo-mem ui --open                         # see, ask, edit in a local page
-hippo-mem tidy                              # propose merges (dry run)
+hippo-mem tidy                              # repeats and old values (dry run)
 hippo-mem export > memories.jsonl           # backup; hippo-mem import to restore
 hippo-mem doctor                            # check the install
 ```

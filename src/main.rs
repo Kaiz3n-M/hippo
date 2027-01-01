@@ -468,9 +468,16 @@ enum Cmd {
     /// Find near-duplicate and outdated memories and propose merging them
     /// (a dry run unless --apply).
     Tidy {
-        /// Merge them: the others are superseded by the one kept (reversible with --undo).
+        /// Merge what is surely the same (reversible with --undo) and delete what
+        /// has expired. In a terminal, then ask about each proposal.
         #[arg(long, conflicts_with = "undo")]
         apply: bool,
+        /// Merge these proposals, by the numbers of the notes to replace.
+        #[arg(long, value_delimiter = ',', value_name = "ID", conflicts_with_all = ["apply", "undo"])]
+        merge: Vec<i64>,
+        /// List what tidy has merged away, and into what.
+        #[arg(long, conflicts_with_all = ["apply", "undo", "merge"])]
+        merged: bool,
         /// Every namespace, not just this project and global.
         #[arg(long)]
         all: bool,
@@ -3668,7 +3675,7 @@ async fn run() -> Result<()> {
                 scan::manifests(&mut engine, &ns, &root)?;
             }
         }
-        Cmd::Tidy { apply, all, undo } => {
+        Cmd::Tidy { apply, merge, merged, all, undo } => {
             if undo {
                 let ids = engine.untidy()?;
                 team_sync(&mut engine);
@@ -3691,7 +3698,48 @@ async fn run() -> Result<()> {
                 scope.iter().map(|s| s.to_string()).collect()
             };
             let nss: Vec<&str> = names.iter().map(String::as_str).collect();
+            if merged {
+                let was = engine.merged_by_tidy((!all).then_some(&nss[..]))?;
+                for engine::Merged { ns, old, text, new, into } in &was {
+                    let seen = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+                    println!(
+                        "#{old} [{}] {}\n  merged into #{new} {}",
+                        shell::seen(ns),
+                        seen(text),
+                        seen(into)
+                    );
+                }
+                match was.len() {
+                    0 => println!("tidy has merged nothing that is still merged"),
+                    _ => println!("\nhippo-mem tidy --undo brings all of them back."),
+                }
+                return Ok(());
+            }
             let groups = engine.tidy(&nss, mcp::GLOBAL)?;
+            if !merge.is_empty() {
+                let mut chosen = Vec::new();
+                for &id in &merge {
+                    let of = |g: &engine::TidyGroup| {
+                        g.drop.iter().any(|d| d.1.id == id).then_some((g.keep.1.id, id))
+                    };
+                    match groups.iter().find_map(of) {
+                        Some(c) => chosen.push(c),
+                        None => anyhow::bail!(
+                            "tidy does not propose to merge #{id} now; nothing was merged (see hippo-mem tidy)"
+                        ),
+                    }
+                }
+                for (keep, id) in chosen {
+                    for old in team::leaves(&engine, keep, &[id])? {
+                        println!(
+                            "team: #{old} is shared, #{keep} is not: with this #{old} leaves the team's file."
+                        );
+                    }
+                    engine.merge(keep, &[id])?;
+                    println!("merged #{id} into #{keep} (undo: hippo-mem tidy --undo)");
+                }
+                return Ok(());
+            }
             let outdated = stale::scan(engine.conn(), &nss, engine.code.as_ref())?;
             let where_ = if all { "all namespaces".to_string() } else { nss.join(" and ") };
             let expired = engine.expired((!all).then_some(&nss[..]))?;
@@ -3726,39 +3774,71 @@ async fn run() -> Result<()> {
                     println!();
                 }
             }
-            let n: usize = groups.iter().map(|g| g.drop.len()).sum();
             let mems = groups.iter().flat_map(|g| g.drop.iter().map(|d| &d.1).chain([&g.keep.1]));
             let only = paths::of_all(engine.conn(), mems);
+            // What is surely the same, and what somebody has to look at.
+            let (mut sure, mut proposed) = (Vec::new(), Vec::new());
             for g in &groups {
                 let (ns, keep) = &g.keep;
                 println!("keep [{}] {}", shell::seen(ns), mcp::line_only(keep, &only));
                 for (ns, m, kind) in &g.drop {
-                    println!("  {:<11} [{}] {}", kind.label(), shell::seen(ns), mcp::line_only(m, &only));
+                    println!("  {:<21} [{}] {}", kind.label(), shell::seen(ns), mcp::line_only(m, &only));
+                    let pair = (g.keep.1.id, m.id);
+                    if *kind == tidy::Kind::Same { sure.push(pair) } else { proposed.push(pair) }
                 }
                 let drop: Vec<i64> = g.drop.iter().map(|d| d.1.id).collect();
                 for old in team::leaves(&engine, keep.id, &drop)? {
-                    let will = if apply { "leaves" } else { "would leave" };
                     println!(
-                        "  team: #{old} is shared, #{0} is not: with this #{old} {will} the team's file. To share #{0} \
-                         instead: hippo-mem team share {0}",
+                        "  team: #{old} is shared, #{0} is not: merging them takes #{old} out of the team's file. \
+                         To share #{0} instead: hippo-mem team share {0}",
                         keep.id
                     );
                 }
             }
-            if apply && !groups.is_empty() {
-                let mut merged = 0;
-                for g in &groups {
-                    let drop: Vec<i64> = g.drop.iter().map(|(_, m, _)| m.id).collect();
-                    merged += engine.merge(g.keep.1.id, &drop)?;
+            if !sure.is_empty() {
+                if apply {
+                    let mut merged = 0;
+                    for &(keep, id) in &sure {
+                        merged += engine.merge(keep, &[id])?;
+                    }
+                    let noun = if merged == 1 { "memory" } else { "memories" };
+                    println!("\nmerged {merged} {noun} into others (undo: hippo-mem tidy --undo)");
+                } else {
+                    println!(
+                        "\n{} in {where_} in the same words as another. Merge with hippo-mem tidy --apply \
+                         (nothing is deleted; hippo-mem tidy --undo restores).",
+                        sure.len()
+                    );
                 }
-                let noun = if merged == 1 { "memory" } else { "memories" };
-                println!("\nmerged {merged} {noun} into others (undo: hippo-mem tidy --undo)");
-            } else if !groups.is_empty() {
-                let noun = if n == 1 { "memory" } else { "memories" };
-                println!(
-                    "\n{n} duplicate or outdated {noun} in {where_}. \
-                     Merge with hippo-mem tidy --apply (nothing is deleted; hippo-mem tidy --undo restores)."
-                );
+            }
+            if !proposed.is_empty() {
+                use std::io::{IsTerminal, Write};
+                // Only somebody who reads both can tell: a person is asked about
+                // each, anybody else names them.
+                let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+                if apply && person && confirmed::agents_shell().is_none() && !engine.paused {
+                    println!();
+                    for &(keep, id) in &proposed {
+                        print!("Merge #{id} into #{keep}, so that your agent gets only #{keep}? [y/N] ");
+                        std::io::stdout().flush()?;
+                        let mut line = String::new();
+                        if std::io::stdin().read_line(&mut line)? == 0 {
+                            break;
+                        }
+                        if matches!(line.trim(), "y" | "Y" | "yes") {
+                            engine.merge(keep, &[id])?;
+                            println!("merged #{id} into #{keep} (undo: hippo-mem tidy --undo)");
+                        }
+                    }
+                } else {
+                    println!(
+                        "\n{} in {where_} may be the same as another or an older value; --apply leaves them. \
+                         Merge those that are, by number: hippo-mem tidy{} --merge {}",
+                        proposed.len(),
+                        if all { " --all" } else { "" },
+                        proposed[0].1
+                    );
+                }
             }
             if !outdated.is_empty() {
                 if !groups.is_empty() {

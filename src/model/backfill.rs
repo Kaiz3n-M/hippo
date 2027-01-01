@@ -549,7 +549,7 @@ fn newer(e: &mut Engine, scope: &[String], f: &Fact, own: &HashSet<i64>) -> Resu
 }
 
 /// Whether fixed rules can tell that `m` has overtaken `f`: the same words but
-/// for one value, or a change away from the value `f` gives.
+/// for a number, or a change away from the value `f` gives.
 fn overtaken(e: &Engine, scope: &[String], f: &Fact, m: &Memory, close: Option<f32>) -> bool {
     let Some(ns) = e.note_in(scope, m.id).or_else(|| waiting::project(e.conn(), m.id)) else { return false };
     if past::beside(&f.text, &m.text).is_some() {
@@ -557,9 +557,13 @@ fn overtaken(e: &Engine, scope: &[String], f: &Fact, m: &Memory, close: Option<f
     }
     let old = Memory { created_at: f.at, ..Memory::of_text(&f.text) };
     let own = if f.global { mcp::GLOBAL } else { scope.first().map_or("", String::as_str) };
-    let kind =
-        tidy::classify(&tidy::Fact::parse(&f.text), &tidy::Fact::parse(&m.text), close, &tidy::subjects(own));
-    kind == Some(tidy::Kind::Update)
+    // Words alone cannot tell "Acme" from an older "Globex": the model is asked,
+    // unless the two differ in a number only.
+    let value = || {
+        let (a, b) = (tidy::Fact::parse(&f.text), tidy::Fact::parse(&m.text));
+        tidy::classify(&a, &b, close, &tidy::subjects(own)) == Some(tidy::Kind::Update)
+    };
+    tidy::only_numbers_differ(&f.text, &m.text) && value()
         || change::replaces(&change::Facts::of(&old, own), &change::Facts::of(m, &ns))
 }
 

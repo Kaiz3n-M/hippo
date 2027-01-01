@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **`tidy --apply` merged different facts, and your agent then got the wrong one:** "Deploy with ./scripts/deploy.sh" with "Roll back with ./scripts/deploy.sh --undo", the EU cluster with the
+  US cluster, Acme's invoices with Globex's. It now merges by itself only notes in the same words. The rest are proposals: asked one by one in a terminal, or merged by number with
+  `tidy --merge`. The page's Clean up follows the same rule. **If you have run `tidy --apply` before,** `hippo-mem tidy --all --merged` lists what was merged and into what, and `tidy --undo`
+  brings all of it back.
+- **Saving could drop a note as already stored** when it differed from another only in a small word: "before" and "after", "on" and "off", "US". Such notes are now both stored. Notes that
+  differ in a word's ending ("deploys", "deploy") are stored twice as well.
+- **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs now go to the model's question.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
 - **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.

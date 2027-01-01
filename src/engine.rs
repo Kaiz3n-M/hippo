@@ -688,6 +688,15 @@ pub fn threshold_for(p: &Params, s: Scorer) -> f32 {
     }
 }
 
+/// A memory that `tidy` merged into another.
+pub struct Merged {
+    pub ns: String,
+    pub old: i64,
+    pub text: String,
+    pub new: i64,
+    pub into: String,
+}
+
 /// A proposed tidy merge: keep one memory, supersede the others.
 #[derive(Clone, Debug)]
 pub struct TidyGroup {
@@ -1351,7 +1360,12 @@ impl NsIndex {
                 && !hidden.contains(&d.mem.id)
                 && d.mem.key.as_deref() == key
                 && match key {
-                    None => sig.is_some_and(|sig| self.own_words_of(i).iter().map(|(_, s)| s).eq(sig)),
+                    // The words leave out "before", "off" and "us": the texts
+                    // have to be surely the same too.
+                    None => {
+                        sig.is_some_and(|sig| self.own_words_of(i).iter().map(|(_, s)| s).eq(sig))
+                            && tidy::same(&d.mem.text, text)
+                    }
                     Some(_) => d.mem.text == text,
                 }
         };
@@ -5992,6 +6006,7 @@ impl Engine {
                     ns,
                     created_at: d.mem.created_at,
                     key: d.mem.key.as_deref(),
+                    files: crate::paths::of(&self.conn, d.mem.id)?,
                     emb: idx.emb(i),
                     fact: tidy::Fact::parse(&d.mem.text),
                 });
@@ -6024,7 +6039,7 @@ impl Engine {
         let newest = g.drop.iter().filter(|d| d.2 == tidy::Kind::Update).map(|d| d.1.created_at).max();
         for i in 0..g.drop.len() {
             let (of, m, kind) = &g.drop[i];
-            if *kind == tidy::Kind::Duplicate
+            if *kind != tidy::Kind::Update
                 && of == ns
                 && shared.contains(&m.id)
                 && (keep.key.is_none() || m.key.is_some())
@@ -6033,7 +6048,7 @@ impl Engine {
                 && files(m)? == files(keep)?
             {
                 let old = std::mem::replace(&mut g.keep, (g.drop[i].0.clone(), g.drop[i].1.clone()));
-                g.drop[i] = (old.0, old.1, tidy::Kind::Duplicate);
+                g.drop[i] = (old.0, old.1, g.drop[i].2);
                 break;
             }
         }
@@ -6126,6 +6141,24 @@ impl Engine {
     pub fn holds_now(&self, id: i64) -> Result<bool> {
         let q = "SELECT 1 FROM memories WHERE id = ?1 AND superseded_by IS NULL";
         Ok(self.conn.prepare_cached(q)?.exists([id])?)
+    }
+
+    /// What tidy merged away in `nss` (everywhere when None) and still stands
+    /// behind.
+    pub fn merged_by_tidy(&self, nss: Option<&[&str]>) -> Result<Vec<Merged>> {
+        let q = "SELECT o.namespace, o.id, o.text, n.id, n.text, o.tags FROM memories o
+                 JOIN memories n ON n.id = o.superseded_by ORDER BY o.id";
+        let mut s = self.conn.prepare(q)?;
+        let mut rows = s.query([])?;
+        let mut out = Vec::new();
+        while let Some(r) = rows.next()? {
+            let ns: String = r.get(0)?;
+            let tidied = split_tags(&r.get::<_, String>(5)?).iter().any(|t| t == tidy::TAG);
+            if tidied && nss.is_none_or(|n| n.contains(&ns.as_str())) {
+                out.push(Merged { ns, old: r.get(1)?, text: r.get(2)?, new: r.get(3)?, into: r.get(4)? });
+            }
+        }
+        Ok(out)
     }
 
     /// Bring back every memory a tidy merged away. Returns their ids. Not one
@@ -6908,6 +6941,7 @@ pub mod tests {
                 && d.mem.key.as_deref() == key
                 && (key.is_none()
                     && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
+                    && tidy::same(&d.mem.text, text_in)
                     || key.is_some() && d.mem.text == text_in)
         });
         if let Some((_, d)) = dup {

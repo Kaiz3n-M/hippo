@@ -2,12 +2,14 @@
 //! and a new value of one attribute, and propose keeping one of each group.
 //!
 //! A wrong merge hides a true fact, while a missed one only leaves a line of
-//! clutter, so every rule here leans towards saying nothing:
+//! clutter. Only what is surely the same (`same`: the same words in the same
+//! order) is merged without a question. Word overlap cannot know the rest, so
+//! what the rules below find is a proposal that somebody takes or leaves:
 //!
-//! - **Duplicate:** one memory's content words are all in the other ("We
+//! - **May be the same:** one memory's content words are all in the other ("We
 //!   deploy to Fly.io" / "The shop deploys to Fly.io from main"). The more
 //!   complete one is kept, so nothing is lost.
-//! - **Update:** the same sentence with exactly one value swapped ("User's
+//! - **May be an older value:** the same sentence with exactly one value swapped ("User's
 //!   editor is Helix" / "User's editor is Neovim"). The value must look like
 //!   a value (a name, a number, a known tool), sit in the same place in both,
 //!   and something besides the subject must be shared (the attribute: "editor",
@@ -36,17 +38,20 @@ pub const TAG: &str = "tidied";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// The same fact, worded differently.
+    /// The same words (`same`): merged without a question.
+    Same,
+    /// Perhaps the same fact, worded differently.
     Duplicate,
-    /// An older value of the same attribute.
+    /// Perhaps an older value of the same attribute.
     Update,
 }
 
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Duplicate => "duplicate",
-            Kind::Update => "older value",
+            Kind::Same => "duplicate",
+            Kind::Duplicate => "may be the same",
+            Kind::Update => "may be an older value",
         }
     }
 }
@@ -153,6 +158,61 @@ const DETERMINERS: &[&str] = &[
 const SUBJECTS: &[&str] =
     &["develop", "team", "project", "repo", "repositori", "codebas", "app", "applic", "compani", "person"];
 
+/// A text as its words, with what cannot change the meaning set aside: the case
+/// of a plain word, punctuation around a word, and articles. Names in capitals
+/// ("US", "IT"), numbers, paths, flags and code stay as written.
+fn plain(t: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut code = false;
+    let mut starts = true;
+    let t = t.replace('\u{2019}', "'");
+    let mut words = t.split_whitespace().peekable();
+    while let Some(w) = words.next() {
+        let quoted = code || w.contains('`');
+        code ^= w.matches('`').count() % 2 == 1;
+        let first = starts;
+        starts = w.ends_with(['.', '!', '?', ':']);
+        let core = w.trim_start_matches(['"', '\'', '(', '[', '{', '`']);
+        let mut core = core.trim_end_matches(['"', '\'', ')', ']', '}', '`', ',', ';', ':', '!', '?']);
+        // A final period, but not the path "." or "..".
+        if core.contains(|c: char| c != '.') {
+            core =
+                core.trim_end_matches('.').trim_end_matches([',', ';', ':', '"', '\'', ')', ']', '}', '`']);
+        }
+        if matches!(core, "" | "-" | "\u{2013}" | "\u{2014}") {
+            continue;
+        }
+        let article = !quoted
+            && words.peek().is_some()
+            && (matches!(core, "a" | "an" | "the") || first && matches!(core, "A" | "An" | "The"));
+        if article {
+            continue;
+        }
+        let word = core.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '-')
+            && !core.starts_with('-')
+            && core.chars().skip(1).all(|c| !c.is_uppercase());
+        if word && !quoted {
+            // "dark-roast" is "dark roast".
+            out.extend(core.split('-').filter(|p| !p.is_empty()).map(str::to_lowercase));
+        } else {
+            out.push(core.to_string());
+        }
+    }
+    out
+}
+
+/// Whether two texts surely say the same: the same words in the same order.
+pub fn same(a: &str, b: &str) -> bool {
+    a == b || plain(a) == plain(b)
+}
+
+/// Whether two texts are the same sentence with other numbers in it.
+pub fn only_numbers_differ(a: &str, b: &str) -> bool {
+    let (a, b) = (plain(a), plain(b));
+    let number = |w: &str| w.chars().any(|c| c.is_ascii_digit()) && !w.chars().any(char::is_alphabetic);
+    a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x == y || number(x) && number(y))
+}
+
 /// One content word of a memory.
 #[derive(Clone, Debug)]
 struct Word {
@@ -177,6 +237,8 @@ pub struct Fact {
     raw: Vec<String>,
     /// Sorted, deduplicated negation and contrast markers.
     markers: Vec<String>,
+    /// See `plain`.
+    plain: Vec<String>,
 }
 
 impl Fact {
@@ -234,7 +296,7 @@ impl Fact {
         }
         markers.sort();
         markers.dedup();
-        Fact { words, raw, markers }
+        Fact { words, raw, markers, plain: plain(t) }
     }
 
     fn stems(&self) -> HashSet<&str> {
@@ -373,6 +435,8 @@ pub struct Item<'a> {
     pub ns: &'a str,
     pub created_at: i64,
     pub key: Option<&'a str>,
+    /// The files it is for (`paths`).
+    pub files: Vec<String>,
     pub emb: &'a [f32],
     pub fact: Fact,
 }
@@ -390,9 +454,37 @@ pub fn find(items: &[Item], global: &str, within: &HashSet<&str>) -> Vec<Group> 
     let subj: HashMap<&str, HashSet<String>> = items.iter().map(|it| (it.ns, subjects(it.ns))).collect();
     let newer_first =
         |i: usize, j: usize| (items[i].created_at, items[i].id) > (items[j].created_at, items[j].id);
+    // What surely says the same first: the global copy is kept, then the newest.
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by_key(|&i| (items[i].ns != global, std::cmp::Reverse((items[i].created_at, items[i].id))));
+    let mut gone = vec![false; items.len()];
+    let mut sure: Vec<Group> = Vec::new();
+    for &k in &order {
+        if gone[k] {
+            continue;
+        }
+        let kept = &items[k];
+        let says_it = |d: usize| {
+            let m = &items[d];
+            let near = if m.ns == kept.ns { within.contains(m.ns) } else { kept.ns == global };
+            d != k
+                && !gone[d]
+                && near
+                && m.key == kept.key
+                && m.files == kept.files
+                && !m.fact.plain.is_empty()
+                && m.fact.plain == kept.fact.plain
+        };
+        let drop: Vec<(usize, Kind)> =
+            order.iter().filter(|&&d| says_it(d)).map(|&d| (d, Kind::Same)).collect();
+        if !drop.is_empty() {
+            drop.iter().for_each(|&(d, _)| gone[d] = true);
+            sure.push(Group { keep: k, drop });
+        }
+    }
     let mut edges: Vec<(usize, usize, Kind)> = Vec::new();
-    for i in 0..items.len() {
-        for j in i + 1..items.len() {
+    for i in (0..items.len()).filter(|&i| !gone[i]) {
+        for j in (i + 1..items.len()).filter(|&j| !gone[j]) {
             let (a, b) = (&items[i], &items[j]);
             let same = a.ns == b.ns;
             if same && !within.contains(a.ns) {
@@ -473,7 +565,7 @@ pub fn find(items: &[Item], global: &str, within: &HashSet<&str>) -> Vec<Group> 
                 _ => None,
             })
             // A newer value is never dropped for an older one.
-            .filter(|&(m, k)| k == Kind::Duplicate || !newer_first(m, keep))
+            .filter(|&(m, k)| k != Kind::Update || !newer_first(m, keep))
             .collect();
         drop.sort_by_key(|&(m, _)| std::cmp::Reverse((items[m].created_at, items[m].id)));
         drop.dedup_by_key(|x| x.0);
@@ -482,7 +574,9 @@ pub fn find(items: &[Item], global: &str, within: &HashSet<&str>) -> Vec<Group> 
         }
     }
     groups.sort_by_key(|g| std::cmp::Reverse(items[g.keep].id));
-    groups
+    sure.sort_by_key(|g| std::cmp::Reverse(items[g.keep].id));
+    sure.append(&mut groups);
+    sure
 }
 
 /// `hippo-mem tidy-eval`: on a dataset of distinct memories (eval/*_dataset.json),
@@ -503,7 +597,7 @@ pub fn eval(files: &[PathBuf], embedder: Option<Arc<dyn Embedder>>) -> Result<()
             let groups = e.tidy(&nss, "global")?;
             let merged: usize = groups.iter().map(|g| g.drop.len()).sum();
             println!(
-                "{}: {} memories, {} groups proposed, {} memories would be merged ({:.1}%; all are false positives)",
+                "{}: {} memories, {} groups proposed, {} memories proposed or merged ({:.1}%; all are false positives)",
                 f.display(),
                 mems.len(),
                 groups.len(),
@@ -529,7 +623,7 @@ pub fn eval(files: &[PathBuf], embedder: Option<Arc<dyn Embedder>>) -> Result<()
             e.remember(ns, old, None, &[], None)?;
             let saved = e.remember(ns, new, None, &[], None)?;
             let got = if saved.duplicate_of.is_some() {
-                Some(Kind::Duplicate)
+                Some(Kind::Same)
             } else {
                 e.tidy(&[ns], "global")?.first().and_then(|g| g.drop.first()).map(|d| d.2)
             };
@@ -539,7 +633,7 @@ pub fn eval(files: &[PathBuf], embedder: Option<Arc<dyn Embedder>>) -> Result<()
                 _ => 2,
             };
             let pred = match got {
-                Some(Kind::Duplicate) => 0,
+                Some(Kind::Same | Kind::Duplicate) => 0,
                 Some(Kind::Update) => 1,
                 None => 2,
             };
@@ -647,7 +741,7 @@ mod tests {
     }
 
     fn item<'a>(id: i64, ns: &'a str, text: &str) -> Item<'a> {
-        Item { id, ns, created_at: id, key: None, emb: &[], fact: Fact::parse(text) }
+        Item { id, ns, created_at: id, key: None, files: vec![], emb: &[], fact: Fact::parse(text) }
     }
 
     #[test]

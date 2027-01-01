@@ -1924,9 +1924,9 @@ How well [`hippo-mem tidy`](cli.md#tidy) finds duplicates and old values, with
 | set | proposed |
 |---|---|
 | `dev_dataset.json`, `heldout_dataset.json`, `dataset.json` (422 distinct memories, no duplicates) | 0 merges |
-| `tidy_pairs.json`, 40 different facts that look alike | 0 merged |
+| `tidy_pairs.json`, 40 different facts that look alike | 0 proposed |
 | `tidy_pairs.json`, 40 reworded duplicates / 20 updates | 70% / 85% found |
-| `tidy_blind_pairs.json`, 50 different facts that look alike | 1 merged (2%) |
+| `tidy_blind_pairs.json`, 50 different facts that look alike | 1 proposed (2%) |
 | `tidy_blind_pairs.json`, 60 reworded duplicates / 40 updates | 30% / 62% found |
 
 We wrote `tidy_pairs.json` while building the rules, so its recall is

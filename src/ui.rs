@@ -14,6 +14,7 @@ use crate::reach;
 use crate::secrets;
 use crate::stale;
 use crate::team;
+use crate::tidy;
 use crate::waiting;
 use anyhow::Result;
 use axum::extract::{Query, Request, State};
@@ -687,11 +688,17 @@ async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
         Ok(g) => g,
         Err(err) => return fail(err),
     };
-    let out: Vec<Value> = groups
-        .iter()
-        .map(|g| {
-            let drop: Vec<Value> = g
-                .drop
+    // A card for what is surely the same, and one for each proposal: each is its
+    // own question.
+    let cards = groups.iter().flat_map(|g| {
+        let n = if g.drop.iter().all(|d| d.2 == tidy::Kind::Same) { g.drop.len() } else { 1 };
+        g.drop.chunks(n).map(move |drop| (&g.keep, drop))
+    });
+    let out: Vec<Value> = cards
+        .map(|((keep_ns, keep), drop)| {
+            let ids: Vec<i64> = drop.iter().map(|d| d.1.id).collect();
+            let leaves = team::leaves(&e, keep.id, &ids).unwrap_or_default();
+            let drop: Vec<Value> = drop
                 .iter()
                 .map(|(ns, m, k)| {
                     let mut v = mem_json(m, ns);
@@ -699,9 +706,7 @@ async fn tidy(State(app): State<App>, Query(q): Query<ListQ>) -> Response {
                     v
                 })
                 .collect();
-            let ids: Vec<i64> = g.drop.iter().map(|d| d.1.id).collect();
-            let leaves = team::leaves(&e, g.keep.1.id, &ids).unwrap_or_default();
-            json!({"keep": mem_json(&g.keep.1, &g.keep.0), "drop": drop, "leaves": leaves.len()})
+            json!({"keep": mem_json(keep, keep_ns), "drop": drop, "leaves": leaves.len()})
         })
         .collect();
     Json(with_files(&e, json!(out))).into_response()
@@ -722,8 +727,12 @@ async fn tidy_apply(State(app): State<App>, Json(b): Json<TidyB>) -> Response {
         Ok(g) => g,
         Err(err) => return fail(err),
     };
-    let proposed = groups.iter().find(|g| g.keep.1.id == b.keep).is_some_and(|g| {
-        !b.drop.is_empty() && b.drop.iter().all(|id| g.drop.iter().any(|(_, m, _)| m.id == *id))
+    // Several at once only where they are surely the same.
+    let proposed = groups.iter().any(|g| {
+        let found = |id: &i64| {
+            g.drop.iter().any(|(_, m, k)| m.id == *id && (b.drop.len() == 1 || *k == tidy::Kind::Same))
+        };
+        g.keep.1.id == b.keep && !b.drop.is_empty() && b.drop.iter().all(found)
     });
     if !proposed {
         return (StatusCode::CONFLICT, "that merge is no longer proposed; reload").into_response();

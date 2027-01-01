@@ -16,11 +16,11 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem review [on\|off\|accept <id>\|drop <id>]` | off by default: what your agent saves by itself waits for your yes; see [Review before saving](#review-before-saving) |
 | `hippo-mem history <id, key or words>` | the values a fact had, oldest first; see [History](#history-and-the-past) |
 | `hippo-mem never "<word or phrase>"` | store nothing that names it; see [Never save](#never-save) |
-| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it. If a `git pull` has just changed what the number or key means, hippo-mem shows what is there now and asks first; without a terminal, run the same command again |
+| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it. |
 | `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo-mem pause`, `hippo-mem resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
-| `hippo-mem tidy` | propose merging near-duplicates and old values, and list expired memories (a dry run unless `--apply`, which also deletes the expired ones) |
+| `hippo-mem tidy` | list repeats and what may be the same or an older value, and expired memories (a dry run unless `--apply`, which merges only notes in the same words, deletes the expired ones and, in a terminal, asks about the rest) |
 | `hippo-mem sessions [search "words"\|show <id>\|forget\|ignore\|unignore]` | search past Claude Code sessions word for word; nothing is read until you run it (see [past sessions](how-it-works.md#search-of-past-sessions)) |
 | `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
@@ -640,8 +640,9 @@ while [something waits for your yes](#review-before-saving) or review is on:
   gathered around the biggest thing it shares.
 - **Memories.** The same memories as a list, by date or by topic.
 - **Changes.** What each memory said before, with dates.
-- **Clean up.** What [`hippo-mem tidy`](#tidy) proposes, with a button to merge
-  each group. The server accepts a merge only while tidy proposes it.
+- **Clean up.** What [`hippo-mem tidy`](#tidy) finds: one button for notes in the
+  same words, and one for each proposal. The server accepts a merge only while
+  tidy proposes it.
 - **Forget.** The same as [`hippo-mem forget --about`](#forgetting-a-subject):
   name something, tick what goes, confirm. Several names go with commas
   between them.
@@ -674,20 +675,22 @@ browser can't read or change your memories.
 As memory grows, it repeats itself: a hook saves "We deploy to Fly.io" when
 "The shop deploys to Fly.io from main" is already there, or "User's editor is
 Neovim" arrives while "User's editor is Helix" is still live. `hippo-mem tidy`
-finds these and proposes keeping one of each group:
+finds these. Only notes in the same words are merged without a question:
 
 ```sh
-hippo-mem tidy            # this project and global memory; a dry run
-hippo-mem tidy --apply    # merge them
-hippo-mem tidy --all      # every namespace
-hippo-mem tidy --undo     # bring back everything a tidy merged away
+hippo-mem tidy              # this project and global memory; a dry run
+hippo-mem tidy --apply      # merge the notes in the same words; in a terminal, ask about the rest
+hippo-mem tidy --merge 9,1  # merge these proposals, by the notes to replace
+hippo-mem tidy --all        # every namespace
+hippo-mem tidy --merged     # what tidy has merged, and into what
+hippo-mem tidy --undo       # bring back everything a tidy merged away
 ```
 
 ```
 keep [shop] #8 The shop deploys to Fly.io from main (2026-10-19)
-  duplicate   [shop] #9 We deploy to Fly.io #auto (2026-12-16)
+  may be the same       [shop] #9 We deploy to Fly.io #auto (2026-12-16)
 keep [global] #4 User's editor is Neovim #auto (2026-12-12)
-  older value [global] #1 User's editor is Helix (2026-08-20)
+  may be an older value [global] #1 User's editor is Helix (2026-08-20)
 ```
 
 Tidy also lists project memories that name code which changed since they were
@@ -705,16 +708,19 @@ changes those; it prints what to run:
 suggestion**, **Still true** (check it against the code as it is now from here
 on) and **Open**, to edit or delete it.
 
-- A **duplicate** says nothing the other doesn't, and the more complete wording
-  is kept. An **older value** is the same sentence with one value swapped (a
-  name, a number, a tool), and the newest is kept.
+- A **duplicate** has the same words in the same order as another. Only case,
+  punctuation and articles may differ; a name in capitals, a number, a path, a
+  flag or code has to be the same. The newest is kept. `remember` uses the same
+  test for "already stored".
+- **May be the same** and **may be an older value** are proposals: one note's
+  words are all in the other, or one value differs. Words cannot tell "the EU
+  cluster" from "the US cluster" or an invoice for one customer from another's,
+  so each is merged only when you say so: `y` or `n` in a terminal, or its number
+  with `--merge`. A bare `--apply` from a script or an agent leaves them.
 - Merging supersedes, as a keyed update does: nothing is deleted, and `--undo`
   restores it (once, if it was merged twice or you saved it again since).
-- A wrong merge would hide a true fact, so tidy only proposes clear cases.
-  "Staging API listens on 8080" and "Production API listens on 9090" differ in
-  two places, so they are two facts. Negations and contrasts ("never",
-  "instead of", "but") block a merge, as do two different keys. Between a
-  project and global memory it merges only duplicates, and keeps the global
+- Negations and contrasts ("never", "instead of", "but") and two different keys
+  are never proposed. Between a project and global memory tidy keeps the global
   copy.
 - Tidy matches words, not meaning: rewordings that change most of the words
   are not found.
