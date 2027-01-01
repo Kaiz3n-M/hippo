@@ -473,6 +473,7 @@ fn what_could_not_be_checked_is_said() {
     }
     // No commit yet.
     p.write("CLAUDE.md", "x\n");
+    p.git(&["add", "-A"]);
     assert!(p.lint().contains("there is no commit yet"), "{}", p.lint());
     p.write("big/CLAUDE.md", &"x\n".repeat(600_000));
     p.write("AGENTS.md", &"x\n".repeat(5001));
@@ -616,8 +617,13 @@ fn check_ends_with_a_status_that_says_what_was_found() {
         return;
     }
     let p = Place::new("status");
-    // Not a commit yet: nothing was checked, and that is no success.
-    assert_eq!(p.check().0, 2);
+    // No notes, and then no commit yet: there is nothing to check.
+    assert_eq!(p.check().0, 0);
+    p.write("CLAUDE.md", "hello\n");
+    p.git(&["add", "-A"]);
+    let (status, out) = p.check();
+    assert_eq!(status, 0, "{out}");
+    assert!(out.contains("not checked: there is no commit yet"), "{out}");
     p.write("src/a.rs", "a\n");
     p.write("CLAUDE.md", "See `src/a.rs`.\n");
     p.commit("first");
@@ -800,7 +806,7 @@ fn the_index_a_commit_hook_is_given_is_the_one_read() {
         o.status.code().unwrap()
     };
     let own = shop.join(".git/index");
-    let other = shop.join(".git/next-index");
+    let other = shop.join(".git/next-index-1.lock");
     std::fs::copy(&own, &other).unwrap();
     let outside = p.root.join("index");
     p.git(&["rm", "-q", "--cached", "src/a.rs"]);
@@ -811,6 +817,185 @@ fn the_index_a_commit_hook_is_given_is_the_one_read() {
     assert_eq!(p.check().0, 0);
     std::fs::copy(&outside, &other).unwrap();
     assert_eq!(lint(&other), 1);
-    // One outside the git folder is not taken.
+    // One outside the git folder, or of another name in it, is not taken.
     assert_eq!(lint(&outside), 0);
+    let named = shop.join(".git/other");
+    std::fs::copy(&other, &named).unwrap();
+    assert_eq!(lint(&named), 0);
+}
+
+#[test]
+fn notes_and_manifests_that_are_not_on_disk_are_not_passed() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("sparse");
+    p.write("docs/CLAUDE.md", "hello\n");
+    p.write("web/package.json", "{}\n");
+    p.write(".claude/rules/a.md", "hello\n");
+    p.write("CLAUDE.md", "hello\n");
+    p.write("other/x", "x\n");
+    p.commit("first");
+    assert_eq!(p.check().0, 0);
+    p.git(&["sparse-checkout", "set", "other"]);
+    let (status, out) = p.check();
+    assert_eq!(status, 2, "{out}");
+    assert!(out.contains("docs/CLAUDE.md: not on disk"), "{out}");
+    assert!(out.contains(".claude/rules/a.md: not on disk"), "{out}");
+    assert!(out.contains("web/package.json: not on disk"), "{out}");
+    let (_, v) = p.json(&[]);
+    assert_eq!(v["complete"], false, "{v}");
+}
+
+#[test]
+fn notes_beyond_the_most_are_told() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("beyond");
+    for i in 0..2002 {
+        p.write(&format!(".claude/rules/r{i:04}.md"), "hello\n");
+    }
+    p.commit("first");
+    let (status, out) = p.check();
+    assert_eq!(status, 2, "{out}");
+    assert!(out.contains("r2001.md: beyond the first 2000"), "{out}");
+}
+
+#[test]
+fn a_submodule_is_listed_and_does_not_fail() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("sub");
+    std::fs::create_dir_all(p.root.join("lib")).unwrap();
+    p.git_in("lib", &["init", "-q"]);
+    std::fs::write(p.root.join("lib/CLAUDE.md"), "hello\n").unwrap();
+    p.git_in("lib", &["add", "-A"]);
+    p.git_in("lib", &["commit", "-q", "-m", "lib"]);
+    p.git(&["submodule", "add", "-q", "../lib", "vendored"]);
+    p.commit("first");
+    let (status, out) = p.check();
+    assert_eq!(status, 0, "{out}");
+    assert!(out.contains("submodule vendored: notes inside it are not checked"), "{out}");
+}
+
+#[test]
+fn a_hooks_notes_are_those_being_committed() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("staged");
+    p.write("src/a.rs", "a\n");
+    p.write("CLAUDE.md", "See `src/a.rs`.\n");
+    p.commit("first");
+    p.git(&["rm", "-q", "src/a.rs"]);
+    // Mended on disk, not staged: the commit would keep the old line.
+    p.write("CLAUDE.md", "See nothing.\n");
+    assert_eq!(p.check().0, 0);
+    let o = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
+        .args(["lint", "--check"])
+        .current_dir(p.root.join("shop"))
+        .env("HOME", p.root.join("home"))
+        .env("USERPROFILE", p.root.join("home"))
+        .env("HIPPO_HOME", p.root.join("home/.hippo"))
+        .env_remove("CLAUDE_CONFIG_DIR")
+        .env("GIT_INDEX_FILE", p.root.join("shop/.git/index"))
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(1), "{}", String::from_utf8_lossy(&o.stdout));
+}
+
+#[test]
+fn fences_and_comments_of_other_kinds() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("fences");
+    for f in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+        p.write(&format!("src/{f}.rs"), &format!("// the file {f}\n"));
+    }
+    let text = "```x``` is a span.\n\
+        \n\
+        `src/a.rs`\n\
+        \n\
+        <!-- hippo-lint-ignore -->\n\
+        \n\
+        ~~~~\n\
+        cat src/b.rs\n\
+        ~~~\n\
+        cat src/c.rs\n\
+        ~~~~\n\
+        \n\
+        <!-- hippo-lint-ignore -->\n\
+        | what | where |\n\
+        |---|---|\n\
+        | d | `src/d.rs` |\n\
+        \n\
+        <!-- hippo-lint-ignored -->\n\
+        - `src/e.rs`\n\
+        - `src/f.rs` <!-- a note -->\n\
+        - `src/g.rs` <!-- hippo lint ignore -->\n\
+        - `src/h.rs` --> elsewhere\n";
+    p.write("CLAUDE.md", text);
+    p.commit("first");
+    p.git(&["rm", "-q", "-r", "src"]);
+    p.commit("gone");
+    let out = p.lint();
+    let said: Vec<&str> =
+        out.lines().filter_map(|l| l.strip_prefix("CLAUDE.md:")?.split(':').next()).collect();
+    assert_eq!(said, ["3", "19", "20", "21"], "{out}");
+}
+
+#[test]
+fn a_removal_that_came_by_a_merge_names_its_commit_or_none() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("merge");
+    p.write("src/a.rs", "// a\n");
+    p.write("src/b.rs", "// b, unlike a\n");
+    p.write("Makefile", "a:\n\techo\nb:\n\techo\n\n\n\n\n\n\n# end\n");
+    p.write("CLAUDE.md", "`src/a.rs` and `make a`\n\n`src/b.rs`\n");
+    p.commit("first");
+    let main = p.git(&["rev-parse", "--abbrev-ref", "HEAD"]);
+    p.git(&["checkout", "-q", "-b", "side"]);
+    p.git(&["rm", "-q", "src/a.rs"]);
+    p.write("Makefile", "b:\n\techo\n\n\n\n\n\n\n# end\n");
+    p.commit("remove a");
+    let removed = p.git(&["rev-parse", "HEAD"]);
+    p.git(&["checkout", "-q", &main]);
+    p.write("Makefile", "a:\n\techo\nb:\n\techo\n\n\n\n\n\n\n# the end\n");
+    p.commit("meanwhile");
+    p.git(&["merge", "-q", "--no-ff", "--no-commit", "side"]);
+    // The other file goes in the merge itself.
+    p.git(&["rm", "-q", "src/b.rs"]);
+    p.git(&["commit", "-q", "--no-verify", "-m", "merge"]);
+    let (_, v) = p.json(&[]);
+    let of =
+        |name: &str| v["findings"].as_array().unwrap().iter().find(|f| f["name"] == name).unwrap().clone();
+    assert_eq!(of("src/a.rs")["commit"], removed.as_str(), "{v}");
+    assert_eq!(of("a")["commit"], removed.as_str(), "{v}");
+    assert!(of("src/b.rs")["commit"].is_null(), "{v}");
+}
+
+#[test]
+fn removed_restored_and_removed_again_is_said_before_the_commit() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("again");
+    p.write("src/a.rs", "a\n");
+    p.write("CLAUDE.md", "See `src/a.rs`.\n");
+    p.commit("first");
+    // The first removal also changed the notes file, which silences it for good.
+    p.git(&["rm", "-q", "src/a.rs"]);
+    p.write("CLAUDE.md", "See `src/a.rs`.\nmore\n");
+    p.commit("gone");
+    p.write("src/a.rs", "a\n");
+    p.commit("back");
+    p.git(&["rm", "-q", "src/a.rs"]);
+    let (status, v) = p.json(&["--check"]);
+    assert_eq!(status, 1, "{v}");
+    assert!(v["findings"][0]["commit"].is_null(), "{v}");
 }

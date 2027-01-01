@@ -437,14 +437,17 @@ With `--check` the exit status says what was found:
 | 2 | no line to look at, but lines could not be checked, or the command failed |
 
 Any other status is a failure too. "Could not be checked" is: no git
-repository, a shallow or partial clone, no commit yet, git failing or taking
-too long, a notes file over 1 MB, over 5,000 lines or unreadable, and more than
-500 manifests of a kind. So a CI job on a shallow clone fails instead of passing
-having checked nothing. Some things are listed after `not checked:` and leave
-the status 0, as they are outside what is checked: notes files git does not
-track, links out of the project, and lines not committed yet. A `MEMORY.md`
-that is too long is said and changes no status: it is yours, not the
-repository's.
+repository; a shallow or partial clone; git failing or taking too long; a notes
+file over 1 MB, over 5,000 lines, unreadable, beyond the first 2,000, or not on
+disk (a sparse checkout, a deletion that is not staged); a manifest not on disk;
+and more than 500 manifests of a kind. So a CI job on a shallow clone fails
+instead of passing having checked nothing. Some things are listed after `not
+checked:` and leave the status 0, as they are outside what is checked: notes
+files git does not track, links out of the project, lines not committed yet,
+everything before the first commit, and submodules, whose notes are checked by
+running lint inside them. A repository without notes files has nothing to check:
+0. A `MEMORY.md` that is too long is said and changes no status: it is yours,
+not the repository's.
 
 ### Silencing a line
 
@@ -458,9 +461,11 @@ markdown does not show. A reason may follow the word.
 - Handlers look like `src/handlers/orders.ts`.
 ```
 
-In the line, it silences that line. Alone on a line, it silences the next line,
-or, directly above a ```` ``` ```` fence, the whole fenced block. Inside a
-fenced block markdown shows the comment: write it behind a `#`
+In the line, it silences that line. Alone on a line, it silences the next line
+that is not blank; above a fenced block (```` ``` ```` or `~~~`) the whole block,
+above a table the whole table. Only this word does: a comment that misspells it,
+or any other comment, silences nothing by being there (its words count like the
+rest of the line's). Inside a fenced block markdown shows the comment: write it behind a `#`
 (`make old  # <!-- hippo-lint-ignore -->`), or put it above the fence.
 
 An agent that reads the file as it is pays a few tokens for each comment. Claude
@@ -497,21 +502,31 @@ Save as `.git/hooks/pre-commit` and make it executable (`chmod +x`), with
 
 ```sh
 #!/bin/sh
-exec hippo-mem lint --check
+hippo-mem lint --check
+[ $? -ne 1 ]
 ```
 
-It stops the commit with status 1 or 2; `git commit --no-verify` goes past it.
-It compares the committed lines of the notes with the files as they are in the
-work tree and in what is being committed, so a commit that removes a file a line
-names is stopped. A line you are adding in that commit has no date yet and is
-not checked.
+It stops the commit only when there are lines to look at (status 1); `git commit
+--no-verify` goes past it. Anything else is printed and the commit goes on,
+also when nothing could be checked (a shallow or partial clone, a file too long,
+`hippo-mem` not found): let CI be the place that fails on that.
+
+- The notes are read as they are being committed, from git's index, so a fix
+  that is not staged does not count. Manifests and everything else are looked at
+  on disk.
+- A commit that removes a file a line names is stopped. A line you add or change
+  in that commit has no date yet and is not checked.
+- git does not run `pre-commit` for a merge that goes through without conflicts,
+  nor for the commits of a rebase. So a merge that removes a named file goes in,
+  and the next commit is the one stopped.
 
 ### As JSON
 
 `--json` prints one object (see [JSON output](#json-output)), with or without
 `--check`: `findings`, one for each name (`file`, `line`, `kind` of `file`,
 `folder` or `script`, `name`, `runner` and `manifest` for a script,
-`renamed_to`, `commit` that removed it or null where that can't be told,
+`renamed_to`, `commit` that removed it, or null where that is not sure (not
+committed yet, or removed by a merge commit itself),
 `message`); `memory` (`file`, `lines`, `bytes`, `first_line_not_loaded`,
 `message`); `files_checked`; `complete`, false when `--check` would count
 something as not checked; and `not_checked` (`reason`, `failed`).
