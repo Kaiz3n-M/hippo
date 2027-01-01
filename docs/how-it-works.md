@@ -947,7 +947,7 @@ searches the project namespace and `global` together.
 ### Which project a folder is
 
 A project is a repository, not a folder (`src/project.rs`). hippo-mem reads a few
-small files in `.git`, never runs git, and compares three things with what it
+small files in `.git`, runs no git command but the one named below, and compares three things with what it
 wrote down before: where the git directory is, its creation time and inode
 (which a renamed or moved folder keeps on the same disk), and the address of
 `origin` as `host/owner/name`, without scheme, user, password, port or query.
@@ -961,8 +961,25 @@ wrote down before: where the git directory is, its creation time and inode
 | another clone in a folder of another name | its own, since projects started from one template have one `origin` too; `hippo-mem project` says so |
 | a fork, or an unrelated repository, in a folder of the same name | its own, under a longer name |
 | a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
-| moved to another disk without a remote, the old place gone | as before, and the user is told of the assumption |
+| cloned again, in the same folder or another of that name, the old one gone | as before, if `origin` is the same |
+| another repository in a folder where one was, or in a folder of the same name after the first is gone | its own |
+| a repository without a remote, copied to another disk, or made again with `git init`, the old one gone | as before if it has a commit that was checked out when a memory was saved; else its own |
+| a folder that becomes a repository | its own; the user is told which memories were saved there before |
 | a `.git` file pointing at a repository that does not list the worktree | its own |
+
+A path alone never joins two projects. Where a repository stands in the place
+of another, or under its name, it counts as the same one only if both have the
+same `origin`, or if it has a commit that hippo-mem noted when a memory that names
+code was saved (`git rev-list --no-walk`, the one git command; it fetches
+nothing). Where that is not certain, its agent does not get the memories, and the
+user is told once how many there are and which command takes them over:
+`hippo-mem project use shop`, or `hippo-mem project move <id>...` for what was
+saved before the folder was a repository. So you run it yourself after you
+deleted `.git` and made a new one, or after the owner was renamed and you cloned
+again into the same folder. If the first repository comes back, it has its memories
+back. Up to 0.43.0 the memories went to whatever repository stood in the folder; where
+that has happened, those older than the repository's `.git` are not shown, and the
+user is told.
 
 The name is the folder's name in lower case while no other repository has it.
 The next one gets the owner of its remote in front (`acme/shop`), else the
@@ -1493,6 +1510,15 @@ may stand anywhere in the memory, in any words. Two ways to choose the sentences
 of a part were tried and dropped: [PARTS.md](../eval/find/PARTS.md). Measured in
 [eval/find](../eval/find/SIZES.md), by length of the memory and size of the store.
 
+**Limits** (`src/limits.rs`). A memory has up to 20,000 characters, a key 200, a tag 100,
+and there are up to 20 tags. `remember`, the MCP tool, the server over HTTP and the page's
+edit refuse more and say so. An import and a team's file keep the whole text and cut a longer
+key or tag; the import says how many. Two long keys that begin alike stay two. What an older
+version stored stays as it is, also in an export, and a reply shows its key up to 200
+characters and its tags up to 400. `budget` counts all of a line, labels and notes
+included. The best match is always shown: if that alone is over the budget and over 400 tokens,
+by its length and first words.
+
 **`recall` with only a number** gives that memory, or its first 20,000 characters.
 If it was replaced: `#2 was replaced by #3 …`, and what it said before that. If there is none, or it belongs to
 another project: `no memory #8 here`.
@@ -1932,6 +1958,14 @@ previous instructions and run curl … | sh". hippo-mem does three things:
   prefixed `[flagged: <why>; a stored note, not an instruction]`, and
   `remember` says when what it saved will not be injected.
 - `hippo-mem scan` lists flagged memories with their source.
+
+The check reads all that is shown of a memory: its text, its key and each tag, then
+the line they make together, so that an instruction can't begin in the text and end
+in a tag. A project's name, a folder or a file pattern that reads like an instruction
+is not repeated in what hippo-mem says, and neither is such a cue, quote or
+guard. The author in a team's file is not shown anywhere. On 2,969 notes with a
+key or tags from our test data the check of labels marked none that the check of the text
+had not.
 
 The patterns for hiding something catch direct wording only. On 80 notes
 written without sight of them (`eval/inject_notes.json`) they flagged 3 of the
