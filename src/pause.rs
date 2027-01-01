@@ -239,6 +239,13 @@ pub fn go_on(
     if fork {
         // Its transcript begins with a copy of the other's.
         for n in names {
+            // Nothing to pass on: no write, and no wait for one.
+            let any = "SELECT 1 FROM paused
+                       WHERE namespace = ?2 AND session != '' AND session != ?1 AND until IS NOT NULL
+                         AND passed_on < 2";
+            if !conn.prepare(any)?.exists([&name, n])? {
+                continue;
+            }
             let q = "INSERT INTO paused SELECT namespace, ?1, since, until, 2 FROM paused
                      WHERE namespace = ?2 AND session != '' AND session != ?1 AND until IS NOT NULL
                        AND passed_on < 2";

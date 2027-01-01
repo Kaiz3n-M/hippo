@@ -1658,9 +1658,9 @@ fn enter(engine: &Engine, ns: &str, root: &Path) -> Result<bool> {
 
 /// A cheap fingerprint of the file and of this store's side of it: when it
 /// matches the last sync's, there is nothing to do.
-fn signature(engine: &Engine, ns: &str, file: &[u8], share_all: bool) -> Result<i64> {
+fn signature(conn: &Connection, ns: &str, file: &[u8], share_all: bool) -> Result<i64> {
     let mut h = Fnv::new().bytes(file).int(LOGIC);
-    let mut s = engine.conn().prepare_cached(
+    let mut s = conn.prepare_cached(
         "SELECT t.sid, t.memory_id, t.state, m.id IS NULL, coalesce(m.superseded_by, 0),
                 coalesce(m.cues, '')
          FROM team_memories t LEFT JOIN memories m ON m.id = t.memory_id
@@ -1677,7 +1677,7 @@ fn signature(engine: &Engine, ns: &str, file: &[u8], share_all: bool) -> Result<
             .bytes(r.get::<_, String>(5)?.as_bytes());
     }
     if share_all {
-        let (n, max): (i64, i64) = engine.conn().query_row(
+        let (n, max): (i64, i64) = conn.query_row(
             "SELECT count(*), coalesce(max(id), 0) FROM memories WHERE namespace = ?1 AND superseded_by IS NULL",
             [ns],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -1702,10 +1702,69 @@ pub fn maybe_sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Option<R
     let share_all = enter(engine, ns, root)?;
     let seen: i64 =
         engine.conn().query_row("SELECT seen FROM team_repos WHERE namespace = ?1", [ns], |r| r.get(0))?;
-    if signature(engine, ns, &bytes, share_all)? == seen && unwritten(engine, ns, root)?.is_empty() {
+    if signature(engine.conn(), ns, &bytes, share_all)? == seen && unwritten(engine, ns, root)?.is_empty() {
         return Ok(None);
     }
     sync(engine, ns, root).map(Some)
+}
+
+/// Whether the team's file at `root` deletes or replaces memory `id` of `ns`, and
+/// this store has not taken that in yet: `look` and the check before a command
+/// take nothing in. It only reads, and reads the whole file as a sync does only
+/// where a line says so.
+pub fn ending(conn: &Connection, ns: &str, root: &Path, id: i64) -> bool {
+    let ends = || -> Result<bool> {
+        if !shareable(ns) {
+            return Ok(false);
+        }
+        let Ok(text) = std::fs::read_to_string(file_in(root)) else { return Ok(false) };
+        let known = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'team_memories'";
+        if !conn.prepare_cached(known)?.exists([])? {
+            return Ok(false);
+        }
+        let q = "SELECT sid FROM team_memories WHERE namespace = ?1 AND memory_id = ?2 AND state = ?3";
+        let sid: Option<String> =
+            conn.prepare_cached(q)?.query_row(params![ns, id, SYNCED], |r| r.get(0)).optional()?;
+        let q = "SELECT key, created_at FROM memories WHERE id = ?1 AND namespace = ?2";
+        let (key, at): (Option<String>, i64) =
+            conn.prepare_cached(q)?.query_row(params![id, ns], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let key = key.map(|k| normalise(&k)).filter(|k| !k.is_empty());
+        let quoted = |s: &str| serde_json::to_string(s).expect("plain data");
+        let having = |what: &str| -> Vec<Entry> {
+            let found: Vec<&str> = text.lines().filter(|l| l.contains(what)).collect();
+            lines(&found.join("\n")).0.into_values().collect()
+        };
+        let line = sid
+            .as_deref()
+            .and_then(|sid| having(&quoted(sid)).into_iter().find(|e| e.id == sid && !e.live()));
+        // A later value under its key.
+        let other = key.as_deref().is_some_and(|k| {
+            having(&quoted(k)).iter().any(|e| {
+                e.live() && e.key.as_deref() == Some(k) && Some(&e.id) != sid.as_ref() && e.at > Some(at)
+            })
+        });
+        if line.is_none() && !other {
+            return Ok(false);
+        }
+        let q = "SELECT seen FROM team_repos WHERE namespace = ?1";
+        let seen: Option<i64> = conn.prepare_cached(q)?.query_row([ns], |r| r.get(0)).optional()?;
+        for share_all in [false, true] {
+            if seen == Some(signature(conn, ns, text.as_bytes(), share_all)?) {
+                return Ok(false);
+            }
+        }
+        // Deleted is the end of a line. One that is replaced may hold all the same,
+        // by what the other lines say.
+        if other || line.is_some_and(|l| l.deleted) {
+            return Ok(true);
+        }
+        Ok(sid.is_some_and(|sid| !parse(&text).0.get(&sid).is_some_and(Entry::live)))
+    };
+    // What can't be told is not held back: the note is this store's own.
+    ends().unwrap_or_else(|x| {
+        eprintln!("hippo-mem team: {x:#}");
+        false
+    })
 }
 
 /// Bring the team file and this store in line: write what was shared or
@@ -1754,7 +1813,7 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
         Ok((before, entries))
     })?;
     import(engine, ns, &entries, &mut report)?;
-    let after = |e: &Engine| signature(e, ns, &[], share_all);
+    let after = |e: &Engine| signature(e.conn(), ns, &[], share_all);
     let known = engine.write(&[], |e| {
         let mut entries = entries;
         crossed(e, ns, &entries)?;
@@ -1789,7 +1848,7 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
             params![ns, root.to_string_lossy()],
         )?;
         if now == before && after(e)? == known {
-            let sig = signature(e, ns, text.as_bytes(), share_all)?;
+            let sig = signature(e.conn(), ns, text.as_bytes(), share_all)?;
             e.conn().execute("UPDATE team_repos SET seen = ?1 WHERE namespace = ?2", params![sig, ns])?;
         }
         Ok(text != now)

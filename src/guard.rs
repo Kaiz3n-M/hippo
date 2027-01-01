@@ -630,7 +630,10 @@ pub fn stop(conn: &Connection, who: &str, id: i64, mark: &str, now: f64) -> Resu
 pub fn forget_stops(conn: &Connection, session: &str) -> Result<()> {
     if any(conn)? {
         conn.execute_batch(STOPS)?;
-        conn.execute("DELETE FROM guard_stops WHERE who = ?1", [session])?;
+        // Nothing to forget: no write, and no wait for one.
+        if conn.prepare("SELECT 1 FROM guard_stops WHERE who = ?1")?.exists([session])? {
+            conn.execute("DELETE FROM guard_stops WHERE who = ?1", [session])?;
+        }
     }
     Ok(())
 }

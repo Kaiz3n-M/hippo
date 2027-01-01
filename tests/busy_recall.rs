@@ -209,3 +209,309 @@ fn a_changed_team_file_is_heeded_without_waiting() {
     assert!(child.wait().unwrap().success());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The same for the hooks, the server's second look and the command line: none of
+/// them shows what a changed team file deletes or replaces, nor waits long for it.
+#[test]
+fn hooks_and_commands_heed_a_changed_team_file_without_waiting() {
+    let dir = std::env::temp_dir().join(format!("hippo-busy-hooks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for d in ["shop/.git", "shop/.hippo", "shop/src", "hippo"] {
+        std::fs::create_dir_all(dir.join(d)).unwrap();
+    }
+    let dir = dunce::canonicalize(dir).unwrap();
+    std::fs::write(dir.join("shop/src/vault.rs"), "x").unwrap();
+    let file = dir.join("shop/.hippo/memories.jsonl");
+    let line = |id: &str, at: u32, text: &str, more: Value| -> String {
+        let mut v = json!({"id": id, "at": at, "text": text});
+        v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        format!("{v}\n")
+    };
+    let secret = "The badger vault opens with the word marmalade";
+    let port = "The badger API listens on port 7001";
+    let tied = "The badger vault file must never log the word turnip";
+    let kept = "The badger cron runs at dawn";
+    let paths = json!({"paths": ["src/vault.rs"]});
+    let before = [
+        line("s1", 1_700_000_000, secret, json!({})),
+        line("p1", 1_700_000_001, port, json!({"key": "badger.port"})),
+        line("t1", 1_700_000_002, tied, paths),
+        line("k1", 1_700_000_003, kept, json!({})),
+    ];
+    std::fs::write(&file, before.concat()).unwrap();
+
+    let hippo = |args: &[&str]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy();
+            if name.starts_with("HIPPO_") || name.starts_with("CLAUDE") {
+                c.env_remove(&k);
+            }
+        }
+        c.current_dir(dir.join("shop"))
+            .env("HOME", &dir)
+            .env("USERPROFILE", &dir)
+            .env("HIPPO_HOME", dir.join("hippo"))
+            .env("CLAUDE_CONFIG_DIR", dir.join("claude"))
+            .env("HIPPO_NO_MODEL", "1")
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        c
+    };
+    // What it printed, on both streams, and how long it took.
+    let run = |args: &[&str], input: &str| -> (String, Duration) {
+        let t = Instant::now();
+        let mut child = hippo(args).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+        let said = [out.stdout, out.stderr].concat();
+        (String::from_utf8_lossy(&said).into_owned(), t.elapsed())
+    };
+    let hook = |event: &str, session: &str, prompt: &str| {
+        let input =
+            json!({"session_id": session, "cwd": dir.join("shop"), "source": "startup", "prompt": prompt});
+        run(&["hook", event], &input.to_string())
+    };
+    let asked = "which port does the badger API listen on?";
+    let (listed, _) = run(&["list"], "");
+    assert!([secret, port, tied, kept].iter().all(|t| listed.contains(t)), "{listed}");
+    let (start, _) = hook("session-start", "a", "");
+    assert!(start.contains("marmalade") && start.contains("7001"), "{start}");
+    let (said, _) = hook("prompt", "b", asked);
+    assert!(said.contains("7001"), "{said}");
+
+    let mut server = hippo(&["serve"]).stderr(Stdio::null()).spawn().unwrap();
+    let mut stdin = server.stdin.take().unwrap();
+    let mut stdout = BufReader::new(server.stdout.take().unwrap());
+    let mut id = 0;
+    let mut rpc = |method: &str, params: Value| -> Value {
+        id += 1;
+        let msg = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        writeln!(stdin, "{msg}").unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    };
+    rpc(
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {},
+               "clientInfo": {"name": "claude-code", "version": "0"}}),
+    );
+    let mut look = |session: &str| -> (String, Duration) {
+        let edit = json!({"file_path": dir.join("shop/src/vault.rs"), "old_string": "x", "new_string": "y"});
+        let t = Instant::now();
+        let args = json!({"event": "PostToolUse", "tool": "Edit", "session": session, "agent": "",
+                          "error": "", "input": edit.to_string()});
+        let r = rpc("tools/call", json!({"name": "look", "arguments": args}));
+        (r["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string(), t.elapsed())
+    };
+    let (said, _) = look("b");
+    assert!(said.contains("turnip"), "{said}");
+
+    // A teammate takes both secrets back and moves the port.
+    let moved = "The badger API listens on port 7002";
+    let after = [
+        format!("{}\n", json!({"id": "s1", "deleted": true})),
+        line("p1", 1_700_000_001, port, json!({"key": "badger.port", "superseded_by": "p2"})),
+        line("p2", 1_800_000_000, moved, json!({"key": "badger.port"})),
+        format!("{}\n", json!({"id": "t1", "deleted": true})),
+        before[3].clone(),
+    ]
+    .concat();
+    std::fs::write(&file, &after).unwrap();
+    let db = rusqlite::Connection::open(dir.join("hippo/memory.db")).unwrap();
+    let live = || -> i64 {
+        db.query_row("SELECT count(*) FROM memories WHERE superseded_by IS NULL", [], |r| r.get(0)).unwrap()
+    };
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let gone = |what: &str, said: &str| {
+        for w in ["marmalade", "turnip", "7001", "7002"] {
+            assert!(!said.contains(w), "{what} shows {w}:\n{said}");
+        }
+    };
+    // Before: 15 s and the notes (the prompt hook 5 s). The margins are for a
+    // slow machine.
+    let (said, took) = hook("session-start", "c", "");
+    gone("session-start", &said);
+    assert!(said.contains(kept) && took < Duration::from_secs(5), "{took:?}\n{said}");
+    let (said, took) = hook("prompt", "f", asked);
+    gone("prompt", &said);
+    assert!(took < Duration::from_secs(4), "{took:?}\n{said}");
+    // One that states something to save waits as it did for that, and for that only.
+    let (said, _) =
+        hook("prompt", "g", "I always use tabs for indentation. Which port does the badger API listen on?");
+    gone("a prompt that saves", &said);
+    assert!(said.contains("could not save") && !said.contains("saved from"), "{said}");
+    let (said, took) = look("d");
+    gone("look", &said);
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    let (said, _) = run(&["recall", asked], "");
+    gone("recall", &said);
+    for args in [&["recall", "badger cron runs at dawn"][..], &["list"]] {
+        let (said, took) = run(args, "");
+        gone(args[0], &said);
+        assert!(said.contains(kept) && took < Duration::from_secs(5), "{args:?} {took:?}\n{said}");
+        assert!(said.contains("not in yet"), "{said}");
+    }
+    // Only copies had it.
+    assert_eq!(live(), 4);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
+    db.execute_batch("COMMIT").unwrap();
+
+    let (start, _) = hook("session-start", "e", "");
+    assert!(start.contains("7002") && !start.contains("marmalade"), "{start}");
+    drop(stdin);
+    assert!(server.wait().unwrap().success());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A git repository with a store of its own, run through the real binary.
+struct Shop(std::path::PathBuf);
+
+impl Shop {
+    fn new(name: &str) -> Shop {
+        let dir = std::env::temp_dir().join(format!("hippo-busy-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in ["shop/.git", "shop/src", "hippo"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        let dir = dunce::canonicalize(dir).unwrap();
+        std::fs::write(dir.join("shop/src/vault.rs"), "x").unwrap();
+        Shop(dir)
+    }
+
+    fn hippo(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy();
+            if name.starts_with("HIPPO_") || name.starts_with("CLAUDE") {
+                c.env_remove(&k);
+            }
+        }
+        c.current_dir(self.0.join("shop"))
+            .env("HOME", &self.0)
+            .env("USERPROFILE", &self.0)
+            .env("HIPPO_HOME", self.0.join("hippo"))
+            .env("CLAUDE_CONFIG_DIR", self.0.join("claude"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_STOP_MISTAKES", "1")
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        c
+    }
+
+    /// What it printed and how long it took.
+    fn hook(&self, event: &str, session: &str, more: Value) -> (String, Duration) {
+        let mut input = json!({"session_id": session, "cwd": self.0.join("shop"), "source": "startup"});
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let t = Instant::now();
+        let mut child = self.hippo(&["hook", event]).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{event}: {out:?}");
+        (String::from_utf8_lossy(&out.stdout).into_owned(), t.elapsed())
+    }
+
+    fn db(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.0.join("hippo/memory.db")).unwrap()
+    }
+
+    fn count(&self, text: &str) -> i64 {
+        let q = "SELECT count(*) FROM memories WHERE text LIKE '%' || ?1 || '%'";
+        self.db().query_row(q, [text], |r| r.get(0)).unwrap()
+    }
+}
+
+/// A session start waits about a moment in all while another process writes.
+#[test]
+fn a_session_start_leaves_its_writes_to_a_later_hook() {
+    let shop = Shop::new("start");
+    std::fs::write(shop.0.join("shop/Cargo.toml"), "[package]\nname = \"shop\"\nedition = \"2021\"\n")
+        .unwrap();
+    let never = shop.hippo(&["never", "add", "Gargamel"]).output().unwrap();
+    assert!(never.status.success(), "{never:?}");
+    let first = shop.hippo(&["remember", "The shop API listens on port 7001"]).output().unwrap();
+    assert!(first.status.success(), "{first:?}");
+    let db = shop.db();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    // Before: 10 s, waiting to write the project's facts and what is told once.
+    // The margin is for a slow machine.
+    let (said, took) = shop.hook("session-start", "a", json!({}));
+    assert!(said.contains("7001") && took < Duration::from_secs(4), "{took:?}\n{said}");
+    db.execute_batch("COMMIT").unwrap();
+    // What was left out is written by the next one.
+    shop.hook("session-start", "b", json!({}));
+    assert!(shop.count("written in Rust") == 1, "the facts of the manifests");
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
+
+/// The look after an edit and the check before a command take no team file in,
+/// and say nothing of what it has since deleted.
+#[test]
+fn look_and_the_command_check_heed_a_file_not_taken_in_yet() {
+    let shop = Shop::new("look");
+    std::fs::create_dir_all(shop.0.join("shop/.hippo")).unwrap();
+    let file = shop.0.join("shop/.hippo/memories.jsonl");
+    let line = |id: &str, at: u32, text: &str| {
+        format!("{}\n", json!({"id": id, "at": at, "text": text, "paths": ["src/vault.rs"]}))
+    };
+    let tied = line("t1", 1_700_000_000, "The shop vault file must never log the word turnip");
+    let guarded = line("g1", 1_700_000_001, "Never run make deploy on a Friday");
+    std::fs::write(&file, format!("{tied}{guarded}")).unwrap();
+    assert!(shop.hippo(&["list"]).output().unwrap().status.success());
+
+    let mut server = shop.hippo(&["serve"]).stderr(Stdio::null()).spawn().unwrap();
+    let mut stdin = server.stdin.take().unwrap();
+    let mut stdout = BufReader::new(server.stdout.take().unwrap());
+    let mut id = 0;
+    let mut rpc = |method: &str, params: Value| -> Value {
+        id += 1;
+        let msg = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        writeln!(stdin, "{msg}").unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    };
+    rpc(
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {},
+               "clientInfo": {"name": "claude-code", "version": "0"}}),
+    );
+    // A guard for the shared note, as `remember` with `avoid` sets one.
+    let args = json!({"text": "Never run make deploy on a Friday", "avoid": "make deploy"});
+    let r = rpc("tools/call", json!({"name": "remember", "arguments": args}));
+    assert!(!r.to_string().contains("avoid was not kept"), "{r}");
+    let mut look = |session: &str| -> String {
+        let edit =
+            json!({"file_path": shop.0.join("shop/src/vault.rs"), "old_string": "x", "new_string": "y"});
+        let args = json!({"event": "PostToolUse", "tool": "Edit", "session": session, "agent": "",
+                          "error": "", "input": edit.to_string()});
+        let r = rpc("tools/call", json!({"name": "look", "arguments": args}));
+        r["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
+    };
+    let check = |session: &str| {
+        shop.hook("pre-tool", session, json!({"tool_name": "Bash", "tool_input": {"command": "make deploy"}}))
+            .0
+    };
+    assert!(look("a").contains("hippo-memory"));
+    assert!(check("a").contains("Friday"));
+
+    // A teammate takes both back.
+    let gone = ["t1", "g1"].map(|id| format!("{}\n", json!({"id": id, "deleted": true}))).concat();
+    std::fs::write(&file, &gone).unwrap();
+    assert_eq!(look("b"), "{}");
+    assert_eq!(check("b"), "");
+    // One is still there: that one is said as before.
+    std::fs::write(&file, format!("{tied}{}\n", json!({"id": "g1", "deleted": true}))).unwrap();
+    assert!(look("c").contains("turnip"));
+    assert_eq!(check("c"), "");
+    assert_eq!(std::fs::read_to_string(&file).unwrap().lines().count(), 2);
+    drop(stdin);
+    assert!(server.wait().unwrap().success());
+    let _ = std::fs::remove_dir_all(&shop.0);
+}

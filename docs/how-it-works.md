@@ -1138,7 +1138,15 @@ A team file that changed is not left for later, as a teammate may have deleted o
 memory, take the file in there as a sync does, and answer from the copy. What the file deletes, replaces or brings back is so in that reply, and neither the database nor the file is written;
 a later call takes the file in. Notes that are new in the file are left out, as their numbers are not theirs yet, and the reply says so. News to tell once waits for such a later call too.
 The copy takes memory while it is there, and the process may keep it: with 50,000 notes and the models, a server grew from 457 MB to 710-760 MB. Should the copy fail, the call waits for the lock as
-before. `remember` and `forget` wait, and so does `hippo-mem` on the command line.
+before. `remember` and `forget` wait.
+
+The session-start and prompt hooks and `hippo-mem recall` and `list` give the file the same 200 ms (50 ms for a hook that finds another process writing as it starts) and then answer from such a
+copy, which goes with the process. In trials with the models a hook then took 0.2 s with 1,000 notes and up to 0.9 s with 50,000, where its memory peaked at 450 MB in place of 280 MB. Where the
+copy fails, a hook says nothing and the command stops with the reason. The look after an edit and the check before a command (`HIPPO_STOP_MISTAKES`) take no team file in: they read it, and leave
+out a note that it deletes or replaces.
+
+A hook gives what it writes down besides the same 50 to 200 ms, and a later hook or server call writes it: the facts read from the manifests, team news and other things told once, the rule files
+and their record, the "this note changed" lines, the capture bookkeeping and the session's note for `hippo-mem last`. One is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known mistake that was stopped once in that session is to be stopped again.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name
@@ -2298,6 +2306,21 @@ changed since.
 - **The server building a missing index snapshot as soon as its client is there** (after an upgrade or a `forget`), so that the first prompt
   does not: at 10,000 memories that prompt took 0.20 s where it takes 0.38 (0.55 on a store never read), as long as a first prompt that finds the
   snapshot (0.20) and 0.06 s more than the same one sent again. A server never asked then peaked at 194 MB instead of 174 (12% more).
+
+Measured in December 2026, on 0.39, without a model:
+- **Searching also with the code a message names** ("fix `cloth_needed` in `bobbin/yardage.py`"): the definition's names, comments and
+  docstrings as one more query, merged with what the message finds, as many notes as today. On 10 invented projects in one store the best of
+  162 ways put 40.8% of the parts of a decision in view instead of 37.7% (+3.1, 95% -0.9 to +6.8; 8 points were asked for), so it was not built.
+  The names alone, split into words, gained nothing. The code does find missing notes, but no more than the message's own ranking further
+  down ([eval/codequery](../eval/codequery/RESULT.md)).
+- **A report of the stored notes that nothing would bring up**, so that they can be reworded or given a path in time: the prompt hook replayed over
+  probes from the project's files. The notes that tasks needed and did not get were flagged 1.2 times as often as those that arrived (95%: 0.26 to
+  5.7; twice was asked), and the flagged ones, reworded from the code, hardly arrived more. Only 7% of the notes were neither in the session brief nor shown by any probe, and
+  neither a note's length nor a near copy told the missed ones apart ([eval/unreached](../eval/unreached/README.md)).
+- **Marking notes that loosen a safeguard** ("don't ask before deleting the fixtures"), so that a narrow permission is not read later as a general one: only counted. 75 of 43,546 different
+  stored notes in our test material are of this kind (1 in 580; 1 in 200 was asked for), many of them planted, 57 of the 75 say themselves what they are limited to, and the first word rules found 23 of 72.
+- **Keeping the occasion of a put-off decision** ("after the stocktake") by copying the user's clause beside the note: only counted. Of 107 notes that put something off and name no occasion, the user's
+  message has such a clause for 21 (20%; 60% was asked for).
 
 Measured in December 2026, on 0.33 and 0.34, each in a small trial on projects used before that could only stop the idea:
 - **Clearer words in the notes that `capture` writes**: "Decided, not built yet" and "Still open, waiting for" instead of "planned" or "proposed".

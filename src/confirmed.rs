@@ -584,13 +584,17 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
         return Ok(Default::default());
     }
     let mut ids: Vec<i64> = all.iter().map(|m| m.id).collect();
-    if let Some(r) = root.filter(|_| !have.is_empty() && !engine.paused) {
+    // Nor while another process writes, where a file could not be noted: at a
+    // later start.
+    let waits = !have.is_empty() && engine.locked_still();
+    if let Some(r) = root.filter(|_| !have.is_empty() && !engine.paused && !waits) {
         // Without a file the rules go into the brief.
         if let Err(e) = take_in(engine, ns, r) {
             eprintln!("hippo-mem rules: {e:#}");
         }
     }
-    let changed = if engine.paused { Sync::default() } else { sync(engine, root).unwrap_or_default() };
+    let keeps = !engine.paused && !waits;
+    let changed = if keeps { sync(engine, root).unwrap_or_default() } else { Sync::default() };
     let here: Vec<File> = files(engine.conn())?
         .into_iter()
         .filter(|f| f.root.is_empty() || root.is_some_and(|r| r == Path::new(&f.root)))

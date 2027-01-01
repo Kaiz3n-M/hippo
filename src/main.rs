@@ -1813,8 +1813,10 @@ fn run_hook(
         let Some(conn) = hook::open_quickly(&db_path(cli))? else {
             return Ok((String::new(), None));
         };
-        let ns = find_project(&conn, &cli.namespace, input.cwd.as_deref()).ns;
-        let (out, ids) = hook::pre_tool(&conn, &ns, &input)?;
+        let project = find_project(&conn, &cli.namespace, input.cwd.as_deref());
+        let ns = project.ns;
+        let root = project.place.as_ref().map(|p| p.root.as_path());
+        let (out, ids) = hook::pre_tool(&conn, &ns, root, &input)?;
         let noted = input.session_id.as_deref().filter(|_| !ids.is_empty()).map(|id| {
             let mut note = last::Note::begin(&conn, id, &ns, last::Via::Tool);
             note.flag(last::flag::SUBAGENT, input.agent_id.is_some());
@@ -1845,6 +1847,11 @@ fn run_hook(
     let embedder = if models && !beside { load_embedder(cli) } else { None };
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
+    // The user's message waits for this hook. What it only writes down besides
+    // gets a moment for another process that is writing, and less where one is at
+    // it already; what can't be written then is written by a later hook.
+    let wait = if engine.locked() { busy::GLANCE } else { busy::BRIEF };
+    engine.wait_for_lock(wait)?;
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();
     engine.project = Some(ns.clone());
@@ -1875,18 +1882,26 @@ fn run_hook(
             (format!("{why}\nTell the user.\n"), why)
         });
         (said, *sign) = (agent, Some(user));
+        engine.wait_for_lock(wait)?;
     }
     // Another hook of the same start does all but print its part.
     if let (HookEvent::SessionStart, Some(id), None) = (event, id, part) {
         let tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
         let from = (input.source.as_deref(), input.before.as_deref());
+        // A pause that is passed on is waited for: without it, what is said would
+        // be saved.
+        engine.wait_for_lock(busy::WAIT)?;
         pause::go_on(engine.conn(), &home(), &names, &tree, id, from, last::clock() as i64)?;
+        engine.wait_for_lock(wait)?;
     }
     let paused = pause::of(engine.conn(), &names, id)?;
     engine.paused = paused.is_some();
     pause::learn(engine.conn(), &names)?;
-    if let Some(p) = &paused {
-        pause::alive(engine.conn(), p)?;
+    if let Some(p) = &paused
+        && let Err(x) = pause::alive(engine.conn(), p)
+        && !engine::is_busy(&x)
+    {
+        return Err(x);
     }
     if engine.paused && matches!(event, HookEvent::Stop) {
         return Ok(("{}".into(), None));
@@ -1899,8 +1914,27 @@ fn run_hook(
             let m = later.take().map_or_else(|| load_embedder(cli), |h| h.join().ok().flatten());
             m.into_iter().for_each(|m| engine.set_embedder(m));
         }
-        // Pick up what teammates pulled in; never fail the hook over it.
-        let _ = team::maybe_sync(&mut engine, &ns, root);
+    }
+    // While another process writes, a file that changed is not waited for: a
+    // start and a prompt go by a copy of the database that has it taken in
+    // (`team::ahead`), and a prompt that states something to save gets no notes
+    // this once, as a copy could not keep it.
+    let mut real: Option<Engine> = None;
+    let mut no_notes = false;
+    // Pick up what teammates pulled in; never fail the hook over it.
+    if let Some(root) = &root
+        && let Err(x) = engine.briefly_mut(|e| team::maybe_sync(e, &ns, root))
+        && engine::is_busy(&x)
+        && matches!(event, HookEvent::SessionStart | HookEvent::Prompt)
+    {
+        if matches!(event, HookEvent::Prompt) && (switch.is_some() || hook::saves(&input.prompt)) {
+            no_notes = true;
+        } else {
+            // Where the copy fails, the hook says nothing: what the file deletes
+            // is not to be shown.
+            let (copy, _) = team::ahead(&engine, &ns, root)?;
+            real = Some(std::mem::replace(&mut engine, copy));
+        }
     }
     let in_tree = root.as_deref().map(|r| r.to_string_lossy()).unwrap_or_default();
     let now = std::time::SystemTime::now()
@@ -1966,10 +2000,21 @@ fn run_hook(
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
                 if matches!(input.source.as_deref(), Some("compact" | "clear")) {
-                    guard::forget_stops(engine.conn(), id)?;
+                    // No later hook does it, so it is waited for; if in vain, a
+                    // stop given before is not given again.
+                    engine.wait_for_lock(busy::WAIT)?;
+                    let forgot = guard::forget_stops(engine.conn(), id);
+                    engine.wait_for_lock(wait)?;
+                    if let Err(x) = forgot
+                        && !engine::is_busy(&x)
+                    {
+                        return Err(x);
+                    }
                 }
             }
-            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()).filter(|_| !engine.paused) {
+            // A copy's new facts would have numbers that are not theirs.
+            let keeps = !engine.paused && !engine.dry;
+            if let Some(root) = engine.code.as_ref().map(|r| r.root.clone()).filter(|_| keeps) {
                 // What the manifests say (cached by their sizes and times).
                 let _ = stack::refresh(&mut engine, &ns, &root, false);
             }
@@ -1979,15 +2024,18 @@ fn run_hook(
             let at_edits = at_edits();
             let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts, newest)?;
             let mut out = String::new();
-            let left = root
-                .as_ref()
-                .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
-            let news = project::take_news(engine.conn(), &project).unwrap_or_default();
-            let waits = waiting::take_told(engine.conn(), now).unwrap_or_default();
-            let alone = team::take_alone(&engine, &ns).unwrap_or_default();
-            for n in [left.flatten(), news, waits, alone].into_iter().flatten() {
-                out.push_str(if out.is_empty() { "" } else { "\n" });
-                out.push_str(&hook::news(&n));
+            // What is told once is not told from a copy, where it can't be noted.
+            if !engine.dry {
+                let left = root
+                    .as_ref()
+                    .map(|r| team::take_paused(&engine, &engine.own_names(&ns), r).unwrap_or_default());
+                let news = project::take_news(engine.conn(), &project).unwrap_or_default();
+                let waits = waiting::take_told(engine.conn(), now).unwrap_or_default();
+                let alone = team::take_alone(&engine, &ns).unwrap_or_default();
+                for n in [left.flatten(), news, waits, alone].into_iter().flatten() {
+                    out.push_str(if out.is_empty() { "" } else { "\n" });
+                    out.push_str(&hook::news(&n));
+                }
             }
             if input.source.as_deref() == Some("compact") && !engine.paused && !reads {
                 out.push_str(if out.is_empty() { "" } else { "\n" });
@@ -2068,7 +2116,8 @@ fn run_hook(
             let scope = hook::refs(&scope);
             let query: String = input.prompt.chars().take(hook::QUERY_CHARS).collect();
             engine.as_english = crate::lang::of(&query).is_some_and(|l| crate::lang::hook(l, 0).is_none());
-            if let Some(mut a) = asked {
+            // The server's choice is not asked about for a copy: it goes by the database.
+            if let Some(mut a) = asked.filter(|_| !engine.dry && !no_notes) {
                 engine.first = a.answer(std::time::Instant::now());
                 while engine.first.is_none() && later.as_ref().is_some_and(|h| !h.is_finished()) {
                     engine.first = a.answer(std::time::Instant::now() + first::LOOK);
@@ -2112,7 +2161,7 @@ fn run_hook(
                 whole::taken_in(&mut st, &home(), id);
                 engine.given = st.given;
             }
-            let out = hook::prompt(&mut engine, &ns, ask, recall, until)?;
+            let out = hook::prompt(&mut engine, &ns, ask, recall && !no_notes, until)?;
             // Model mode, stage `prompt` (opt-in): drop what the model says does
             // not apply; on any error or past its timeout, the CPU output stays.
             let out = match llm(cli).filter(|c| c.uses(model::Stage::Prompt)) {
@@ -2126,7 +2175,7 @@ fn run_hook(
             // Added after the model's filter, which reads line by line.
             let mut out = out;
             let mut st = input.session_id.as_ref().map(|id| session::load(&home(), id, now));
-            if recall {
+            if recall && !no_notes {
                 let mut none = Vec::new();
                 let shown = st.as_mut().map_or(&mut none, |s| &mut s.playbooks);
                 let had = shown.clone();
@@ -2139,14 +2188,20 @@ fn run_hook(
             }
             if let (Some(id), Some(mut st)) = (&input.session_id, st) {
                 let file = input.transcript_path.as_deref();
-                if recall {
+                if recall && !no_notes {
                     let last = goon::note(&home(), id, &st, file, (&ns, &in_tree), ask, now);
                     if fits(&out, &last) {
                         out.push_str(&last);
                     }
                     whole::taken_in(&mut st, &home(), id);
                     let had = st.shown.clone();
-                    match since::note(&engine, &ns, &mut st, file, ask, &out) {
+                    // A copy lacks what took a note's place: told at a later prompt.
+                    let changed = if engine.dry {
+                        Ok(String::new())
+                    } else {
+                        since::note(&engine, &ns, &mut st, file, ask, &out)
+                    };
+                    match changed {
                         Ok(n) if fits(&out, &n) => out.push_str(&n),
                         // The next prompt has room for it.
                         Ok(_) => st.shown = had,
@@ -2239,6 +2294,8 @@ fn run_hook(
             n.flag(last::flag::COMPACTED, source == "compact");
         }
     }
+    // The note for `hippo-mem last` is for the database, not a copy of it.
+    let engine = real.unwrap_or(engine);
     Ok((out, note.map(|note| Noted::Last { note, conn: NotedIn::Engine(Box::new(engine)) })))
 }
 
@@ -2700,9 +2757,8 @@ async fn run() -> Result<()> {
     let scope = hook::refs(&scope);
     // Team sharing follows the repository the namespace was found from.
     let repo = project.place.as_ref().map(|p| p.root.clone());
-    let team_sync = |engine: &mut Engine| {
-        let Some(root) = &repo else { return };
-        match team::maybe_sync(engine, &ns, root) {
+    let team_said = |engine: &mut Engine, synced: Result<Option<team::Report>>| {
+        match synced {
             Ok(Some(r))
                 if r.file_changed || r.imported + r.removed > 0 || !r.refused.is_empty() || r.never > 0 =>
             {
@@ -2715,6 +2771,11 @@ async fn run() -> Result<()> {
         if let Ok(Some(said)) = team::take_alone(engine, &ns) {
             eprintln!("hippo-mem team: {said}");
         }
+    };
+    let team_sync = |engine: &mut Engine| {
+        let Some(root) = &repo else { return };
+        let synced = team::maybe_sync(engine, &ns, root);
+        team_said(engine, synced);
     };
     // An undo goes by what the team has now, too.
     let undoes = matches!(
@@ -2739,12 +2800,24 @@ async fn run() -> Result<()> {
         behind::reach(e, &ids)
     };
     let before = reach(&engine)?;
-    if undoes
-        || matches!(
-            cli.cmd,
-            Cmd::Recall { .. } | Cmd::List { .. } | Cmd::Remember { .. } | Cmd::Forget { .. }
-        )
-    {
+    // The database itself, where `engine` is a copy of it (`team::ahead`): what
+    // only looks does not wait for another process to take a changed file in.
+    let mut real: Option<Engine> = None;
+    if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. }) {
+        if let Some(root) = &repo {
+            match engine.briefly_mut(|e| team::maybe_sync(e, &ns, root)) {
+                Err(x) if engine::is_busy(&x) => {
+                    let (copy, more) = team::ahead(&engine, &ns, root)
+                        .context("the team's file changed and another process keeps the database locked")?;
+                    real = Some(std::mem::replace(&mut engine, copy));
+                    if more {
+                        eprintln!("hippo-mem team: {}", mcp::NOT_IN_YET);
+                    }
+                }
+                synced => team_said(&mut engine, synced),
+            }
+        }
+    } else if undoes || matches!(cli.cmd, Cmd::Remember { .. } | Cmd::Forget { .. }) {
         team_sync(&mut engine);
     }
     let after = reach(&engine)?;
@@ -2994,7 +3067,7 @@ async fn run() -> Result<()> {
                 } else {
                     println!("{p}");
                 }
-                in_shell.write_from_shell(engine.conn(), &p, vec![]);
+                in_shell.write_from_shell(real.as_ref().unwrap_or(&engine).conn(), &p, vec![]);
                 return Ok(());
             }
             let hits = engine.recall(&scope, &query, k)?;
@@ -3012,7 +3085,11 @@ async fn run() -> Result<()> {
                     all.push(v);
                 }
                 json::print("recall", found(all, books.as_deref()));
-                in_shell.write_from_shell(engine.conn(), books.as_deref().unwrap_or(""), ids);
+                in_shell.write_from_shell(
+                    real.as_ref().unwrap_or(&engine).conn(),
+                    books.as_deref().unwrap_or(""),
+                    ids,
+                );
                 return Ok(());
             }
             for h in hits {
@@ -3025,7 +3102,11 @@ async fn run() -> Result<()> {
             if let Some(b) = &books {
                 println!("{b}");
             }
-            in_shell.write_from_shell(engine.conn(), books.as_deref().unwrap_or(""), ids);
+            in_shell.write_from_shell(
+                real.as_ref().unwrap_or(&engine).conn(),
+                books.as_deref().unwrap_or(""),
+                ids,
+            );
         }
         Cmd::Last { mut rule, scores } => {
             rule.iter_mut().for_each(off_record::scrub);
@@ -3270,7 +3351,7 @@ async fn run() -> Result<()> {
                 }
             }
             let ids = mems.iter().filter(|m| !playbook::is_memory(m)).map(|m| m.id).collect();
-            in_shell.write_from_shell(engine.conn(), "", ids);
+            in_shell.write_from_shell(real.as_ref().unwrap_or(&engine).conn(), "", ids);
         }
         Cmd::Export { format: ExportAs::Markdown | ExportAs::Skills, with_sources: true, .. } => {
             anyhow::bail!("--with-sources goes with --format jsonl")

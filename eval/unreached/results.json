@@ -1,0 +1,85 @@
+{
+ "setting": {
+  "source": "all",
+  "t": 1
+ },
+ "held out": {
+  "replay": {
+   "R": 1.2030075187969924,
+   "missed flagged": "12/34",
+   "arrived flagged": "9/31",
+   "flags": 72,
+   "notes": 335,
+   "share": 0.21492537313432836,
+   "range": [
+    0.25901328273244784,
+    5.7375
+   ]
+  },
+  "length": {
+   "R": 0.9142857142857144,
+   "missed flagged": "21/34",
+   "arrived flagged": "21/31",
+   "flags": 72,
+   "notes": 335,
+   "share": 0.21492537313432836,
+   "range": [
+    0.6554878048780488,
+    1.2580645161290325
+   ]
+  },
+  "near": {
+   "R": 0.30476190476190473,
+   "missed flagged": "5/34",
+   "arrived flagged": "16/31",
+   "flags": 72,
+   "notes": 335,
+   "share": 0.21492537313432836,
+   "range": [
+    0.06239737274220032,
+    0.5846153846153846
+   ]
+  }
+ },
+ "second": {
+  "replay": {
+   "R": 7.388888888888889,
+   "missed flagged": "3/17",
+   "arrived flagged": "0/18",
+   "flags": 31,
+   "notes": 551,
+   "share": 0.056261343012704176
+  },
+  "length": {
+   "R": 1.0555555555555556,
+   "missed flagged": "1/17",
+   "arrived flagged": "1/18",
+   "flags": 31,
+   "notes": 551,
+   "share": 0.056261343012704176
+  },
+  "near": {
+   "R": 1.0555555555555556,
+   "missed flagged": "1/17",
+   "arrived flagged": "1/18",
+   "flags": 31,
+   "notes": 551,
+   "share": 0.056261343012704176
+  }
+ },
+ "reworded": {
+  "pairs": 65,
+  "before": 31,
+  "control": 31,
+  "words": 34,
+  "flagged missed": 12,
+  "of them, words": 1,
+  "of them, control": 0,
+  "of them, path": 0,
+  "words minus control, points": 4.6,
+  "range": [
+   0.0,
+   8.6
+  ]
+ }
+}

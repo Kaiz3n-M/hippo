@@ -164,3 +164,30 @@ fn who_has_not_read_the_note_is_stopped_too() {
     }
     let _ = std::fs::remove_dir_all(&home);
 }
+
+/// A compaction takes the lesson out of the context, so the mistake is stopped
+/// again, also where another process was writing just then.
+#[test]
+fn a_mistake_is_stopped_again_after_a_compaction_under_a_lock() {
+    let home = std::env::temp_dir().join(format!("hippo-guards-lock-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).unwrap();
+    let wrong = json!({"command": "alembic upgrade head"});
+    remember(
+        &home,
+        &[json!({"text": "Run migrations with DB_ROLE=migrator: the app role may not change the schema",
+                 "avoid": "alembic upgrade unless DB_ROLE=migrator"})],
+    );
+    assert_ne!(before(&home, "a", "Bash", &wrong), "");
+    assert_eq!(before(&home, "a", "Bash", &wrong), "");
+    let db = rusqlite::Connection::open(home.join("memory.db")).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let mut c = hippo(&home, &["hook", "session-start"]).spawn().unwrap();
+    let ev = json!({"session_id": "a", "cwd": home, "hook_event_name": "SessionStart", "source": "compact"});
+    c.stdin.take().unwrap().write_all(ev.to_string().as_bytes()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    db.execute_batch("COMMIT").unwrap();
+    assert!(c.wait_with_output().unwrap().status.success());
+    assert_ne!(before(&home, "a", "Bash", &wrong), "", "the lesson is gone from the context");
+    let _ = std::fs::remove_dir_all(&home);
+}

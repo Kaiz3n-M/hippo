@@ -21,6 +21,9 @@ pub const ASKED: Duration = Duration::from_secs(15);
 /// How long a search waits to write down what can as well be written later:
 /// most locks are gone by then, and the reply is not held up for the rest.
 pub const BRIEF: Duration = Duration::from_millis(200);
+/// `BRIEF` for a hook's other writes, where another process is writing as it
+/// opens the database: it makes several, and the user waits for them all.
+pub const GLANCE: Duration = Duration::from_millis(50);
 /// The longest wait between two tries.
 const STEP: Duration = Duration::from_millis(16);
 

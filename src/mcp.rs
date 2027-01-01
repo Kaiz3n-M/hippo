@@ -1913,6 +1913,11 @@ impl Hippo {
         let Some((id, text)) = look::look(&mut e, &nss, &root, &mut st, &had, &ask).map_err(err)? else {
             return ok("{}".into());
         };
+        // It may be one the team has just deleted or replaced.
+        let file = self.repo.as_deref();
+        if file.is_some_and(|r| crate::team::ending(e.conn(), &self.namespace, r, id)) {
+            return ok("{}".into());
+        }
         crate::session::save(home, ask.session, &st);
         let mut note = note;
         note.flag(last::flag::SUBAGENT, !ask.agent.is_empty());
@@ -1951,7 +1956,7 @@ impl Hippo {
 
 /// Said under a reply from a copy (`Hippo::team_ahead`) that leaves out what is
 /// new in the team's file.
-const NOT_IN_YET: &str = "(the team's file has new notes that are not in yet, as another process is writing \
+pub const NOT_IN_YET: &str = "(the team's file has new notes that are not in yet, as another process is writing \
      to the database: ask again in a moment for them)";
 
 /// `r`, with `NOT_IN_YET` if `more` is left out of it.

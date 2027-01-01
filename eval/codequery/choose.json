@@ -1,0 +1,2951 @@
+{
+"today": {
+"brief": [
+0.0,
+0.0,
+0.0
+],
+"message": [
+37.71929824561403,
+26.25,
+49.09909909909909
+],
+"wrong": 34
+},
+"chosen": {
+"setting": "both.1500.nofile hook keep=3 turns",
+"with": 40.8,
+"gain": [
+3.1,
+-0.9,
+6.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.5
+},
+"all": [
+{
+"setting": "both.1500.nofile hook keep=3 turns",
+"with": 40.8,
+"gain": [
+3.1,
+-0.9,
+6.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.5
+},
+{
+"setting": "both.700.nofile hook keep=3 turns",
+"with": 40.8,
+"gain": [
+3.1,
+-0.9,
+6.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.5
+},
+{
+"setting": "both.700.file hook keep=3 turns",
+"with": 39.9,
+"gain": [
+2.2,
+-1.7,
+6.0
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.8
+},
+{
+"setting": "both.1500.file hook keep=3 turns",
+"with": 39.9,
+"gain": [
+2.2,
+-1.7,
+6.0
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.4
+},
+{
+"setting": "def.1500.nofile recall keep=2 first",
+"with": 39.3,
+"gain": [
+1.5,
+-4.2,
+7.9
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.1
+},
+{
+"setting": "def.700.nofile recall keep=2 first",
+"with": 39.3,
+"gain": [
+1.5,
+-4.2,
+7.9
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.1
+},
+{
+"setting": "def.1500.file recall keep=2 first",
+"with": 39.3,
+"gain": [
+1.5,
+-4.2,
+7.9
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": 2.2
+},
+{
+"setting": "def.700.file recall keep=2 first",
+"with": 39.3,
+"gain": [
+1.5,
+-4.2,
+7.9
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": 2.2
+},
+{
+"setting": "def.1500.nofile recall keep=3 turns",
+"with": 39.0,
+"gain": [
+1.3,
+-4.3,
+6.9
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -0.5
+},
+{
+"setting": "def.700.nofile recall keep=3 turns",
+"with": 39.0,
+"gain": [
+1.3,
+-4.3,
+6.9
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -0.5
+},
+{
+"setting": "def.1500.file recall keep=3 turns",
+"with": 39.0,
+"gain": [
+1.3,
+-4.3,
+6.9
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.6
+},
+{
+"setting": "def.700.file recall keep=3 turns",
+"with": 39.0,
+"gain": [
+1.3,
+-4.3,
+6.9
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.6
+},
+{
+"setting": "def.1500.nofile recall keep=1 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -1.1
+},
+{
+"setting": "def.700.nofile recall keep=1 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -1.1
+},
+{
+"setting": "def.1500.nofile recall keep=2 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -1.0
+},
+{
+"setting": "def.700.nofile recall keep=2 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -1.0
+},
+{
+"setting": "def.1500.file recall keep=2 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 0.5
+},
+{
+"setting": "def.700.file recall keep=2 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 0.5
+},
+{
+"setting": "def.1500.file recall keep=1 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 0.8
+},
+{
+"setting": "def.700.file recall keep=1 turns",
+"with": 38.8,
+"gain": [
+1.1,
+-3.8,
+6.6
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 0.8
+},
+{
+"setting": "def.1500.nofile hook keep=3 turns",
+"with": 38.6,
+"gain": [
+0.9,
+-1.8,
+3.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -0.6
+},
+{
+"setting": "def.700.nofile hook keep=3 turns",
+"with": 38.6,
+"gain": [
+0.9,
+-1.8,
+3.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -0.6
+},
+{
+"setting": "def.700.file hook keep=3 turns",
+"with": 38.6,
+"gain": [
+0.9,
+-1.8,
+3.6
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 0.3
+},
+{
+"setting": "def.1500.file hook keep=3 turns",
+"with": 38.6,
+"gain": [
+0.9,
+-1.8,
+3.6
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 0.4
+},
+{
+"setting": "def.1500.nofile hook keep=2 first",
+"with": 38.4,
+"gain": [
+0.7,
+-6.4,
+7.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -4.8
+},
+{
+"setting": "def.700.nofile hook keep=2 first",
+"with": 38.4,
+"gain": [
+0.7,
+-6.4,
+7.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -4.8
+},
+{
+"setting": "both.1500.nofile hook keep=1 first",
+"with": 38.4,
+"gain": [
+0.7,
+-6.2,
+6.2
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -3.4
+},
+{
+"setting": "both.700.nofile hook keep=1 first",
+"with": 38.4,
+"gain": [
+0.7,
+-6.2,
+6.2
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -3.4
+},
+{
+"setting": "both.700.file recall keep=3 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -0.4
+},
+{
+"setting": "both.1500.file recall keep=3 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -0.3
+},
+{
+"setting": "both.700.file recall keep=2 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.3
+},
+{
+"setting": "both.1500.file recall keep=2 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -0.1
+},
+{
+"setting": "both.1500.nofile recall keep=3 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.4
+},
+{
+"setting": "both.700.nofile recall keep=3 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.4
+},
+{
+"setting": "both.1500.nofile recall keep=2 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.1
+},
+{
+"setting": "both.700.nofile recall keep=2 turns",
+"with": 38.2,
+"gain": [
+0.4,
+-5.1,
+6.4
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.1
+},
+{
+"setting": "def.1500.nofile recall keep=3 first",
+"with": 37.9,
+"gain": [
+0.2,
+-4.8,
+6.1
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.5
+},
+{
+"setting": "def.700.nofile recall keep=3 first",
+"with": 37.9,
+"gain": [
+0.2,
+-4.8,
+6.1
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.5
+},
+{
+"setting": "def.1500.file recall keep=3 first",
+"with": 37.9,
+"gain": [
+0.2,
+-4.8,
+6.1
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 3.2
+},
+{
+"setting": "def.700.file recall keep=3 first",
+"with": 37.9,
+"gain": [
+0.2,
+-4.8,
+6.1
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 3.2
+},
+{
+"setting": "def.1500.nofile hook keep=2 turns",
+"with": 37.7,
+"gain": [
+0.0,
+-8.3,
+7.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -2.4
+},
+{
+"setting": "def.700.nofile hook keep=2 turns",
+"with": 37.7,
+"gain": [
+0.0,
+-8.3,
+7.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -2.4
+},
+{
+"setting": "both.1500.nofile hook keep=2 turns",
+"with": 37.7,
+"gain": [
+0.0,
+-7.9,
+5.8
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.3
+},
+{
+"setting": "both.700.nofile hook keep=2 turns",
+"with": 37.7,
+"gain": [
+0.0,
+-7.9,
+5.8
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.3
+},
+{
+"setting": "def.1500.nofile hook keep=1 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-7.9,
+6.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -5.3
+},
+{
+"setting": "def.700.nofile hook keep=1 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-7.9,
+6.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -5.3
+},
+{
+"setting": "def.1500.file hook keep=2 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.6,
+5.4
+],
+"wrong": [
+34,
+26
+],
+"places": [
+214,
+214
+],
+"chars": -4.0
+},
+{
+"setting": "def.700.file hook keep=2 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.6,
+5.4
+],
+"wrong": [
+34,
+26
+],
+"places": [
+214,
+214
+],
+"chars": -4.0
+},
+{
+"setting": "both.700.file hook keep=1 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.6,
+5.4
+],
+"wrong": [
+34,
+24
+],
+"places": [
+214,
+214
+],
+"chars": -2.8
+},
+{
+"setting": "both.1500.file hook keep=1 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.6,
+5.4
+],
+"wrong": [
+34,
+24
+],
+"places": [
+214,
+214
+],
+"chars": -2.7
+},
+{
+"setting": "both.1500.nofile hook keep=2 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.9,
+5.1
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -1.8
+},
+{
+"setting": "both.700.nofile hook keep=2 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.9,
+5.1
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -1.8
+},
+{
+"setting": "both.1500.file hook keep=2 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.4,
+4.7
+],
+"wrong": [
+34,
+26
+],
+"places": [
+214,
+214
+],
+"chars": -0.8
+},
+{
+"setting": "both.700.file hook keep=2 first",
+"with": 37.5,
+"gain": [
+-0.2,
+-6.4,
+4.7
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": -0.8
+},
+{
+"setting": "both.1500.nofile recall keep=1 turns",
+"with": 37.3,
+"gain": [
+-0.4,
+-6.0,
+5.6
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 0.7
+},
+{
+"setting": "both.700.nofile recall keep=1 turns",
+"with": 37.3,
+"gain": [
+-0.4,
+-6.0,
+5.6
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 0.7
+},
+{
+"setting": "both.700.file recall keep=1 turns",
+"with": 37.1,
+"gain": [
+-0.7,
+-5.6,
+3.9
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 0.0
+},
+{
+"setting": "both.1500.file recall keep=1 turns",
+"with": 37.1,
+"gain": [
+-0.7,
+-5.6,
+3.9
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 0.1
+},
+{
+"setting": "def.1500.file hook keep=2 turns",
+"with": 36.8,
+"gain": [
+-0.9,
+-8.6,
+5.3
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": -1.6
+},
+{
+"setting": "def.700.file hook keep=2 turns",
+"with": 36.8,
+"gain": [
+-0.9,
+-8.6,
+5.3
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": -1.6
+},
+{
+"setting": "both.700.file hook keep=2 turns",
+"with": 36.8,
+"gain": [
+-0.9,
+-8.8,
+5.3
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": -1.5
+},
+{
+"setting": "both.1500.file hook keep=2 turns",
+"with": 36.8,
+"gain": [
+-0.9,
+-8.8,
+5.3
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": -1.4
+},
+{
+"setting": "names bare keep=1 turns",
+"with": 36.8,
+"gain": [
+-0.9,
+-8.3,
+4.3
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 0.4
+},
+{
+"setting": "def.700.file hook keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-8.1,
+5.3
+],
+"wrong": [
+34,
+23
+],
+"places": [
+214,
+214
+],
+"chars": -5.1
+},
+{
+"setting": "def.1500.file hook keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-8.1,
+5.3
+],
+"wrong": [
+34,
+23
+],
+"places": [
+214,
+214
+],
+"chars": -5.0
+},
+{
+"setting": "def.1500.nofile recall keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-7.9,
+6.1
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.8
+},
+{
+"setting": "def.700.nofile recall keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-7.9,
+6.1
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.8
+},
+{
+"setting": "names recall keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-7.7,
+5.0
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 0.9
+},
+{
+"setting": "def.1500.file recall keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-7.9,
+6.1
+],
+"wrong": [
+34,
+26
+],
+"places": [
+214,
+214
+],
+"chars": 1.1
+},
+{
+"setting": "def.700.file recall keep=1 first",
+"with": 36.6,
+"gain": [
+-1.1,
+-7.9,
+6.1
+],
+"wrong": [
+34,
+26
+],
+"places": [
+214,
+214
+],
+"chars": 1.1
+},
+{
+"setting": "both.1500.nofile bare keep=3 turns",
+"with": 36.6,
+"gain": [
+-1.1,
+-5.6,
+2.9
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.9
+},
+{
+"setting": "both.700.nofile bare keep=3 turns",
+"with": 36.6,
+"gain": [
+-1.1,
+-5.6,
+2.9
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.9
+},
+{
+"setting": "names hook keep=1 turns",
+"with": 36.4,
+"gain": [
+-1.3,
+-4.8,
+1.8
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": -0.4
+},
+{
+"setting": "both.1500.nofile recall keep=1 first",
+"with": 36.4,
+"gain": [
+-1.3,
+-6.8,
+5.1
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 0.3
+},
+{
+"setting": "both.700.nofile recall keep=1 first",
+"with": 36.4,
+"gain": [
+-1.3,
+-6.8,
+5.1
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 0.3
+},
+{
+"setting": "def.1500.nofile hook keep=1 turns",
+"with": 36.2,
+"gain": [
+-1.5,
+-10.9,
+6.0
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -4.2
+},
+{
+"setting": "def.700.nofile hook keep=1 turns",
+"with": 36.2,
+"gain": [
+-1.5,
+-10.9,
+6.0
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -4.2
+},
+{
+"setting": "def.1500.nofile hook keep=3 first",
+"with": 36.2,
+"gain": [
+-1.5,
+-11.2,
+6.6
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -3.8
+},
+{
+"setting": "def.700.nofile hook keep=3 first",
+"with": 36.2,
+"gain": [
+-1.5,
+-11.2,
+6.6
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": -3.8
+},
+{
+"setting": "def.1500.file bare keep=1 turns",
+"with": 36.2,
+"gain": [
+-1.5,
+-4.7,
+1.6
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 1.7
+},
+{
+"setting": "def.700.file bare keep=1 turns",
+"with": 36.2,
+"gain": [
+-1.5,
+-4.7,
+1.6
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 1.7
+},
+{
+"setting": "names hook keep=1 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-6.0,
+2.6
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": -3.4
+},
+{
+"setting": "names hook keep=2 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-6.0,
+2.6
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": -1.8
+},
+{
+"setting": "def.1500.file bare keep=3 turns",
+"with": 36.0,
+"gain": [
+-1.8,
+-4.3,
+0.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.5
+},
+{
+"setting": "def.700.file bare keep=3 turns",
+"with": 36.0,
+"gain": [
+-1.8,
+-4.3,
+0.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.5
+},
+{
+"setting": "both.700.file recall keep=3 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-7.0,
+4.6
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 0.7
+},
+{
+"setting": "both.1500.file recall keep=3 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-7.0,
+4.6
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 1.0
+},
+{
+"setting": "both.1500.nofile recall keep=2 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-7.0,
+4.6
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 1.5
+},
+{
+"setting": "both.700.nofile recall keep=2 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-7.0,
+4.6
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 1.5
+},
+{
+"setting": "both.1500.nofile recall keep=3 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-7.0,
+4.6
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 2.0
+},
+{
+"setting": "both.700.nofile recall keep=3 first",
+"with": 36.0,
+"gain": [
+-1.8,
+-7.0,
+4.6
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": 2.0
+},
+{
+"setting": "both.1500.nofile bare keep=2 turns",
+"with": 35.7,
+"gain": [
+-2.0,
+-6.8,
+2.3
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 3.0
+},
+{
+"setting": "both.700.nofile bare keep=2 turns",
+"with": 35.7,
+"gain": [
+-2.0,
+-6.8,
+2.3
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 3.0
+},
+{
+"setting": "names hook keep=3 first",
+"with": 35.5,
+"gain": [
+-2.2,
+-6.0,
+1.7
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": -0.2
+},
+{
+"setting": "names recall keep=1 turns",
+"with": 35.5,
+"gain": [
+-2.2,
+-5.8,
+1.4
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.2
+},
+{
+"setting": "names recall keep=3 first",
+"with": 35.5,
+"gain": [
+-2.2,
+-7.1,
+2.7
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 1.8
+},
+{
+"setting": "def.1500.file hook keep=1 turns",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.2,
+4.3
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": -3.0
+},
+{
+"setting": "def.700.file hook keep=1 turns",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.2,
+4.3
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": -3.0
+},
+{
+"setting": "def.1500.file hook keep=3 first",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.5,
+4.8
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": -2.8
+},
+{
+"setting": "def.700.file hook keep=3 first",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.5,
+4.8
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": -2.8
+},
+{
+"setting": "both.1500.nofile hook keep=1 turns",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.2,
+4.3
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -1.8
+},
+{
+"setting": "both.700.nofile hook keep=1 turns",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.2,
+4.3
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -1.8
+},
+{
+"setting": "both.1500.file hook keep=3 first",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.2,
+4.3
+],
+"wrong": [
+34,
+26
+],
+"places": [
+214,
+214
+],
+"chars": -0.5
+},
+{
+"setting": "both.700.file hook keep=3 first",
+"with": 35.3,
+"gain": [
+-2.4,
+-11.2,
+4.3
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": -0.4
+},
+{
+"setting": "names recall keep=2 first",
+"with": 35.3,
+"gain": [
+-2.4,
+-8.6,
+2.9
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.5
+},
+{
+"setting": "names hook keep=2 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-8.6,
+1.8
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 0.0
+},
+{
+"setting": "names hook keep=3 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-8.6,
+1.8
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.0
+},
+{
+"setting": "names bare keep=2 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-12.8,
+4.4
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 0.0
+},
+{
+"setting": "def.1500.nofile bare keep=3 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-7.0,
+1.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.1
+},
+{
+"setting": "def.700.nofile bare keep=3 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-7.0,
+1.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.1
+},
+{
+"setting": "both.1500.file recall keep=2 first",
+"with": 35.1,
+"gain": [
+-2.6,
+-7.0,
+2.3
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 0.3
+},
+{
+"setting": "both.700.file recall keep=2 first",
+"with": 35.1,
+"gain": [
+-2.6,
+-7.0,
+2.3
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 0.4
+},
+{
+"setting": "names recall keep=2 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-8.6,
+1.8
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 0.5
+},
+{
+"setting": "names recall keep=3 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-8.6,
+1.8
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.9
+},
+{
+"setting": "both.1500.file bare keep=3 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-6.3,
+0.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 1.0
+},
+{
+"setting": "both.700.file bare keep=3 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-6.3,
+0.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 1.0
+},
+{
+"setting": "def.1500.nofile bare keep=1 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-6.2,
+1.1
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 1.2
+},
+{
+"setting": "def.700.nofile bare keep=1 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-6.2,
+1.1
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 1.2
+},
+{
+"setting": "def.1500.file bare keep=2 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-5.1,
+0.0
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.7
+},
+{
+"setting": "def.700.file bare keep=2 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-5.1,
+0.0
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 1.7
+},
+{
+"setting": "both.1500.nofile bare keep=1 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-6.2,
+1.1
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 3.9
+},
+{
+"setting": "both.700.nofile bare keep=1 turns",
+"with": 35.1,
+"gain": [
+-2.6,
+-6.2,
+1.1
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 3.9
+},
+{
+"setting": "def.1500.nofile bare keep=2 turns",
+"with": 34.9,
+"gain": [
+-2.9,
+-7.7,
+1.6
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 0.1
+},
+{
+"setting": "def.700.nofile bare keep=2 turns",
+"with": 34.9,
+"gain": [
+-2.9,
+-7.7,
+1.6
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 0.1
+},
+{
+"setting": "names bare keep=3 turns",
+"with": 34.9,
+"gain": [
+-2.9,
+-11.2,
+2.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 0.3
+},
+{
+"setting": "both.1500.file recall keep=1 first",
+"with": 34.6,
+"gain": [
+-3.1,
+-8.5,
+2.4
+],
+"wrong": [
+34,
+28
+],
+"places": [
+214,
+214
+],
+"chars": -0.9
+},
+{
+"setting": "both.700.file recall keep=1 first",
+"with": 34.6,
+"gain": [
+-3.1,
+-8.5,
+2.4
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": -0.9
+},
+{
+"setting": "both.700.file hook keep=1 turns",
+"with": 34.4,
+"gain": [
+-3.3,
+-11.8,
+2.9
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": -2.1
+},
+{
+"setting": "both.1500.file hook keep=1 turns",
+"with": 34.4,
+"gain": [
+-3.3,
+-11.8,
+2.9
+],
+"wrong": [
+34,
+27
+],
+"places": [
+214,
+214
+],
+"chars": -2.0
+},
+{
+"setting": "both.1500.nofile hook keep=3 first",
+"with": 34.4,
+"gain": [
+-3.3,
+-12.1,
+3.5
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.9
+},
+{
+"setting": "both.700.nofile hook keep=3 first",
+"with": 34.4,
+"gain": [
+-3.3,
+-12.1,
+3.5
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": -0.9
+},
+{
+"setting": "both.700.file bare keep=1 turns",
+"with": 34.4,
+"gain": [
+-3.3,
+-6.4,
+-0.0
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 3.1
+},
+{
+"setting": "both.1500.file bare keep=1 turns",
+"with": 34.4,
+"gain": [
+-3.3,
+-6.4,
+-0.0
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 3.3
+},
+{
+"setting": "both.700.file bare keep=2 turns",
+"with": 34.2,
+"gain": [
+-3.5,
+-7.4,
+0.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 2.6
+},
+{
+"setting": "both.1500.file bare keep=2 turns",
+"with": 34.2,
+"gain": [
+-3.5,
+-7.4,
+0.0
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 2.8
+},
+{
+"setting": "both.1500.nofile bare keep=3 first",
+"with": 33.8,
+"gain": [
+-3.9,
+-7.7,
+0.5
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 4.8
+},
+{
+"setting": "both.700.nofile bare keep=3 first",
+"with": 33.8,
+"gain": [
+-3.9,
+-7.7,
+0.5
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 4.8
+},
+{
+"setting": "names bare keep=2 first",
+"with": 33.1,
+"gain": [
+-4.6,
+-11.8,
+1.9
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 0.6
+},
+{
+"setting": "def.1500.file bare keep=3 first",
+"with": 33.1,
+"gain": [
+-4.6,
+-9.4,
+-0.2
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 3.3
+},
+{
+"setting": "def.700.file bare keep=3 first",
+"with": 33.1,
+"gain": [
+-4.6,
+-9.4,
+-0.2
+],
+"wrong": [
+34,
+30
+],
+"places": [
+214,
+214
+],
+"chars": 3.3
+},
+{
+"setting": "def.1500.file bare keep=2 first",
+"with": 33.1,
+"gain": [
+-4.6,
+-11.0,
+0.6
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 3.9
+},
+{
+"setting": "def.700.file bare keep=2 first",
+"with": 33.1,
+"gain": [
+-4.6,
+-11.0,
+0.6
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 3.9
+},
+{
+"setting": "names bare keep=3 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-12.3,
+1.8
+],
+"wrong": [
+34,
+29
+],
+"places": [
+214,
+214
+],
+"chars": 1.6
+},
+{
+"setting": "def.1500.nofile bare keep=3 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-10.1,
+0.7
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 2.2
+},
+{
+"setting": "def.700.nofile bare keep=3 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-10.1,
+0.7
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 2.2
+},
+{
+"setting": "both.1500.nofile bare keep=2 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-8.8,
+-0.7
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 5.6
+},
+{
+"setting": "both.700.nofile bare keep=2 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-8.8,
+-0.7
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 5.6
+},
+{
+"setting": "both.1500.nofile bare keep=1 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-10.1,
+0.6
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 6.3
+},
+{
+"setting": "both.700.nofile bare keep=1 first",
+"with": 32.9,
+"gain": [
+-4.8,
+-10.1,
+0.6
+],
+"wrong": [
+34,
+34
+],
+"places": [
+214,
+214
+],
+"chars": 6.3
+},
+{
+"setting": "both.700.file bare keep=3 first",
+"with": 32.2,
+"gain": [
+-5.5,
+-7.9,
+-2.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 4.0
+},
+{
+"setting": "both.1500.file bare keep=3 first",
+"with": 32.2,
+"gain": [
+-5.5,
+-7.9,
+-2.8
+],
+"wrong": [
+34,
+31
+],
+"places": [
+214,
+214
+],
+"chars": 4.3
+},
+{
+"setting": "both.700.file bare keep=2 first",
+"with": 32.2,
+"gain": [
+-5.5,
+-9.0,
+-1.9
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 4.3
+},
+{
+"setting": "both.1500.file bare keep=2 first",
+"with": 32.2,
+"gain": [
+-5.5,
+-9.0,
+-1.9
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 4.7
+},
+{
+"setting": "both.700.file bare keep=1 first",
+"with": 32.2,
+"gain": [
+-5.5,
+-10.4,
+-0.4
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 5.1
+},
+{
+"setting": "both.1500.file bare keep=1 first",
+"with": 32.2,
+"gain": [
+-5.5,
+-10.4,
+-0.4
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 5.3
+},
+{
+"setting": "def.1500.nofile bare keep=2 first",
+"with": 32.0,
+"gain": [
+-5.7,
+-11.9,
+-0.2
+],
+"wrong": [
+34,
+35
+],
+"places": [
+214,
+214
+],
+"chars": 2.2
+},
+{
+"setting": "def.700.nofile bare keep=2 first",
+"with": 32.0,
+"gain": [
+-5.7,
+-11.9,
+-0.2
+],
+"wrong": [
+34,
+35
+],
+"places": [
+214,
+214
+],
+"chars": 2.2
+},
+{
+"setting": "names bare keep=1 first",
+"with": 31.6,
+"gain": [
+-6.1,
+-15.0,
+1.3
+],
+"wrong": [
+34,
+33
+],
+"places": [
+214,
+214
+],
+"chars": 0.2
+},
+{
+"setting": "def.1500.file bare keep=1 first",
+"with": 31.4,
+"gain": [
+-6.4,
+-13.0,
+-0.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 5.0
+},
+{
+"setting": "def.700.file bare keep=1 first",
+"with": 31.4,
+"gain": [
+-6.4,
+-13.0,
+-0.6
+],
+"wrong": [
+34,
+32
+],
+"places": [
+214,
+214
+],
+"chars": 5.0
+},
+{
+"setting": "def.1500.nofile bare keep=1 first",
+"with": 30.3,
+"gain": [
+-7.5,
+-13.9,
+-1.5
+],
+"wrong": [
+34,
+35
+],
+"places": [
+214,
+214
+],
+"chars": 3.9
+},
+{
+"setting": "def.700.nofile bare keep=1 first",
+"with": 30.3,
+"gain": [
+-7.5,
+-13.9,
+-1.5
+],
+"wrong": [
+34,
+35
+],
+"places": [
+214,
+214
+],
+"chars": 3.9
+}
+]
+}

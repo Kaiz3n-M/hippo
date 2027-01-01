@@ -512,6 +512,15 @@ pub fn not_working(x: &anyhow::Error) -> String {
     )
 }
 
+/// What a stop notes of a playbook is read from the transcript again by the
+/// next one: it is not what the reply waits or fails for.
+fn or_later(written: Result<()>) -> Result<()> {
+    match written {
+        Err(x) if is_locked(&x) => Ok(()),
+        r => r,
+    }
+}
+
 /// `patiently`, where a failure is told and stops neither recall nor the prompt.
 fn try_save<T>(
     engine: &mut Engine,
@@ -1022,7 +1031,7 @@ pub fn stop(
         // Whatever the agent makes of the question, the playbook says that
         // the run went on.
         if let Some(m) = session::covering(p, &books) {
-            playbook::set_went_on(engine, m.id, &p.went_on(&m.text), true)?;
+            or_later(playbook::set_went_on(engine, m.id, &p.went_on(&m.text), true))?;
             found = true;
         }
     }
@@ -1033,7 +1042,7 @@ pub fn stop(
         for m in books.iter().filter(taught).filter(|m| m.created_at >= st.started) {
             let steps = routine::past(&turns, &m.text);
             if !steps.is_empty() {
-                playbook::set_went_on(engine, m.id, &steps, false)?;
+                or_later(playbook::set_went_on(engine, m.id, &steps, false))?;
             }
         }
     }
@@ -1115,12 +1124,22 @@ pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
 /// about (`guard`), with the memory as the reason, or prints nothing. Once per
 /// agent and memory, so the agent can go ahead where it does not apply. It
 /// never allows a call: that stays with the agent's own permissions.
-/// With the numbers of the memories it gives.
-pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<(String, Vec<i64>)> {
+/// With the numbers of the memories it gives. `root`: the project's folder,
+/// whose team file may have deleted one of them.
+pub fn pre_tool(
+    conn: &rusqlite::Connection,
+    ns: &str,
+    root: Option<&Path>,
+    input: &Input,
+) -> Result<(String, Vec<i64>)> {
     let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
         return Ok(Default::default());
     };
-    let hits: Vec<_> = guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    let mut hits: Vec<_> =
+        guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    if let Some(root) = root {
+        hits.retain(|(id, ..)| !crate::team::ending(conn, ns, root, *id));
+    }
     if hits.is_empty() {
         return Ok(Default::default());
     }
