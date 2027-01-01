@@ -1872,12 +1872,32 @@ often something is missing, is in [eval/pick](../eval/pick/README.md).
 the files hippo-mem makes are 0600. Memories are not encrypted: whoever can read
 your files, backups included, can read them.
 
-**What cannot be seen** (`src/visible.rs`). Control characters (an escape
-sequence can rewrite a terminal), bidirectional controls and invisible
-characters are taken out of what is saved or read in, and again out of what is
-shown, for what older versions stored. Newline and tab stay, and so do the
-joiners that scripts and emoji need. A line of a team file is left as it is
-written: only the copy in your store is clean, so that old and new versions do
+**What cannot be seen** (`src/visible.rs`). A note from a cloned repository
+could rewrite a terminal with an escape sequence, or tell the agent something
+that you don't see in `list`. So these are taken out: control characters, and
+what Unicode 16.0 calls default-ignorable (shown as nothing). Newline and tab
+stay, and other line breaks become a newline. A few stay where they change how
+their neighbours look:
+
+- a joiner (ZWJ, ZWNJ), one at a time, between two characters of Arabic, an
+  Indic or a related script, and ZWJ between two emoji;
+- a variation selector, one after a character that can have it (those for
+  U+E0100 and up only after a CJK ideograph);
+- the direction marks LRM, RLM and ALM, one at a time: they cannot reorder the
+  text around them, as embeddings, overrides and isolates can, which all go;
+- the tag characters of the flags of England, Scotland and Wales, and no others;
+- the empty Braille pattern between other Braille.
+
+Zero-width spaces and soft hyphens go, as they do at import. A joiner at the end
+of a word, as in an old way of writing some Malayalam letters, goes too.
+
+This is done to the text, key, tags and cues of what is saved or read in, and
+again to what is shown, for what older versions stored: the terminal, the hooks,
+the replies and errors of the MCP server, the memory page, error messages and
+the exports. Names of projects and of namespaces are stored as they are, since a
+memory is found by them; they are cleaned where they are shown, and a JSON or
+Markdown export carries an old name as it is. A line of a team file is left as it
+is written: only the copy in your store is clean, so that old and new versions do
 not rewrite each other's.
 
 **Prompt injection** (`src/inject.rs`). A memory imported from elsewhere, or

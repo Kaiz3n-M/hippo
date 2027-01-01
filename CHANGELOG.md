@@ -4,11 +4,10 @@
 
 ### Fixed
 
-- **A note from a cloned repository could rewrite your screen:** escape sequences and other control characters in a team file or an import were stored and printed as they were, and reached the session's
-  brief. They are now removed where text comes in, with bidirectional and invisible characters, and where it goes out, for what an older version stored. The team file itself is not rewritten for it.
-- **`remember --replaces` (and `replaces` in MCP) lost the key**, so that a later save under the key left two values holding. The new note takes the key of the one it replaces, unless you give one.
-- **An edit that only added a final full stop or changed spaces was dropped** while the page said "Saved". What replaces a note now takes effect; only the very same text is "already known".
-- **`forget --about` did not find notes that had ended**, which `recall` still showed, nor those waiting for review. It now lists them, and says which they are.
+- **A note from a cloned repository could rewrite your screen, or tell your agent what you could not see:** escape sequences and invisible characters, such as a command spelled in Unicode's tag characters, were
+  stored, printed and given to the session. Control characters and invisible (default-ignorable) ones are now removed from what is saved or read in, and from what is shown of what an older version stored,
+  error messages included. Joiners, variation selectors, the flags of England, Scotland and Wales and the direction marks LRM, RLM and ALM stay where they change how the text looks; zero-width spaces and
+  soft hyphens go, as at import ([the rules](docs/how-it-works.md)). Project names and the lines of a team file are stored as they are and cleaned where they are shown.
 
 ## 0.42.0
 
