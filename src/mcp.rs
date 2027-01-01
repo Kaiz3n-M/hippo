@@ -974,15 +974,20 @@ impl Hippo {
     fn bring_along(&self, e: &Engine, now: &str, ending: bool) {
         let Some(own) = self.launch.spawned.as_deref() else { return };
         let mut early = self.launch.early.lock().unwrap_or_else(|p| p.into_inner());
+        // One wait for all of them, not one each.
+        let mut held = false;
         early.retain(|(id, under)| {
             if now != own && !under.starts_with("mcp-") {
                 return e.dry;
             }
+            if held {
+                return true;
+            }
             let q = "UPDATE memories SET session = ?1 WHERE id = ?2 AND session = ?3";
             let run = || e.conn().execute(q, rusqlite::params![own, id, under]);
             // While another process writes: at a later call.
-            let failed = if ending { run().is_err() } else { e.briefly(run).is_err() };
-            e.dry || failed
+            held = if ending { run().is_err() } else { e.briefly(run).is_err() };
+            e.dry || held
         });
     }
 

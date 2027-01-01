@@ -372,3 +372,21 @@ fn a_note_saved_before_the_first_hook_is_moved_as_the_server_ends() {
         db.query_row("SELECT session FROM memories WHERE text LIKE '%quokka%'", [], |r| r.get(0)).unwrap();
     assert_eq!(of, "a1");
 }
+
+/// Each of them waiting for the lock by itself would keep the server for long.
+#[test]
+fn a_server_that_ends_waits_once_for_all_its_early_notes() {
+    let s = Scratch::new("early-locked");
+    let mut one = s.claude("a1", "claude-code");
+    for (i, w) in ["quokka", "numbat", "wombat", "bilby", "dingo"].iter().enumerate() {
+        one.keep(&format!("The {w} port is 810{i} today"));
+    }
+    one.starts("a1", "startup");
+    let db = rusqlite::Connection::open(s.0.join("hippo/memory.db")).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let t = Instant::now();
+    drop(one.stdin.take());
+    one.run("wait");
+    // 5 s for the notes and 5 s for what `hippo-mem last` shows, not 25 and more.
+    assert!(t.elapsed() < Duration::from_secs(18), "{:?}", t.elapsed());
+}
