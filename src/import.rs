@@ -908,8 +908,7 @@ fn all_of(path: &Path) -> Result<(Vec<u8>, bool)> {
 /// Whether UTF-8 text stops within a character. What is all ASCII up to there
 /// may as well be another encoding.
 fn cut(bytes: &[u8]) -> bool {
-    std::str::from_utf8(bytes)
-        .is_err_and(|e| e.error_len().is_none() && !bytes[..e.valid_up_to()].is_ascii())
+    std::str::from_utf8(bytes).is_err_and(|e| e.error_len().is_none() && !bytes[..e.valid_up_to()].is_ascii())
 }
 
 fn mtime(path: &Path) -> Option<i64> {

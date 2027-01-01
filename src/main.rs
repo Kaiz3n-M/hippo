@@ -2550,9 +2550,9 @@ fn closed_pipe(e: &anyhow::Error) -> bool {
 fn nothing_given(cmd: &Cmd) -> Option<&'static str> {
     let blank = |words: &[String]| words.iter().all(|w| w.trim().is_empty());
     match cmd {
-        Cmd::Forget { about, .. } if !about.is_empty() && blank(about) => Some(
-            "--about is empty: name the subject, as in `hippo-mem forget --about \"staging database\"`",
-        ),
+        Cmd::Forget { about, .. } if !about.is_empty() && blank(about) => {
+            Some("--about is empty: name the subject, as in `hippo-mem forget --about \"staging database\"`")
+        }
         Cmd::Recall { query, .. } if query.trim().is_empty() => {
             Some("the question is empty: say what to look for, as in `hippo-mem recall \"staging port\"`")
         }

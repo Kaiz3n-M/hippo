@@ -159,9 +159,7 @@ impl Ref {
     fn named_in(&self, m: &Mentions) -> bool {
         match self {
             // Recorded relative to the root, maybe written from a subfolder.
-            Ref::File(f) => {
-                m.paths.iter().chain(&m.spaced).any(|p| f == p || f.ends_with(&format!("/{p}")))
-            }
+            Ref::File(f) => m.paths.iter().chain(&m.spaced).any(|p| f == p || f.ends_with(&format!("/{p}"))),
             Ref::Name { name, .. } => m.paths.contains(name) || m.spaced.contains(name),
             Ref::Script { runner, name, .. } => m.commands.iter().any(|(r, n)| r == runner && n == name),
             Ref::Tool(t) => m.tools.iter().any(|x| x == t),
@@ -732,7 +730,8 @@ pub fn holding(text: &str, repo: &Repo) -> Vec<Ref> {
     let mut rest = text.to_string();
     for s in &m.spaced {
         let from_cwd = rel_str(&cwd_rel.join(s));
-        if let Some(at) = [s, &from_cwd].into_iter().find(|p| probe.exists(p) && tracked_file(&repo.root, p)) {
+        if let Some(at) = [s, &from_cwd].into_iter().find(|p| probe.exists(p) && tracked_file(&repo.root, p))
+        {
             files.push(at.clone());
         } else if !s.contains('/')
             && let Some([only]) = tracked_named(&repo.root, s).as_deref()
