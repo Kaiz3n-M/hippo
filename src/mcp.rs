@@ -8,7 +8,7 @@ use crate::named::{WHOLE, mentioned, named};
 use crate::stale;
 use crate::text::approx_tokens;
 use crate::{
-    behind, fields, guard, inject, look, off_record, origin, paths, playbook, project, rules,
+    behind, fields, guard, inject, limits, look, off_record, origin, paths, playbook, project, rules,
     secrets, waiting,
 };
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -218,7 +218,7 @@ pub fn line_only(m: &Memory, only: &HashMap<i64, String>) -> String {
     let mut s = format!("#{}{} ", m.id, paths::after(only, m.id));
     let one_line = |t: &str| t.replace(['\n', '\r'], " ");
     if let Some(k) = &c.key {
-        s.push_str(&format!("[{}] ", one_line(k)));
+        s.push_str(&format!("[{}] ", one_line(&limits::key_shown(k))));
     }
     // A line that starts like a memory of its own ("#12 …") must not pass for
     // one: whoever wrote this note did not write that memory.
@@ -226,9 +226,7 @@ pub fn line_only(m: &Memory, only: &HashMap<i64, String>) -> String {
     // "No rule" is for hippo (`rules`): no reply repeats it.
     let tags: Vec<&str> =
         c.tags.iter().filter(|t| rules::marks(t) != Some(false)).map(String::as_str).collect();
-    if !tags.is_empty() {
-        s.push_str(&format!(" #{}", one_line(&tags.join(" #"))));
-    }
+    s.push_str(&one_line(&limits::tags_shown(&tags)));
     s.push_str(&format!(" ({})", date(m.created_at)));
     s
 }
@@ -400,11 +398,7 @@ pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &Notes) -> Vec<Hit> 
     hits.into_iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| h).collect()
 }
 
-/// Longest memory `remember` takes, in characters. A longer one is no fact but
-/// a document: indexing it holds up the server (100,000 characters for
-/// seconds, a million for minutes), and one reply with it is more than an
-/// agent accepts, so that it gets nothing at all.
-pub const LONGEST: usize = 20_000;
+pub use crate::limits::TEXT as LONGEST;
 
 fn clip(question: String) -> String {
     crate::hook::long_query(&question).into_owned()
@@ -417,17 +411,6 @@ fn similar_text(e: &Engine, id: i64, text: &str) -> String {
         Ok(Some(m)) if t.chars().count() > WHOLE => named(&m).text,
         _ => t,
     }
-}
-
-/// Why `text` is not saved, if it is too long.
-pub fn too_long(text: &str) -> Option<String> {
-    let n = text.chars().count();
-    (n > LONGEST).then(|| {
-        format!(
-            "not saved: {n} characters, and a memory holds at most {LONGEST}. Save what matters as one or a few \
-             short facts, and name the file or link that has the rest"
-        )
-    })
 }
 
 /// A memory asked for by its number, cut to `LONGEST` if it is longer (from an
@@ -518,8 +501,27 @@ pub fn reply(
         return Ok(out);
     }
     let mems: Vec<&Memory> = ended.iter().map(|h| &h.memory).collect();
-    let lines: Vec<String> = mems.iter().map(|m| shown_noted(m, &reply_notes(e, &[m]))).collect();
-    Ok(format!("{out}\n{ENDED}\n{}", lines.join("\n")))
+    let none = out == "no memory";
+    let mut said = format!("{out}\n{ENDED}");
+    let mut any = false;
+    for m in mems {
+        let notes = Notes { flagged: flagged([m]), ..reply_notes(e, &[m]) };
+        let l = shown_noted(&within(m, budget, &notes), &notes);
+        if budget.is_none_or(|b| none && !any || approx_tokens(&said) + approx_tokens(&l) < b) {
+            any = true;
+            said.push_str(&format!("\n{l}"));
+        }
+    }
+    Ok(if any { said } else { out })
+}
+
+/// `m` for a reply of at most `budget` tokens that shows it in any case: of one
+/// that alone is longer, how it begins and how to read it. Up to `LONG_TOKENS`
+/// it is given whole, as nothing else would answer.
+fn within(m: &Memory, budget: Option<usize>, notes: &Notes) -> Memory {
+    let most = budget.unwrap_or(MANY_BUDGET).max(LONG_TOKENS);
+    let long = budget.is_some() || m.text.chars().count() > LONGEST;
+    if long && approx_tokens(&shown_noted(m, notes)) > most { named(m) } else { m.clone() }
 }
 
 /// Above memories whose `expires` has passed.
@@ -590,6 +592,9 @@ fn reply_and_ended(
         }
     }
     let mut hits = pick(hits, n, room, &notes);
+    if let [h] = &mut hits[..] {
+        h.memory = within(&h.memory, budget, &notes);
+    }
     // Not where the caller or long memories leave little room.
     let free = |hits: &[Hit]| room.saturating_sub(approx_tokens(&render_hits(hits, room, &notes)));
     let talk = e.params.wide.conversation && !close.order.is_empty() && budget.is_none();
@@ -1567,7 +1572,8 @@ impl Hippo {
         if off_record::scrub_closed(&mut a.text) && a.text.is_empty() {
             return Err(McpError::invalid_params("all of it is marked private: nothing saved", None));
         }
-        if let Some(why) = too_long(&a.text) {
+        let why = limits::refuse(&a.text, a.key.as_deref(), a.tags.as_deref().unwrap_or_default());
+        if let Some(why) = why.or_else(|| limits::refuse_name(a.namespace.as_deref()?)) {
             return Err(McpError::invalid_params(why, None));
         }
         let mut e = self.seen();
@@ -2632,6 +2638,44 @@ mod tests {
         let r = said(&h, "forget", json!({"id": now, "key": "gate"})).await.unwrap();
         assert!(r.starts_with("forgot"), "{r}");
         assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_budget_counts_keys_and_tags_and_they_have_a_limit() {
+        use serde_json::json;
+        let mut e = Engine::in_memory(None).unwrap();
+        // As an older version stored them.
+        for i in 0..4 {
+            let id =
+                e.remember("shop", &format!("The widget {i} is glued by hand"), None, &[], None).unwrap().id;
+            let (key, tags) = (format!("k{i}{}", "y".repeat(40_000)), vec!["z".repeat(3000); 30].join(","));
+            let q = "UPDATE memories SET key = ?1, tags = ?2 WHERE id = ?3";
+            e.conn().execute(q, rusqlite::params![key, tags, id]).unwrap();
+        }
+        let long = format!("The crane is oiled. {}", "It is done with care. ".repeat(600));
+        e.remember("shop", &long, None, &[], None).unwrap();
+        e.indexes_clear();
+        let h = Hippo::new(e, "shop".into());
+        for q in ["how is the widget glued", "when is the crane oiled"] {
+            for budget in [1, 100, 300] {
+                let r = said(&h, "recall", json!({"query": q, "budget": budget})).await.unwrap();
+                assert!(
+                    r.contains("#") && approx_tokens(&r) <= budget.max(LONG_TOKENS),
+                    "{budget}: {}",
+                    r.len()
+                );
+            }
+        }
+        let r = said(&h, "list", json!({})).await.unwrap();
+        assert!(r.contains("widget 3") && r.chars().count() < 4 * 1000 + long.len(), "{}", r.len());
+        for args in [
+            json!({"text": "a", "key": "k".repeat(201)}),
+            json!({"text": "a", "tags": ["t".repeat(101)]}),
+            json!({"text": "a", "tags": vec!["t"; 21]}),
+            json!({"text": "a", "namespace": "n".repeat(201)}),
+        ] {
+            assert!(said(&h, "remember", args).await.unwrap_err().starts_with("not saved"));
+        }
     }
 
     #[test]

@@ -2595,6 +2595,7 @@ fn read_in(
     if crate::off_record::strip_closed(&text).trim().is_empty() {
         return Ok(());
     }
+    let key = key.map(|k| engine.key_kept(ns, &k));
     let had = e.again.as_ref().and_then(|a| known.get(a)).map(|t| t.mid);
     if let Some(k) = &key {
         // A newer value of your own under the same key wins here. One that

@@ -626,6 +626,10 @@ async fn edit(State(app): State<App>, Json(b): Json<EditB>) -> Response {
         return changed(&e, b.id)
             .unwrap_or_else(|| (StatusCode::NOT_FOUND, "no such memory").into_response());
     };
+    // Its labels are those it had, from a time without a limit maybe.
+    if let Some(why) = crate::limits::refuse(&b.text, None, &[]) {
+        return (StatusCode::BAD_REQUEST, why).into_response();
+    }
     // An edit keeps when the memory expires.
     let expiry = e.expiry_of(b.id).unwrap_or_default();
     let book = match playbook::handles(&e, &b.ns, &b.text, None, Some(b.id)) {
@@ -1032,6 +1036,17 @@ mod tests {
         assert_eq!(code, 200, "{said}");
         assert!(engine::lock(&engine).list("p", 9, None).unwrap().is_empty());
         assert_eq!(post("/api/forget", json!({"id": now, "ns": "p"})).await.0, 404);
+    }
+
+    #[tokio::test]
+    async fn an_edit_takes_no_more_than_remember_does() {
+        let (at, engine) = start(store()).await;
+        let id = engine::lock(&engine).list("p", 9, None).unwrap()[0].id;
+        for (n, want) in [(30_000, 400), (crate::limits::TEXT + 1, 400), (crate::limits::TEXT, 200)] {
+            let body = json!({"ns": "p", "id": id, "text": "x".repeat(n)}).to_string();
+            let (code, said) = ask_with(at, "POST", "/api/edit", "127.0.0.1", Some(KEY), &body).await;
+            assert_eq!((code, said.contains("at most 20000")), (want, want == 400), "{n}: {said:.200}");
+        }
     }
 
     #[tokio::test]

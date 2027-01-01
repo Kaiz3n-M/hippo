@@ -101,6 +101,8 @@ fn a_number_that_was_replaced_deletes_nothing_unasked() {
     let (ok, s) = p.run(&["forget", &old, "--with-older"]);
     assert!(ok && s.contains("forgot") && s.contains("Still there") && s.contains("opens at ten"), "{s}");
     assert!(!holds(&p.0.join("home"), "at nine"));
+    let (ok, s) = p.run(&["remember", "--key", &"k".repeat(201), "x y z"]);
+    assert!(!ok && s.contains("may have 200"), "{s}");
 }
 
 #[test]

@@ -93,7 +93,7 @@ pub fn told(name: &str) -> String {
     if instructs(name) {
         return "a name that reads like an instruction".into();
     }
-    format!("\"{}\"", seen(name))
+    format!("\"{}\"", crate::limits::key_shown(&seen(name)))
 }
 
 #[cfg(test)]

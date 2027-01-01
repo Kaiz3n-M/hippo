@@ -39,6 +39,7 @@ mod json;
 mod jsonc;
 mod lang;
 mod last;
+mod limits;
 mod links;
 mod lint;
 mod look;
@@ -3035,7 +3036,7 @@ async fn run() -> Result<()> {
             for g in &globs {
                 anyhow::ensure!(!never::hit(engine.conn(), &[target], &[g])?, never::Refused);
             }
-            if let Some(why) = mcp::too_long(&text) {
+            if let Some(why) = limits::refuse(&text, key.as_deref(), &[]) {
                 anyhow::bail!(why);
             }
             let shared_root = match (&repo, share) {
@@ -3606,6 +3607,9 @@ async fn run() -> Result<()> {
                 if r.redacted > 0 {
                     println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);
                 }
+                if r.cut > 0 {
+                    println!("{}", limits::cut(r.cut));
+                }
             };
             let mut rest = Vec::new();
             for p in paths.iter().filter(|_| !show) {
@@ -3685,10 +3689,13 @@ async fn run() -> Result<()> {
                 }
                 return Ok(());
             }
-            let import::Done { masked, replaced } = import::apply(&mut engine, &ask, &plan)?;
+            let import::Done { masked, cut, replaced } = import::apply(&mut engine, &ask, &plan)?;
             println!("imported {} memories ({} already known)", plan.new.len(), plan.known);
             if masked > 0 {
                 println!("masked secrets in {masked} of them ([redacted] replaces each value)");
+            }
+            if cut > 0 {
+                println!("{}", limits::cut(cut));
             }
             if !replaced.is_empty() {
                 println!("replaced {}, kept in the history:", replaced.len());

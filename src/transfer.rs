@@ -66,6 +66,8 @@ pub struct Imported {
     pub skipped: usize,
     /// Saved with a secret value masked.
     pub redacted: usize,
+    /// Saved with a key or a tag cut, which was too long (`limits`).
+    pub cut: usize,
     /// Left out: the store has a later value under the same key.
     pub older: usize,
     /// Left out: they name something on the never-save list.
@@ -199,6 +201,7 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
         }
         r.saved += 1;
         r.redacted += usize::from(!o.redacted.is_empty());
+        r.cut += usize::from(o.cut);
     }
     batch.clear();
     Ok(())
@@ -218,6 +221,7 @@ pub fn keep_source(engine: &Engine, id: i64, from: Option<&str>) -> Result<()> {
 
 /// Whether another text is stored under `key` that was saved after `at`.
 fn later(engine: &Engine, ns: &str, key: &str, text: &str, at: i64) -> Result<bool> {
+    let key = engine.key_kept(ns, key);
     let q =
         "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
              AND created_at > ?3 AND text != ?4)";
@@ -311,6 +315,29 @@ fn raw_items(v: &Value, into: Option<&str>) -> Vec<Item> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_label_that_is_too_long_is_cut_and_told_and_an_old_store_reads_its_own_export() {
+        let mut a = Engine::in_memory(None).unwrap();
+        let id = a.remember("shop", "The widget is glued", None, &[], None).unwrap().id;
+        let (key, tag) = ("k".repeat(5000), "t".repeat(5000));
+        let q = "UPDATE memories SET key = ?1, tags = ?2 WHERE id = ?3";
+        a.conn().execute(q, rusqlite::params![key, tag, id]).unwrap();
+        a.indexes_clear();
+        let mut out = Vec::new();
+        export(&mut a, None, true, &mut out).unwrap();
+        assert!(String::from_utf8_lossy(&out).contains(&key), "whole in the export");
+        let mut b = Engine::in_memory(None).unwrap();
+        for want in [(1, 0, 1), (0, 1, 0)] {
+            let r = import(&mut b, &out[..], None).unwrap();
+            assert_eq!((r.saved, r.duplicates, r.cut), want);
+        }
+        let m = b.list("shop", 9, None).unwrap().remove(0);
+        assert_eq!(m.key.unwrap().chars().count(), crate::limits::KEY);
+        assert_eq!(m.tags[0].chars().count(), crate::limits::TAG);
+        let r = import(&mut a, &out[..], None).unwrap();
+        assert_eq!((r.saved, r.duplicates), (0, 1), "it is there, under its long key");
+    }
 
     #[test]
     fn an_old_backup_does_not_undo_a_later_value() {

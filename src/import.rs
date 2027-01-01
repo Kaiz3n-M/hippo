@@ -287,6 +287,8 @@ fn before(c: &Connection, ns: &str, hash: &str) -> Result<bool> {
 pub struct Done {
     /// How many had a secret masked.
     pub masked: usize,
+    /// How many had a key or a tag cut, which was too long.
+    pub cut: usize,
     /// Memories that what is new took the place of.
     pub replaced: Vec<i64>,
 }
@@ -296,7 +298,7 @@ pub fn apply(engine: &mut Engine, ask: &Ask, plan: &Plan) -> Result<Done> {
     let was = std::mem::replace(&mut engine.source, source::IMPORT);
     let r = save(engine, &plan.new);
     engine.source = was;
-    let (ids, masked) = r?;
+    let (ids, masked, cut) = r?;
     let replaced = reread::apply(engine, &plan.again, &ids, &ask.project)?;
     // Not new the next time either, unless `--again` asks for it.
     engine.write(&[], |e| {
@@ -310,11 +312,11 @@ pub fn apply(engine: &mut Engine, ask: &Ask, plan: &Plan) -> Result<Done> {
     // The next process loads the index instead of catching up with all of this.
     let nss: HashSet<&str> = plan.new.iter().map(|n| n.ns.as_str()).collect();
     nss.into_iter().try_for_each(|ns| engine.save_snapshot(ns))?;
-    Ok(Done { masked, replaced })
+    Ok(Done { masked, cut, replaced })
 }
 
-fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
-    let (mut ids, mut masked) = (Vec::with_capacity(notes.len()), 0);
+fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize, usize)> {
+    let (mut ids, mut masked, mut cut) = (Vec::with_capacity(notes.len()), 0, 0);
     for part in notes.chunks(512) {
         let news: Vec<NewMemory> = part
             .iter()
@@ -347,6 +349,7 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
             }
             Ok(())
         })?;
+        cut += out.iter().filter(|o| o.cut && o.duplicate_of.is_none()).count();
         // Notes are masked when read, before they are cut.
         masked += part.iter().filter(|n| n.text.contains(secrets::MASK)).count();
         masked += out
@@ -355,7 +358,7 @@ fn save(engine: &mut Engine, notes: &[Note]) -> Result<(Vec<i64>, usize)> {
             .filter(|(o, n)| !o.redacted.is_empty() && !n.text.contains(secrets::MASK))
             .count();
     }
-    Ok((ids, masked))
+    Ok((ids, masked, cut))
 }
 
 /// How many of `plan`'s memories the hooks will keep out of prompts.
