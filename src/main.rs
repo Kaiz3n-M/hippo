@@ -2782,10 +2782,10 @@ async fn run() -> Result<()> {
             if let Some(addr) = http {
                 return http::serve(hippo, addr, token).await;
             }
-            let (unwritten, engine) = (hippo.unwritten(), hippo.engine());
+            let ending = hippo.clone();
             let service = hippo.serve(rmcp::transport::stdio()).await?;
             service.waiting().await?;
-            unwritten.at_the_end(&engine);
+            ending.at_the_end();
         }
         Cmd::Remember { text: words, key, global, replaces, share, expires, cues, paths, json } => {
             let mut text = one_text(&words, key.is_some())?;

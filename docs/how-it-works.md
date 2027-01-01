@@ -1078,7 +1078,8 @@ server ends; a server that is killed loses those still waiting), and that it tol
 
 A team file that changed is not left for later, as a teammate may have deleted or replaced a note in it. Where it can't be taken in for the lock, `recall` and `list` copy the database into
 memory, take the file in there as a sync does, and answer from the copy. What the file deletes, replaces or brings back is so in that reply, and neither the database nor the file is written;
-a later call takes the file in. Notes that are new in the file are left out, as their numbers are not theirs yet, and the reply says so. Should the copy fail, the call waits for the lock as
+a later call takes the file in. Notes that are new in the file are left out, as their numbers are not theirs yet, and the reply says so. News to tell once waits for such a later call too.
+The copy takes memory while it is there, and the process may keep it: with 50,000 notes and the models, a server grew from 457 MB to 710-760 MB. Should the copy fail, the call waits for the lock as
 before. `remember` and `forget` wait, and so does `hippo-mem` on the command line.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
@@ -1635,9 +1636,14 @@ a shell, with its own session in `CLAUDE_CODE_SESSION_ID`: another agent started
 back if that session is resumed.
 
 **A session-only note saved before the first word of the hooks** goes to the session the server was started for, once they tell of one: until then the server can't know it, and saves under a name of
-its own, or under the one other session seen lately. One filed under such another session is moved only if Claude Code is still in the session it started the server for. If the first word is of
-`/clear`, the note stays with the session that was left and comes back when it is resumed. With `--continue` or `--resume` the server is given an id that no session has, so a note saved before the
-first hook there is not shown again. No note that another server saved is moved.
+its own, or under the one other session seen lately. It is moved at the server's next call after that, or, if none comes, as the server ends because its input is closed. While another process
+holds the database, it is moved at a later call, and a reply from the database itself does not show it until then. One filed under another session is moved only if Claude Code is still in the session
+it started the server for; after `/clear` or `/resume` it stays with that other session. One under the server's own name goes to the started session even then, and comes back when that is resumed.
+No note that another server saved is moved. Not covered, so that the note is not shown again:
+
+- a server that is killed before it moved it, or that finds the database locked for 5 s as it ends;
+- with `--continue` or `--resume`, where the server is given an id that no session has;
+- a save that [waits for your yes](cli.md#review-before-saving): it keeps the name the server had when it was proposed, also once you accept it.
 
 **Once it has followed, it stays in the last session it was told of until it is told of another.** So after `/branch` it goes on with the session before, until the next `/clear` or
 `/resume`, as it does if the hooks of an older hippo-mem tell of the change.

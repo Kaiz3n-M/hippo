@@ -6,10 +6,12 @@
 
 - **`recall` and `list` waited about 15 s when a changed team file had to be taken in while another process held the write lock,** and then answered from what was there before, notes that
   the file had deleted or replaced included. They now answer from a copy of the database in memory that has the file taken in: nothing the file deletes or replaces is shown, notes that
-  are new in it are left out and the reply says so, and the database takes the file in at a later call. About half a second in place of 15 s with up to 10,000 notes, 1 s with 50,000
+  are new in it are left out and the reply says so, and the database takes the file in at a later call. About half a second in place of 15 s with up to 10,000 notes by keywords; with 50,000 notes and the models, 1 s for `list` and 1.5 s for `recall`. The copy
+  takes memory: with those 50,000 notes the server grew from 457 MB to 710-760 MB and stayed there
   ([details](docs/how-it-works.md#a-locked-database)).
 - **A session-only note saved before the first hook had noted the session went out of view** once it did, as the server then followed Claude Code to its session (0.38.0; 0.37.0 kept showing
-  it). Such notes now go to the session the server was started for ([details](docs/how-it-works.md#server-session)).
+  it). Such notes now go to the session the server was started for, at its next call or as it ends.
+  Not those of a server that is killed first, of one started with `--continue` or `--resume`, or saves that wait for your yes in review mode ([details](docs/how-it-works.md#server-session)).
 
 ## 0.38.0
 

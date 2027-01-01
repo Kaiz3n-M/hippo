@@ -776,6 +776,10 @@ pub fn by_id(e: &Engine, nss: &[&str], query: &str) -> anyhow::Result<Option<Str
     let Some(now) = nss.iter().find_map(|ns| e.replaced_by(ns, id)) else { return Ok(Some(none)) };
     Ok(Some(match numbered(e, nss, &format!("#{now}"))? {
         Some(memory) => format!("#{id} was replaced by {}{}", by_number(e, memory), said_before(e, id)),
+        // In a copy, which leaves out what is new in the team's file.
+        None if e.dry && e.stored_text(now).is_none() => {
+            format!("#{id} was replaced by a note that is not in yet")
+        }
         None => none,
     }))
 }
@@ -964,17 +968,34 @@ impl Hippo {
     /// guessed as the only one seen lately, only while Claude Code is still in the
     /// one it started the server for: after `/clear` or `/resume` there is no
     /// telling whose they are.
-    fn bring_along(&self, e: &Engine, now: &str) {
+    ///
+    /// In a copy (`team_ahead`) they are moved there for its reply, and still to
+    /// be moved here. `ending`: there is no later call, so it is waited for.
+    fn bring_along(&self, e: &Engine, now: &str, ending: bool) {
         let Some(own) = self.launch.spawned.as_deref() else { return };
         let mut early = self.launch.early.lock().unwrap_or_else(|p| p.into_inner());
         early.retain(|(id, under)| {
             if now != own && !under.starts_with("mcp-") {
-                return false;
+                return e.dry;
             }
             let q = "UPDATE memories SET session = ?1 WHERE id = ?2 AND session = ?3";
+            let run = || e.conn().execute(q, rusqlite::params![own, id, under]);
             // While another process writes: at a later call.
-            e.briefly(|| e.conn().execute(q, rusqlite::params![own, id, under])).is_err()
+            let failed = if ending { run().is_err() } else { e.briefly(run).is_err() };
+            e.dry || failed
         });
+    }
+
+    /// The server ends: what waits for a later call is done now.
+    pub fn at_the_end(&self) {
+        {
+            let e = lock(&self.engine);
+            if let Some(id) = self.followed() {
+                let _ = e.wait_for_lock(crate::busy::WAIT);
+                self.bring_along(&e, &id, true);
+            }
+        }
+        self.unwritten.at_the_end(&self.engine);
     }
 
     /// The agent session this server serves: the one its Claude Code is in, if
@@ -984,7 +1005,7 @@ impl Hippo {
     /// for the rest of the server's life.
     fn session_id(&self, e: &Engine, pin: bool) -> String {
         if let Some(id) = self.followed() {
-            self.bring_along(e, &id);
+            self.bring_along(e, &id, false);
             return id;
         }
         let mut pinned = self.session.lock().unwrap_or_else(|p| p.into_inner());
@@ -1180,6 +1201,10 @@ impl Hippo {
 
     /// Once: what took the place of a shared memory and is not shared.
     fn alone(&self, e: &Engine) -> String {
+        // Not from a copy, where it can't be noted as told: a later call says it.
+        if e.dry {
+            return String::new();
+        }
         let said = e.briefly(|| crate::team::take_alone(e, &self.namespace)).unwrap_or_default();
         said.map_or(String::new(), |s| format!("\n(tell the user once: hippo: {s})"))
     }
@@ -1202,11 +1227,6 @@ impl Hippo {
     }
 
     /// The shared engine, for loading models after the server has started.
-    /// What is to be written when the server ends.
-    pub fn unwritten(&self) -> Arc<last::Unwritten> {
-        self.unwritten.clone()
-    }
-
     pub fn engine(&self) -> Arc<Mutex<Engine>> {
         self.engine.clone()
     }
@@ -1687,12 +1707,14 @@ impl Hippo {
         };
         let r = r?;
         let e = lock(&self.engine);
-        // For agents without hooks, whose session starts say it.
-        let news = match &self.project {
+        // For agents without hooks, whose session starts say it. Not from a copy,
+        // where it can't be noted as told.
+        let news = match self.project.as_ref().filter(|_| !e.dry) {
             // Said at a later call if it can't be noted as told now.
             Some(p) => e.briefly(|| project::take_news(e.conn(), p)).unwrap_or_default(),
             None => None,
         };
+        // None from a copy, which has no repository.
         let paused = self.repo.as_deref().map(|r| {
             e.briefly(|| crate::team::take_paused(&e, &e.own_names(&self.namespace), r)).unwrap_or_default()
         });
@@ -1706,7 +1728,7 @@ impl Hippo {
         let mut e = lock(&self.engine);
         // As the call before left it, unless the session is another by now.
         if let Some(id) = self.followed() {
-            self.bring_along(&e, &id);
+            self.bring_along(&e, &id, false);
             e.session = Some(id);
         }
         let ns = self.ns(&e, a.namespace);

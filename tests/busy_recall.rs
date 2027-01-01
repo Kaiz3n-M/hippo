@@ -190,6 +190,10 @@ fn a_changed_team_file_is_heeded_without_waiting() {
         assert!(!r.contains("marmalade") && !r.contains("7001"), "{name} {args}\n{r}");
         assert!(!r.contains("7002") && !r.contains("cellar"), "{name} {args}\n{r}");
         assert!(r.contains("not in yet"), "{name} {args}\n{r}");
+        // Of a replaced one it does not say that there is none.
+        if args["query"] == of_port.as_str() {
+            assert!(r.contains("was replaced by a note that is not in yet"), "{r}");
+        }
         assert_eq!(r.contains(kept), !args.to_string().contains('#'), "{name} {args}\n{r}");
     }
     // Only the copy had it.

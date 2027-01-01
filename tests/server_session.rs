@@ -73,13 +73,15 @@ impl Scratch {
             .unwrap();
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
+        let stdin = Some(stdin);
         let mut s = Claude { scratch: self, child, stdin, stdout, orders, id: 0, done: 0 };
         s.rpc(
             "initialize",
             json!({"protocolVersion": "2025-06-18", "capabilities": {},
                    "clientInfo": {"name": client, "version": "0"}}),
         );
-        writeln!(s.stdin, "{}", json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap();
+        let ready = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+        writeln!(s.stdin.as_mut().unwrap(), "{ready}").unwrap();
         s
     }
 }
@@ -87,7 +89,8 @@ impl Scratch {
 struct Claude<'a> {
     scratch: &'a Scratch,
     child: Child,
-    stdin: ChildStdin,
+    /// None once it is closed, which ends the server.
+    stdin: Option<ChildStdin>,
     stdout: BufReader<ChildStdout>,
     orders: PathBuf,
     id: u64,
@@ -105,7 +108,7 @@ impl Claude<'_> {
     fn rpc(&mut self, method: &str, params: Value) -> Value {
         self.id += 1;
         let msg = json!({"jsonrpc": "2.0", "id": self.id, "method": method, "params": params});
-        writeln!(self.stdin, "{msg}").unwrap();
+        writeln!(self.stdin.as_mut().unwrap(), "{msg}").unwrap();
         let mut line = String::new();
         self.stdout.read_line(&mut line).unwrap();
         serde_json::from_str(&line).unwrap()
@@ -330,4 +333,42 @@ fn a_note_filed_under_a_guessed_session_goes_along() {
     one.starts("a1", "startup");
     assert_eq!(one.sees(), ["quokka"]);
     assert_eq!(two.sees(), ["wombat"]);
+}
+
+/// A reply made from a copy of the database, as the team's file changed while
+/// another process held it, moves such a note there only: the move is still made.
+#[test]
+fn a_reply_from_a_copy_does_not_use_up_the_move() {
+    let s = Scratch::new("early-copy");
+    let file = s.0.join("shop/.hippo/memories.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let line = |id: &str, text: &str| format!("{}\n", json!({"id": id, "at": 1_700_000_000, "text": text}));
+    std::fs::write(&file, line("t1", "The team's cron runs at dawn")).unwrap();
+    let mut one = s.claude("a1", "claude-code");
+    one.keep("The quokka port is 8101 today");
+    one.starts("a1", "startup");
+    let more = line("t1", "The team's cron runs at dawn") + &line("t2", "The team's logs are in the cellar");
+    std::fs::write(&file, more).unwrap();
+    let db = rusqlite::Connection::open(s.0.join("hippo/memory.db")).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let listed = one.call("list", json!({}));
+    assert!(listed.contains("quokka") && listed.contains("not in yet"), "{listed}");
+    db.execute_batch("COMMIT").unwrap();
+    assert_eq!(one.sees(), ["quokka"]);
+}
+
+/// With no later call, the move is made when the server ends.
+#[test]
+fn a_note_saved_before_the_first_hook_is_moved_as_the_server_ends() {
+    let s = Scratch::new("early-end");
+    let mut one = s.claude("a1", "claude-code");
+    one.keep("The quokka port is 8101 today");
+    one.starts("a1", "startup");
+    drop(one.stdin.take());
+    // The server's shell waits for it.
+    one.run("wait");
+    let db = rusqlite::Connection::open(s.0.join("hippo/memory.db")).unwrap();
+    let of: String =
+        db.query_row("SELECT session FROM memories WHERE text LIKE '%quokka%'", [], |r| r.get(0)).unwrap();
+    assert_eq!(of, "a1");
 }
