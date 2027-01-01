@@ -20,7 +20,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo-mem pause`, `hippo-mem resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
-| `hippo-mem tidy` | list repeats and what may be the same or an older value, and expired memories (a dry run unless `--apply`, which merges only notes in the same words, deletes the expired ones and, in a terminal, asks about the rest) |
+| `hippo-mem tidy` | list repeats and what may be the same or an older value, and expired memories (a dry run unless `--apply`, which merges only notes with the same text, deletes the expired ones and, in a terminal, asks about the rest) |
 | `hippo-mem sessions [search "words"\|show <id>\|forget\|ignore\|unignore]` | search past Claude Code sessions word for word; nothing is read until you run it (see [past sessions](how-it-works.md#search-of-past-sessions)) |
 | `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
@@ -211,7 +211,7 @@ Secrets are masked.
 
 | tool | what it does | reply |
 |---|---|---|
-| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?, cues?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. Exact restatements are not stored twice. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). `cues`: up to four other ways it may be asked for, used only to find it (see [cues](how-it-works.md#cues)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one. A text starting with `Playbook:` is a [playbook](how-it-works.md#playbooks), whose key always starts with `playbook.` (the reply says so when you gave another) |
+| `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?, cues?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. A note is not stored twice when it is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one final full stop; one that only reads alike is stored, and the reply names the one it is like. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). `cues`: up to four other ways it may be asked for, used only to find it (see [cues](how-it-works.md#cues)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one. A text starting with `Playbook:` is a [playbook](how-it-works.md#playbooks), whose key always starts with `playbook.` (the reply says so when you gave another) |
 | `recall(query, also?, k?, budget?, namespace?)` | Up to `k` relevant memories (at most 50) from this project and global memory, within an approximate token budget. `also`: other wordings of the question; with `k` above 10 they are not used when something matches, unless [`HIPPO_WIDE_RECALL=on`](configuration.md#wide-recall). When nothing matches, the reply holds about 500 tokens of the closest, also with a larger `k` | one line per memory, then the closest other memories (without `k`, or when nothing matches) and the steps of a playbook the question asks for. `no memory` when the store has nothing to show, or with `HIPPO_STRICT=1` when nothing matches. `recall("#12")` returns playbook 12 whole, and any other memory with where it came from |
 | `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
@@ -468,7 +468,7 @@ Replacing a shared memory with a new text (a new value under its key, `replaces`
 had is never shared that way: if you say it again in place of a shared one, or `tidy` merges a shared one
 into it, only the shared line goes. hippo-mem says so once, with the command that shares the note: `tidy` before
 and after it merges, otherwise the next command, tool reply or session start. `tidy --undo` shares again what left the
-file that way. Of two notes in the same words `tidy` keeps the shared one. `team unshare`
+file that way. Of two notes with the same text `tidy` keeps the shared one. `team unshare`
 also works before the first sync, and for a note that was never shared: it then stays out until you share it.
 With `init --all` that holds for the note as it is: a new text in its place is a new memory, and is shared like all
 others; unshare that too. If a teammate shares a note in the very words of a private one of yours, the two
@@ -640,8 +640,8 @@ while [something waits for your yes](#review-before-saving) or review is on:
   gathered around the biggest thing it shares.
 - **Memories.** The same memories as a list, by date or by topic.
 - **Changes.** What each memory said before, with dates.
-- **Clean up.** What [`hippo-mem tidy`](#tidy) finds: one button for notes in the
-  same words, and one for each proposal. The server accepts a merge only while
+- **Clean up.** What [`hippo-mem tidy`](#tidy) finds: one button for notes with
+  the same text, and one for each proposal. The server accepts a merge only while
   tidy proposes it.
 - **Forget.** The same as [`hippo-mem forget --about`](#forgetting-a-subject):
   name something, tick what goes, confirm. Several names go with commas
@@ -675,11 +675,11 @@ browser can't read or change your memories.
 As memory grows, it repeats itself: a hook saves "We deploy to Fly.io" when
 "The shop deploys to Fly.io from main" is already there, or "User's editor is
 Neovim" arrives while "User's editor is Helix" is still live. `hippo-mem tidy`
-finds these. Only notes in the same words are merged without a question:
+finds these. Only notes with the same text are merged without a question:
 
 ```sh
 hippo-mem tidy              # this project and global memory; a dry run
-hippo-mem tidy --apply      # merge the notes in the same words; in a terminal, ask about the rest
+hippo-mem tidy --apply      # merge the notes with the same text; in a terminal, ask about the rest
 hippo-mem tidy --merge 9,1  # merge these proposals, by the notes to replace
 hippo-mem tidy --all        # every namespace
 hippo-mem tidy --merged     # what tidy has merged, and into what
@@ -708,10 +708,9 @@ changes those; it prints what to run:
 suggestion**, **Still true** (check it against the code as it is now from here
 on) and **Open**, to edit or delete it.
 
-- A **duplicate** has the same words in the same order as another. Only case,
-  punctuation and articles may differ; a name in capitals, a number, a path, a
-  flag or code has to be the same. The newest is kept. `remember` uses the same
-  test for "already stored".
+- A **duplicate** is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one final full stop. No change of case, no articles, no other
+  punctuation. The newest is kept. `remember` uses the same test for "already
+  stored".
 - **May be the same** and **may be an older value** are proposals: one note's
   words are all in the other, or one value differs. Words cannot tell "the EU
   cluster" from "the US cluster" or an invoice for one customer from another's,

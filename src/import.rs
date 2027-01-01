@@ -197,7 +197,7 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
     engine.conn().execute_batch(LEDGER)?;
     reread::prepare(engine.conn())?;
     let mut plan = Plan::default();
-    let mut batch: HashMap<(String, Option<String>, Vec<String>), Target> = HashMap::new();
+    let mut batch: HashMap<(String, Option<String>, String), Target> = HashMap::new();
     let mut files = Vec::new();
     for f in found {
         plan.left.extend(f.left);
@@ -213,8 +213,7 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
                 plan.left.push((n.origin, "expired".into()));
                 continue;
             }
-            let words = crate::text::words(&n.text).into_iter().map(|(_, s)| s).collect();
-            let same = (n.ns.clone(), n.key.clone(), words);
+            let same = (n.ns.clone(), n.key.clone(), crate::tidy::plain(&n.text));
             let mut said = Said { hash: h, text: n.text.clone(), target: Target::No };
             let known = match batch.get(&same) {
                 Some(t) => Some(*t),

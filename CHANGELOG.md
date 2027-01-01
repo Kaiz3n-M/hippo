@@ -4,12 +4,13 @@
 
 ### Fixed
 
-- **`tidy --apply` merged different facts, and your agent then got the wrong one:** "Deploy with ./scripts/deploy.sh" with "Roll back with ./scripts/deploy.sh --undo", the EU cluster with the
-  US cluster, Acme's invoices with Globex's. It now merges by itself only notes in the same words. The rest are proposals: asked one by one in a terminal, or merged by number with
-  `tidy --merge`. The page's Clean up follows the same rule. **If you have run `tidy --apply` before,** `hippo-mem tidy --all --merged` lists what was merged and into what, and `tidy --undo`
-  brings all of it back.
-- **Saving could drop a note as already stored** when it differed from another only in a small word: "before" and "after", "on" and "off", "US". Such notes are now both stored. Notes that
-  differ in a word's ending ("deploys", "deploy") are stored twice as well.
+- **`tidy --apply` merged different facts, and your agent then got the wrong one:** "Deploy with ./scripts/deploy.sh" with "Roll back with ./scripts/deploy.sh --undo", the EU cluster with
+  the US cluster, Acme's invoices with Globex's. It now merges by itself only the same text, character for character, but for white space outside code (backticks, fenced blocks, indented
+  lines) and one final full stop. Anything else is a proposal: asked one by one in a terminal, or merged by number with `tidy --merge`. The page's Clean up follows the same rule. **If you
+  have run `tidy --apply` before,** `hippo-mem tidy --all --merged` lists what was merged and into what, and `tidy --undo` brings all of it back.
+- **Saving dropped a note as "already known"** when it differed from another only in what hippo did not read: "before" and "after", `[a-z]` and `{a-z}`, `save!` and `save`, "5 M" and "5 m",
+  a moved comma. A note is now "already known" only when it is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one
+  final full stop. Anything else is stored, and the reply names the near one. So a note said again with another capital letter or a comma more is now stored twice; `tidy` proposes the two.
 - **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs now go to the model's question.
 - **`hippo-mem forget <id>` deleted a note of another project,** for the whole team where it was shared, and said only "forgot". It now says whose the note is and asks in a terminal, and
   otherwise deletes nothing and gives the `--namespace` command. `rules --add` and `--remove` do the same.

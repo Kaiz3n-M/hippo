@@ -1343,10 +1343,10 @@ impl NsIndex {
     }
 
     /// The first live document (by position), not `hidden`, that a new memory restates:
-    /// the same key and text, or, unkeyed, the same content words (`sig`,
-    /// stems by vocabulary id; None when one is not in the vocabulary) in
-    /// the same order. Such a document holds every stem of `sig`, so only
-    /// the documents of its rarest stem are looked at.
+    /// the same key and text, or, unkeyed, a text that is the same without a
+    /// question (`tidy::same`). Such a document holds every stem of `sig` (the
+    /// stems by vocabulary id; None when one is not in the vocabulary) in the
+    /// same order, so only the documents of its rarest stem are looked at.
     fn duplicate(
         &self,
         key: Option<&str>,
@@ -1354,29 +1354,33 @@ impl NsIndex {
         sig: Option<&[u32]>,
         hidden: &HashSet<i64>,
     ) -> Option<usize> {
-        let same = |i: usize| {
+        match key {
+            Some(k) => self.live_keyed(k).find(|&i| {
+                let d = &self.docs[i].mem;
+                !hidden.contains(&d.id) && d.key.as_deref() == key && d.text == text
+            }),
+            None => self.same_words(sig?, hidden).find(|&i| tidy::same(&self.docs[i].mem.text, text)),
+        }
+    }
+
+    /// The live unkeyed documents, not `hidden`, with the content words of `sig`
+    /// in the same order. They may still say something else: the words leave
+    /// out "before", "off" and "us".
+    fn same_words<'a>(
+        &'a self,
+        sig: &'a [u32],
+        hidden: &'a HashSet<i64>,
+    ) -> impl Iterator<Item = usize> + 'a {
+        let rarest = sig.iter().min_by_key(|&&t| self.postings[t as usize].len());
+        let all = 0..if rarest.is_none() { self.docs.len() } else { 0 };
+        let with = rarest.map_or(&[][..], |&t| self.postings[t as usize].as_slice());
+        with.iter().map(|&(i, _)| i as usize).chain(all).filter(move |&i| {
             let d = &self.docs[i];
             d.alive
                 && !hidden.contains(&d.mem.id)
-                && d.mem.key.as_deref() == key
-                && match key {
-                    // The words leave out "before", "off" and "us": the texts
-                    // have to be surely the same too.
-                    None => {
-                        sig.is_some_and(|sig| self.own_words_of(i).iter().map(|(_, s)| s).eq(sig))
-                            && tidy::same(&d.mem.text, text)
-                    }
-                    Some(_) => d.mem.text == text,
-                }
-        };
-        match (key, sig) {
-            (Some(k), _) => self.live_keyed(k).find(|&i| same(i)),
-            (None, None) => None,
-            (None, Some(sig)) => match sig.iter().min_by_key(|&&t| self.postings[t as usize].len()) {
-                Some(&t) => self.postings[t as usize].iter().map(|&(i, _)| i as usize).find(|&i| same(i)),
-                None => (0..self.docs.len()).find(|&i| same(i)),
-            },
-        }
+                && d.mem.key.is_none()
+                && self.own_words_of(i).iter().map(|(_, s)| s).eq(sig)
+        })
     }
 
     /// Write the live documents as a snapshot (see `snapshot`), headed by
@@ -4722,14 +4726,25 @@ impl Engine {
             }
         }
 
-        let similar: Vec<(i64, String, f32)> = score_candidates(idx, &q, SIMILAR_PER_SIDE, p.near.as_ref())
-            .into_iter()
-            .filter(|c| !to_supersede.contains(&c.id) && !hidden.contains(&c.id))
-            .map(|c| (c.id, score_as(&params, scorer, &c)))
-            .filter(|(_, s)| *s >= params.similar)
-            .take(2)
-            .filter_map(|(id, s)| idx.get(id).map(|d| (id, d.mem.text.clone(), s)))
-            .collect();
+        let mut similar: Vec<(i64, String, f32)> =
+            score_candidates(idx, &q, SIMILAR_PER_SIDE, p.near.as_ref())
+                .into_iter()
+                .filter(|c| !to_supersede.contains(&c.id) && !hidden.contains(&c.id))
+                .map(|c| (c.id, score_as(&params, scorer, &c)))
+                .filter(|(_, s)| *s >= params.similar)
+                .take(2)
+                .filter_map(|(id, s)| idx.get(id).map(|d| (id, d.mem.text.clone(), s)))
+                .collect();
+        // One with the same words is named, however it scores: both are stored.
+        if key.is_none()
+            && let Some(sig) = sig.as_deref()
+            && let Some(m) =
+                idx.same_words(sig, &hidden).map(|i| &idx.docs[i].mem).find(|m| !to_supersede.contains(&m.id))
+        {
+            similar.retain(|s| s.0 != m.id);
+            similar.insert(0, (m.id, m.text.clone(), 1.0));
+            similar.truncate(2);
+        }
 
         let created_at = item.created_at.unwrap_or_else(now);
         let tags = self.rule_mark(p.tags, &to_supersede)?;
@@ -6987,7 +7002,7 @@ pub mod tests {
         // Recall's first stage is unchanged too, field by field.
         let new = score_candidates(idx, &q, 10, None);
         assert_eq!(format!("{old:?}"), format!("{new:?}"), "candidates for {text:?}");
-        let similar = old
+        let mut similar: Vec<(i64, String, f32)> = old
             .into_iter()
             .filter(|c| !sup.contains(&c.id) && !hidden.contains(&c.id))
             .map(|c| (c.id, score_as(&p, scorer, &c)))
@@ -6995,6 +7010,19 @@ pub mod tests {
             .take(2)
             .filter_map(|(id, s)| idx.get(id).map(|d| (id, d.mem.text.clone(), s)))
             .collect();
+        let near = idx.docs.iter().enumerate().find(|&(i, d)| {
+            key.is_none()
+                && d.alive
+                && d.mem.key.is_none()
+                && !hidden.contains(&d.mem.id)
+                && !sup.contains(&d.mem.id)
+                && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
+        });
+        if let Some((_, d)) = near {
+            similar.retain(|s| s.0 != d.mem.id);
+            similar.insert(0, (d.mem.id, d.mem.text.clone(), 1.0));
+            similar.truncate(2);
+        }
         (None, sup, similar)
     }
 
@@ -8109,7 +8137,7 @@ pub mod tests {
     fn duplicates_are_not_stored_twice() {
         let mut e = eng();
         let a = e.remember("d", "User likes dark roast coffee", None, &[], None).unwrap();
-        let b = e.remember("d", "user likes dark-roast coffee.", None, &[], None).unwrap();
+        let b = e.remember("d", "User likes dark  roast coffee.", None, &[], None).unwrap();
         assert_eq!(b.duplicate_of, Some(a.id));
     }
 

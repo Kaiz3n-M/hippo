@@ -132,10 +132,6 @@ pub fn count(conn: &Connection) -> i64 {
 }
 
 /// Letters and digits in lower case, to know the same text again.
-fn bare(s: &str) -> String {
-    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
 /// The repository whose team gets `s` when it is accepted.
 pub fn team_of(e: &Engine, s: &Save) -> Option<std::path::PathBuf> {
     let root = team::repo(e, &s.ns).ok()??.root;
@@ -176,7 +172,7 @@ pub fn put(e: &mut Engine, mut s: Save, run: Option<i64>) -> Result<Put> {
         w.save.ns == s.ns
             && w.save.key == s.key
             && w.save.replaces == s.replaces
-            && bare(&w.save.text) == bare(&s.text)
+            && crate::tidy::same(&w.save.text, &s.text)
     };
     if let Some(w) = all(c)?.iter().find(|w| same(w)) {
         return Ok(Put::Again(w.id));

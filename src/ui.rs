@@ -819,9 +819,23 @@ mod tests {
     }
 
     async fn ask(at: SocketAddr, method: &str, path: &str, host: &str, key: Option<&str>) -> (u16, String) {
+        ask_with(at, method, path, host, key, "").await
+    }
+
+    async fn ask_with(
+        at: SocketAddr,
+        method: &str,
+        path: &str,
+        host: &str,
+        key: Option<&str>,
+        body: &str,
+    ) -> (u16, String) {
         let mut s = tokio::net::TcpStream::connect(at).await.unwrap();
         let key = key.map(|k| format!("x-hippo-token: {k}\r\n")).unwrap_or_default();
-        let req = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\n{key}Connection: close\r\n\r\n");
+        let sent = format!("Content-Type: application/json\r\nContent-Length: {}\r\n", body.len());
+        let sent = if body.is_empty() { String::new() } else { sent };
+        let req =
+            format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\n{key}{sent}Connection: close\r\n\r\n{body}");
         s.write_all(req.as_bytes()).await.unwrap();
         let mut out = String::new();
         s.read_to_string(&mut out).await.unwrap();
@@ -876,6 +890,26 @@ mod tests {
         }
         assert_eq!(ask(at, "GET", "/", "localhost:1", None).await.0, 200);
         assert_eq!(ask(at, "GET", "/", "evil.example", None).await.0, 403);
+    }
+
+    #[tokio::test]
+    async fn only_what_is_surely_the_same_is_merged_together() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut save = |t: &str| e.remember("p", t, None, &[], None).unwrap().id;
+        let a = save("We deploy the shop to Fly.io");
+        let b = save("We deploy the shop to Fly.io from main");
+        let c = save("We deploy the shop to Fly.io from the main branch");
+        let (at, engine) = start(e).await;
+        let cards = read(at, "/api/tidy?ns=p").await.0;
+        let keep = cards[0]["keep"]["id"].as_i64().unwrap();
+        let drop: Vec<i64> = [a, b, c].into_iter().filter(|&i| i != keep).collect();
+        let b = json!({"ns": "p", "keep": keep, "drop": drop}).to_string();
+        let (code, said) = ask_with(at, "POST", "/api/tidy/apply", "127.0.0.1", Some(KEY), &b).await;
+        assert_eq!(code, 409, "{said}");
+        assert_eq!(engine.lock().unwrap().list("p", 9, None).unwrap().len(), 3);
+        let b = json!({"ns": "p", "keep": keep, "drop": [cards[0]["drop"][0]["id"]]}).to_string();
+        let (code, said) = ask_with(at, "POST", "/api/tidy/apply", "127.0.0.1", Some(KEY), &b).await;
+        assert_eq!(code, 200, "{said}");
     }
 
     #[tokio::test]

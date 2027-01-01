@@ -63,9 +63,10 @@ CPU, inside the hippo-mem process.
 `remember(text, key="user.city")` stores a fact under a key. Storing a new
 value under the same key *supersedes* the old one: the old memory is kept in
 the database as history but no longer returned. `forget(key=...)` removes a key
-with its history. Exact restatements of an existing memory are not stored
-twice, and `remember` replies with any near-duplicates so the agent can pass
-`replaces` instead.
+with its history. A note is not stored twice
+when it is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one final full stop.
+One that only reads alike is stored, and `remember` names the near one, so the
+agent can pass `replaces` instead.
 
 When you say in a chat that something is not so any more, the agent is the one
 that knows which memory you mean, so hippo-mem asks it and changes nothing by

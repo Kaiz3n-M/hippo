@@ -158,50 +158,75 @@ const DETERMINERS: &[&str] = &[
 const SUBJECTS: &[&str] =
     &["develop", "team", "project", "repo", "repositori", "codebas", "app", "applic", "compani", "person"];
 
-/// A text as its words, with what cannot change the meaning set aside: the case
-/// of a plain word, punctuation around a word, and articles. Names in capitals
-/// ("US", "IT"), numbers, paths, flags and code stay as written.
-fn plain(t: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut code = false;
-    let mut starts = true;
-    let t = t.replace('\u{2019}', "'");
-    let mut words = t.split_whitespace().peekable();
-    while let Some(w) = words.next() {
-        let quoted = code || w.contains('`');
-        code ^= w.matches('`').count() % 2 == 1;
-        let first = starts;
-        starts = w.ends_with(['.', '!', '?', ':']);
-        let core = w.trim_start_matches(['"', '\'', '(', '[', '{', '`']);
-        let mut core = core.trim_end_matches(['"', '\'', ')', ']', '}', '`', ',', ';', ':', '!', '?']);
-        // A final period, but not the path "." or "..".
-        if core.contains(|c: char| c != '.') {
-            core =
-                core.trim_end_matches('.').trim_end_matches([',', ';', ':', '"', '\'', ')', ']', '}', '`']);
-        }
-        if matches!(core, "" | "-" | "\u{2013}" | "\u{2014}") {
+/// What two texts have to share to be one note without a question: every
+/// character, but for white space outside code (backticks, fences, indented
+/// lines) and one final full stop. No change of case, no articles, no other
+/// punctuation: a list of what is harmless always missed a pair that differed.
+pub fn plain(t: &str) -> String {
+    let mut out = String::new();
+    // The fence that is open, and the length of the backtick run of an open span.
+    let (mut fence, mut ticks) = (None, 0);
+    // Whether the line before was kept as it is, and may the text end in a stop.
+    let (mut verbatim, mut space) = (false, false);
+    for line in t.trim_end().lines() {
+        let mark = line.trim_start();
+        let opens = ["```", "~~~"]
+            .into_iter()
+            .find(|f| mark.starts_with(f) && (*f == "~~~" || !mark[3..].contains('`')));
+        if fence.is_some() || opens.is_some() && ticks == 0 || line.starts_with([' ', '\t']) {
+            out.push('\n');
+            out.push_str(line);
+            fence = match fence {
+                Some(f) if mark.starts_with(f) => None,
+                Some(f) => Some(f),
+                None => opens,
+            };
+            verbatim = true;
             continue;
         }
-        let article = !quoted
-            && words.peek().is_some()
-            && (matches!(core, "a" | "an" | "the") || first && matches!(core, "A" | "An" | "The"));
-        if article {
-            continue;
-        }
-        let word = core.chars().all(|c| c.is_alphabetic() || c == '\'' || c == '-')
-            && !core.starts_with('-')
-            && core.chars().skip(1).all(|c| !c.is_uppercase());
-        if word && !quoted {
-            // "dark-roast" is "dark roast".
-            out.extend(core.split('-').filter(|p| !p.is_empty()).map(str::to_lowercase));
+        if std::mem::take(&mut verbatim) {
+            out.push('\n');
+            space = false;
+        } else if ticks > 0 {
+            out.push('\n');
         } else {
-            out.push(core.to_string());
+            space = true;
+        }
+        let mut chars = line.chars().peekable();
+        while let Some(c) = chars.next() {
+            if ticks == 0 && c.is_whitespace() {
+                space = true;
+                continue;
+            }
+            if std::mem::take(&mut space) && !out.is_empty() && !out.ends_with('\n') {
+                out.push(' ');
+            }
+            out.push(c);
+            if c == '`' {
+                let mut run = 1;
+                while chars.next_if_eq(&'`').is_some() {
+                    out.push('`');
+                    run += 1;
+                }
+                ticks = match ticks {
+                    0 => run,
+                    n if n == run => 0,
+                    n => n,
+                };
+            }
+        }
+    }
+    // A full stop after a word: not the "." of `cd .`, nor the dots of `./...`.
+    if !verbatim && fence.is_none() && ticks == 0 && out.ends_with('.') {
+        let before = out.chars().rev().nth(1);
+        if before.is_some_and(|c| c.is_alphanumeric() || ")]}\"'`%\u{2019}\u{201d}\u{bb}".contains(c)) {
+            out.pop();
         }
     }
     out
 }
 
-/// Whether two texts surely say the same: the same words in the same order.
+/// Whether two texts are one note without a question (`plain`).
 pub fn same(a: &str, b: &str) -> bool {
     a == b || plain(a) == plain(b)
 }
@@ -209,6 +234,7 @@ pub fn same(a: &str, b: &str) -> bool {
 /// Whether two texts are the same sentence with other numbers in it.
 pub fn only_numbers_differ(a: &str, b: &str) -> bool {
     let (a, b) = (plain(a), plain(b));
+    let (a, b): (Vec<_>, Vec<_>) = (a.split_whitespace().collect(), b.split_whitespace().collect());
     let number = |w: &str| w.chars().any(|c| c.is_ascii_digit()) && !w.chars().any(char::is_alphabetic);
     a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x == y || number(x) && number(y))
 }
@@ -238,7 +264,7 @@ pub struct Fact {
     /// Sorted, deduplicated negation and contrast markers.
     markers: Vec<String>,
     /// See `plain`.
-    plain: Vec<String>,
+    plain: String,
 }
 
 impl Fact {
@@ -673,6 +699,35 @@ pub fn eval(files: &[PathBuf], embedder: Option<Arc<dyn Embedder>>) -> Result<()
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_same_is_every_character_but_spacing_and_a_full_stop() {
+        use super::same;
+        for (a, b) in [
+            ("a  b", "a b."),
+            ("one\ntwo  three\n", "one two three"),
+            ("Call `f( x )` twice.", "Call  `f( x )`  twice"),
+        ] {
+            assert!(same(a, b), "{a:?} / {b:?}");
+        }
+        for (a, b) in [
+            ("Fridays", "fridays"),
+            ("the till", "till"),
+            ("Call `f(a  b)`", "Call `f(a b)`"),
+            ("``a ` b  c``", "``a ` b c``"),
+            ("open `a  b", "open `a b"),
+            ("x\n    a  b", "x\n    a b"),
+            ("x\n    a", "x a"),
+            ("```\na  b\n```", "```\na b\n```"),
+            ("```\na\n```\nb", "```\na\n``` b"),
+            ("~~~\nls .\n~~~", "~~~\nls \n~~~"),
+            ("go test ./...", "go test ./.."),
+            ("cd .", "cd"),
+            ("Really..", "Really."),
+        ] {
+            assert!(!same(a, b), "{a:?} / {b:?}");
+        }
+    }
+
     use super::*;
 
     fn kind(old: &str, new: &str) -> Option<Kind> {

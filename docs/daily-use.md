@@ -161,10 +161,10 @@ name it. You pick and confirm. There can be more than it finds, and it does not
 reach backups, exports, git history or your agent's transcripts
 ([docs/cli.md](cli.md#forgetting-a-subject)).
 
-**Tidy up.** `hippo-mem tidy` lists notes in the same words, what may be the
+**Tidy up.** `hippo-mem tidy` lists notes with the same text, what may be the
 same ("We deploy to Fly.io" / "The shop deploys to Fly.io from main") and what
 may be an older value ("editor is Helix" / "editor is Neovim"). It is a dry run
-unless you pass `--apply`, which merges only the notes in the same words and asks
+unless you pass `--apply`, which merges only the notes with the same text and asks
 about each of the others in a terminal. Nothing is deleted, and `--undo`
 restores. See [docs/cli.md](cli.md#tidy).
 
