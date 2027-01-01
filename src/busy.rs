@@ -21,9 +21,9 @@ pub const ASKED: Duration = Duration::from_secs(15);
 /// How long a search waits to write down what can as well be written later:
 /// most locks are gone by then, and the reply is not held up for the rest.
 pub const BRIEF: Duration = Duration::from_millis(200);
-/// `BRIEF` for a hook's other writes, where another process is writing as it
-/// opens the database: it makes several, and the user waits for them all.
-pub const GLANCE: Duration = Duration::from_millis(50);
+/// What a hook's waits of `BRIEF` or less come to at most, all together (`share`):
+/// it makes several writes, and the user waits for them all.
+pub const SHARED: Duration = Duration::from_millis(300);
 /// The longest wait between two tries.
 const STEP: Duration = Duration::from_millis(16);
 
@@ -41,6 +41,14 @@ pub fn wait(conn: &Connection, limit: Duration) -> rusqlite::Result<()> {
 
 thread_local! {
     static SINCE: Cell<Option<Instant>> = const { Cell::new(None) };
+    static LEFT: Cell<Option<Duration>> = const { Cell::new(None) };
+}
+
+/// From now on the waits of `BRIEF` or less of this thread have `total` between
+/// them: one may take all of it, and what is used up is gone. Longer ones, for
+/// what must be written, are their own.
+pub fn share(total: Duration) {
+    LEFT.set(Some(total));
 }
 
 /// SQLite's question after its `tries`th try in vain: once more?
@@ -49,11 +57,16 @@ unsafe extern "C" fn again(limit: *mut c_void, tries: c_int) -> c_int {
     let now = Instant::now();
     let since = SINCE.get().filter(|_| tries > 0).unwrap_or(now);
     SINCE.set(Some(since));
-    let left = limit.saturating_sub(now - since);
+    // A limit of zero asks how things stand, and is no wait.
+    let shared = LEFT.get().filter(|_| !limit.is_zero() && limit <= BRIEF);
+    let left = shared.unwrap_or_else(|| limit.saturating_sub(now - since));
     if left.is_zero() {
         return 0;
     }
     std::thread::sleep(step(tries).min(left));
+    if let Some(left) = shared {
+        LEFT.set(Some(left.saturating_sub(now.elapsed())));
+    }
     1
 }
 
@@ -76,6 +89,33 @@ mod tests {
         assert!(all[0] < Duration::from_millis(2));
         let later: std::collections::HashSet<&Duration> = all[10..].iter().collect();
         assert!(later.len() > 100, "{later:?}");
+    }
+
+    #[test]
+    fn brief_waits_share_one() {
+        let dir = std::env::temp_dir().join(format!("hippo-busy-share-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let open = || Connection::open(dir.join("m.db")).unwrap();
+        let (a, b) = (open(), open());
+        a.execute_batch("PRAGMA journal_mode = WAL; BEGIN IMMEDIATE").unwrap();
+        share(Duration::from_millis(400));
+        wait(&b, BRIEF).unwrap();
+        let took = |b: &Connection| {
+            let t = Instant::now();
+            assert!(b.execute_batch("BEGIN IMMEDIATE").is_err());
+            t.elapsed()
+        };
+        // The first has all of it, though it asked for less.
+        let first = took(&b);
+        assert!(first >= Duration::from_millis(400), "{first:?}");
+        let second = took(&b);
+        assert!(second < Duration::from_millis(100), "{second:?}");
+        // One that must write has its own.
+        wait(&b, Duration::from_millis(250)).unwrap();
+        assert!(took(&b) >= Duration::from_millis(250));
+        LEFT.set(None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

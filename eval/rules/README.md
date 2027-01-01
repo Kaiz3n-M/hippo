@@ -220,7 +220,7 @@ The user is offered 87 lines (median) and ticks 43 of them.
 - **Tokens of the first request** (median, those 13 tasks): 11,372 `today`, 13,358 `brief` (+1,986), 14,468 `files` (+3,096). In three stores of 80 memories `brief` +318, +529, +429 against 0.18.0. Not measured for `files`.
 - **Price**: a rule session $0.0124 `today`, $0.0158 `brief` (+27%), $0.0182 `files` (+47%), $0.0176 with the same rules in a CLAUDE.md. The 13 ordinary tasks: $0.0057, $0.0077 (+35%), $0.0116 (+104%); 3B's `rules` $0.0097.
 - **Time** of a session start against 0.18.1, nothing confirmed: +0.8 ms at 80 memories, +2.3 at 300, +13.5 at 3,000, +19.8 at 10,000. Not measured with rule files.
-- **Not tested**: that Claude Code loads the files hippo writes, in a real session, and whether it does so before the hook that brings them up to date. It loads none from a scratch folder; `files` had their text as system prompt.
+- **Not tested**: that Claude Code loads the files hippo writes, in a real session, and whether it does so before the hook that brings them up to date. It loads none from a scratch folder; `files` had their text as system prompt. *Later, 1 January 2027, Claude Code 2.1.358, `claude -p`, a stand-in server and no model:* it does load them, and after the hook. In 9 of 9 starts the request held the text that a `SessionStart` hook of 0, 0.4 and 2 s had just written to `.claude/rules/hippo.local.md`, and not the one before. A session in a terminal was not tried.
 
 ### Proposed blind rule (not frozen; for A)
 

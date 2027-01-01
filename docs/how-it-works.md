@@ -1150,13 +1150,15 @@ a later call takes the file in. Notes that are new in the file are left out, as 
 The copy takes memory while it is there, and the process may keep it: with 50,000 notes and the models, a server grew from 457 MB to 710-760 MB. Should the copy fail, the call waits for the lock as
 before. `remember` and `forget` wait.
 
-The session-start and prompt hooks and `hippo-mem recall` and `list` give the file the same 200 ms (50 ms for a hook that finds another process writing as it starts) and then answer from such a
-copy, which goes with the process. In trials with the models a hook then took 0.2 s with 1,000 notes and up to 0.9 s with 50,000, where its memory peaked at 450 MB in place of 280 MB. Where the
-copy fails, a hook says nothing and the command stops with the reason. The look after an edit and the check before a command (`HIPPO_STOP_MISTAKES`) take no team file in: they read it, and leave
-out a note that it deletes or replaces.
+The session-start and prompt hooks give what they write, all of it together, one wait of 300 ms for other processes that are writing; `hippo-mem recall` and `list` give the file 200 ms. Where
+the file can't be taken in within that, they answer from such a copy, which goes with the process. In trials with the models, and the lock held, a session start then took 0.3 s with 1,000 notes
+and 0.8 s with 50,000, a prompt 0.5 s and 1.2 s, where its memory peaked at 450 MB in place of 280 MB. Locks of up to 250 ms were waited out. Where the copy fails, a hook says nothing and the
+command stops with the reason. The look after an edit and the check before a command (`HIPPO_STOP_MISTAKES`) take no team file in: they read it, and leave out a note that it deletes or
+replaces.
 
-A hook gives what it writes down besides the same 50 to 200 ms, and a later hook or server call writes it: the facts read from the manifests, team news and other things told once, the rule files
-and their record, the "this note changed" lines, and the capture bookkeeping. The session's note for `hippo-mem last` is left out for good. A session start that answers from the copy leaves out team notes that are new in the file without saying so, and a confirmed rule that the team's file has deleted stays in the rule file until the next message. One write is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known mistake that was stopped once in that session is to be stopped again.
+What a hook can't write within its 300 ms, a later hook or server call writes: the facts read from the manifests, team news and other things told once, the rule files and their record, the "this note changed" lines, and the capture bookkeeping. The session's note for `hippo-mem last` is left out for good, and a start that answers from the copy leaves out team notes that are new in the file without saying so. A start that can't bring your [rule files](cli.md#your-rules) up to date names the rules in them
+that no longer hold, and what the team's file has in the place of one, as a note. One write is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known
+mistake that was stopped once in that session is to be stopped again.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name

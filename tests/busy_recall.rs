@@ -515,3 +515,120 @@ fn look_and_the_command_check_heed_a_file_not_taken_in_yet() {
     assert!(server.wait().unwrap().success());
     let _ = std::fs::remove_dir_all(&shop.0);
 }
+
+/// A team's note that the user confirmed as a rule is in a file that Claude Code
+/// reads. A start that can't take in that the team took it back says so.
+#[test]
+fn a_start_under_a_lock_names_the_rules_the_team_took_back() {
+    let shop = Shop::new("rulegap");
+    std::fs::create_dir_all(shop.0.join("shop/.hippo")).unwrap();
+    let file = shop.0.join("shop/.hippo/memories.jsonl");
+    let line = |id: &str, text: &str, more: Value| -> String {
+        let mut v = json!({"id": id, "at": 1_700_000_000, "text": text});
+        v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        format!("{v}\n")
+    };
+    let (gone, old) = ("Commit subjects start with the area", "Deploy the shop on Mondays only");
+    let new = "Deploy the shop on Tuesdays only";
+    std::fs::write(&file, [line("g1", gone, json!({})), line("r1", old, json!({}))].concat()).unwrap();
+    assert!(shop.hippo(&["list"]).output().unwrap().status.success());
+    // As `hippo-mem rules` leaves it, which only a person in a terminal can run.
+    let rules = shop.0.join("shop/.claude/rules/hippo.local.md");
+    let db = shop.db();
+    db.execute_batch(
+        "CREATE TABLE confirmed (id INTEGER PRIMARY KEY, at INTEGER NOT NULL);
+         CREATE TABLE rule_files (path TEXT PRIMARY KEY, root TEXT NOT NULL, names TEXT NOT NULL, lines TEXT NOT NULL);
+         INSERT INTO confirmed SELECT id, 0 FROM memories;",
+    )
+    .unwrap();
+    let (path, root) = (rules.to_string_lossy(), shop.0.join("shop").to_string_lossy().into_owned());
+    db.execute("INSERT INTO rule_files VALUES (?1, ?2, 'shop', '')", [&path, &root.as_str().into()]).unwrap();
+    let start = |session: &str| -> String {
+        let input = json!({"session_id": session, "cwd": shop.0.join("shop"), "source": "startup"});
+        let mut child = shop
+            .hippo(&["hook", "session-start"])
+            .env("CLAUDE_PROJECT_DIR", shop.0.join("shop"))
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    start("a");
+    let written = std::fs::read_to_string(&rules).unwrap();
+    assert!(written.contains(gone) && written.contains(old), "{written}");
+
+    let after = [
+        format!("{}\n", json!({"id": "g1", "deleted": true})),
+        line("r1", old, json!({"superseded_by": "r2"})),
+        line("r2", new, json!({"at": 1_800_000_000})),
+    ]
+    .concat();
+    std::fs::write(&file, after).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let said = start("b");
+    let (_, no_longer) = said.split_once("These no longer hold").unwrap_or_else(|| panic!("{said}"));
+    assert!(no_longer.contains(&format!("- {gone}")) && no_longer.contains(&format!("- {old}")), "{said}");
+    assert!(no_longer.contains(new) && no_longer.contains("not a rule you confirmed"), "{said}");
+    // The file is left as it is, to be brought up to date by a later hook.
+    assert_eq!(std::fs::read_to_string(&rules).unwrap(), written);
+
+    // The same where the team file is as it was and a rule just can't be noted.
+    db.execute_batch("COMMIT").unwrap();
+    start("c");
+    let mine = "Run the shop tests before a push";
+    assert!(shop.hippo(&["remember", mine]).output().unwrap().status.success());
+    db.execute("INSERT INTO confirmed SELECT id, 0 FROM memories WHERE text = ?1", [mine]).unwrap();
+    start("d");
+    assert!(std::fs::read_to_string(&rules).unwrap().contains(mine));
+    db.execute("DELETE FROM confirmed", []).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let said = start("e");
+    assert!(said.split_once("These no longer hold").is_some_and(|(_, l)| l.contains(mine)), "{said}");
+    db.execute_batch("COMMIT").unwrap();
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
+
+/// Ordinary short writes are waited out, once for the whole hook.
+#[test]
+fn a_start_waits_out_a_short_lock() {
+    let shop = Shop::new("short");
+    shop.hook("session-start", "a", json!({}));
+    std::fs::write(shop.0.join("shop/Cargo.toml"), "[package]\nname = \"shop\"\nedition = \"2021\"\n")
+        .unwrap();
+    let db = shop.db();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    std::thread::scope(|s| {
+        s.spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            db.execute_batch("COMMIT").unwrap();
+        });
+        shop.hook("session-start", "b", json!({}));
+    });
+    assert_eq!(shop.count("written in Rust"), 1);
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
+
+/// A compaction or `/clear` with no stop to forget waits for no other writer.
+#[test]
+fn a_compaction_with_no_stop_recorded_does_not_wait() {
+    let shop = Shop::new("nostop");
+    assert!(
+        shop.hippo(&["remember", "Never run make deploy on a Friday"]).output().unwrap().status.success()
+    );
+    // A guard, as `remember` with `avoid` leaves one, and no stop yet.
+    let db = shop.db();
+    db.execute_batch(
+        "CREATE TABLE guards (id INTEGER PRIMARY KEY, guard TEXT NOT NULL,
+             stopped INTEGER NOT NULL DEFAULT 0, overruled INTEGER NOT NULL DEFAULT 0);
+         INSERT INTO guards (id, guard) SELECT id, 'make deploy' FROM memories;",
+    )
+    .unwrap();
+    shop.hook("session-start", "a", json!({}));
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    // Before: 5 s more.
+    let (_, took) = shop.hook("session-start", "a", json!({"source": "compact"}));
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    let _ = std::fs::remove_dir_all(&shop.0);
+}

@@ -628,12 +628,12 @@ pub fn stop(conn: &Connection, who: &str, id: i64, mark: &str, now: f64) -> Resu
 
 /// The agent of `session` has lost its context, and the notes with it.
 pub fn forget_stops(conn: &Connection, session: &str) -> Result<()> {
-    if any(conn)? {
-        conn.execute_batch(STOPS)?;
-        // Nothing to forget: no write, and no wait for one.
-        if conn.prepare("SELECT 1 FROM guard_stops WHERE who = ?1")?.exists([session])? {
-            conn.execute("DELETE FROM guard_stops WHERE who = ?1", [session])?;
-        }
+    let q = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'guard_stops'";
+    // Nothing to forget: no write, and no wait for one.
+    if conn.prepare(q)?.exists([])?
+        && conn.prepare("SELECT 1 FROM guard_stops WHERE who = ?1")?.exists([session])?
+    {
+        conn.execute("DELETE FROM guard_stops WHERE who = ?1", [session])?;
     }
     Ok(())
 }
