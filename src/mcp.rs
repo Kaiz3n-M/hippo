@@ -172,7 +172,7 @@ fn ok(s: String) -> Result<CallToolResult, McpError> {
 }
 
 fn err(e: impl std::fmt::Display) -> McpError {
-    McpError::internal_error(e.to_string(), None)
+    McpError::internal_error(crate::engine::said_read_only_too(e.to_string()), None)
 }
 
 pub use crate::day::date;

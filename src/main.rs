@@ -2423,7 +2423,7 @@ fn main() -> Result<()> {
         Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
             Ok(())
         }
-        done => done,
+        done => done.map_err(engine::said_read_only),
     }
 }
 

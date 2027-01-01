@@ -532,6 +532,7 @@ fn try_save<T>(
         Ok(Some(o)) => return Some(o),
         Ok(None) => *failed = Some("another process kept its database locked".into()),
         Err(x) => {
+            let x = crate::engine::said_read_only(x);
             eprintln!("hippo-mem hook: {x:#}");
             *failed = Some(x.to_string());
         }

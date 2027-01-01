@@ -132,3 +132,63 @@ fn recall_shows_the_closest_to_a_person_too() {
     strict.env("HIPPO_STRICT", "1");
     assert_eq!(Place::output(strict, "").1.trim(), "no memory");
 }
+
+#[test]
+fn a_folder_that_cannot_be_made_is_named() {
+    let p = Place::new("folder");
+    // A file where a folder would have to be: the same on every system.
+    std::fs::write(p.0.join("file"), "x").unwrap();
+    let db = p.0.join("file/sub/memory.db");
+    let (ok, said) = p.run(&["--db", db.to_str().unwrap(), "list"]);
+    assert!(!ok && said.contains("can't make the folder") && said.contains(db.to_str().unwrap()), "{said}");
+}
+
+#[test]
+fn a_model_path_that_is_not_there_is_never_downloaded() {
+    let p = Place::new("model");
+    let missing = p.0.join("no/such/model");
+    for model in [missing.to_str().unwrap(), "./nomodel", "../nomodel", "~/nomodel", "a/b/c"] {
+        let mut c = p.command(&["--model", model, "recall", "port"]);
+        // Were it taken for a name, the download would fail here, not outside.
+        c.env_remove("HIPPO_NO_MODEL").env("HF_HUB_OFFLINE", "1").arg("--no-rerank");
+        let (_, said) = Place::output(c, "");
+        assert!(said.contains("there is no model folder"), "{model}: {said}");
+        assert!(!said.contains("HF_HUB_OFFLINE") && !said.contains("downloading"), "{model}: {said}");
+    }
+}
+
+/// Root writes where nobody may: nothing to see then.
+#[cfg(unix)]
+#[test]
+fn a_read_only_database_is_read_and_says_what_to_do() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Place::new("readonly");
+    p.ok(&["remember", "The atlas API listens on port 8080"]);
+    let home = p.0.join("home");
+    let db = home.join("memory.db");
+    let mode = |path: &std::path::Path, m| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(m)).unwrap()
+    };
+    mode(&db, 0o400);
+    mode(&home, 0o500);
+    if std::fs::write(home.join("probe"), "").is_ok() {
+        mode(&home, 0o700);
+        return;
+    }
+    let recalled = p.run(&["recall", "atlas api port"]);
+    let mut hook = p.command(&["hook", "prompt"]);
+    hook.env_remove("HIPPO_NAMESPACE");
+    let cwd = serde_json::json!(p.0.join("shop"));
+    let prompted = Place::output(
+        hook,
+        &format!(
+            "{{\"session_id\":\"s\",\"cwd\":{cwd},\"prompt\":\"Remember that the shop closes at six\"}}"
+        ),
+    );
+    let saved = p.run(&["remember", "The shop closes at six"]);
+    mode(&home, 0o700);
+    mode(&db, 0o600);
+    assert!(recalled.0 && recalled.1.contains("port 8080"), "{recalled:?}");
+    assert!(prompted.1.contains("could not save") && prompted.1.contains("writable"), "{prompted:?}");
+    assert!(!saved.0 && saved.1.contains("writable") && saved.1.contains(db.to_str().unwrap()), "{saved:?}");
+}
