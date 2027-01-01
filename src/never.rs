@@ -425,6 +425,11 @@ fn doubts(conn: &Connection, ns: &str, at: &At) -> Result<String> {
     Ok(out)
 }
 
+/// Whether `command` would take something off the list.
+pub fn removes(said: &[String], as_is: bool, remove_it: bool) -> bool {
+    remove_it || !as_is && matches!(said, [first, _, ..] if is(REMOVE, first.trim()))
+}
+
 /// `hippo-mem never`, `never <term>`, `never --remove <term>`, and what people type
 /// instead: `never add <term>`, `never remove <term>`, `never list`. `as_is`: the words
 /// came after `--` and are the term, whatever they are. `chosen`: the project was named with

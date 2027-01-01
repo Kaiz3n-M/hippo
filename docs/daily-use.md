@@ -15,8 +15,9 @@ hippo-mem  ← #200 [user.city] User moved from London to Berlin in September; l
 
 In Claude Code, Codex and Gemini CLI, hooks do this on every prompt without
 anyone calling a tool, and add nothing when no memory clears the threshold. When
-the agent itself calls `recall`, it also gets the closest memories, and is told
-that they may not answer.
+the agent itself calls `recall`, it also gets the closest memories, after those
+that match and with no mark on them; the tool's description tells it that not all
+of them answer.
 
 ## Why hippo-mem works this way
 
@@ -56,7 +57,9 @@ that order the closest memories.
   your personal memory; *"we deploy to Fly.io from main"*, *"no, we use
   vitest, not jest"* and *"from now on, run ruff before committing"* go to
   the project. *"Remember that the staging DB is on port 5433"* is always
-  kept. The rules skip questions, hedges, temporary instructions and anything
+  kept. It is not kept if it holds a password, key or token, or a word on your
+  [never-save list](cli.md#never-save), and hippo-mem then says that it did not
+  save it. The rules skip questions, hedges, temporary instructions and anything
   vague. On prompts written for the test, 98% of what they kept was right. On
   real ones they catch little: from 16,069 prompts of five developers they
   kept 27 statements, 15 of them right, and from 1,385 of 15 others one, a

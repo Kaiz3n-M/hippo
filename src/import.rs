@@ -669,23 +669,28 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
     (files, say, folders)
 }
 
-/// For `lint`: the instruction files of the repository at `root`, those git
-/// has in subfolders (`tracked`, relative to the root) included. Links are the
-/// caller's to judge.
+/// For `lint`: the instruction files of the repository at `root`, on disk or
+/// among what git has (`tracked`, relative to the root), which also names those
+/// that are not on disk. Links are the caller's to judge.
 pub fn lint_files<'a>(root: &Path, tracked: impl Iterator<Item = &'a str>) -> Vec<PathBuf> {
     let mut own: Vec<PathBuf> = AT_ROOT.iter().map(|f| root.join(f)).filter(|f| f.is_file()).collect();
     RULES.iter().for_each(|d| walk(&root.join(d), &|_| false, &is_notes, &mut own));
+    let mut seen: HashSet<PathBuf> = own.iter().cloned().collect();
     for p in tracked {
         let mut parts: Vec<&str> = p.split('/').collect();
         let name = parts.pop().unwrap_or_default();
-        if ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"].contains(&name)
+        let below = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"].contains(&name)
             && !parts.is_empty()
-            && !parts.iter().any(|d| skip(d) || *d == ".claude")
-        {
-            own.push(root.join(p));
+            && !parts.iter().any(|d| skip(d) || *d == ".claude");
+        let rules = RULES.iter().any(|r| p.strip_prefix(r).is_some_and(|rest| rest.starts_with('/')));
+        if AT_ROOT.contains(&p) || below || rules && is_notes(Path::new(p)) {
+            // Joined part by part, as the walk joins them.
+            let path = p.split('/').fold(root.to_path_buf(), |at, part| at.join(part));
+            if seen.insert(path.clone()) {
+                own.push(path);
+            }
         }
     }
-    own.truncate(MAX_FILES);
     own
 }
 

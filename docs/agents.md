@@ -233,7 +233,9 @@ the right things at the right moments.
   and facts about you (*"I prefer pnpm"*, *"my editor is Helix"*) go to your
   global memory, and project conventions (*"we deploy to Fly.io from main"*,
   *"never push to main"*) go to the project. Anything you ask it to keep
-  (*"remember that the staging DB is on port 5433"*) is always kept.
+  (*"remember that the staging DB is on port 5433"*) is always kept,
+  unless it holds a password, key or token, or a word on your never-save list:
+  hippo-mem then says that it did not save it.
 - **At session start** (every agent with hooks), it adds a short brief (1,500
   characters) of what changes how the agent works whatever the task: standing
   instructions, conventions, corrections and preferences first (*always*,
@@ -568,7 +570,7 @@ doctor`**: it says whether saving is paused, and where.
 | where | `hippo-mem pause` | `hippo-mem resume` |
 |---|---|---|
 | typed in a session, as a message of its own | this session | this session, and the project if it is paused |
-| in a shell | this project, in every session and work tree | this project and all its sessions |
+| in a shell | this project, in every session and work tree | this project and all its sessions; refused in an agent's shell |
 
 Meanwhile hippo-mem stores nothing: no capture, no notes on the session but ids,
 times and counts, no question when the agent stops or before a compaction, no

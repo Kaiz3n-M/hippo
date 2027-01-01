@@ -9,7 +9,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 |---|---|
 | `hippo-mem serve` | run the MCP server on stdio (what agents start), or over HTTP with `--http` |
 | `hippo-mem remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
-| `hippo-mem recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
+| `hippo-mem recall "<question>"` | search; shows what matches and, when nothing does, the closest memories under "no memory matches; the closest" (`no memory` with `HIPPO_STRICT=1`; `--json` lists matches only). An agent's `recall` [also gets close ones beside the matches](#mcp-tools); `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo-mem list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo-mem show <id>` | one memory with everything known about it: day, project, key, tags, how it was saved, session, the words it rests on, commit, what it replaced, whether it was shown lately; see [Where a memory came from](#where-a-memory-came-from) |
 | `hippo-mem me` | what hippo-mem knows about you, from the memories every project gets, in groups; see [What it knows about you](#what-it-knows-about-you) |
@@ -24,7 +24,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem sessions [search "words"\|show <id>\|forget\|ignore\|unignore]` | search past Claude Code sessions word for word; nothing is read until you run it (see [past sessions](how-it-works.md#search-of-past-sessions)) |
 | `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
-| `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
+| `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs, and is refused in an agent's shell; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
 | `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's. A name that reads as a command (`list`, `show`, `none`) needs `--` before it: `hippo-mem project use -- list` |
 | `hippo-mem lint` | some of the lines of `CLAUDE.md`, `AGENTS.md` and rules that name a file or script that has gone, and a `MEMORY.md` longer than is loaded; see [Check your notes files](#check-your-notes-files) |
 | `hippo-mem doctor` | check the database, models, project detection and each agent's setup, and count stored secrets; exits with 1 if the program an agent's server runs is gone |
@@ -137,7 +137,8 @@ said before the value you have now goes into its history, and the list says so b
 value it would stand behind. `accept all` does the same with several values of one thing.
 What the agent wanted to share with the team is shared when you accept it, and the list says so.
 `capture undo` also deletes what still waits of that reading. `accept`, `drop` and `off` refuse to
-run in an agent's shell. An agent that means to get round that can, as it runs as you.
+run in an agent's shell, and so do `capture on`, `resume` and `never --remove`, which let more
+be saved or sent. An agent that means to get round that can, as it runs as you.
 `hippo-mem ui` has a Review page while it is on or something waits. A hippo-mem older than this one does
 not know the switch and saves at once.
 
@@ -150,6 +151,7 @@ hippo-mem never                         # list
 hippo-mem never --remove salary
 ```
 
+Taking a word off the list is refused in an agent's shell: run it in a terminal of your own.
 `never add salary`, `never remove salary` and `never list` do the same. For a phrase that itself begins
 with such a word use quotes (`hippo-mem never "add on"`), and for the word alone `--` (`hippo-mem never -- list`).
 The answer names the exact words that are kept out. Up to 0.31 `never add salary` put the phrase "add salary" on the list, and
@@ -181,7 +183,7 @@ what is saved to it, and for what a session in it saves as global.
 
 ## JSON output
 
-`recall`, `list`, `show`, `me`, `review`, `history`, `stats`, `doctor` and `remember` take
+`recall`, `list`, `show`, `me`, `review`, `history`, `stats`, `doctor`, `lint` and `remember` take
 `--json`: one object on one line on standard output, with `"version": 1` and
 `"command"`. Within a version fields may be added; none changes its meaning or
 goes away. Warnings stay on standard error, and a failed command exits
@@ -203,6 +205,7 @@ Secrets are masked.
 | `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
 | `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
 | `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning`, `problem` or `info`; `message`). With a `problem` it exits with 1: an agent's server runs a program that is gone |
+| `lint` | see [Check your notes files](#as-json) |
 | `remember` | `saved`, `id`, `duplicate_of`, `replaced`, `redacted`, `expires_at`, `similar` (`id`, `score`, `text`), `message`. Refused by the never-save list: `saved: false`, `message`, and exit code 1 |
 
 `message` and `checks[].message` are sentences for people: do not parse them.
@@ -422,6 +425,117 @@ Code's `MEMORY.md` for the project. It writes nothing, opens no memory database
 and uses no model. What it could not check is listed after `not checked:`. It
 exits with 0 whether or not it has something to say, and with 1 only if it
 fails. [What it checks and what it misses](how-it-works.md#notes-files).
+
+### A status for CI and commit hooks
+
+With `--check` the exit status says what was found:
+
+| status | meaning |
+|---|---|
+| 0 | every line that should have been checked was, and none is to be looked at |
+| 1 | there are lines to look at |
+| 2 | no line to look at, but lines could not be checked, or the command failed |
+
+Any other status is a failure too. "Could not be checked" is: no git
+repository; a shallow or partial clone; git failing or taking too long; a notes
+file over 1 MB, over 5,000 lines, unreadable, beyond the first 2,000, or not on
+disk (a sparse checkout, a deletion that is not staged); a manifest not on disk;
+and more than 500 manifests of a kind. So a CI job on a shallow clone fails
+instead of passing having checked nothing. Some things are listed after `not
+checked:` and leave the status 0, as they are outside what is checked: notes
+files git does not track, links out of the project, lines not committed yet,
+everything before the first commit, and submodules, whose notes are checked by
+running lint inside them. A repository without notes files has nothing to check:
+0. A `MEMORY.md` that is too long is said and changes no status: it is yours,
+not the repository's.
+
+### Silencing a line
+
+A line that is right as it stands can be silenced with an HTML comment, which
+markdown does not show. A reason may follow the word.
+
+```markdown
+- `scripts/local.sh` is yours to write. <!-- hippo-lint-ignore -->
+
+<!-- hippo-lint-ignore: kept as an example -->
+- Handlers look like `src/handlers/orders.ts`.
+```
+
+The comment has to be on one line, and in backticks it is only text. In the
+line, it silences that line. Alone on a line, it silences the next line
+that is not blank; above a fenced block (```` ``` ```` or `~~~`) the whole block,
+above a table the whole table. Only this word does: a comment that misspells it,
+or any other comment, silences nothing by being there (its words count like the
+rest of the line's). Inside a fenced block markdown shows the comment: write it behind a `#`
+(`make old  # <!-- hippo-lint-ignore -->`), or put it above the fence.
+
+An agent that reads the file as it is pays a few tokens for each comment. Claude
+Code's documentation says it strips comments that stand on a line of their own
+from `CLAUDE.md` before the agent sees them, and keeps those in code blocks
+([memory](https://code.claude.com/docs/en/memory), read 2027-01-01); other
+agents and other files may differ.
+
+### In GitHub Actions
+
+`--check` is in 0.42.0 and later. `fetch-depth: 0` is needed: the default is a
+shallow clone, which cannot be checked (status 2).
+
+```yaml
+name: notes
+on: [pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/v0.42.0/install.sh | HIPPO_VERSION=v0.42.0 sh
+      - run: ~/.local/bin/hippo-mem lint --check
+```
+
+This workflow has not been run on GitHub.
+
+### Before a commit
+
+Save as `.git/hooks/pre-commit` and make it executable (`chmod +x`), with
+`hippo-mem` on the `PATH`:
+
+```sh
+#!/bin/sh
+hippo-mem lint --check
+[ $? -ne 1 ]
+```
+
+It stops the commit only when there are lines to look at (status 1); `git commit
+--no-verify` goes past it. Anything else is printed and the commit goes on,
+also when nothing could be checked (a shallow or partial clone, a file too long,
+`hippo-mem` not found): let CI be the place that fails on that.
+
+- The notes are read as they are being committed, from git's index, so a fix
+  that is not staged does not count. Manifests and everything else are looked at
+  on disk.
+- A commit that removes a file a line names is stopped. A line you add or change
+  in that commit has no date yet and is not checked.
+- git does not run `pre-commit` for a merge that goes through without conflicts,
+  nor for the commits of a rebase. So a merge that removes a named file goes in,
+  and the next commit is the one stopped.
+
+### As JSON
+
+`--json` prints one object (see [JSON output](#json-output)), with or without
+`--check`: `findings`, one for each name (`file`, `line`, `kind` of `file`,
+`folder` or `script`, `name`, `runner` and `manifest` for a script,
+`renamed_to`, `commit` that removed it and `commit_unknown`,
+`message`); `memory` (`file`, `lines`, `bytes`, `first_line_not_loaded`,
+`message`); `files_checked`; `complete`, false when `--check` would count
+something as not checked; and `not_checked` (`reason`, `failed`).
+
+`commit` is null where it is not known, and `commit_unknown` then says why: the
+removal is not committed yet; no commit of its own is sure to have removed it (a
+merge commit made the removal itself, the name came back since, or it went bit
+by bit on separate branches); or git took too long or could not read the
+history.
 
 ## Backup and move
 

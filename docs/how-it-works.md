@@ -363,6 +363,9 @@ heading above. It also says when `MEMORY.md` is longer than [Claude Code
 loads](https://code.claude.com/docs/en/memory), the first 200 lines or 25 KB
 (read 2026-12-31).
 
+A line can be [silenced](cli.md#silencing-a-line), and `--check` gives
+[a status for CI](cli.md#a-status-for-ci-and-commit-hooks).
+
 git is only asked to compare trees and read objects, with hooks off, so nothing
 the repository's settings name is started, and nothing is written. All calls of
 git together have 20 seconds.

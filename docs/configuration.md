@@ -10,11 +10,11 @@ flag. Flags win over variables.
 | `HIPPO_DB` / `--db` | `~/.hippo/memory.db` | the SQLite file that holds every memory |
 | `HIPPO_HOME` | `~/.hippo` | where models are downloaded, and where the default database lives |
 | `HIPPO_NAMESPACE` / `-n` | `auto` | project namespace. `auto` is the enclosing git repository ([which one](how-it-works.md#which-project-a-folder-is)), or `default` outside one. Recall also searches `global` |
-| `HIPPO_MODEL` / `--model` | `minishlab/potion-base-8M` | Model2Vec embedding model: a Hugging Face repo id or a local folder |
-| `HIPPO_RERANKER` / `--reranker` | `cross-encoder/ms-marco-MiniLM-L6-v2` | BERT cross-encoder: a Hugging Face repo id or a local folder |
+| `HIPPO_MODEL` / `--model` | `minishlab/potion-base-8M` | Model2Vec embedding model: a Hugging Face repo id or a local folder (a relative one as `./models/x`: `models/x` reads as a repo id) |
+| `HIPPO_RERANKER` / `--reranker` | `cross-encoder/ms-marco-MiniLM-L6-v2` | BERT cross-encoder: a Hugging Face repo id or a local folder (named as for `--model`) |
 | `HIPPO_NO_RERANK=1` / `--no-rerank` | off | skip the reranker: recall in well under a millisecond instead of tens of milliseconds, fewer answers and weaker abstention (see [benchmarks](benchmarks.md#results-on-our-dataset)) |
 | `HIPPO_RERANK_TOP` / `--rerank-top` | 20 | how many candidates the reranker scores. 10 is faster; it lost about 1 point of delivered answers on LoCoMo and none on LongMemEval |
-| `HIPPO_STRICT=1` / `--strict` | off | `recall` answers an agent only with what passes the threshold, else "no memory", instead of adding the closest memories |
+| `HIPPO_STRICT=1` / `--strict` | off | `recall` answers an agent, and the command line, only with what passes the threshold, else "no memory", instead of adding the closest memories |
 | `HIPPO_ENCODER` / `--encoder` | `thenlper/gte-small` | what orders the closest memories `recall` adds: by default this model with `mdbr-leaf-mt` and `all-mpnet-base-v2`, or alone a local folder with a BERT encoder of the same shape |
 | `HIPPO_NO_ENCODER=1` / `--no-encoder` | off | don't download or load the sentence encoders: the closest memories come in the order of the search |
 | `HIPPO_NO_MODEL=1` / `--no-model` | off | keyword search only: no downloads, no models loaded |

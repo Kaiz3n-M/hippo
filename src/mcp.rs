@@ -496,7 +496,7 @@ pub fn reply(
 }
 
 /// Above memories whose `expires` has passed.
-const ENDED: &str = "(ended, not so any more:)";
+pub const ENDED: &str = "(ended, not so any more:)";
 const MAX_ENDED: usize = 2;
 
 fn reply_and_ended(
@@ -1367,6 +1367,10 @@ impl Hippo {
         Parameters(a): Parameters<RememberArgs>,
         meta: rmcp::model::RequestMetaObject,
     ) -> Result<CallToolResult, McpError> {
+        if a.key.as_deref().is_some_and(|k| k.trim().is_empty()) {
+            let said = "key is empty: give a name such as \"user.city\", or leave key out";
+            return Err(McpError::invalid_params(said, None));
+        }
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
         self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),
@@ -1980,7 +1984,11 @@ impl ServerHandler for Hippo {
             return Self::unbroken(|| self.look_now(&a)).map(Into::into);
         }
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        self.tool_router.call(tcc).await
+        // Whichever tool writes: which file it is, and what to do.
+        self.tool_router.call(tcc).await.map_err(|mut x| {
+            x.message = crate::engine::said_read_only_too(x.message.into_owned()).into();
+            x
+        })
     }
 
     /// Newer clients (MCP 2026-07-28, Claude Code among them) open with this and

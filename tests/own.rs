@@ -1,6 +1,9 @@
 //! `history`, `show`, `--as-of`, `--json`, the Markdown export and the
 //! never-save list, as a user or a script meets them.
 
+mod common;
+
+use common::by_a_person;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::PathBuf;
@@ -32,6 +35,7 @@ impl Place {
             .env_remove("HIPPO_DB")
             .env_remove("HIPPO_NAMESPACE")
             .env_remove("CLAUDE_CODE_SESSION_ID");
+        by_a_person(&mut c, &self.0);
         c
     }
 
@@ -431,7 +435,7 @@ fn never_shows_no_command_that_a_name_breaks_out_of() {
                 .env("HOME", &p.0)
                 .env("HIPPO_HOME", p.0.join("home"));
             c.env("HIPPO_NAMESPACE", name).env("HIPPO_NO_MODEL", "1").env_remove("HIPPO_DB");
-            let out = c.output().unwrap();
+            let out = by_a_person(&mut c, &p.0).output().unwrap();
             assert!(out.status.success(), "{line}: {}", String::from_utf8_lossy(&out.stderr));
         }
         assert!(!p.0.join("shop/pwned").exists(), "{name}");

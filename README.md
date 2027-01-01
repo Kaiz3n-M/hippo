@@ -130,8 +130,8 @@ agent calling a tool. More in [using hippo-mem day to day](docs/daily-use.md).
   your CPU. They score text and never write any.
 - **It can stay quiet.** When nothing clears its threshold, the prompt hook adds
   nothing: on the held-out half of our dataset, for 93% of off-topic questions.
-  When the agent calls `recall` itself, it also gets the closest memories, marked
-  as possibly not answering (`HIPPO_STRICT=1` turns that off).
+  When the agent calls `recall` itself, it also gets the closest memories, with
+  no mark on them, so not all it gets answers (`HIPPO_STRICT=1` turns that off).
 - **Tests you can check.** The methods and data are in [`eval/`](eval/),
   including the tests hippo-mem failed or lost ([what was tried](docs/how-it-works.md#tried-measured-not-shipped)).
 

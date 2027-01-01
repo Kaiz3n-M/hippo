@@ -598,7 +598,16 @@ enum Cmd {
     /// committed lines that name a file or folder, or a script (npm, make,
     /// just), that has gone since the line was written; and a MEMORY.md longer
     /// than Claude Code loads. Finds some of them. Reads only; changes nothing.
-    Lint,
+    Lint {
+        /// For CI and commit hooks: exit with 1 if there are lines to look at,
+        /// with 2 if lines could not be checked (a shallow clone, no git) or
+        /// the command failed, with 0 otherwise.
+        #[arg(long)]
+        check: bool,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// Which project this folder belongs to, by what name, and what else has
     /// that name.
     Project {
@@ -2397,6 +2406,37 @@ fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall
     }
 }
 
+/// `hippo-mem lint`. With `--check` the exit status says what was found, and a
+/// failure has a status of its own; without it, 0 unless the command fails.
+fn lint_command(check: bool, json: bool) -> Result<()> {
+    use std::io::Write;
+    let dir = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) if check => {
+            eprintln!("Error: {e}");
+            std::process::exit(2);
+        }
+        Err(e) => return Err(e.into()),
+    };
+    let report = lint::check(&dir, &setup::claude_dir(), &setup::user_home(), json);
+    if check {
+        // Output that nobody reads (`| head`) must not turn the status into 0.
+        let mut out = std::io::stdout().lock();
+        let _ = match json {
+            true => writeln!(out, "{}", json::under("lint", lint::json(&report))),
+            false => write!(out, "{}", lint::describe(&report)),
+        };
+        let _ = out.flush();
+        std::process::exit(report.status());
+    }
+    exit_quietly_on_closed_pipe();
+    match json {
+        true => json::print("lint", lint::json(&report)),
+        false => print!("{}", lint::describe(&report)),
+    }
+    Ok(())
+}
+
 /// A line of text output, which with `--json` goes beside it on stderr.
 fn eprintln_or(json: bool, line: String) {
     if json { eprintln!("{line}") } else { println!("{line}") }
@@ -2503,7 +2543,7 @@ fn main() -> Result<()> {
         Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
             Ok(())
         }
-        done => done,
+        done => done.map_err(engine::said_read_only),
     }
 }
 
@@ -2526,11 +2566,8 @@ async fn run() -> Result<()> {
     }
     // Before anything looks at the real store.
     // Reads the notes and the repository; no store, so that none is made.
-    if matches!(cli.cmd, Cmd::Lint) {
-        let home = setup::user_home();
-        let report = lint::check(&std::env::current_dir()?, &setup::claude_dir(), &home);
-        print!("{}", lint::describe(&report));
-        return Ok(());
+    if let Cmd::Lint { check, json } = cli.cmd {
+        return lint_command(check, json);
     }
     if matches!(cli.cmd, Cmd::Demo) {
         exit_quietly_on_closed_pipe();
@@ -2957,6 +2994,9 @@ async fn run() -> Result<()> {
             ending.at_the_end();
         }
         Cmd::Remember { text: words, key, global, replaces, share, expires, cues, paths, json } => {
+            if key.as_deref().is_some_and(|k| k.trim().is_empty()) {
+                anyhow::bail!("--key is empty: give a name such as \"user.city\", or leave --key out");
+            }
             let mut text = one_text(&words, key.is_some())?;
             let globs = paths::cleaned(&paths)?;
             anyhow::ensure!(
@@ -3156,7 +3196,15 @@ async fn run() -> Result<()> {
             let hits = engine.recall(&scope, &query, k)?;
             let books = mcp::playbooks(&mut engine, &scope, &query, None)?;
             if hits.is_empty() && books.is_none() && !json {
-                println!("no memory");
+                // Where nothing matches, an agent gets the closest: so does a person, told which they are.
+                let close = mcp::reply(&mut engine, &scope, &query, Some(k), None)?;
+                if close == "no memory" {
+                    println!("no memory");
+                } else if let Some(ended) = close.strip_prefix(&format!("no memory\n{}\n", mcp::ENDED)) {
+                    println!("no memory matches; ended, not so any more:\n{ended}");
+                } else {
+                    println!("no memory matches; the closest:\n{close}");
+                }
             }
             let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
             let ids = hits.iter().map(|h| h.memory.id).collect();
@@ -3198,6 +3246,9 @@ async fn run() -> Result<()> {
         }
         Cmd::Never { term, remove, add, list: _, global } => {
             let as_is = cli::as_is(&term);
+            if never::removes(&term, as_is || add, remove) {
+                only_a_person("")?;
+            }
             print!(
                 "{}",
                 never::command(
@@ -3223,7 +3274,10 @@ async fn run() -> Result<()> {
                 println!("Project {} holds no memory: is that the one you meant?", shell::told(&ns));
             }
         }
-        Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
+        Cmd::Resume => {
+            only_a_person(", or type `hippo-mem resume` as a message of its own in the session")?;
+            println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?)
+        }
         Cmd::Forget { ids, mut about, limit, with_older, restore } => {
             use std::io::IsTerminal;
             let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
@@ -3639,10 +3693,16 @@ async fn run() -> Result<()> {
             let db = db_path(&cli);
             let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
             let live: i64 = engine.stats()?.iter().map(|(_, l, _)| l).sum();
+            // Read-only by itself, the file opens and nothing can be saved. SQLite is asked: opening and closing
+            // the file here would drop this process's locks on it.
+            let fixed = engine.conn().is_readonly("main")?;
             say(
-                mark(true),
+                if fixed { "--  " } else { mark(true) },
                 format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
+            if fixed {
+                say(BROKEN, engine::read_only(&db));
+            }
             let damaged = wants_encoder(&cli)
                 .then(|| sentence::Sentences::damaged(&cli.encoder, &home().join("models")))
                 .flatten();
@@ -4063,7 +4123,7 @@ async fn run() -> Result<()> {
         | Cmd::Setup { .. }
         | Cmd::Uninstall { .. }
         | Cmd::Demo
-        | Cmd::Lint
+        | Cmd::Lint { .. }
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
         | Cmd::PlaybookEval { .. }
@@ -4084,6 +4144,7 @@ fn run_capture(
     let now = engine.clock();
     match cmd {
         CaptureCmd::On => {
+            only_a_person("")?;
             // The hook first: where it has no place, nothing is switched on.
             let was = switch::by_file(&home());
             let turn_on = || {
@@ -4266,6 +4327,28 @@ fn run_capture(
         }
     }
     Ok(())
+}
+
+/// What lets more be saved or sent is a person's to switch: an agent that could
+/// would lift the user's own limit. `or`: another way for them to do it.
+fn only_a_person(or: &str) -> Result<()> {
+    let Some(why) = confirmed::agents_shell() else { return Ok(()) };
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._-/=:".contains(c);
+    let said: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| {
+            let a = a.to_string_lossy();
+            match a.chars().all(plain) {
+                true => a.into_owned(),
+                false => shell::sentence(&a).unwrap_or_else(|| "\"...\"".into()),
+            }
+        })
+        .collect();
+    anyhow::bail!(
+        "this shell is an agent's ({why}); only a person can do this. Nothing was changed. Ask the user to run \
+         `hippo-mem {}` in a terminal of their own{or}",
+        said.join(" ")
+    )
 }
 
 /// `hippo-mem review`. Only a person says yes: an agent that could would review

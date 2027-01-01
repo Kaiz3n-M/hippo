@@ -2,6 +2,9 @@
 //! CLAUDE_CONFIG_DIR, and a script in place of the model.
 #![cfg(unix)]
 
+mod common;
+
+use common::by_a_person;
 use serde_json::json;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -70,6 +73,7 @@ impl Scratch {
             .env("CLAUDE_CONFIG_DIR", self.0.join("claude"))
             .env("HIPPO_LLM_COMMAND", self.0.join("model"))
             .env("HIPPO_NO_MODEL", "1");
+        by_a_person(&mut c, &self.0);
         c
     }
 
