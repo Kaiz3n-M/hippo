@@ -487,13 +487,35 @@ fn bare(c: &Connection, place: Place, tag: &str, before: i64, n: usize) -> Resul
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// A memory's vector, made and not stored yet.
+pub struct Made {
+    /// As it was encoded.
+    row: Bare,
+    vector: Vec<u8>,
+}
+
+impl Made {
+    pub fn id(&self) -> i64 {
+        self.row.0
+    }
+}
+
 /// Encode `rows` and store their vectors, each only if its row still says
 /// what was encoded: it may have been edited, masked or forgotten meanwhile.
 pub fn store(c: &Connection, place: Place, model: &dyn Encode, rows: &[Bare]) -> Result<()> {
     if rows.is_empty() {
         return Ok(());
     }
-    let given = |cues: &Option<String>| cues.clone().filter(|c| !c.is_empty());
+    write(c, place, model.tag(), &make(model, rows.to_vec())?)
+}
+
+/// The cues a row was given, if any.
+fn given(cues: &Option<String>) -> Option<String> {
+    cues.clone().filter(|c| !c.is_empty())
+}
+
+/// The vectors of `rows`.
+pub fn make(model: &dyn Encode, rows: Vec<Bare>) -> Result<Vec<Made>> {
     let texts: Vec<String> = rows
         .iter()
         .map(|(_, text, key, tags, cues)| {
@@ -505,24 +527,26 @@ pub fn store(c: &Connection, place: Place, model: &dyn Encode, rows: &[Bare]) ->
         })
         .collect();
     let vecs = model.encode(&texts.iter().map(String::as_str).collect::<Vec<_>>())?;
+    Ok(rows.into_iter().zip(vecs).map(|(row, v)| Made { row, vector: to_bytes(&v) }).collect())
+}
+
+/// Store what `make` made with the model of `tag`.
+pub fn write(c: &Connection, place: Place, tag: &str, made: &[Made]) -> Result<()> {
     let kind = rusqlite::TransactionBehavior::Immediate;
     let tx = c.is_autocommit().then(|| rusqlite::Transaction::new_unchecked(c, kind)).transpose()?;
     {
-        let (vector, tag) = place.columns();
+        let (vector, of) = place.columns();
         let same = "id = ?3 AND text = ?4 AND key IS ?5 AND tags = ?6 AND cues IS ?7";
         let mut plain =
-            c.prepare_cached(&format!("UPDATE memories SET {vector} = ?1, {tag} = ?2 WHERE {same}"))?;
+            c.prepare_cached(&format!("UPDATE memories SET {vector} = ?1, {of} = ?2 WHERE {same}"))?;
         let mut cued = c.prepare_cached(&format!(
-            "INSERT INTO cue_vectors (id, {vector}, {tag}) SELECT id, ?1, ?2 FROM memories WHERE {same}
-             ON CONFLICT (id) DO UPDATE SET {vector} = excluded.{vector}, {tag} = excluded.{tag}"
+            "INSERT INTO cue_vectors (id, {vector}, {of}) SELECT id, ?1, ?2 FROM memories WHERE {same}
+             ON CONFLICT (id) DO UPDATE SET {vector} = excluded.{vector}, {of} = excluded.{of}"
         ))?;
-        for ((id, text, key, tags, cues), v) in rows.iter().zip(vecs) {
-            let v = to_bytes(&v);
+        for Made { row: (id, text, key, tags, cues), vector: v } in made {
             match given(cues) {
-                Some(_) => {
-                    cued.execute(params![v, format!("{}{CUE_FORM}", model.tag()), id, text, key, tags, cues])?
-                }
-                None => plain.execute(params![v, model.tag(), id, text, key, tags, cues])?,
+                Some(_) => cued.execute(params![v, format!("{tag}{CUE_FORM}"), id, text, key, tags, cues])?,
+                None => plain.execute(params![v, tag, id, text, key, tags, cues])?,
             };
         }
     }
@@ -650,6 +674,12 @@ impl Vectors {
             .collect::<rusqlite::Result<_>>()?;
         self.read(c, place, ns, tag, &made)?;
         Ok(ids.len() - made.len())
+    }
+
+    /// Take in one that could not be stored.
+    pub fn hold(&mut self, made: &Made, rev: i64) {
+        let (id, .., cues) = &made.row;
+        self.put(*id, rev, given(cues).is_some(), &made.vector);
     }
 
     fn put(&mut self, id: i64, rev: i64, cued: bool, v: &[u8]) {

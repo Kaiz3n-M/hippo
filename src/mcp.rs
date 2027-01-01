@@ -36,6 +36,8 @@ pub struct Hippo {
     session: Arc<Mutex<Option<String>>>,
     /// What tells which Claude Code process started this server (`followed`).
     launch: Arc<Launch>,
+    /// Notes for `hippo-mem last` still to be written (`last::Unwritten`).
+    unwritten: Arc<last::Unwritten>,
     /// The memories in the replies so far: `look` does not tell them again.
     had: Arc<Mutex<std::collections::HashSet<i64>>>,
     /// Whether `look` answers (HIPPO_SECOND_LOOK).
@@ -872,6 +874,7 @@ impl Hippo {
             home: None,
             session: Arc::new(Mutex::new(None)),
             launch: Default::default(),
+            unwritten: Default::default(),
             had: Default::default(),
             looks: true,
             warms: false,
@@ -1140,7 +1143,7 @@ impl Hippo {
 
     /// Once: what took the place of a shared memory and is not shared.
     fn alone(&self, e: &Engine) -> String {
-        let said = crate::team::take_alone(e, &self.namespace).unwrap_or_default();
+        let said = e.briefly(|| crate::team::take_alone(e, &self.namespace)).unwrap_or_default();
         said.map_or(String::new(), |s| format!("\n(tell the user once: hippo: {s})"))
     }
 
@@ -1162,6 +1165,11 @@ impl Hippo {
     }
 
     /// The shared engine, for loading models after the server has started.
+    /// What is to be written when the server ends.
+    pub fn unwritten(&self) -> Arc<last::Unwritten> {
+        self.unwritten.clone()
+    }
+
     pub fn engine(&self) -> Arc<Mutex<Engine>> {
         self.engine.clone()
     }
@@ -1391,7 +1399,8 @@ impl Hippo {
             Some(id) => Some(vec![id]),
             None => self.home.as_deref().map(|h| crate::session::running(h, &self.namespace, &root, now)),
         };
-        last::from_server(&self.engine, note, running.unwrap_or_default(), &self.server, &said);
+        let running = running.unwrap_or_default();
+        last::from_server(&self.engine, &self.unwritten, note, running, &self.server, &said);
         Ok(r)
     }
 
@@ -1634,13 +1643,13 @@ impl Hippo {
         let e = lock(&self.engine);
         // For agents without hooks, whose session starts say it.
         let news = match &self.project {
-            Some(p) => project::take_news(e.conn(), p).unwrap_or_default(),
+            // Said at a later call if it can't be noted as told now.
+            Some(p) => e.briefly(|| project::take_news(e.conn(), p)).unwrap_or_default(),
             None => None,
         };
-        let paused = self
-            .repo
-            .as_deref()
-            .map(|r| crate::team::take_paused(&e, &e.own_names(&self.namespace), r).unwrap_or_default());
+        let paused = self.repo.as_deref().map(|r| {
+            e.briefly(|| crate::team::take_paused(&e, &e.own_names(&self.namespace), r)).unwrap_or_default()
+        });
         let [paused, news] =
             [paused.flatten(), news].map(|n| n.map(|n| format!("(tell the user once: hippo: {n})")));
         ok([aside, Some(r), paused, news].into_iter().flatten().collect::<Vec<_>>().join("\n")
@@ -1834,7 +1843,8 @@ impl Hippo {
         let mut note = note;
         note.flag(last::flag::SUBAGENT, !ask.agent.is_empty());
         note.shown([id]);
-        let _ = note.write(e.conn(), None);
+        self.unwritten.push(note);
+        self.unwritten.write(&mut e);
         let out = serde_json::json!({"hookSpecificOutput": {"hookEventName": ask.event, "additionalContext": text}});
         ok(out.to_string())
     }

@@ -1367,7 +1367,12 @@ pub fn take_alone(engine: &Engine, ns: &str) -> Result<Option<String>> {
             continue;
         }
         // Another session may have said it just now.
-        let mine = engine.conn().execute("DELETE FROM team_alone WHERE memory_id = ?1", [id])? > 0;
+        let mine = match engine.conn().execute("DELETE FROM team_alone WHERE memory_id = ?1", [id]) {
+            Ok(n) => n > 0,
+            // What was taken out is said now; the rest next time.
+            Err(_) if !said.is_empty() || !numbers.is_empty() => break,
+            Err(x) => return Err(x.into()),
+        };
         if alone && mine {
             if said.len() < IN_FULL { said.push(not_shared(id)) } else { numbers.push(format!("#{id}")) }
         }

@@ -1023,6 +1023,22 @@ pub(crate) fn killed() -> Result<()> {
 }
 
 /// The index of `ns` that holds a memory with this key and text.
+/// Whether `x` says no more than that another process is writing.
+pub fn is_busy(x: &anyhow::Error) -> bool {
+    let code = |c: &(dyn std::error::Error + 'static)| {
+        c.downcast_ref::<rusqlite::Error>().and_then(rusqlite::Error::sqlite_error_code)
+    };
+    x.chain().any(|c| code(c) == Some(rusqlite::ErrorCode::DatabaseBusy))
+}
+
+/// A vector still to be stored.
+struct Vector {
+    id: i64,
+    text: String,
+    blob: Vec<u8>,
+    model: Option<String>,
+}
+
 fn index_of(ns: &str, key: Option<&str>, text: &str) -> String {
     if playbook::is(key, text) { format!("{ns}{PLAYBOOKS}") } else { ns.to_string() }
 }
@@ -1540,6 +1556,11 @@ pub struct Engine {
     pub noted: std::cell::Cell<u64>,
     /// See `wait_for_lock`.
     lock_wait: std::cell::Cell<std::time::Duration>,
+    /// Vectors computed and not yet stored, as another process held the
+    /// database (`save_vectors`).
+    unsaved: Vec<Vector>,
+    /// The same of a sentence encoder, with the model's tag.
+    unsaved_sentences: Vec<(Place, String, sentence::Made)>,
     /// See `left` and `settle`.
     left: std::cell::Cell<bool>,
     /// Where something was deleted inside a write transaction: scrubbed after it.
@@ -1998,6 +2019,8 @@ impl Engine {
             mark: (None, 0),
             noted: Default::default(),
             lock_wait: std::cell::Cell::new(busy::WAIT),
+            unsaved: Vec::new(),
+            unsaved_sentences: Vec::new(),
             left: Default::default(),
             to_scrub: Default::default(),
             gone: Default::default(),
@@ -2381,19 +2404,21 @@ impl Engine {
                 .map(|&i| self.index_text(&searched(&rows[i].0.text, rows[i].0.key.as_deref())))
                 .collect();
             let vecs = e.embed(&texts);
-            let tx = self.begin()?;
+            // Behind others that wait, no second wait for the same lock.
+            let first = self.unsaved.is_empty();
             for (&i, v) in stale.iter().zip(vecs) {
-                self.conn.execute(
-                    "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3",
-                    params![
-                        embed::to_blob(&v),
-                        self.embed_tag_for(rows[i].0.key.as_deref(), &rows[i].0.text),
-                        rows[i].0.id
-                    ],
-                )?;
+                let (mem, ..) = &rows[i];
+                self.unsaved.push(Vector {
+                    id: mem.id,
+                    text: mem.text.clone(),
+                    blob: embed::to_blob(&v),
+                    model: self.embed_tag_for(mem.key.as_deref(), &mem.text),
+                });
                 fresh.insert(i, v);
             }
-            tx.map_or(Ok(()), |tx| tx.commit())?;
+            if first {
+                self.save_vectors()?;
+            }
         }
         let from = idx.docs.len();
         for (i, (mem, rev, blob, _, cues)) in rows.into_iter().enumerate() {
@@ -2622,6 +2647,37 @@ impl Engine {
 
     pub fn threshold(&self) -> f32 {
         threshold_for(&self.params, self.scorer())
+    }
+
+    /// Store the vectors computed for memories that had none of this model. They
+    /// are at hand without it, so a search does not wait for another process
+    /// to be done writing: they are stored at a later call. Whether none is left.
+    pub fn save_vectors(&mut self) -> Result<bool> {
+        if self.unsaved.is_empty() && self.unsaved_sentences.is_empty() {
+            return Ok(true);
+        }
+        let save = || -> Result<()> {
+            let tx = self.begin()?;
+            // Not for a text that has been edited since.
+            let q = "UPDATE memories SET embedding = ?1, model = ?2 WHERE id = ?3 AND text = ?4";
+            for v in &self.unsaved {
+                self.conn.prepare_cached(q)?.execute(params![v.blob, v.model, v.id, v.text])?;
+            }
+            for (place, tag, made) in &self.unsaved_sentences {
+                sentence::write(&self.conn, *place, tag, std::slice::from_ref(made))?;
+            }
+            tx.map_or(Ok(()), |tx| tx.commit())?;
+            Ok(())
+        };
+        match self.briefly(save) {
+            Ok(()) => {
+                self.unsaved.clear();
+                self.unsaved_sentences.clear();
+            }
+            Err(e) if is_busy(&e) => return Ok(false),
+            Err(e) => return Err(e),
+        }
+        Ok(true)
     }
 
     /// Candidates for `query` and what it says about time: the window a time
@@ -3360,11 +3416,33 @@ impl Engine {
             v.read(&self.conn, place, ns, model.tag(), &todo)?;
             todo = lacking(&v);
         }
-        if (1..=ENCODE_NOW).contains(&todo.len()) {
-            self.encode(place, model, &todo.iter().map(|t| t.0).collect::<Vec<_>>())?;
-            v.read(&self.conn, place, ns, model.tag(), &todo)?;
-            todo = lacking(&v);
+        let now: Vec<i64> = match (1..=ENCODE_NOW).contains(&todo.len()) {
+            true => todo.iter().map(|t| t.0).collect(),
+            false => Vec::new(),
+        };
+        if !now.is_empty() {
+            let made = self.encode(model, &now)?;
+            // Not waited for: the search has them either way (`save_vectors`).
+            let stored = self.briefly(|| sentence::write(&self.conn, place, model.tag(), &made));
+            match stored {
+                Ok(()) => v.read(&self.conn, place, ns, model.tag(), &todo)?,
+                Err(x) if is_busy(&x) => {
+                    for m in made {
+                        if let Some((_, rev)) = todo.iter().find(|t| t.0 == m.id()) {
+                            v.hold(&m, *rev);
+                        }
+                        self.unsaved_sentences.push((place, model.tag().to_string(), m));
+                    }
+                }
+                Err(x) => return Err(x),
+            }
         }
+        let idx = self.indexes.get(ns).expect("loaded above");
+        let lacking = |v: &Vectors| -> Vec<(i64, i64)> {
+            let live = idx.docs.iter().filter(|d| d.alive && !v.has(d.mem.id, d.rev));
+            live.map(|d| (d.mem.id, d.rev)).collect()
+        };
+        let todo = lacking(&v);
         // Those of old memories with cues are made in the background; until
         // then the vector of the text alone serves.
         let has_cues = |d: &&Doc| d.alive && d.cues.is_some() && v.has(d.mem.id, d.rev) && !v.cued(d.mem.id);
@@ -3380,15 +3458,18 @@ impl Engine {
         Ok(ready)
     }
 
-    /// Make and store the vectors of `model` of memories `ids`.
-    fn encode(&self, place: Place, model: &dyn Encode, ids: &[i64]) -> Result<()> {
+    /// The vectors of `model` of memories `ids`.
+    fn encode(&self, model: &dyn Encode, ids: &[i64]) -> Result<Vec<sentence::Made>> {
         let mut s =
             self.conn.prepare_cached("SELECT id, text, key, tags, cues FROM memories WHERE id = ?1")?;
         let mut rows: Vec<sentence::Bare> = Vec::new();
         for id in ids {
             rows.extend(s.query_row([id], sentence::bare_of).optional()?);
         }
-        sentence::store(&self.conn, place, model, &rows)
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        sentence::make(model, rows)
     }
 
     /// `by_rank`, where before the reranker is there the other wordings of the
@@ -4808,8 +4889,14 @@ impl Engine {
         Ok(())
     }
 
-    pub fn lock_wait(&self) -> std::time::Duration {
-        self.lock_wait.get()
+    /// `f`, which waits `busy::BRIEF` at most for another process that is
+    /// writing: for what a search only writes down besides.
+    pub fn briefly<T>(&self, f: impl FnOnce() -> T) -> T {
+        let asked = self.lock_wait.get();
+        let _ = busy::wait(&self.conn, busy::BRIEF.min(asked));
+        let r = f();
+        let _ = busy::wait(&self.conn, asked);
+        r
     }
 
     /// The database, for provenance checks (`stale`).
@@ -7781,6 +7868,40 @@ pub mod tests {
         a.conn.execute_batch("COMMIT").unwrap();
         let without = "SELECT count(*) FROM memories WHERE embedding IS NULL";
         assert_eq!(b.conn.query_row(without, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A search computes the vectors that notes lack. It must not wait out
+    /// another process to store them, nor lose them for that.
+    #[test]
+    fn a_search_does_not_wait_to_store_vectors() {
+        let (path, dir) = temp_db("unstored");
+        let mut a = Engine::open(&path, Some(Arc::new(Bow))).unwrap();
+        a.set_encoder(crate::sentence::tests::Fake::new("fake"), None);
+        a.wait_for_lock(busy::ASKED).unwrap();
+        a.remember("d", "The first note is about apples", None, &[], None).unwrap();
+        a.recall_asked(&["d"], "apples", 5, false).unwrap();
+        // Saved without a model, as by a hook that has none.
+        let mut b = Engine::open(&path, None).unwrap();
+        b.remember("d", "The second note is about pears", None, &[], None).unwrap();
+        let lacking = |c: &rusqlite::Connection| -> (i64, i64) {
+            let q = "SELECT count(*) - count(embedding), count(*) - count(enc) FROM memories";
+            c.query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+        };
+        let other = rusqlite::Connection::open(&path).unwrap();
+        let before = lacking(&other);
+        assert!(before.0 == 1 && before.1 > 0, "{before:?}");
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let t = std::time::Instant::now();
+        let (hits, close) = a.recall_asked(&["d"], "pears", 5, false).unwrap();
+        let found: Vec<&Hit> = hits.iter().chain(&close.hits).collect();
+        assert!(t.elapsed() < std::time::Duration::from_secs(4), "{:?}", t.elapsed());
+        assert!(found.iter().any(|h| h.memory.text.contains("pears")), "{found:?}");
+        assert!(!a.save_vectors().unwrap());
+        assert_eq!(lacking(&other), before);
+        other.execute_batch("COMMIT").unwrap();
+        assert!(a.save_vectors().unwrap());
+        assert_eq!(lacking(&other), (0, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

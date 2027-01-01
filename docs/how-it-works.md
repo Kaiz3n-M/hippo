@@ -1071,6 +1071,13 @@ A `recall` in the first moments of a server waits until they are loaded, at most
 five seconds, so that it gets the same order as later ones; it does not wait
 while they are still being downloaded.
 
+<a id="a-locked-database"></a>
+A `recall` does not wait for another process that is writing to the database. Reading goes on beside a write, and what the server only writes down besides is given 200 ms, then put off:
+vectors it computed for notes that had none (it searches with them all the same, and stores them at a later call), its note for `hippo-mem last` (written with the next one, or when the
+server ends; a server that is killed loses those still waiting), and that it told a piece of news (it tells it again). One thing is still waited for, up to 15 s a step: taking in a team file
+that changed, as a teammate may have deleted or replaced a note in it. If the database stays locked past that, the reply comes without what is new in the file. `remember` and `forget` wait
+as before.
+
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name
 checks read the memory's own words, and for a question that asks for an

@@ -27,7 +27,7 @@ use anyhow::Result;
 use regex::Regex;
 use rusqlite::{Connection, params};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -303,7 +303,7 @@ pub mod flag {
 }
 
 /// One time hippo spoke, or could have.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Note {
     /// Empty when several sessions ran and it is not known which this was.
     session: String,
@@ -506,11 +506,14 @@ fn ready(conn: &Connection) -> Result<bool> {
 /// None where nothing is written down.
 pub fn seen(conn: &Connection, session: &str) -> HashSet<i64> {
     let q = format!(
-        "SELECT i.id FROM receipt_items i JOIN receipts r ON r.seq = i.seq
-         WHERE r.session = ?1 AND i.why = 'shown' AND instr(r.flags, '{}') = 0 AND r.seq >= coalesce(
-           (SELECT max(seq) FROM receipts WHERE session = ?1 AND via = 'start' AND instr(flags, '{}') = 0), 0)",
-        flag::SUBAGENT,
-        flag::RESUMED
+        // `at` too: a server writes a note late when the database was locked.
+        "WITH since AS (SELECT seq, at FROM receipts WHERE session = ?1 AND via = 'start' AND instr(flags, '{}') = 0
+           ORDER BY seq DESC LIMIT 1)
+         SELECT i.id FROM receipt_items i JOIN receipts r ON r.seq = i.seq
+         WHERE r.session = ?1 AND i.why = 'shown' AND instr(r.flags, '{}') = 0
+           AND r.seq >= coalesce((SELECT seq FROM since), 0) AND r.at >= coalesce((SELECT at FROM since), 0)",
+        flag::RESUMED,
+        flag::SUBAGENT
     );
     let read = || conn.prepare_cached(&q)?.query_map([session], |r| r.get(0))?.collect();
     let found: rusqlite::Result<HashSet<i64>> = read();
@@ -538,7 +541,14 @@ pub fn missed(conn: &Connection, session: &str, ids: impl Iterator<Item = i64>) 
 
 /// A note of the MCP server, once the reply is made. `running` are the
 /// sessions that hooks saw here lately: the one, or none that is known.
-pub fn from_server(engine: &Mutex<Engine>, mut n: Note, running: Vec<String>, server: &str, reply: &str) {
+pub fn from_server(
+    engine: &Mutex<Engine>,
+    unwritten: &Unwritten,
+    mut n: Note,
+    running: Vec<String>,
+    server: &str,
+    reply: &str,
+) {
     n.session = match running.as_slice() {
         [] => server.into(),
         [one] => one.clone(),
@@ -548,16 +558,63 @@ pub fn from_server(engine: &Mutex<Engine>, mut n: Note, running: Vec<String>, se
     if n.via == Via::Remember && n.items.is_empty() {
         return;
     }
-    let e = lock(engine);
-    let before = e.conn().total_changes();
-    // The reply is ready: it is not held back as long as a save is.
-    let asked = e.lock_wait();
-    let _ = e.wait_for_lock(crate::busy::WAIT.min(asked));
-    if let Err(x) = n.write(e.conn(), None) {
-        eprintln!("hippo-mem: no note for `hippo-mem last`: {x:#}");
+    let mut e = lock(engine);
+    unwritten.push(n);
+    // The reply is ready: it is not held back for this.
+    unwritten.write(&mut e);
+}
+
+/// What a server could not write down after a reply, as another process held the
+/// database: its notes, which go with the next one's, or when it ends.
+#[derive(Default)]
+pub struct Unwritten(Mutex<VecDeque<Note>>);
+
+/// Notes kept waiting, the latest.
+const WAITING: usize = 200;
+
+impl Unwritten {
+    pub fn push(&self, n: Note) {
+        let mut q = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        q.push_back(n);
+        if q.len() > WAITING {
+            q.pop_front();
+        }
     }
-    let _ = e.wait_for_lock(asked);
-    e.noted.set(e.noted.get() + e.conn().total_changes() - before);
+
+    /// Write what waits, oldest first, up to where another process is in the way.
+    pub fn write(&self, e: &mut Engine) {
+        if let Err(x) = e.save_vectors() {
+            eprintln!("hippo-mem: vectors not stored: {x:#}");
+        }
+        let mut q = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        let before = e.conn().total_changes();
+        e.briefly(|| {
+            while let Some(n) = q.front() {
+                if let Err(x) = n.clone().write(e.conn(), None) {
+                    if crate::engine::is_busy(&x) {
+                        break;
+                    }
+                    eprintln!("hippo-mem: no note for `hippo-mem last`: {x:#}");
+                }
+                q.pop_front();
+            }
+        });
+        e.noted.set(e.noted.get() + e.conn().total_changes() - before);
+    }
+
+    /// The server ends: one more try, as long as a save would take.
+    pub fn at_the_end(&self, engine: &Mutex<Engine>) {
+        let mut e = lock(engine);
+        self.write(&mut e);
+        let left = std::mem::take(&mut *self.0.lock().unwrap_or_else(|p| p.into_inner()));
+        let _ = e.wait_for_lock(crate::busy::WAIT);
+        for n in left {
+            if let Err(x) = n.write(e.conn(), None) {
+                eprintln!("hippo-mem: no note for `hippo-mem last`: {x:#}");
+                break;
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------- reading them
@@ -1520,7 +1577,7 @@ mod tests {
         // The server's own notes, between those of a hook.
         for _ in 0..3 {
             let n = Note::begin(&other, "", "p", Via::Recall);
-            from_server(&server, n, vec![], "mcp-1", "#1 Tea is in the kitchen");
+            from_server(&server, &Unwritten::default(), n, vec![], "mcp-1", "#1 Tea is in the kitchen");
             note();
             assert!(!looks());
         }
@@ -1542,5 +1599,21 @@ mod tests {
         assert!(mark(&other).is_none() && finds("Bread is in the pantry"));
         drop(server);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_note_written_late_is_not_taken_for_one_after_a_compaction() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let id = e.remember("p", "Tea is in the kitchen", None, &[], None).unwrap().id;
+        let mut late = Note::begin(e.conn(), "s", "p", Via::Recall);
+        late.shown([id]);
+        std::thread::sleep(Duration::from_millis(20));
+        Note::begin(e.conn(), "s", "p", Via::Start).write(e.conn(), None).unwrap();
+        late.clone().write(e.conn(), None).unwrap();
+        assert!(seen(e.conn(), "s").is_empty());
+        let mut after = Note::begin(e.conn(), "s", "p", Via::Recall);
+        after.shown([id]);
+        after.write(e.conn(), None).unwrap();
+        assert!(seen(e.conn(), "s").contains(&id));
     }
 }

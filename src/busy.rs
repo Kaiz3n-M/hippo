@@ -18,6 +18,9 @@ pub const WAIT: Duration = Duration::from_secs(5);
 /// command line). MCP clients commonly
 /// give a call a minute.
 pub const ASKED: Duration = Duration::from_secs(15);
+/// How long a search waits to write down what can as well be written later:
+/// most locks are gone by then, and the reply is not held up for the rest.
+pub const BRIEF: Duration = Duration::from_millis(200);
 /// The longest wait between two tries.
 const STEP: Duration = Duration::from_millis(16);
 
