@@ -16,7 +16,9 @@
 ### Fixed
 
 - **A session start while another process held the write lock could leave a rule that the team had taken back in your rule file, and say nothing,** so that the agent, which had read the file,
-  still followed it. The start now names such rules as no longer holding.
+  still followed it. The start now names such rules as no longer holding. Under such a lock one that you also have as a rule for all projects in slightly other words, or in a
+  longer line of `CLAUDE.md`, can still be named by mistake.
+- **A rule taken back was named as no longer holding although you have it in your own `CLAUDE.md` or rules,** in the same words. It is no longer named then.
 - **After a compaction or `/clear` a known mistake was not stopped again** where another process held the write lock and the team's file had changed (0.40.0).
 - **A lock of a tenth of a second could make a session start or a prompt skip** the facts read from the manifests, or answer without writing a changed team file down: a hook that found another
   process writing gave each write 50 ms. A hook now has 300 ms for all of them together. With the lock held a session start takes 0.3 s with 1,000 notes and 0.8 s with 50,000, a prompt 0.5 s
