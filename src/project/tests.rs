@@ -258,12 +258,190 @@ fn a_repository_that_comes_back() {
     assert_eq!(p.ns, "x/shop");
     let said = take_news(e.conn(), &p).unwrap().unwrap();
     assert!(said.contains("\"x/shop\", because \"shop\" is another repository"), "{said}");
-    // One without a remote says nothing against it: taken for it, and said.
+    // One without a remote may be anything: not taken for it, and said.
     let p = enter(&mut e, &d.repo("c/shop", ""));
-    assert_eq!(p.ns, "shop");
+    assert_eq!(p.ns, "c/shop");
+    assert_eq!(sees(&mut e, "c/shop"), [] as [i64; 0]);
     let said = take_news(e.conn(), &p).unwrap().unwrap();
-    assert!(said.contains("was taken for the one that was at") && said.contains("project use"), "{said}");
+    assert!(said.contains("1 memory under it is not shown") && said.contains("project use shop`"), "{said}");
     assert_eq!(take_news(e.conn(), &p).unwrap(), None, "said once");
+}
+
+/// The repository at `rel` is deleted and another made there.
+fn replace(d: &Dir, rel: &str, url: &str) -> bool {
+    let was = birth(&d.at(rel).join(".git"));
+    fs::remove_dir_all(d.at(rel)).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    d.repo(rel, url);
+    // Without a time of its making, or with that of the one before, nothing tells them apart.
+    let is = birth(&d.at(rel).join(".git"));
+    !is.is_empty() && is != was
+}
+
+const NONE: [i64; 0] = [];
+
+#[test]
+fn another_repository_in_the_same_folder_gets_nothing_of_the_first() {
+    let acme = "https://github.com/acme/app";
+    for (was, is) in [(acme, "git@github.com:initech/other.git"), (acme, ""), ("", acme), ("", "")] {
+        let (d, mut e) = (Dir::new("replaced"), engine());
+        let app = d.repo("w/app", was);
+        enter(&mut e, &app);
+        let plain = save(&mut e, "app", "a secret fact", Some("k"));
+        // One with the folder written down beside it.
+        let noted = save_old(&mut e, &app, "a fact with code");
+        if !replace(&d, "w/app", is) {
+            return;
+        }
+        let p = enter(&mut e, &app);
+        assert_ne!(p.ns, "app", "{was} {is}");
+        assert_eq!(sees(&mut e, &p.ns), NONE, "{was} {is}");
+        let said = take_news(e.conn(), &p).unwrap().unwrap();
+        assert!(said.contains("2 memories under it are not shown"), "{said}");
+        assert!(said.contains("project use app`") && !said.contains("older hippo"), "{said}");
+        assert!(!said.contains(PAST), "{said}");
+        assert!(!describe(e.conn(), &p).unwrap().contains(PAST));
+        // Nor does a third, elsewhere, whatever its remote.
+        let third = enter(&mut e, &d.repo("x/app", "https://github.com/third/app"));
+        assert_eq!(sees(&mut e, &third.ns), NONE);
+        // A remote it gets later is no proof, and it keeps its name.
+        d.origin("w/app/.git", "https://github.com/me/app");
+        assert_eq!(ns(&e, &app), p.ns);
+        // As the user is told: all of it is this one's, where it was saved too.
+        let p = enter(&mut e, &app);
+        use_name(e.conn(), p.place.as_ref().unwrap(), "app").unwrap();
+        let p = enter(&mut e, &app);
+        assert_eq!((p.ns.as_str(), sees(&mut e, "app")), ("app", vec![plain, noted]));
+        assert!(is_one(e.conn(), "app"));
+    }
+}
+
+#[test]
+fn the_first_repository_comes_back_to_its_folder() {
+    let acme = "https://github.com/acme/app";
+    let (d, mut e) = (Dir::new("returns"), engine());
+    let app = d.repo("w/app", acme);
+    enter(&mut e, &app);
+    let id = save_old(&mut e, &app, "a fact");
+    if !replace(&d, "w/app", "https://github.com/initech/app") {
+        return;
+    }
+    assert_eq!(enter(&mut e, &app).ns, "initech/app");
+    let other = save_old(&mut e, &app, "a fact of the other");
+    e.move_to(&[other], "initech/app").unwrap();
+    // Cloned again elsewhere, and there.
+    enter(&mut e, &d.repo("x/app", acme));
+    assert_eq!(sees(&mut e, "app"), [id]);
+    replace(&d, "w/app", "git@github.com:acme/app.git");
+    assert_eq!(enter(&mut e, &app).ns, "app");
+    assert_eq!(sees(&mut e, "app"), [id]);
+}
+
+#[test]
+fn a_moved_repository_keeps_what_it_saved_where_it_was() {
+    let (d, mut e) = (Dir::new("moved"), engine());
+    let app = d.repo("w/app", "");
+    if birth(&app).is_empty() {
+        return;
+    }
+    enter(&mut e, &app);
+    let id = save_old(&mut e, &app, "a fact");
+    fs::rename(&app, d.at("w/old")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    d.repo("w/app", "https://github.com/x/app");
+    // Whichever is opened first.
+    for dir in ["w/app", "w/old", "w/app"] {
+        let p = enter(&mut e, &d.at(dir));
+        assert_eq!(p.ns == "app", dir == "w/old", "{dir}");
+        assert_eq!(sees(&mut e, &p.ns).contains(&id), dir == "w/old", "{dir}");
+    }
+}
+
+#[test]
+fn a_store_in_which_043_gave_them_away() {
+    let (d, mut e) = (Dir::new("damaged"), engine());
+    let app = d.repo("w/app", "https://github.com/initech/app");
+    let id = save(&mut e, "app", "a fact of a repository that is gone", None);
+    let since = made(&birth(&app.join(".git")));
+    let at = |e: &Engine, t: i64| {
+        e.conn().execute("UPDATE memories SET created_at = ?1 WHERE id = ?2", [t, id]).unwrap();
+    };
+    e.conn().execute_batch(SCHEMA).unwrap();
+    let p = locate(&app).unwrap();
+    write(e.conn(), &[], &p, "initech/app").unwrap();
+    e.conn().execute_batch("UPDATE project_names SET upto = 99; UPDATE project_dirs SET told = 1").unwrap();
+    let Some(since) = since else { return };
+    at(&e, since - 1000);
+    let p = enter(&mut e, &app);
+    assert_eq!(sees(&mut e, "initech/app"), NONE);
+    let said = take_news(e.conn(), &p).unwrap().unwrap();
+    assert!(said.contains("older than this repository") && said.contains("project use app`"), "{said}");
+    assert_eq!(take_news(e.conn(), &p).unwrap(), None, "said once");
+    // What is younger than it was saved here, before it got another name.
+    at(&e, since + 10);
+    enter(&mut e, &app);
+    assert_eq!(sees(&mut e, "initech/app"), [id]);
+}
+
+#[test]
+fn a_name_that_was_left_takes_its_memories_along() {
+    let (d, mut e) = (Dir::new("left"), engine());
+    let p = enter(&mut e, &d.repo("a/app", ""));
+    let id = save(&mut e, "app", "a fact", None);
+    use_name(e.conn(), p.place.as_ref().unwrap(), "duo").unwrap();
+    enter(&mut e, &d.repo("b/app", ""));
+    assert_eq!(sees(&mut e, "app"), NONE);
+    enter(&mut e, &d.at("a/app"));
+    assert_eq!(sees(&mut e, "duo"), [id]);
+}
+
+#[test]
+fn a_copy_without_a_remote_is_known_by_its_commits() {
+    let git = |dir: &Path, args: &[&str]| {
+        let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    };
+    if std::process::Command::new("git").arg("--version").output().is_err() {
+        return;
+    }
+    let (d, mut e) = (Dir::new("copy"), engine());
+    let app = d.at("w/app");
+    fs::create_dir_all(&app).unwrap();
+    git(&app, &["init", "-q"]);
+    fs::write(app.join("run.sh"), "true\n").unwrap();
+    git(&app, &["add", "."]);
+    let who = ["-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"];
+    git(&app, &[&who[..], &["commit", "-q", "-m", "a"]].concat());
+    enter(&mut e, &app);
+    let id = save(&mut e, "app", "A fact: start it with `run.sh`", None);
+    // Restored to another disk: nothing of its `.git` is as it was but what is in it.
+    fs::create_dir_all(d.at("new")).unwrap();
+    git(&d.0, &["clone", "-q", "--bare", "w/app", "kept"]);
+    fs::remove_dir_all(&app).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    for at in ["new/app", "w/app"] {
+        git(&d.0, &["clone", "-q", "kept", at]);
+        git(&d.at(at), &["remote", "remove", "origin"]);
+        assert_eq!(enter(&mut e, &d.at(at)).ns, "app", "{at}");
+        assert_eq!(sees(&mut e, "app"), [id]);
+        fs::remove_dir_all(d.at(at)).unwrap();
+    }
+}
+
+#[test]
+fn what_was_saved_before_the_folder_was_a_repository_is_told() {
+    let (d, mut e) = (Dir::new("becomes"), engine());
+    let notes = d.at("notes");
+    fs::create_dir_all(&notes).unwrap();
+    let id = save(&mut e, DEFAULT, "a fact", None);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let p = enter(&mut e, &d.repo("notes", ""));
+    let Some((a, b)) = made(&birth(&notes)).zip(made(&birth(&notes.join(".git")))) else { return };
+    if a < b {
+        let said = take_news(e.conn(), &p).unwrap().unwrap();
+        assert!(said.contains(&format!("`hippo-mem project move {id}`")), "{said}");
+    }
+    assert_eq!(take_news(e.conn(), &p).unwrap(), None);
 }
 
 #[cfg(unix)]

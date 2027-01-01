@@ -52,6 +52,7 @@ impl Home {
             id,
             cwd: "/x".into(),
             own: true,
+            other: false,
             names: vec!["shop".into()],
         };
         Ask { sessions: ids.into_iter().map(past).collect(), since: None, limit: None, ignored: vec![] }
