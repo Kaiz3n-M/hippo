@@ -2878,6 +2878,9 @@ async fn run() -> Result<()> {
             ending.at_the_end();
         }
         Cmd::Remember { text: words, key, global, replaces, share, expires, cues, paths, json } => {
+            if key.as_deref().is_some_and(|k| k.trim().is_empty()) {
+                anyhow::bail!("--key is empty: give a name such as \"user.city\", or leave --key out");
+            }
             let mut text = one_text(&words, key.is_some())?;
             let globs = paths::cleaned(&paths)?;
             anyhow::ensure!(

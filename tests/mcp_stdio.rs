@@ -104,6 +104,16 @@ fn serves_tools_over_stdio() {
         true,
     );
     assert!(bad.to_string().contains("not a duration"), "{bad}");
+    for (id, args, why) in [
+        (12, json!({"text":"The atlas API moves soon","expires":"2020-01-01"}), "has already ended"),
+        (13, json!({"text":"The atlas API moves soon","key":""}), "key is empty"),
+    ] {
+        let bad = rpc(
+            json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":"remember","arguments":args}}),
+            true,
+        );
+        assert!(bad.to_string().contains(why), "{bad}");
+    }
 
     drop(stdin);
     child.wait().unwrap();

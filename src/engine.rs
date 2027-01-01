@@ -740,7 +740,13 @@ impl Expiry {
             _ => {}
         }
         if let Some(day) = crate::when::parse_day(&s) {
-            return Ok(Self { at: Some(crate::day::start(day + 1)), session: None });
+            let at = crate::day::start(day + 1);
+            if at <= now {
+                bail!(
+                    "expires: {s:?} has already ended: give today or a later day, or a duration such as \"7d\""
+                );
+            }
+            return Ok(Self { at: Some(at), session: None });
         }
         let (num, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len()));
         let n: i64 = num.parse().map_err(|_| anyhow::anyhow!("expires: {s:?} is not a duration"))?;

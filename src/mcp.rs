@@ -1367,6 +1367,10 @@ impl Hippo {
         Parameters(a): Parameters<RememberArgs>,
         meta: rmcp::model::RequestMetaObject,
     ) -> Result<CallToolResult, McpError> {
+        if a.key.as_deref().is_some_and(|k| k.trim().is_empty()) {
+            let said = "key is empty: give a name such as \"user.city\", or leave key out";
+            return Err(McpError::invalid_params(said, None));
+        }
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
         self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),

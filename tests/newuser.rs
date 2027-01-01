@@ -95,6 +95,30 @@ fn an_agents_shell_cannot_widen_what_is_saved_or_sent() {
 }
 
 #[test]
+fn an_ended_expiry_and_an_empty_key_are_refused() {
+    let p = Place::new("values");
+    for (args, why) in [
+        (["--expires", "2020-01-01"], "has already ended"),
+        (["--key", ""], "--key is empty"),
+        (["--key", "  "], "--key is empty"),
+    ] {
+        let (ok, said) = p.run(&["remember", "The lamp is red", args[0], args[1]]);
+        assert!(!ok && said.contains(why), "{args:?}: {said}");
+    }
+    assert!(p.ok(&["list"]).trim().is_empty() || !p.ok(&["list"]).contains("lamp"));
+    p.ok(&["remember", "The lamp is blue", "--expires", "2999-01-01"]);
+    // An import with an empty key keeps the note, without one.
+    let file = p.0.join("notes.jsonl");
+    std::fs::write(&file, "{\"text\": \"The chair is green\", \"key\": \"\", \"namespace\": \"shop\"}\n")
+        .unwrap();
+    p.ok(&["import", file.to_str().unwrap()]);
+    let all = p.ok(&["list", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&all).unwrap();
+    let chair = v["memories"].as_array().unwrap().iter().find(|m| m["text"] == "The chair is green");
+    assert!(chair.unwrap()["key"].is_null(), "{all}");
+}
+
+#[test]
 fn recall_shows_the_closest_to_a_person_too() {
     let p = Place::new("close");
     assert_eq!(p.ok(&["recall", "which port"]).trim(), "no memory");
