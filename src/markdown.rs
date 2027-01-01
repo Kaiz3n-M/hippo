@@ -61,7 +61,7 @@ pub fn export(engine: &mut Engine, only: Option<&str>) -> Result<(BTreeMap<Strin
     let files = by
         .into_iter()
         .map(|(ns, kinds)| {
-            let mut out = format!("## {ns}\n\n");
+            let mut out = format!("## {}\n\n", crate::visible::text(&ns).replace('\n', " "));
             for ((_, title), all) in kinds {
                 out.push_str(&format!("**{title}**\n\n"));
                 all.iter().for_each(|v| out.push_str(&entry(v)));

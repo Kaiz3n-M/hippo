@@ -1893,7 +1893,7 @@ their neighbours look:
 Of the selectors from U+E0100 up, a text with more than eight loses all: with one
 of 240 after each ideograph a whole message could hide there. What stays can
 still carry a little that is not seen, such as the choice between two joiners
-after an Arabic letter: a code that says nothing to an agent unless a text that
+after an Arabic letter, or marks anywhere in a line that has one: a code that says nothing to an agent unless a text that
 you do see tells it how to read it.
 
 Zero-width spaces and soft hyphens go, as they do at import, also in Thai and
