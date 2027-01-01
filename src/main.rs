@@ -3293,8 +3293,15 @@ async fn run() -> Result<()> {
                 let waits = waiting::naming(engine.conn(), &about)?;
                 if chosen.is_some() {
                     named_waits = waits.iter().map(|w| w.id).collect();
-                } else if !waits.is_empty() {
-                    let ids: Vec<String> = waits.iter().map(|w| format!("w{}", w.id)).collect();
+                }
+                // Found by a part of a word only, so not in the list above.
+                let listed = about::candidates(&mut engine, &ns, &about)?;
+                let ids: Vec<String> = waits
+                    .iter()
+                    .filter(|w| chosen.is_none() && listed.iter().all(|f| f.mem.id != waiting::FROM + w.id))
+                    .map(|w| format!("w{}", w.id))
+                    .collect();
+                if !ids.is_empty() {
                     println!(
                         "\nWhat waits for your yes names it too: {0} (hippo-mem review). To delete: hippo-mem review \
                          drop {0}",

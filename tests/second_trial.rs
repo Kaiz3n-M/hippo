@@ -84,6 +84,43 @@ fn what_replaces_a_note_keeps_its_key() {
     assert!(listed.contains("[backups] Backups go to Cork") && !listed.contains("Leeds"), "{listed}");
 }
 
+#[test]
+fn forget_about_finds_what_ended_and_what_waits_and_leaves_no_trace() {
+    let d = dir("about");
+    let d = &d.0;
+    run(d, &["remember", "Marnie Okafor pays late"]);
+    run(d, &["remember", "--key", "contact", "The contact is Marnie"]);
+    run(d, &["remember", "--key", "contact", "The contact is Bo, after Marnie"]);
+    db(d).execute("UPDATE memories SET expires_at = 100 WHERE id = 1", []).unwrap();
+    run(d, &["review", "on"]);
+    run_as(d, true, &["remember", "Marnie ships on Mondays"]);
+    let listed = run(d, &["forget", "--about", "Marnie"]);
+    assert!(listed.contains("#1 Marnie Okafor pays late") && listed.contains("(ended "), "{listed}");
+    assert!(listed.contains("w1 Marnie ships on Mondays"), "{listed}");
+    assert!(!listed.contains("What waits for your yes"), "{listed}");
+    run(d, &["forget", "1", "3", "--with-older"]);
+    run(d, &["review", "drop", "w1"]);
+    let c = db(d);
+    let tables: Vec<String> = c
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    for t in tables {
+        let Ok(mut q) = c.prepare(&format!("SELECT * FROM \"{t}\"")) else { continue };
+        let n = q.column_count();
+        let mut rows = q.query([]).unwrap();
+        while let Some(r) = rows.next().unwrap() {
+            for i in 0..n {
+                let v = format!("{:?}", r.get_ref(i).unwrap());
+                assert!(!v.to_lowercase().contains("marnie"), "{t}: {v}");
+            }
+        }
+    }
+}
+
 /// `from`'s team file, in `to`'s repository.
 fn hand_over(from: &Path, to: &Path) {
     let file = |d: &Path| d.join("shop/.hippo/memories.jsonl");

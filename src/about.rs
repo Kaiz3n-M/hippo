@@ -12,7 +12,7 @@ use crate::engine::{Engine, Memory};
 use crate::hook::refs;
 use crate::mcp::GLOBAL;
 use crate::reach;
-use crate::{playbook, secrets, session, stack, text};
+use crate::{playbook, secrets, session, stack, text, waiting};
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, Write};
@@ -57,6 +57,8 @@ pub struct Found {
     pub old: Vec<Memory>,
     /// Shown at first.
     pub first: bool,
+    /// What it is, if not a note that holds: ended, replaced, waiting.
+    pub state: Option<String>,
 }
 
 /// Memories that may be about the subject called `names`, in project `ns` and
@@ -101,7 +103,8 @@ pub fn candidates(e: &mut Engine, ns: &str, names: &[String]) -> Result<Vec<Foun
         }
     }
     // What is close to those that name it, for what tells of it in other words.
-    let mut near: Vec<usize> = (0..all.len()).filter(|&i| names_it[i] && all[i].next.is_none()).collect();
+    let last = last_of_their_line(&all);
+    let mut near: Vec<usize> = (0..all.len()).filter(|&i| names_it[i] && last[i]).collect();
     near.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(b.cmp(&a)));
     for i in near.into_iter().take(NEAR) {
         for (id, place) in search(e, &own, &all[i].mem.text)?.into_iter().filter(|x| x.1 < NEAR) {
@@ -117,8 +120,7 @@ pub fn candidates(e: &mut Engine, ns: &str, names: &[String]) -> Result<Vec<Foun
             score[top] = score[top].max(score[i]);
         }
     }
-    // One whose end is out of sight (expired, or another's) is not listed.
-    let mut by: Vec<usize> = (0..all.len()).filter(|&i| all[i].next.is_none()).collect();
+    let mut by: Vec<usize> = (0..all.len()).filter(|&i| last[i]).collect();
     by.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(b.cmp(&a)));
     let why = ties(&all, &by, &names_it, &counts);
     let mut tied: Vec<usize> = by.iter().copied().filter(|i| why.contains_key(i)).collect();
@@ -126,7 +128,7 @@ pub fn candidates(e: &mut Engine, ns: &str, names: &[String]) -> Result<Vec<Foun
     let alike = by.iter().copied().filter(|i| !names_it[*i] && !why.contains_key(i) && score[*i] > 0.0);
     let order: Vec<usize> = by.iter().copied().filter(|&i| names_it[i]).chain(tied).chain(alike).collect();
     let mut left = SHOWN;
-    Ok(order
+    order
         .into_iter()
         .map(|i| {
             let mut old = older.remove(&i).unwrap_or_default();
@@ -144,9 +146,36 @@ pub fn candidates(e: &mut Engine, ns: &str, names: &[String]) -> Result<Vec<Foun
             }];
             let first = *left > 0;
             *left = left.saturating_sub(1);
-            Found { mem: all[i].mem.clone(), ns: all[i].ns.clone(), why, old, first }
+            Found { mem: all[i].mem.clone(), ns: all[i].ns.clone(), why, old, first, state: None }
         })
-        .collect())
+        .map(|f| Ok(Found { state: state(e, &f.mem, at[&f.mem.id], &all)?, ..f }))
+        .collect::<Result<_>>()
+}
+
+/// Which rows end their line: nothing here took their place.
+fn last_of_their_line(all: &[Row]) -> Vec<bool> {
+    let there: HashSet<i64> = all.iter().map(|r| r.mem.id).collect();
+    all.iter().map(|r| r.next.is_none_or(|n| !there.contains(&n))).collect()
+}
+
+fn state(e: &Engine, m: &Memory, i: usize, all: &[Row]) -> Result<Option<String>> {
+    if waiting::number(m.id).is_some() {
+        return Ok(Some("waiting for your review".into()));
+    }
+    if all[i].next.is_some() {
+        return Ok(Some("replaced".into()));
+    }
+    let expiry = e.expiry_of(m.id)?;
+    Ok(match expiry.at {
+        _ if expiry.session.is_some() => Some("kept for one session".into()),
+        Some(t) if t <= e.clock() => Some(format!("ended {}", crate::mcp::date(t))),
+        _ => None,
+    })
+}
+
+/// A number as it is typed: `w3` for what waits for review.
+fn number(id: i64) -> String {
+    waiting::number(id).map_or_else(|| format!("#{id}"), |w| format!("w{w}"))
 }
 
 /// `hippo-mem forget --about`: the list, and with `input`, a person's terminal,
@@ -182,7 +211,8 @@ pub fn ask(
         let (h, why) = match &f.why {
             Why::Names => ("These name it", String::new()),
             Why::Shares { word, with } => {
-                ("These are tied to it by a name or a word", format!("\n      [{word}, as in #{with}]"))
+                let with = number(*with);
+                ("These are tied to it by a name or a word", format!("\n      [{word}, as in {with}]"))
             }
             Why::Alike => ("These are only alike, and most are about something else", String::new()),
         };
@@ -192,11 +222,12 @@ pub fn ask(
         }
         writeln!(
             out,
-            "  #{}{} {} ({}){why}",
-            f.mem.id,
+            "  {}{} {} ({}){}{why}",
+            number(f.mem.id),
             of(f),
             shown(&f.mem),
-            crate::mcp::date(f.mem.created_at)
+            crate::mcp::date(f.mem.created_at),
+            f.state.as_ref().map_or(String::new(), |s| format!(" ({s})"))
         )?;
         for o in &f.old {
             writeln!(out, "      before: {}", shown(o))?;
@@ -213,6 +244,15 @@ pub fn ask(
     )?;
     let Some(input) = input else {
         writeln!(out, "To delete some of these: hippo-mem forget <number>...")?;
+        let waits: Vec<String> =
+            found.iter().filter(|f| waiting::number(f.mem.id).is_some()).map(|f| number(f.mem.id)).collect();
+        if !waits.is_empty() {
+            writeln!(
+                out,
+                "What waits for your review is dropped with: hippo-mem review drop {}",
+                waits.join(" ")
+            )?;
+        }
         return Ok(None);
     };
     let ids = loop {
@@ -220,7 +260,7 @@ pub fn ask(
             out,
             "\nChoose all in one go: one that only shares a name with a deleted one is not found again."
         )?;
-        write!(out, "Numbers to delete, such as {} (Enter for none): ", found[0].mem.id)?;
+        write!(out, "Numbers to delete, such as {} (Enter for none): ", number(found[0].mem.id))?;
         out.flush()?;
         let mut l = String::new();
         input.read_line(&mut l)?;
@@ -235,7 +275,7 @@ pub fn ask(
     };
     writeln!(out, "\nTo be deleted for good, with their older versions:")?;
     for f in found.iter().filter(|f| ids.contains(&f.mem.id)) {
-        writeln!(out, "  #{}{} {}", f.mem.id, of(f), shown(&f.mem))?;
+        writeln!(out, "  {}{} {}", number(f.mem.id), of(f), shown(&f.mem))?;
     }
     write!(out, "Delete {}? This cannot be undone. Type yes: ", many(ids.len()))?;
     out.flush()?;
@@ -252,7 +292,7 @@ pub fn ask(
         writeln!(out, "But {left}.")?;
     }
     for id in &kept {
-        writeln!(out, "#{id} was not deleted: it was changed or deleted since. Look again.")?;
+        writeln!(out, "{} was not deleted: it was changed or deleted since. Look again.", number(*id))?;
     }
     Ok((kept.len() < ids.len()).then_some(before))
 }
@@ -265,7 +305,10 @@ fn many(n: usize) -> String {
 fn chosen(line: &str, found: &[Found]) -> Result<Vec<i64>, String> {
     let mut ids = Vec::new();
     for w in line.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()) {
-        let id = w.trim_start_matches('#').parse::<i64>().ok();
+        let id = match w.strip_prefix('w') {
+            Some(n) => n.parse::<i64>().ok().map(|n| waiting::FROM + n),
+            None => w.trim_start_matches('#').parse::<i64>().ok(),
+        };
         let id = id.filter(|id| found.iter().any(|f| f.mem.id == *id)).ok_or_else(|| w.to_string())?;
         if !ids.contains(&id) {
             ids.push(id);
@@ -314,11 +357,15 @@ fn ties(all: &[Row], by: &[usize], names_it: &[bool], counts: &Counts) -> HashMa
 /// versions, and what the sessions' files quote of them. Returns those that
 /// were not deleted: gone or replaced since they were listed.
 pub fn delete(e: &mut Engine, home: &Path, ns: &str, ids: &[i64]) -> Result<Vec<i64>> {
-    let mut live: HashMap<i64, String> = HashMap::new();
-    for n in e.scope(ns) {
-        live.extend(e.list(&n, usize::MAX, None)?.into_iter().map(|m| (m.id, m.text)));
-    }
-    let there: Vec<i64> = ids.iter().copied().filter(|id| live.contains_key(id)).collect();
+    // Every note that ends its line, whether it holds or not.
+    let scope = e.scope(ns);
+    let all = rows(e, &scope)?;
+    let last = last_of_their_line(&all);
+    let mut live: HashMap<i64, String> =
+        all.into_iter().zip(last).filter(|r| r.1).map(|r| (r.0.mem.id, r.0.mem.text)).collect();
+    let (waits, ids_here): (Vec<i64>, Vec<i64>) =
+        ids.iter().copied().partition(|&id| waiting::number(id).is_some());
+    let there: Vec<i64> = ids_here.into_iter().filter(|id| live.contains_key(id)).collect();
     let mut texts = Vec::new();
     let mut gone = HashSet::new();
     let done = e.forget_each(&there, |id, g| {
@@ -328,13 +375,17 @@ pub fn delete(e: &mut Engine, home: &Path, ns: &str, ids: &[i64]) -> Result<Vec<
     });
     session::unsay(home, &texts);
     done?;
+    for id in waits {
+        if live.contains_key(&id) && waiting::drop_them(e, &[id - waiting::FROM])? > 0 {
+            gone.insert(id);
+        }
+    }
     Ok(ids.iter().copied().filter(|id| !gone.contains(id)).collect())
 }
 
 struct Row {
     mem: Memory,
     ns: String,
-    cues: String,
     next: Option<i64>,
     words: HashSet<String>,
     /// Without what stands around the words: as written, and in lower case.
@@ -342,13 +393,17 @@ struct Row {
     tokens: HashSet<String>,
 }
 
-/// Every memory of `nss`, live or replaced, but for what others may not see.
+/// All that is stored for `nss`: notes that hold, have ended or were replaced,
+/// and what waits for review. Not another project's under the same name.
 fn rows(e: &mut Engine, nss: &[String]) -> Result<Vec<Row>> {
-    let mut live = HashSet::new();
-    for ns in nss {
-        live.extend(e.list(ns, usize::MAX, None)?.into_iter().map(|m| m.id));
-    }
+    let apart = e.kept_apart()?;
     let mut out = Vec::new();
+    for w in waiting::all(e.conn())?.into_iter().filter(|w| nss.contains(&w.save.ns)) {
+        let Some(mem) = waiting::memory(e.conn(), waiting::FROM + w.id) else { continue };
+        let cues = w.save.cues.join("\n");
+        let beside = [w.save.quote, w.save.avoid].into_iter().flatten().collect::<Vec<_>>().join(" ");
+        out.push(row(mem, w.save.ns, cues, None, beside));
+    }
     for ns in nss {
         let q = format!(
             "SELECT id, text, key, tags, created_at, cues, superseded_by, coalesce({}, 0)
@@ -366,33 +421,28 @@ fn rows(e: &mut Engine, nss: &[String]) -> Result<Vec<Row>> {
                 created_at: r.get(4)?,
             };
             let cues = r.get::<_, Option<String>>(5)?.unwrap_or_default();
-            Ok(Row {
-                mem,
-                ns: ns.clone(),
-                cues,
-                next: r.get(6)?,
-                words: HashSet::new(),
-                written: HashSet::new(),
-                tokens: HashSet::new(),
-            })
-            .and_then(|row| Ok((row, r.get::<_, bool>(7)?)))
+            Ok((mem, cues, r.get::<_, Option<i64>>(6)?, r.get::<_, bool>(7)?))
         })?;
         for r in got {
-            let (mut r, made) = r?;
-            if made || (r.next.is_none() && !live.contains(&r.mem.id)) {
+            let (mem, cues, next, made) = r?;
+            if made || apart.contains(&mem.id) {
                 continue;
             }
-            let key = r.mem.key.as_deref().unwrap_or("");
             // The words it was saved from may name what it does not.
-            let quote = crate::origin::stored(e.conn(), r.mem.id).unwrap_or_default();
-            let whole = format!("{} {key} {} {} {quote}", r.mem.text, r.mem.tags.join(" "), r.cues);
-            r.words = text::terms(&whole).into_iter().collect();
-            r.written = tokens(&whole).map(|(_, w)| w.to_string()).collect();
-            r.tokens = tokens(&whole).map(|(_, w)| w.to_lowercase()).collect();
-            out.push(r);
+            let quote = crate::origin::stored(e.conn(), mem.id).unwrap_or_default();
+            out.push(row(mem, ns.clone(), cues, next, quote));
         }
     }
     Ok(out)
+}
+
+fn row(mem: Memory, ns: String, cues: String, next: Option<i64>, quote: String) -> Row {
+    let key = mem.key.as_deref().unwrap_or("");
+    let whole = format!("{} {key} {} {cues} {quote}", mem.text, mem.tags.join(" "));
+    let words = text::terms(&whole).into_iter().collect();
+    let written = tokens(&whole).map(|(_, w)| w.to_string()).collect();
+    let tokens = tokens(&whole).map(|(_, w)| w.to_lowercase()).collect();
+    Row { mem, ns, next, words, written, tokens }
 }
 
 /// From here on a tie is by a name or a code, and what is tied to that one in

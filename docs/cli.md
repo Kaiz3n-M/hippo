@@ -679,7 +679,8 @@ hippo-mem forget --about Thistlewood "Marnie Okafor"   # more names of it
 ```
 
 This lists the memories of this project, and those about you, that may be about
-it: first those that name it, then those that share a name, a code or a rare
+it, also those that have ended or were replaced and those that wait for your
+review (numbered `w1`): first those that name it, then those that share a name, a code or a rare
 word with one of these ("Marnie's workshop ships in crates stamped HX-7"), then
 those that are only alike. Each comes with its number, the reason it is there
 and its older versions. You type the numbers that are to go, see them once more

@@ -526,6 +526,7 @@ async fn subject(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
     let found = found.iter().map(|f| {
         let mut v = mem_json(&f.mem, &f.ns);
         v["first"] = json!(f.first);
+        v["state"] = json!(f.state);
         v["old"] = f.old.iter().map(|m| mem_json(m, &f.ns)).collect();
         match &f.why {
             about::Why::Names => v["why"] = json!("names"),

@@ -1853,7 +1853,10 @@ and import them again. [What forgetting clears](forgetting.md) lists the rest.
 
 **Forgetting a subject** (`src/about.rs`). `hippo-mem forget --about` and the
 Forget page look for memories that may be about something, for you to choose
-from. No model writes or judges anything. First come those that have the name,
+from. It goes through all that is stored for the project and about you: what
+holds, what has ended or is kept for one session, and what waits for review.
+Other projects are not searched, nor the search of past sessions. No model writes
+or judges anything. First come those that have the name,
 a rare word of it, or an abbreviation in capitals, in the text, key, tags, cues
 or an older version. Then those tied to one of these: by a name, a code or a
 file both have and at most eight memories do, by two such words, or by one that
