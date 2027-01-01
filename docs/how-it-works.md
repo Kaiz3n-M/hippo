@@ -1074,9 +1074,12 @@ while they are still being downloaded.
 <a id="a-locked-database"></a>
 A `recall` does not wait for another process that is writing to the database. Reading goes on beside a write, and what the server only writes down besides is given 200 ms, then put off:
 vectors it computed for notes that had none (it searches with them all the same, and stores them at a later call), its note for `hippo-mem last` (written with the next one, or when the
-server ends; a server that is killed loses those still waiting), and that it told a piece of news (it tells it again). One thing is still waited for, up to 15 s a step: taking in a team file
-that changed, as a teammate may have deleted or replaced a note in it. If the database stays locked past that, the reply comes without what is new in the file. `remember` and `forget` wait
-as before.
+server ends; a server that is killed loses those still waiting), and that it told a piece of news (it tells it again).
+
+A team file that changed is not left for later, as a teammate may have deleted or replaced a note in it. Where it can't be taken in for the lock, `recall` and `list` copy the database into
+memory, take the file in there as a sync does, and answer from the copy. What the file deletes, replaces or brings back is so in that reply, and neither the database nor the file is written;
+a later call takes the file in. Notes that are new in the file are left out, as their numbers are not theirs yet, and the reply says so. Should the copy fail, the call waits for the lock as
+before. `remember` and `forget` wait, and so does `hippo-mem` on the command line.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name

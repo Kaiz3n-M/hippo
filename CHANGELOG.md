@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`recall` and `list` waited about 15 s when a changed team file had to be taken in while another process held the write lock,** and then answered from what was there before, notes that
+  the file had deleted or replaced included. They now answer from a copy of the database in memory that has the file taken in: nothing the file deletes or replaces is shown, notes that
+  are new in it are left out and the reply says so, and the database takes the file in at a later call. About half a second in place of 15 s with up to 10,000 notes, 1 s with 50,000
+  ([details](docs/how-it-works.md#a-locked-database)).
+
 ## 0.38.0
 
 ### Fixed

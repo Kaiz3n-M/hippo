@@ -1129,6 +1129,32 @@ impl Hippo {
         }
     }
 
+    /// `team_sync` for `recall` and `list`, which do not wait for another process
+    /// that is writing. Where the file can't be taken in for that, the reply is to
+    /// come from the server returned, over a copy of the database that has it
+    /// (`team::ahead`), with whether notes are left out of that.
+    fn team_ahead(&self, e: &mut Engine) -> Option<(Hippo, bool)> {
+        let (root, ns) = (self.repo.as_deref()?, &self.namespace);
+        let x = e.briefly_mut(|e| crate::team::maybe_sync(e, ns, root)).err()?;
+        if !crate::engine::is_busy(&x) {
+            eprintln!("hippo-mem team: {x:#}");
+            return None;
+        }
+        match crate::team::ahead(e, ns, root) {
+            // No model in model mode: what it writes down would be lost with the copy.
+            Ok((copy, more)) => {
+                let engine = Arc::new(Mutex::new(copy));
+                Some((Hippo { engine, repo: None, llm: None, ..self.clone() }, more))
+            }
+            // Then it is waited for: a reply without it may show what it deletes.
+            Err(x) => {
+                eprintln!("hippo-mem team: {x:#}");
+                self.team_sync(e, ns);
+                None
+            }
+        }
+    }
+
     /// Once: what took the place of a shared memory and is not shared.
     fn alone(&self, e: &Engine) -> String {
         let said = e.briefly(|| crate::team::take_alone(e, &self.namespace)).unwrap_or_default();
@@ -1236,9 +1262,6 @@ impl Hippo {
         a: &mut RecallArgs,
         nss: &[&str],
     ) -> Result<Option<String>, McpError> {
-        if nss.contains(&self.namespace.as_str()) {
-            self.team_sync(e, &self.namespace);
-        }
         // A pasted log is not a question, and a million characters of one take
         // seconds.
         off_record::scrub(&mut a.query);
@@ -1617,6 +1640,12 @@ impl Hippo {
     fn recall_now(&self, mut a: RecallArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
         let (scope, aside) = self.search_scope(&e, a.namespace.clone()).map_err(err)?;
+        if scope.contains(&self.namespace)
+            && let Some((copy, more)) = self.team_ahead(&mut e)
+        {
+            drop(e);
+            return copy.recall_now(a).and_then(|r| not_in_yet(r, more));
+        }
         // Another project, asked for by name, is shown whole.
         let r = if !scope.contains(&self.namespace) && e.set_view_aside() {
             // Never by a model: that lets go of the engine meanwhile, and
@@ -1840,8 +1869,13 @@ impl Hippo {
 
     fn list_now(&self, a: ListArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
-        let ns = self.ns(&e, a.namespace);
-        self.team_sync(&mut e, &ns);
+        let ns = self.ns(&e, a.namespace.clone());
+        if ns == self.namespace
+            && let Some((copy, more)) = self.team_ahead(&mut e)
+        {
+            drop(e);
+            return copy.list_now(a).and_then(|r| not_in_yet(r, more));
+        }
         e.session = Some(self.session_id(&e, false));
         if ns != self.namespace {
             e.set_view_aside();
@@ -1857,6 +1891,20 @@ impl Hippo {
             |m: &Memory| if playbook::is_memory(m) { playbook::pointer(m) } else { shown_noted(m, &notes) };
         ok(mems.iter().map(show).collect::<Vec<_>>().join("\n") + &self.alone(&e))
     }
+}
+
+/// Said under a reply from a copy (`Hippo::team_ahead`) that leaves out what is
+/// new in the team's file.
+const NOT_IN_YET: &str = "(the team's file has new notes that are not in yet, as another process is writing \
+     to the database: ask again in a moment for them)";
+
+/// `r`, with `NOT_IN_YET` if `more` is left out of it.
+fn not_in_yet(r: CallToolResult, more: bool) -> Result<CallToolResult, McpError> {
+    if !more {
+        return Ok(r);
+    }
+    let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
+    ok(format!("{said}\n{NOT_IN_YET}"))
 }
 
 #[tool_handler(router = self.tool_router)]

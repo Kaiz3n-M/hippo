@@ -1538,6 +1538,9 @@ pub struct Engine {
     /// The encoders' vectors, by namespace.
     vectors: HashMap<(Place, String), Vectors>,
     indexes: HashMap<String, NsIndex>,
+    /// This is a copy in memory that stands for the database (`copy`): what a
+    /// sync would write outside it is left alone.
+    pub dry: bool,
     /// The database file, for index snapshots beside it (None in memory).
     db: Option<std::path::PathBuf>,
     /// Which file it was when it was opened (`file_id`).
@@ -2011,6 +2014,7 @@ impl Engine {
             encode: None,
             vectors: HashMap::new(),
             indexes: HashMap::new(),
+            dry: false,
             db: None,
             file: None,
             snapshot_min: snapshot_min(),
@@ -2058,6 +2062,44 @@ impl Engine {
         e.view = self.view.clone();
         e.session = self.session.clone();
         Ok(e)
+    }
+
+    /// The database as it is now, copied into memory: reading it does not wait
+    /// for a process that is writing, and what is written to the copy stays
+    /// there. It saves as this one does, and has no models (`search_as`).
+    pub fn copy(&self) -> Result<Engine> {
+        let mut conn = Connection::open_in_memory()?;
+        let done = rusqlite::backup::Backup::new(&self.conn, &mut conn)?.step(-1)?;
+        if done != rusqlite::backup::StepResult::Done {
+            bail!("the database could not be copied ({done:?})");
+        }
+        let mut e = Engine::with_conn(conn, None)?;
+        e.dry = true;
+        // The rule files are written for the database, not for a copy of it.
+        if e.conn.table_exists(None, "rule_files")? {
+            e.conn.execute("DELETE FROM rule_files", [])?;
+        }
+        e.project = self.project.clone();
+        e.source = self.source;
+        e.paused = self.paused;
+        e.view = self.view.clone();
+        Ok(e)
+    }
+
+    /// Search as `of` does: with its models and settings.
+    pub fn search_as(&mut self, of: &Engine) {
+        self.embedder = of.embedder.clone();
+        self.reranker = of.reranker.clone();
+        self.encoder = of.encoder.clone();
+        self.further = of.further.clone();
+        self.as_english = of.as_english;
+        self.words_only = of.words_only;
+        self.encoders_failed = of.encoders_failed;
+        self.params = of.params;
+        self.code = of.code.clone();
+        self.session = of.session.clone();
+        self.indexes.clear();
+        self.vectors.clear();
     }
 
     /// Whether `session` is another session's, of which nothing is said here.
@@ -4893,9 +4935,19 @@ impl Engine {
     /// writing: for what a search only writes down besides.
     pub fn briefly<T>(&self, f: impl FnOnce() -> T) -> T {
         let asked = self.lock_wait.get();
-        let _ = busy::wait(&self.conn, busy::BRIEF.min(asked));
+        let _ = self.wait_for_lock(busy::BRIEF.min(asked));
         let r = f();
-        let _ = busy::wait(&self.conn, asked);
+        let _ = self.wait_for_lock(asked);
+        r
+    }
+
+    /// `briefly`, for what changes the engine. Also what sets the wait again on
+    /// the way (`scrub`) keeps to it.
+    pub fn briefly_mut<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let asked = self.lock_wait.get();
+        let _ = self.wait_for_lock(busy::BRIEF.min(asked));
+        let r = f(self);
+        let _ = self.wait_for_lock(asked);
         r
     }
 

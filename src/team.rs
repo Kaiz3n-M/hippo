@@ -1778,7 +1778,7 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
         }
         settle(&mut all);
         let text = render(&all);
-        if text != now {
+        if text != now && !e.dry {
             write_atomic(&path, &text).context(
                 "the team's file is not written; what changed here goes into it with the next sync, and until \
                  then it says what it said before, forgotten notes too",
@@ -1795,6 +1795,20 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
         Ok(text != now)
     })?;
     Ok(report)
+}
+
+/// The store as it would be after `maybe_sync`, in a copy in memory, for a search
+/// while another process holds the database: what the file deletes, replaces or
+/// brings back is so there, by the same code as ever. Neither the database nor
+/// the file is written. Notes that are new in the file are left out, as their
+/// numbers are not theirs yet; the second value says that there are some.
+pub fn ahead(engine: &Engine, ns: &str, root: &Path) -> Result<(Engine, bool)> {
+    let mut copy = engine.copy()?;
+    let last: i64 = copy.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
+    maybe_sync(&mut copy, ns, root)?;
+    let new = copy.conn().execute("DELETE FROM memories WHERE id > ?1", [last])?;
+    copy.search_as(engine);
+    Ok((copy, new > 0))
 }
 
 /// Line `l`, as it is written, over the one that is there, unless that is further along.
