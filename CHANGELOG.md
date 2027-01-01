@@ -11,6 +11,9 @@
 - **`serve --http` gave every client every other client's session-only notes.** Each MCP session now has a
   session of its own; a client that sends none sees no session-only note and can save none. Notes that hooks
   saved for a session are no longer recalled over HTTP.
+- **`uninstall` took more than `setup` had put in:** an empty hook list of yours (and `hooks` with it), an empty
+  `AGENTS.md`, the mark at the start of Codex's `config.toml`, a missing final newline. Where nothing else
+  changed since, the file is now as it was, byte for byte; where it did, empty hook lists still stay.
 
 ## 0.42.0
 

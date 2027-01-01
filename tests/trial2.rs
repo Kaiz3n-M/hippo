@@ -214,3 +214,45 @@ fn over_http_a_session_only_note_stays_with_its_client() {
     let refused = alone("remember", note);
     assert!(refused.contains("no agent session"), "{refused}");
 }
+
+/// What `setup` and then `uninstall` leave of the files `had`, which are to be
+/// as they were, and not to be there if they were not.
+#[test]
+fn uninstall_gives_back_what_setup_found() {
+    let p = Place::new("uninstall");
+    let had: [(&str, &str); 4] = [
+        ("claude/settings.json", r#"{"model":"m","hooks":{"Stop":[]}}"#),
+        (
+            ".codex/hooks.json",
+            "{\n  \"hooks\": {\n    \"Stop\": [],\n    \"SessionStart\": [ {\"hooks\": [{\"type\": \"command\", \"command\": \"x\"}]} ]\n  }\n}",
+        ),
+        (".codex/config.toml", "\u{feff}model = \"x\""),
+        (".gemini/antigravity/AGENTS.md", ""),
+    ];
+    for (file, text) in had {
+        std::fs::create_dir_all(p.0.join(file).parent().unwrap()).unwrap();
+        std::fs::write(p.0.join(file), text).unwrap();
+    }
+    for agent in ["claude-code", "codex", "antigravity"] {
+        p.ok(&["setup", agent]);
+    }
+    p.ok(&["uninstall"]);
+    for (file, text) in had {
+        assert_eq!(std::fs::read_to_string(p.0.join(file)).ok().as_deref(), Some(text), "{file}");
+    }
+
+    // Changed since: the change stays, and so do the empty lists.
+    p.ok(&["setup", "claude-code"]);
+    p.ok(&["setup", "codex"]);
+    for (file, _) in &had[..2] {
+        let now = std::fs::read_to_string(p.0.join(file)).unwrap();
+        std::fs::write(p.0.join(file), now.replacen('{', "{\"theirs\":1,", 1)).unwrap();
+    }
+    p.ok(&["uninstall"]);
+    for (file, text) in &had[..2] {
+        let now = std::fs::read_to_string(p.0.join(file)).unwrap();
+        let mut want: Value = serde_json::from_str(text).unwrap();
+        want["theirs"] = json!(1);
+        assert_eq!(serde_json::from_str::<Value>(&now).unwrap(), want, "{file}: {now}");
+    }
+}
