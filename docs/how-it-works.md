@@ -63,7 +63,8 @@ CPU, inside the hippo-mem process.
 `remember(text, key="user.city")` stores a fact under a key. Storing a new
 value under the same key *supersedes* the old one: the old memory is kept in
 the database as history but no longer returned. `forget(key=...)` removes a key
-with its history. A note is not stored twice
+with its history. Keys are compared letter for letter: `deploy.cmd` and
+`Deploy.CMD` are two keys, each with its own value. A note is not stored twice
 when it is the same text, character for character, but for white space at the very end; only in a single line with no backtick, tab or leading space are runs of spaces also taken as one and one final full stop ignored.
 One that only reads alike is stored, and `remember` names the near one where it finds one, so the
 agent can pass `replaces` instead.
@@ -189,7 +190,9 @@ namespace from inside its git repository, hippo-mem records, in a separate table
 - the repository root and the commit (HEAD, read from `.git` without running git);
 - the **files and folders** the text names (`src/foo.rs`, `./scripts/deploy.sh`,
   `package.json`, `terraform/modules/rds`, or a bare `billing.py` when exactly
-  one tracked file has that name) that git tracks at that moment;
+  one tracked file has that name) that git tracks at that moment. A name with a
+  space counts only in backticks and only if git tracks a file of exactly that
+  name (`my dir/run.sh`, not `cargo run.sh`);
 - the **scripts** it runs (`npm run build`, `pnpm test`, `yarn gen:icons`,
   `make deploy`, `just docs`) that the nearest package.json, Makefile or
   justfile defines at that moment;

@@ -4,6 +4,13 @@
 
 ### Fixed
 
+- **`import` of a folder in a git repository read only agents' instruction files**, so a folder of notes kept in git gave "no notes found". A folder you name inside a repository is now read whole, as is the root of
+  a notes vault. At the root of a code repository the rule stays, what is left is counted and named, and `--all` reads it.
+- **A file with a space in its name was never marked outdated** when it was deleted (`my dir/run.sh` in backticks), and `lint` did not name it. Notes saved before this are not looked at again.
+- **UTF-16 and Latin-1 files were imported as garbled text.** UTF-16 with its byte-order mark is read; other encodings are left out by name, with how to convert them.
+- **`--expires 2027-02-30` meant 2 March.** A date that no calendar has is an error; in an imported note it is ignored and the note kept.
+- **`forget --about ""` did nothing and said nothing.** An empty or blank `--about`, question, search or `--into` is an error that says what to give.
+- **A copy of `memory.db` alone lacked the newest notes**, which are in `memory.db-wal`. A running server now copies them in a few seconds after the last save, and the docs say how to back up and move the store.
 - **A replaced value could hold again for one teammate, beside the value that holds for the other:** where a teammate had deleted the last of two replacements under one key, undoing the one before left the deleted value
   live for whoever wrote it. The value from before both holds now, for both.
 - **A teammate's undo could leave your own newer value replaced:** you had a private value under a key, a teammate replaced theirs with a newer one, which replaced yours, and then took that back. You

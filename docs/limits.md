@@ -147,6 +147,10 @@
   languages written like English it can only tell by a letter such as ł, č, ő or ş: of `Kowalski` ("Kowalskiego") or the Finnish `Helsinki`
   ("Helsingissä") it says nothing
   ([how it matches](cli.md#never-save)).
+- **Keys differ by capitals.** `deploy.cmd` and `Deploy.CMD` are two keys, and both hold a current value.
+- **`import` does not know that two work trees hold one file.** `CLAUDE.md` of a second work tree, on another
+  branch, is a file of its own: a line that differs there is added beside the main one's, and both hold. Import
+  from the main folder, or look with `--dry-run` first.
 - **Search is exact, not approximate.** A prompt hook takes about 0.25 s on a
   project with 100,000 memories and about 1 s with a million
   ([measurements](how-it-works.md#large-stores)); past a few million it

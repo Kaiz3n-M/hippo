@@ -386,13 +386,25 @@ imported at once, unless you add `--dry-run`.
 |---|---|---|
 | instruction files and rules | one memory per list item, table row, commented command or paragraph | the project; `global` for those in your home folder |
 | Claude Code's memory folder | one memory per file; `MEMORY.md` for what it says itself | the project; `global` for `type: user` |
-| other Markdown | as instruction files, with the title | the current project |
+| other Markdown (a file or folder you name) | as instruction files, with the title | the current project |
 | mcp-memory-service (`sqlite_vec.db`, or its JSON export) | live memories, with tags and dates | `global`; a named store to a namespace of its name |
 | claude-mem (`claude-mem.db`, or its JSON export) | the facts of decisions and discoveries; `--all` for every observation | the project of each |
 | mem0 (JSON from `get_all()`, or an export with a list of memories) | each memory, with its date | `global` |
 | the [reference memory server](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) (`memory.jsonl`) | each observation ("John_Smith: Speaks fluent Spanish") and relation ("John_Smith works at Anthropic") | `global` |
 
 `--into <namespace>` puts everything in one place instead.
+
+- **Folders.** A folder you name is read whole: every Markdown file at any depth.
+  The one exception is the root of a code repository (`import .`), where only
+  agents' instruction files are read, so that no README or doc comes in unasked.
+  What is left is counted and named, and `--all` reads it. A folder named inside
+  the repository is read whole, and so is the root of a notes vault (one with
+  `.obsidian`, `.logseq`, `.foam` or `.dendron.yml`). `node_modules`, `.trash` and
+  `worktrees` are never looked into. `target`, `vendor`, `dist` and `build` are
+  read only when you name them.
+- **Encodings.** Files and stdin are read as UTF-8, or as UTF-16 with its
+  byte-order mark. Anything else, such as Latin-1, is left out by name: save it
+  as UTF-8, or `iconv -f WINDOWS-1252 -t UTF-8 OLD > NEW`.
 
 - **How a file is cut.** An item keeps the heading and the "Never do these:"
   line it stands under when it does not say them itself. Numbered steps, a
