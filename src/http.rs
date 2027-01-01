@@ -26,7 +26,7 @@ pub async fn serve(hippo: Hippo, addr: SocketAddr, token: Option<String>) -> Res
         config = config.disable_allowed_hosts();
     }
     let service: StreamableHttpService<Hippo, LocalSessionManager> =
-        StreamableHttpService::new(move || Ok(hippo.clone()), Default::default(), config);
+        StreamableHttpService::new(move || Ok(hippo.for_client()), Default::default(), config);
     let mut router = Router::new().route_service("/mcp", service);
     if let Some(t) = token {
         let expected = format!("Bearer {t}");

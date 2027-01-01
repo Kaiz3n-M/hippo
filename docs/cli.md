@@ -139,6 +139,7 @@ What the agent wanted to share with the team is shared when you accept it, and t
 `capture undo` also deletes what still waits of that reading. `accept`, `drop` and `off` refuse to
 run in an agent's shell, and so do `capture on`, `resume` and `never --remove`, which let more
 be saved or sent. An agent that means to get round that can, as it runs as you.
+
 `hippo-mem ui` has a Review page while it is on or something waits. A hippo-mem older than this one does
 not know the switch and saves at once.
 
@@ -249,7 +250,8 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   serves](how-it-works.md#server-session), and where it cannot). Otherwise it
   uses the session that hooks saw in the same project in the last half hour, if
   there is exactly one, and failing that a session of its own (only that server
-  recalls those). The
+  recalls those). Over HTTP each client has [a session of its
+  own](#sharing-one-server-over-http). The
   shell has no session: `hippo-mem remember --expires session` is refused.
 - `hippo-mem list`, `hippo-mem recall`, the UI and replies to the agent show
   `(this session only)` or `(until 2026-12-26)`. From the CLI and the UI you see
@@ -676,6 +678,16 @@ Point clients at `http://host:7878/mcp`. Without `HIPPO_TOKEN`, hippo-mem only
 accepts loopback connections. On any other address it refuses to start without
 a token, and clients must then send `Authorization: Bearer <token>`. The
 server speaks plain HTTP; put it behind TLS if it leaves your machine.
+
+**All clients save into one project:** that of the folder the server was started in (or of `--namespace`),
+wherever each client works. Clients' MCP roots are not asked for. A tool call can name another project with
+`namespace`.
+
+**Each client has a session of its own.** A note saved with `expires: "session"` is recalled only by the MCP
+session that saved it: not by another client, and not by the same one after it reconnects (or after the server
+restarts), which is a new session. A client that sends no session (MCP 2026-07-28 has none) sees no
+session-only note, and saving one is refused. This also holds for the notes that an agent's hooks save for
+their session: this server does not recall them.
 
 ## Forgetting a subject
 

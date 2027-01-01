@@ -8,6 +8,9 @@
   refused in an agent's shell, with the command to run yourself; `--dry-run` still shows what it would save.
 - **With `review on`, `consolidate` saved what the model wrote down without asking.** It is refused in an
   agent's shell, and saves nothing when it runs by itself after a session.
+- **`serve --http` gave every client every other client's session-only notes.** Each MCP session now has a
+  session of its own; a client that sends none sees no session-only note and can save none. Notes that hooks
+  saved for a session are no longer recalled over HTTP.
 
 ## 0.42.0
 
