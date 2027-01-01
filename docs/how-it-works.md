@@ -341,6 +341,63 @@ version changed, the prompt hook takes 0.05 s more and the session start
 - A dependency in a commented-out block of a pom.xml or Gradle file counts.
 - TOML files over 64 KB or with more than 3,000 dots are not read.
 
+## Notes files
+
+`CLAUDE.md`, `AGENTS.md`, rules folders and Claude Code's `MEMORY.md` are read
+by agents every session and go out of date like any note.
+[`hippo-mem lint`](cli.md#check-your-notes-files) checks them where they are
+with the checks above. Other tools do this too (ctxlint, agentslint).
+
+A line in a file was never "saved", so the commit that wrote it (`git blame`)
+stands for the moment of saving: a file, script, tool, identifier or version is
+said to have changed only if it held then and does not hold now. A file git
+does not track, such as Claude Code's memory, is taken as written at its last
+change. A removed or renamed file is left alone when the commit that did it
+also changed the notes file: whoever did it had the line before them.
+`MEMORY.md` is also checked against what Claude Code loads of it, [the first
+200 lines or 25 KB](https://code.claude.com/docs/en/memory) (read 2026-12-31).
+
+**What it misses.**
+
+- A line rewritten after the change, also by rewrapping, counts as written
+  then. A note in an untracked file is quiet about what changed before the
+  file was last written, which for a busy `MEMORY.md` is most things.
+- A line that was already wrong when it was written.
+- A removed file, when the same commit edited the notes file and left one line
+  of it behind.
+- Ports, limits and other values; imports (`@path`); links between memory
+  files; a memory folder moved with `autoMemoryDirectory`.
+
+**Measured** ([plan and bars](../eval/files/PLAN.md), written first). The
+files are made up: the memories of the ten repositories of `eval/staleness`,
+turned into `CLAUDE.md` files. The marks were built on those repositories, so
+this shows that the checks work on file lines, not how they do on yours.
+
+| | development half | held-back half |
+|---|---:|---:|
+| warnings right, read by hand | 71 of 71 | 75 of 75 |
+| outdated lines found | 58 of 62 | 59 of 76 |
+| current lines flagged | 0 of 88 | 0 of 88 |
+
+Tools, files and scripts make up most warnings; versions only 3, too few to
+say anything about them here (they are [measured for
+memories](#versions-that-change)). On this repository's own 91 documents, with
+their real history, the held-back half gave no warning at all, and the
+development half 3 wrong ones, all for files a document itself says were taken
+out, which the rule on the same commit now leaves alone. So there is no figure
+for how many warnings are right on real notes.
+
+Two simpler ways were tried on the development half. Checking every name
+against today's files alone gave over 200 warnings on the documents, and the
+ones looked at were wrong (example paths, "npm and" read as a script). Asking
+only whether a missing file had ever been in the history gave 11 there, most
+for files the text itself says were taken out.
+
+Time (release build, the author's laptop): 0.2 to 0.3 s on the small
+repositories with 12 to 23 lines to report; 0.25 to 0.4 s with a notes file of
+250 to 600 lines in this repository (2,200 files). Dozens of long files with
+old lines take several seconds.
+
 ## Playbooks
 
 A fact answers "which port?"; a playbook answers "how do we ship this?". An

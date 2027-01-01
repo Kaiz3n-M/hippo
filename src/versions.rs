@@ -436,37 +436,40 @@ fn candidates(root: &Path) -> Vec<String> {
     all.into_iter().take(MAX_FILES).take_while(within).map(|(p, _)| p).collect()
 }
 
-/// Where a project's files are read: on disk, or as they were at a commit.
+/// Where a project's files are read: on disk, or kept from before, each
+/// parsed once whatever is asked of it.
 #[derive(Clone, Copy)]
 enum Source<'a> {
     Disk(&'a Path),
-    /// (path, text) of the files that set versions.
-    Kept(&'a [(String, String)]),
+    Kept(&'a [Kept]),
+}
+
+type Kept = (String, std::sync::Arc<File>);
+
+fn only(file: &File, wanted: files::Wanted) -> File {
+    let pins = file.pins.iter().filter(|p| wanted(&p.name, &p.version)).cloned().collect();
+    File { pins, open_end: file.open_end }
 }
 
 impl Source<'_> {
-    fn candidates(self) -> Vec<String> {
-        match self {
-            Source::Disk(root) => candidates(root),
-            Source::Kept(all) => all.iter().map(|(p, _)| p.clone()).collect(),
-        }
-    }
-
     fn read(self, rel: &str, wanted: files::Wanted) -> Option<File> {
         match self {
             Source::Disk(root) => read(root, rel, wanted),
-            Source::Kept(all) => all.iter().find(|(p, _)| p == rel).map(|(p, t)| parse(p, t, wanted)),
+            Source::Kept(all) => all.iter().find(|(p, _)| p == rel).map(|(_, f)| only(f, wanted)),
         }
     }
 }
 
 /// The pins that are `wanted` in all of a project's files.
 fn pins(from: Source, wanted: impl Fn(&str, &str) -> bool + Sync) -> Vec<(String, Pin)> {
-    let of = |f: String| {
-        let pins = from.read(&f, &wanted).map_or(vec![], |r| r.pins);
-        pins.into_iter().map(|p| (f.clone(), p)).collect::<Vec<_>>()
-    };
-    from.candidates().into_par_iter().flat_map_iter(of).collect()
+    let named = |f: &str, file: File| file.pins.into_iter().map(|p| (f.to_string(), p)).collect::<Vec<_>>();
+    match from {
+        Source::Disk(root) => {
+            let of = |f: String| read(root, &f, &wanted).map_or(vec![], |r| named(&f, r));
+            candidates(root).into_par_iter().flat_map_iter(of).collect()
+        }
+        Source::Kept(all) => all.iter().flat_map(|(f, file)| named(f, only(file, &wanted))).collect(),
+    }
 }
 
 /// Whether a key is one of an image: `FROM node`, `ARG NODE`.
@@ -726,13 +729,9 @@ pub fn unmet(root: &Path, texts: &[&str]) -> Vec<bool> {
 }
 
 /// The files that set versions as they are on disk, each read once.
-fn files_now(root: &Path) -> Vec<(String, String)> {
-    let text = |f: String| {
-        read(root, &f, &|_, _| false)?;
-        let t = std::fs::read_to_string(root.join(&f)).ok()?;
-        Some((f, t))
-    };
-    candidates(root).into_par_iter().filter_map(text).collect()
+fn files_now(root: &Path) -> Vec<Kept> {
+    let file = |f: String| Some((f.clone(), std::sync::Arc::new(read(root, &f, &|_, _| true)?)));
+    candidates(root).into_par_iter().filter_map(file).collect()
 }
 
 /// `reasons` for sentences that nobody saved: each is (id, the commit that
@@ -764,11 +763,7 @@ pub fn since_written(root: &Path, of: &[(i64, String, String)]) -> HashMap<i64, 
 /// The files that set versions now, as each of `commits` had them. Most
 /// commits have the same ones, so git is asked which differ and reads each
 /// once.
-fn files_at<'a>(
-    root: &Path,
-    commits: &BTreeSet<&'a str>,
-    now: &[(String, String)],
-) -> HashMap<&'a str, Vec<(String, String)>> {
+fn files_at<'a>(root: &Path, commits: &BTreeSet<&'a str>, now: &[Kept]) -> HashMap<&'a str, Vec<Kept>> {
     let mut out = HashMap::new();
     let mut left = FULL;
     let ask: Vec<(&str, &str)> =
@@ -786,10 +781,14 @@ fn files_at<'a>(
     let Some(Some(read)) = git(root, &["cat-file", "--batch"], input, &mut left) else { return out };
     let texts: HashMap<&str, String> =
         blobs.iter().zip(batch(&read, blobs.len())).filter_map(|(b, t)| Some((*b, t?.1))).collect();
+    let mut parsed = HashMap::new();
     for ((c, f), id) in ask.iter().zip(&ids) {
-        let text = id.as_deref().and_then(|i| texts.get(i)).filter(|t| t.len() as u64 <= MAX_FILE);
-        let files: &mut Vec<_> = out.entry(*c).or_insert_with(Vec::new);
-        files.extend(text.map(|t| (f.to_string(), t.clone())));
+        let files: &mut Vec<Kept> = out.entry(*c).or_default();
+        let Some(id) = id.as_deref() else { continue };
+        let Some(text) = texts.get(id).filter(|t| t.len() as u64 <= MAX_FILE) else { continue };
+        let file =
+            parsed.entry((id, *f)).or_insert_with(|| std::sync::Arc::new(parse(f, text, &|_, _| true)));
+        files.push((f.to_string(), file.clone()));
     }
     out
 }

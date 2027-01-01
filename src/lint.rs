@@ -203,8 +203,8 @@ fn seen_when_removed<'a>(
     let range = format!("{since}..HEAD");
     let rel: Vec<Option<String>> =
         paths.iter().map(|(_, n)| n.strip_prefix(root).ok().map(stale::rel_str)).collect();
-    let mut log =
-        vec!["log", "--full-history", "--format=%x01", "--no-renames", "--name-status", &range, "--"];
+    let mut log = vec!["-c", "core.quotepath=off", "log", "--full-history", "--format=%x01", "--no-renames"];
+    log.extend(["--name-status", &range, "--"]);
     log.extend(paths.iter().map(|(p, _)| p.as_str()));
     log.extend(rel.iter().flatten().map(String::as_str));
     let Some(out) = stale::git(root, &log) else { return HashSet::new() };
@@ -383,6 +383,8 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
+                // The refactor of a case may take a notes file with it.
+                .filter(|f| root.join(f.as_str().unwrap()).is_file())
                 .map(|f| {
                     let shown = f.as_str().unwrap().to_string();
                     let path = root.join(&shown);

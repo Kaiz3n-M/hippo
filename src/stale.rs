@@ -1197,14 +1197,30 @@ pub fn grep_words(
     if words.is_empty() {
         return Some(HashSet::new());
     }
-    let mut args: Vec<&str> = vec!["grep", "-I", "-h", "-o", "-w", "-F"];
-    if commit.is_none() {
-        args.push("--untracked");
+    // Many fixed strings as whole words are slow in git; one Perl pattern is
+    // several times faster, where git was built with it.
+    let plain = |w: &&String| w.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if words.len() > 10 && words.iter().all(plain) {
+        let any = words.iter().map(|w| w.as_str()).collect::<Vec<_>>().join("|");
+        let pattern = format!(r"\b(?:{any})\b");
+        if let Some(found) = grep(root, &["-P", "-e", &pattern], commit, without) {
+            return Some(found);
+        }
     }
+    let mut args: Vec<&str> = vec!["-w", "-F"];
     for w in words {
         args.push("-e");
         args.push(w);
     }
+    grep(root, &args, commit, without)
+}
+
+fn grep(root: &Path, patterns: &[&str], commit: Option<&str>, without: &[&str]) -> Option<HashSet<String>> {
+    let mut args: Vec<&str> = vec!["grep", "-I", "-h", "-o", "--no-textconv"];
+    if commit.is_none() {
+        args.push("--untracked");
+    }
+    args.extend(patterns);
     if let Some(c) = commit {
         args.push(c);
     }
@@ -1215,6 +1231,8 @@ pub fn grep_words(
     let o = Command::new("git")
         .arg("-C")
         .arg(root)
+        .args(["-c", "core.fsmonitor=false"])
+        .envs([("GIT_OPTIONAL_LOCKS", "0"), ("GIT_NO_LAZY_FETCH", "1")])
         .args(&args)
         .stderr(std::process::Stdio::null())
         .output()
