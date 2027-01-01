@@ -204,7 +204,7 @@ pub fn run(engine: &mut Engine, apply: bool, home: &Path) -> Result<()> {
             );
         }
     }
-    beside(engine, apply, home, &mut std::io::stdout())?;
+    beside(engine, apply, home, &mut crate::visible::stdout())?;
     if !s.flagged.is_empty() {
         println!(
             "{} memories read like instructions to the agent; hooks never add them to prompts, \

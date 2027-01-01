@@ -227,6 +227,42 @@ fn a_new_value_replaces_the_old_one_and_undo_brings_it_back() {
 }
 
 #[test]
+fn forget_about_leaves_nothing_of_a_subject_in_what_capture_keeps() {
+    let h = Home::new("about");
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", &h.file(), "shop", NOW).unwrap();
+    h.add(&[user(DAY, "Marnie pays late, every single month")]);
+    let fake = Fake::new(|_| {
+        let f = fact(1, "Marnie pays late", "Marnie Okafor pays late.");
+        Ok(json!({"facts": [f]}).to_string())
+    });
+    assert_eq!(run(&mut e, &cfg(&fake), Some("s1"), NOW).unwrap().saved, 1);
+    let found = crate::about::candidates(&mut e, "shop", &["Marnie".into()]).unwrap();
+    let ids: Vec<i64> = found.iter().map(|f| f.mem.id).collect();
+    assert_eq!(ids.len(), 1);
+    assert!(crate::about::delete(&mut e, &h.0, "shop", &ids).unwrap().is_empty());
+    let tables: Vec<String> = e
+        .conn()
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    for t in tables {
+        let Ok(mut q) = e.conn().prepare(&format!("SELECT * FROM \"{t}\"")) else { continue };
+        let n = q.column_count();
+        let mut rows = q.query([]).unwrap();
+        while let Some(r) = rows.next().unwrap() {
+            for i in 0..n {
+                let v = format!("{:?}", r.get_ref(i).unwrap()).to_lowercase();
+                assert!(!v.contains("marnie"), "{t}: {v}");
+            }
+        }
+    }
+}
+
+#[test]
 fn what_is_no_longer_wanted_goes_but_only_what_this_session_gave() {
     let h = Home::new("drop");
     let mut e = Engine::in_memory(None).unwrap();
@@ -1211,6 +1247,8 @@ fn no_undo_in_any_order_loses_a_note_of_the_users() {
                     }
                     let o = e.remember("shop", &text, key.as_deref(), &[], old).unwrap();
                     assert!(o.duplicate_of.is_none());
+                    // Saved over a keyed note, it has that note's key.
+                    let key = e.stored(o.id).unwrap().unwrap().key;
                     // One that was behind another then has a newer value now.
                     maybe.extend(own.iter().filter(|o| key.is_some() && o.2 == key).map(|o| o.0));
                     own.push((o.id, text, key));

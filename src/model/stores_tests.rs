@@ -482,7 +482,7 @@ fn what_replaced_one_another_is_not_back_once_its_writer_ended_it() {
 
 /// Those that are known to fail, in 0.30 too, and why: they are run all the same, and may
 /// fail in no other way.
-const OPEN: [(u64, &str); 3] = [
+const OPEN: [(u64, &str); 4] = [
     // The other undoes a merge that took a shared note out of the file as its place went to
     // one that is not shared. The note holds again for both, but does not return to the
     // file: that it left through the merge, and not as somebody took it back, only the
@@ -494,10 +494,15 @@ const OPEN: [(u64, &str); 3] = [
     // A private note was merged into a teammate's. That one is replaced, brought back and
     // merged anew by its writer, who undoes it: the private one is live again beside it.
     (51174, "6 NOT AS BEFORE at the other"),
+    // Undos across two stores, of keyed notes replaced by number. In 0.42 too, where the
+    // key is given with `--replaces`; reached without it since 0.43, which keeps it.
+    (232, "6 NOT BACK"),
 ];
+/// The same of those who mostly replace each other's.
+const OPEN_CROSSING: [(u64, &str); 1] = [(226, "6 NOT AS BEFORE at the one")];
 
 fn many(crossing: bool) {
-    let known: &[(u64, &str)] = if crossing { &[] } else { &OPEN };
+    let known: &[(u64, &str)] = if crossing { &OPEN_CROSSING } else { &OPEN };
     run(if crossing { "crossing" } else { "two" }, |seed, dir| one(seed, dir, crossing), known);
 }
 

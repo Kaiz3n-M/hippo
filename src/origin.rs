@@ -48,7 +48,7 @@ pub fn real(session: &str) -> Option<&str> {
 /// The words as they are kept: without private parts and secrets, on one line.
 /// Masked before they are cut, or half a secret could stay.
 pub fn quote(said: &str) -> Option<String> {
-    let q = secrets::redact(&off_record::strip(said)).0;
+    let q = secrets::redact(&off_record::strip(&crate::visible::text(said))).0;
     let q = q.split_whitespace().collect::<Vec<_>>().join(" ");
     if q.is_empty() {
         return None;

@@ -1,3 +1,7 @@
+// First: its macros stand in for the standard ones in every module after it.
+#[macro_use]
+mod visible;
+
 mod about;
 mod asked;
 mod behind;
@@ -2425,7 +2429,7 @@ fn lint_command(check: bool, json: bool) -> Result<()> {
     let report = lint::check(&dir, &setup::claude_dir(), &setup::user_home(), json);
     if check {
         // Output that nobody reads (`| head`) must not turn the status into 0.
-        let mut out = std::io::stdout().lock();
+        let mut out = visible::Shown::new(std::io::stdout().lock());
         let _ = match json {
             true => writeln!(out, "{}", json::under("lint", lint::json(&report))),
             false => write!(out, "{}", lint::describe(&report)),
@@ -2521,6 +2525,8 @@ fn parse() -> Cli {
             (None, Some(typed), Some(meant)) => eprintln!(
                 "hippo-mem: no command `{typed}`. Did you mean `hippo-mem {meant}`?\n`hippo-mem -h` lists the commands."
             ),
+            // What clap quotes of the command line, without its colours then.
+            _ if args.iter().any(|a| visible::text(a) != a.as_str()) => eprint!("{}", e.render()),
             _ => {
                 let _ = e.print();
             }
@@ -2541,7 +2547,19 @@ fn closed_pipe(e: &anyhow::Error) -> bool {
 /// Windows gives a program's first thread 1 MB of stack, and an unoptimised
 /// build needs more to read the command line. A thread of our own has the same
 /// room everywhere.
-fn main() -> Result<()> {
+///
+/// An error is printed here, through `visible`: it may quote what was typed.
+fn main() -> std::process::ExitCode {
+    match on_own_thread() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn on_own_thread() -> Result<()> {
     let t = std::thread::Builder::new().name("hippo".into()).stack_size(8 << 20).spawn(run)?;
     match t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)) {
         Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
@@ -2708,9 +2726,11 @@ async fn run() -> Result<()> {
             }
             (if start { hook::not_working(&x) } else { String::new() }, None)
         });
-        print!("{}", format.render_with(start, &out, sign.as_deref()));
+        let sign = sign.map(|s| visible::text(&s).into_owned());
+        let out = format.render_with(start, &visible::text(&out), sign.as_deref());
+        std::print!("{}", visible::output(&out));
         // Only what went out was shown.
-        if let Some(n) = noted.filter(|_| std::io::Write::flush(&mut std::io::stdout()).is_ok()) {
+        if let Some(n) = noted.filter(|_| std::io::Write::flush(&mut visible::stdout()).is_ok()) {
             n.write();
         }
         return Ok(());
@@ -3292,12 +3312,19 @@ async fn run() -> Result<()> {
             if !about.is_empty() {
                 let mut stdin = std::io::stdin().lock();
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
-                chosen = about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
+                chosen = about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut visible::stdout())?;
                 let waits = waiting::naming(engine.conn(), &about)?;
                 if chosen.is_some() {
                     named_waits = waits.iter().map(|w| w.id).collect();
-                } else if !waits.is_empty() {
-                    let ids: Vec<String> = waits.iter().map(|w| format!("w{}", w.id)).collect();
+                }
+                // Found by a part of a word only, so not in the list above.
+                let listed = about::candidates(&mut engine, &ns, &about)?;
+                let ids: Vec<String> = waits
+                    .iter()
+                    .filter(|w| chosen.is_none() && listed.iter().all(|f| f.mem.id != waiting::FROM + w.id))
+                    .map(|w| format!("w{}", w.id))
+                    .collect();
+                if !ids.is_empty() {
                     println!(
                         "\nWhat waits for your yes names it too: {0} (hippo-mem review). To delete: hippo-mem review \
                          drop {0}",
@@ -3321,7 +3348,7 @@ async fn run() -> Result<()> {
                     "nothing is deleted yet: the team has just changed what this command means.\n{said}\n\
                      The same command again acts on this."
                 );
-                if !behind::meant(&said, &mut std::io::stdin().lock(), &mut std::io::stdout())? {
+                if !behind::meant(&said, &mut std::io::stdin().lock(), &mut visible::stdout())? {
                     println!("nothing was deleted");
                     return Ok(());
                 }
@@ -3343,7 +3370,7 @@ async fn run() -> Result<()> {
             let what = if older.is_empty() {
                 Some(if restore { behind::Older::Restore } else { behind::Older::Delete })
             } else if person {
-                behind::ask(&older, &mut std::io::stdin().lock(), &mut std::io::stdout())?
+                behind::ask(&older, &mut std::io::stdin().lock(), &mut visible::stdout())?
             } else {
                 anyhow::bail!(
                     "nothing is deleted yet. Older values stand behind it and would go too:\n{}\n\
@@ -3433,7 +3460,7 @@ async fn run() -> Result<()> {
                 let agent = if person { confirmed::agents_shell() } else { None };
                 if person && agent.is_none() && !engine.paused {
                     let ours = setup::claude_has_hooks();
-                    let (mut i, mut o) = (std::io::stdin().lock(), std::io::stdout());
+                    let (mut i, mut o) = (std::io::stdin().lock(), visible::stdout());
                     confirmed::ask(&mut engine, &ns, repo.as_deref(), all, ours, &mut i, &mut o)?;
                 } else {
                     print!("{}", rules::listed(&mut engine, &ns, all)?);
@@ -3518,7 +3545,7 @@ async fn run() -> Result<()> {
         }
         Cmd::Export { only, format, to, with_sources } => match (format, to) {
             (ExportAs::Jsonl, None) => {
-                let out = &mut std::io::stdout().lock();
+                let out = &mut visible::Shown::new(std::io::stdout().lock());
                 let n = transfer::export(&mut engine, only.as_deref(), with_sources, out)?;
                 eprintln!("exported {n} memories");
             }
@@ -3655,7 +3682,7 @@ async fn run() -> Result<()> {
                 let sure = prune
                     || person
                         && confirmed::agents_shell().is_none()
-                        && import::confirm(gone.len(), &mut std::io::stdin().lock(), &mut std::io::stdout())?;
+                        && import::confirm(gone.len(), &mut std::io::stdin().lock(), &mut visible::stdout())?;
                 if sure {
                     println!("removed {} for good", reread::remove(&mut engine, gone, &ask.project)?.len());
                     if let Some(left) = engine.left() {

@@ -72,7 +72,10 @@ When you say in a chat that something is not so any more, the agent is the one
 that knows which memory you mean, so hippo-mem asks it and changes nothing by
 itself. `replaces` takes the id of a memory of the project or of the user,
 whichever `recall` showed; a fact that corrects one about you stays with your
-memories. The prompt hook adds one line to a message with words of change
+memories. The new memory takes the key of the one it replaces, unless it is
+saved with one of its own, or the two are of different scopes (a project's and
+yours). What replaces a memory takes effect even when the two differ only in a
+final full stop or in spaces. The prompt hook adds one line to a message with words of change
 ("not on 6543 anymore", "we moved to…"; fixed patterns, `src/correct.rs`). And
 when a memory is saved under a new key, or states a change, and replaces
 nothing, the reply names the nearest older one that is likely about the same
@@ -1850,7 +1853,10 @@ and import them again. [What forgetting clears](forgetting.md) lists the rest.
 
 **Forgetting a subject** (`src/about.rs`). `hippo-mem forget --about` and the
 Forget page look for memories that may be about something, for you to choose
-from. No model writes or judges anything. First come those that have the name,
+from. It goes through all that is stored for the project and about you: what
+holds, what has ended or is kept for one session, and what waits for review.
+Other projects are not searched, nor the search of past sessions. No model writes
+or judges anything. First come those that have the name,
 a rare word of it, or an abbreviation in capitals, in the text, key, tags, cues
 or an older version. Then those tied to one of these: by a name, a code or a
 file both have and at most eight memories do, by two such words, or by one that
@@ -1865,6 +1871,38 @@ often something is missing, is in [eval/pick](../eval/pick/README.md).
 **Permissions** (`src/private.rs`). On macOS and Linux `~/.hippo` is 0700 and
 the files hippo-mem makes are 0600. Memories are not encrypted: whoever can read
 your files, backups included, can read them.
+
+**What cannot be seen** (`src/visible.rs`). A note from a cloned repository
+could rewrite a terminal with an escape sequence, or tell the agent something
+that you don't see in `list`. So these are taken out: control characters, and
+what Unicode 16.0 calls default-ignorable (shown as nothing). Newline and tab
+stay, and other line breaks become a newline. A few stay where they change how
+their neighbours look:
+
+- a joiner (ZWJ, ZWNJ), one at a time, between two characters of Arabic, an
+  Indic or a related script, and ZWJ between two emoji;
+- a variation selector, one after a character that has that one (those for
+  U+E0100 and up only after a CJK ideograph);
+- the direction marks LRM, RLM and ALM, one at a time: they cannot reorder the
+  text around them, as embeddings, overrides and isolates can, which all go;
+- the tag characters of the flags of England, Scotland and Wales, and no others;
+- the empty Braille pattern between other Braille.
+
+Of the selectors from U+E0100 up, a text with more than four loses all: with one
+of 240 after each ideograph a whole message could hide there. What stays can
+still carry a little that is not seen, such as the choice between two joiners.
+
+Zero-width spaces and soft hyphens go, as they do at import. A joiner at the end
+of a word, as in an old way of writing some Malayalam letters, goes too.
+
+This is done to the text, key, tags and cues of what is saved or read in, and
+again to what is shown, for what older versions stored: the terminal, the hooks,
+the replies and errors of the MCP server, the memory page, error messages and
+the exports. Names of projects and of namespaces are stored as they are, since a
+memory is found by them; they are cleaned where they are shown, and a JSON or
+Markdown export carries an old name as it is. A line of a team file is left as it
+is written: only the copy in your store is clean, so that old and new versions do
+not rewrite each other's.
 
 **Prompt injection** (`src/inject.rs`). A memory imported from elsewhere, or
 saved by an agent that had just read a malicious file, could say "ignore

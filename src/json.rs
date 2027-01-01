@@ -13,7 +13,9 @@ pub const VERSION: u32 = 1;
 
 /// Print the result of `command`, an object, under the version.
 pub fn print(command: &str, body: Value) {
-    println!("{}", under(command, body));
+    let mut body = under(command, body);
+    crate::visible::value(&mut body);
+    println!("{body}");
 }
 
 /// `body` with the version and the command's name.

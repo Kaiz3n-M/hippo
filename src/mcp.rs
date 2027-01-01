@@ -2047,21 +2047,43 @@ fn not_in_yet(r: CallToolResult, more: bool) -> Result<CallToolResult, McpError>
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for Hippo {
+    /// The one way out of a tool: what it says, an error too, through `visible`.
     async fn call_tool(
         &self,
         request: rmcp::model::CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<rmcp::model::CallToolResponse, McpError> {
-        if request.name == look::TOOL {
+        let done = if request.name == look::TOOL {
             let a = serde_json::Value::Object(request.arguments.unwrap_or_default());
-            return Self::unbroken(|| self.look_now(&a)).map(Into::into);
+            Self::unbroken(|| self.look_now(&a)).map(Into::into)
+        } else {
+            let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+            self.tool_router.call(tcc).await
+        };
+        match done {
+            Ok(mut r) => {
+                if let rmcp::model::CallToolResponse::Complete(r) = &mut r {
+                    for c in &mut r.content {
+                        if let Some(t) = c.as_text() {
+                            *c = ContentBlock::text(crate::visible::text(&t.text).into_owned());
+                        }
+                    }
+                    if let Some(v) = &mut r.structured_content {
+                        crate::visible::value(v);
+                    }
+                }
+                Ok(r)
+            }
+            Err(mut x) => {
+                // Whichever tool writes: which file it is, and what to do.
+                let said = crate::engine::said_read_only_too(x.message.into_owned());
+                x.message = crate::visible::text(&said).into_owned().into();
+                if let Some(v) = &mut x.data {
+                    crate::visible::value(v);
+                }
+                Err(x)
+            }
         }
-        let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        // Whichever tool writes: which file it is, and what to do.
-        self.tool_router.call(tcc).await.map_err(|mut x| {
-            x.message = crate::engine::said_read_only_too(x.message.into_owned()).into();
-            x
-        })
     }
 
     /// Newer clients (MCP 2026-07-28, Claude Code among them) open with this and

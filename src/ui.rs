@@ -15,6 +15,7 @@ use crate::secrets;
 use crate::stale;
 use crate::team;
 use crate::tidy;
+use crate::visible;
 use crate::waiting;
 use anyhow::Result;
 use axum::extract::{Query, Request, State};
@@ -54,6 +55,19 @@ fn token() -> String {
 }
 
 /// The page and its API, behind the token and loopback checks.
+/// What the page gets holds nothing that hides or acts (`visible`).
+async fn shown(r: Response) -> Response {
+    let (mut head, body) = r.into_parts();
+    // The answers are made here, in memory: they are read whole.
+    let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let text = visible::output(&text).into_owned();
+    head.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(head, text.into())
+}
+
 fn router(app: App) -> Router {
     let api = Router::new()
         .route("/api/state", get(state))
@@ -74,7 +88,8 @@ fn router(app: App) -> Router {
         .route("/api/me", get(about_you))
         .route("/api/waiting", get(waits))
         .route("/api/waiting", post(decided))
-        .route_layer(middleware::from_fn_with_state(app.clone(), require_token));
+        .route_layer(middleware::from_fn_with_state(app.clone(), require_token))
+        .route_layer(middleware::map_response(shown));
     Router::new()
         .route("/", get(|| async { Html(PAGE) }))
         .merge(api)
@@ -526,6 +541,7 @@ async fn subject(State(app): State<App>, Query(q): Query<SearchQ>) -> Response {
     let found = found.iter().map(|f| {
         let mut v = mem_json(&f.mem, &f.ns);
         v["first"] = json!(f.first);
+        v["state"] = json!(f.state);
         v["old"] = f.old.iter().map(|m| mem_json(m, &f.ns)).collect();
         match &f.why {
             about::Why::Names => v["why"] = json!("names"),
@@ -957,6 +973,27 @@ mod tests {
         assert!(first["first"] == true && first["old"][0]["text"] == "Production runs on Heroku", "{body}");
         assert!(v["beyond"].as_str().unwrap().contains("backups"));
         assert_eq!(engine::lock(&engine).list("p", 9, None).unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn an_edit_by_a_full_stop_is_saved() {
+        let (at, engine) = start(store()).await;
+        let old = engine::lock(&engine).list("p", 9, None).unwrap()[0].clone();
+        let body = json!({"ns": "p", "id": old.id, "text": format!("{}.", old.text)}).to_string();
+        let (code, said) = ask_with(at, "POST", "/api/edit", "127.0.0.1", Some(KEY), &body).await;
+        assert_eq!(code, 200, "{said}");
+        let now = engine::lock(&engine).list("p", 9, None).unwrap();
+        assert!(now.iter().any(|m| m.text == format!("{}.", old.text)), "{said}");
+        assert!(now.iter().all(|m| m.text != old.text), "{said}");
+    }
+
+    #[tokio::test]
+    async fn what_older_versions_stored_reaches_the_page_clean() {
+        let (at, engine) = start(store()).await;
+        let q = "UPDATE memories SET text = ?1 WHERE key = 'p.database.main'";
+        engine::lock(&engine).conn().execute(q, ["Bookings \u{1b}[2J\u{202e}live in Postgres"]).unwrap();
+        let (_, body) = read(at, "/api/list?ns=p").await;
+        assert!(body.contains("Bookings [2Jlive"), "{body}");
     }
 
     #[tokio::test]

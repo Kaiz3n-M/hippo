@@ -1206,7 +1206,7 @@ async function forget(done, left) {
   r.texts ||= new Map(r.found.map((m) => [m.id, plain(m)]));
   const name = (id) => { const t = r.texts.get(id) || ""; return t.length > 60 ? t.slice(0, 60).trimEnd() + "…" : t; };
   const line = (m) => el("label", { class: "row pk" }, el("input", { type: "checkbox", checked: ids.has(m.id), onchange: (e) => { if (e.target.checked) ids.add(m.id); else ids.delete(m.id); count(); } }),
-    el("div", {}, words(m.text), files(m), m.why === "shares" ? el("small", {}, `${and(m.word.split(", ").map((w) => `“${w}”`))} ${m.word.includes(", ") ? "are" : "is"} also in “${name(m.with)}”`) : null, m.old.map((o) => el("small", {}, `Before: ${plain(o)}`))), el("em", {}, m.namespace !== S.ns ? "About you" : brief(m.date)));
+    el("div", {}, words(m.text), files(m), m.why === "shares" ? el("small", {}, `${and(m.word.split(", ").map((w) => `“${w}”`))} ${m.word.includes(", ") ? "are" : "is"} also in “${name(m.with)}”`) : null, m.state ? el("small", {}, m.state) : null, m.old.map((o) => el("small", {}, `Before: ${plain(o)}`))), el("em", {}, m.namespace !== S.ns ? "About you" : brief(m.date)));
   const GROUPS = { names: "These name it", shares: "Tied to it by a name or a word", alike: "Only alike, and most are about something else" };
   const rows = (ms) => ms.flatMap((m, i) => [m.why !== ms[i - 1]?.why ? el("h2", { class: "sec", style: "margin-bottom:6px" }, GROUPS[m.why]) : null, line(m)]);
   const first = r.found.filter((m) => m.first || ids.has(m.id)), rest = r.found.length - first.length, list = el("div", {}, rows(first));

@@ -1,9 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.43.0
+
+Faults that a second trial met in 0.42.0 and older. Update if you use hippo-mem in repositories that are not yours: a shared team file could hold text that you don't see and your agent reads.
 
 ### Fixed
 
+- **A note from a cloned repository could rewrite your screen, or tell your agent what you could not see:** escape sequences and invisible characters, such as a command spelled in Unicode's tag characters, were
+  stored, printed and given to the session. Control characters and invisible (default-ignorable) ones are now removed from what is saved or read in, and from what is shown of what an older version stored,
+  error messages included. Joiners, variation selectors, the flags of England, Scotland and Wales and the direction marks LRM, RLM and ALM stay where they change how the text looks; zero-width spaces and
+  soft hyphens go, as at import ([the rules](docs/how-it-works.md)). Project names and the lines of a team file are stored as they are and cleaned where they are shown.
+- **`remember --replaces` (and `replaces` in MCP) lost the key**, so that a later save under the key left two values holding. The new note takes the key of the one it replaces, unless you give one.
+- **An edit that only added a final full stop or changed spaces was dropped** while the page said "Saved". What replaces a note now takes effect; only the very same text is "already known".
+- **`forget --about` did not find notes that had ended**, which `recall` still showed, nor those waiting for review. It now lists them, and says which they are.
 - **An agent could read, replace and delete a note that another session had saved for itself only**, with the
   same `key`, with `replaces` or with `forget`, over stdio (also in 0.42.0) as over HTTP. That is closed for
   Claude Code on macOS and Linux and over HTTP. For other agents, and for Claude Code on Windows, it is closed
