@@ -95,8 +95,10 @@ pub struct Finding {
     pub runner: Option<String>,
     pub manifest: Option<String>,
     pub renamed_to: Option<String>,
-    /// The commit that removed it; None where that can't be told.
+    /// The commit that removed it, and where it is not known, why. Looked for
+    /// only for `--json`.
     pub commit: Option<String>,
+    pub commit_unknown: Option<&'static str>,
     pub message: String,
 }
 
@@ -201,7 +203,7 @@ pub fn check(dir: &Path, claude: &Path, home: &Path, commits: bool) -> Report {
     match (&repo, dirs) {
         (None, _) => report.failed("not in a git repository"),
         (Some(_), None) => report.failed("`.git` does not lead to a repository of this folder"),
-        (Some(_), Some((own, _))) => {
+        (Some(_), Some((own, common))) => {
             // A commit hook is given the index that is being committed: this
             // work tree's, or git's own temporary one beside it.
             let index =
@@ -212,7 +214,7 @@ pub fn check(dir: &Path, claude: &Path, home: &Path, commits: bool) -> Report {
                             || name == "index.lock"
                             || name.starts_with("next-index-") && name.ends_with(".lock"))
                 });
-            let git = Git { root: root.clone(), index, spent: Cell::new(Duration::ZERO) };
+            let git = Git { root: root.clone(), common, index, spent: Cell::new(Duration::ZERO) };
             if let Err(why) = outdated(&git, commits, &mut report) {
                 report.checked = 0;
                 report.warnings.clear();
@@ -274,6 +276,8 @@ fn memory(path: &Path, home: &Path, report: &mut Report) {
 /// git, reading only.
 struct Git {
     root: PathBuf,
+    /// The git directory the work trees share.
+    common: PathBuf,
     /// The index a commit hook was given, inside this repository's own.
     index: Option<PathBuf>,
     /// Time spent waiting for git so far.
@@ -506,6 +510,33 @@ fn speaks(line: &str, code: &str) -> bool {
         || words(&said).any(|w| ABOUT_CHANGE.contains(&w.as_str()))
 }
 
+/// The line with what its code spans hold blanked, byte for byte: a `<!--`
+/// there opens no comment.
+fn outside_code(line: &str) -> String {
+    let mut out = line.as_bytes().to_vec();
+    let run = |from: usize| line.as_bytes()[from..].iter().take_while(|b| **b == b'`').count();
+    let mut i = 0;
+    while i < out.len() {
+        let n = run(i);
+        if n == 0 {
+            i += 1;
+            continue;
+        }
+        // Closed by as many backticks; else they are only backticks.
+        let mut end = i + n;
+        while end < out.len() && run(end) != n {
+            end += run(end).max(1);
+        }
+        if end < out.len() {
+            out[i + n..end].fill(b'x');
+            i = end + n;
+        } else {
+            i += n;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 /// The lines without what opens and closes their HTML comments, whose `-->` is
 /// no arrow from one name to another.
 fn uncommented(lines: &[String], fences: &[Fence]) -> Vec<String> {
@@ -521,14 +552,26 @@ fn uncommented(lines: &[String], fences: &[Fence]) -> Vec<String> {
             if *fence == Fence::Inside && !line.contains("<!--") {
                 return line.clone();
             }
-            let (mut rest, mut out) = (line.as_str(), String::new());
-            while let Some((before, after)) = rest.split_once(if open { "-->" } else { "<!--" }) {
-                out.push_str(before);
+            let seen = match fence {
+                Fence::Inside => line.clone(),
+                _ => outside_code(line),
+            };
+            let (mut from, mut out) = (0, String::new());
+            loop {
+                // Inside a comment backticks mean nothing.
+                let (of, mark) = if open { (line, "-->") } else { (&seen, "<!--") };
+                let Some(a) = of[from..].find(mark) else { break };
+                out.push_str(&line[from..from + a]);
                 out.push(' ');
-                rest = after;
+                from += a + mark.len();
                 open = !open;
             }
-            out.push_str(rest);
+            out.push_str(&line[from..]);
+            // A whole comment quoted in backticks: its `-->` is no arrow either.
+            if let Some(a) = out.find("<!--") {
+                let rest = out.split_off(a).replace("-->", " ");
+                out.push_str(&rest);
+            }
             out
         })
         .collect()
@@ -600,7 +643,8 @@ fn code(lines: &[String], fences: &[Fence]) -> Vec<String> {
 /// The line without a comment that says to ignore it, if it has one.
 fn unmarked(line: &str) -> Option<String> {
     let mut from = 0;
-    while let Some(a) = line[from..].find("<!--").map(|a| a + from) {
+    let seen = outside_code(line);
+    while let Some(a) = seen[from..].find("<!--").map(|a| a + from) {
         let end = line[a + 4..].find("-->").map(|b| a + 4 + b)?;
         // The word, alone or before a reason: a typo of it silences nothing.
         let said = line[a + 4..end].trim().strip_prefix(IGNORE);
@@ -845,6 +889,9 @@ fn read_notes(git: &Git, tracked: &Tracked, report: &mut Report) -> Result<Vec<N
         }
         if !tracked.files.contains(&rel) {
             untracked += 1;
+        } else if rel.contains(['\n', '\r']) {
+            // git is asked about names line by line.
+            report.failed(format!("{}: a line break in its name, so it was not checked", shell::seen(&rel)));
         } else if found.len() == MAX_NOTES {
             beyond.push(named);
         } else {
@@ -1154,23 +1201,50 @@ impl Removals {
     }
 }
 
-/// The commit that removed from `path` what `has` looks for, asked of
-/// "<commit>:<path>" names; None unless that is sure. A removal made by a merge
-/// itself is no commit's own and is not told.
-fn removed_by(git: &Git, path: &str, has: impl Fn(&[String]) -> Option<Vec<bool>>) -> Option<String> {
-    let list = |args: &[&str]| git.text(args).ok().map(|o| o.lines().map(str::to_string).collect::<Vec<_>>());
-    let log =
-        list(&["log", "--no-show-signature", "--no-merges", "--format=%H", "-n", "200", "HEAD", "--", path])?;
-    let names: Vec<String> =
-        log.iter().flat_map(|c| [format!("{c}:{path}"), format!("{c}^:{path}")]).collect();
-    // The newest that has it before and not after.
-    let here = has(&names)?;
-    let at = here.chunks(2).position(|c| matches!(c, [false, true]))?;
-    let commit = log.get(at)?;
-    // It must not have come back since, which also a merge can do.
-    let since = list(&["rev-list", "--ancestry-path", "--max-count=2000", &format!("{commit}..HEAD")])?;
-    let since: Vec<String> = since.iter().map(|c| format!("{c}:{path}")).collect();
-    (since.len() < 2000 && !has(&since)?.contains(&true)).then(|| commit.clone())
+const NOT_COMMITTED: &str = "the removal is not committed yet";
+const NOT_ONE: &str = "no commit of its own is sure to have removed it: a merge did, or it came back since";
+const NOT_READ: &str = "git took too long or could not read the history";
+
+/// HEAD's commits, each before its parents.
+struct History {
+    commits: Vec<(String, Vec<String>)>,
+    at: HashMap<String, usize>,
+    after: HashMap<usize, HashSet<usize>>,
+}
+
+impl History {
+    fn read(git: &Git) -> Option<History> {
+        let list = git.text(&["rev-list", "--topo-order", "--parents", "HEAD"]).ok()?;
+        let commits: Vec<(String, Vec<String>)> = list
+            .lines()
+            .filter_map(|l| {
+                let mut w = l.split(' ').map(str::to_string);
+                Some((w.next()?, w.collect()))
+            })
+            .collect();
+        let at = commits.iter().enumerate().map(|(i, c)| (c.0.clone(), i)).collect();
+        Some(History { commits, at, after: HashMap::new() })
+    }
+
+    fn merge(&self, commit: &str) -> bool {
+        self.at.get(commit).is_some_and(|&i| self.commits[i].1.len() > 1)
+    }
+
+    /// Whether `later` came after `commit`: has it among its ancestors.
+    fn after(&mut self, later: &str, commit: &str) -> bool {
+        let (Some(&l), Some(&c)) = (self.at.get(later), self.at.get(commit)) else { return false };
+        let (commits, at) = (&self.commits, &self.at);
+        let after = self.after.entry(c).or_insert_with(|| {
+            let mut after = HashSet::new();
+            for i in (0..c).rev() {
+                if commits[i].1.iter().any(|p| at.get(p).is_some_and(|p| *p == c || after.contains(p))) {
+                    after.insert(i);
+                }
+            }
+            after
+        });
+        after.contains(&l)
+    }
 }
 
 /// Whether each name is a file or a folder.
@@ -1178,6 +1252,128 @@ fn exist(git: &Git, names: &[String]) -> Option<Vec<bool>> {
     let input = names.iter().map(|n| format!("{n}\n")).collect();
     let out = git.run(&["cat-file", "--batch-check=%(objecttype)"], input, false).ok()?;
     Some(String::from_utf8_lossy(&out).lines().map(|t| t == "blob" || t == "tree").collect())
+}
+
+/// The commits that removed the files and folders: one walk for all of them.
+/// A removal that a merge made itself is no commit's own.
+fn removing_paths(git: &Git, history: &mut History, found: &mut [&mut Finding]) -> Option<()> {
+    let wanted: HashSet<String> =
+        found.iter().filter(|f| f.kind != "script").map(|f| f.name.clone()).collect();
+    if wanted.is_empty() {
+        return Some(());
+    }
+    let log = git.text(&[
+        "log",
+        "--no-show-signature",
+        "--topo-order",
+        "-m",
+        "--no-renames",
+        "--diff-filter=AD",
+        "--name-status",
+        "--format=%x01%H",
+        "HEAD",
+    ]);
+    let log = log.ok()?;
+    // For each: the newest commit that deleted there, and those that added.
+    let (mut removed, mut added) = (HashMap::new(), HashMap::<&str, Vec<&str>>::new());
+    let mut commit = "";
+    for l in log.lines() {
+        if let Some(c) = l.strip_prefix('\u{1}') {
+            commit = c;
+            continue;
+        }
+        let Some((how, mut p)) = l.split_once('\t') else { continue };
+        loop {
+            if let Some(p) = wanted.get(p) {
+                if how == "A" {
+                    added.entry(p.as_str()).or_default().push(commit);
+                } else if !history.merge(commit) {
+                    removed.entry(p.as_str()).or_insert(commit);
+                }
+            }
+            let Some((up, _)) = p.rsplit_once('/') else { break };
+            p = up;
+        }
+    }
+    let names: Vec<String> = wanted
+        .iter()
+        .flat_map(|p| {
+            let c = removed.get(p.as_str()).copied().unwrap_or("HEAD");
+            [format!("HEAD:{p}"), format!("{c}:{p}"), format!("{c}^:{p}")]
+        })
+        .collect();
+    let here = exist(git, &names)?;
+    let mut said: HashMap<&str, Result<&str, &'static str>> = HashMap::new();
+    for (p, here) in wanted.iter().zip(here.chunks(3)) {
+        let commit = removed.get(p.as_str()).copied().filter(|c| {
+            here[1..] == [false, true]
+                && !added.get(p.as_str()).is_some_and(|a| a.iter().any(|a| history.after(a, c)))
+        });
+        said.insert(p, if here[0] { Err(NOT_COMMITTED) } else { commit.ok_or(NOT_ONE) });
+    }
+    for f in found.iter_mut().filter(|f| f.kind != "script") {
+        match said.get(f.name.as_str()) {
+            Some(Ok(c)) => f.commit = Some(c.to_string()),
+            Some(Err(why)) => f.commit_unknown = Some(why),
+            None => {}
+        }
+    }
+    Some(())
+}
+
+/// The commits that removed the scripts: each manifest's history read once.
+fn removing_scripts(git: &Git, history: &mut History, found: &mut [&mut Finding]) -> Option<()> {
+    let manifests: BTreeSet<String> = found.iter().filter_map(|f| f.manifest.clone()).collect();
+    for m in manifests {
+        let args = ["log", "--no-show-signature", "--full-history", "--format=%H", "HEAD", "--", &m];
+        let log = git.text(&args).ok()?;
+        let mut log: Vec<&str> = log.lines().collect();
+        log.sort_by_key(|c| history.at.get(*c).copied().unwrap_or(usize::MAX));
+        let mut names = vec![format!("HEAD:{m}")];
+        names.extend(log.iter().flat_map(|c| [format!("{c}:{m}"), format!("{c}^:{m}")]));
+        let read: Vec<HashSet<String>> = git
+            .blobs(&names)
+            .ok()?
+            .into_iter()
+            .map(|t| t.and_then(|t| scripts(&m, &t)).unwrap_or_default())
+            .collect();
+        let (head, read) = read.split_first()?;
+        for f in found.iter_mut().filter(|f| f.manifest.as_deref() == Some(m.as_str())) {
+            if head.contains(&f.name) {
+                f.commit_unknown = Some(NOT_COMMITTED);
+                continue;
+            }
+            let pairs: Vec<(bool, bool)> =
+                read.chunks(2).map(|c| (c[0].contains(&f.name), c[1].contains(&f.name))).collect();
+            let removed = log
+                .iter()
+                .zip(&pairs)
+                .find(|(c, (now, before))| !now && *before && !history.merge(c))
+                .map(|(c, _)| *c)
+                .filter(|c| !log.iter().zip(&pairs).any(|(l, (now, _))| *now && history.after(l, c)));
+            match removed {
+                Some(c) => f.commit = Some(c.to_string()),
+                None => f.commit_unknown = Some(NOT_ONE),
+            }
+        }
+    }
+    Some(())
+}
+
+/// Give each finding the commit that removed its name, or why it is not known.
+fn commits_of(git: &Git, warnings: &mut [Warning]) {
+    let mut found: Vec<&mut Finding> = warnings.iter_mut().flat_map(|w| &mut w.what).collect();
+    if found.is_empty() {
+        return;
+    }
+    if let Some(mut history) = History::read(git) {
+        // A failure leaves the rest without one, and they say so below.
+        let _ = removing_paths(git, &mut history, &mut found)
+            .and_then(|()| removing_scripts(git, &mut history, &mut found));
+    }
+    for f in found.into_iter().filter(|f| f.commit.is_none() && f.commit_unknown.is_none()) {
+        f.commit_unknown = Some(NOT_READ);
+    }
 }
 
 /// The lines of the tracked notes that no longer hold.
@@ -1198,6 +1394,13 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
         return Err("a partial clone has not all of its history here");
     }
     if git.run(&["rev-parse", "--verify", "-q", "HEAD"], String::new(), true)?.is_empty() {
+        // A branch that has a ref and no commit is broken, not new.
+        let branch = git.run(&["symbolic-ref", "-q", "HEAD"], String::new(), true)?;
+        let branch = String::from_utf8_lossy(&branch);
+        let branch = branch.trim();
+        if branch.is_empty() || git.common.join(branch).symlink_metadata().is_ok() {
+            return Err("the current branch can't be read: its ref is broken");
+        }
         // A first commit, or a new branch without history: no line has a date.
         report.checked = 0;
         report.left_out("there is no commit yet");
@@ -1318,9 +1521,8 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
                     runner: None,
                     manifest: None,
                     renamed_to,
-                    commit: (commits && committed)
-                        .then(|| removed_by(git, p, |names| exist(git, names)))
-                        .flatten(),
+                    commit: None,
+                    commit_unknown: None,
                     message,
                 }
             }
@@ -1340,15 +1542,8 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
                     runner: Some(runner.clone()),
                     manifest: Some(m.clone()),
                     renamed_to: None,
-                    commit: commits
-                        .then(|| {
-                            removed_by(git, m, |names| {
-                                let texts = git.blobs(names).ok()?.into_iter();
-                                let had = |t: String| scripts(m, &t).is_some_and(|s| s.contains(name));
-                                Some(texts.map(|t| t.is_some_and(had)).collect())
-                            })
-                        })
-                        .flatten(),
+                    commit: None,
+                    commit_unknown: None,
                     message: format!(
                         "{what} \"{name}\" ({runner}) is no longer in {m}: name what replaced it, or remove the line"
                     ),
@@ -1364,6 +1559,9 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
         .into_iter()
         .map(|((file, line), what)| Warning { file: notes[file].rel.clone(), line: line + 1, what })
         .collect();
+    if commits {
+        commits_of(git, &mut report.warnings);
+    }
     Ok(())
 }
 
@@ -1423,6 +1621,7 @@ pub fn json(r: &Report) -> Value {
                 "manifest": some(&f.manifest),
                 "renamed_to": some(&f.renamed_to),
                 "commit": f.commit,
+                "commit_unknown": f.commit_unknown,
                 "message": safe(&f.message),
             })
         })
