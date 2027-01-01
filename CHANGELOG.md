@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **`remember --replaces` (and `replaces` in MCP) lost the key**, so that a later save under the key left two values holding. The new note takes the key of the one it replaces, unless you give one.
 - **An edit that only added a final full stop or changed spaces was dropped** while the page said "Saved". What replaces a note now takes effect; only the very same text is "already known".
 
 ## 0.42.0

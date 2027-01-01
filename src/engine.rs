@@ -20,6 +20,7 @@ use crate::scrub;
 use crate::secrets;
 use crate::sentence::{self, Encode, Place, Vectors};
 use crate::snapshot;
+use crate::stack;
 use crate::stale;
 use crate::text;
 use crate::tidy;
@@ -4341,6 +4342,12 @@ impl Engine {
         replaces: Option<i64>,
         expiry: &Expiry,
     ) -> Result<RememberOutcome> {
+        // What takes a note's place takes its key, unless it brings one.
+        let had = match (key, replaces) {
+            (None, Some(r)) => self.key_to_keep(ns, r, text_in)?,
+            _ => None,
+        };
+        let key = key.or(had.as_deref());
         let item =
             NewMemory { ns, text: text_in, key, tags, replaces, created_at: None, expiry: expiry.clone() };
         if off_record::strip_closed(text_in).trim().is_empty() {
@@ -4371,6 +4378,16 @@ impl Engine {
     /// The text of memory `id`, live or not.
     pub fn stored_text(&self, id: i64) -> Option<String> {
         self.conn.query_row("SELECT text FROM memories WHERE id = ?1", [id], |r| r.get(0)).ok()
+    }
+
+    /// The key of live note `id` of `ns`, for `text` that replaces it. Not a
+    /// playbook's, which goes with its steps, nor a stack fact's, which is the
+    /// manifests' to write.
+    fn key_to_keep(&self, ns: &str, id: i64, text: &str) -> Result<Option<String>> {
+        let q = "SELECT key FROM memories WHERE id = ?1 AND namespace = ?2 AND superseded_by IS NULL";
+        let key: Option<String> =
+            self.conn.prepare_cached(q)?.query_row(params![id, ns], |r| r.get(0)).optional()?.flatten();
+        Ok(key.filter(|k| !stack::is_fact(Some(k)) && !playbook::is(Some(k), text)))
     }
 
     /// `remember_until`, in place of a note of another namespace.
@@ -4794,6 +4811,17 @@ impl Engine {
             }
             if !to_supersede.contains(&r) {
                 to_supersede.push(r);
+            }
+            // Saved without a key a moment ago, as the reply to that save
+            // suggests: the keyed one takes its place too.
+            if key.is_some()
+                && let Some(twin) = idx.duplicate(None, text_in, sig.as_deref(), &hidden)
+                && let id = idx.docs[twin].mem.id
+                && idx.docs[twin].mem.text == text_in
+                && replaceable(id)
+                && !to_supersede.contains(&id)
+            {
+                to_supersede.push(id);
             }
         }
 
@@ -7070,6 +7098,17 @@ pub mod tests {
         if let Some(r) = replaces.filter(|r| !sup.contains(r)) {
             sup.push(r);
         }
+        let twin = idx.docs.iter().enumerate().find(|&(i, d)| {
+            key.is_some()
+                && replaces.is_some()
+                && d.alive
+                && d.mem.key.is_none()
+                && !hidden.contains(&d.mem.id)
+                && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
+                && tidy::same(&d.mem.text, text_in)
+        });
+        let twin = twin.filter(|(_, d)| d.mem.text == text_in && replaceable(d.mem.id));
+        sup.extend(twin.map(|(_, d)| d.mem.id).filter(|id| !sup.contains(id)));
         let old = old_candidates(idx, &q, 10);
         // Recall's first stage is unchanged too, field by field.
         let new = score_candidates(idx, &q, 10, None);
@@ -7220,6 +7259,9 @@ pub mod tests {
         }
         let mut expected = Vec::new();
         let mut replaces: Vec<Option<i64>> = Vec::new();
+        // The keys they were saved under: `remember_until` gives one to what
+        // replaces a keyed note, before either way of saving sees it.
+        let mut keys: Vec<Option<String>> = Vec::new();
         for (i, (ns, text, key, at, x)) in mems.iter().enumerate() {
             // Every seventh save also retires the newest memory it may (one
             // `remember` may replace), duplicates included.
@@ -7232,6 +7274,9 @@ pub mod tests {
                 })
                 .flatten();
             replaces.push(r);
+            let had = r.filter(|_| key.is_none()).and_then(|r| one.key_to_keep(ns, r, text).unwrap());
+            let key = key.clone().or(had);
+            keys.push(key.clone());
             let (dup, sup, similar) = old_outcome(&mut one, ns, text, key.as_deref(), r, x);
             // Said again: the wider expiry wins.
             let widened = dup.map(|d| {
@@ -7250,11 +7295,11 @@ pub mod tests {
             expected.push(o);
         }
         let mut got = Vec::new();
-        for (chunk, rs) in mems.chunks(97).zip(replaces.chunks(97)) {
+        for ((chunk, rs), ks) in mems.chunks(97).zip(replaces.chunks(97)).zip(keys.chunks(97)) {
             let news: Vec<NewMemory> = chunk
                 .iter()
-                .zip(rs)
-                .map(|((ns, text, key, at, x), r)| NewMemory {
+                .zip(rs.iter().zip(ks))
+                .map(|((ns, text, _, at, x), (r, key))| NewMemory {
                     ns,
                     text,
                     key: key.as_deref(),

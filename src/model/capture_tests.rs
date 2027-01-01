@@ -1211,6 +1211,8 @@ fn no_undo_in_any_order_loses_a_note_of_the_users() {
                     }
                     let o = e.remember("shop", &text, key.as_deref(), &[], old).unwrap();
                     assert!(o.duplicate_of.is_none());
+                    // Saved over a keyed note, it has that note's key.
+                    let key = e.stored(o.id).unwrap().unwrap().key;
                     // One that was behind another then has a newer value now.
                     maybe.extend(own.iter().filter(|o| key.is_some() && o.2 == key).map(|o| o.0));
                     own.push((o.id, text, key));

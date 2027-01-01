@@ -62,3 +62,69 @@ fn an_edit_by_a_full_stop_takes_effect() {
     assert!(run(d, &["remember", "We  deploy on Fridays"]).contains("#2"));
     assert_eq!(run(d, &["list"]), listed);
 }
+
+#[test]
+fn what_replaces_a_note_keeps_its_key() {
+    let d = dir("key");
+    let d = &d.0;
+    run(d, &["remember", "--key", "deploy.target", "We deploy to Fly.io"]);
+    run(d, &["remember", "--replaces", "1", "We deploy to Railway"]);
+    run(d, &["remember", "--key", "deploy.target", "We deploy to Render"]);
+    let listed = run(d, &["list"]);
+    assert!(listed.contains("Render") && !listed.contains("Railway") && !listed.contains("Fly"), "{listed}");
+
+    // A key that is given wins, and a note saved without one first leaves one.
+    run(d, &["remember", "--replaces", "3", "--key", "deploy.host", "We deploy to Koyeb"]);
+    run(d, &["remember", "Backups go to the Dublin bucket"]);
+    let bucket = db(d).query_row("SELECT MAX(id) FROM memories", [], |r| r.get::<_, i64>(0)).unwrap();
+    run(d, &["remember", "--key", "backups", "Backups go to the Leeds bucket"]);
+    run(d, &["remember", "--replaces", &(bucket + 1).to_string(), "--key", "backups", "Backups go to Cork"]);
+    let listed = run(d, &["list"]);
+    assert!(listed.contains("[deploy.host] We deploy to Koyeb"), "{listed}");
+    assert!(listed.contains("[backups] Backups go to Cork") && !listed.contains("Leeds"), "{listed}");
+}
+
+/// `from`'s team file, in `to`'s repository.
+fn hand_over(from: &Path, to: &Path) {
+    let file = |d: &Path| d.join("shop/.hippo/memories.jsonl");
+    std::fs::create_dir_all(file(to).parent().unwrap()).unwrap();
+    std::fs::copy(file(from), file(to)).unwrap();
+    run(to, &["team", "sync"]);
+}
+
+#[test]
+fn a_teammate_gets_an_edit_by_a_full_stop_and_two_who_replace_a_keyed_note_agree() {
+    let (a, b) = (dir("ana"), dir("ben"));
+    let (a, b) = (&a.0, &b.0);
+    run(a, &["team", "init"]);
+    run(a, &["remember", "--share", "We deploy on Fridays"]);
+    run(a, &["remember", "--share", "--key", "deploy.target", "We deploy to Fly.io"]);
+    hand_over(a, b);
+    run(a, &["remember", "--replaces", "1", "We deploy on Fridays."]);
+    hand_over(a, b);
+    let listed = run(b, &["list"]);
+    assert!(listed.contains("We deploy on Fridays."), "{listed}");
+
+    let fly = |d: &Path| {
+        let q = "SELECT id FROM memories WHERE key = 'deploy.target' AND superseded_by IS NULL";
+        db(d).query_row(q, [], |r| r.get::<_, i64>(0)).unwrap().to_string()
+    };
+    run(b, &["remember", "--replaces", &fly(b), "We deploy to Render"]);
+    // Said a second later, so that it is the newer.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    run(a, &["remember", "--replaces", &fly(a), "We deploy to Railway"]);
+    let theirs = std::fs::read_to_string(b.join("shop/.hippo/memories.jsonl")).unwrap();
+    let mine = a.join("shop/.hippo/memories.jsonl");
+    let mut lines: Vec<String> =
+        theirs.lines().chain(std::fs::read_to_string(&mine).unwrap().lines()).map(String::from).collect();
+    lines.sort();
+    lines.dedup();
+    // As git's union of the two would have it.
+    std::fs::write(&mine, lines.join("\n") + "\n").unwrap();
+    run(a, &["team", "sync"]);
+    hand_over(a, b);
+    for d in [a, b] {
+        let listed = run(d, &["list"]);
+        assert!(listed.contains("Railway") && !listed.contains("Render"), "{listed}");
+    }
+}

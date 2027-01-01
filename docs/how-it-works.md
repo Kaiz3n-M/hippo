@@ -72,7 +72,10 @@ When you say in a chat that something is not so any more, the agent is the one
 that knows which memory you mean, so hippo-mem asks it and changes nothing by
 itself. `replaces` takes the id of a memory of the project or of the user,
 whichever `recall` showed; a fact that corrects one about you stays with your
-memories. The prompt hook adds one line to a message with words of change
+memories. The new memory takes the key of the one it replaces, unless it is
+saved with one of its own, or the two are of different scopes (a project's and
+yours). What replaces a memory takes effect even when the two differ only in a
+final full stop or in spaces. The prompt hook adds one line to a message with words of change
 ("not on 6543 anymore", "we moved to…"; fixed patterns, `src/correct.rs`). And
 when a memory is saved under a new key, or states a change, and replaces
 nothing, the reply names the nearest older one that is likely about the same
