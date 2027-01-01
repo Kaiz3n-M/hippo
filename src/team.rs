@@ -2577,7 +2577,19 @@ fn read_in(
         )?
         .query_map(params![ns, e.key, had], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    let saved = engine.remember(ns, &text, e.key.as_deref(), &e.tags, None);
+    // An edit of a line that is here, by a full stop or so: the same-text rule
+    // would take it for that note again, and the edit would not arrive.
+    let mut edited = None;
+    for t in
+        entries.values().filter(|x| x.superseded_by.as_ref() == Some(&e.id)).filter_map(|x| known.get(&x.id))
+    {
+        let q = "SELECT text FROM memories WHERE id = ?1 AND namespace = ?2 AND superseded_by IS NULL";
+        let had: Option<String> = engine.conn().query_row(q, params![t.mid, ns], |r| r.get(0)).optional()?;
+        if had.is_some_and(|h| h != text && crate::tidy::same(&h, &text)) {
+            edited = Some(t.mid);
+        }
+    }
+    let saved = engine.remember_until(ns, &text, e.key.as_deref(), &e.tags, edited, &Default::default());
     let Some(o) = crate::never::or_none(saved)? else {
         report.never += 1;
         return Ok(());

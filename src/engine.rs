@@ -4734,7 +4734,13 @@ impl Engine {
         // the same order, so "Alice reports to Bob" is not "Bob reports to
         // Alice"): keep one copy.
         let sig: Option<Vec<u32>> = p.sig.iter().map(|s| idx.vocab.get(s)).collect();
-        let dup = idx.duplicate(key, text_in, sig.as_deref(), &hidden).map(|i| idx.docs[i].mem.id);
+        // What replaces a note was written to change it: only the very same text
+        // is "already known" then, not one that differs in spacing or a stop.
+        let dup = idx
+            .duplicate(key, text_in, sig.as_deref(), &hidden)
+            .map(|i| &idx.docs[i].mem)
+            .filter(|m| item.replaces.is_none() || m.text == text_in)
+            .map(|m| m.id);
         if let Some(d) = dup {
             if self.source != source::IMPORT {
                 crate::reread::said_here(&self.conn, d);
@@ -7045,6 +7051,7 @@ pub mod tests {
             d.alive
                 && !hidden.contains(&d.mem.id)
                 && d.mem.key.as_deref() == key
+                && (replaces.is_none() || d.mem.text == text_in)
                 && (key.is_none()
                     && sig.as_ref().is_some_and(|sig| idx.words_of(i).iter().map(|(_, s)| s).eq(sig))
                     && tidy::same(&d.mem.text, text_in)

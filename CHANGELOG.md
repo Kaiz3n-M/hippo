@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **An edit that only added a final full stop or changed spaces was dropped** while the page said "Saved". What replaces a note now takes effect; only the very same text is "already known".
+
 ## 0.42.0
 
 Mostly faults that somebody new to hippo-mem met in 0.41.0. The first three could hide or delete a note that you need.

@@ -960,6 +960,18 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_edit_by_a_full_stop_is_saved() {
+        let (at, engine) = start(store()).await;
+        let old = engine::lock(&engine).list("p", 9, None).unwrap()[0].clone();
+        let body = json!({"ns": "p", "id": old.id, "text": format!("{}.", old.text)}).to_string();
+        let (code, said) = ask_with(at, "POST", "/api/edit", "127.0.0.1", Some(KEY), &body).await;
+        assert_eq!(code, 200, "{said}");
+        let now = engine::lock(&engine).list("p", 9, None).unwrap();
+        assert!(now.iter().any(|m| m.text == format!("{}.", old.text)), "{said}");
+        assert!(now.iter().all(|m| m.text != old.text), "{said}");
+    }
+
+    #[tokio::test]
     async fn stored_secrets_are_masked() {
         let e = store();
         // Saved before hippo knew this kind of secret: masked when shown.
