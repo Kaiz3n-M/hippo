@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
+  production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
+- **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.
+- **"These no longer hold, whatever a rule file read before says" read as if it overruled your own `CLAUDE.md`.** The heading now says only that the lines are no longer among your confirmed
+  rules in hippo's rule file, and that your own instruction files stand as they are.
+
 ## 0.41.0
 
 ### Added

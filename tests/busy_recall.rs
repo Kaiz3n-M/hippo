@@ -587,7 +587,8 @@ fn a_start_under_a_lock_names_the_rules_the_team_took_back() {
     std::fs::write(&file, after).unwrap();
     db.execute_batch("BEGIN IMMEDIATE").unwrap();
     let said = start("b");
-    let (_, no_longer) = said.split_once("These no longer hold").unwrap_or_else(|| panic!("{said}"));
+    let (_, no_longer) =
+        said.split_once("no longer among the user's confirmed rules").unwrap_or_else(|| panic!("{said}"));
     assert!(no_longer.contains(&format!("- {gone}")) && no_longer.contains(&format!("- {old}")), "{said}");
     assert!(!no_longer.contains(both) && !no_longer.contains(own) && !said.contains(new), "{said}");
     // The file is left as it is, to be brought up to date by a later hook.
@@ -604,7 +605,10 @@ fn a_start_under_a_lock_names_the_rules_the_team_took_back() {
     db.execute("DELETE FROM confirmed", []).unwrap();
     db.execute_batch("BEGIN IMMEDIATE").unwrap();
     let said = start("e");
-    assert!(said.split_once("These no longer hold").is_some_and(|(_, l)| l.contains(mine)), "{said}");
+    assert!(
+        said.split_once("no longer among the user's confirmed rules").is_some_and(|(_, l)| l.contains(mine)),
+        "{said}"
+    );
     db.execute_batch("COMMIT").unwrap();
     let _ = std::fs::remove_dir_all(&shop.0);
 }
