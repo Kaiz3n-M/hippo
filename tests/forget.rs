@@ -55,6 +55,8 @@ fn read(f: &Path) -> Vec<u8> {
     for _ in 0..100 {
         match std::fs::read(f) {
             Err(e) if e.raw_os_error() == Some(33) => std::thread::sleep(Duration::from_millis(50)),
+            // Listed, and removed since by the hippo that runs.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
             r => return r.unwrap(),
         }
     }
