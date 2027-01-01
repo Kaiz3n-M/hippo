@@ -1842,9 +1842,10 @@ fn run_hook(
     let mut engine = Engine::open(&db_path(cli), embedder)?;
     search_as_set(&mut engine, cli);
     // The user's message waits for this hook. What it only writes down besides
-    // gets a moment for another process that is writing, and less where one is at
-    // it already; what can't be written then is written by a later hook.
-    let wait = if engine.locked() { busy::GLANCE } else { busy::BRIEF };
+    // gets one short wait for other processes that are writing, all of it
+    // together; what can't be written then is written by a later hook.
+    let wait = busy::BRIEF;
+    busy::share(busy::SHARED);
     engine.wait_for_lock(wait)?;
     let project = find_project(engine.conn(), &cli.namespace, input.cwd.as_deref());
     let ns = project.ns.clone();

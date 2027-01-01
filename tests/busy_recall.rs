@@ -516,6 +516,26 @@ fn look_and_the_command_check_heed_a_file_not_taken_in_yet() {
     let _ = std::fs::remove_dir_all(&shop.0);
 }
 
+/// Ordinary short writes are waited out, once for the whole hook.
+#[test]
+fn a_start_waits_out_a_short_lock() {
+    let shop = Shop::new("short");
+    shop.hook("session-start", "a", json!({}));
+    std::fs::write(shop.0.join("shop/Cargo.toml"), "[package]\nname = \"shop\"\nedition = \"2021\"\n")
+        .unwrap();
+    let db = shop.db();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    std::thread::scope(|s| {
+        s.spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            db.execute_batch("COMMIT").unwrap();
+        });
+        shop.hook("session-start", "b", json!({}));
+    });
+    assert_eq!(shop.count("written in Rust"), 1);
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
+
 /// A compaction or `/clear` with no stop to forget waits for no other writer.
 #[test]
 fn a_compaction_with_no_stop_recorded_does_not_wait() {

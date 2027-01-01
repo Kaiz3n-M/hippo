@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- **A lock of a tenth of a second could make a session start or a prompt skip** the facts read from the manifests, or answer without writing a changed team file down: a hook that found another
+  process writing gave each write 50 ms. A hook now has 300 ms for all of them together. With the lock held a session start takes 0.3 s with 1,000 notes and 0.8 s with 50,000, a prompt 0.5 s
+  and 1.2 s.
 - **A compaction or `/clear` waited 5 s under a held lock where no known mistake had ever been stopped,** to make a table with nothing in it.
 
 ## 0.40.0
