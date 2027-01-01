@@ -159,8 +159,10 @@ impl Ref {
     fn named_in(&self, m: &Mentions) -> bool {
         match self {
             // Recorded relative to the root, maybe written from a subfolder.
-            Ref::File(f) => m.paths.iter().any(|p| f == p || f.ends_with(&format!("/{p}"))),
-            Ref::Name { name, .. } => m.paths.contains(name),
+            Ref::File(f) => {
+                m.paths.iter().chain(&m.spaced).any(|p| f == p || f.ends_with(&format!("/{p}")))
+            }
+            Ref::Name { name, .. } => m.paths.contains(name) || m.spaced.contains(name),
             Ref::Script { runner, name, .. } => m.commands.iter().any(|(r, n)| r == runner && n == name),
             Ref::Tool(t) => m.tools.iter().any(|x| x == t),
             Ref::Symbol(s) => m.symbols.contains(s),
@@ -188,6 +190,9 @@ impl Ref {
 #[derive(Debug, Default, PartialEq)]
 pub struct Mentions {
     pub paths: Vec<String>,
+    /// What stands in backticks with a space and may be one file name, which
+    /// only git can tell: `my dir/run.sh`, but also `cargo run.sh`.
+    pub spaced: Vec<String>,
     /// (runner, script name): `npm run build`, `make deploy`.
     pub commands: Vec<(String, String)>,
     pub tools: Vec<&'static str>,
@@ -329,6 +334,20 @@ fn as_path(word: &str) -> Option<String> {
     Some(w.to_string())
 }
 
+/// A whole backtick span that may name one file with a space in its path.
+fn as_spaced(span: &str) -> Option<&str> {
+    let s = span.trim().trim_matches(['"', '\'']);
+    let s = s.strip_prefix("./").unwrap_or(s);
+    let last = s.rsplit('/').next().unwrap_or(s);
+    let ok = s.contains(' ')
+        && !s.contains(['\n', '\t', '\\'])
+        && !s.contains("//")
+        && !s.starts_with(['/', '~', '$', '-'])
+        && !s.split('/').any(|c| c == "..")
+        && (ext_ok(last) || s.contains('/') && !last.is_empty());
+    ok.then_some(s)
+}
+
 /// Runners whose next word names a script, and whether they need `run` first
 /// for names that are also their own subcommands.
 const RUNNERS: &[&str] = &["npm", "pnpm", "yarn", "bun", "make", "just"];
@@ -454,6 +473,13 @@ pub fn mentions(text: &str) -> Mentions {
             && !m.paths.contains(&p)
         {
             m.paths.push(p);
+        }
+    }
+    for q in &quoted {
+        if let Some(p) = as_spaced(q)
+            && !m.spaced.iter().any(|s| s == p)
+        {
+            m.spaced.push(p.to_string());
         }
     }
     m.commands = commands(text);
@@ -696,11 +722,30 @@ fn rel_str(p: &Path) -> String {
 /// The references of `text` that hold in the repository right now: what is
 /// recorded when a memory is saved.
 pub fn holding(text: &str, repo: &Repo) -> Vec<Ref> {
-    let m = mentions(text);
+    let mut m = mentions(text);
     let mut probe = Probe::new(&repo.root);
     let cwd_rel = repo.cwd.strip_prefix(&repo.root).map(Path::to_path_buf).unwrap_or_default();
     let mut out: Vec<Ref> = Vec::new();
     let mut files: Vec<String> = Vec::new();
+    // A name with a space is one only if git tracks a file of exactly that
+    // name; its parts are then no names of their own.
+    let mut rest = text.to_string();
+    for s in &m.spaced {
+        let from_cwd = rel_str(&cwd_rel.join(s));
+        if let Some(at) = [s, &from_cwd].into_iter().find(|p| probe.exists(p) && tracked_file(&repo.root, p)) {
+            files.push(at.clone());
+        } else if !s.contains('/')
+            && let Some([only]) = tracked_named(&repo.root, s).as_deref()
+        {
+            out.push(Ref::Name { name: s.clone(), path: only.clone() });
+        } else {
+            continue;
+        }
+        rest = rest.replace(s.as_str(), " ");
+    }
+    if rest != text {
+        m = mentions(&rest);
+    }
     for p in &m.paths {
         let from_cwd = rel_str(&cwd_rel.join(p));
         if probe.exists(p) {
@@ -754,6 +799,15 @@ fn tracked(root: &Path, paths: &[String]) -> Option<HashSet<String>> {
         }
     })?;
     Some(found)
+}
+
+/// Whether git tracks a file of exactly this path.
+fn tracked_file(root: &Path, path: &str) -> bool {
+    let mut found = false;
+    if let Some(data) = git_dir(root).and_then(|d| std::fs::read(d.join("index")).ok()) {
+        for_each_indexed(&data, |p| found |= p == path.as_bytes());
+    }
+    found
 }
 
 /// The tracked files called `name`, in any folder. None when the index

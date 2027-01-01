@@ -988,7 +988,8 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
             let at = v.at[i];
             let m = stale::mentions(line);
             let commands = stale::mentions(&code[i]).commands;
-            for p in &m.paths {
+            // A name with a space is reported only if git had a file of it.
+            for p in m.paths.iter().chain(&m.spaced) {
                 let mut read = vec![p.clone()];
                 if !n.folder.is_empty() {
                     read.push(join(&n.folder, p));
