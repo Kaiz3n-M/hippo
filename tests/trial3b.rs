@@ -154,6 +154,24 @@ fn utf16_is_read_and_other_encodings_are_named_not_garbled() {
 }
 
 #[test]
+fn a_date_that_no_calendar_has_is_an_error_and_loses_no_note() {
+    let t = Place::new("dates");
+    for day in ["2027-02-30", "2027-04-31", "2027-02-29"] {
+        let (ok, out) = t.try_run(&["remember", "--expires", day, "Freeze is on"], b"");
+        assert!(!ok && out.contains("no date in the calendar"), "{day}: {out}");
+    }
+    t.run(&["remember", "--expires", "2028-02-29", "Leap day is real"]);
+    assert!(!t.list().contains("Freeze is on"));
+    // A note whose file is dated so keeps the note, with the file's own day.
+    t.write("notes/n.md", "---\nmodified: 2026-02-30\n---\n- The kiln takes 6 hours\n");
+    t.run(&["import", "../notes"]);
+    let all = t.list();
+    assert!(all.contains("The kiln takes 6 hours") && !all.contains("2026-03-02"), "{all}");
+    let (ok, out) = t.try_run(&["list", "--as-of", "2026-02-30"], b"");
+    assert!(!ok && out.contains("is not a day"), "{out}");
+}
+
+#[test]
 fn a_folder_named_inside_a_repository_is_read_whole() {
     let t = Place::new("inside");
     t.write("shop/docs/n.md", "- The kiln takes 6 hours\n");

@@ -289,7 +289,8 @@ pub fn civil(t: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// A `YYYY-MM-DD` day, counted from 1970-01-01.
+/// A `YYYY-MM-DD` day, counted from 1970-01-01. None for a day that no
+/// calendar has, such as 30 February.
 pub fn parse_day(s: &str) -> Option<i64> {
     let mut it = s.trim().splitn(3, '-');
     let (y, m, d) = (it.next()?, it.next()?, it.next()?);
@@ -297,7 +298,8 @@ pub fn parse_day(s: &str) -> Option<i64> {
         return None;
     }
     let (y, m, d): (i64, i64, i64) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
-    ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))
+    let day = ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))?;
+    (civil(day * DAY) == (y, m, d)).then_some(day)
 }
 
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {

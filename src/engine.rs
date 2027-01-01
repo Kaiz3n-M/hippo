@@ -759,6 +759,9 @@ impl Expiry {
             }
             return Ok(Self { at: Some(at), session: None });
         }
+        if s.len() == 10 && s.split('-').map(str::len).eq([4, 2, 2]) {
+            bail!("expires: {s:?} is no date in the calendar: give one that exists");
+        }
         let (num, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len()));
         let n: i64 = num.parse().map_err(|_| anyhow::anyhow!("expires: {s:?} is not a duration"))?;
         let secs = match unit.trim() {
