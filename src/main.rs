@@ -468,9 +468,10 @@ enum Cmd {
     /// Find near-duplicate and outdated memories and propose merging them
     /// (a dry run unless --apply).
     Tidy {
-        /// Merge notes with the same text, but for white space outside code and one
-        /// final full stop (reversible with --undo), and delete what has expired.
-        /// In a terminal, then ask about each proposal.
+        /// Merge notes with the same text (but for white space at the very end; in a
+        /// single line with no backtick, tab or leading space also for runs of spaces
+        /// and one final full stop), reversible with --undo, and delete what has
+        /// expired. In a terminal, then ask about each proposal.
         #[arg(long, conflicts_with = "undo")]
         apply: bool,
         /// Merge these proposals, by the numbers of the notes to replace.
@@ -1274,18 +1275,18 @@ fn meant_elsewhere(
     let db = db.map(|p| {
         let p = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().into_owned();
         let windows = |c: char| c.is_alphanumeric() || " ._-\\:/()+@,".contains(c);
-        match shell::option("--db", &p) {
+        match shell::pasted("--db", &p) {
             Some(o) => format!("{o} "),
             None if cfg!(windows) && p.chars().all(windows) => format!("--db \"{p}\" "),
-            None => format!("--db <the same file as now: {}> ", shell::seen(&p)),
+            None => "--db <the same file as now> ".to_string(),
         }
     });
     let db = db.unwrap_or_default();
     let how: Vec<String> = there
         .iter()
         .map(|(id, of, ..)| {
-            let of = shell::option("--namespace", of)
-                .unwrap_or_else(|| format!("--namespace {}", shell::told(of)));
+            let of = shell::pasted("--namespace", of)
+                .unwrap_or_else(|| "--namespace <that project's name>".to_string());
             format!("hippo-mem {db}{of} {command} {id}{flags}")
         })
         .collect();

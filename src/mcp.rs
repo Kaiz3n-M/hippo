@@ -1688,7 +1688,7 @@ impl Hippo {
             ));
         } else if !o.similar.is_empty() {
             s.push_str(
-                "\n(if this makes one of those out of date, call remember again the same way with replaces=<id>)",
+                "\n(if one of those says the same or is out of date, call remember again the same way with replaces=<id>)",
             );
         }
         ok(s)
@@ -2129,6 +2129,16 @@ mod tests {
         assert_eq!(similar_text(&e, 1, &long(20)), long(20));
         // Not to another project.
         assert_eq!(by_id(&e, &["other"], "#1").unwrap().unwrap(), "no memory #1 here");
+    }
+
+    #[tokio::test]
+    async fn a_near_note_is_named_and_can_give_way() {
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        save(&h, json!({"text": "The shop deploys on Fridays"})).await;
+        let r = save(&h, json!({"text": "the shop deploys on Fridays"})).await;
+        assert!(r.contains("similar #1") && r.contains("says the same or is out of date"), "{r}");
+        let r = save(&h, json!({"text": "the shop deploys on Fridays", "replaces": 1})).await;
+        assert!(r.contains("replaced #1"), "{r}");
     }
 
     #[tokio::test]

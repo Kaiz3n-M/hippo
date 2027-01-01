@@ -129,6 +129,12 @@ const DIFFERENT: &[(&str, &str)] = &[
     ("Run:\n```\nif x:\n  a\nb\n```", "Run:\n```\nif x:\n  a\n  b\n```"),
     ("Set it:\nkey:\n  port: 1", "Set it:\nkey:\nport: 1"),
     ("The cook said \"no nuts\"", "The cook said no nuts"),
+    ("Do:\n- a\n- b - c", "Do:\n- a - b\n- c"),
+    ("Do:\nfirst stop the queue", "Do: first stop the queue"),
+    ("````\n```\nmake\n```\nclean\n````", "````\n```\nmake\n````\nclean\n```"),
+    ("~~~\n```\na\n~~~\nb", "~~~\n```\na\nb\n~~~"),
+    ("Order:\n1. tag\n2. build", "Order:\n1. tag 2. build"),
+    ("Columns: a\tb  c", "Columns: a\tb c"),
 ];
 
 #[test]
@@ -156,8 +162,8 @@ fn only_white_space_and_a_full_stop_make_two_notes_one() {
     let store = home.0.as_path();
     for (a, b) in [
         ("We deploy on Fridays", "We deploy on Fridays."),
-        ("We test on Safari", "  We   test on\nSafari  "),
-        ("Run `make  x` then\n    make  y\nand stop.", "Run  `make  x` then\n    make  y\nand  stop"),
+        ("We test on Safari", "We   test on Safari  "),
+        ("Run:\n    make x\nand stop.", "Run:\n    make x\nand stop.\n"),
     ] {
         run(store, &["-n", "p", "remember", "--", a]);
         let said = run(store, &["-n", "p", "remember", "--", b]);

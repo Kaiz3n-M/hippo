@@ -20,6 +20,22 @@ pub fn option(flag: &str, name: &str) -> Option<String> {
     Some(if name.starts_with('-') { format!("\"{flag}={name}\"") } else { format!("{flag} {w}") })
 }
 
+/// `option`, and any other value in single quotes, inside which sh, zsh and fish
+/// run nothing. None on Windows, whose shells do not agree on a quote, and for
+/// what cannot be seen.
+pub fn pasted(flag: &str, value: &str) -> Option<String> {
+    option(flag, value).or_else(|| {
+        let shown: String =
+            value.chars().filter(|c| !"\"\u{201c}\u{201d}\u{201e}\u{201f}".contains(*c)).collect();
+        // fish reads a backslash inside single quotes.
+        if cfg!(windows) || value.is_empty() || value.contains('\\') || seen(&shown) != shown {
+            return None;
+        }
+        let join = if value.starts_with('-') { "=" } else { " " };
+        Some(format!("{flag}{join}'{}'", value.replace('\'', "'\\''")))
+    })
+}
+
 /// A name behind everything else in the command.
 pub fn last(name: &str) -> Option<String> {
     word(name).map(|w| if name.starts_with('-') { format!("-- {w}") } else { w })

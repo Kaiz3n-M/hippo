@@ -159,67 +159,20 @@ const SUBJECTS: &[&str] =
     &["develop", "team", "project", "repo", "repositori", "codebas", "app", "applic", "compani", "person"];
 
 /// What two texts have to share to be one note without a question: every
-/// character, but for white space outside code (backticks, fences, indented
-/// lines) and one final full stop. No change of case, no articles, no other
-/// punctuation: a list of what is harmless always missed a pair that differed.
+/// character, but for white space at the very end. Of a plain single line also
+/// runs of spaces are taken as one and one final full stop is ignored. Nothing of
+/// Markdown is read: every reading of it missed a pair that differed.
 pub fn plain(t: &str) -> String {
-    let mut out = String::new();
-    // The fence that is open, and the length of the backtick run of an open span.
-    let (mut fence, mut ticks) = (None, 0);
-    // Whether the line before was kept as it is, and may the text end in a stop.
-    let (mut verbatim, mut space) = (false, false);
-    for line in t.trim_end().lines() {
-        let mark = line.trim_start();
-        let opens = ["```", "~~~"]
-            .into_iter()
-            .find(|f| mark.starts_with(f) && (*f == "~~~" || !mark[3..].contains('`')));
-        if fence.is_some() || opens.is_some() && ticks == 0 || line.starts_with([' ', '\t']) {
-            out.push('\n');
-            out.push_str(line);
-            fence = match fence {
-                Some(f) if mark.starts_with(f) => None,
-                Some(f) => Some(f),
-                None => opens,
-            };
-            verbatim = true;
-            continue;
-        }
-        if std::mem::take(&mut verbatim) {
-            out.push('\n');
-            space = false;
-        } else if ticks > 0 {
-            out.push('\n');
-        } else {
-            space = true;
-        }
-        let mut chars = line.chars().peekable();
-        while let Some(c) = chars.next() {
-            if ticks == 0 && c.is_whitespace() {
-                space = true;
-                continue;
-            }
-            if std::mem::take(&mut space) && !out.is_empty() && !out.ends_with('\n') {
-                out.push(' ');
-            }
-            out.push(c);
-            if c == '`' {
-                let mut run = 1;
-                while chars.next_if_eq(&'`').is_some() {
-                    out.push('`');
-                    run += 1;
-                }
-                ticks = match ticks {
-                    0 => run,
-                    n if n == run => 0,
-                    n => n,
-                };
-            }
-        }
+    let t = t.trim_end();
+    let breaks = ['\n', '\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'];
+    if t.starts_with(char::is_whitespace) || t.contains(['`', '\t']) || t.contains(breaks) {
+        return t.to_string();
     }
+    let mut out = t.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     // A full stop after a word: not the "." of `cd .`, nor the dots of `./...`.
-    if !verbatim && fence.is_none() && ticks == 0 && out.ends_with('.') {
+    if out.ends_with('.') {
         let before = out.chars().rev().nth(1);
-        if before.is_some_and(|c| c.is_alphanumeric() || ")]}\"'`%\u{2019}\u{201d}\u{bb}".contains(c)) {
+        if before.is_some_and(|c| c.is_alphanumeric() || ")]}\"'%\u{2019}\u{201d}\u{bb}".contains(c)) {
             out.pop();
         }
     }
@@ -704,22 +657,28 @@ mod tests {
         use super::same;
         for (a, b) in [
             ("a  b", "a b."),
-            ("one\ntwo  three\n", "one two three"),
-            ("Call `f( x )` twice.", "Call  `f( x )`  twice"),
+            ("We test on  Safari ", "We test on Safari."),
+            ("one\ntwo", "one\ntwo\n\n"),
+            ("Call `f(x)`.", "Call `f(x)`.  "),
         ] {
             assert!(same(a, b), "{a:?} / {b:?}");
         }
         for (a, b) in [
             ("Fridays", "fridays"),
             ("the till", "till"),
+            ("one\ntwo", "one two"),
+            ("Do:\n- a\n- b - c", "Do:\n- a - b\n- c"),
+            ("one\r\ntwo", "one\ntwo"),
+            ("one\u{2028}two", "one two"),
+            ("one\ntwo", "one\ntwo."),
+            ("a\tb", "a b"),
+            ("Call `f(x)`", "Call `f(x)`."),
             ("Call `f(a  b)`", "Call `f(a b)`"),
-            ("``a ` b  c``", "``a ` b c``"),
             ("open `a  b", "open `a b"),
-            ("x\n    a  b", "x\n    a b"),
-            ("x\n    a", "x a"),
-            ("```\na  b\n```", "```\na b\n```"),
-            ("```\na\n```\nb", "```\na\n``` b"),
-            ("~~~\nls .\n~~~", "~~~\nls \n~~~"),
+            ("  a b", "a b"),
+            ("````\n```\na\n```\nb\n````", "````\n```\na\n````\nb\n```"),
+            ("```\n~~~\na  b\n~~~\n```", "```\n~~~\na b\n~~~\n```"),
+            ("a\u{a0}b", "a b"),
             ("go test ./...", "go test ./.."),
             ("cd .", "cd"),
             ("Really..", "Really."),

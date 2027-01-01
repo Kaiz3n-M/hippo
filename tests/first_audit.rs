@@ -1,7 +1,6 @@
 //! Faults a first-time user met: a number that named another project's note,
-//! imported notes that were never called outdated, and a note that says the
-//! old value is no longer true beside the old one, neither marked. And what a
-//! review of the mending found.
+//! and imported notes that were never called outdated. And what a review of the
+//! mending found.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -127,21 +126,6 @@ fn an_imported_note_is_watched_for_what_it_names() {
 }
 
 #[test]
-fn a_value_called_no_longer_true_marks_the_note_that_has_it() {
-    let home = dir("now-not");
-    let h = home.0.as_path();
-    let r = repo(h, "shop");
-    run(h, &r, &["remember", "The search service listens on port 8080"]);
-    run(h, &r, &["remember", "The search service listens on port 9090 now, not 8080"]);
-    // Another service's note has the number too, and is not what is spoken of.
-    run(h, &r, &["remember", "The billing service listens on port 8080"]);
-    let found = run(h, &r, &["recall", "what port does the service listen on", "-k", "10"]);
-    let line = |what: &str| found.lines().find(|l| l.contains(what)).unwrap_or_else(|| panic!("{found}"));
-    assert!(line("search service listens on port 8080 ").contains("superseded by #2"), "{found}");
-    assert!(!line("billing").contains("superseded"), "{found}");
-}
-
-#[test]
 fn another_projects_notes_are_merged_only_when_it_is_named() {
     let home = dir("merge");
     let h = home.0.as_path();
@@ -175,4 +159,42 @@ fn a_pulled_note_that_looks_like_one_of_yours_is_stored() {
     run(h, &r, &["team", "sync"]);
     let list = run(h, &r, &["list"]);
     assert!(list.contains("The EU cluster") && list.contains("The US cluster"), "{list}");
+}
+
+/// The offered command is pasted: nothing in a project's name may run then.
+#[cfg(unix)]
+#[test]
+fn a_project_name_in_the_offered_command_runs_nothing() {
+    let home = dir("quote");
+    let h = home.0.as_path();
+    let b = repo(h, "borealis");
+    let name = "a `touch ran1` $(touch ran2) it's";
+    run(h, &b, &["--namespace", name, "remember", "The till listens on port 9"]);
+    let db = h.join("$(touch ran3).db");
+    std::fs::copy(h.join("store/memory.db"), &db).unwrap();
+    for db in [None, Some(db.to_str().unwrap())] {
+        let mut args = vec!["forget", "1"];
+        if let Some(db) = db {
+            args.splice(0..0, ["--db", db]);
+        }
+        let o = out(h, &b, &args);
+        let said = String::from_utf8_lossy(&o.stderr);
+        let offered = said.split("or: hippo-mem ").nth(1).unwrap().trim();
+        let line = format!("'{}' {offered}", env!("CARGO_BIN_EXE_hippo-mem"));
+        let o = Command::new("sh")
+            .args(["-c", &line])
+            .current_dir(&b)
+            .env("HOME", h)
+            .env("HIPPO_HOME", h.join("store"))
+            .env("CLAUDE_CONFIG_DIR", h.join("claude"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&o.stdout);
+        assert!(o.status.success() && said.contains("forgot"), "{line}: {o:?}");
+    }
+    for ran in ["ran1", "ran2", "ran3"] {
+        assert!(!b.join(ran).exists() && !h.join(ran).exists(), "{ran}");
+    }
 }

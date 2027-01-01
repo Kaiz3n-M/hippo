@@ -7,12 +7,15 @@ Mostly faults that somebody new to hippo-mem met in 0.41.0. The first three coul
 ### Fixed
 
 - **`tidy --apply` merged different facts, and your agent then got the wrong one:** "Deploy with ./scripts/deploy.sh" with "Roll back with ./scripts/deploy.sh --undo", the EU cluster with
-  the US cluster, Acme's invoices with Globex's. It now merges by itself only the same text, character for character, but for white space outside code (backticks, fenced blocks, indented
-  lines) and one final full stop. Anything else is a proposal: asked one by one in a terminal, or merged by number with `tidy --merge`. The page's Clean up follows the same rule. **If you
-  have run `tidy --apply` before,** `hippo-mem tidy --all --merged` lists what was merged and into what, and `tidy --undo` brings all of it back.
+  the US cluster, Acme's invoices with Globex's. It now merges by itself only the same text, character for character, but for white space at the very end; only in a single line with no
+  backtick, tab or leading space are runs of spaces also taken as one and one final full stop ignored. Anything else is a proposal: asked one by one in a terminal, or merged by number with
+  `tidy --merge`. The page's Clean up follows the same rule. **If you have run `tidy --apply` before,** `hippo-mem tidy --all --merged` lists what was merged and into what, and `tidy --undo`
+  brings all of it back.
 - **Saving dropped a note as "already known"** when it differed from another only in what hippo did not read: "before" and "after", `[a-z]` and `{a-z}`, `save!` and `save`, "5 M" and "5 m",
-  a moved comma. A note is now "already known" only when it is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one
-  final full stop. Anything else is stored, and the reply names the near one. So a note said again with another capital letter or a comma more is now stored twice; `tidy` proposes the two.
+  a moved comma. A note is now "already known" only when it is the same text, character for character, but for white space at the very end; only in a single line with no backtick, tab or
+  leading space are runs of spaces also taken as one and one final full stop ignored. Anything else is stored, and the reply names a near one. **So rewordings are stored too:** the same fact
+  with another capital, comma, article, hyphen or word is a second note, until the agent puts one in place of the other (`replaces`) or you merge them with `tidy`, which proposes the ones
+  whose words are close.
 - **`hippo-mem forget <id>` deleted a note of another project,** for the whole team where it was shared, and said only "forgot". It now says whose the note is and asks in a terminal, and
   otherwise deletes nothing and gives the `--namespace` command, with the
   `--db`, `--restore` and `--with-older` you gave. `rules --add` and `--remove` do the same, and so does `tidy --all --merge` with another project's note.
@@ -20,8 +23,6 @@ Mostly faults that somebody new to hippo-mem met in 0.41.0. The first three coul
   one with a word or two changed for others (another customer, region, day or direction), now go to the model's question.
 - **Imported notes were never marked "may be outdated".** `import` now records the files, scripts and tools that a note names and that are there at that time. For notes imported before,
   run `hippo-mem import` again in the project: what is there then is watched from then on. What had gone by then is not reported.
-- **"The search service listens on port 9090 now, not 8080" stood beside the note that says 8080 as a second plain fact.** The old note is now marked `(superseded by #N)` when both are
-  shown and the two otherwise name the same things. Other wordings of a change may still go unmarked.
 - **A prompt such as "Remember that the deploy token is ..." saved nothing and said nothing.** It now says that it did not save all of the message, without repeating any of it.
 - **An `--expires` day that has passed, and an empty `--key`, were accepted.** Both are refused, also by the `remember` tool. An import keeps a note with an empty key, without the key, as before.
 - **A database that can't be written to or opened failed with an SQLite error code.** The error now says which file and what to make writable, on the command line, in the hooks and from the
