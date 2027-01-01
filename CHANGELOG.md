@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A compaction or `/clear` waited 5 s under a held lock where no known mistake had ever been stopped,** to make a table with nothing in it.
+
 ## 0.40.0
 
 ### Fixed

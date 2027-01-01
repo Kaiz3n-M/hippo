@@ -515,3 +515,26 @@ fn look_and_the_command_check_heed_a_file_not_taken_in_yet() {
     assert!(server.wait().unwrap().success());
     let _ = std::fs::remove_dir_all(&shop.0);
 }
+
+/// A compaction or `/clear` with no stop to forget waits for no other writer.
+#[test]
+fn a_compaction_with_no_stop_recorded_does_not_wait() {
+    let shop = Shop::new("nostop");
+    assert!(
+        shop.hippo(&["remember", "Never run make deploy on a Friday"]).output().unwrap().status.success()
+    );
+    // A guard, as `remember` with `avoid` leaves one, and no stop yet.
+    let db = shop.db();
+    db.execute_batch(
+        "CREATE TABLE guards (id INTEGER PRIMARY KEY, guard TEXT NOT NULL,
+             stopped INTEGER NOT NULL DEFAULT 0, overruled INTEGER NOT NULL DEFAULT 0);
+         INSERT INTO guards (id, guard) SELECT id, 'make deploy' FROM memories;",
+    )
+    .unwrap();
+    shop.hook("session-start", "a", json!({}));
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    // Before: 5 s more.
+    let (_, took) = shop.hook("session-start", "a", json!({"source": "compact"}));
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
