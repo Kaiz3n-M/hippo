@@ -50,17 +50,67 @@ fn db(d: &Path) -> rusqlite::Connection {
     rusqlite::Connection::open(d.join("store/memory.db")).unwrap()
 }
 
+fn acts(c: char) -> bool {
+    c.is_control() && c != '\n' && c != '\t' || matches!(c, '\u{202e}' | '\u{200b}' | '\u{e0041}')
+}
+
+const LINE: &str = concat!(
+    r#"{"id":"6b000000-000000000001","at":1,"key":"c\u001bk","tags":["t\u0007g"],"#,
+    r#""text":"The colour is \u001b]0;TITLE\u0007\u001b[2Jred \u202e"}"#,
+    "\n"
+);
+
 #[test]
-fn an_edit_by_a_full_stop_takes_effect() {
-    let d = dir("stop");
+fn a_team_file_brings_nothing_that_acts_and_is_left_as_it_is() {
+    let d = dir("team");
     let d = &d.0;
-    run(d, &["remember", "We deploy on Fridays"]);
-    run(d, &["remember", "--replaces", "1", "We deploy on Fridays."]);
+    let file = d.join("shop/.hippo/memories.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, LINE).unwrap();
+    run(d, &["team", "sync"]);
+    let stored: (String, String, String) = db(d)
+        .query_row("SELECT text, key, tags FROM memories", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap();
+    assert!(!format!("{stored:?}").contains("\\u{"), "{stored:?}");
     let listed = run(d, &["list"]);
-    assert!(listed.contains("#2 We deploy on Fridays."), "{listed}");
-    // A new note that differs only so is still already known.
-    assert!(run(d, &["remember", "We  deploy on Fridays"]).contains("#2"));
-    assert_eq!(run(d, &["list"]), listed);
+    assert!(listed.contains("TITLE") && !listed.chars().any(acts), "{listed:?}");
+    let before = std::fs::read_to_string(&file).unwrap();
+    for _ in 0..2 {
+        assert!(run(d, &["team", "sync"]).contains("up to date"));
+    }
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    assert_eq!(db(d).query_row("SELECT COUNT(*) FROM memories", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+}
+
+#[test]
+fn what_an_older_version_stored_goes_out_clean() {
+    let d = dir("old");
+    let d = &d.0;
+    run(d, &["remember", "The colour is red"]);
+    let old = "The colour is \u{1b}[2J\u{9b}red\u{202e}\u{200b}\u{e0041}";
+    db(d).execute("UPDATE memories SET text = ?1", [old]).unwrap();
+    for args in [&["list"][..], &["recall", "colour"], &["list", "--json"], &["forget", "--about", "colour"]]
+    {
+        let said = run(d, args);
+        assert!(said.contains("[2J"), "{args:?}: {said:?}");
+        assert!(!said.chars().any(acts) && !said.contains("\\u001b"), "{args:?}: {said:?}");
+    }
+    let brief = run(d, &["hook", "session-start"]);
+    assert!(brief.contains("[2J"), "{brief:?}");
+    assert!(!brief.chars().any(acts) && !brief.contains("\\u001b"), "{brief:?}");
+}
+
+#[test]
+fn nothing_that_acts_is_stored() {
+    let d = dir("intake");
+    let d = &d.0;
+    run(
+        d,
+        &["remember", "--key", "paint\u{1b}", "--cue", "what\u{7} colour", "Paint is \u{1b}[31mred\u{200b}"],
+    );
+    let stored: String =
+        db(d).query_row("SELECT text || key || tags FROM memories", [], |r| r.get(0)).unwrap();
+    assert!(!stored.chars().any(acts), "{stored:?}");
 }
 
 #[test]
@@ -82,6 +132,19 @@ fn what_replaces_a_note_keeps_its_key() {
     let listed = run(d, &["list"]);
     assert!(listed.contains("[deploy.host] We deploy to Koyeb"), "{listed}");
     assert!(listed.contains("[backups] Backups go to Cork") && !listed.contains("Leeds"), "{listed}");
+}
+
+#[test]
+fn an_edit_by_a_full_stop_takes_effect() {
+    let d = dir("stop");
+    let d = &d.0;
+    run(d, &["remember", "We deploy on Fridays"]);
+    run(d, &["remember", "--replaces", "1", "We deploy on Fridays."]);
+    let listed = run(d, &["list"]);
+    assert!(listed.contains("#2 We deploy on Fridays."), "{listed}");
+    // A new note that differs only so is still already known.
+    assert!(run(d, &["remember", "We  deploy on Fridays"]).contains("#2"));
+    assert_eq!(run(d, &["list"]), listed);
 }
 
 #[test]

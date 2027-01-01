@@ -128,7 +128,7 @@ pub fn take_back(conn: &Connection, ids: &[i64]) -> Result<usize> {
 /// (`@path`) of its own.
 pub fn line(m: &Memory) -> String {
     let t = m.text.split_whitespace().collect::<Vec<_>>().join(" ").replace("<!--", "< !--");
-    let t: String = t.chars().filter(|c| !c.is_control()).collect();
+    let t: String = crate::visible::text(&t).chars().filter(|c| !c.is_control()).collect();
     static AT: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"(^|[\s(])@([\w.~/\\-]+)").expect("a pattern"));
     // Between backticks already: left alone by Claude Code as it is.

@@ -278,10 +278,11 @@ impl Entry {
         Entry {
             id: sid.to_string(),
             at: Some(m.created_at),
-            key: m.key.as_deref().map(normalise).filter(|k| !k.is_empty()),
+            key: m.key.as_deref().map(shown).filter(|k| !k.is_empty()),
             tags: tags(&m.tags),
-            text: Some(normalise(&m.text)),
-            form: Some(m.text.trim().to_string()).filter(|t| playbook::is_memory(m) && t.contains('\n')),
+            text: Some(shown(&m.text)),
+            form: Some(crate::visible::text(m.text.trim()).into_owned())
+                .filter(|t| playbook::is_memory(m) && t.contains('\n')),
             ..Default::default()
         }
     }
@@ -311,6 +312,11 @@ fn shared_cues(engine: &Engine, id: i64) -> Result<Vec<String>> {
 /// Single spaces, no leading or trailing ones: the same memory is the same bytes.
 pub fn normalise(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `normalise`, of what can be shown (`visible`).
+fn shown(s: &str) -> String {
+    normalise(&crate::visible::text(s))
 }
 
 /// Sorted, unique, without hippo's internal markers.
@@ -757,7 +763,9 @@ fn stuck_in(entries: &BTreeMap<String, Entry>) -> Vec<Vec<String>> {
 /// none holds: with it, what is said is chosen, and the others are over for everybody.
 fn chosen(entries: &BTreeMap<String, Entry>, m: &Memory) -> Option<String> {
     let new = Entry::of("", m);
-    let mut same = entries.values().filter(|e| e.stage() == 1 && e.text == new.text && e.key == new.key);
+    let like = |a: &Option<String>, b: &Option<String>| a.as_deref().map(shown) == *b;
+    let mut same =
+        entries.values().filter(|e| e.stage() == 1 && like(&e.text, &new.text) && like(&e.key, &new.key));
     let one = same.next()?;
     let ways = Ways::new(entries);
     std::iter::once(one).chain(same).find(|e| ways.stuck(e)).map(|e| e.first().clone())
@@ -2546,12 +2554,14 @@ fn read_in(
     if brought_back(engine, ns, e, entries, known)? || !e.live() {
         return Ok(());
     }
-    let (text, at) = (e.full_text(), e.at.unwrap_or(0));
-    if crate::off_record::strip_closed(&text).is_empty() {
+    // The line stays as it is written; what comes in here is what can be shown.
+    let (text, at) = (crate::visible::text(&e.full_text()).into_owned(), e.at.unwrap_or(0));
+    let key = e.key.as_deref().map(shown).filter(|k| !k.is_empty());
+    if crate::off_record::strip_closed(&text).trim().is_empty() {
         return Ok(());
     }
     let had = e.again.as_ref().and_then(|a| known.get(a)).map(|t| t.mid);
-    if let Some(k) = &e.key {
+    if let Some(k) = &key {
         // A newer value of your own under the same key wins here. One that
         // ends was beside a line that was here and is brought back now; one that stood
         // behind that line, and holds only as it had gone, does again.
@@ -2575,7 +2585,7 @@ fn read_in(
             "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND id > ?3
                  AND superseded_by IS NULL AND expires_at IS NOT NULL",
         )?
-        .query_map(params![ns, e.key, had], |r| r.get(0))?
+        .query_map(params![ns, key, had], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     // An edit of a line that is here, by a full stop or so: the same-text rule
     // would take it for that note again, and the edit would not arrive.
@@ -2589,7 +2599,7 @@ fn read_in(
             edited = Some(t.mid);
         }
     }
-    let saved = engine.remember_until(ns, &text, e.key.as_deref(), &e.tags, edited, &Default::default());
+    let saved = engine.remember_until(ns, &text, key.as_deref(), &e.tags, edited, &Default::default());
     let Some(o) = crate::never::or_none(saved)? else {
         report.never += 1;
         return Ok(());

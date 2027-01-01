@@ -168,11 +168,11 @@ fn id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
 }
 
 fn ok(s: String) -> Result<CallToolResult, McpError> {
-    Ok(CallToolResult::success(vec![ContentBlock::text(s)]))
+    Ok(CallToolResult::success(vec![ContentBlock::text(crate::visible::text(&s).into_owned())]))
 }
 
 fn err(e: impl std::fmt::Display) -> McpError {
-    McpError::internal_error(e.to_string(), None)
+    McpError::internal_error(crate::visible::text(&e.to_string()).into_owned(), None)
 }
 
 pub use crate::day::date;

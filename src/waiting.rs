@@ -141,6 +141,12 @@ pub fn team_of(e: &Engine, s: &Save) -> Option<std::path::PathBuf> {
 /// Have `s` wait. The same is left out of it that a save leaves out: secrets,
 /// private parts, and all of it if it names a word on the never-save list.
 pub fn put(e: &mut Engine, mut s: Save, run: Option<i64>) -> Result<Put> {
+    let clean = |t: &str| crate::visible::text(t).into_owned();
+    s.text = clean(&s.text);
+    s.key = s.key.as_deref().map(clean);
+    s.tags = s.tags.iter().map(|t| clean(t)).collect();
+    s.avoid = s.avoid.as_deref().map(clean);
+    s.quote = s.quote.as_deref().map(clean);
     let c = secrets::redact_memory(
         off_record::strip_closed(&s.text).trim(),
         s.key.as_deref().map(off_record::strip_closed).as_deref().map(str::trim).filter(|k| !k.is_empty()),

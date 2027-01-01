@@ -24,6 +24,7 @@ use crate::stack;
 use crate::stale;
 use crate::text;
 use crate::tidy;
+use crate::visible;
 use crate::when;
 use anyhow::{Context, Result, bail, ensure};
 use rayon::prelude::*;
@@ -4350,7 +4351,7 @@ impl Engine {
         let key = key.or(had.as_deref());
         let item =
             NewMemory { ns, text: text_in, key, tags, replaces, created_at: None, expiry: expiry.clone() };
-        if off_record::strip_closed(text_in).trim().is_empty() {
+        if off_record::strip_closed(&visible::text(text_in)).trim().is_empty() {
             bail!("memory text is empty");
         }
         let (mut prepared, known) = self.prepare(std::slice::from_ref(&item));
@@ -4622,10 +4623,12 @@ impl Engine {
             .map(|it| {
                 // Never store a credential, in any field.
                 // Nor what the user marked private.
-                let said = off_record::strip_closed(it.text);
-                let key = it.key.map(off_record::strip_closed);
+                let it_text = visible::text(it.text);
+                let said = off_record::strip_closed(&it_text);
+                let key = it.key.map(visible::text);
+                let key = key.as_deref().map(off_record::strip_closed);
                 let key = key.as_deref().map(str::trim).filter(|k| !k.is_empty());
-                let mut tags = it.tags.to_vec();
+                let mut tags: Vec<String> = it.tags.iter().map(|t| visible::text(t).into_owned()).collect();
                 for t in &mut tags {
                     off_record::scrub_closed(t);
                 }
@@ -6044,8 +6047,9 @@ impl Engine {
     /// The live memory that saving `text` would find already stored (the
     /// check `save` makes), without saving or embedding anything.
     pub fn known(&mut self, ns: &str, text: &str, key: Option<&str>) -> Result<Option<i64>> {
-        let text = off_record::strip_closed(text);
-        let secrets::Clean { text, key, .. } = secrets::redact_memory(text.trim(), key, &[]);
+        let (text, key) = (visible::text(text), key.map(visible::text));
+        let text = off_record::strip_closed(&text);
+        let secrets::Clean { text, key, .. } = secrets::redact_memory(text.trim(), key.as_deref(), &[]);
         let key = key.as_deref();
         let words = text::words(&self.index_text(&searched(&text, key)));
         let hidden = self.hidden()?;

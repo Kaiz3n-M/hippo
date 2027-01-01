@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **A note from a cloned repository could rewrite your screen:** escape sequences and other control characters in a team file or an import were stored and printed as they were, and reached the session's
+  brief. They are now removed where text comes in, with bidirectional and invisible characters, and where it goes out, for what an older version stored. The team file itself is not rewritten for it.
 - **`remember --replaces` (and `replaces` in MCP) lost the key**, so that a later save under the key left two values holding. The new note takes the key of the one it replaces, unless you give one.
 - **An edit that only added a final full stop or changed spaces was dropped** while the page said "Saved". What replaces a note now takes effect; only the very same text is "already known".
 - **`forget --about` did not find notes that had ended**, which `recall` still showed, nor those waiting for review. It now lists them, and says which they are.

@@ -1,3 +1,7 @@
+// First: its macros stand in for the standard ones in every module after it.
+#[macro_use]
+mod visible;
+
 mod about;
 mod asked;
 mod behind;
@@ -2422,7 +2426,7 @@ fn lint_command(check: bool, json: bool) -> Result<()> {
     let report = lint::check(&dir, &setup::claude_dir(), &setup::user_home(), json);
     if check {
         // Output that nobody reads (`| head`) must not turn the status into 0.
-        let mut out = std::io::stdout().lock();
+        let mut out = visible::Shown(std::io::stdout().lock());
         let _ = match json {
             true => writeln!(out, "{}", json::under("lint", lint::json(&report))),
             false => write!(out, "{}", lint::describe(&report)),
@@ -2705,9 +2709,11 @@ async fn run() -> Result<()> {
             }
             (if start { hook::not_working(&x) } else { String::new() }, None)
         });
-        print!("{}", format.render_with(start, &out, sign.as_deref()));
+        let sign = sign.map(|s| visible::text(&s).into_owned());
+        let out = format.render_with(start, &visible::text(&out), sign.as_deref());
+        std::print!("{}", visible::output(&out));
         // Only what went out was shown.
-        if let Some(n) = noted.filter(|_| std::io::Write::flush(&mut std::io::stdout()).is_ok()) {
+        if let Some(n) = noted.filter(|_| std::io::Write::flush(&mut visible::stdout()).is_ok()) {
             n.write();
         }
         return Ok(());
@@ -3289,7 +3295,7 @@ async fn run() -> Result<()> {
             if !about.is_empty() {
                 let mut stdin = std::io::stdin().lock();
                 let input = person.then_some(&mut stdin as &mut dyn std::io::BufRead);
-                chosen = about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut std::io::stdout())?;
+                chosen = about::ask(&mut engine, &home(), &ns, &about, limit, input, &mut visible::stdout())?;
                 let waits = waiting::naming(engine.conn(), &about)?;
                 if chosen.is_some() {
                     named_waits = waits.iter().map(|w| w.id).collect();
@@ -3325,7 +3331,7 @@ async fn run() -> Result<()> {
                     "nothing is deleted yet: the team has just changed what this command means.\n{said}\n\
                      The same command again acts on this."
                 );
-                if !behind::meant(&said, &mut std::io::stdin().lock(), &mut std::io::stdout())? {
+                if !behind::meant(&said, &mut std::io::stdin().lock(), &mut visible::stdout())? {
                     println!("nothing was deleted");
                     return Ok(());
                 }
@@ -3347,7 +3353,7 @@ async fn run() -> Result<()> {
             let what = if older.is_empty() {
                 Some(if restore { behind::Older::Restore } else { behind::Older::Delete })
             } else if person {
-                behind::ask(&older, &mut std::io::stdin().lock(), &mut std::io::stdout())?
+                behind::ask(&older, &mut std::io::stdin().lock(), &mut visible::stdout())?
             } else {
                 anyhow::bail!(
                     "nothing is deleted yet. Older values stand behind it and would go too:\n{}\n\
@@ -3437,7 +3443,7 @@ async fn run() -> Result<()> {
                 let agent = if person { confirmed::agents_shell() } else { None };
                 if person && agent.is_none() && !engine.paused {
                     let ours = setup::claude_has_hooks();
-                    let (mut i, mut o) = (std::io::stdin().lock(), std::io::stdout());
+                    let (mut i, mut o) = (std::io::stdin().lock(), visible::stdout());
                     confirmed::ask(&mut engine, &ns, repo.as_deref(), all, ours, &mut i, &mut o)?;
                 } else {
                     print!("{}", rules::listed(&mut engine, &ns, all)?);
@@ -3522,7 +3528,7 @@ async fn run() -> Result<()> {
         }
         Cmd::Export { only, format, to, with_sources } => match (format, to) {
             (ExportAs::Jsonl, None) => {
-                let out = &mut std::io::stdout().lock();
+                let out = &mut visible::Shown(std::io::stdout().lock());
                 let n = transfer::export(&mut engine, only.as_deref(), with_sources, out)?;
                 eprintln!("exported {n} memories");
             }
@@ -3651,7 +3657,7 @@ async fn run() -> Result<()> {
                 let sure = prune
                     || person
                         && confirmed::agents_shell().is_none()
-                        && import::confirm(gone.len(), &mut std::io::stdin().lock(), &mut std::io::stdout())?;
+                        && import::confirm(gone.len(), &mut std::io::stdin().lock(), &mut visible::stdout())?;
                 if sure {
                     println!("removed {} for good", reread::remove(&mut engine, gone, &ask.project)?.len());
                     if let Some(left) = engine.left() {
