@@ -58,6 +58,7 @@ mod playbook;
 mod playbook_eval;
 mod plugin;
 mod private;
+mod process;
 mod project;
 mod reach;
 mod rerank;
@@ -1695,14 +1696,28 @@ fn fits(out: &str, more: &str) -> bool {
     hook::units(out) + hook::units(more) + HINTS <= hook::MOST_OUT
 }
 
-/// The id of the Claude Code process that is in session `id` from this start on. Only
-/// when the hook's environment names this very session: another agent started from
-/// Claude Code's shell has its variables too. Not for a fork, which may run beside
-/// the session it was made from.
-fn claude_process(format: hook::Format, source: Option<&str>, id: &str) -> Option<u32> {
-    let claude = format == hook::Format::Claude && matches!(source, Some("startup" | "resume" | "clear"));
+/// Notes for the server of the Claude Code that runs this hook which session it is
+/// in (`session::followed`). Only when the hook's environment names this very
+/// session and that process runs the hook itself: another agent started from
+/// Claude Code has its variables too. Not for a fork, which may run beside the
+/// session it was made from.
+fn tell_server(format: hook::Format, event: HookEvent, input: &hook::Input) {
+    let source = input.source.as_deref();
+    let told = matches!(event, HookEvent::Prompt)
+        || matches!(event, HookEvent::SessionStart)
+            && matches!(source, Some("startup" | "resume" | "clear" | "compact"));
+    let Some(id) = input.session_id.as_deref().filter(|_| told && format == hook::Format::Claude) else {
+        return;
+    };
     let own = std::env::var("CLAUDE_CODE_SESSION_ID").is_ok_and(|v| v == id);
-    std::env::var("CLAUDE_PID").ok().filter(|_| claude && own)?.parse().ok()
+    let pid = std::env::var("CLAUDE_PID").ok().filter(|_| own).and_then(|p| p.parse().ok());
+    let Some(process) = pid.and_then(process::runner_key) else { return };
+    match source {
+        Some(source @ ("startup" | "resume" | "clear")) if matches!(event, HookEvent::SessionStart) => {
+            session::entered(&home(), &process, id, source == "startup");
+        }
+        _ => session::confirm(&home(), &process, id),
+    }
 }
 
 /// `who` is set to the session whose hook this is.
@@ -1724,12 +1739,8 @@ fn run_hook(
     let recall = format.recalls_on_prompt();
     who.clone_from(&input.session_id);
     // First of all: nothing later may keep the server from hearing of it.
-    if matches!(event, HookEvent::SessionStart)
-        && !matches!(cli.cmd, Cmd::Hook { part: Some(2..), .. })
-        && let Some(id) = input.session_id.as_deref()
-        && let Some(pid) = claude_process(format, input.source.as_deref(), id)
-    {
-        session::entered(&home(), id, pid, (last::clock() * 1000.0) as i64);
+    if !matches!(cli.cmd, Cmd::Hook { part: Some(2..), .. }) {
+        tell_server(format, event, &input);
     }
     // Another agent's sessions are not read: it is still asked to save itself.
     let reads = model::switch::is_on(&home(), &cli.llm)

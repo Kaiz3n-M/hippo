@@ -1625,17 +1625,19 @@ replies. See [benchmarks.md](benchmarks.md#a-fuller-reply-by-default).
 
 Session-only notes (`expires: "session"`) and the receipts belong to an agent session. Hooks are told its id; an MCP server is not, and Claude Code's goes on running when `/clear` begins a new session.
 
-**Claude Code 2.1.214 or newer** gives its hooks the id of its own process (`CLAUDE_PID`). Each start of a session by `/clear`, `/resume` or a new process is noted with it, and the server serves the
-session its process entered last. It finds that process as its parent (not on Windows, nor behind a wrapper such as the npm one), or as the one that began the session whose id the server was started
-with (`CLAUDE_CODE_SESSION_ID`) within ten minutes of it. Two Claude Code processes in one project each keep their own. What the old session kept for itself is not shown to the new one, and comes back
-if that session is resumed.
+**Claude Code 2.1.214 or newer on macOS or Linux** gives its hooks the id of its own process (`CLAUDE_PID`), and is itself the parent of the server it starts. A session start by `/clear`, `/resume` or a
+new process is noted for that process, and the server serves the session noted for its parent. An id alone does not say which process is meant (containers, machines that share a hippo home and later
+processes have the same ones), so the note goes by when the process started and, on Linux, on which boot and in which container, as a hash. A hook writes it only if Claude Code runs it itself or through
+a shell, with its own session in `CLAUDE_CODE_SESSION_ID`: another agent started from Claude Code has the variables too. What the old session kept for itself is then not shown to the new one, and comes
+back if that session is resumed.
 
-**Where the server does not follow**, it does as before: the one session hooks saw in the project in the last half hour, which it keeps to once it has saved a session-only note, else one of its own.
+**Wherever this is not certain, the server does as 0.37.0 did**: it takes the one session hooks saw in the project in the last half hour and keeps it from then on; with none or
+several it uses one of its own, which it keeps once it has saved a session-only note. It does not take one up that it knows it has left. This is so:
 
-- after `/branch` or `/fork` it stays with the session it served (a fork can run beside it), until the next `/clear` or `/resume`;
-- on Windows and behind a wrapper, when Claude Code gave the server an id that no hook heard of (`--continue`, or `--resume` without an id), or the server was started again
-  (`/mcp`) more than ten minutes after that session began;
-- with an older Claude Code, with other agents, without hooks and over `--http`.
+- on Windows, and wherever something stands between Claude Code and the server or the hooks, such as the npm wrapper;
+- with an older Claude Code, with other agents, without hooks and over `--http`;
+- after `/branch` or `--fork-session`, until the next `/clear` or `/resume`;
+- when a session of the project that no Claude Code process is known to be in has been busy since (another agent, a hook of an older hippo-mem), until the next message you type.
 
 ## Models
 

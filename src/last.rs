@@ -35,6 +35,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// Notes kept, over all projects, and for how long.
 const KEEP: i64 = 2000;
 const KEEP_SECS: f64 = 7.0 * 86_400.0;
+/// A note that waited longer than this to be written is dropped.
+const LATE_SECS: f64 = 3600.0;
 /// Memories in one note: those shown, and those left out.
 const MOST_SHOWN: usize = 100;
 /// Every note that `--all-notes` can give: each takes a line of 24 bytes or more (`whole`).
@@ -404,11 +406,16 @@ impl Note {
                 s.execute(params![seq, id, why.code()])?;
             }
         }
-        let mut first = seq - KEEP;
+        let first = seq - KEEP;
         if self.via == Via::Start {
+            // By their time, not their place: a server writes a note late when
+            // the database was locked.
             let old = self.at - KEEP_SECS;
-            let q = "SELECT coalesce(max(seq), 0) FROM receipts WHERE at < ?1";
-            first = first.max(tx.query_row(q, [old], |r| r.get(0))?);
+            tx.execute(
+                "DELETE FROM receipt_items WHERE seq IN (SELECT seq FROM receipts WHERE at < ?1)",
+                [old],
+            )?;
+            tx.execute("DELETE FROM receipts WHERE at < ?1", [old])?;
             tx.execute("DELETE FROM receipt_changes WHERE at < ?1", [old])?;
         }
         tx.prepare_cached("DELETE FROM receipts WHERE seq <= ?1")?.execute([first])?;
@@ -573,6 +580,14 @@ pub struct Unwritten(Mutex<VecDeque<Note>>);
 const WAITING: usize = 200;
 
 impl Unwritten {
+    /// Let go of those put off for long: written now they would stand after newer
+    /// ones, and the pruning of an older hippo-mem takes all that stands before an
+    /// old one.
+    fn drop_late(q: &mut VecDeque<Note>) {
+        let now = clock();
+        q.retain(|n| now - n.at <= LATE_SECS);
+    }
+
     pub fn push(&self, n: Note) {
         let mut q = self.0.lock().unwrap_or_else(|p| p.into_inner());
         q.push_back(n);
@@ -587,6 +602,7 @@ impl Unwritten {
             eprintln!("hippo-mem: vectors not stored: {x:#}");
         }
         let mut q = self.0.lock().unwrap_or_else(|p| p.into_inner());
+        Self::drop_late(&mut q);
         let before = e.conn().total_changes();
         e.briefly(|| {
             while let Some(n) = q.front() {
@@ -1615,5 +1631,29 @@ mod tests {
         after.shown([id]);
         after.write(e.conn(), None).unwrap();
         assert!(seen(e.conn(), "s").contains(&id));
+    }
+
+    #[test]
+    fn a_note_written_days_late_takes_no_newer_one_with_it() {
+        let e = Engine::in_memory(None).unwrap();
+        let note = |session: &str, ago: f64, via| {
+            let mut n = Note::begin(e.conn(), session, "p", via);
+            n.at -= ago;
+            n
+        };
+        let kept = || -> Vec<String> {
+            let q = "SELECT session FROM receipts ORDER BY seq";
+            let mut s = e.conn().prepare(q).unwrap();
+            s.query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap()
+        };
+        note("new", 60.0, Via::Recall).write(e.conn(), None).unwrap();
+        // Put off for eight days: dropped, and even written it is the only one to go.
+        let waiting = Unwritten::default();
+        waiting.push(note("waited", 8.0 * 86_400.0, Via::Recall));
+        waiting.write(&mut Engine::in_memory(None).unwrap());
+        assert!(waiting.0.lock().unwrap().is_empty());
+        note("old", 8.0 * 86_400.0, Via::Recall).write(e.conn(), None).unwrap();
+        note("start", 0.0, Via::Start).write(e.conn(), None).unwrap();
+        assert_eq!(kept(), ["new", "start"]);
     }
 }

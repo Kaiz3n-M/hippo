@@ -153,17 +153,7 @@ pub struct State {
     /// What it gave, where that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub begun: Option<Begun>,
-    /// The Claude Code processes that started or resumed it, or began it by
-    /// `/clear`, and when (unix milliseconds): how a server finds the session
-    /// its own process is in (`process_of`, `current_of`).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub claude: Vec<(u32, i64)>,
 }
-
-/// Starts by a Claude Code process kept per session, the latest.
-const KEPT_STARTS: usize = 8;
-/// A server and the hook of its session's first start run within this long of each other.
-const LAUNCH_MS: i64 = 10 * 60_000;
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
@@ -291,40 +281,91 @@ pub fn transcripts(home: &Path, ns: &str, now: i64) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Claude Code process `pid` is in session `id` from `at` (unix milliseconds) on.
-pub fn entered(home: &Path, id: &str, pid: u32, at: i64) {
-    let mut st = load(home, id, at / 1000);
-    st.claude.push((pid, at));
-    let over = st.claude.len().saturating_sub(KEPT_STARTS);
-    st.claude.drain(..over);
-    save(home, id, &st);
+/// What the hooks of one Claude Code process told of the session it is in
+/// (`process::Process::key` names the file). Kept apart from `State`, which an
+/// older hippo-mem writes anew without what it does not know.
+#[derive(Serialize, Deserialize)]
+struct Entered {
+    session: String,
+    /// The process started with it, and was not led to it by `/clear` or `/resume`.
+    startup: bool,
+    /// Those it was in before, the latest.
+    #[serde(default)]
+    before: Vec<String>,
 }
 
-/// The Claude Code process of a server it started at `born`: its `parent`, if hooks
-/// of that process told of a session (not so behind a wrapper, or on Windows),
-/// else the one that began session `spawned`, whose id the server was given, at
-/// about the same time. Not one that resumed it long before or after.
-pub fn process_of(home: &Path, parent: Option<u32>, spawned: Option<&str>, born: i64) -> Option<u32> {
-    if let Some(p) = parent.filter(|p| current_of(home, *p).is_some()) {
-        return Some(p);
+const KEPT_BEFORE: usize = 20;
+
+fn entries(home: &Path) -> PathBuf {
+    home.join("processes")
+}
+
+fn entry(home: &Path, process: &str) -> Option<Entered> {
+    serde_json::from_str(&std::fs::read_to_string(entries(home).join(process)).ok()?).ok()
+}
+
+fn write_entry(home: &Path, process: &str, e: &Entered) {
+    let _ = private::create_dir_all(&entries(home));
+    let tmp = entries(home).join(format!("{process}.tmp"));
+    if private::write(&tmp, &serde_json::to_string(e).unwrap_or_default()).is_ok() {
+        let _ = std::fs::rename(&tmp, entries(home).join(process));
     }
-    let starts = load(home, spawned?, 0).claude.into_iter();
-    let near = starts.map(|(p, at)| ((at - born).abs(), p)).filter(|(apart, _)| *apart <= LAUNCH_MS);
-    near.min().map(|(_, p)| p)
 }
 
-/// The session Claude Code process `pid` is in: the one it entered last.
-pub fn current_of(home: &Path, pid: u32) -> Option<String> {
-    let files = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|e| e.path());
-    files
-        .filter(|p| p.extension() == Some("json".as_ref()))
-        .filter_map(|p| {
-            let st: State = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
-            let at = st.claude.iter().filter(|(of, _)| *of == pid).map(|(_, at)| *at).max()?;
-            Some((at, p.file_stem()?.to_str()?.to_string()))
-        })
-        .max()
-        .map(|(_, id)| id)
+/// Claude Code process `process` is in session `id` from now on.
+pub fn entered(home: &Path, process: &str, id: &str, startup: bool) {
+    let Some(session) = name(id) else { return };
+    let mut before = match entry(home, process) {
+        Some(e) => e.before.into_iter().chain([e.session]).collect(),
+        None => Vec::new(),
+    };
+    before.retain(|s| *s != session);
+    before.drain(..before.len().saturating_sub(KEPT_BEFORE));
+    write_entry(home, process, &Entered { session, startup, before });
+}
+
+/// A later hook of session `id` ran in that process: what is known of it holds still.
+pub fn confirm(home: &Path, process: &str, id: &str) {
+    if let Some(e) = entry(home, process).filter(|e| name(id).as_deref() == Some(&e.session)) {
+        write_entry(home, process, &e);
+    }
+}
+
+/// The session process `process` is in, as far as that is certain, for a server of
+/// namespace `ns` in work tree `root` that was given the id `spawned`. Not when a
+/// session of this project that no process is known to be in has been busy since:
+/// it may be the one this process went on to, told by a hook that does not say so.
+pub fn followed(home: &Path, process: &str, ns: &str, root: &str, spawned: Option<&str>) -> Option<String> {
+    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let since = modified(&entries(home).join(process))?;
+    let own = entry(home, process)?;
+    // A start with another session than the server's is not this Claude Code's.
+    if own.startup && spawned != Some(own.session.as_str()) {
+        return None;
+    }
+    // Where the others are and were is theirs. Where this one was before does not
+    // count: an older hook may have led it back there.
+    let mut known: HashSet<String> = std::fs::read_dir(entries(home))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|f| f.file_name().into_string().ok().filter(|n| n != process))
+        .filter_map(|n| entry(home, &n))
+        .flat_map(|e| e.before.into_iter().chain([e.session]))
+        .collect();
+    known.insert(own.session.clone());
+    let unknown = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|f| f.path()).any(|p| {
+        let Some(id) = p.file_stem().and_then(|s| s.to_str()).filter(|id| !known.contains(*id)) else {
+            return false;
+        };
+        if p.extension() != Some("json".as_ref()) || modified(&p).is_none_or(|at| at <= since) {
+            return false;
+        }
+        let st = load(home, id, 0);
+        let elsewhere = !root.is_empty() && !st.root.is_empty() && st.root != root;
+        st.ns == ns && !elsewhere
+    });
+    (!unknown).then_some(own.session)
 }
 
 /// Note that a hook of session `id` ran in namespace `ns`, in work tree
@@ -430,8 +471,14 @@ fn mask(st: &mut State) -> bool {
 /// Remove the state of sessions untouched for a week, and mask what older
 /// versions left in the others.
 pub fn sweep(home: &Path) {
-    let Ok(rd) = std::fs::read_dir(dir(home)) else { return };
     let stale = std::time::Duration::from_secs(STALE_SECS as u64);
+    for e in std::fs::read_dir(entries(home)).into_iter().flatten().flatten() {
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if old.is_some_and(|d| d > stale) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    let Ok(rd) = std::fs::read_dir(dir(home)) else { return };
     for e in rd.flatten() {
         let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
         if old.is_some_and(|d| d > stale) {

@@ -46,6 +46,10 @@ toml_edit = "0.25.22"
 [target.'cfg(unix)'.dependencies]
 socket2 = "0.6"
 
+# To tell which process is which (`process.rs`); already needed by others.
+[target.'cfg(target_os = "macos")'.dependencies.libc]
+version = "0.2"
+
 # Apple's BLAS for the reranker's matrix maths on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 candle-core = { version = "0.11", features = ["accelerate"] }

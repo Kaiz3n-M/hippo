@@ -1153,6 +1153,7 @@ dependencies = [
  "dirs",
  "dunce",
  "half",
+ "libc",
  "model2vec-rs",
  "rayon",
  "regex",

@@ -6,8 +6,8 @@
 
 - **The MCP server stayed with the first session after `/clear`.** Claude Code's server runs on when `/clear` begins a new session, so the server went on with the old one's: a
   `recall` showed its session-only notes to the new session, new ones were saved to it, and with `HIPPO_WIDE_RECALL=on` notes were left out that the new session had never seen. The server
-  now follows its own Claude Code process to the session it is in, after `/clear` and `/resume`, also with a second one in the same project (Claude Code 2.1.214 or newer, with hooks). Not
-  after `/branch` or `/fork`, and not in [some other cases](docs/how-it-works.md#server-session).
+  now follows the Claude Code process that started it to the session it is in, after `/clear` and `/resume` (Claude Code 2.1.214 or newer on macOS and Linux, with hooks, without a wrapper
+  between). Everywhere else, and wherever this is not certain, it does as 0.37.0 did ([details](docs/how-it-works.md#server-session)).
 - **`recall` could wait 20 s and more, or fail with "database is locked", while another process held the write lock.** 20 s when a hook or a command had saved a note since the last search: 15 s to
   store the sentence encoders' vector of it (the search then went without those encoders), and 5 s on the note for `hippo-mem last`, which every reply waited for. Telling project news added 15 s
   the same way, and a note without the embedding model's vector made the `recall` fail after 30 s. Each of these now gets 200 ms and is put off, and the search uses the vectors either way:

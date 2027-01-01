@@ -846,19 +846,18 @@ fn with_playbooks(
     })
 }
 
-/// A server's start, for `session::process_of`.
+/// What tells which Claude Code process started this server (`followed`).
 #[derive(Default)]
 struct Launch {
-    parent: Option<u32>,
+    /// The key of the parent process (`process::parent_key`).
+    process: Option<String>,
     /// `CLAUDE_CODE_SESSION_ID` as it was then; Claude Code does not change it.
     spawned: Option<String>,
-    born: i64,
     /// The client said it is Claude Code.
     claude: AtomicBool,
-    /// The process, once found.
-    process: std::sync::OnceLock<u32>,
-    /// The session of that process at the last look.
-    at: Mutex<Option<String>>,
+    /// The session that process was in at the last look, and those it was
+    /// followed out of.
+    at: Mutex<(Option<String>, std::collections::HashSet<String>)>,
 }
 
 #[tool_router]
@@ -931,67 +930,62 @@ impl Hippo {
     /// A server on stdio, started by an agent: `spawned` is the Claude Code session
     /// its environment names, if any.
     pub fn with_spawned(mut self, spawned: Option<String>, stdio: bool) -> Self {
-        #[cfg(unix)]
-        let parent = stdio.then(std::os::unix::process::parent_id);
-        #[cfg(not(unix))]
-        let parent = None;
-        let born = (last::clock() * 1000.0) as i64;
+        let process = stdio.then(crate::process::parent_key).flatten();
         let spawned = spawned.filter(|_| stdio);
-        self.launch = Arc::new(Launch { parent, spawned, born, ..Default::default() });
+        self.launch = Arc::new(Launch { process, spawned, ..Default::default() });
         self
     }
 
     /// The session that the Claude Code process which started this server is in
-    /// now, as its hooks tell it: after `/clear` or `/resume` another than at
-    /// the start, and never that of a second process in the same project.
-    /// None for other agents, and where hooks do not tell.
-    fn followed(&self) -> Option<String> {
+    /// now, as its own hooks tell it: after `/clear` or `/resume` another than at
+    /// the start. None for other agents, and wherever that is not certain.
+    fn followed(&self, e: &Engine) -> Option<String> {
         let (l, home) = (&self.launch, self.home.as_deref()?);
         if !l.claude.load(Ordering::Relaxed) {
             return None;
         }
-        let process = match l.process.get() {
-            Some(p) => *p,
-            None => {
-                let p = crate::session::process_of(home, l.parent, l.spawned.as_deref(), l.born)?;
-                *l.process.get_or_init(|| p)
-            }
-        };
-        let id = crate::session::current_of(home, process)?;
+        let root = e.code.as_ref().map(|c| c.root.to_string_lossy()).unwrap_or_default();
+        let (process, spawned) = (l.process.as_deref()?, l.spawned.as_deref());
+        let id = crate::session::followed(home, process, &self.namespace, &root, spawned)?;
         let mut at = l.at.lock().unwrap_or_else(|p| p.into_inner());
-        if at.as_ref().or(l.spawned.as_ref()).is_some_and(|was| *was != id) {
+        let (last, left) = &mut *at;
+        if let Some(was) = last.as_ref().or(l.spawned.as_ref()).filter(|was| **was != id) {
+            left.insert(was.clone());
             // The new session has seen none of it.
             self.had.lock().unwrap_or_else(|p| p.into_inner()).clear();
         }
-        *at = Some(id.clone());
+        left.remove(&id);
+        *last = Some(id.clone());
         Some(id)
     }
 
-    /// The agent session this server serves: the one its Claude Code is in, if
-    /// hooks tell (`followed`), else the one saved to before, else
-    /// the single session hooks saw in this project lately (hooks know the
-    /// session id, MCP does not), else one of this server's own. `pin`
-    /// keeps the answer for the rest of the server's life.
+    /// The agent session this server serves: the one its Claude Code is in, where
+    /// that is certain (`followed`), else the one saved to before, else the single
+    /// session hooks saw in this project lately (hooks know the session id, MCP
+    /// does not), else one of this server's own. `pin` keeps the latter answers
+    /// for the rest of the server's life; they are kept while following too, so
+    /// that they are there when it is not certain any more.
     fn session_id(&self, e: &Engine, pin: bool) -> String {
-        if let Some(id) = self.followed() {
-            return id;
-        }
+        let followed = self.followed(e);
+        let own = || format!("mcp-{}-{}", std::process::id(), e.clock());
         let mut pinned = self.session.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(s) = pinned.as_ref() {
-            return s.clone();
-        }
-        let id = self
-            .home
-            .as_deref()
-            .and_then(|h| {
+        let id = pinned.clone().unwrap_or_else(|| {
+            let seen = self.home.as_deref().and_then(|h| {
                 let root = e.code.as_ref().map(|c| c.root.to_string_lossy()).unwrap_or_default();
                 crate::session::active(h, &self.namespace, &root, e.clock())
-            })
-            .unwrap_or_else(|| format!("mcp-{}-{}", std::process::id(), e.clock()));
-        if pin || !id.starts_with("mcp-") {
-            *pinned = Some(id.clone());
+            });
+            let id = seen.unwrap_or_else(own);
+            if pin || !id.starts_with("mcp-") {
+                *pinned = Some(id.clone());
+            }
+            id
+        });
+        match followed {
+            Some(followed) => followed,
+            // Not one it is known to have left.
+            None if self.launch.at.lock().unwrap_or_else(|p| p.into_inner()).1.contains(&id) => own(),
+            None => id,
         }
-        id
     }
 
     /// Why `remember` must not save now, if the user paused saving; what is
@@ -1395,7 +1389,8 @@ impl Hippo {
         let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
         self.had.lock().unwrap_or_else(|p| p.into_inner()).extend(last::ids_in(&said));
         let now = last::clock() as i64;
-        let running = match self.followed() {
+        let followed = self.followed(&lock(&self.engine));
+        let running = match followed {
             Some(id) => Some(vec![id]),
             None => self.home.as_deref().map(|h| crate::session::running(h, &self.namespace, &root, now)),
         };
@@ -1659,7 +1654,7 @@ impl Hippo {
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
         // As the call before left it, unless the session is another by now.
-        if let Some(id) = self.followed() {
+        if let Some(id) = self.followed(&e) {
             e.session = Some(id);
         }
         let ns = self.ns(&e, a.namespace);
@@ -1834,7 +1829,7 @@ impl Hippo {
         let mut st = crate::session::load(home, ask.session, e.clock());
         let note = last::Note::begin(e.conn(), ask.session, &self.namespace, Via::Look);
         // Forgets what another session had.
-        self.followed();
+        self.followed(&e);
         let had = self.had.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let Some((id, text)) = look::look(&mut e, &nss, &root, &mut st, &had, &ask).map_err(err)? else {
             return ok("{}".into());
