@@ -461,7 +461,8 @@ markdown does not show. A reason may follow the word.
 - Handlers look like `src/handlers/orders.ts`.
 ```
 
-In the line, it silences that line. Alone on a line, it silences the next line
+The comment has to be on one line, and in backticks it is only text. In the
+line, it silences that line. Alone on a line, it silences the next line
 that is not blank; above a fenced block (```` ``` ```` or `~~~`) the whole block,
 above a table the whole table. Only this word does: a comment that misspells it,
 or any other comment, silences nothing by being there (its words count like the
@@ -525,11 +526,16 @@ also when nothing could be checked (a shallow or partial clone, a file too long,
 `--json` prints one object (see [JSON output](#json-output)), with or without
 `--check`: `findings`, one for each name (`file`, `line`, `kind` of `file`,
 `folder` or `script`, `name`, `runner` and `manifest` for a script,
-`renamed_to`, `commit` that removed it, or null where that is not sure (not
-committed yet, or removed by a merge commit itself),
+`renamed_to`, `commit` that removed it and `commit_unknown`,
 `message`); `memory` (`file`, `lines`, `bytes`, `first_line_not_loaded`,
 `message`); `files_checked`; `complete`, false when `--check` would count
 something as not checked; and `not_checked` (`reason`, `failed`).
+
+`commit` is null where it is not known, and `commit_unknown` then says why: the
+removal is not committed yet; no commit of its own is sure to have removed it (a
+merge commit made the removal itself, the name came back since, or it went bit
+by bit on separate branches); or git took too long or could not read the
+history.
 
 ## Backup and move
 

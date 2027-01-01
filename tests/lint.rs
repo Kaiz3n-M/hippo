@@ -977,6 +977,8 @@ fn a_removal_that_came_by_a_merge_names_its_commit_or_none() {
     assert_eq!(of("src/a.rs")["commit"], removed.as_str(), "{v}");
     assert_eq!(of("a")["commit"], removed.as_str(), "{v}");
     assert!(of("src/b.rs")["commit"].is_null(), "{v}");
+    assert!(of("src/b.rs")["commit_unknown"].as_str().unwrap().contains("a merge did"), "{v}");
+    assert!(of("src/a.rs")["commit_unknown"].is_null(), "{v}");
 }
 
 #[test]
@@ -998,4 +1000,106 @@ fn removed_restored_and_removed_again_is_said_before_the_commit() {
     let (status, v) = p.json(&["--check"]);
     assert_eq!(status, 1, "{v}");
     assert!(v["findings"][0]["commit"].is_null(), "{v}");
+    assert_eq!(v["findings"][0]["commit_unknown"], "the removal is not committed yet", "{v}");
+}
+
+#[test]
+fn many_findings_long_after_still_have_their_commits() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("history");
+    let mut notes = String::new();
+    let mut targets = String::new();
+    for i in 0..150 {
+        p.write(&format!("src/f{i}.rs"), &format!("// {i}\n"));
+        notes += &format!("`src/f{i}.rs` and `make t{i}`\n\n");
+        targets += &format!("t{i}:\n\techo\n");
+    }
+    p.write("Makefile", &targets);
+    p.write("CLAUDE.md", &notes);
+    p.commit("first");
+    p.git(&["rm", "-q", "-r", "src"]);
+    p.write("Makefile", "x:\n");
+    p.commit("gone");
+    let gone = p.git(&["rev-parse", "HEAD"]);
+    for i in 0..40 {
+        p.commit(&format!("later {i}"));
+    }
+    let t = std::time::Instant::now();
+    let (_, v) = p.json(&[]);
+    // A look-up for each took the whole 20 s.
+    assert!(t.elapsed().as_secs() < 15, "{:?}", t.elapsed());
+    let found = v["findings"].as_array().unwrap();
+    assert_eq!(found.len(), 300);
+    assert!(found.iter().all(|f| f["commit"] == gone.as_str()), "{v}");
+}
+
+#[test]
+fn a_broken_branch_is_not_a_new_one() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("broken-ref");
+    p.write("CLAUDE.md", "hello\n");
+    p.commit("first");
+    let branch = p.git(&["symbolic-ref", "HEAD"]);
+    let at = p.root.join("shop/.git").join(&branch);
+    for text in ["", "garbled\n"] {
+        std::fs::write(&at, text).unwrap();
+        let (status, out) = p.check();
+        assert_eq!(status, 2, "{text:?}: {out}");
+        assert!(!out.contains("no commit yet"), "{out}");
+    }
+}
+
+/// Windows has no such names.
+#[cfg(unix)]
+#[test]
+fn a_line_break_in_a_folders_name_hurts_no_other_notes() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("newline");
+    p.write("a\nb/CLAUDE.md", "hello\n");
+    p.write("src/a.rs", "a\n");
+    p.write("web/CLAUDE.md", "See `src/a.rs`.\n");
+    p.commit("first");
+    p.git(&["rm", "-q", "src/a.rs"]);
+    let o = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
+        .args(["lint", "--check"])
+        .current_dir(p.root.join("shop"))
+        .env("HOME", p.root.join("home"))
+        .env("HIPPO_HOME", p.root.join("home/.hippo"))
+        .env_remove("CLAUDE_CONFIG_DIR")
+        .env("GIT_INDEX_FILE", p.root.join("shop/.git/index"))
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(line(&out, "web/CLAUDE.md:1:").contains("no longer exists"), "{out}");
+    assert!(out.contains("a line break in its name"), "{out}");
+}
+
+#[test]
+fn a_comment_mark_in_backticks_opens_no_comment() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("spans");
+    p.write("src/a.rs", "a\n");
+    p.write("src/b.rs", "b\n");
+    p.write(
+        "CLAUDE.md",
+        "Write `<!--` first.\nThen `src/a.rs` --> here.\n\n\
+         - `src/b.rs`, marked with `<!-- hippo-lint-ignore -->`\n",
+    );
+    p.commit("first");
+    p.git(&["rm", "-q", "-r", "src"]);
+    p.commit("gone");
+    let out = p.lint();
+    // The arrow of line 2 is one, as no comment is open; line 4 is not silenced
+    // by what it only quotes.
+    assert!(!out.contains("src/a.rs"), "{out}");
+    assert!(line(&out, "CLAUDE.md:4:").contains("src/b.rs"), "{out}");
 }
