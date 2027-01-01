@@ -84,15 +84,25 @@ pub fn settle(conn: &Connection, db: &Path) {
 }
 
 /// For a process that stays: settle what is owed, by itself or by others,
-/// also while nobody asks it anything.
+/// also while nobody asks it anything. And once nothing has been written for a
+/// while, copy the log into the database, so that a copy of the database file
+/// alone lacks little. That waits for nobody and holds up no save.
 pub fn watch(db: PathBuf, every: Duration) {
     std::thread::spawn(move || {
+        let mut log = db.as_os_str().to_owned();
+        log.push("-wal");
+        let mut folded = None;
         loop {
             std::thread::sleep(every);
-            if owed(&db)
+            let written = std::fs::metadata(&log).and_then(|m| m.modified()).ok();
+            let idle = written.is_some_and(|t| t.elapsed().is_ok_and(|d| d >= every)) && written != folded;
+            if (owed(&db) || idle)
                 && let Ok(c) = Connection::open_with_flags(&db, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
             {
                 settle(&c, &db);
+                if idle && c.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |_| Ok(())).is_ok() {
+                    folded = written;
+                }
             }
         }
     });

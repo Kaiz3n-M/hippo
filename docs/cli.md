@@ -571,6 +571,15 @@ folder takes the files of an export as records, with their projects and keys, an
 any other Markdown file beside them as notes. `--to` never
 overwrites a file that hippo-mem did not write, or that was changed since it did.
 
+**Copying the database.** While hippo-mem runs, `memory.db` is not all of it:
+what was saved last is in `memory.db-wal` beside it, and a copy of `memory.db`
+alone lacks that. For a backup take `hippo-mem export`, which reads both. It does
+not hold replaced values. To move the whole database, history included, close
+every agent and `hippo-mem ui` first, then copy `memory.db`, and `memory.db-wal`
+too if it is still there (a program that was killed leaves it). A running server
+copies the log into `memory.db` a few seconds after the last save, but do not
+count on that for a backup.
+
 ## Sharing with a team
 
 Project memories can be shared with everyone who works on the repository,

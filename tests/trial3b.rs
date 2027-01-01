@@ -192,6 +192,67 @@ fn a_blank_argument_is_an_error_that_says_what_to_give() {
     assert!(t.list().contains("The kiln takes 6 hours"));
 }
 
+/// A copy of `memory.db` without its log, as somebody moving it would make.
+#[test]
+fn an_idle_server_puts_what_was_saved_into_the_database_file() {
+    use std::io::{BufRead, BufReader};
+    let t = Place::new("idle");
+    let home = t.root.join("home");
+    let mut server = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
+        .arg("serve")
+        .current_dir(t.root.join("shop"))
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .env("HIPPO_HOME", home.join(".hippo"))
+        .env("HIPPO_NO_MODEL", "1")
+        .env_remove("HIPPO_DB")
+        .env_remove("HIPPO_NAMESPACE")
+        .env_remove("CLAUDECODE")
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut to = server.stdin.take().unwrap();
+    let mut from = BufReader::new(server.stdout.take().unwrap());
+    let mut call = |line: &str, answered: bool| {
+        writeln!(to, "{line}").unwrap();
+        let mut reply = String::new();
+        if answered {
+            from.read_line(&mut reply).unwrap();
+        }
+        reply
+    };
+    call(
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#,
+        true,
+    );
+    call(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, false);
+    let reply = call(
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"remember","arguments":{"text":"The kiln takes 6 hours"}}}"#,
+        true,
+    );
+    assert!(reply.contains("saved"), "{reply}");
+    let copy = t.root.join("copy.db");
+    let there = || {
+        std::fs::copy(home.join(".hippo/memory.db"), &copy).unwrap();
+        let c = rusqlite::Connection::open(&copy).unwrap();
+        c.query_row("SELECT count(*) FROM memories", [], |r| r.get::<_, i64>(0)).is_ok_and(|n| n == 1)
+    };
+    let began = std::time::Instant::now();
+    let mut found = there();
+    while !found && began.elapsed().as_secs() < 60 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        found = there();
+    }
+    // Still running: it is not the end that did it.
+    let running = server.try_wait().unwrap().is_none();
+    let _ = server.kill();
+    let _ = server.wait();
+    assert!(found && running);
+}
+
 #[test]
 fn a_folder_named_inside_a_repository_is_read_whole() {
     let t = Place::new("inside");

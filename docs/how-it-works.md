@@ -2170,9 +2170,13 @@ written by a model, not taken from real work ([eval/capture2](../eval/capture2/R
 
 ## Storage and scale
 
-Memories live in one SQLite file (WAL mode), so the server, hooks and CLI can
+Memories live in one SQLite database (WAL mode), so the server, hooks and CLI can
 write at once; this was tested with 120 parallel writers and no lost writes. A
 running server picks up writes made by the CLI or hooks without restarting.
+WAL mode means that what was written last is in `memory.db-wal` until SQLite
+copies it into `memory.db`. A server or `hippo-mem ui` does that within about
+ten seconds after the last write, off the path of a save (see [backup and
+move](cli.md#backup-and-move)).
 
 ### Large stores
 

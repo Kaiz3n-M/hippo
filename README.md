@@ -124,8 +124,8 @@ agent calling a tool. More in [using hippo-mem day to day](docs/daily-use.md).
 
 ## What is different
 
-- **Local.** Memories are one SQLite file on your machine. No account, no API
-  key, no telemetry.
+- **Local.** Memories are in a SQLite database on your machine. No account, no
+  API key, no telemetry.
 - **No language model needed.** Search and ranking use small local models on
   your CPU. They score text and never write any.
 - **It can stay quiet.** When nothing clears its threshold, the prompt hook adds
@@ -217,6 +217,8 @@ The numbers and conditions are in [all known limits](docs/limits.md).
 ## Privacy
 
 - Your memories are in `~/.hippo/memory.db` on your machine. The file is not encrypted.
+  What was saved last may still be in `memory.db-wal` beside it, so back up or move them with
+  [`hippo-mem export`](docs/cli.md#backup-and-move), not by copying that one file.
 - By default nothing leaves your machine; the only network access is the model download.
 - Only if you opt in, `hippo-mem capture` or [model mode](docs/configuration.md#model-mode) sends text to the model you chose.
 - Secrets hippo-mem recognises are masked before saving. Its patterns miss some, so do not paste them.

@@ -21,7 +21,7 @@ of them answer.
 
 ## Why hippo-mem works this way
 
-- **Private.** Memories live in one SQLite file on your machine. By default hippo-mem
+- **Private.** Memories live in a SQLite database on your machine. By default hippo-mem
   makes no LLM calls and sends nothing anywhere; the only network access is the
   one-time model download from Hugging Face. No telemetry. (Opt-in
   [model mode](benchmarks.md#cpu-mode-against-model-mode) sends recall questions, and opt-in
