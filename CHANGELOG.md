@@ -6,6 +6,7 @@
 
 - **A replaced value could hold again for one teammate, beside the value that holds for the other:** where a teammate had deleted the last of two replacements under one key, undoing the one before left the deleted value
   live for whoever wrote it. The value from before both holds now, for both.
+- **What `capture` saves in a memory's place takes its key**, as `--replaces` does since 0.43.0. Before, a later `remember --key` left the captured value live beside the new one.
 
 ## 0.43.0
 

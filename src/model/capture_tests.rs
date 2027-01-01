@@ -1190,6 +1190,38 @@ fn gave_at(
     .unwrap();
 }
 
+#[test]
+fn what_capture_puts_in_a_notes_place_takes_its_key() {
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", "s1.jsonl", "shop", NOW).unwrap();
+    let old = e.remember("shop", "Deploys go out on Monday", Some("deploy.day"), &[], None).unwrap().id;
+    gave(&mut e, 1, "Deploys go out on Tuesday".into(), Some(old), &[]);
+    let keyed = |e: &mut Engine| -> Vec<(Option<String>, String)> {
+        e.list("shop", 50, None).unwrap().into_iter().map(|m| (m.key, m.text)).collect()
+    };
+    let key = Some("deploy.day".to_string());
+    assert_eq!(keyed(&mut e), [(key.clone(), "Deploys go out on Tuesday".to_string())]);
+    // So a later value under the key leaves one, not two.
+    e.remember("shop", "Deploys go out on Friday", Some("deploy.day"), &[], None).unwrap();
+    assert_eq!(keyed(&mut e), [(key.clone(), "Deploys go out on Friday".to_string())]);
+
+    // One that holds for a while stands over a lasting one: both are replaced, and both come back.
+    let mut e = Engine::in_memory(None).unwrap();
+    seen(e.conn(), "s1", "s1.jsonl", "shop", NOW).unwrap();
+    e.remember("shop", "Deploys go out on Monday", Some("deploy.day"), &[], None).unwrap();
+    let for_a_while = Expiry { at: Some(e.clock() + 3600), ..Expiry::never() };
+    let over = e
+        .remember_until("shop", "Deploys are frozen", Some("deploy.day"), &[], None, &for_a_while)
+        .unwrap()
+        .id;
+    gave(&mut e, 1, "Deploys go out on Tuesday".into(), Some(over), &[]);
+    assert_eq!(keyed(&mut e), [(key, "Deploys go out on Tuesday".to_string())]);
+    undo(&mut e, None, NOW).unwrap();
+    let mut back = keyed(&mut e);
+    back.sort();
+    assert_eq!(back.len(), 2, "{back:?}");
+}
+
 /// The user's own notes through any mix of what they and hippo do to the
 /// store: when all that capture saved is taken back, in any order, and the
 /// tidies too, each is there as it was, and live unless the user replaced it.

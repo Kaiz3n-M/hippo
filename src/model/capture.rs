@@ -912,7 +912,7 @@ fn store_one(
     if let Some((of, i)) = old.as_ref().filter(|_| f.before.is_some()) {
         n.former += usize::from(file_behind(e, to, o.id, (of, *i), f.at)?);
     } else if let Some((of, i)) = &old
-        && e.supersede(of, *i, o.id)?
+        && e.supersede_keyed(of, *i, o.id)?
     {
         replaced = Some(*i);
         n.replaced += 1;
