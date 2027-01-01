@@ -1204,6 +1204,15 @@ impl Hippo {
         }
     }
 
+    /// Whether the team's file has changes that can't be taken in, as another
+    /// process is writing. Without that, nothing is done: `look` takes nothing in.
+    fn team_waits(&self, e: &mut Engine) -> bool {
+        let Some(root) = self.repo.as_deref() else { return false };
+        let locked = e.locked();
+        let ns = &self.namespace;
+        locked && !matches!(e.briefly_mut(|e| crate::team::maybe_sync(e, ns, root)), Ok(None))
+    }
+
     /// Once: what took the place of a shared memory and is not shared.
     fn alone(&self, e: &Engine) -> String {
         // Not from a copy, where it can't be noted as told: a later call says it.
@@ -1913,6 +1922,10 @@ impl Hippo {
         let Some((id, text)) = look::look(&mut e, &nss, &root, &mut st, &had, &ask).map_err(err)? else {
             return ok("{}".into());
         };
+        // It may be one the team has just deleted or replaced.
+        if self.team_waits(&mut e) {
+            return ok("{}".into());
+        }
         crate::session::save(home, ask.session, &st);
         let mut note = note;
         note.flag(last::flag::SUBAGENT, !ask.agent.is_empty());
@@ -1951,7 +1964,7 @@ impl Hippo {
 
 /// Said under a reply from a copy (`Hippo::team_ahead`) that leaves out what is
 /// new in the team's file.
-const NOT_IN_YET: &str = "(the team's file has new notes that are not in yet, as another process is writing \
+pub const NOT_IN_YET: &str = "(the team's file has new notes that are not in yet, as another process is writing \
      to the database: ask again in a moment for them)";
 
 /// `r`, with `NOT_IN_YET` if `more` is left out of it.

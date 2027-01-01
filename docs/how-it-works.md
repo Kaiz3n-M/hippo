@@ -1080,7 +1080,13 @@ A team file that changed is not left for later, as a teammate may have deleted o
 memory, take the file in there as a sync does, and answer from the copy. What the file deletes, replaces or brings back is so in that reply, and neither the database nor the file is written;
 a later call takes the file in. Notes that are new in the file are left out, as their numbers are not theirs yet, and the reply says so. News to tell once waits for such a later call too.
 The copy takes memory while it is there, and the process may keep it: with 50,000 notes and the models, a server grew from 457 MB to 710-760 MB. Should the copy fail, the call waits for the lock as
-before. `remember` and `forget` wait, and so does `hippo-mem` on the command line.
+before. `remember` and `forget` wait.
+
+The session-start and prompt hooks and `hippo-mem recall` and `list` give the file the same 200 ms and then answer from such a copy, which goes with the process. In trials with the models a hook
+then took 0.3 s with 1,000 notes and up to 1.1 s with 50,000, where its memory peaked at 450 MB in place of 280 MB. Where the copy fails, a hook says nothing and the command stops with the reason.
+A prompt that states something to save is not answered from a copy, which could not keep it: it saves or says that it could not, as ever, and no notes come with it that once. News that is told
+once waits for a later hook. The look after an edit takes no team file in; while another process writes and the file has changes waiting, it says nothing. Without a lock it may still say a note
+that a file just pulled deletes, until a hook, `recall` or `list` has taken the file in. The check before a command (`HIPPO_STOP_MISTAKES`) does not look at the team file.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name

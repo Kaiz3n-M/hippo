@@ -4956,6 +4956,15 @@ impl Engine {
         f()
     }
 
+    /// Whether another process is writing right now, without waiting for it.
+    pub fn locked(&self) -> bool {
+        let asked = self.lock_wait.get();
+        let _ = self.wait_for_lock(std::time::Duration::ZERO);
+        let r = self.conn.execute_batch("BEGIN IMMEDIATE; ROLLBACK");
+        let _ = self.wait_for_lock(asked);
+        r.is_err()
+    }
+
     /// `briefly`, for what changes the engine. Also what sets the wait again on
     /// the way (`scrub`) keeps to it.
     pub fn briefly_mut<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
