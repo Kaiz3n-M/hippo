@@ -544,11 +544,6 @@ impl Known {
         let w = words(t);
         w.len() > 2 && self.0.iter().any(|k| w.iter().filter(|x| k.contains(*x)).count() * 10 >= w.len() * 9)
     }
-
-    /// Whether one of them has just the words of `t`.
-    fn says(&self, t: &str) -> bool {
-        self.0.contains(&words(t))
-    }
 }
 
 /// The instructions that Claude Code loads beside file `f`: what is there
@@ -629,15 +624,10 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     let known = loads.then(|| known(&root.map(|r| r.to_string_lossy()).unwrap_or_default()));
     let mut out = String::new();
     let only = paths::of_all(engine.conn(), &all);
-    // The same words may hold elsewhere: as a rule for all projects, or in the
-    // user's own file.
-    let holds: HashSet<String> = all.iter().map(|m| line_of(m, &only)).collect();
-    let gone: Vec<String> = changed
-        .gone
-        .iter()
-        .filter(|l| !holds.contains(*l) && !known.as_ref().is_some_and(|k| k.says(l)))
-        .cloned()
-        .collect();
+    // The same rule may still be confirmed, say for all projects. What the
+    // user's own files say of it is not judged: the heading leaves them be.
+    let gone: Vec<String> =
+        changed.gone.iter().filter(|l| !all.iter().any(|m| still(l, m, &only))).cloned().collect();
     let gone = if loads { gone_lines(&gone, !waits && !engine.dry) } else { String::new() };
     let missing: Vec<&Memory> = all
         .iter()
@@ -671,7 +661,50 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     Ok((out + &gone, ids))
 }
 
-/// Characters for the rules that no longer hold; they are part of `MOST`.
+/// Whether the rule line `gone` says nothing that the confirmed rule `m` does
+/// not: the same words in the same order, or some files only where `m` is for all.
+fn still(gone: &str, m: &Memory, only: &HashMap<i64, String>) -> bool {
+    let now = plain(&line_of(m, only));
+    plain(gone) == now || !only.contains_key(&m.id) && unlabelled(gone).is_some_and(|g| plain(&g) == now)
+}
+
+/// A rule line without its "(only for ...)". A glob may have parentheses of its own.
+fn unlabelled(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("- ").filter(|r| r.starts_with("(only for "))?;
+    let mut open = 0;
+    let end = rest.char_indices().find_map(|(i, c)| {
+        open += match c {
+            '(' => 1,
+            ')' => -1,
+            _ => 0,
+        };
+        (open == 0).then_some(i)
+    })?;
+    Some(format!("- {}", rest[end + 1..].strip_prefix(' ')?))
+}
+
+/// A rule line with the case of its words and a final period set aside. Options,
+/// paths, names with signs and what stands between backticks are left as written.
+fn plain(line: &str) -> String {
+    let mut code = false;
+    let words: Vec<String> = line
+        .split(' ')
+        .map(|w| {
+            let quoted = code || w.contains('`');
+            code ^= w.matches('`').count() % 2 == 1;
+            let bare = w.trim_matches(|c: char| ".,;:!?()\"'".contains(c));
+            if !quoted && bare.chars().all(char::is_alphabetic) { w.to_lowercase() } else { w.to_string() }
+        })
+        .collect();
+    let line = words.join(" ");
+    // Not the one of `git add .`.
+    match line.strip_suffix('.') {
+        Some(l) if l.ends_with(|c: char| c.is_alphanumeric() || ")`\"'".contains(c)) => l.to_string(),
+        _ => line,
+    }
+}
+
+/// Characters for the rules that are confirmed no more; they are part of `MOST`.
 const GONE: usize = 2_000;
 
 /// `written`: the files are without them by now.
@@ -679,7 +712,11 @@ fn gone_lines(gone: &[String], written: bool) -> String {
     if gone.is_empty() {
         return String::new();
     }
-    let mut out = "These no longer hold, whatever a rule file read before says:\n".to_string();
+    // Says only what hippo knows: nothing of what the user wrote elsewhere.
+    let mut out =
+        "These are no longer among the user's confirmed rules in hippo's rule file, even if you read \
+                   them there. The user's own instruction files stand as they are:\n"
+            .to_string();
     let mut left = 0;
     for l in gone {
         if out.len() + l.len() > GONE {
@@ -691,7 +728,7 @@ fn gone_lines(gone: &[String], written: bool) -> String {
     if left > 0 {
         out.push_str(&match written {
             true => format!(
-                "(and {left} more: read hippo's rule file again, what is not in it now does not hold)\n"
+                "(and {left} more: read hippo's rule file again for what it still has)\n"
             ),
             false => format!(
                 "(and {left} more, which hippo's rule file still has, as it can't be written right now. Those that \
@@ -1241,6 +1278,67 @@ mod tests {
     }
 
     #[test]
+    fn only_what_is_not_among_the_confirmed_rules_is_named_as_such() {
+        let (_d, root, _claude, mut e, [first, _]) = place("words");
+        let mut add = |ns: &str, text: &str| e.remember(ns, text, None, &[], None).unwrap().id;
+        // Taken back in the project, and each still holds: in another case or
+        // with a period for all projects, or for all files and not some only.
+        let still = [
+            ("Ask before you touch the Depot.", "ask before you touch the depot"),
+            ("Tag each release by hand", "Tag each release by hand."),
+        ];
+        let some = "Write the changelog in the present tense";
+        // Taken back, and no rule that holds says the same.
+        let withdrawn = [
+            ("Deploy to staging before production", "Deploy to production before staging"),
+            ("Give the workers 2 threads and 8 queues", "Give the workers 8 threads and 2 queues"),
+            ("Accept a coverage >= 80 percent", "Accept a coverage <= 80 percent"),
+            ("Run the linter with -v", "Run the linter with -V"),
+            ("Never push on Friday, merge on Monday", "Push on Friday, never merge on Monday"),
+            ("Stage the release with git add .", "Stage the release with git add"),
+        ];
+        let scoped = "Keep the handlers free of state";
+        let mut back = Vec::new();
+        for (old, holds) in still.iter().chain(&withdrawn) {
+            back.push(add("shop", old));
+            add(GLOBAL, holds);
+        }
+        let (a, _, c) = (add("shop", some), add(GLOBAL, some), add("shop", scoped));
+        let d = add(GLOBAL, scoped);
+        paths::add(&e, a, &["app/(shop)/**".into()]).unwrap();
+        paths::add(&e, d, &["src/api/**".into()]).unwrap();
+        // The files are turned on, then the rest is confirmed: both of two that say
+        // the same, as answers on two days leave them.
+        tick(&mut e, &root, &[first], "yes");
+        back.extend([a, c]);
+        let mut all = e.conn().prepare("SELECT id FROM memories").unwrap();
+        let every: Vec<i64> = all.query_map([], |r| r.get(0)).unwrap().flatten().collect();
+        drop(all);
+        confirm(e.conn(), &every).unwrap();
+        sync(&e, Some(&root)).unwrap();
+        for (old, _) in still.iter().chain(&withdrawn) {
+            assert!(read(&project_file(&root)).contains(old), "{old}");
+        }
+        for id in back {
+            e.conn().execute("UPDATE memories SET expires_at = 5 WHERE id = ?1", [id]).unwrap();
+        }
+        // The user's own file, with the words of a withdrawn rule in another order.
+        std::fs::write(root.join("CLAUDE.md"), format!("- {}\n", withdrawn[0].1)).unwrap();
+        let (out, _) = at_start(&e, "shop", Some(&root), true).unwrap();
+        let (_, named) = out.split_once("no longer among the user's confirmed rules").expect(&out);
+        assert!(named.contains("own instruction files stand"), "{out}");
+        let named: Vec<&str> = named.lines().collect();
+        for (old, _) in withdrawn {
+            assert!(named.contains(&format!("- {old}").as_str()), "{old}: {out}");
+        }
+        assert!(named.contains(&format!("- {scoped}").as_str()), "{out}");
+        for (old, _) in still {
+            assert!(!named.contains(&format!("- {old}").as_str()), "{old}: {out}");
+        }
+        assert!(!named.iter().any(|l| l.contains(some)), "{out}");
+    }
+
+    #[test]
     fn an_expired_rule_leaves_at_the_next_start_and_the_session_is_told() {
         let (_d, root, _claude, mut e, _) = place("expired");
         let until = Expiry { at: Some(e.clock() + 5000), session: None };
@@ -1252,7 +1350,7 @@ mod tests {
         assert!(read(&project_file(&root)).contains("freeze"));
         e.conn().execute("UPDATE memories SET expires_at = 5 WHERE id = ?1", [id]).unwrap();
         let (out, _) = at_start(&e, "shop", Some(&root), true).unwrap();
-        assert!(out.contains("no longer hold") && out.contains("freeze"), "{out}");
+        assert!(out.contains("no longer among") && out.contains("freeze"), "{out}");
         assert!(!project_file(&root).exists());
     }
 
