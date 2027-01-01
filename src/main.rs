@@ -765,11 +765,14 @@ enum ProjectCmd {
     /// Make memories saved under another name this project's.
     Move {
         /// Their ids.
-        #[arg(required_unless_present = "from")]
+        #[arg(required_unless_present_any = ["from", "loose"])]
         ids: Vec<i64>,
         /// All those shown here that were saved under this name.
         #[arg(long, value_name = "NAME", conflicts_with = "ids")]
         from: Option<String>,
+        /// All those that were saved outside any repository while this folder was none.
+        #[arg(long, conflicts_with_all = ["ids", "from"])]
+        loose: bool,
     },
 }
 
@@ -1958,6 +1961,8 @@ fn run_hook(
     engine.project = Some(ns.clone());
     engine.code = here(&project, input.cwd.as_deref());
     engine.view = project::View::of(engine.conn(), &project).unwrap_or_default();
+    // What a later copy of this repository is known by.
+    let _ = project::note(engine.conn(), &project);
     let asked = asks
         .then(|| {
             first::ask(
@@ -2889,6 +2894,7 @@ async fn run() -> Result<()> {
     // An imported note too: the files and scripts it names that are there now
     // are watched from now on. One that is not there is never reported.
     engine.code = here(&project, None);
+    let _ = engine.briefly(|| project::note(engine.conn(), &project));
     // Commands about the whole store see all of it.
     if !matches!(
         cli.cmd,
@@ -2993,6 +2999,11 @@ async fn run() -> Result<()> {
         }
     } else if undoes || matches!(cli.cmd, Cmd::Remember { .. } | Cmd::Forget { .. }) {
         team_sync(&mut engine);
+    }
+    if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. })
+        && let Some(said) = project::kept_back(engine.conn(), &project)?
+    {
+        eprintln!("hippo-mem: {said}");
     }
     let after = reach(&engine)?;
     let keyed = given.iter().any(|g| number(g).is_none());
@@ -4780,10 +4791,11 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
                 );
             }
             project::use_name(engine.conn(), place, &name)?;
+            project::note(engine.conn(), &project::Project { ns: name.clone(), place: Some(place.clone()) })?;
             println!("this repository's memories are now kept under {}", shell::told(&name));
             let left = engine.stats()?.into_iter().find(|(n, live, _)| n == ns && n != &name && *live > 0);
             if let Some((_, n, _)) = left {
-                let how = match shell::option("--from", ns) {
+                let how = match shell::given_option("--from", ns) {
                     Some(from) => format!("hippo-mem project move {from}"),
                     None => "hippo-mem project move --from, with that name in quotes your shell leaves alone"
                         .into(),
@@ -4792,13 +4804,34 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
             }
             println!("restart agents that are running here, so that their hippo sees it");
         }
-        Some(ProjectCmd::Move { ids, from }) => {
+        Some(ProjectCmd::Move { ids, from, loose }) => {
             let ids = match from {
                 Some(f) => {
-                    let ids: Vec<i64> = engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect();
+                    let mut ids: Vec<i64> = engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect();
                     if ids.is_empty() {
                         anyhow::bail!("nothing was moved: no memory is under {}{STATS}", shell::told(&f));
                     }
+                    // What is kept back as it may be another repository's is not taken along unseen.
+                    let back = engine.view.as_ref().map(|v| v.older(engine.conn())).transpose()?;
+                    let back: Vec<i64> =
+                        back.unwrap_or_default().into_iter().filter(|i| ids.contains(i)).collect();
+                    ids.retain(|i| !back.contains(i));
+                    if !back.is_empty() {
+                        let all: Vec<String> = back.iter().map(|i| format!("#{i}")).collect();
+                        println!(
+                            "not moved, as older than this repository and maybe about another: {} (to move one all \
+                             the same: hippo-mem project move <id>)",
+                            all.join(" ")
+                        );
+                    }
+                    ids
+                }
+                None if loose => {
+                    let ids = project::loose_ids(engine.conn(), p)?;
+                    anyhow::ensure!(
+                        !ids.is_empty(),
+                        "nothing was moved: nothing was saved in this folder before"
+                    );
                     ids
                 }
                 None => ids,

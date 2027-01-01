@@ -191,6 +191,19 @@ pub fn pause(conn: &Connection, ns: &str, id: Option<&str>) -> Result<(Pause, bo
     })
 }
 
+/// Pause `to` too if one of `from` is: part of the caller's transaction. The trigger is
+/// there since the first was paused.
+pub fn carry(conn: &Connection, from: &[&str], to: &str) -> Result<()> {
+    if !used(conn)? {
+        return Ok(());
+    }
+    if let Some(p) = all(conn)?.iter().find(|p| p.session.is_none() && from.contains(&p.ns.as_str())) {
+        let q = "INSERT INTO paused (namespace, since) VALUES (?1, ?2)";
+        conn.execute(q, params![to, p.since])?;
+    }
+    Ok(())
+}
+
 /// Lift the project's pause, and that of session `id`, or of every session of
 /// the project without one. What was lifted.
 pub fn resume(conn: &Connection, names: &[String], id: Option<&str>) -> Result<Vec<Pause>> {

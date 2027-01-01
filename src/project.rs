@@ -5,7 +5,7 @@
 //! worktree started with an empty memory, and two unrelated repositories in
 //! folders of the same name shared one. Now a project is a *repository*: its
 //! git directory, which all its worktrees have in common, told apart from
-//! others by three things read from files (git is never run):
+//! others by three things read from files (git is run in one rare case, `begun`):
 //!
 //! - where the git directory is,
 //! - its birth: creation time and inode, which a renamed or moved folder keeps,
@@ -18,8 +18,10 @@
 //! sight and then stays, whatever becomes of the folder or the remote.
 //!
 //! A path alone says nothing: a repository made where another was is the same
-//! one only if it has the same `origin`, or a commit that was checked out when
-//! a memory of the first was saved (`Row::same`). Else it gets a name and a
+//! one only if something in it says so (`proof`): the same `origin`, a commit
+//! that was seen in the first, the same first line in git's log, or that it is
+//! older than the last that was heard of the first. A copy of any kind has one of
+//! these; a repository made or cloned later has none. Else it gets a name and a
 //! memory of its own, and the user is told how to take the other's over. What
 //! was written down of the first then goes by a path of its own (`past`).
 //!
@@ -57,6 +59,13 @@ CREATE TABLE IF NOT EXISTS project_dirs (
 CREATE TABLE IF NOT EXISTS project_names (
     namespace TEXT PRIMARY KEY,
     upto      INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS project_marks (
+    root  TEXT NOT NULL,
+    kind  TEXT NOT NULL,
+    value TEXT NOT NULL,
+    at    INTEGER NOT NULL,
+    PRIMARY KEY (root, kind, value)
 );
 ";
 
@@ -264,6 +273,75 @@ pub fn locate(dir: &Path) -> Option<Place> {
     Some(Place { birth: birth(&git), remote: remote(&config), git, base, was, alias, root })
 }
 
+/// The first line of a repository's log of what its HEAD was at. Every copy has it,
+/// however it was made.
+#[derive(Debug, PartialEq)]
+struct Log {
+    /// The commit and the time: no other repository begins with both.
+    value: String,
+    commit: String,
+    time: i64,
+    /// Whether it is the very first: git forgets lines after 90 days.
+    whole: bool,
+}
+
+fn first_log(git: &Path) -> Option<Log> {
+    use std::io::{BufRead, Read};
+    let mut line = Vec::new();
+    let f = std::fs::File::open(git.join("logs").join("HEAD")).ok()?;
+    std::io::BufReader::new(f.take(8192)).read_until(b'\n', &mut line).ok()?;
+    let line = String::from_utf8_lossy(&line);
+    // "<before> <after> A Name <mail> 1766000000 +0100\tcommit (initial): ..."
+    let who = line.split('\t').next()?;
+    let (before, rest) = who.split_once(' ')?;
+    let commit = rest.split(' ').next()?.to_string();
+    let time: i64 = who.trim_end().rsplit(' ').nth(1)?.parse().ok()?;
+    let whole = before.bytes().all(|b| b == b'0');
+    Some(Log { value: format!("{commit} {time}"), commit, time, whole })
+}
+
+/// Since when the repository is there, by its files: what is saved before is not about
+/// it. The git directory is made anew by a copy, so the log counts too, and a file that
+/// git writes once, whose time most ways to copy keep.
+fn began(p: &Place) -> Option<i64> {
+    let written = |f: &str| {
+        let t = std::fs::metadata(p.git.join(f)).ok()?.modified().ok()?;
+        i64::try_from(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()).ok()
+    };
+    let log = first_log(&p.git).map(|l| l.time);
+    [made(&p.birth), log, written("description")].into_iter().flatten().min()
+}
+
+/// Whether only its first commit can say how old `p` is: git's log of it is cut or gone,
+/// and it is not a clone, whose commits are older than itself.
+fn asks_git(p: &Place) -> bool {
+    p.remote.is_empty() && first_log(&p.git).is_none_or(|l| !l.whole) && crate::stale::head(&p.root).is_some()
+}
+
+/// `began`, and by the first commit where that is needed; git is asked once.
+fn begun(conn: &Connection, p: &Place) -> Result<Option<i64>> {
+    let t = began(p);
+    if !asks_git(p) {
+        return Ok(t);
+    }
+    let root = path_text(&p.root);
+    let q = "SELECT at FROM project_marks WHERE root = ?1 AND kind = 'first' AND value = ?2";
+    let known = conn
+        .prepare_cached(q)
+        .and_then(|mut s| s.query_row([&root, &p.birth], |r| r.get::<_, i64>(0)).optional());
+    let first = match known.ok().flatten() {
+        Some(t) => t,
+        None => {
+            let t = crate::stale::first_commit(&p.root)?;
+            let q =
+                "INSERT OR REPLACE INTO project_marks (root, kind, value, at) VALUES (?1, 'first', ?2, ?3)";
+            let _ = conn.execute(q, params![root, p.birth, t]);
+            t
+        }
+    };
+    Ok(Some(t.map_or(first, |t| t.min(first))))
+}
+
 // -------------------------------------------------------- what is written down
 
 #[derive(Clone, Debug)]
@@ -283,22 +361,158 @@ impl Row {
         let b = birth(&self.git);
         self.git.exists() && (b.is_empty() || self.birth.is_empty() || b == self.birth)
     }
+}
 
-    /// Whether `p`, which is not its git directory, is surely the same
-    /// repository: cloned again, or a copy. Their remotes say so, or where one
-    /// has none, a commit that memories of this one were saved at.
-    fn same(&self, conn: &Connection, p: &Place) -> bool {
-        if !self.remote.is_empty() && !p.remote.is_empty() {
-            return self.remote == p.remote;
-        }
-        let commits = || -> Result<Vec<String>> {
-            let q = "SELECT commit_sha FROM memory_code WHERE root = ?1 AND commit_sha IS NOT NULL
-                     GROUP BY commit_sha ORDER BY max(id) DESC LIMIT 50";
-            let mut q = conn.prepare(q)?;
-            Ok(q.query_map([path_text(&self.root)], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
-        };
-        commits().is_ok_and(|c| crate::stale::has_any(&p.root, &c))
+/// What says that a repository is the one that was written down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Proof {
+    /// Nothing, or it is another for certain.
+    No,
+    /// git did not answer: to be asked again, and nobody's memories vanish meanwhile.
+    Unsure,
+    /// It was there before the last that was heard of the other.
+    Likely,
+    Sure,
+}
+
+/// Whether `p`, which is not the git directory of `r`, is the same repository: a copy, or
+/// cloned again.
+fn proof(conn: &Connection, all: &[Row], r: &Row, p: &Place) -> Result<Proof> {
+    let both = !r.remote.is_empty() && !p.remote.is_empty();
+    if both && r.remote == p.remote {
+        return Ok(Proof::Sure);
     }
+    let marks = marks(conn, &r.root)?;
+    let of = |kind: &'static str| marks.iter().filter(move |m| m.0 == kind);
+    let log = first_log(&p.git);
+    let then = of("log").next();
+    if log.as_ref().zip(then).is_some_and(|(l, t)| l.value == t.1) {
+        return Ok(Proof::Sure);
+    }
+    let mut commits: Vec<String> = of("head").map(|m| m.1.clone()).collect();
+    commits.extend(saved_at(conn, r, p)?);
+    // Two addresses: a new owner, if the rest of them is one name. Else both may have come
+    // from one template, and the commit that the first began with says nothing.
+    let name = |a: &str| a.rsplit('/').next().map(str::to_string);
+    if both && name(&r.remote) != name(&p.remote) {
+        match then.and_then(|t| t.1.split(' ').next()) {
+            Some(first) => commits.retain(|c| c != first),
+            None => commits.clear(),
+        }
+    }
+    if !crate::stale::had(&p.git, &commits).is_empty() {
+        return Ok(Proof::Sure);
+    }
+    if then.is_some_and(|t| t.2 != 0) && log.is_some_and(|l| l.whole) {
+        return Ok(Proof::No);
+    }
+    // With another address only in the same folder: it may have been changed there.
+    if both && (r.git != p.git || !holds(conn, &r.ns)?) {
+        return Ok(Proof::No);
+    }
+    if !holds(conn, &r.ns)? {
+        return Ok(Proof::Likely);
+    }
+    let Some(last) = last(conn, all, r, &marks)? else { return Ok(Proof::No) };
+    Ok(match began(p) {
+        Some(t) if t < last => Proof::Likely,
+        _ if !asks_git(p) => Proof::No,
+        _ => match begun(conn, p) {
+            Ok(t) if t.is_some_and(|t| t < last) => Proof::Likely,
+            Ok(_) => Proof::No,
+            Err(_) => Proof::Unsure,
+        },
+    })
+}
+
+/// What was noted of the repository at `root` (`note`): kind, value, number.
+fn marks(conn: &Connection, root: &Path) -> Result<Vec<(String, String, i64)>> {
+    if !conn.prepare_cached("SELECT 1 FROM sqlite_master WHERE name = 'project_marks'")?.exists([])? {
+        return Ok(vec![]);
+    }
+    let mut s = conn.prepare_cached("SELECT kind, value, at FROM project_marks WHERE root = ?1")?;
+    let v = s.query_map([path_text(root)], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    Ok(v.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The commits at which memories that name code were saved in `r`. Not what was saved
+/// since `p` is in its folder, which may be of `p`.
+fn saved_at(conn: &Connection, r: &Row, p: &Place) -> Result<Vec<String>> {
+    if !conn.prepare_cached("SELECT 1 FROM sqlite_master WHERE name = 'memory_code'")?.exists([])? {
+        return Ok(vec![]);
+    }
+    let upto = if r.root == p.root { made(&p.birth).unwrap_or(i64::MAX) } else { i64::MAX };
+    let mut s = conn.prepare_cached(
+        "SELECT c.commit_sha FROM memory_code c JOIN memories m ON m.id = c.id
+         WHERE c.root = ?1 AND c.commit_sha IS NOT NULL AND m.created_at <= ?2
+         GROUP BY c.commit_sha ORDER BY max(c.id) DESC LIMIT 50",
+    )?;
+    let v = s.query_map(params![path_text(&r.root), upto], |r| r.get(0))?;
+    Ok(v.collect::<rusqlite::Result<_>>()?)
+}
+
+/// When something was last heard of `r`: a session in it, or a memory.
+fn last(conn: &Connection, all: &[Row], r: &Row, marks: &[(String, String, i64)]) -> Result<Option<i64>> {
+    let seen = marks.iter().filter(|m| m.0 == "seen").map(|m| m.2).max();
+    // What is under its name may come from another clone that is still there.
+    let saved: Option<i64> = if all.iter().any(|o| o.ns == r.ns && o.git != r.git && o.alive()) {
+        crate::stale::migrate(conn)?;
+        conn.query_row(
+            "SELECT max(m.created_at) FROM memories m JOIN memory_code c ON c.id = m.id
+             WHERE m.namespace = ?1 AND c.root = ?2",
+            params![r.ns, path_text(&r.root)],
+            |r| r.get(0),
+        )?
+    } else {
+        conn.query_row("SELECT max(created_at) FROM memories WHERE namespace = ?1", [&r.ns], |r| r.get(0))?
+    };
+    Ok(seen.max(saved))
+}
+
+/// How many of the commits that HEAD was at are kept.
+const HEADS: i64 = 20;
+
+/// Write down what will tell this repository from another (`proof`): where its HEAD is,
+/// how its log begins, and that it was seen. A few small files and one query; a write
+/// only after a commit, or an hour.
+pub fn note(conn: &Connection, p: &Project) -> Result<()> {
+    let Some(place) = &p.place else { return Ok(()) };
+    let Some(p) = locate(&place.root).filter(|p| known(conn, p).is_some()) else { return Ok(()) };
+    let now = crate::last::clock() as i64;
+    let had = marks(conn, &p.root)?;
+    let head = crate::stale::head(&p.root);
+    let log = first_log(&p.git);
+    let old = had.iter().find(|m| m.0 == "log");
+    let new_log = log.filter(|l| old.is_none_or(|o| o.1 != l.value && (l.whole || o.2 == 0)));
+    let new_head = head.filter(|h| !had.iter().any(|m| m.0 == "head" && m.1 == *h));
+    let seen = had.iter().any(|m| m.0 == "seen" && (now - 3600..=now).contains(&m.2));
+    if seen && new_log.is_none() && new_head.is_none() {
+        return Ok(());
+    }
+    let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+    tx.execute_batch(SCHEMA)?;
+    let root = path_text(&p.root);
+    let put = |kind: &str, value: &str, at: i64| {
+        tx.execute(
+            "INSERT OR REPLACE INTO project_marks (root, kind, value, at) VALUES (?1, ?2, ?3, ?4)",
+            params![root, kind, value, at],
+        )
+    };
+    put("seen", "", now)?;
+    if let Some(h) = &new_head {
+        put("head", h, now)?;
+    }
+    if let Some(l) = &new_log {
+        tx.execute("DELETE FROM project_marks WHERE root = ?1 AND kind = 'log'", [&root])?;
+        put("log", &l.value, l.whole.into())?;
+    }
+    tx.execute(
+        "DELETE FROM project_marks WHERE root = ?1 AND kind = 'head' AND rowid NOT IN (SELECT rowid
+         FROM project_marks WHERE root = ?1 AND kind = 'head' ORDER BY at DESC, rowid DESC LIMIT ?2)",
+        params![root, HEADS],
+    )?;
+    tx.commit()?;
+    Ok(())
 }
 
 /// Whether the git directory that was at `then` is the one at `now`: the same
@@ -391,7 +605,9 @@ pub fn resolve(conn: &Connection, dir: &Path) -> Project {
         // the right name for this run, unless another process is just
         // choosing it.
         None => register(conn, &place).unwrap_or_else(|_| {
-            rows(conn).and_then(|r| choose(conn, &r, &place)).unwrap_or_else(|_| place.base.clone())
+            rows(conn)
+                .and_then(|r| choose(conn, &r, &place))
+                .map_or_else(|_| place.base.clone(), |(ns, _)| ns)
         }),
     };
     Project { ns, place: Some(place) }
@@ -401,6 +617,16 @@ pub fn resolve(conn: &Connection, dir: &Path) -> Project {
 pub fn is_one(conn: &Connection, ns: &str) -> bool {
     let sql = "SELECT COUNT(DISTINCT git) FROM project_dirs WHERE namespace = ?1";
     conn.query_row(sql, [ns], |r| r.get::<_, i64>(0)).is_ok_and(|n| n <= 1)
+}
+
+/// Whether another repository was made in the folder within the seconds in which Windows
+/// gives a new folder the creation time of the one that had its name: the log of each
+/// begins with something else.
+fn replaced(conn: &Connection, root: &Path, p: &Place) -> bool {
+    let whole = |m: &(String, String, i64)| m.0 == "log" && m.2 != 0;
+    let marks = marks(conn, root).unwrap_or_default();
+    let Some(was) = marks.iter().find(|m| whole(m)) else { return false };
+    first_log(&p.git).is_some_and(|l| l.whole && l.value != was.1)
 }
 
 /// The name of `p` when nothing about it changed since it was written down.
@@ -415,21 +641,31 @@ fn known(conn: &Connection, p: &Place) -> Option<(String, String)> {
         Ok((r.get(0)?, r.get(1)?))
     })
     .ok()
+    .filter(|_| !replaced(conn, &p.root, p))
 }
 
-/// The name for a repository, given those written down.
-fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
+/// The name for a repository, given those written down, and whether that is to last.
+fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<(String, bool)> {
     // The same git directory, wherever it is now.
-    if let Some(r) = rows.iter().find(|r| r.birth == p.birth && moved((&r.git, &r.birth), (&p.git, &p.birth)))
-    {
-        return Ok(r.ns.clone());
+    let here = |r: &&Row| {
+        r.birth == p.birth && moved((&r.git, &r.birth), (&p.git, &p.birth)) && !replaced(conn, &r.root, p)
+    };
+    if let Some(r) = rows.iter().find(here) {
+        return Ok((r.ns.clone(), true));
     }
-    // The same place, and a new git directory: cloned again, or another
+    // The same place, and a new git directory: cloned again or restored, or another
     // repository that took the place of the first. Where the system does not
     // say when a folder was made, its remote may only have a new address.
     let unknown = |r: &Row| r.birth.is_empty() || p.birth.is_empty();
-    if let Some(r) = rows.iter().find(|r| r.git == p.git && (unknown(r) || r.same(conn, p))) {
-        return Ok(r.ns.clone());
+    let mut best: Option<(Proof, &Row)> = None;
+    for r in rows.iter().filter(|r| r.git == p.git) {
+        let is = if unknown(r) { Proof::Sure } else { proof(conn, rows, r, p)? };
+        if is > best.map_or(Proof::No, |b| b.0) {
+            best = Some((is, r));
+        }
+    }
+    if let Some((is, r)) = best {
+        return Ok((r.ns.clone(), is != Proof::Unsure));
     }
     // Another clone. Only under the same name: projects started from one
     // template have its remote too.
@@ -441,24 +677,41 @@ fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
                 || at.is_absolute() && (r.git == at || r.git == at.join(".git") || r.root == at))
     };
     if let Some(r) = rows.iter().find(twin) {
-        return Ok(r.ns.clone());
+        return Ok((r.ns.clone(), true));
+    }
+    // One whose folders are all gone: moved to another disk, say. Time alone says little
+    // where several of that name are gone, as on a new computer: then the one that was
+    // in folders of the same names.
+    let gone = |r: &Row| !rows.iter().any(|o| o.ns == r.ns && o.alive());
+    let begins = first_log(&p.git).map(|l| l.value);
+    let mut best: Option<((Proof, bool, usize), &Row)> = None;
+    for r in rows {
+        let log = |m: &(String, String, i64)| m.0 == "log" && Some(&m.1) == begins.as_ref();
+        if r.base != p.base && !(begins.is_some() && marks(conn, &r.root)?.iter().any(log)) || !gone(r) {
+            continue;
+        }
+        let is = proof(conn, rows, r, p)?;
+        let rank = (is, holds(conn, &r.ns)?, alike(&r.root, &p.root));
+        if is > Proof::No && best.is_none_or(|b| rank > b.0) {
+            best = Some((rank, r));
+        }
+    }
+    if let Some((rank, r)) = best {
+        return Ok((r.ns.clone(), rank.0 != Proof::Unsure));
     }
     for name in names(&p.base, &p.remote, &p.git) {
-        let of: Vec<&Row> = rows.iter().filter(|r| r.ns == name).collect();
-        let free = if of.is_empty() {
-            // A longer name someone already used by hand is not taken.
-            name == p.base || !holds(conn, &name)?
-        } else {
-            // All its folders are gone, and it is the same repository: moved
-            // to another disk, say.
-            of.iter().all(|r| !r.alive() && !differ(&r.remote, &p.remote))
-                && of.iter().any(|r| r.same(conn, p))
-        };
+        // A longer name someone already used by hand is not taken.
+        let free = !rows.iter().any(|r| r.ns == name) && (name == p.base || !holds(conn, &name)?);
         if free && name != GLOBAL && name != DEFAULT {
-            return Ok(name);
+            return Ok((name, true));
         }
     }
     unreachable!("names never ends")
+}
+
+/// How many folders, from the last, have the same name in both paths.
+fn alike(a: &Path, b: &Path) -> usize {
+    a.components().rev().zip(b.components().rev()).take_while(|(a, b)| a == b).count()
 }
 
 fn holds(conn: &Connection, ns: &str) -> Result<bool> {
@@ -512,8 +765,10 @@ fn settle(conn: &Connection, p: &Place) -> Result<String> {
         return Ok(ns);
     }
     let all = rows(conn)?;
-    let ns = choose(conn, &all, p)?;
-    write(conn, &all, p, &ns)?;
+    let (ns, lasts) = choose(conn, &all, p)?;
+    if lasts {
+        write(conn, &all, p, &ns)?;
+    }
     Ok(ns)
 }
 
@@ -541,7 +796,8 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
     // is no longer about the folder.
     if let Some(o) = all.iter().find(|o| o.root == p.root)
         && o.ns != ns
-        && !(o.birth == p.birth && moved((&o.git, &o.birth), (&p.git, &p.birth)))
+        && (!(o.birth == p.birth && moved((&o.git, &o.birth), (&p.git, &p.birth)))
+            || replaced(conn, &o.root, p))
     {
         let to = past(&o.root, &o.birth);
         reroot(conn, &o.root, &to)?;
@@ -551,6 +807,13 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
             params![path_text(&to), path_text(git), root],
         )?;
         crate::confirmed::taken(conn, &o.root);
+    }
+    // A pause is not lost with the name, where this may be the project that was paused.
+    if !all.iter().any(|o| o.ns == ns) {
+        let may_be =
+            |o: &&Row| o.root == p.root || o.base == p.base && !differ(&o.remote, &p.remote) && !o.alive();
+        let from: Vec<&str> = all.iter().filter(may_be).map(|o| o.ns.as_str()).collect();
+        crate::pause::carry(conn, &from, ns)?;
     }
     // It is back, or has been given the other's memory.
     for o in all.iter().filter(|o| o.ns == ns && o.root == past(&p.root, &o.birth)) {
@@ -590,9 +853,9 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
 
 /// What was noted as saved or shared at `from` is so at `to`.
 fn reroot(conn: &Connection, from: &Path, to: &Path) -> Result<()> {
-    for table in ["memory_code", "team_repos"] {
+    for table in ["memory_code", "team_repos", "project_marks"] {
         if conn.prepare_cached("SELECT 1 FROM sqlite_master WHERE name = ?1")?.exists([table])? {
-            let q = format!("UPDATE {table} SET root = ?1 WHERE root = ?2");
+            let q = format!("UPDATE OR REPLACE {table} SET root = ?1 WHERE root = ?2");
             conn.execute(&q, [path_text(to), path_text(from)])?;
         }
     }
@@ -610,10 +873,15 @@ pub fn unmet(conn: &Connection, root: &Path) -> bool {
 
 /// Where another repository was in this folder before: since when `p` is there,
 /// and the other's name. What happened in the folder before is not about `p`.
-pub fn since(conn: &Connection, p: &Place) -> Option<(i64, String)> {
+pub fn since(conn: &Connection, p: &Project) -> Option<(i64, String)> {
+    let place = p.place.as_ref()?;
     let all = rows(conn).ok()?;
-    let o = all.iter().rev().find(|o| o.root == past(&p.root, &o.birth))?;
-    Some((made(&p.birth)?, o.ns.clone()))
+    let Some(o) = all.iter().rev().find(|o| o.root == past(&place.root, &o.birth)) else {
+        return View::of(conn, p).ok()??.lost.map(|(n, since)| (since, n));
+    };
+    // One that is older was somewhere else while the other was here.
+    let last = last(conn, &all, o, &marks(conn, &o.root).ok()?).ok()?;
+    Some((begun(conn, place).ok()?.max(last)?, o.ns.clone()))
 }
 
 /// When no folder has the name `ns` any more, all that is under it so far is
@@ -728,20 +996,21 @@ impl View {
                 && !all.iter().any(|r| r.ns == **n)
                 && names(n, &place.remote, &place.git).skip(1).take(4).any(|l| l == p.ns)
         };
-        let lost = before.iter().find(given).cloned().zip(made(&place.birth));
+        let lost = match before.iter().find(given) {
+            Some(n) => begun(conn, place).ok().flatten().map(|t| (n.clone(), t)),
+            None => None,
+        };
+        // A commit from that time that it has: cloned again, and all of it is its own.
+        let lost = match lost {
+            Some((n, t)) if older(conn, place, &n, t)?.is_none() => None,
+            l => l,
+        };
         Ok((mixed || !before.is_empty()).then(|| View { ns: p.ns.clone(), before, mixed, lost }))
     }
 
     /// The live memories that `lost` keeps from this project, with their name.
-    fn older(&self, conn: &Connection) -> Result<Vec<i64>> {
-        let Some((n, since)) = &self.lost else { return Ok(vec![]) };
-        let mut s = conn.prepare_cached(
-            "SELECT m.id FROM memories m LEFT JOIN memory_code c ON c.id = m.id
-                LEFT JOIN project_dirs d ON d.root = c.root
-             WHERE m.namespace = ?1 AND m.superseded_by IS NULL AND m.created_at < ?2
-               AND d.namespace IS NOT ?3",
-        )?;
-        Ok(s.query_map(params![n, since, self.ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    pub fn older(&self, conn: &Connection) -> Result<Vec<i64>> {
+        self.lost.as_ref().map_or(Ok(vec![]), |(n, since)| live_before(conn, n, *since))
     }
 
     /// Live memories under these names that are not this project's to see.
@@ -801,6 +1070,28 @@ impl View {
             })
             .collect()
     }
+}
+
+fn live_before(conn: &Connection, ns: &str, t: i64) -> Result<Vec<i64>> {
+    let q = "SELECT id FROM memories WHERE namespace = ?1 AND superseded_by IS NULL AND created_at < ?2
+             ORDER BY id";
+    Ok(conn.prepare_cached(q)?.query_map(params![ns, t], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The live memories under `ns` from before `t`, since when `p` is there; None if `p` has a
+/// commit that one of them was saved at, so that they are its own.
+fn older(conn: &Connection, p: &Place, ns: &str, t: i64) -> Result<Option<Vec<i64>>> {
+    crate::stale::migrate(conn)?;
+    let mut s = conn.prepare_cached(
+        "SELECT c.commit_sha FROM memories m JOIN memory_code c ON c.id = m.id
+         WHERE m.namespace = ?1 AND m.created_at < ?2 AND c.commit_sha IS NOT NULL
+         GROUP BY c.commit_sha ORDER BY max(m.id) DESC LIMIT 50",
+    )?;
+    let commits = s.query_map(params![ns, t], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    if !crate::stale::had(&p.git, &commits).is_empty() {
+        return Ok(None);
+    }
+    live_before(conn, ns, t).map(Some)
 }
 
 /// Live memories under `name` recorded as saved from a project other than
@@ -870,31 +1161,16 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
     };
     let ns = &p.ns;
     let told = crate::shell::told(ns);
-    if let Some(r) = all.iter().find(|r| r.ns == place.base && r.ns != *ns) {
-        let gone = if r.alive() { "" } else { ", gone now" };
-        out.push(format!(
-            "this repository's memories are kept under {told}, because {} is another repository ({}{gone}){}",
-            crate::shell::told(&place.base),
-            at(&r.root),
-            if r.alive() { String::new() } else { take_over(live(conn, &r.ns)?.len(), &r.ns) }
-        ));
-    }
-    let older = view.as_ref().map(|v| v.older(conn)).transpose()?.unwrap_or_default();
-    if let Some((n, _)) = view.as_ref().and_then(|v| v.lost.as_ref()).filter(|_| !older.is_empty()) {
-        out.push(format!(
-            "what is older than this repository under {} may be about another{}",
-            crate::shell::told(n),
-            take_over(older.len(), n)
-        ));
-    }
+    out.extend(not_shown(conn, p, &all, view.as_ref())?);
     let loose = loose(conn, place)?;
     if !loose.is_empty() {
-        let ids: Vec<String> = loose.iter().take(20).map(i64::to_string).collect();
+        let ids: Vec<String> = loose.iter().map(i64::to_string).collect();
+        let which = if ids.len() > 20 { "--loose".into() } else { ids.join(" ") };
         out.push(format!(
             "{} saved outside any repository while this folder was none: not shown here, as they may be about \
              another folder; `hippo-mem project move {}` makes them this project's",
             memories(loose.len()),
-            ids.join(" ")
+            which
         ));
     }
     for b in view.iter().flat_map(|v| &v.before) {
@@ -907,7 +1183,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         } else {
             "an older hippo kept this folder apart"
         };
-        let or = crate::shell::option("--from", b).map(|f| format!(" or `hippo-mem project move {f}`"));
+        let or = crate::shell::given_option("--from", b).map(|f| format!(" or `hippo-mem project move {f}`"));
         out.push(format!(
             "still shown here: {} saved earlier under {} ({whose}); `hippo-mem project move <id>`{} makes them this \
              project's",
@@ -925,6 +1201,11 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         ));
     }
     let others: Vec<&Row> = all.iter().filter(|r| r.ns == *ns && r.root != place.root).collect();
+    let begins = first_log(&place.git).map(|l| l.value);
+    let copied = |r: &Row| {
+        let log = |m: &(String, String, i64)| m.0 == "log" && Some(&m.1) == begins.as_ref();
+        marks(conn, &r.root).is_ok_and(|m| m.iter().any(log))
+    };
     let moved = !others.is_empty()
         && !live(conn, ns)?.is_empty()
         && others.iter().all(|r| {
@@ -932,6 +1213,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
                 && r.git != place.git
                 && r.birth != place.birth
                 && (r.remote != place.remote || r.remote.is_empty())
+                && !copied(r)
         });
     if moved {
         out.push(format!(
@@ -943,18 +1225,78 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
     Ok((!out.is_empty()).then(|| out.join(". ")))
 }
 
+/// What another repository has that was here or has this one's name, and what is too old
+/// to be of this one.
+fn not_shown(conn: &Connection, p: &Project, all: &[Row], view: Option<&View>) -> Result<Vec<String>> {
+    let Some(place) = &p.place else { return Ok(vec![]) };
+    let mut out = Vec::new();
+    let named = all.iter().find(|r| r.ns == place.base && r.ns != p.ns);
+    if let Some(r) = named {
+        let gone = !r.alive();
+        out.push(format!(
+            "this repository's memories are kept under {}, because {} is another repository ({}{}){}",
+            crate::shell::told(&p.ns),
+            crate::shell::told(&place.base),
+            at(&r.root),
+            if gone { ", gone now" } else { "" },
+            if gone { take_over(live(conn, &r.ns)?.len(), &r.ns) } else { String::new() }
+        ));
+    }
+    let mut heard: HashSet<&str> = named.iter().map(|r| r.ns.as_str()).chain([p.ns.as_str()]).collect();
+    for o in all.iter().filter(|o| o.root == past(&place.root, &o.birth)) {
+        let n = live(conn, &o.ns)?.len();
+        if heard.insert(&o.ns) && n > 0 && !all.iter().any(|r| r.ns == o.ns && r.alive()) {
+            out.push(format!(
+                "another repository was in this folder before, {}{}",
+                crate::shell::told(&o.ns),
+                take_over(n, &o.ns)
+            ));
+        }
+    }
+    let older = view.map(|v| v.older(conn)).transpose()?.unwrap_or_default();
+    if let Some((n, _)) = view.and_then(|v| v.lost.as_ref()).filter(|_| !older.is_empty()) {
+        out.push(format!(
+            "what is older than this repository under {} may be about another{}",
+            crate::shell::told(n),
+            take_over(older.len(), n)
+        ));
+    }
+    Ok(out)
+}
+
+/// One line for a list or a search in a folder where memories are kept back, or None.
+pub fn kept_back(conn: &Connection, p: &Project) -> Result<Option<String>> {
+    if p.place.is_none() || !has_tables(conn)? {
+        return Ok(None);
+    }
+    let all = rows(conn)?;
+    let mut said = not_shown(conn, p, &all, View::of(conn, p)?.as_ref())?;
+    said.retain(|s| s.contains(KEPT_BACK));
+    Ok((!said.is_empty()).then(|| said.join(". ")))
+}
+
+const KEPT_BACK: &str = " not shown here; if it is the same project, ";
+
 /// How to get the `n` memories under `ns`, which are not shown here.
 fn take_over(n: usize, ns: &str) -> String {
-    match crate::shell::last(ns) {
-        Some(name) if n > 0 => format!(
-            ", and {} under it {} not shown here; if it is the same project, `hippo-mem project use {name}` takes \
-             {} over",
-            memories(n),
-            if n == 1 { "is" } else { "are" },
-            if n == 1 { "it" } else { "them" }
-        ),
-        _ => String::new(),
+    if n == 0 {
+        return String::new();
     }
+    let (is, them) = if n == 1 { ("is", "it") } else { ("are", "them") };
+    format!(", and {} under it {is}{KEPT_BACK}{} takes {them} over", memories(n), use_command(ns))
+}
+
+/// The command that gives this repository the name `ns`, as it can be typed; or in words.
+fn use_command(ns: &str) -> String {
+    match crate::shell::given(ns) {
+        Some(name) => format!("`hippo-mem project use {name}`"),
+        None => "`hippo-mem project use` with that name, in quotes your shell leaves alone,".into(),
+    }
+}
+
+/// `loose`, for the command that takes them all.
+pub fn loose_ids(conn: &Connection, p: &Project) -> Result<Vec<i64>> {
+    p.place.as_ref().map_or(Ok(vec![]), |p| loose(conn, p))
 }
 
 /// Memories kept under `default` that may have been saved in this folder
@@ -982,13 +1324,13 @@ pub fn take_news(conn: &Connection, p: &Project) -> Result<Option<String>> {
     if !has_tables(conn)? {
         return Ok(None);
     }
-    // 2: told that what is older than the repository is no longer shown.
+    // 1: told by a hippo before 0.44, which knew nothing of what is kept back or loose.
     let told: Option<i64> = conn
         .prepare_cached("SELECT told FROM project_dirs WHERE root = ?1")?
         .query_row([&root], |r| r.get(0))
         .optional()?;
-    let lost = || Ok::<_, anyhow::Error>(View::of(conn, p)?.is_some_and(|v| v.lost.is_some()));
-    if !(told == Some(0) || told == Some(1) && lost()?) {
+    let new = || Ok::<_, anyhow::Error>(kept_back(conn, p)?.is_some() || !loose(conn, place)?.is_empty());
+    if !(told == Some(0) || told == Some(1) && new()?) {
         return Ok(None);
     }
     let n = news(conn, p)?;
@@ -1034,7 +1376,7 @@ pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
                 "same remote, kept apart: {} at {} (to share one memory: {})\n",
                 plain(&r.ns),
                 at(&r.root),
-                match crate::shell::last(&r.ns) {
+                match crate::shell::given(&r.ns) {
                     Some(name) => format!("hippo-mem project use {name}"),
                     None =>
                         "`hippo-mem project use`, with that name in quotes your shell leaves alone".into(),
@@ -1045,7 +1387,39 @@ pub fn describe(conn: &Connection, p: &Project) -> Result<String> {
     if let Some(n) = news(conn, p)? {
         out.push_str(&format!("\n{}.\n", n.replace(". ", ".\n")));
     }
+    out.push_str(&before_it(conn, p, place, &all)?);
     Ok(out)
+}
+
+/// The memories under the project's own name that are older than the repository. Up to
+/// 0.43 another one in the folder left them, or it was cloned again or made anew: that
+/// can't be told, so they are shown, and here is how to part them.
+fn before_it(conn: &Connection, p: &Project, place: &Place, all: &[Row]) -> Result<String> {
+    let Some(t) = begun(conn, place).ok().flatten() else { return Ok(String::new()) };
+    let ids = older(conn, place, &p.ns, t)?.unwrap_or_default();
+    // Only what has the name to itself: another clone's memories are no older for it.
+    if ids.is_empty() || p.ns != place.base || all.iter().any(|r| r.ns == p.ns && r.git != place.git) {
+        return Ok(String::new());
+    }
+    let mut free = None;
+    for n in names(&place.base, &place.remote, &place.git).skip(1).take(4) {
+        if !all.iter().any(|r| r.ns == n) && !holds(conn, &n)? {
+            free = Some(n);
+            break;
+        }
+    }
+    let Some(free) = free else { return Ok(String::new()) };
+    let shown: Vec<String> = ids.iter().take(20).map(|id| format!("#{id}")).collect();
+    Ok(format!(
+        "\n{} under this name {} older than the repository here, which is from {}: {}{}.\nIf another one was in this \
+         folder before and they are about that, {} keeps them from this one.\n",
+        memories(ids.len()),
+        if ids.len() == 1 { "is" } else { "are" },
+        crate::day::date(t),
+        shown.join(" "),
+        if ids.len() > 20 { " ..." } else { "" },
+        use_command(&free)
+    ))
 }
 
 /// Memories under `ns` that `foreign` leaves to another project: id, text and

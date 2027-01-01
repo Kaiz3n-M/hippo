@@ -155,14 +155,18 @@ fn home_of(cwd: &str, db: Option<&Connection>, fixed: Option<&str>) -> Home {
         (None, Some(p)) => names.extend([p.was.clone(), p.base.clone()]),
         (None, None) => names.push(project::DEFAULT.to_string()),
     }
+    let mut since = None;
     if let (Some(db), Some(ns)) = (db, &ns) {
         let p = project::Project { ns: ns.clone(), place: place.clone() };
+        since = project::since(db, &p);
         if let Ok(Some(v)) = project::View::of(db, &p) {
-            names.extend(v.before);
+            // Of a name that another had before, only what is since then is this one's.
+            let other = since.as_ref().map(|s: &(i64, String)| &s.1);
+            names.extend(v.before.into_iter().filter(|n| Some(n) != other));
         }
     }
     Home {
-        since: db.zip(place.as_ref()).and_then(|(db, p)| project::since(db, p)),
+        since,
         dir: norm(cwd),
         root: place.as_ref().map(|p| norm(&p.root.to_string_lossy())),
         git: place.map(|p| p.git),

@@ -21,7 +21,7 @@
 
 use crate::glossary;
 use crate::versions;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -1172,21 +1172,77 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-/// Whether the repository at `root` has one of `commits`. Nothing is fetched for it.
-pub fn has_any(root: &Path, commits: &[String]) -> bool {
-    let commits: Vec<&String> = commits.iter().filter(|c| is_sha(c)).collect();
-    if commits.is_empty() {
-        return false;
+/// Of `commits`, those that the repository with git directory `git` (the one its
+/// worktrees share) has. Looked up in its files: a git that is missing, or refuses a
+/// folder of another owner, must not read as "it has none".
+pub fn had<'a>(git: &Path, commits: &'a [String]) -> Vec<&'a String> {
+    let mut left: Vec<&String> = commits.iter().filter(|c| is_sha(c)).collect();
+    let mut found = Vec::new();
+    let mut dirs = vec![git.join("objects")];
+    let mut i = 0;
+    while i < dirs.len() && i < 20 && !left.is_empty() {
+        let d = dirs[i].clone();
+        i += 1;
+        let (here, rest) = left.into_iter().partition(|c| d.join(&c[..2]).join(&c[2..]).is_file());
+        left = rest;
+        found.extend::<Vec<_>>(here);
+        for e in std::fs::read_dir(d.join("pack")).into_iter().flatten().flatten() {
+            let p = e.path();
+            if left.is_empty() {
+                break;
+            }
+            if p.extension().is_some_and(|x| x == "idx") && p.with_extension("pack").exists() {
+                let (here, rest) = left.into_iter().partition(|c| in_pack(&p, c).unwrap_or(false));
+                left = rest;
+                found.extend::<Vec<_>>(here);
+            }
+        }
+        // A clone that borrows from another folder says which.
+        let more = std::fs::read_to_string(d.join("info/alternates")).unwrap_or_default();
+        dirs.extend(more.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| d.join(l)));
     }
-    let o = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["rev-list", "--no-walk", "--ignore-missing"])
-        .args(commits)
-        .env("GIT_NO_LAZY_FETCH", "1")
-        .stderr(std::process::Stdio::null())
-        .output();
-    o.is_ok_and(|o| o.status.success() && !o.stdout.is_empty())
+    found
+}
+
+/// Whether the pack with this index (version 2) has `sha`: a table of how many names
+/// begin with up to each byte, then all names in order.
+fn in_pack(idx: &Path, sha: &str) -> Option<bool> {
+    use std::io::{Read, Seek, SeekFrom};
+    let want: Vec<u8> = (0..sha.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(sha.get(i..i + 2)?, 16).ok())
+        .collect::<Option<_>>()?;
+    let mut f = std::fs::File::open(idx).ok()?;
+    let mut head = [0u8; 8 + 1024];
+    f.read_exact(&mut head).ok()?;
+    if head[..8] != [0xff, b't', b'O', b'c', 0, 0, 0, 2] {
+        return None;
+    }
+    let upto = |b: usize| {
+        let at = 8 + 4 * b;
+        u64::from(u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]))
+    };
+    let first = usize::from(want[0]);
+    let (mut lo, mut hi) = (if first == 0 { 0 } else { upto(first - 1) }, upto(first));
+    let mut name = vec![0u8; want.len()];
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        f.seek(SeekFrom::Start(head.len() as u64 + mid * want.len() as u64)).ok()?;
+        f.read_exact(&mut name).ok()?;
+        match name.cmp(&want) {
+            std::cmp::Ordering::Equal => return Some(true),
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+        }
+    }
+    Some(false)
+}
+
+/// When the oldest of the first commits that HEAD comes from was made. An error where git
+/// cannot say.
+pub fn first_commit(root: &Path) -> Result<i64> {
+    let out = git(root, &["log", "--max-parents=0", "--format=%ct", "HEAD"]).context("git failed")?;
+    out.lines().filter_map(|l| l.trim().parse().ok()).min().context("no commit")
 }
 
 /// Renames between `commit` and the working tree: old path -> new path.

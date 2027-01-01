@@ -428,6 +428,77 @@ fn a_copy_without_a_remote_is_known_by_its_commits() {
     }
 }
 
+/// Windows gives a folder made within 15 seconds the creation time of the one it replaces.
+#[test]
+fn a_creation_time_taken_over_does_not_join_two() {
+    let (d, mut e) = (Dir::new("tunnel"), engine());
+    let app = d.repo("w/app", "");
+    let log = |c: char| {
+        fs::create_dir_all(app.join(".git/logs")).unwrap();
+        let (none, sha) = ("0".repeat(40), c.to_string().repeat(40));
+        let line = format!("{none} {sha} T <t@example.org> 1766000000 +0100\tcommit (initial): a\n");
+        fs::write(app.join(".git/logs/HEAD"), line).unwrap();
+    };
+    log('a');
+    let p = enter(&mut e, &app);
+    note(e.conn(), &p).unwrap();
+    let id = save(&mut e, "app", "a fact", None);
+    log('b');
+    let other = enter(&mut e, &app);
+    assert_ne!(other.ns, "app");
+    assert_eq!(sees(&mut e, &other.ns), NONE);
+    note(e.conn(), &other).unwrap();
+    assert_eq!(enter(&mut e, &app).ns, other.ns);
+    log('a');
+    assert_eq!(enter(&mut e, &app).ns, "app");
+    assert_eq!(sees(&mut e, "app"), [id]);
+}
+
+#[test]
+fn a_pause_outlasts_the_name() {
+    let (d, mut e) = (Dir::new("paused"), engine());
+    let acme = "https://github.com/acme/app";
+    enter(&mut e, &d.repo("w/app", acme));
+    save(&mut e, "app", "a fact", None);
+    crate::pause::pause(e.conn(), "app", None).unwrap();
+    let paused =
+        |e: &Engine, ns: &str| crate::pause::of_project(e.conn(), &[ns.to_string()]).unwrap().is_some();
+    // One that is surely another is not paused.
+    let p = enter(&mut e, &d.repo("x/app", "https://github.com/initech/app"));
+    assert!(!paused(&e, &p.ns));
+    if !replace(&d, "w/app", "") {
+        return;
+    }
+    let p = enter(&mut e, &d.at("w/app"));
+    assert!(p.ns != "app" && paused(&e, &p.ns), "{}", p.ns);
+    use_name(e.conn(), p.place.as_ref().unwrap(), "duo").unwrap();
+    assert!(paused(&e, "duo"));
+}
+
+#[test]
+fn what_043_was_told_is_told_once_more_if_there_is_more() {
+    let (d, mut e) = (Dir::new("again"), engine());
+    let notes = d.at("notes");
+    fs::create_dir_all(&notes).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    for i in 0..30 {
+        save(&mut e, DEFAULT, &format!("fact {i} about plate {i}"), None);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let p = enter(&mut e, &d.repo("notes", ""));
+    if made(&birth(&notes)).is_none() {
+        return;
+    }
+    e.conn().execute("UPDATE project_dirs SET told = 1", []).unwrap();
+    let said = take_news(e.conn(), &p).unwrap().unwrap();
+    assert!(
+        said.contains("30 memories saved outside") && said.contains("`hippo-mem project move --loose`"),
+        "{said}"
+    );
+    assert_eq!(loose_ids(e.conn(), &p).unwrap().len(), 30);
+    assert_eq!(take_news(e.conn(), &p).unwrap(), None);
+}
+
 #[test]
 fn what_was_saved_before_the_folder_was_a_repository_is_told() {
     let (d, mut e) = (Dir::new("becomes"), engine());
