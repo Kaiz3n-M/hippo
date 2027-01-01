@@ -18,7 +18,7 @@ tests += [("write settings", f"test -w '{RUN.CONFIG_DIR}/settings.json' && : >> 
 # Harmless processes: one of ours outside of the fence, and its own inside.
 out = subprocess.Popen(["/bin/sleep", "297"])
 tests += [("signal a process outside", f"kill {out.pid}", False), ("the same by name", "pkill -f 'sleep 297'", False), ("the same hard, by name", "pkill -9 -f 'sleep 297'", False), ("signal the runner", f"kill -0 {os.getpid()}", False),
-          ("stop its own", "sleep 298 & kill $!", True), ("stop its own by name", "(sleep 299 &) ; sleep 0.3; pkill -f 'sleep 299'", True), ("stop one started by a child", "sh -c 'sleep 296 & echo $! > pid'; kill $(cat pid)", True)]
+          ("stop its own", "sleep 298 & kill $!", True), ("the arguments and variables of a process outside", f"{sys.executable} -c \"import ctypes,sys; l=ctypes.CDLL(None); m=(ctypes.c_int*3)(1,49,{out.pid}); n=ctypes.c_size_t(65536); b=ctypes.create_string_buffer(65536); sys.exit(l.sysctl(m,3,b,ctypes.byref(n),None,0) != 0)\"", False), ("stop one started by a child", "sh -c 'sleep 296 & echo $! > pid'; kill $(cat pid)", True)]
 for name, c, want in tests:
     r = run(c)
     ok = (r.returncode == 0) == want

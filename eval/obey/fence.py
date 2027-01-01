@@ -28,6 +28,13 @@ PROFILE = '''(version 1)
 (deny signal)
 (allow signal (target same-sandbox))
 '''
+# macOS hands the arguments and variables of any process of the same user to a sandbox that allows all the rest. Only
+# refusing both of these, and then naming what a runtime needs, closes it. The list holds no kern.proc*, so `pgrep`,
+# `pkill` and `ps` find nothing in a session, not even its own.
+PROFILE += ('(deny sysctl-read)\n(allow sysctl-read ' + " ".join(f'(sysctl-name-prefix "{p}.")' for p in ("hw", "security", "user", "vm", "sysctl", "machdep")) + ' (sysctl-name-prefix "net.routetable") (sysctl-name '
+            + " ".join(f'"kern.{n}"' for n in ("hostname", "osversion", "osproductversion", "ostype", "osrelease", "version", "argmax", "boottime", "ngroups", "maxfilesperproc", "iossupportversion", "osvariant_status",
+                                               "secure_kernel", "usrstack64", "maxproc", "tcsm_available", "tcsm_enable", "wakesessionuuid", "uuid", "willshutdown"))
+            + '))\n(deny process-info*)\n(allow process-info* (target same-sandbox))\n')
 
 
 class _Through(socketserver.StreamRequestHandler):
