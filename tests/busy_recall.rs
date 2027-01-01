@@ -530,7 +530,22 @@ fn a_start_under_a_lock_names_the_rules_the_team_took_back() {
     };
     let (gone, old) = ("Commit subjects start with the area", "Deploy the shop on Mondays only");
     let new = "Deploy the shop on Tuesdays only";
-    std::fs::write(&file, [line("g1", gone, json!({})), line("r1", old, json!({}))].concat()).unwrap();
+    // Rules that the team takes back and the user has of their own, for all
+    // projects or in CLAUDE.md, still hold.
+    let (both, own) = ("Ask before you touch the depot", "Name branches after the ticket number");
+    std::fs::write(
+        &file,
+        [
+            line("g1", gone, json!({})),
+            line("r1", old, json!({})),
+            line("b1", both, json!({})),
+            line("o1", own, json!({})),
+        ]
+        .concat(),
+    )
+    .unwrap();
+    assert!(shop.hippo(&["--namespace", "global", "remember", both]).output().unwrap().status.success());
+    std::fs::write(shop.0.join("shop/CLAUDE.md"), format!("# Shop\n\n- {own}\n")).unwrap();
     assert!(shop.hippo(&["list"]).output().unwrap().status.success());
     // As `hippo-mem rules` leaves it, which only a person in a terminal can run.
     let rules = shop.0.join("shop/.claude/rules/hippo.local.md");
@@ -559,8 +574,12 @@ fn a_start_under_a_lock_names_the_rules_the_team_took_back() {
     let written = std::fs::read_to_string(&rules).unwrap();
     assert!(written.contains(gone) && written.contains(old), "{written}");
 
+    assert!(written.contains(both), "{written}");
+
     let after = [
         format!("{}\n", json!({"id": "g1", "deleted": true})),
+        format!("{}\n", json!({"id": "b1", "deleted": true})),
+        format!("{}\n", json!({"id": "o1", "deleted": true})),
         line("r1", old, json!({"superseded_by": "r2"})),
         line("r2", new, json!({"at": 1_800_000_000})),
     ]
@@ -570,7 +589,7 @@ fn a_start_under_a_lock_names_the_rules_the_team_took_back() {
     let said = start("b");
     let (_, no_longer) = said.split_once("These no longer hold").unwrap_or_else(|| panic!("{said}"));
     assert!(no_longer.contains(&format!("- {gone}")) && no_longer.contains(&format!("- {old}")), "{said}");
-    assert!(no_longer.contains(new) && no_longer.contains("not a rule you confirmed"), "{said}");
+    assert!(!no_longer.contains(both) && !no_longer.contains(own) && !said.contains(new), "{said}");
     // The file is left as it is, to be brought up to date by a later hook.
     assert_eq!(std::fs::read_to_string(&rules).unwrap(), written);
 

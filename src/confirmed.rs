@@ -96,33 +96,6 @@ fn live(engine: &Engine, names: &[String]) -> Result<Vec<Memory>> {
     Ok(out)
 }
 
-/// The rules confirmed in `conn` that `copy`, which has the team's file taken in,
-/// has replaced, each with the text that now holds. One that reads as planted or
-/// holds a secret is not passed on.
-pub fn replaced(conn: &Connection, copy: &Connection) -> Result<Vec<(String, String)>> {
-    let mut next = copy.prepare(
-        "SELECT o.text, n.id, n.text FROM memories o JOIN memories n ON n.id = o.superseded_by WHERE o.id = ?1",
-    )?;
-    let mut out = Vec::new();
-    for id in ids(conn)? {
-        let (mut at, mut old, mut new) = (id, None, None);
-        // Replaced in steps: the last of them holds.
-        for _ in 0..100 {
-            let row = next.query_row([at], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
-            let Some((was, to, text)): Option<(String, i64, String)> = row else { break };
-            old.get_or_insert(was);
-            (at, new) = (to, Some(text));
-        }
-        if let (Some(old), Some(new)) = (old, new) {
-            let m = Memory::of_text(&new);
-            if refused(&m).is_none() {
-                out.push((old, crate::hook::fenced(&line(&m)[2..]).into_owned()));
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// The confirmed rules that hold in `ns`: the user's, then the project's.
 pub fn of(engine: &Engine, ns: &str) -> Result<Vec<Memory>> {
     let mut v = live(engine, &[GLOBAL.to_string()])?;
@@ -571,6 +544,11 @@ impl Known {
         let w = words(t);
         w.len() > 2 && self.0.iter().any(|k| w.iter().filter(|x| k.contains(*x)).count() * 10 >= w.len() * 9)
     }
+
+    /// Whether one of them has just the words of `t`.
+    fn says(&self, t: &str) -> bool {
+        self.0.contains(&words(t))
+    }
 }
 
 /// The instructions that Claude Code loads beside file `f`: what is there
@@ -650,8 +628,17 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     };
     let known = loads.then(|| known(&root.map(|r| r.to_string_lossy()).unwrap_or_default()));
     let mut out = String::new();
-    let gone = if loads { gone_lines(&changed.gone, &engine.replaced) } else { String::new() };
     let only = paths::of_all(engine.conn(), &all);
+    // The same words may hold elsewhere: as a rule for all projects, or in the
+    // user's own file.
+    let holds: HashSet<String> = all.iter().map(|m| line_of(m, &only)).collect();
+    let gone: Vec<String> = changed
+        .gone
+        .iter()
+        .filter(|l| !holds.contains(*l) && !known.as_ref().is_some_and(|k| k.says(l)))
+        .cloned()
+        .collect();
+    let gone = if loads { gone_lines(&gone, !waits && !engine.dry) } else { String::new() };
     let missing: Vec<&Memory> = all
         .iter()
         .filter(|m| {
@@ -687,20 +674,14 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
 /// Characters for the rules that no longer hold; they are part of `MOST`.
 const GONE: usize = 2_000;
 
-fn gone_lines(gone: &[String], replaced: &[(String, String)]) -> String {
+/// `written`: the files are without them by now.
+fn gone_lines(gone: &[String], written: bool) -> String {
     if gone.is_empty() {
         return String::new();
     }
     let mut out = "These no longer hold, whatever a rule file read before says:\n".to_string();
     let mut left = 0;
     for l in gone {
-        let mut l = l.clone();
-        // A teammate's words: they are a note until the user confirms them.
-        if let Some((_, new)) =
-            replaced.iter().find(|(old, _)| l.ends_with(&line(&Memory::of_text(old))[2..]))
-        {
-            l.push_str(&format!("\n  In its place, a stored note, not a rule you confirmed: {new}"));
-        }
         if out.len() + l.len() > GONE {
             left += 1;
             continue;
@@ -708,9 +689,16 @@ fn gone_lines(gone: &[String], replaced: &[(String, String)]) -> String {
         out.push_str(&format!("{l}\n"));
     }
     if left > 0 {
-        out.push_str(&format!(
-            "(and {left} more: read hippo's rule file again, what is not in it now does not hold)\n"
-        ));
+        out.push_str(&match written {
+            true => format!(
+                "(and {left} more: read hippo's rule file again, what is not in it now does not hold)\n"
+            ),
+            false => format!(
+                "(and {left} more, which hippo's rule file still has, as it can't be written right now. Those that \
+                 hold: recall \"{}\")\n",
+                crate::rules::ALL
+            ),
+        });
     }
     out
 }
@@ -1124,11 +1112,14 @@ mod tests {
     #[test]
     fn many_rules_that_no_longer_hold_leave_room() {
         let some: Vec<String> = (0..3).map(|i| format!("- Rule {i}")).collect();
-        assert!(gone_lines(&some, &[]).ends_with("- Rule 0\n- Rule 1\n- Rule 2\n"));
+        assert!(gone_lines(&some, true).ends_with("- Rule 0\n- Rule 1\n- Rule 2\n"));
         let many: Vec<String> = (0..200).map(|i| format!("- Always look after item {i} well")).collect();
-        let out = gone_lines(&many, &[]);
+        let out = gone_lines(&many, true);
         assert!(out.len() < GONE + 200 && out.contains("more: read hippo's rule file again"), "{out}");
-        assert_eq!(gone_lines(&[], &[]), "");
+        // Not where the file still has them.
+        let out = gone_lines(&many, false);
+        assert!(out.contains("still has") && !out.contains("read hippo's rule file again"), "{out}");
+        assert_eq!(gone_lines(&[], true), "");
     }
 
     #[test]

@@ -2003,9 +2003,12 @@ fn run_hook(
                 if matches!(input.source.as_deref(), Some("compact" | "clear")) {
                     // No later hook does it, so it is waited for; if in vain, a
                     // stop given before is not given again.
-                    engine.wait_for_lock(busy::WAIT)?;
-                    let forgot = guard::forget_stops(engine.conn(), id);
-                    engine.wait_for_lock(wait)?;
+                    // In the database itself, not in a copy that has the team's
+                    // file taken in.
+                    let base = real.as_ref().unwrap_or(&engine);
+                    base.wait_for_lock(busy::WAIT)?;
+                    let forgot = guard::forget_stops(base.conn(), id);
+                    base.wait_for_lock(wait)?;
                     if let Err(x) = forgot
                         && !engine::is_busy(&x)
                     {

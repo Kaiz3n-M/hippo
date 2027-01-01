@@ -169,9 +169,20 @@ fn who_has_not_read_the_note_is_stopped_too() {
 /// again, also where another process was writing just then.
 #[test]
 fn a_mistake_is_stopped_again_after_a_compaction_under_a_lock() {
-    let home = std::env::temp_dir().join(format!("hippo-guards-lock-{}", std::process::id()));
+    stopped_again("lock", false);
+}
+
+/// The hook goes by a copy of the database then.
+#[test]
+fn and_where_a_changed_team_file_waits_too() {
+    stopped_again("lock-team", true);
+}
+
+fn stopped_again(name: &str, team: bool) {
+    let home = std::env::temp_dir().join(format!("hippo-guards-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
-    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(home.join(".git")).unwrap();
+    std::fs::create_dir_all(home.join(".hippo")).unwrap();
     let wrong = json!({"command": "alembic upgrade head"});
     remember(
         &home,
@@ -181,6 +192,10 @@ fn a_mistake_is_stopped_again_after_a_compaction_under_a_lock() {
     assert_ne!(before(&home, "a", "Bash", &wrong), "");
     assert_eq!(before(&home, "a", "Bash", &wrong), "");
     let db = rusqlite::Connection::open(home.join("memory.db")).unwrap();
+    if team {
+        let note = json!({"id": "t1", "at": 1_700_000_000, "text": "The depot opens at seven"});
+        std::fs::write(home.join(".hippo/memories.jsonl"), format!("{note}\n")).unwrap();
+    }
     db.execute_batch("BEGIN IMMEDIATE").unwrap();
     let mut c = hippo(&home, &["hook", "session-start"]).spawn().unwrap();
     let ev = json!({"session_id": "a", "cwd": home, "hook_event_name": "SessionStart", "source": "compact"});
