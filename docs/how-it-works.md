@@ -1088,7 +1088,7 @@ copy fails, a hook says nothing and the command stops with the reason. The look 
 out a note that it deletes or replaces.
 
 A hook gives what it writes down besides the same 50 to 200 ms, and a later hook or server call writes it: the facts read from the manifests, team news and other things told once, the rule files
-and their record, the "this note changed" lines, the capture bookkeeping and the session's note for `hippo-mem last`. One is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known mistake that was stopped once in that session is to be stopped again.
+and their record, the "this note changed" lines, and the capture bookkeeping. The session's note for `hippo-mem last` is left out for good. A session start that answers from the copy leaves out team notes that are new in the file without saying so, and a confirmed rule that the team's file has deleted stays in the rule file until the next message. One write is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known mistake that was stopped once in that session is to be stopped again.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's
 vet?" does not mean a vet is stored: the attribute, qualifier and name

@@ -9,7 +9,9 @@
   taken in, in 0.2 s with 1,000 notes and about 1 s with 50,000. A prompt that states something to save still waits up to 8 s to save it, and gets no notes that once
   ([details](docs/how-it-works.md#a-locked-database)).
 - **A session start waited 10 s while another process held the write lock,** with or without a team file, to write down the project's facts and what is told once. A hook now gives such writes 50 to
-  200 ms and leaves them to a later one: 0.2 s.
+  200 ms and leaves them to a later one: 0.2 s. After a compaction or `/clear` it can still wait 5 s, in a project with a note on a known mistake, so that the mistake is stopped again.
+  The price: under a lock of a tenth of a second or more, a start can lack the "Stack" line, and a confirmed rule that the team's file has just deleted can stay in the rule file Claude Code
+  loads until the next message, where 0.39.0 removed it at once under a short lock.
 - **The look after an edit and the check before a command could show a note that the team's file had deleted or replaced,** where nothing had taken the file in yet. They now leave such a note out.
 
 ## 0.39.0
