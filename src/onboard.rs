@@ -406,8 +406,16 @@ fn data(home: &Path, db: &Path) -> Vec<PathBuf> {
     let mut v = vec![db.to_path_buf()];
     v.extend(["-wal", "-shm", "-journal", "-index", "-scrub"].map(beside));
     v.extend(
-        ["sessions", "run", "capture.json", "capture.lock", "consolidate.lock", "llm-usage.json"]
-            .map(|f| home.join(f)),
+        [
+            "sessions",
+            "processes",
+            "run",
+            "capture.json",
+            "capture.lock",
+            "consolidate.lock",
+            "llm-usage.json",
+        ]
+        .map(|f| home.join(f)),
     );
     v.extend(crate::transcripts::FILES.map(|f| home.join(f)));
     let models = home.join("models");

@@ -267,25 +267,27 @@ fn behind_a_wrapper_no_session_is_followed() {
 /// A hook of 0.37.0 says nothing of the process: its sessions are busy and no
 /// process is known to be in them. Then the server does as 0.37.0 did, and never
 /// goes back to a session it had left.
+/// Where nothing tells where it went on to, the server stays where it was last
+/// known to be, and what is saved there stays in view.
 #[test]
-fn a_session_told_of_by_an_older_hook_stops_the_following() {
+fn without_word_from_the_hooks_the_server_stays_where_it_was() {
     let s = Scratch::new("older");
     let mut claude = s.claude("a1", "claude-code");
     claude.starts("a1", "startup");
     claude.keep("The quokka port is 8101 today");
     claude.starts("a2", "clear");
+    // Another agent or an older hook, which says no process; then `/branch`.
+    claude.hook_as("c1", "session-start", "startup", "CLAUDE_CODE_SESSION_ID=c1 @");
     claude.keep("The numbat port is 8102 today");
+    claude.hook_as("f1", "session-start", "fork", "( CLAUDE_PID=$$ CLAUDE_CODE_SESSION_ID=f1 @ ; : )");
+    claude.hook_as("f1", "prompt", "", "( CLAUDE_PID=$$ CLAUDE_CODE_SESSION_ID=f1 @ ; : )");
+    // Longer than a second: a session made up anew would have another name.
+    std::thread::sleep(Duration::from_millis(1100));
     assert_eq!(claude.sees(), ["numbat"]);
-    // 0.37.0 writes the session down and nothing else, as a hook without the id does.
-    claude.hook_as("a3", "session-start", "clear", "CLAUDE_CODE_SESSION_ID=a3 @");
-    assert_eq!(claude.sees(), NONE);
     // Where the hooks tell again, it follows again.
     claude.starts("a3", "clear");
     claude.keep("The wombat port is 8103 today");
     assert_eq!(claude.sees(), ["wombat"]);
-    // Another agent is busy, and the next prompt confirms where this one is.
-    claude.hook_as("c1", "session-start", "startup", "CLAUDE_CODE_SESSION_ID=c1 @");
-    assert_eq!(claude.sees(), NONE);
-    claude.hook_as("a3", "prompt", "", "CLAUDE_PID=$$ CLAUDE_CODE_SESSION_ID=a3 @");
-    assert_eq!(claude.sees(), ["wombat"]);
+    claude.starts("a2", "resume");
+    assert_eq!(claude.sees(), ["numbat"]);
 }

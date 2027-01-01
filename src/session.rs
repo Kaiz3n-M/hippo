@@ -289,12 +289,7 @@ struct Entered {
     session: String,
     /// The process started with it, and was not led to it by `/clear` or `/resume`.
     startup: bool,
-    /// Those it was in before, the latest.
-    #[serde(default)]
-    before: Vec<String>,
 }
-
-const KEPT_BEFORE: usize = 20;
 
 fn entries(home: &Path) -> PathBuf {
     home.join("processes")
@@ -315,13 +310,7 @@ fn write_entry(home: &Path, process: &str, e: &Entered) {
 /// Claude Code process `process` is in session `id` from now on.
 pub fn entered(home: &Path, process: &str, id: &str, startup: bool) {
     let Some(session) = name(id) else { return };
-    let mut before = match entry(home, process) {
-        Some(e) => e.before.into_iter().chain([e.session]).collect(),
-        None => Vec::new(),
-    };
-    before.retain(|s| *s != session);
-    before.drain(..before.len().saturating_sub(KEPT_BEFORE));
-    write_entry(home, process, &Entered { session, startup, before });
+    write_entry(home, process, &Entered { session, startup });
 }
 
 /// A later hook of session `id` ran in that process: what is known of it holds still.
@@ -331,41 +320,11 @@ pub fn confirm(home: &Path, process: &str, id: &str) {
     }
 }
 
-/// The session process `process` is in, as far as that is certain, for a server of
-/// namespace `ns` in work tree `root` that was given the id `spawned`. Not when a
-/// session of this project that no process is known to be in has been busy since:
-/// it may be the one this process went on to, told by a hook that does not say so.
-pub fn followed(home: &Path, process: &str, ns: &str, root: &str, spawned: Option<&str>) -> Option<String> {
-    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    let since = modified(&entries(home).join(process))?;
-    let own = entry(home, process)?;
+/// The session process `process` is in by what its hooks told, for a server that
+/// was given the id `spawned`.
+pub fn followed(home: &Path, process: &str, spawned: Option<&str>) -> Option<String> {
     // A start with another session than the server's is not this Claude Code's.
-    if own.startup && spawned != Some(own.session.as_str()) {
-        return None;
-    }
-    // Where the others are and were is theirs. Where this one was before does not
-    // count: an older hook may have led it back there.
-    let mut known: HashSet<String> = std::fs::read_dir(entries(home))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|f| f.file_name().into_string().ok().filter(|n| n != process))
-        .filter_map(|n| entry(home, &n))
-        .flat_map(|e| e.before.into_iter().chain([e.session]))
-        .collect();
-    known.insert(own.session.clone());
-    let unknown = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|f| f.path()).any(|p| {
-        let Some(id) = p.file_stem().and_then(|s| s.to_str()).filter(|id| !known.contains(*id)) else {
-            return false;
-        };
-        if p.extension() != Some("json".as_ref()) || modified(&p).is_none_or(|at| at <= since) {
-            return false;
-        }
-        let st = load(home, id, 0);
-        let elsewhere = !root.is_empty() && !st.root.is_empty() && st.root != root;
-        st.ns == ns && !elsewhere
-    });
-    (!unknown).then_some(own.session)
+    entry(home, process).filter(|e| !e.startup || spawned == Some(&e.session)).map(|e| e.session)
 }
 
 /// Note that a hook of session `id` ran in namespace `ns`, in work tree
