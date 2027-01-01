@@ -1,5 +1,6 @@
 //! Faults a first-time user met: a number that named another project's note,
-//! and imported notes that were never called outdated.
+//! imported notes that were never called outdated, and a note that says the
+//! old value is no longer true beside the old one, neither marked.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -110,4 +111,19 @@ fn an_imported_note_is_watched_for_what_it_names() {
     assert!(list.contains("scripts/deploy.sh no longer exists"), "{list}");
     assert!(list.contains("scripts/seed.sh no longer exists"), "{list}");
     assert!(!list.contains("later.sh no longer"), "{list}");
+}
+
+#[test]
+fn a_value_called_no_longer_true_marks_the_note_that_has_it() {
+    let home = dir("now-not");
+    let h = home.0.as_path();
+    let r = repo(h, "shop");
+    run(h, &r, &["remember", "The search service listens on port 8080"]);
+    run(h, &r, &["remember", "The search service listens on port 9090 now, not 8080"]);
+    // Another service's note has the number too, and is not what is spoken of.
+    run(h, &r, &["remember", "The billing service listens on port 8080"]);
+    let found = run(h, &r, &["recall", "what port does the service listen on", "-k", "10"]);
+    let line = |what: &str| found.lines().find(|l| l.contains(what)).unwrap_or_else(|| panic!("{found}"));
+    assert!(line("search service listens on port 8080 ").contains("superseded by #2"), "{found}");
+    assert!(!line("billing").contains("superseded"), "{found}");
 }

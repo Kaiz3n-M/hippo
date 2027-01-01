@@ -37,6 +37,9 @@ pub struct Change {
     /// What moved, where the memory says it apart from the values: "the
     /// receipt mailer" of "the receipt mailer moved off teasel".
     pub what: Vec<String>,
+    /// The old value is only the "not 8080" of "on port 9090 now, not 8080".
+    /// Few words say what that is about, so the two notes must share them all.
+    pub bare: bool,
 }
 
 /// A word of a memory or question, or a clause boundary (`None`).
@@ -382,7 +385,21 @@ pub fn change(text: &str) -> Option<Change> {
             // is what the clause says, past any marker.
             let before = phrase_before(&t, i);
             let after = phrase_at(&t, i + 1);
-            c.to.extend(if after.is_empty() { before } else { after });
+            let mut to = if after.is_empty() { before } else { after.clone() };
+            // "on port 9090 now, not 8080": one word, and then the clause ends.
+            let j = if matches!(t.get(i + 1), Some(None)) { i + 2 } else { i + 1 };
+            if t.get(j).is_some_and(|x| is(x, "not"))
+                && let Some(Some(old)) = t.get(j + 1)
+                && matches!(t.get(j + 2), None | Some(None))
+            {
+                c.from.extend(stems(old));
+                c.bare = true;
+                // Then the new value is the one word too: "port" is not it.
+                if after.is_empty() {
+                    to = i.checked_sub(1).and_then(|k| t[k].as_deref()).map_or(vec![], stems);
+                }
+            }
+            c.to.extend(to);
             found = true;
         } else if used_to(&t, i) {
             // "used to be on Heroku, now Fly.io": the old value, past the verb
@@ -610,7 +627,11 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
         true => o.iter().any(|w| n.contains(w) && !values.contains(w)),
         false => what.into_iter().any(|w| o.contains(w)),
     };
+    let about = |s: &HashSet<String>| -> HashSet<String> {
+        s.iter().filter(|w| !values.contains(w)).cloned().collect()
+    };
     !c.from.is_empty()
+        && (!c.bare || about(o) == about(n) && !about(o).is_empty())
         && c.from.iter().all(|w| o.contains(w))
         && !c.to.iter().any(|w| o.contains(w))
         && (shared_subject || same_kind(c))

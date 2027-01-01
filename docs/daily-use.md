@@ -124,7 +124,9 @@ no longer returned. When two results say nearly the same thing, the newer one
 comes first. Without a key, a change ("we moved staging from Heroku to
 Fly.io") goes before the memory it makes old ("staging used to run on
 Heroku") for a question about now, and the old one is marked `(superseded by
-#N)` when both are shown.
+#N)` when both are shown. This reads fixed patterns in the words, so many
+changes go unmarked. "... on port 9090 now, not 8080" marks the note that says
+8080 only if the two notes otherwise name the same things.
 
 **See and fix what it remembers.** `hippo-mem ui --open` opens a page on your own
 machine, with a map of each project's memories. Two memories connect when they

@@ -15,6 +15,8 @@
   otherwise deletes nothing and gives the `--namespace` command. `rules --add` and `--remove` do the same.
 - **Imported notes were never marked "may be outdated".** `import` now records the files, scripts and tools that a note names and that are there at that time. For notes imported before,
   run `hippo-mem import` again in the project: what is there then is watched from then on. What had gone by then is not reported.
+- **"The search service listens on port 9090 now, not 8080" stood beside the note that says 8080 as a second plain fact.** The old note is now marked `(superseded by #N)` when both are
+  shown and the two otherwise name the same things. Other wordings of a change may still go unmarked.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
 - **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.
