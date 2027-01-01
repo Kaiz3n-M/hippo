@@ -312,7 +312,9 @@ fn what_the_viewer_changed_is_told() {
     p.start("startup");
     let mut ui = p.cmd("shop").args(["ui", "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap();
     let mut line = String::new();
-    BufReader::new(ui.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    // Kept open: it has a second line to say, and a closed pipe would end it.
+    let mut out = BufReader::new(ui.stdout.take().unwrap());
+    out.read_line(&mut line).unwrap();
     let url = line.trim().trim_start_matches("hippo-mem ui at ").to_string();
     let edit = json!({"ns": "shop", "id": port, "text": "The staging database listens on port 6543"});
     let said = [post(&url, "/api/edit", &edit), post(&url, "/api/forget", &json!({"ns": "shop", "id": cdn}))];
