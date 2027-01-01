@@ -142,6 +142,12 @@ be saved or sent. An agent that means to get round that can, as it runs as you.
 `hippo-mem ui` has a Review page while it is on or something waits. A hippo-mem older than this one does
 not know the switch and saves at once.
 
+**An agent can't import while review is on.** `import` from an agent's shell is refused, with the command
+to run in a terminal of your own (`--dry-run` still shows what it would save): an import keeps each note's own
+day and what it replaced, which the list of what waits can't. `consolidate` is refused there too, and saves
+nothing when it runs by itself. Not held back: notes from the team's file, which come through git, and
+`tidy`, which only merges or removes what is stored.
+
 ## Never save
 
 ```sh

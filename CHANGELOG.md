@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **With `review on`, an agent's `import` was saved at once** and could replace a keyed value. It is now
+  refused in an agent's shell, with the command to run yourself; `--dry-run` still shows what it would save.
+- **With `review on`, `consolidate` saved what the model wrote down without asking.** It is refused in an
+  agent's shell, and saves nothing when it runs by itself after a session.
+
 ## 0.42.0
 
 Mostly faults that somebody new to hippo-mem met in 0.41.0. The first three could hide or delete a note that you need.
