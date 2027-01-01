@@ -1115,12 +1115,22 @@ pub fn open_quickly(db: &Path) -> Result<Option<rusqlite::Connection>> {
 /// about (`guard`), with the memory as the reason, or prints nothing. Once per
 /// agent and memory, so the agent can go ahead where it does not apply. It
 /// never allows a call: that stays with the agent's own permissions.
-/// With the numbers of the memories it gives.
-pub fn pre_tool(conn: &rusqlite::Connection, ns: &str, input: &Input) -> Result<(String, Vec<i64>)> {
+/// With the numbers of the memories it gives. `root`: the project's folder,
+/// whose team file may have deleted one of them.
+pub fn pre_tool(
+    conn: &rusqlite::Connection,
+    ns: &str,
+    root: Option<&Path>,
+    input: &Input,
+) -> Result<(String, Vec<i64>)> {
     let (Some(call), Some(id)) = (&input.call, input.session_id.as_deref()) else {
         return Ok(Default::default());
     };
-    let hits: Vec<_> = guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    let mut hits: Vec<_> =
+        guard::live(conn, &scope(ns))?.into_iter().filter(|(_, _, g)| g.stops(call)).collect();
+    if let Some(root) = root {
+        hits.retain(|(id, ..)| !crate::team::ending(conn, ns, root, *id));
+    }
     if hits.is_empty() {
         return Ok(Default::default());
     }

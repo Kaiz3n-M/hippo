@@ -6,8 +6,9 @@
 
 - **The session-start and prompt hooks and `hippo-mem recall` and `list` could show a note that the team's file had deleted or replaced** while another process held the write lock, after waiting
   for it: 15 s for a session start, which is all the time Claude Code gives that hook, 5 s for a prompt and 15 s for the commands. They now answer from a copy of the database that has the file
-  taken in, in 0.3 s with 1,000 notes and about 1 s with 50,000. The look after an edit says nothing while it cannot tell. A prompt that states something to save gets no notes that once
+  taken in, in 0.2 s with 1,000 notes and about 1 s with 50,000. A prompt that states something to save gets no notes that once
   ([details](docs/how-it-works.md#a-locked-database)).
+- **The look after an edit and the check before a command could show a note that the team's file had deleted or replaced,** where nothing had taken the file in yet. They now leave such a note out.
 
 ## 0.39.0
 

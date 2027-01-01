@@ -1204,15 +1204,6 @@ impl Hippo {
         }
     }
 
-    /// Whether the team's file has changes that can't be taken in, as another
-    /// process is writing. Without that, nothing is done: `look` takes nothing in.
-    fn team_waits(&self, e: &mut Engine) -> bool {
-        let Some(root) = self.repo.as_deref() else { return false };
-        let locked = e.locked();
-        let ns = &self.namespace;
-        locked && !matches!(e.briefly_mut(|e| crate::team::maybe_sync(e, ns, root)), Ok(None))
-    }
-
     /// Once: what took the place of a shared memory and is not shared.
     fn alone(&self, e: &Engine) -> String {
         // Not from a copy, where it can't be noted as told: a later call says it.
@@ -1923,7 +1914,8 @@ impl Hippo {
             return ok("{}".into());
         };
         // It may be one the team has just deleted or replaced.
-        if self.team_waits(&mut e) {
+        let file = self.repo.as_deref();
+        if file.is_some_and(|r| crate::team::ending(e.conn(), &self.namespace, r, id)) {
             return ok("{}".into());
         }
         crate::session::save(home, ask.session, &st);

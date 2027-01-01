@@ -1807,8 +1807,10 @@ fn run_hook(
         let Some(conn) = hook::open_quickly(&db_path(cli))? else {
             return Ok((String::new(), None));
         };
-        let ns = find_project(&conn, &cli.namespace, input.cwd.as_deref()).ns;
-        let (out, ids) = hook::pre_tool(&conn, &ns, &input)?;
+        let project = find_project(&conn, &cli.namespace, input.cwd.as_deref());
+        let ns = project.ns;
+        let root = project.place.as_ref().map(|p| p.root.as_path());
+        let (out, ids) = hook::pre_tool(&conn, &ns, root, &input)?;
         let noted = input.session_id.as_deref().filter(|_| !ids.is_empty()).map(|id| {
             let mut note = last::Note::begin(&conn, id, &ns, last::Via::Tool);
             note.flag(last::flag::SUBAGENT, input.agent_id.is_some());

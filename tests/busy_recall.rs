@@ -367,3 +367,137 @@ fn hooks_and_commands_heed_a_changed_team_file_without_waiting() {
     assert!(server.wait().unwrap().success());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A git repository with a store of its own, run through the real binary.
+struct Shop(std::path::PathBuf);
+
+impl Shop {
+    fn new(name: &str) -> Shop {
+        let dir = std::env::temp_dir().join(format!("hippo-busy-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in ["shop/.git", "shop/src", "hippo"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        let dir = dunce::canonicalize(dir).unwrap();
+        std::fs::write(dir.join("shop/src/vault.rs"), "x").unwrap();
+        Shop(dir)
+    }
+
+    fn hippo(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        for (k, _) in std::env::vars_os() {
+            let name = k.to_string_lossy();
+            if name.starts_with("HIPPO_") || name.starts_with("CLAUDE") {
+                c.env_remove(&k);
+            }
+        }
+        c.current_dir(self.0.join("shop"))
+            .env("HOME", &self.0)
+            .env("USERPROFILE", &self.0)
+            .env("HIPPO_HOME", self.0.join("hippo"))
+            .env("CLAUDE_CONFIG_DIR", self.0.join("claude"))
+            .env("HIPPO_NO_MODEL", "1")
+            .env("HIPPO_STOP_MISTAKES", "1")
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        c
+    }
+
+    /// What it printed and how long it took.
+    fn hook(&self, event: &str, session: &str, more: Value) -> (String, Duration) {
+        let mut input = json!({"session_id": session, "cwd": self.0.join("shop"), "source": "startup"});
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let t = Instant::now();
+        let mut child = self.hippo(&["hook", event]).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{event}: {out:?}");
+        (String::from_utf8_lossy(&out.stdout).into_owned(), t.elapsed())
+    }
+
+    fn db(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.0.join("hippo/memory.db")).unwrap()
+    }
+
+    fn count(&self, text: &str) -> i64 {
+        let q = "SELECT count(*) FROM memories WHERE text LIKE '%' || ?1 || '%'";
+        self.db().query_row(q, [text], |r| r.get(0)).unwrap()
+    }
+
+    /// Everything that waits to be saved.
+    fn waiting(&self) -> String {
+        std::fs::read_dir(self.0.join("hippo/memory.db-later"))
+            .into_iter()
+            .flatten()
+            .map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap())
+            .collect()
+    }
+}
+
+/// The look after an edit and the check before a command take no team file in,
+/// and say nothing of what it has since deleted.
+#[test]
+fn look_and_the_command_check_heed_a_file_not_taken_in_yet() {
+    let shop = Shop::new("look");
+    std::fs::create_dir_all(shop.0.join("shop/.hippo")).unwrap();
+    let file = shop.0.join("shop/.hippo/memories.jsonl");
+    let line = |id: &str, at: u32, text: &str| {
+        format!("{}\n", json!({"id": id, "at": at, "text": text, "paths": ["src/vault.rs"]}))
+    };
+    let tied = line("t1", 1_700_000_000, "The shop vault file must never log the word turnip");
+    let guarded = line("g1", 1_700_000_001, "Never run make deploy on a Friday");
+    std::fs::write(&file, format!("{tied}{guarded}")).unwrap();
+    assert!(shop.hippo(&["list"]).output().unwrap().status.success());
+
+    let mut server = shop.hippo(&["serve"]).stderr(Stdio::null()).spawn().unwrap();
+    let mut stdin = server.stdin.take().unwrap();
+    let mut stdout = BufReader::new(server.stdout.take().unwrap());
+    let mut id = 0;
+    let mut rpc = |method: &str, params: Value| -> Value {
+        id += 1;
+        let msg = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        writeln!(stdin, "{msg}").unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    };
+    rpc(
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {},
+               "clientInfo": {"name": "claude-code", "version": "0"}}),
+    );
+    // A guard for the shared note, as `remember` with `avoid` sets one.
+    let args = json!({"text": "Never run make deploy on a Friday", "avoid": "make deploy"});
+    let r = rpc("tools/call", json!({"name": "remember", "arguments": args}));
+    assert!(!r.to_string().contains("avoid was not kept"), "{r}");
+    let mut look = |session: &str| -> String {
+        let edit =
+            json!({"file_path": shop.0.join("shop/src/vault.rs"), "old_string": "x", "new_string": "y"});
+        let args = json!({"event": "PostToolUse", "tool": "Edit", "session": session, "agent": "",
+                          "error": "", "input": edit.to_string()});
+        let r = rpc("tools/call", json!({"name": "look", "arguments": args}));
+        r["result"]["content"][0]["text"].as_str().unwrap_or_default().to_string()
+    };
+    let check = |session: &str| {
+        shop.hook("pre-tool", session, json!({"tool_name": "Bash", "tool_input": {"command": "make deploy"}}))
+            .0
+    };
+    assert!(look("a").contains("hippo-memory"));
+    assert!(check("a").contains("Friday"));
+
+    // A teammate takes both back.
+    let gone = ["t1", "g1"].map(|id| format!("{}\n", json!({"id": id, "deleted": true}))).concat();
+    std::fs::write(&file, &gone).unwrap();
+    assert_eq!(look("b"), "{}");
+    assert_eq!(check("b"), "");
+    // One is still there: that one is said as before.
+    std::fs::write(&file, format!("{tied}{}\n", json!({"id": "g1", "deleted": true}))).unwrap();
+    assert!(look("c").contains("turnip"));
+    assert_eq!(check("c"), "");
+    assert_eq!(std::fs::read_to_string(&file).unwrap().lines().count(), 2);
+    drop(stdin);
+    assert!(server.wait().unwrap().success());
+    let _ = std::fs::remove_dir_all(&shop.0);
+}
