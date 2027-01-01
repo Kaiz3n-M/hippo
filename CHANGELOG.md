@@ -7,7 +7,10 @@
 - **An agent could read, replace and delete a note that another session had saved for itself only**: with the
   same `key`, with `replaces`, or with `forget`, over stdio (also in 0.42.0) as over HTTP. For other sessions it
   is now as if it were not there, and its key is free. `hippo-mem list`, `forget` and the page still see and
-  delete all.
+  delete all. What follows from it: a note for a session and a lasting one under the same key can both stand,
+  the session's marked `(this session only)` there; after a restart, an HTTP server or one without hooks no
+  longer lists or recalls the session notes saved before; and a stdio server without Claude Code's follow (other
+  agents, and by the code Claude Code on Windows) still replaces or forgets one that is named by number.
 - **With `review on`, an agent's `import` was saved at once** and could replace a keyed value. It is now
   refused in an agent's shell, with the command to run yourself; `--dry-run` still shows what it would save.
 - **With `review on`, `consolidate` saved what the model wrote down without asking.** It is refused in an
@@ -18,7 +21,7 @@
 - **`uninstall` took more than `setup` had put in:** an empty hook list of yours (and `hooks` with it), an empty
   `AGENTS.md`, the mark at the start of Codex's `config.toml`, a missing final newline. Where the file is still
   exactly as setup left it, it is now as it was before, byte for byte. After any other change only hippo-mem's
-  entries are taken out, as before.
+  entries are taken out, as before. `setup --no-hooks` after `setup` gives a file of hooks back the same way.
 
 ## 0.42.0
 

@@ -1627,6 +1627,8 @@ pub struct Engine {
     /// `Expiry`): None sees every session's (the user, from the CLI or the
     /// UI); `Some("")` sees none (a hook that got no session id).
     pub session: Option<String>,
+    /// Notes of other sessions that this call may replace or forget (`name_by_number`).
+    pub by_number: HashSet<i64>,
     /// The user paused saving (see `pause`): no new memory, whatever its
     /// namespace.
     pub paused: bool,
@@ -2150,6 +2152,7 @@ impl Engine {
             aside: None,
             code: None,
             view: None,
+            by_number: HashSet::new(),
             apart: Default::default(),
             trace: Default::default(),
         })
@@ -2207,13 +2210,36 @@ impl Engine {
     /// Whether memory `id` is a note of another session. Here it is as if it were
     /// not there: by its number, its key or `replaces`, and in every reply.
     pub fn anothers(&self, id: i64) -> bool {
-        if self.session.is_none() {
+        if self.session.is_none() || self.by_number.contains(&id) {
             return false;
         }
         let q = "SELECT session FROM memories WHERE id = ?1";
         let of = self.conn.prepare_cached(q).and_then(|mut s| s.query_row([id], |r| r.get(0)).optional());
         // Not known whose: not to be touched.
         of.map_or(true, |s: Option<Option<String>>| s.is_some_and(|s| self.hides_session(&s)))
+    }
+
+    /// The agent names note `id` of project `ns` by its number to a server that is
+    /// not sure which session it serves: it can only have the number from what
+    /// it was shown, so if the note is for a session only, it and what stands
+    /// behind it can be replaced and forgotten until `by_number` is cleared.
+    /// The session it is for, if that is not this engine's.
+    pub fn name_by_number(&mut self, ns: &str, id: i64) -> Result<Option<String>> {
+        if !self.anothers(id) {
+            return Ok(None);
+        }
+        let q = "SELECT namespace, session FROM memories WHERE id = ?1 AND superseded_by IS NULL";
+        let row = |r: &rusqlite::Row| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?));
+        let found = self.conn.query_row(q, [id], row).optional()?;
+        let Some((of, Some(session))) = found.filter(|f| self.own_names(ns).contains(&f.0)) else {
+            return Ok(None);
+        };
+        let q = "WITH RECURSIVE b(id) AS (SELECT ?1 UNION SELECT m.id FROM memories m JOIN b ON m.superseded_by = b.id
+                     WHERE m.namespace = ?2) SELECT id FROM b";
+        let mut s = self.conn.prepare(q)?;
+        let chain = s.query_map(params![id, of], |r| r.get(0))?.collect::<rusqlite::Result<Vec<i64>>>()?;
+        self.by_number.extend(chain);
+        Ok(Some(session))
     }
 
     /// Take in the embedding model after start-up. Indexes are rebuilt on next
@@ -5754,7 +5780,7 @@ impl Engine {
         }
         let hidden = self.hidden()?;
         let mut take = Vec::new();
-        for id in ids.iter().filter(|id| !hidden.contains(id)) {
+        for id in ids.iter().filter(|id| !hidden.contains(id) || self.by_number.contains(id)) {
             let at: Option<String> = self
                 .conn
                 .query_row(

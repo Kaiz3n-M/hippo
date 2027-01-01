@@ -1645,7 +1645,7 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
         println!("    {}", first_note_told());
     }
     // Taking them out, as they are set up: to tell whether anything else changed since.
-    if o.remove {
+    if !add {
         specs.retain(|s| s.event != SESSION_END.0);
         if !before["hooks"][SESSION_END.0].is_null() {
             specs.extend(self::specs(&exe, &[SESSION_END]));
@@ -2944,7 +2944,9 @@ fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<
     let text = read_text(path)?;
     let plan = planned(path, parts, text.as_deref(), add_mcp, add_hooks)?;
     let backup = sibling(path, "hippo-backup");
-    let removing = !add_mcp && !add_hooks && plan != Plan::Unchanged;
+    // All of hippo's goes from it: by a removal, or by `--no-hooks` from a file of hooks.
+    let all = !add_hooks && (!add_mcp || parts.iter().all(|p| p.hooks()));
+    let removing = all && plan != Plan::Unchanged;
     // A file that setup writes whole has nothing of the user's.
     if !removing || matches!(parts[0].edit, Edit::Text(_)) || !backup.exists() || holds_ours(&backup) {
         return Ok(plan);

@@ -929,7 +929,14 @@ impl Hippo {
         if let Some(c) = &self.client {
             e.session = Some(c.session().to_string());
         }
+        // What the call before was allowed (`Engine::name_by_number`).
+        e.by_number.clear();
         e
+    }
+
+    /// Over stdio without hooks that tell which session this server serves.
+    fn unsure(&self) -> bool {
+        self.client.is_none() && self.followed().is_none()
     }
 
     /// The encoders `recall` waits for while they load.
@@ -1525,6 +1532,11 @@ impl Hippo {
         let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
         let id = self.session_id(&e, session);
         e.session = Some(id.clone());
+        // The agent's own note may be under a session that this server does not know.
+        let kept = match a.replaces.filter(|_| self.unsure()) {
+            Some(r) => e.name_by_number(&self.namespace, r).map_err(err)?,
+            None => None,
+        };
         let named = a.namespace.as_deref().is_some_and(|n| !n.trim().is_empty());
         let mut ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => self.ns(&e, Some(n)),
@@ -1551,8 +1563,12 @@ impl Hippo {
             }
         }
         self.team_sync(&mut e, &ns);
-        let expiry = Expiry::parse(a.expires.as_deref().unwrap_or(""), Some(&id), e.clock())
+        let mut expiry = Expiry::parse(a.expires.as_deref().unwrap_or(""), Some(&id), e.clock())
             .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
+        // The note it replaces keeps its session, unless it becomes a lasting one.
+        if kept.is_some() && !expiry.is_never() {
+            expiry.session = kept.clone();
+        }
         let bad = |x: anyhow::Error| McpError::invalid_params(x.to_string(), None);
         if let Some(id) = a.replaces {
             e.adopt(&ns, &[id]).map_err(err)?;
@@ -1630,6 +1646,10 @@ impl Hippo {
             notes.push_str(&crate::newer::on_saved(&e, &ns, &a.text));
             o
         };
+        // The reply says of it what it says of any note just saved.
+        if kept.is_some() {
+            e.by_number.insert(o.duplicate_of.unwrap_or(o.id));
+        }
         if guess {
             notes.push_str(&format!(
                 "\n(saved in a new namespace, {ns:?}: recall in this project does not search it. If it is about \
@@ -1786,6 +1806,9 @@ impl Hippo {
             self.bring_along(&e, &id, false);
         }
         e.session = Some(self.session_id(&e, false));
+        if let Some(id) = a.id.filter(|_| self.unsure()) {
+            e.name_by_number(&self.namespace, id).map_err(err)?;
+        }
         let ns = self.ns(&e, a.namespace);
         let older = match a.older.as_deref().map(|o| Older::named(o).ok_or(o)).transpose() {
             Ok(o) => o,

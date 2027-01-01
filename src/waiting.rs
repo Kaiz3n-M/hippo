@@ -415,6 +415,10 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
     // The user's yes saves it as its own session would: another's note for a
     // session only stays as it is.
     let session = e.session.replace(s.ends_with.clone().or_else(|| s.session.clone()).unwrap_or_default());
+    // What it names by number was its to replace when it was put here.
+    if let Some(r) = s.replaces {
+        e.name_by_number(&s.ns, r)?;
+    }
     // Of the code as it is now, it says nothing.
     let (code, was, view) = (e.code.take(), std::mem::take(&mut e.source), e.view.take());
     let done = if steps {
@@ -429,6 +433,7 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
         })
     };
     (e.code, e.source, e.view, e.session) = (code, was, view, session);
+    e.by_number.clear();
     let new = done?;
     // Beside a value that ends it holds itself.
     let former = if let Place::Former(h) = at { Some(h).filter(|h| *h != new) } else { None };

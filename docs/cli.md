@@ -244,7 +244,15 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   `hippo-mem tidy --apply` deletes it.
 - **`session`** (MCP `expires: "session"`, and what the prompt hook uses):
   recalled only in the agent session it was saved in, and for a week at most. For other sessions it is as if it
-  were not there: they can't replace or forget it, by number or by key, and its key is free.
+  were not there: they can't replace or forget it, by number or by key, and its key is free. So a note for a
+  session and a lasting one under the same key can both stand; in that session its own is marked
+  `(this session only)`. One exception: a server over stdio that is not sure which session it serves (any agent
+  but Claude Code where it can tell, as above: Codex after `/clear`, two sessions in one project, Claude Code on
+  Windows) lets the agent replace or forget a session note of the project that it names by number, as it can
+  only have the number from what it was shown. A note replaced that way stays for the session it was for,
+  unless the new one is lasting. By key, and in what is shown as similar or already known, such notes stay out.
+  After a restart, an HTTP server or one without hooks no longer lists or recalls the session notes saved
+  before.
   Hooks know the session id. An MCP server is not told it with a call. For Claude
   Code on macOS and Linux the server can tell which session the process that
   started it is in, also after `/clear` and `/resume` ([Which session the server

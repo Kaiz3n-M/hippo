@@ -257,7 +257,12 @@ impl Stdio2 {
 }
 
 /// `a` has three notes for its session only; nothing `b` can call gets at them.
-fn apart(p: &Place, a: &mut dyn FnMut(&str, Value) -> String, b: &mut dyn FnMut(&str, Value) -> String) {
+fn apart(
+    p: &Place,
+    sure: bool,
+    a: &mut dyn FnMut(&str, Value) -> String,
+    b: &mut dyn FnMut(&str, Value) -> String,
+) {
     let mine = |text: &str, key: Option<&str>| match key {
         Some(k) => json!({"text": text, "key": k, "expires": "session"}),
         None => json!({"text": text, "expires": "session"}),
@@ -280,7 +285,8 @@ fn apart(p: &Place, a: &mut dyn FnMut(&str, Value) -> String, b: &mut dyn FnMut(
     }
     check("list", json!({}));
     check("list", json!({"key_prefix": "port"}));
-    for n in [1, 3] {
+    // Where the server knows its session, not by number either.
+    for n in [1, 3].into_iter().filter(|_| sure) {
         let said = check("forget", json!({"id": n}));
         assert_eq!(said, format!("no memory #{n} here"));
         assert_eq!(check("forget", json!({"id": n, "older": "delete"})), format!("no memory #{n} here"));
@@ -309,7 +315,7 @@ fn apart(p: &Place, a: &mut dyn FnMut(&str, Value) -> String, b: &mut dyn FnMut(
 fn another_sessions_note_is_not_there_over_stdio() {
     let p = Place::new("stdio");
     let (mut a, mut b) = (Stdio2::new(&p), Stdio2::new(&p));
-    apart(&p, &mut |t, x| a.call(t, x), &mut |t, x| b.call(t, x));
+    apart(&p, false, &mut |t, x| a.call(t, x), &mut |t, x| b.call(t, x));
 }
 
 #[test]
@@ -317,7 +323,7 @@ fn another_sessions_note_is_not_there_over_http() {
     let p = Place::new("http-keys");
     let server = Server::new(&p);
     let (a, b) = (server.open(), server.open());
-    apart(&p, &mut |t, x| server.call(&a, t, x), &mut |t, x| server.call(&b, t, x));
+    apart(&p, true, &mut |t, x| server.call(&a, t, x), &mut |t, x| server.call(&b, t, x));
 }
 
 /// Review on: a value that waits and is accepted leaves another session's note.
@@ -327,13 +333,95 @@ fn what_is_accepted_leaves_another_sessions_note() {
     let (mut a, mut b) = (Stdio2::new(&p), Stdio2::new(&p));
     a.call("remember", json!({"text": "For now the port is 9999", "key": "port", "expires": "session"}));
     p.ok(&["review", "on"]);
-    let said = b.call("remember", json!({"text": "The port is 8080", "replaces": 1}));
-    assert!(said.contains("memory #1 not found"), "{said}");
     let said = b.call("remember", json!({"text": "The port is 8080", "key": "port"}));
     assert!(said.contains("waits as w1"), "{said}");
     p.ok(&["review", "accept", "w1"]);
     let list = p.ok(&["list"]);
     assert!(list.contains("9999") && list.contains("8080"), "{list}");
+    // By number, from a server unsure of its session, it waits and then replaces.
+    let said = b.call("remember", json!({"text": "The port is 8081", "replaces": 1}));
+    assert!(said.contains("waits as w2"), "{said}");
+    p.ok(&["review", "accept", "w2"]);
+    let list = p.ok(&["list"]);
+    assert!(!list.contains("9999") && list.contains("8081"), "{list}");
+}
+
+/// Two sessions in one project, and servers that can't tell which is theirs: the
+/// number that the agent was shown still works.
+#[test]
+fn by_number_a_server_unsure_of_its_session_reaches_the_note() {
+    let p = Place::new("number");
+    let (mut a, mut b) = (Stdio2::new(&p), Stdio2::new(&p));
+    let note = |t: &str| json!({"text": t, "key": "port", "expires": "session"});
+    a.call("remember", note("For now the port is 9999"));
+    let said =
+        b.call("remember", json!({"text": "For now the port is 7777", "replaces": 1, "expires": "session"}));
+    assert!(said.starts_with("saved #2 (this session only), replaced #1"), "{said}");
+    // It stays its session's: `a` has it, and `b`'s own list does not.
+    let own = a.call("list", json!({}));
+    assert!(own.contains("7777") && !own.contains("9999"), "{own}");
+    assert_eq!(b.call("list", json!({})), "no memory");
+    // A lasting one in its place is everybody's.
+    let said = b.call("remember", json!({"text": "The port is 8080", "replaces": 2}));
+    assert!(said.starts_with("saved #3") && !said.contains("this session only"), "{said}");
+    a.call("remember", json!({"text": "For now the host is kappa", "expires": "session"}));
+    assert!(b.call("forget", json!({"id": 4, "older": "delete"})).starts_with("forgot #4"));
+    assert!(!a.call("list", json!({})).contains("kappa"));
+}
+
+/// Agents without Claude Code's follow: their hooks tell a new session after
+/// `/clear`, and the server does not know of it.
+#[test]
+fn after_clear_the_note_that_the_hook_named_can_be_replaced_and_forgotten() {
+    let p = Place::new("clear");
+    let hook = |event: &str, session: &str| {
+        let mut c = p.command(&["hook", event]);
+        c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = c.spawn().unwrap();
+        let cwd = p.0.join("shop");
+        let said = json!({"session_id": session, "cwd": cwd, "prompt": "For now, skip the integration \
+            tests."});
+        writeln!(child.stdin.take().unwrap(), "{said}").unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+    };
+    hook("session-start", "one");
+    let mut a = Stdio2::new(&p);
+    a.call("remember", json!({"text": "The build is green"}));
+    a.call("list", json!({}));
+    let mine = |text: &str| json!({"text": text, "expires": "session"});
+    // The server now holds to session "one".
+    a.call("remember", mine("For now the zanzibar host is kappa"));
+    hook("session-start", "two");
+    let named = hook("prompt", "two");
+    assert!(named.contains("#3"), "{named}");
+    let said = a.call(
+        "remember",
+        json!({"text": "For now the port is 7777", "replaces": 3,
+        "expires": "session"}),
+    );
+    assert!(said.contains("replaced #3"), "{said}");
+    assert!(a.call("forget", json!({"id": 4, "older": "delete"})).starts_with("forgot #4"));
+    assert!(!p.ok(&["list"]).contains("7777"));
+}
+
+/// `setup --no-hooks` after `setup` takes the hooks out as a removal would.
+#[test]
+fn no_hooks_after_hooks_gives_the_hook_files_back() {
+    let p = Place::new("nohooks");
+    let had = [
+        ("cursor", ".cursor/hooks.json", r#"{"hooks":{}}"#),
+        ("codex", ".codex/hooks.json", r#"{"hooks":{"Stop":[]}}"#),
+        ("claude-code", "claude/settings.json", r#"{"hooks":{"Stop":[]}}"#),
+    ];
+    for (agent, file, text) in had {
+        std::fs::create_dir_all(p.0.join(file).parent().unwrap()).unwrap();
+        std::fs::write(p.0.join(file), text).unwrap();
+        p.ok(&["setup", agent]);
+        p.ok(&["setup", agent, "--no-hooks"]);
+        assert_eq!(std::fs::read_to_string(p.0.join(file)).ok().as_deref(), Some(text), "{file}");
+        p.ok(&["setup", agent, "--remove"]);
+        assert_eq!(std::fs::read_to_string(p.0.join(file)).ok().as_deref(), Some(text), "{file}");
+    }
 }
 
 /// What `setup` and then `uninstall` leave of the files `had`, which are to be
