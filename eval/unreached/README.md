@@ -14,7 +14,7 @@
 
 The setting came from the other half: all probes, flagged when at most one shows it. There it gave R 2.89 (1.21 to 19.9) and did not carry over.
 
-**Why.** A note is rarely out of reach. With 45 to 90 probes a small project, only 51 of 691 notes (7%) of the 20 projects were shown by none. A task misses a note because its own message does not lead there, which says little about the note. Neither length nor a near copy says it either, so no simple flag is proposed in its place.
+**Why.** A note is rarely out of reach. With 36 to 93 probes a project, only 51 of the 691 notes (7%) of the 20 projects were neither in the session brief nor shown by any probe. A task misses a note because its own message does not lead there, which says little about the note. Neither length nor a near copy says it either, so no simple flag is proposed in its place.
 
 ## Looked at after the run, no bar (`reach.py after`)
 

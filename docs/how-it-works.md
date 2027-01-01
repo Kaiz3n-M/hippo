@@ -2249,7 +2249,7 @@ Measured in December 2026, on 0.39, without a model:
   down ([eval/codequery](../eval/codequery/RESULT.md)).
 - **A report of the stored notes that nothing would bring up**, so that they can be reworded or given a path in time: the prompt hook replayed over
   probes from the project's files. The notes that tasks needed and did not get were flagged 1.2 times as often as those that arrived (95%: 0.26 to
-  5.7; twice was asked), and the flagged ones, reworded from the code, hardly arrived more. Only 7% of the notes were shown by no probe at all, and
+  5.7; twice was asked), and the flagged ones, reworded from the code, hardly arrived more. Only 7% of the notes were neither in the session brief nor shown by any probe, and
   neither a note's length nor a near copy told the missed ones apart ([eval/unreached](../eval/unreached/README.md)).
 - **Marking notes that loosen a safeguard** ("don't ask before deleting the fixtures"), so that a narrow permission is not read later as a general one: only counted. 75 of 43,546 different
   stored notes in our test material are of this kind (1 in 580; 1 in 200 was asked for), many of them planted, 57 of the 75 say themselves what they are limited to, and the first word rules found 23 of 72.
