@@ -118,9 +118,9 @@ impl World {
     }
 
     /// Windows gives a folder the creation time of one of its name that was deleted less
-    /// than 15 seconds ago, and a store of 0.43 has nothing else to go by.
-    fn without_git(&self, rel: &str) {
-        fs::remove_dir_all(self.at(rel).join(".git")).unwrap();
+    /// than 15 seconds ago: what is made in it then is not known as another.
+    fn without(&self, rel: &str) {
+        fs::remove_dir_all(self.at(rel)).unwrap();
         if cfg!(windows) {
             std::thread::sleep(Duration::from_secs(16));
         }
@@ -224,8 +224,10 @@ struct Want {
 }
 
 const SHOWN: Want = Want { own: Own::Shown, strange: false, command: None };
-/// Made anew, or a copy beside the original: kept apart, told, and one command takes it over.
+/// The whole folder made anew, or a copy beside the original: kept apart, told, and one
+/// command takes it over.
 const TOLD: Want = Want { own: Own::Told, strange: false, command: Some("OWN") };
+const APART_UNTOLD: Want = Want { own: Own::None, strange: false, command: None };
 /// Another repository: its own notes only.
 const APART: Want = Want { own: Own::None, strange: false, command: Some("STRANGE") };
 
@@ -242,6 +244,8 @@ fn row(
 /// `app` with a note of its own, as 0.44 knows it or as a hippo before it left it.
 fn start(w: &World, origin: &str, code: bool, old: bool) {
     w.repo("app", origin, "mine");
+    // The note is from later than the folder.
+    std::thread::sleep(Duration::from_millis(1100));
     w.session("app");
     w.save(
         "app",
@@ -299,8 +303,6 @@ fn rows() -> Vec<Row> {
                     fs::create_dir_all(w.at("b")).unwrap();
                     by_hand(&w.at("a/app"), &w.at("b/app"))?;
                     fs::remove_dir_all(w.at("a")).unwrap();
-                    // No question whether it is another where git's log says that it is not.
-                    assert!(old || !w.session("b/app").contains("was taken for"));
                     Some("b/app".into())
                 }));
             }
@@ -357,10 +359,10 @@ fn rows() -> Vec<Row> {
             clone_again(w, ACME, "https://github.com/newco/app");
             app()
         }));
-        rows.push(row(format!("git deleted and made anew: {}", store(old)), TOLD, move |w| {
+        rows.push(row(format!("git deleted and made anew in the folder: {}", store(old)), SHOWN, move |w| {
             start(w, "", false, old);
             w.later();
-            w.without_git("app");
+            fs::remove_dir_all(w.at("app/.git")).unwrap();
             w.repo("app", "", "anew");
             app()
         }));
@@ -370,7 +372,7 @@ fn rows() -> Vec<Row> {
             move |w| {
                 start(w, "", false, old);
                 w.later();
-                w.without_git("app");
+                w.without("app");
                 w.repo("app", "", "anew");
                 w.session("app");
                 w.hippo("app", &["project", "use", "app"], "");
@@ -434,6 +436,42 @@ fn rows() -> Vec<Row> {
             }
         }
     }
+    // What 0.43 kept apart stays so, whatever the two have in common.
+    for origin in ["", INITECH] {
+        rows.push(row(
+            format!("copied under another name, the first moved, origin {origin:?}"),
+            APART_UNTOLD,
+            move |w| {
+                w.repo("site-2026", ACME, "theirs");
+                w.session("site-2026");
+                w.save("site-2026", "STRANGE fact: `run.sh`");
+                by_hand(&w.at("site-2026"), &w.at("site-2027"))?;
+                fs::create_dir_all(w.at("archive")).unwrap();
+                fs::rename(w.at("site-2026"), w.at("archive/site-2026")).unwrap();
+                if !origin.is_empty() {
+                    w.git(&w.at("site-2027"), &["remote", "set-url", "origin", origin]);
+                }
+                w.session("site-2027");
+                w.save("site-2027", "OWN note");
+                assert!(!w.hippo("archive/site-2026", &["list"], "").contains("OWN"));
+                Some("site-2027".into())
+            },
+        ));
+    }
+    rows.push(row("two projects from one starter, the first deleted", APART_UNTOLD, |w| {
+        w.repo("starter", "", "starter");
+        for (owner, text) in [("clienta", "STRANGE fact: `run.sh`"), ("clientb", "OWN note")] {
+            fs::create_dir_all(w.at(owner)).unwrap();
+            w.git(&w.at(""), &["clone", "-q", "starter", &format!("{owner}/app")]);
+            let app = format!("{owner}/app");
+            w.git(&w.at(&app), &["remote", "set-url", "origin", &format!("https://github.com/{owner}/app")]);
+            w.session(&app);
+            w.save(&app, text);
+            let _ = fs::remove_dir_all(w.at("clienta"));
+            w.later();
+        }
+        Some("clientb/app".into())
+    }));
     rows.push(row("a folder that becomes a repository", TOLD, |w| {
         fs::create_dir_all(w.at("app")).unwrap();
         w.later();
@@ -466,7 +504,7 @@ fn rows() -> Vec<Row> {
                 w.repo(name, "", "mine");
                 w.save(name, "OWN note");
                 w.later();
-                w.without_git(name);
+                w.without(name);
                 w.repo(name, "", "anew");
                 Some(name.to_string())
             },
@@ -488,7 +526,7 @@ fn strange(w: &World, origin: &str) {
 
 fn other(w: &mut World, origin: &str) {
     w.later();
-    fs::remove_dir_all(w.at("app")).unwrap();
+    w.without("app");
     w.repo("app", origin, "another");
     w.later();
 }

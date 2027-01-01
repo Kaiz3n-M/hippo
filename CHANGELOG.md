@@ -6,10 +6,10 @@ Found by a trial of 0.43.0. Update if you have had two repositories one after th
 
 ### Fixed
 
-- **A repository could get the memories of another one that was in the same folder before.** Deleting `app` and cloning something else as `app` gave the new project's agent the old one's notes. A path alone no longer
-  joins two projects: it takes the same `origin`, a commit that hippo-mem saw there, the same beginning of git's log, or a repository that is older than the last note. So one that you restored, copied
-  to a new disk or computer, or cloned again keeps its notes. Else they are kept from the agent, and you are told once how to take them over (`hippo-mem project use`): that is so after
-  `rm -rf .git && git init`, and for a copy beside the original ([the rules](docs/how-it-works.md#which-project-a-folder-is)).
+- **A repository could get the memories of another one that was in the same folder before.** Deleting `app` and cloning something else as `app` gave the new project's agent the old one's notes. A repository
+  is now parted from the one before if it and its folder were made after the last that was heard of that one, and no commit or log shows that it is the same ([the rules](docs/how-it-works.md#which-project-a-folder-is)).
+  You are told once, with the command that takes the notes over (`hippo-mem project use`). One that you restored, copied to a new disk or computer, or cloned again from the same `origin` keeps its notes, and so does a folder
+  in which you made `.git` anew. Nothing is joined that 0.43 kept apart. Cloned again with another `origin`, and never seen by 0.44 before, your own notes may be hidden: then run that command.
   In a store where it has happened and both had an `origin`, the other's notes are no longer shown. If one or both had none, they **stay visible**, since they may be your own from before you cloned again:
   `hippo-mem project` lists the notes that are older than the repository, and the command that parts them.
 - **Memories saved in a folder before it became a repository were lost from sight.** You are now told, once after the update too, how many there are and the command that moves them

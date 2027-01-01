@@ -3,6 +3,13 @@ use crate::engine::Engine;
 use crate::stale;
 use std::fs;
 
+// Not on Windows: it gives a folder that is made again the creation time of the one before,
+// so the stories cannot know what is older.
+#[cfg(not(windows))]
+mod old;
+#[cfg(not(windows))]
+mod stories;
+
 /// A folder of its own for each test, removed afterwards.
 struct Dir(PathBuf);
 
@@ -426,32 +433,6 @@ fn a_copy_without_a_remote_is_known_by_its_commits() {
         assert_eq!(sees(&mut e, "app"), [id]);
         fs::remove_dir_all(d.at(at)).unwrap();
     }
-}
-
-/// Windows gives a folder made within 15 seconds the creation time of the one it replaces.
-#[test]
-fn a_creation_time_taken_over_does_not_join_two() {
-    let (d, mut e) = (Dir::new("tunnel"), engine());
-    let app = d.repo("w/app", "");
-    let log = |c: char| {
-        fs::create_dir_all(app.join(".git/logs")).unwrap();
-        let (none, sha) = ("0".repeat(40), c.to_string().repeat(40));
-        let line = format!("{none} {sha} T <t@example.org> 1766000000 +0100\tcommit (initial): a\n");
-        fs::write(app.join(".git/logs/HEAD"), line).unwrap();
-    };
-    log('a');
-    let p = enter(&mut e, &app);
-    note(e.conn(), &p).unwrap();
-    let id = save(&mut e, "app", "a fact", None);
-    log('b');
-    let other = enter(&mut e, &app);
-    assert_ne!(other.ns, "app");
-    assert_eq!(sees(&mut e, &other.ns), NONE);
-    note(e.conn(), &other).unwrap();
-    assert_eq!(enter(&mut e, &app).ns, other.ns);
-    log('a');
-    assert_eq!(enter(&mut e, &app).ns, "app");
-    assert_eq!(sees(&mut e, "app"), [id]);
 }
 
 #[test]

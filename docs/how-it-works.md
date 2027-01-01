@@ -950,8 +950,8 @@ searches the project namespace and `global` together.
 ### Which project a folder is
 
 A project is a repository, not a folder (`src/project.rs`). hippo-mem reads a few
-small files in `.git`, runs no git command but the one named below, and compares three things with what it
-wrote down before: where the git directory is, its creation time and inode
+small files in `.git`, runs no git command but the one named below, and compares three
+things with what it wrote down before: where the git directory is, its creation time and inode
 (which a renamed or moved folder keeps on the same disk), and the address of
 `origin` as `host/owner/name`, without scheme, user, password, port or query.
 
@@ -961,43 +961,53 @@ wrote down before: where the git directory is, its creation time and inode
 | a linked worktree, also of a bare repository | the repository's |
 | a submodule | its own |
 | another clone (same `origin`) in a folder of the same name | shared |
-| another clone in a folder of another name | its own, since projects started from one template have one `origin` too; `hippo-mem project` says so |
+| another clone, or a copy, in a folder of another name | its own, also when the first was moved or deleted; `hippo-mem project` says so where both have one `origin` |
 | a fork, or an unrelated repository, in a folder of the same name | its own, under a longer name |
 | a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
-| cloned again, in the same folder or another of that name, the old one gone | as before, if `origin` is the same, or only its owner changed and it has a commit that was seen before |
-| restored from a backup, or copied to another disk or computer (`cp`, `rsync`, `tar`, Finder), the old one gone | as before |
-| a copy beside the original | its own; the user is told |
-| another repository in a folder where one was, or in a folder of the same name after the first is gone | its own |
-| made again with `rm -rf .git` and `git init` | its own; the user is told |
+| restored from a backup, cloned again or moved to another disk or computer, under the same name, the old one gone | as before; from another path without an `origin`, the user is told of the guess |
+| the same, with another `origin`, in the folder where the old one was | as before if a commit that was seen in it, or its log, shows that it is the same, and the user is told; else its own, and told |
+| the same, with another `origin`, in another folder | its own |
+| a copy of that name beside the original | its own; the user is told |
+| `.git` deleted and made anew in a folder that hippo-mem knew | as before; with another `origin` too, only if its memory has the folder's plain name (`shop`, not `acme/shop`), else its own, and told |
+| another repository, its folder made after the last that was heard of the one that was there, or of one of that name that is gone | its own; the user is told |
 | a folder that becomes a repository | its own; the user is told which memories were saved there before |
 | a `.git` file pointing at a repository that does not list the worktree | its own |
 
-A path alone never joins two projects. Where a repository stands in the place
-of another, or under its name, it counts as the same one if one of these holds:
+Up to 0.43 a repository was taken for the one that was in its folder before, or for one
+of its name that is gone. That is right after a restore and wrong after another clone.
+Since 0.44 there is one principle:
 
-- Both have the same `origin`.
-- It has a commit that was seen in the first. At a session's start, a message and a
-  save, hippo-mem notes the commit that is checked out (the last 20), whatever the
-  memories are about. Commits are looked up in git's files, so a git that is missing or
-  refuses the folder changes nothing.
-- The log that git keeps of its `HEAD` begins with the same line. Every copy has it.
-- It is older than the last that was heard of the first: a copy is, and what is
-  cloned or made later is not. Its age is the earliest of: when `.git` was made, when
-  its log begins, when git wrote `.git/description`, and, if the log is gone and it has
-  no remote, its first commit (`git log --max-parents=0`, the one git command, run once).
-  If git fails there, the memories are shown and it is asked again the next time.
+1. Two folders that 0.43 kept apart are never joined, whatever they have in common: a
+   copy for next year's site, or two projects from one starter, are two projects.
+2. Of what 0.43 joined, only what is another repository for certain is parted. That takes
+   all of these: it began after the last that was heard of the first (a memory or a
+   session); its folder was made after that too; it has no commit that was seen in the
+   first; and git's log in it begins otherwise. An `origin` that is the same ends the
+   question.
+3. Where 0.43 told you of a guess, so does this.
 
-Where none holds, its agent does not get the memories, and the
-user is told once how many there are and which command takes them over:
-`hippo-mem project use shop`, or `hippo-mem project move <id>...` for what was
-saved before the folder was a repository. `hippo-mem list` and `recall` say it too. So
-you run it yourself after you deleted `.git` and made a new one; a later restore needs
-no second time. If the first repository comes back, it has its memories back. A
+When it began is the earliest of: when `.git` was made, when git's log of `HEAD` begins
+(every copy has that), when git wrote `.git/description`, and, if the log is gone and
+there is no remote, its first commit (`git log --max-parents=0`, the one git command).
+Commits are noted at a session's start, a message and a save: the one that is checked
+out, the last 20. They are looked up in git's files. If git is missing or refuses the
+folder, nothing is parted for that.
+
+One that is parted does not get the memories. The user is told once how many there are
+and which command takes them over: `hippo-mem project use shop`, or `hippo-mem project
+move <id>...` for what was saved before the folder was a repository. `hippo-mem list` and
+`recall` say it too. If the first repository comes back, it has its memories back. A
 project that was paused stays paused under the new name.
 
-Two things cannot be told. An old repository that hippo-mem never saw, moved into the
-folder of one it last saw before 0.44, is taken for that one. And a repository
-in which nothing was committed yet has nothing to be known by after a plain `cp -R`.
+So your own memories can be hidden, and you are told, where nothing is left to know the
+project by: in a store last used by 0.43, cloned again with another `origin`, or from one
+without, and no memory that names code; `.git` made anew and the folder then
+copied, without a session in between; `.git` made anew with another `origin` in a
+project with a longer name; a copy of a repository without any commit. And
+another repository's can be shown, as in 0.43: one that is older than the last that was
+heard of the first and is moved into its place; one made in the old folder itself; on
+Windows, one made within 15 seconds after the first was deleted, as Windows gives it the
+old folder's creation time.
 
 Up to 0.43.0 the memories went to whatever repository stood in the folder. Where
 that has happened:

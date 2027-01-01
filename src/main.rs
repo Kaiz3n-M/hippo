@@ -4807,22 +4807,25 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
         Some(ProjectCmd::Move { ids, from, loose }) => {
             let ids = match from {
                 Some(f) => {
-                    let mut ids: Vec<i64> = engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect();
-                    if ids.is_empty() {
-                        anyhow::bail!("nothing was moved: no memory is under {}{STATS}", shell::told(&f));
-                    }
-                    // What is kept back as it may be another repository's is not taken along unseen.
-                    let back = engine.view.as_ref().map(|v| v.older(engine.conn())).transpose()?;
-                    let back: Vec<i64> =
-                        back.unwrap_or_default().into_iter().filter(|i| ids.contains(i)).collect();
-                    ids.retain(|i| !back.contains(i));
+                    let ids: Vec<i64> = engine.list(&f, usize::MAX, None)?.iter().map(|m| m.id).collect();
+                    // What is kept back is not in that list, and is not taken along unseen.
+                    let back = match &engine.view {
+                        Some(v) => v.older(engine.conn(), &f)?,
+                        None => vec![],
+                    };
                     if !back.is_empty() {
                         let all: Vec<String> = back.iter().map(|i| format!("#{i}")).collect();
                         println!(
-                            "not moved, as older than this repository and maybe about another: {} (to move one all \
-                             the same: hippo-mem project move <id>)",
+                            "{} under {} kept back, as older than this repository and maybe about another: {} (to \
+                             move one all the same: hippo-mem project move <id>)",
+                            back.len(),
+                            shell::told(&f),
                             all.join(" ")
                         );
+                        anyhow::ensure!(!ids.is_empty(), "nothing was moved");
+                    }
+                    if ids.is_empty() {
+                        anyhow::bail!("nothing was moved: no memory is under {}{STATS}", shell::told(&f));
                     }
                     ids
                 }
