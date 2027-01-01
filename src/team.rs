@@ -1865,6 +1865,7 @@ pub fn ahead(engine: &Engine, ns: &str, root: &Path) -> Result<(Engine, bool)> {
     let mut copy = engine.copy()?;
     let last: i64 = copy.conn().query_row("SELECT coalesce(max(id), 0) FROM memories", [], |r| r.get(0))?;
     maybe_sync(&mut copy, ns, root)?;
+    copy.replaced = crate::confirmed::replaced(engine.conn(), copy.conn())?;
     let new = copy.conn().execute("DELETE FROM memories WHERE id > ?1", [last])?;
     copy.search_as(engine);
     Ok((copy, new > 0))

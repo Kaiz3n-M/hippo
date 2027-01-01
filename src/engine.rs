@@ -1541,6 +1541,9 @@ pub struct Engine {
     /// Orders what `recall_asked` adds as close, once every memory in scope
     /// has its vector (see `sentence`). Only the MCP server has one.
     encoder: Option<Arc<dyn Encode>>,
+    /// In a copy that has the team's file taken in (`team::ahead`): confirmed rules
+    /// that it replaces, with what stands in their place.
+    pub replaced: Vec<(String, String)>,
     /// Other wordings of the question in hand, from whoever asks it.
     pub also: Vec<String>,
     /// The further encoders, which have a say in that order once every memory
@@ -2033,6 +2036,7 @@ impl Engine {
             vectors: HashMap::new(),
             indexes: HashMap::new(),
             dry: false,
+            replaced: Vec::new(),
             db: None,
             file: None,
             snapshot_min: snapshot_min(),
@@ -2093,10 +2097,6 @@ impl Engine {
         }
         let mut e = Engine::with_conn(conn, None)?;
         e.dry = true;
-        // The rule files are written for the database, not for a copy of it.
-        if e.conn.table_exists(None, "rule_files")? {
-            e.conn.execute("DELETE FROM rule_files", [])?;
-        }
         e.project = self.project.clone();
         e.source = self.source;
         e.paused = self.paused;

@@ -1089,7 +1089,8 @@ command stops with the reason. The look after an edit and the check before a com
 replaces.
 
 What a hook can't write within its 300 ms, a later hook or server call writes: the facts read from the manifests, team news and other things told once, the rule files and their record, the
-"this note changed" lines, the capture bookkeeping and the session's note for `hippo-mem last`. One write is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known
+"this note changed" lines, the capture bookkeeping and the session's note for `hippo-mem last`. A start that can't bring your [rule files](cli.md#your-rules) up to date names the rules in them
+that no longer hold, and what the team's file has in the place of one, as a note. One write is waited for, up to 5 s, as no later hook makes it up: after a compaction or `/clear` a known
 mistake that was stopped once in that session is to be stopped again.
 
 **What they don't.** They never appear in a reply. A cue "who is Miso's

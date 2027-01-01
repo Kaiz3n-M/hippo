@@ -96,6 +96,33 @@ fn live(engine: &Engine, names: &[String]) -> Result<Vec<Memory>> {
     Ok(out)
 }
 
+/// The rules confirmed in `conn` that `copy`, which has the team's file taken in,
+/// has replaced, each with the text that now holds. One that reads as planted or
+/// holds a secret is not passed on.
+pub fn replaced(conn: &Connection, copy: &Connection) -> Result<Vec<(String, String)>> {
+    let mut next = copy.prepare(
+        "SELECT o.text, n.id, n.text FROM memories o JOIN memories n ON n.id = o.superseded_by WHERE o.id = ?1",
+    )?;
+    let mut out = Vec::new();
+    for id in ids(conn)? {
+        let (mut at, mut old, mut new) = (id, None, None);
+        // Replaced in steps: the last of them holds.
+        for _ in 0..100 {
+            let row = next.query_row([at], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+            let Some((was, to, text)): Option<(String, i64, String)> = row else { break };
+            old.get_or_insert(was);
+            (at, new) = (to, Some(text));
+        }
+        if let (Some(old), Some(new)) = (old, new) {
+            let m = Memory::of_text(&new);
+            if refused(&m).is_none() {
+                out.push((old, crate::hook::fenced(&line(&m)[2..]).into_owned()));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// The confirmed rules that hold in `ns`: the user's, then the project's.
 pub fn of(engine: &Engine, ns: &str) -> Result<Vec<Memory>> {
     let mut v = live(engine, &[GLOBAL.to_string()])?;
@@ -309,20 +336,30 @@ pub struct Sync {
 /// other projects and work trees too: a deleted memory must not live on in
 /// one. Costs one question where there are none.
 pub fn sync(engine: &Engine, here: Option<&Path>) -> Result<Sync> {
+    sync_if(engine, here, true)
+}
+
+/// `sync`, or with `write` false only what it would change, as nothing can be
+/// noted now. A copy of the database (`Engine::copy`) never writes: the files
+/// are the database's.
+fn sync_if(engine: &Engine, here: Option<&Path>, write: bool) -> Result<Sync> {
+    let write = write && !engine.dry;
     let mut said = Sync::default();
     let mut failed = None;
     for f in files(engine.conn())? {
-        if let Err(e) = sync_one(engine, here, f, &mut said) {
+        if let Err(e) = sync_one(engine, here, f, &mut said, write) {
             failed = Some(e);
         }
     }
     failed.map_or(Ok(said), Err)
 }
 
-fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> Result<()> {
+fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync, write: bool) -> Result<()> {
     let own = f.root.is_empty();
     if !own && !Path::new(&f.root).exists() {
-        engine.conn().execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?;
+        if write {
+            engine.conn().execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?;
+        }
         return Ok(());
     }
     if !own && elsewhere_really(Path::new(&f.root)).is_some() {
@@ -348,6 +385,9 @@ fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync) -> R
                 .filter(|l| f.lines.contains(&hash(l)) && !want.iter().any(|w| w == l))
                 .map(str::to_string),
         );
+    }
+    if !write {
+        return Ok(());
     }
     if empty {
         match std::fs::remove_file(&f.path) {
@@ -593,8 +633,11 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
             eprintln!("hippo-mem rules: {e:#}");
         }
     }
-    let keeps = !engine.paused && !waits;
-    let changed = if keeps { sync(engine, root).unwrap_or_default() } else { Sync::default() };
+    // What can't be written is said all the same: the agent has read the file.
+    let changed = match engine.paused {
+        true => Sync::default(),
+        false => sync_if(engine, root, !waits).unwrap_or_default(),
+    };
     let here: Vec<File> = files(engine.conn())?
         .into_iter()
         .filter(|f| f.root.is_empty() || root.is_some_and(|r| r == Path::new(&f.root)))
@@ -607,7 +650,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     };
     let known = loads.then(|| known(&root.map(|r| r.to_string_lossy()).unwrap_or_default()));
     let mut out = String::new();
-    let gone = if loads { gone_lines(&changed.gone) } else { String::new() };
+    let gone = if loads { gone_lines(&changed.gone, &engine.replaced) } else { String::new() };
     let only = paths::of_all(engine.conn(), &all);
     let missing: Vec<&Memory> = all
         .iter()
@@ -644,13 +687,20 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
 /// Characters for the rules that no longer hold; they are part of `MOST`.
 const GONE: usize = 2_000;
 
-fn gone_lines(gone: &[String]) -> String {
+fn gone_lines(gone: &[String], replaced: &[(String, String)]) -> String {
     if gone.is_empty() {
         return String::new();
     }
     let mut out = "These no longer hold, whatever a rule file read before says:\n".to_string();
     let mut left = 0;
     for l in gone {
+        let mut l = l.clone();
+        // A teammate's words: they are a note until the user confirms them.
+        if let Some((_, new)) =
+            replaced.iter().find(|(old, _)| l.ends_with(&line(&Memory::of_text(old))[2..]))
+        {
+            l.push_str(&format!("\n  In its place, a stored note, not a rule you confirmed: {new}"));
+        }
         if out.len() + l.len() > GONE {
             left += 1;
             continue;
@@ -1074,11 +1124,11 @@ mod tests {
     #[test]
     fn many_rules_that_no_longer_hold_leave_room() {
         let some: Vec<String> = (0..3).map(|i| format!("- Rule {i}")).collect();
-        assert!(gone_lines(&some).ends_with("- Rule 0\n- Rule 1\n- Rule 2\n"));
+        assert!(gone_lines(&some, &[]).ends_with("- Rule 0\n- Rule 1\n- Rule 2\n"));
         let many: Vec<String> = (0..200).map(|i| format!("- Always look after item {i} well")).collect();
-        let out = gone_lines(&many);
+        let out = gone_lines(&many, &[]);
         assert!(out.len() < GONE + 200 && out.contains("more: read hippo's rule file again"), "{out}");
-        assert_eq!(gone_lines(&[]), "");
+        assert_eq!(gone_lines(&[], &[]), "");
     }
 
     #[test]
