@@ -157,38 +157,171 @@ fn a_model_path_that_is_not_there_is_never_downloaded() {
     }
 }
 
+/// A server on `p`'s store: the text of the reply to each of `calls`, or of the
+/// error. `Err`: it did not start, with what it said.
+#[cfg(unix)]
+fn served(p: &Place, calls: &[(&str, serde_json::Value)]) -> Result<Vec<String>, String> {
+    use serde_json::{Value, json};
+    use std::io::{BufRead, BufReader, Read};
+    let mut c = p.command(&["serve"]);
+    c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut ask = |m: Value| -> Option<Value> {
+        writeln!(stdin, "{m}").ok()?;
+        m.get("id")?;
+        serde_json::from_str(&lines.next()?.ok()?).ok()
+    };
+    let hello = ask(json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{
+        "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}));
+    let mut out = vec![];
+    if hello.is_some() {
+        ask(json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
+        for (i, (name, args)) in calls.iter().enumerate() {
+            let r = ask(json!({"jsonrpc":"2.0","id":i + 1,"method":"tools/call",
+                "params":{"name":name,"arguments":args}}))
+            .unwrap();
+            let said = r["error"]["message"].as_str().or(r["result"]["content"][0]["text"].as_str());
+            out.push(said.unwrap().to_string());
+        }
+    }
+    drop(stdin);
+    let status = child.wait().unwrap();
+    if hello.is_none() {
+        let mut said = String::new();
+        child.stderr.take().unwrap().read_to_string(&mut said).unwrap();
+        assert!(!status.success(), "{said}");
+        return Err(said);
+    }
+    Ok(out)
+}
+
+#[cfg(unix)]
+fn mode(path: &std::path::Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    // SQLite's own files may not be there.
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+}
+
+/// The database, and what SQLite keeps beside it, read-only or not.
+#[cfg(unix)]
+fn lock_files(p: &Place, read_only: bool) {
+    for f in ["memory.db", "memory.db-wal", "memory.db-shm"] {
+        mode(&p.0.join("home").join(f), if read_only { 0o400 } else { 0o600 });
+    }
+}
+
+#[cfg(unix)]
+fn hooked(p: &Place, event: &str, prompt: &str) -> String {
+    let mut hook = p.command(&["hook", event]);
+    hook.env_remove("HIPPO_NAMESPACE");
+    let input = serde_json::json!({"session_id": "s", "cwd": p.0.join("shop"), "source": "startup", "prompt": prompt});
+    Place::output(hook, &input.to_string()).1
+}
+
 /// Root writes where nobody may: nothing to see then.
 #[cfg(unix)]
 #[test]
-fn a_read_only_database_is_read_and_says_what_to_do() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_read_only_store_says_so_and_serves_nothing_until_it_can_be_written() {
+    use serde_json::json;
     let p = Place::new("readonly");
     p.ok(&["remember", "The atlas API listens on port 8080"]);
     let home = p.0.join("home");
     let db = home.join("memory.db");
-    let mode = |path: &std::path::Path, m| {
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(m)).unwrap()
-    };
-    mode(&db, 0o400);
+    lock_files(&p, true);
     mode(&home, 0o500);
     if std::fs::write(home.join("probe"), "").is_ok() {
         mode(&home, 0o700);
         return;
     }
+    let server = served(&p, &[]);
+    let start = hooked(&p, "session-start", "");
+    let prompted = hooked(&p, "prompt", "which port does the atlas api listen on");
     let recalled = p.run(&["recall", "atlas api port"]);
-    let mut hook = p.command(&["hook", "prompt"]);
-    hook.env_remove("HIPPO_NAMESPACE");
-    let cwd = serde_json::json!(p.0.join("shop"));
-    let prompted = Place::output(
-        hook,
-        &format!(
-            "{{\"session_id\":\"s\",\"cwd\":{cwd},\"prompt\":\"Remember that the shop closes at six\"}}"
-        ),
-    );
-    let saved = p.run(&["remember", "The shop closes at six"]);
+    let doctor = p.run(&["doctor"]);
     mode(&home, 0o700);
-    mode(&db, 0o600);
-    assert!(recalled.0 && recalled.1.contains("port 8080"), "{recalled:?}");
-    assert!(prompted.1.contains("could not save") && prompted.1.contains("writable"), "{prompted:?}");
-    assert!(!saved.0 && saved.1.contains("writable") && saved.1.contains(db.to_str().unwrap()), "{saved:?}");
+    lock_files(&p, false);
+    let said = |s: &str| s.contains("writable") && s.contains(db.to_str().unwrap());
+    let server = server.unwrap_err();
+    assert!(said(&server), "{server}");
+    assert!(start.contains("not working") && said(&start) && !start.contains("8080"), "{start}");
+    assert!(!prompted.contains("8080"), "{prompted}");
+    for (ok, out) in [recalled, doctor] {
+        assert!(!ok && said(&out) && !out.contains("8080"), "{out}");
+    }
+    let got = served(
+        &p,
+        &[
+            ("remember", json!({"text":"The shop closes at six"})),
+            ("recall", json!({"query":"atlas api port"})),
+        ],
+    );
+    let got = got.unwrap();
+    assert!(got[0].starts_with("saved #") && got[1].contains("8080"), "{got:?}");
+}
+
+/// Only the file: it opens, as before, and every write says what to do.
+#[cfg(unix)]
+#[test]
+fn a_write_that_a_read_only_file_refuses_names_it() {
+    use serde_json::json;
+    let p = Place::new("readonly-file");
+    p.ok(&["remember", "The atlas API listens on port 8080"]);
+    let db = p.0.join("home/memory.db");
+    mode(&db, 0o400);
+    if std::fs::OpenOptions::new().append(true).open(&db).is_ok() {
+        return;
+    }
+    let got =
+        served(&p, &[("remember", json!({"text":"The shop closes at six"})), ("forget", json!({"id": 1}))]);
+    let doctor = p.run(&["doctor"]);
+    let saved = p.run(&["remember", "The shop closes at six"]);
+    lock_files(&p, false);
+    let said = |s: &str| s.contains("writable") && s.contains(db.to_str().unwrap());
+    let got = got.unwrap();
+    assert!(got.iter().all(|s| said(s)), "{got:?}");
+    assert!(!doctor.0 && said(&doctor.1), "{doctor:?}");
+    assert!(!saved.0 && said(&saved.1), "{saved:?}");
+}
+
+/// A sandbox that forbids writing, as agents run their commands in.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_store_a_sandbox_shuts_is_named() {
+    let p = Place::new("sandbox");
+    p.ok(&["remember", "The atlas API listens on port 8080"]);
+    let home = p.0.join("home");
+    let shut = format!("(version 1)(allow default)(deny file-write* (subpath {:?}))", home.to_str().unwrap());
+    let run = |args: &[&str]| {
+        let inner = p.command(args);
+        let mut c = Command::new("/usr/bin/sandbox-exec");
+        c.args(["-p", &shut]).arg(inner.get_program()).args(inner.get_args()).current_dir(p.0.join("shop"));
+        for (k, v) in inner.get_envs() {
+            match v {
+                Some(v) => c.env(k, v),
+                None => c.env_remove(k),
+            };
+        }
+        Place::output(c, "")
+    };
+    let (ok, said) = run(&["recall", "atlas api port"]);
+    // Inside a sandbox already, no other one starts.
+    if said.contains("sandbox_apply") {
+        return;
+    }
+    let db = home.join("memory.db");
+    assert!(!ok && said.contains("could not be opened") && said.contains(db.to_str().unwrap()), "{said}");
+    assert!(said.contains("if permissions or a sandbox forbid that"), "{said}");
+}
+
+#[test]
+fn where_all_that_is_close_has_ended_one_heading_says_so() {
+    let p = Place::new("ended");
+    p.ok(&["remember", "The atlas API listens on port 8080", "--expires", "1d"]);
+    let db = rusqlite::Connection::open(p.0.join("home/memory.db")).unwrap();
+    db.execute("UPDATE memories SET expires_at = 1", []).unwrap();
+    let said = p.ok(&["recall", "atlas api port"]);
+    assert!(said.starts_with("no memory matches; ended, not so any more:\n#1 The atlas API"), "{said}");
+    assert!(!said.contains("\nno memory"), "{said}");
 }

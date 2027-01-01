@@ -172,7 +172,7 @@ fn ok(s: String) -> Result<CallToolResult, McpError> {
 }
 
 fn err(e: impl std::fmt::Display) -> McpError {
-    McpError::internal_error(crate::engine::said_read_only_too(e.to_string()), None)
+    McpError::internal_error(e.to_string(), None)
 }
 
 pub use crate::day::date;
@@ -496,7 +496,7 @@ pub fn reply(
 }
 
 /// Above memories whose `expires` has passed.
-const ENDED: &str = "(ended, not so any more:)";
+pub const ENDED: &str = "(ended, not so any more:)";
 const MAX_ENDED: usize = 2;
 
 fn reply_and_ended(
@@ -1984,7 +1984,11 @@ impl ServerHandler for Hippo {
             return Self::unbroken(|| self.look_now(&a)).map(Into::into);
         }
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        self.tool_router.call(tcc).await
+        // Whichever tool writes: which file it is, and what to do.
+        self.tool_router.call(tcc).await.map_err(|mut x| {
+            x.message = crate::engine::said_read_only_too(x.message.into_owned()).into();
+            x
+        })
     }
 
     /// Newer clients (MCP 2026-07-28, Claude Code among them) open with this and
