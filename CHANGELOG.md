@@ -1,18 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.42.0
 
-### Added
-
-- **`hippo-mem lint` for CI and commit hooks.** `--check` ends with 1 if there are lines to look at and with 2 if lines could not be checked (a shallow clone, no git) or the command failed.
-  `--json` gives each name with its file, line, kind and the commit that removed it, and what was not checked. `<!-- hippo-lint-ignore -->` silences a line that is right as it stands. What it
-  warns about is unchanged ([details](docs/cli.md#check-your-notes-files)).
-
-### Changed
-
-- **`capture on`, `resume` and `never --remove` are refused in an agent's shell,** as `review accept` is: each lets more be saved or sent. The message gives the command to run in a terminal of your
-  own. `capture off`, `capture status`, `pause` and adding a word work there as before.
-- **`hippo-mem recall` shows the closest memories when nothing matches,** under "no memory matches; the closest", where it said `no memory`. `--json` and the exit status are as before.
+Mostly faults that somebody new to hippo-mem met in 0.41.0. The first three could hide or delete a note that you need.
 
 ### Fixed
 
@@ -23,11 +13,11 @@
 - **Saving dropped a note as "already known"** when it differed from another only in what hippo did not read: "before" and "after", `[a-z]` and `{a-z}`, `save!` and `save`, "5 M" and "5 m",
   a moved comma. A note is now "already known" only when it is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one
   final full stop. Anything else is stored, and the reply names the near one. So a note said again with another capital letter or a comma more is now stored twice; `tidy` proposes the two.
-- **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs, and
-  one with a word or two changed for others (another customer, region, day or direction), now go to the model's question.
 - **`hippo-mem forget <id>` deleted a note of another project,** for the whole team where it was shared, and said only "forgot". It now says whose the note is and asks in a terminal, and
   otherwise deletes nothing and gives the `--namespace` command, with the
   `--db`, `--restore` and `--with-older` you gave. `rules --add` and `--remove` do the same, and so does `tidy --all --merge` with another project's note.
+- **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs, and
+  one with a word or two changed for others (another customer, region, day or direction), now go to the model's question.
 - **Imported notes were never marked "may be outdated".** `import` now records the files, scripts and tools that a note names and that are there at that time. For notes imported before,
   run `hippo-mem import` again in the project: what is there then is watched from then on. What had gone by then is not reported.
 - **"The search service listens on port 9090 now, not 8080" stood beside the note that says 8080 as a second plain fact.** The old note is now marked `(superseded by #N)` when both are
@@ -45,6 +35,18 @@
 - **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.
 - **"These no longer hold, whatever a rule file read before says" read as if it overruled your own `CLAUDE.md`.** The heading now says only that the lines are no longer among your confirmed
   rules in hippo's rule file, and that your own instruction files stand as they are.
+
+### Added
+
+- **`hippo-mem lint` for CI and commit hooks.** `--check` ends with 1 if there are lines to look at and with 2 if lines could not be checked (a shallow clone, no git) or the command failed.
+  `--json` gives each name with its file, line, kind and the commit that removed it, and what was not checked. `<!-- hippo-lint-ignore -->` silences a line that is right as it stands. What it
+  warns about is unchanged ([details](docs/cli.md#check-your-notes-files)).
+
+### Changed
+
+- **`capture on`, `resume` and `never --remove` are refused in an agent's shell,** as `review accept` is: each lets more be saved or sent. The message gives the command to run in a terminal of your
+  own. `capture off`, `capture status`, `pause` and adding a word work there as before.
+- **`hippo-mem recall` shows the closest memories when nothing matches,** under "no memory matches; the closest", where it said `no memory`. `--json` and the exit status are as before.
 
 ## 0.41.0
 
