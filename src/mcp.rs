@@ -1521,6 +1521,10 @@ impl Hippo {
             return Err(McpError::invalid_params(why, None));
         }
         let mut e = self.seen();
+        // First of all: what another session has is not there for anything below.
+        let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
+        let id = self.session_id(&e, session);
+        e.session = Some(id.clone());
         let named = a.namespace.as_deref().is_some_and(|n| !n.trim().is_empty());
         let mut ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => self.ns(&e, Some(n)),
@@ -1547,9 +1551,6 @@ impl Hippo {
             }
         }
         self.team_sync(&mut e, &ns);
-        let session = a.expires.as_deref().is_some_and(|x| x.trim().eq_ignore_ascii_case("session"));
-        let id = self.session_id(&e, session);
-        e.session = Some(id.clone());
         let expiry = Expiry::parse(a.expires.as_deref().unwrap_or(""), Some(&id), e.clock())
             .map_err(|x| McpError::invalid_params(x.to_string(), None))?;
         let bad = |x: anyhow::Error| McpError::invalid_params(x.to_string(), None);
@@ -1741,6 +1742,7 @@ impl Hippo {
 
     fn recall_now(&self, mut a: RecallArgs) -> Result<CallToolResult, McpError> {
         let mut e = self.seen();
+        e.session = Some(self.session_id(&e, false));
         let (scope, aside) = self.search_scope(&e, a.namespace.clone()).map_err(err)?;
         if scope.contains(&self.namespace)
             && let Some((copy, more)) = self.team_ahead(&mut e)
@@ -1780,11 +1782,10 @@ impl Hippo {
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
         let mut e = self.seen();
-        // As the call before left it, unless the session is another by now.
         if let Some(id) = self.followed() {
             self.bring_along(&e, &id, false);
-            e.session = Some(id);
         }
+        e.session = Some(self.session_id(&e, false));
         let ns = self.ns(&e, a.namespace);
         let older = match a.older.as_deref().map(|o| Older::named(o).ok_or(o)).transpose() {
             Ok(o) => o,
@@ -1954,6 +1955,10 @@ impl Hippo {
             session: s("session"),
             agent: s("agent"),
         };
+        // Of the session notes, this session's only.
+        if self.client.is_none() {
+            e.session = Some(ask.session.to_string());
+        }
         let mut st = crate::session::load(home, ask.session, e.clock());
         let note = last::Note::begin(e.conn(), ask.session, &self.namespace, Via::Look);
         // Forgets what another session had.

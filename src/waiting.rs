@@ -162,6 +162,9 @@ pub fn put(e: &mut Engine, mut s: Save, run: Option<i64>) -> Result<Put> {
     s.avoid = s.avoid.filter(|a| !a.trim().is_empty() && !hit(&[a]).unwrap_or(true));
     s.quote = s.quote.as_deref().and_then(origin::quote).filter(|q| !hit(&[q]).unwrap_or(true));
     s.session = s.session.filter(|x| origin::real(x).is_some());
+    if let Some(r) = s.replaces.filter(|&r| e.anothers(r)) {
+        return Err(e.not_live(&s.ns, r));
+    }
     if s.replaces.is_none()
         && let Some(id) = e.known(&s.ns, &s.text, s.key.as_deref())?
     {
@@ -170,6 +173,7 @@ pub fn put(e: &mut Engine, mut s: Save, run: Option<i64>) -> Result<Put> {
     let c = e.conn();
     let same = |w: &Waiting| {
         w.save.ns == s.ns
+            && (w.save.ends_with.is_none() || w.save.ends_with == s.ends_with)
             && w.save.key == s.key
             && w.save.replaces == s.replaces
             && crate::tidy::same(&w.save.text, &s.text)
@@ -278,8 +282,11 @@ fn root(conn: &Connection, there: &[Waiting], w: &Waiting) -> Root {
             return Root::Memory(h);
         }
         if let Some(k) = s.key.as_deref().filter(|k| !playbook::is(Some(k), &s.text)) {
-            let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL ORDER BY id DESC";
-            let live = conn.query_row(q, params![s.ns, k], |r| r.get(0)).optional().ok().flatten();
+            // A key under which another session has a note is free.
+            let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+                       AND (session IS NULL OR session = ?3) ORDER BY id DESC";
+            let own = s.ends_with.as_ref().or(s.session.as_ref());
+            let live = conn.query_row(q, params![s.ns, k, own], |r| r.get(0)).optional().ok().flatten();
             return live.map_or_else(|| Root::Key(s.ns.clone(), k.into()), Root::Memory);
         }
         seen.push(w.id);
@@ -405,6 +412,9 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
         bail!("#{by} is a newer version of these steps. Look at it (hippo-mem list), then drop w{id}")
     }
     let at = if steps { live.map_or(Place::New, Place::Over) } else { place(e.conn(), &there, w) };
+    // The user's yes saves it as its own session would: another's note for a
+    // session only stays as it is.
+    let session = e.session.replace(s.ends_with.clone().or_else(|| s.session.clone()).unwrap_or_default());
     // Of the code as it is now, it says nothing.
     let (code, was, view) = (e.code.take(), std::mem::take(&mut e.source), e.view.take());
     let done = if steps {
@@ -418,7 +428,7 @@ pub fn accept(e: &mut Engine, id: i64) -> Result<Accepted> {
             Ok(new)
         })
     };
-    (e.code, e.source, e.view) = (code, was, view);
+    (e.code, e.source, e.view, e.session) = (code, was, view, session);
     let new = done?;
     // Beside a value that ends it holds itself.
     let former = if let Place::Former(h) = at { Some(h).filter(|h| *h != new) } else { None };
