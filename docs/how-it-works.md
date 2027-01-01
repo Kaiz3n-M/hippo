@@ -1879,28 +1879,33 @@ what Unicode 16.0 calls default-ignorable (shown as nothing). Newline and tab
 stay, and other line breaks become a newline. A few stay where they change how
 their neighbours look:
 
-- a joiner (ZWJ, ZWNJ), one at a time, between two characters of Arabic, an
-  Indic or a related script, and ZWJ between two emoji;
+- a joiner (ZWJ, ZWNJ), one at a time, after a character of Arabic, an Indic or
+  a related script, and ZWJ between two emoji;
 - a variation selector, one after a character that has that one (those for
-  U+E0100 and up only after a CJK ideograph);
-- the direction marks LRM, RLM and ALM, one at a time: they cannot reorder the
-  text around them, as embeddings, overrides and isolates can, which all go;
+  U+E0100 and up only after a CJK ideograph; after a digit only in a keycap);
+- the direction marks LRM, RLM and ALM, one at a time, in a line that has
+  Hebrew, Arabic or another script written from right to left: they cannot
+  reorder the text around them, as embeddings, overrides and isolates can, which
+  all go;
 - the tag characters of the flags of England, Scotland and Wales, and no others;
 - the empty Braille pattern between other Braille.
 
-Of the selectors from U+E0100 up, a text with more than four loses all: with one
+Of the selectors from U+E0100 up, a text with more than eight loses all: with one
 of 240 after each ideograph a whole message could hide there. What stays can
-still carry a little that is not seen, such as the choice between two joiners.
+still carry a little that is not seen, such as the choice between two joiners
+after an Arabic letter: a code that says nothing to an agent unless a text that
+you do see tells it how to read it.
 
-Zero-width spaces and soft hyphens go, as they do at import. A joiner at the end
-of a word, as in an old way of writing some Malayalam letters, goes too.
+Zero-width spaces and soft hyphens go, as they do at import, also in Thai and
+Khmer, where they only say where a line may break.
 
 This is done to the text, key, tags and cues of what is saved or read in, and
 again to what is shown, for what older versions stored: the terminal, the hooks,
 the replies and errors of the MCP server, the memory page, error messages and
 the exports. Names of projects and of namespaces are stored as they are, since a
 memory is found by them; they are cleaned where they are shown, and a JSON or
-Markdown export carries an old name as it is. A line of a team file is left as it
+Markdown export carries an old name whole, what is not seen in it written as
+`\u200b` is in JSON, so that an import finds the project again. A line of a team file is left as it
 is written: only the copy in your store is clean, so that old and new versions do
 not rewrite each other's.
 

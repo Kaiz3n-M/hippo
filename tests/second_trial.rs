@@ -382,3 +382,21 @@ fn a_tool_says_nothing_that_acts_or_hides_in_a_reply_or_an_error() {
     drop(to);
     child.wait().unwrap();
 }
+
+/// A project is found by its name: an export that lost what is not seen in it
+/// would bring the notes back where nobody looks for them.
+#[test]
+fn an_export_brings_a_project_back_under_the_name_it_had() {
+    let name = "sh\u{200b}op \u{d15}\u{d4d}\u{200d}";
+    for format in ["jsonl", "markdown"] {
+        let (from, to) = (dir(&format!("from-{format}")), dir(&format!("to-{format}")));
+        run(&from.0, &["-n", name, "remember", "The till listens on port 9"]);
+        let whole = run(&from.0, &["export", "--format", format]);
+        assert!(!whole.contains('\u{200b}') && whole.contains("sh\\u200bop"), "{whole}");
+        let file = to.0.join(if format == "jsonl" { "x.jsonl" } else { "x.md" });
+        std::fs::write(&file, whole.trim_end().rsplit_once('\n').unwrap().0).unwrap();
+        run(&to.0, &["import", file.to_str().unwrap()]);
+        let list = run(&to.0, &["-n", name, "list"]);
+        assert!(list.contains("port 9"), "{format}: {list}");
+    }
+}

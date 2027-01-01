@@ -43,8 +43,15 @@ impl Place {
 
     fn ok(&self, args: &[&str]) -> String {
         let (ok, said) = Self::output(self.command(args));
-        assert!(ok, "{args:?}: {said}");
+        assert!(ok || Self::only_no_claude(args, &said), "{args:?}: {said}");
         said
+    }
+
+    /// Where Claude Code is not installed, as on GitHub, its hooks are set up
+    /// and the command ends with an error about its server.
+    fn only_no_claude(args: &[&str], said: &str) -> bool {
+        args.starts_with(&["setup", "claude-code"])
+            && said.contains("NOT registered, `claude` is not on PATH")
     }
 
     fn agent(&self, args: &[&str]) -> (bool, String) {
@@ -495,7 +502,7 @@ fn uninstall_brings_back_nothing_deleted_since_setup() {
             let mut c = p.command(args);
             c.env("APPDATA", p.0.join("AppData/Roaming"));
             let (ok, said) = Place::output(c);
-            assert!(ok, "{args:?}: {said}");
+            assert!(ok || Place::only_no_claude(args, &said), "{args:?}: {said}");
         };
         run(&["setup", agent]);
         let now = std::fs::read_to_string(&path).unwrap();

@@ -20,7 +20,7 @@ const CLOSE: &str = "<!-- /hippo -->";
 
 /// A record as a comment: no ">" in it, which could end the comment.
 fn comment(v: &Value) -> String {
-    format!("{OPEN}{} -->", v.to_string().replace('>', "\\u003e"))
+    format!("{OPEN}{} -->", crate::visible::escaped(&v.to_string()).replace('>', "\\u003e"))
 }
 
 fn kind(v: &Value) -> (u8, &'static str) {
