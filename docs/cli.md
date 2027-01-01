@@ -9,7 +9,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 |---|---|
 | `hippo-mem serve` | run the MCP server on stdio (what agents start), or over HTTP with `--http` |
 | `hippo-mem remember "<text>"` | store a memory (`--key` for a keyed fact, `--global` for a fact about you, `--cue "what car do I own?"` for another way you may ask for it, `--expires 7d` for one that stops being recalled; see [Expiring memories](#expiring-and-session-memories)) |
-| `hippo-mem recall "<question>"` | search, as the agent would; `--scores` shows scores, `--explain` every score part with no threshold |
+| `hippo-mem recall "<question>"` | search; shows what matches and, when nothing does, the closest memories under "no memory matches; the closest" (`no memory` with `HIPPO_STRICT=1`; `--json` lists matches only). An agent's `recall` [also gets close ones beside the matches](#mcp-tools); `--scores` shows scores, `--explain` every score part with no threshold |
 | `hippo-mem list` | most recent memories of this project (`-n global` for yours), with when each expiring one stops |
 | `hippo-mem show <id>` | one memory with everything known about it: day, project, key, tags, how it was saved, session, the words it rests on, commit, what it replaced, whether it was shown lately; see [Where a memory came from](#where-a-memory-came-from) |
 | `hippo-mem me` | what hippo-mem knows about you, from the memories every project gets, in groups; see [What it knows about you](#what-it-knows-about-you) |

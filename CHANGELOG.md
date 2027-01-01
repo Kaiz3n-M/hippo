@@ -6,9 +6,11 @@
 
 - **`capture on`, `resume` and `never --remove` are refused in an agent's shell,** as `review accept` is: each lets more be saved or sent. The message gives the command to run in a terminal of your
   own. `capture off`, `capture status`, `pause` and adding a word work there as before.
+- **`hippo-mem recall` shows the closest memories when nothing matches,** under "no memory matches; the closest", where it said `no memory`. `--json` and the exit status are as before.
 
 ### Fixed
 
+- **The docs said that close matches are marked as possibly not answering.** An agent's `recall` gets them without a mark.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
 - **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.

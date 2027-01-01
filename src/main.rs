@@ -3077,7 +3077,13 @@ async fn run() -> Result<()> {
             let hits = engine.recall(&scope, &query, k)?;
             let books = mcp::playbooks(&mut engine, &scope, &query, None)?;
             if hits.is_empty() && books.is_none() && !json {
-                println!("no memory");
+                // Where nothing matches, an agent gets the closest: so does a person, told which they are.
+                let close = mcp::reply(&mut engine, &scope, &query, Some(k), None)?;
+                if close == "no memory" {
+                    println!("no memory");
+                } else {
+                    println!("no memory matches; the closest:\n{close}");
+                }
             }
             let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
             let ids = hits.iter().map(|h| h.memory.id).collect();

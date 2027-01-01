@@ -93,3 +93,18 @@ fn an_agents_shell_cannot_widen_what_is_saved_or_sent() {
     assert!(p.ok(&["resume"]).contains("on again"));
     assert!(p.ok(&["never", "--remove", "salary"]).contains("removed"));
 }
+
+#[test]
+fn recall_shows_the_closest_to_a_person_too() {
+    let p = Place::new("close");
+    assert_eq!(p.ok(&["recall", "which port"]).trim(), "no memory");
+    p.ok(&["remember", "The atlas API listens on port 8080"]);
+    let said = p.ok(&["recall", "staging database password"]);
+    assert!(said.starts_with("no memory matches; the closest:\n#1 The atlas API"), "{said}");
+    let v: serde_json::Value =
+        serde_json::from_str(&p.ok(&["recall", "staging database password", "--json"])).unwrap();
+    assert_eq!(v["memories"], serde_json::json!([]));
+    let mut strict = p.command(&["recall", "staging database password"]);
+    strict.env("HIPPO_STRICT", "1");
+    assert_eq!(Place::output(strict, "").1.trim(), "no memory");
+}

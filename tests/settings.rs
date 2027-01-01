@@ -284,11 +284,12 @@ fn the_threshold_counts_on_every_way_in() {
         (&[("HIPPO_NO_MODEL", "1"), ("HIPPO_THRESHOLD", "0.4")][..], true),
         (&[("HIPPO_NO_MODEL", "1"), ("HIPPO_THRESHOLD", "9")][..], false),
     ] {
-        // Without it the server adds what is close to what matches.
+        // Without it the server adds what is close to what matches, and the command
+        // shows that where nothing matches.
         let strict: Vec<_> = env.iter().copied().chain([("HIPPO_STRICT", "1")]).collect();
         for (way, out) in [
             ("hook", t.hook(PORT, env)),
-            ("command", t.run(&["recall", PORT], "", env)),
+            ("command", t.run(&["recall", PORT], "", &strict)),
             ("server", t.stdio(PORT, &strict)),
             ("http", t.http(PORT, &strict)),
         ] {
@@ -305,7 +306,7 @@ fn the_threshold_counts_on_every_way_in() {
 #[test]
 fn a_low_threshold_does_not_let_everything_into_a_prompt() {
     let t = Home::new("low");
-    let env = [("HIPPO_THRESHOLD", "-9")];
+    let env = [("HIPPO_THRESHOLD", "-9"), ("HIPPO_STRICT", "1")];
     for ask in ["say it about berlin and copilot", "what is the vet of production"] {
         assert_eq!(t.run(&["recall", ask], "", &env).trim(), "no memory", "{ask}");
         assert_eq!(t.hook(ask, &env), "", "{ask}");
@@ -330,7 +331,7 @@ fn the_other_settings_count_on_every_way_in() {
             let strict: Vec<_> = env.iter().copied().chain([("HIPPO_STRICT", "1")]).collect();
             for (way, out) in [
                 ("hook", t.hook(ask, env)),
-                ("command", t.run(&["recall", ask], "", env)),
+                ("command", t.run(&["recall", ask], "", &strict)),
                 ("server", t.stdio(ask, &strict)),
             ] {
                 if out.contains(NOTES[note]) != want {

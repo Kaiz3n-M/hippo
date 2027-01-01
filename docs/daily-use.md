@@ -15,8 +15,9 @@ hippo-mem  ← #200 [user.city] User moved from London to Berlin in September; l
 
 In Claude Code, Codex and Gemini CLI, hooks do this on every prompt without
 anyone calling a tool, and add nothing when no memory clears the threshold. When
-the agent itself calls `recall`, it also gets the closest memories, and is told
-that they may not answer.
+the agent itself calls `recall`, it also gets the closest memories, after those
+that match and with no mark on them; the tool's description tells it that not all
+of them answer.
 
 ## Why hippo-mem works this way
 
