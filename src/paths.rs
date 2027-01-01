@@ -180,7 +180,7 @@ const LABEL: usize = 160;
 fn label(globs: &str) -> String {
     let globs: String = globs.chars().filter(|c| *c == '\n' || !c.is_control()).collect();
     let words = secrets::redact(&globs.replace('\n', ", ")).0;
-    if inject::flag(&words).is_some() {
+    if inject::flag(&words).is_some() || globs.lines().any(|g| inject::key(Some(g)).is_some()) {
         return "(only for some files)".into();
     }
     let all: Vec<&str> = words.split(", ").collect();

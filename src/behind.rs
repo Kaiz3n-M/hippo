@@ -5,6 +5,7 @@ use crate::engine::{Engine, Memory};
 use crate::mcp;
 use crate::model::capture;
 use anyhow::Result;
+use rusqlite::OptionalExtension;
 use std::io::{BufRead, Write};
 
 /// What becomes of the older ones.
@@ -42,6 +43,46 @@ pub fn of(e: &Engine, ids: &[i64]) -> Result<Vec<Memory>> {
     }
     found.sort_by_key(|m| std::cmp::Reverse((m.created_at, m.id)));
     Ok(found)
+}
+
+/// Of `ids`, those that something took the place of which holds now, with that.
+/// Who gives such a number read the note before it was changed.
+pub fn replaced(e: &Engine, ids: &[i64]) -> Result<Vec<(i64, i64, String)>> {
+    let mut v = Vec::new();
+    for &id in ids {
+        if let Some(now) = now(e, id)?.filter(|m| !ids.contains(&m.1.id)) {
+            v.push((id, now.1.id, mcp::line(&now.1)));
+        }
+    }
+    Ok(v)
+}
+
+/// What holds now in the place of `id`, and its namespace; None if `id` itself
+/// holds, or is not here.
+pub fn now(e: &Engine, id: i64) -> Result<Option<(String, Memory)>> {
+    if e.stored(id)?.is_none() {
+        return Ok(None);
+    }
+    let q = "WITH RECURSIVE n(id) AS (SELECT superseded_by FROM memories WHERE id = ?1
+                 UNION SELECT m.superseded_by FROM memories m JOIN n ON m.id = n.id)
+             SELECT m.namespace, m.id FROM n JOIN memories m ON m.id = n.id AND m.superseded_by IS NULL";
+    let mut q = e.conn().prepare_cached(q)?;
+    let found: Option<(String, i64)> = q.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((ns, now)) = found else { return Ok(None) };
+    Ok(e.stored(now)?.map(|m| (ns, m)))
+}
+
+pub fn replaced_said(v: &[(i64, i64, String)]) -> String {
+    v.iter()
+        .map(|(old, _, now)| format!("  #{old} was replaced. Now this holds: {now}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Whether the old version alone is to go, asked on a terminal.
+pub fn meant_old(said: &str, input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
+    write!(out, "{said}\nDelete only the old version, which your agent does not get any more? [y/N] ")?;
+    yes(input, out)
 }
 
 /// What a call to delete names, and all that stands behind it, each with whether it holds.
@@ -283,6 +324,10 @@ pub fn ask(older: &[Memory], input: &mut dyn BufRead, out: &mut dyn Write) -> Re
 /// it is to go on, asked on a terminal.
 pub fn meant(said: &str, input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
     write!(out, "The team has just changed what this command means.\n{said}\nGo on with this? [y/N] ")?;
+    yes(input, out)
+}
+
+fn yes(input: &mut dyn BufRead, out: &mut dyn Write) -> Result<bool> {
     out.flush()?;
     let mut l = String::new();
     input.read_line(&mut l)?;

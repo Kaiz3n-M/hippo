@@ -6,7 +6,7 @@
 pub fn word(name: &str) -> Option<String> {
     let bare = |c: char| c.is_ascii_alphanumeric() || "._-/".contains(c);
     let fine = |c: char| c.is_alphanumeric() || " ._-/@+:,".contains(c);
-    if name.trim().is_empty() || !name.chars().all(fine) {
+    if name.trim().is_empty() || !name.chars().all(fine) || instructs(name) {
         return None;
     }
     // PowerShell parts `-a.b` at the dot, so a dash in front takes quotes.
@@ -57,6 +57,11 @@ pub fn sentence(text: &str) -> Option<String> {
     Some(if text.starts_with('-') { format!("-- {quoted}") } else { quoted })
 }
 
+/// A folder, a remote or an import can have any name, and agents read these sentences.
+fn instructs(name: &str) -> bool {
+    crate::inject::key(Some(name)).is_some()
+}
+
 /// Signs that take no room or turn the text round.
 fn unseen(c: char) -> bool {
     matches!(c,
@@ -85,7 +90,10 @@ pub fn seen(name: &str) -> String {
 
 /// `seen`, in quotes.
 pub fn told(name: &str) -> String {
-    format!("\"{}\"", seen(name))
+    if instructs(name) {
+        return "a name that reads like an instruction".into();
+    }
+    format!("\"{}\"", crate::limits::key_shown(&seen(name)))
 }
 
 #[cfg(test)]

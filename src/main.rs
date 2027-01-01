@@ -23,6 +23,7 @@ mod dialog;
 mod embed;
 mod engine;
 mod everywhere;
+mod fields;
 mod first;
 mod general;
 mod glossary;
@@ -38,6 +39,7 @@ mod json;
 mod jsonc;
 mod lang;
 mod last;
+mod limits;
 mod links;
 mod lint;
 mod look;
@@ -3062,7 +3064,7 @@ async fn run() -> Result<()> {
             for g in &globs {
                 anyhow::ensure!(!never::hit(engine.conn(), &[target], &[g])?, never::Refused);
             }
-            if let Some(why) = mcp::too_long(&text) {
+            if let Some(why) = limits::refuse(&text, key.as_deref(), &[]) {
                 anyhow::bail!(why);
             }
             let shared_root = match (&repo, share) {
@@ -3137,7 +3139,7 @@ async fn run() -> Result<()> {
                     format!("redacted {}: the value was not stored", secrets::describe(&o.redacted)),
                 );
             }
-            if let Some(why) = inject::flag(&text).or_else(|| inject::key(key.as_deref())) {
+            if let Some(why) = inject::memory(&text, key.as_deref(), &[]) {
                 eprintln_or(
                     json,
                     format!(
@@ -3394,6 +3396,23 @@ async fn run() -> Result<()> {
                 println!("nothing was deleted");
                 return Ok(());
             }
+            // By a number that was read before the note was edited, its old version would
+            // go and the note stay.
+            let numbers: Vec<i64> = given.iter().filter_map(|g| number(g)).collect();
+            let replaced = behind::replaced(&engine, &numbers)?;
+            if !replaced.is_empty() && !with_older {
+                let said = behind::replaced_said(&replaced);
+                let (old, now) = (&replaced[0].0, &replaced[0].1);
+                anyhow::ensure!(
+                    person && !restore,
+                    "nothing is deleted yet:\n{said}\nWhat holds now goes with: hippo-mem forget {now}. Only the old \
+                     version, with what it had replaced: hippo-mem forget {old} --with-older"
+                );
+                if !behind::meant_old(&said, &mut std::io::stdin().lock(), &mut visible::stdout())? {
+                    println!("nothing was deleted");
+                    return Ok(());
+                }
+            }
             let mut older = if with_older || restore { vec![] } else { behind::of(&engine, &ids)? };
             // A key is a fact with its history.
             older.retain(|m| m.key.as_ref().is_none_or(|k| !given.contains(k)));
@@ -3463,6 +3482,9 @@ async fn run() -> Result<()> {
             let reach = reach::after(&engine, Some(&home()), before, &named_waits);
             let lines = if by_about { reach.about_lines() } else { reach.lines() };
             lines.iter().for_each(|l| println!("{l}"));
+            if !replaced.is_empty() {
+                println!("Still there:\n{}", behind::replaced_said(&replaced));
+            }
             anyhow::ensure!(!none, "nothing was deleted");
         }
         Cmd::Rules { add, remove, all, review, suggest, outdated, hint } => {
@@ -3615,6 +3637,9 @@ async fn run() -> Result<()> {
                 if r.redacted > 0 {
                     println!("masked secrets in {} of them ([redacted] replaces each value)", r.redacted);
                 }
+                if r.cut > 0 {
+                    println!("{}", limits::cut(r.cut));
+                }
             };
             let mut rest = Vec::new();
             for p in paths.iter().filter(|_| !show) {
@@ -3692,10 +3717,13 @@ async fn run() -> Result<()> {
                 }
                 return Ok(());
             }
-            let import::Done { masked, replaced } = import::apply(&mut engine, &ask, &plan)?;
+            let import::Done { masked, cut, replaced } = import::apply(&mut engine, &ask, &plan)?;
             println!("imported {} memories ({} already known)", plan.new.len(), plan.known);
             if masked > 0 {
                 println!("masked secrets in {masked} of them ([redacted] replaces each value)");
+            }
+            if cut > 0 {
+                println!("{}", limits::cut(cut));
             }
             if !replaced.is_empty() {
                 println!("replaced {}, kept in the history:", replaced.len());

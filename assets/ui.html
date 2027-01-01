@@ -290,7 +290,12 @@ async function api(path, body) {
       : { method: "POST", headers: { "x-hippo-token": token, "content-type": "application/json" }, body: JSON.stringify(body) });
   } catch { throw new Error("hippo-mem has stopped. To start it again, run hippo-mem ui --open in a terminal."); }
   if (r.status === 401) throw new Error("This link has expired. For a new one, run hippo-mem ui --open in a terminal.");
-  if (!r.ok) throw new Error(await r.text());
+  if (!r.ok) {
+    const t = await r.text();
+    let v = {};
+    if (r.status === 409) try { v = JSON.parse(t); } catch { /* a sentence */ }
+    throw Object.assign(new Error(v.error || t), { now: v.now });
+  }
   return r.json();
 }
 const inNs = (path, more = "") => api(`${path}?ns=${encodeURIComponent(S.ns)}${more}`);
@@ -975,41 +980,50 @@ function about(t, opener) {
     el("div", { class: "words big" }, t.alone ? t.label : titled(t)), el("p", { class: "soft", style: "margin:6px 0 14px" }, t.alone ? `${mems(ms.length)} that share no tool, file or topic ${S.spaces.length && D.plan?.rest ? "shown on the map" : "with another"}.` : `${mems(ms.length)} ${and(kinds)}.`), some(ms, 40, (m) => entry(m, brief(m.date))));
   marks(); $("open").focus({ preventScroll: true });
 }
-function show(id, opener) {
+/** `id`, opened; with `said` above it, when it is not what was clicked on. */
+function show(id, opener, said) {
   let m = D.all.get(id);
   while (m?.replaced_by) m = D.all.get(m.replaced_by);
   if (!m) return;
   if (opener && !$("open").contains(opener)) { from = opener; back = null; }
   S.open = m.id; S.hub = null;
   const say = el("p", { class: "err", role: "alert", style: "margin-top:12px" });
-  const run = (fn) => async (e) => { const b = e.currentTarget; b.disabled = true; say.textContent = ""; try { await fn(); } catch (x) { say.textContent = x.message; b.disabled = false; } };
+  const run = (fn) => async (e) => { const b = e.currentTarget; b.disabled = true; say.textContent = ""; try { await fn(); } catch (x) { if (x.now) return stale(x); say.textContent = x.message; b.disabled = false; } };
+  // Edited elsewhere meanwhile: what it says now, and nothing is done to that unasked.
+  const stale = async (x) => { await again(); show(x.now.id, null, `${x.message} This is what it says now. If you still want to change or delete it, choose again.`); };
   const again = async (id) => { const top = $("main").querySelector(".scroll")?.scrollTop; shutQuiet(); await refresh(); frame(); if (id) S.open = id; await draw(); const s = $("main").querySelector(".scroll"); if (s && top) s.scrollTop = top; if (id) show(id); };
   const shutQuiet = () => { $("open").hidden = true; S.open = null; back = null; };
   const long = m.text.length > 170 || m.text.includes("\n");
   const body = el("div", {}, words(m.text, "big" + (long ? " long" : "")));
 
   const edit = btn("ib", () => {
-    const ta = el("textarea", { "aria-label": "Memory text", rows: Math.min(16, Math.max(6, m.text.length / 38 | 0)) }); ta.value = m.text;
+    $("open").querySelector(".was")?.remove();
+    let of = m;
+    const since = el("div", {}), ta = el("textarea", { "aria-label": "Memory text", rows: Math.min(16, Math.max(6, m.text.length / 38 | 0)) }); ta.value = m.text;
     const save = btn("btn go", run(async () => {
       if (!ta.value.trim()) throw new Error("Write something, or delete the memory instead.");
-      if (ta.value === m.text) return show(m.id);
-      const r = await api("/api/edit", { id: m.id, ns: m.namespace, text: ta.value }).catch((x) => {
+      if (ta.value === of.text) return of === m ? show(m.id) : again(of.id);
+      const r = await api("/api/edit", { id: of.id, ns: of.namespace, text: ta.value }).catch((x) => {
+        // What was written stays: the person sees both, and chooses.
+        if (x.now) { of = x.now; save.textContent = "Save mine instead"; since.replaceChildren(el("p", { class: "err", role: "alert" }, "Not saved: this memory has changed since you opened it. It says now:"), words(of.text), el("p", { class: "small", style: "margin:8px 0" }, "Yours:")); save.disabled = false; cancel.textContent = "Keep that one"; return null; }
         if (!m.text.startsWith("Playbook: ")) throw x;
         throw new Error(`Not saved. A how-to needs its name, a “When:” line and numbered steps, one or more with the exact command. hippo-mem says: ${x.message}`);
       });
+      if (!r) return;
       await again(r.id);
       $("say").textContent = "Saved";
       if (r.redacted?.length) $("open").querySelector(".note").textContent = `Saved. It held a secret (${r.redacted.join(", ")}), so hippo-mem replaced that part with [redacted].`;
     }), "Save");
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save.click(); if (e.key === "Escape") { e.stopPropagation(); show(m.id); } });
-    body.replaceChildren(ta, el("p", { class: "small", style: "margin-top:8px" }, "Your agent gets the new text from now on. The old text stays under “How it changed”."), el("div", { class: "acts" }, save, btn("btn", () => show(m.id), "Cancel")), say);
+    const cancel = btn("btn", run(async () => { if (of === m) show(m.id); else await again(of.id); }), "Cancel");
+    body.replaceChildren(since, ta, el("p", { class: "small", style: "margin-top:8px" }, "Your agent gets the new text from now on. The old text stays under “How it changed”."), el("div", { class: "acts" }, save, cancel), say);
     ta.focus();
   }, icon("edit"), "Edit");
   const del = btn("ib d", async () => {
     if (body.querySelector(".ask-first") || del.disabled) return;
     del.disabled = true;
     let n, old;
-    try { ({ older: n, again: old } = await api("/api/behind", { id: m.id, ns: m.namespace })); } catch (x) { say.textContent = x.message; body.append(say); return; } finally { del.disabled = false; }
+    try { ({ older: n, again: old } = await api("/api/behind", { id: m.id, ns: m.namespace })); } catch (x) { if (x.now) return stale(x); say.textContent = x.message; body.append(say); return; } finally { del.disabled = false; }
     const go = (restore) => run(async () => { const { left, again: back, lost, alone, elsewhere = [] } = await api("/api/forget", { id: m.id, ns: m.namespace, restore }); await again(); const what = (back?.length ? `. Your agent gets this again: “${back[0]}”` : restore ? ". Nothing older holds again" : "") + (lost?.length ? `. Not brought back, as a teammate replaced it or took it back since: “${lost[0]}”` : "") + (alone?.length ? ". Only you have it, as a teammate had taken it back" : ""); $("say").textContent = ["Deleted" + what + but(left), ...elsewhere].join(" "); if (left || lost?.length || alone?.length || elsewhere.length) {
       const p = el("p", { role: "status" }, "Deleted" + what + but(left));
       const share = alone?.length ? btn("btn", async (e) => { const b = e.currentTarget; b.disabled = true; try { for (const id of alone) await api("/api/share", { id, ns: m.namespace, share: true }); p.textContent = $("say").textContent = "Shared with your team again"; b.remove(); await refresh(); } catch (x) { p.textContent = x.message; b.disabled = false; } }, "Share with team") : null;
@@ -1024,7 +1038,7 @@ function show(id, opener) {
   const facts = [["Saved", day(m.date)], m.said ? ["From", cap(m.said)] : null, SOURCE[m.source] ? ["Saved by", SOURCE[m.source].startsWith("hippo") ? SOURCE[m.source] : cap(SOURCE[m.source])] : null, ["Project", m.namespace === S.global ? "All, because it is about you" : m.namespace], m.expires ? ["Kept", m.expires] : null, m.only ? ["Files", cap(m.only)] : null,
     team ? ["Team", [m.shared ? "Shared through git " : "Only you have it ", btn("btn", run(async () => { await api("/api/share", { id: m.id, ns: m.namespace, share: !m.shared }); await again(m.id); $("say").textContent = m.shared ? "No longer shared" : "Shared"; }), m.shared ? "Stop sharing" : "Share with team")]] : null,
     mine.length ? ["About", mine.map(tag)] : null].filter(Boolean);
-  const kids = [body, el("p", { class: "note soft", role: "status" }), el("dl", { class: "pr" }, facts.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)])), say];
+  const kids = [said && el("p", { class: "err was", role: "alert", style: "margin-bottom:12px" }, said), body, el("p", { class: "note soft", role: "status" }), el("dl", { class: "pr" }, facts.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)])), say];
   if (m.past.length) kids.push(el("h2", {}, "How it changed"), story(m));
   const ties = connected(m);
   if (ties.length) kids.push(el("h2", {}, `Connected memories`), some(ties, 6, ([o, w]) => entry(o, w)));
@@ -1147,7 +1161,7 @@ async function tidy() {
   col.append(el("p", { class: "lead" }, "Your agent works better without repeats and outdated facts. Nothing changes until you choose."));
   const item = (kids, acts) => {
     const say = el("p", { class: "err", role: "alert" });
-    const run = (fn) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await fn(); await refresh(); frame(); await tidy(); $("say").textContent = "Done"; $("main").focus(); } catch (x) { say.textContent = x.message; b.disabled = false; } };
+    const run = (fn) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await fn(); await refresh(); frame(); await tidy(); $("say").textContent = "Done"; $("main").focus(); } catch (x) { if (x.now) { await refresh(); frame(); await tidy(); return show(x.now.id, null, `${x.message} This is what it says now.`); } say.textContent = x.message; b.disabled = false; } };
     return el("section", { class: "item" }, kids, el("div", { class: "acts" }, acts(run)), say);
   };
   const pair = (rows) => el("dl", { class: "pair" }, rows.map(([a, b]) => [el("dt", {}, a), el("dd", {}, b)]));

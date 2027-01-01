@@ -805,6 +805,8 @@ pub struct RememberOutcome {
     pub similar: Vec<(i64, String, f32)>,
     /// Kinds of secret whose values were replaced by `secrets::MASK` before storing.
     pub redacted: Vec<&'static str>,
+    /// Whether its key or a tag was too long and is cut (`limits`).
+    pub cut: bool,
 }
 
 impl RememberOutcome {
@@ -885,6 +887,8 @@ struct Prepared {
     key: Option<String>,
     tags: Vec<String>,
     redacted: Vec<&'static str>,
+    /// See `RememberOutcome::cut`.
+    cut: bool,
     /// `search` with glossary hints, as it is embedded and stored.
     indexed: String,
     q: Query,
@@ -4707,8 +4711,12 @@ impl Engine {
                     off_record::scrub_closed(t);
                 }
                 tags.retain(|t| !t.is_empty());
-                let secrets::Clean { text, key, tags, kinds: redacted } =
+                let secrets::Clean { text, key, mut tags, kinds: redacted } =
                     secrets::redact_memory(said.trim(), key, &tags);
+                // Whoever saves by hand was told before (`limits::refuse`).
+                let short = key.as_deref().map(|k| self.key_kept(it.ns, k));
+                let cut = crate::limits::tags(&mut tags) | (short != key);
+                let key = short;
                 let search = searched(&text, key.as_deref()).into_owned();
                 let indexed = self.index_text(&search);
                 let sig = text::words(&indexed).into_iter().map(|(_, stem)| stem).collect();
@@ -4731,6 +4739,7 @@ impl Engine {
                     key,
                     tags,
                     redacted,
+                    cut,
                     indexed,
                     stored_emb: vec![],
                     sig,
@@ -4798,7 +4807,7 @@ impl Engine {
             return Err(crate::never::Refused.into());
         }
         let text_in = p.text.as_str();
-        let redacted = p.redacted;
+        let (redacted, cut) = (p.redacted, p.cut);
         let key = p.key.as_deref();
         let model = self.embed_tag_for(key, text_in);
         // Its notes and its playbooks are separate indexes; a memory may
@@ -4864,6 +4873,7 @@ impl Engine {
                 duplicate_of: Some(d),
                 superseded,
                 redacted,
+                cut,
                 ..Default::default()
             });
         }
@@ -4976,6 +4986,7 @@ impl Engine {
             superseded: to_supersede,
             similar,
             redacted,
+            cut,
         })
     }
 
@@ -6134,12 +6145,28 @@ impl Engine {
         self.scrub([])
     }
 
+    /// As another process that opens the store.
+    #[cfg(test)]
+    pub fn indexes_clear(&mut self) {
+        self.indexes.clear();
+    }
+
+    /// `key` as it is stored in `ns`: one that is too long is cut (`limits::key`),
+    /// unless an older version has a memory under it, which this is then about.
+    pub fn key_kept(&self, ns: &str, key: &str) -> String {
+        let short = crate::limits::key(key);
+        let q = "SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL";
+        let there = || (self.conn.prepare_cached(q)).and_then(|mut q| q.exists(params![ns, key]));
+        if short != key && there().unwrap_or(false) { key.to_string() } else { short.into_owned() }
+    }
+
     /// The live memory that saving `text` would find already stored (the
     /// check `save` makes), without saving or embedding anything.
     pub fn known(&mut self, ns: &str, text: &str, key: Option<&str>) -> Result<Option<i64>> {
         let (text, key) = (visible::text(text), key.map(visible::text));
         let text = off_record::strip_closed(&text);
         let secrets::Clean { text, key, .. } = secrets::redact_memory(text.trim(), key.as_deref(), &[]);
+        let key = key.map(|k| self.key_kept(ns, &k));
         let key = key.as_deref();
         let words = text::words(&self.index_text(&searched(&text, key)));
         let hidden = self.hidden()?;
@@ -7110,7 +7137,7 @@ fn prune(v: &mut Vec<(f32, u32)>, keep: usize, err: f32) -> f32 {
     cut
 }
 
-fn split_tags(s: &str) -> Vec<String> {
+pub(crate) fn split_tags(s: &str) -> Vec<String> {
     s.split(',').map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect()
 }
 

@@ -1172,6 +1172,23 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
+/// Whether the repository at `root` has one of `commits`. Nothing is fetched for it.
+pub fn has_any(root: &Path, commits: &[String]) -> bool {
+    let commits: Vec<&String> = commits.iter().filter(|c| is_sha(c)).collect();
+    if commits.is_empty() {
+        return false;
+    }
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["rev-list", "--no-walk", "--ignore-missing"])
+        .args(commits)
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .stderr(std::process::Stdio::null())
+        .output();
+    o.is_ok_and(|o| o.status.success() && !o.stdout.is_empty())
+}
+
 /// Renames between `commit` and the working tree: old path -> new path.
 fn renames(root: &Path, commit: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();

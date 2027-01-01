@@ -16,7 +16,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem review [on\|off\|accept <id>\|drop <id>]` | off by default: what your agent saves by itself waits for your yes; see [Review before saving](#review-before-saving) |
 | `hippo-mem history <id, key or words>` | the values a fact had, oldest first; see [History](#history-and-the-past) |
 | `hippo-mem never "<word or phrase>"` | store nothing that names it; see [Never save](#never-save) |
-| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it. A number of another project's note is named as such and asked about in a terminal; without one nothing goes, and hippo-mem says the `--namespace` command that does it (`rules --add`, `--remove` and `tidy --merge` likewise). If a `git pull` has just changed what the number or key means, hippo-mem shows what is there now and asks first; without a terminal, run the same command again |
+| `hippo-mem forget <id>...` | delete memories. If one replaced older values, they are listed first, and you choose: delete them too (`--with-older`), or only this one, so that the value before it holds again (`--restore`). A key goes with its older values at once, unless a note without that key stands behind it. A number of another project's note is named as such and asked about in a terminal; without one nothing goes, and hippo-mem says the `--namespace` command that does it (`rules --add`, `--remove` and `tidy --merge` likewise). If a `git pull` has just changed what the number or key means, hippo-mem shows what is there now and asks first; without a terminal, run the same command again. A number that another memory has replaced deletes nothing: hippo-mem shows what holds now, and `--with-older` deletes only the old version and what that had replaced |
 | `hippo-mem forget --about "<name>"` | list what may be about a customer, a person, a tool, a plan, and choose what goes; see [Forgetting a subject](#forgetting-a-subject) |
 | `hippo-mem rules` | go through the notes that may be your rules and confirm yours; see [Your rules](#your-rules) |
 | `hippo-mem pause`, `hippo-mem resume` | store nothing in this project, and store again (see [Pausing](agents.md#pausing)) |
@@ -223,8 +223,14 @@ Secrets are masked.
 |---|---|---|
 | `remember(text, key?, replaces?, tags?, scope?, namespace?, shared?, expires?, cues?)` | Stores a fact in this project, or with `scope: "global"` in the user's global memory. A known `key` replaces the old value. A note is not stored twice when it is the same text, character for character, but for white space at the very end; only in a single line with no backtick, tab or leading space are runs of spaces also taken as one and one final full stop ignored; one that only reads alike is stored, and the reply names the one it is like where it finds it. `shared: true` also writes it to the repository's team file, if it has one. A secret value is stored as `[redacted]`. `expires`: `"session"`, a duration (`"7d"`, `"12h"`) or a date, for temporary instructions (see [below](#expiring-and-session-memories)). `cues`: up to four other ways it may be asked for, used only to find it (see [cues](how-it-works.md#cues)). | `saved #42`, plus any near-duplicate memories so the agent can replace one, and a line saying what was redacted; `(this session only)` or `(until 2026-12-26)` for an expiring one. A text starting with `Playbook:` is a [playbook](how-it-works.md#playbooks), whose key always starts with `playbook.` (the reply says so when you gave another) |
 | `recall(query, also?, k?, budget?, namespace?)` | Up to `k` relevant memories (at most 50) from this project and global memory, within an approximate token budget. `also`: other wordings of the question; with `k` above 10 they are not used when something matches, unless [`HIPPO_WIDE_RECALL=on`](configuration.md#wide-recall). When nothing matches, the reply holds about 500 tokens of the closest, also with a larger `k` | one line per memory, then the closest other memories (without `k`, or when nothing matches) and the steps of a playbook the question asks for. `no memory` when the store has nothing to show, or with `HIPPO_STRICT=1` when nothing matches. `recall("#12")` returns playbook 12 whole, and any other memory with where it came from |
-| `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history | `forgot #42` |
+| `forget(id? \| key?, namespace?)` | Deletes a memory, or a key with its history. Nothing goes when the id was replaced (the reply shows what holds now), or when id and key do not belong together | `forgot #42` |
 | `list(limit?, key_prefix?, namespace?)` | Most recent memories | one line per memory |
+
+A field that a tool does not have is named under the reply. If it looks like one of
+the tool's fields (`expire`, `ttl`, `global`), `remember` and `forget` do nothing
+and say which was meant, since a note without its `expires` would stay for good. So
+does `remember` with a `scope` other than `project` and `global`. Fields that
+begin with `_`, such as `_meta`, are the client's and are not mentioned.
 
 ## Expiring and session memories
 
@@ -828,7 +834,8 @@ An opened memory has **Edit** and **Delete**, its earlier wordings, and the
 memories it connects to with the reason for each. In a project that
 [shares memories](#sharing-with-a-team), it has a Share button too. An
 edit keeps the old text as history. A delete removes the memory and its history
-for good.
+for good. If the memory was changed since you opened it, by your agent or in another
+window, nothing is done: the page shows what it says now, and you choose.
 
 It listens on `127.0.0.1` only. Each run prints a link with a random key after
 the `#`, and every request must carry that key, so other websites open in your

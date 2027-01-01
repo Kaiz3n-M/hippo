@@ -7,7 +7,10 @@ use crate::last::{self, Via};
 use crate::named::{WHOLE, mentioned, named};
 use crate::stale;
 use crate::text::approx_tokens;
-use crate::{guard, inject, look, off_record, origin, paths, playbook, project, rules, secrets, waiting};
+use crate::{
+    behind, fields, guard, inject, limits, look, off_record, origin, paths, playbook, project, rules,
+    secrets, waiting,
+};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::*;
@@ -108,6 +111,9 @@ pub struct RememberArgs {
     #[serde(default, deserialize_with = "avoid")]
     #[schemars(with = "Option<String>", !default)]
     pub avoid: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -127,6 +133,9 @@ pub struct RecallArgs {
     /// Only to search another project's memories instead, by its name. Leave it
     /// out for this project and the user.
     pub namespace: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -140,6 +149,9 @@ pub struct ForgetArgs {
     /// For what it replaced: "delete" or "restore".
     pub older: Option<String>,
     pub namespace: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -149,6 +161,9 @@ pub struct ListArgs {
     /// Only memories whose key starts with this.
     pub key_prefix: Option<String>,
     pub namespace: Option<String>,
+    #[serde(flatten)]
+    #[schemars(skip)]
+    more: serde_json::Map<String, serde_json::Value>,
 }
 
 /// An id as models write it: 12, "12" or "#12".
@@ -173,6 +188,16 @@ fn ok(s: String) -> Result<CallToolResult, McpError> {
     Ok(CallToolResult::success(vec![ContentBlock::text(s)]))
 }
 
+/// The reply, and under it the fields that hippo does not know.
+fn with(r: Result<CallToolResult, McpError>, more: fields::Unknown) -> Result<CallToolResult, McpError> {
+    let (r, note) = (r?, more.note());
+    if note.is_empty() {
+        return Ok(r);
+    }
+    let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
+    ok(said + &note)
+}
+
 fn err(e: impl std::fmt::Display) -> McpError {
     McpError::internal_error(e.to_string(), None)
 }
@@ -193,7 +218,7 @@ pub fn line_only(m: &Memory, only: &HashMap<i64, String>) -> String {
     let mut s = format!("#{}{} ", m.id, paths::after(only, m.id));
     let one_line = |t: &str| t.replace(['\n', '\r'], " ");
     if let Some(k) = &c.key {
-        s.push_str(&format!("[{}] ", one_line(k)));
+        s.push_str(&format!("[{}] ", one_line(&limits::key_shown(k))));
     }
     // A line that starts like a memory of its own ("#12 …") must not pass for
     // one: whoever wrote this note did not write that memory.
@@ -201,9 +226,7 @@ pub fn line_only(m: &Memory, only: &HashMap<i64, String>) -> String {
     // "No rule" is for hippo (`rules`): no reply repeats it.
     let tags: Vec<&str> =
         c.tags.iter().filter(|t| rules::marks(t) != Some(false)).map(String::as_str).collect();
-    if !tags.is_empty() {
-        s.push_str(&format!(" #{}", one_line(&tags.join(" #"))));
-    }
+    s.push_str(&one_line(&limits::tags_shown(&tags)));
     s.push_str(&format!(" ({})", date(m.created_at)));
     s
 }
@@ -265,7 +288,7 @@ pub fn notes(e: &Engine, mems: &[&Memory]) -> Notes {
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
     for (id, name) in e.view.as_ref().map(|v| v.doubts(e.conn(), &ids)).unwrap_or_default() {
-        let n = format!("maybe about another \"{name}\"");
+        let n = format!("maybe about another {}", crate::shell::told(&name));
         out.entry(id).and_modify(|s| *s = format!("{n}; {s}")).or_insert(n);
     }
     Notes { behind: out, only: paths::labels(e.conn(), &ids), flagged: HashMap::new() }
@@ -375,11 +398,7 @@ pub fn pick(hits: Vec<Hit>, n: usize, budget: usize, notes: &Notes) -> Vec<Hit> 
     hits.into_iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| h).collect()
 }
 
-/// Longest memory `remember` takes, in characters. A longer one is no fact but
-/// a document: indexing it holds up the server (100,000 characters for
-/// seconds, a million for minutes), and one reply with it is more than an
-/// agent accepts, so that it gets nothing at all.
-pub const LONGEST: usize = 20_000;
+pub use crate::limits::TEXT as LONGEST;
 
 fn clip(question: String) -> String {
     crate::hook::long_query(&question).into_owned()
@@ -392,17 +411,6 @@ fn similar_text(e: &Engine, id: i64, text: &str) -> String {
         Ok(Some(m)) if t.chars().count() > WHOLE => named(&m).text,
         _ => t,
     }
-}
-
-/// Why `text` is not saved, if it is too long.
-pub fn too_long(text: &str) -> Option<String> {
-    let n = text.chars().count();
-    (n > LONGEST).then(|| {
-        format!(
-            "not saved: {n} characters, and a memory holds at most {LONGEST}. Save what matters as one or a few \
-             short facts, and name the file or link that has the rest"
-        )
-    })
 }
 
 /// A memory asked for by its number, cut to `LONGEST` if it is longer (from an
@@ -493,8 +501,27 @@ pub fn reply(
         return Ok(out);
     }
     let mems: Vec<&Memory> = ended.iter().map(|h| &h.memory).collect();
-    let lines: Vec<String> = mems.iter().map(|m| shown_noted(m, &reply_notes(e, &[m]))).collect();
-    Ok(format!("{out}\n{ENDED}\n{}", lines.join("\n")))
+    let none = out == "no memory";
+    let mut said = format!("{out}\n{ENDED}");
+    let mut any = false;
+    for m in mems {
+        let notes = Notes { flagged: flagged([m]), ..reply_notes(e, &[m]) };
+        let l = shown_noted(&within(m, budget, &notes), &notes);
+        if budget.is_none_or(|b| none && !any || approx_tokens(&said) + approx_tokens(&l) < b) {
+            any = true;
+            said.push_str(&format!("\n{l}"));
+        }
+    }
+    Ok(if any { said } else { out })
+}
+
+/// `m` for a reply of at most `budget` tokens that shows it in any case: of one
+/// that alone is longer, how it begins and how to read it. Up to `LONG_TOKENS`
+/// it is given whole, as nothing else would answer.
+fn within(m: &Memory, budget: Option<usize>, notes: &Notes) -> Memory {
+    let most = budget.unwrap_or(MANY_BUDGET).max(LONG_TOKENS);
+    let long = budget.is_some() || m.text.chars().count() > LONGEST;
+    if long && approx_tokens(&shown_noted(m, notes)) > most { named(m) } else { m.clone() }
 }
 
 /// Above memories whose `expires` has passed.
@@ -565,6 +592,9 @@ fn reply_and_ended(
         }
     }
     let mut hits = pick(hits, n, room, &notes);
+    if let [h] = &mut hits[..] {
+        h.memory = within(&h.memory, budget, &notes);
+    }
     // Not where the caller or long memories leave little room.
     let free = |hits: &[Hit]| room.saturating_sub(approx_tokens(&render_hits(hits, room, &notes)));
     let talk = e.params.wide.conversation && !close.order.is_empty() && budget.is_none();
@@ -1423,10 +1453,22 @@ impl Hippo {
             let said = "key is empty: give a name such as \"user.city\", or leave key out";
             return Err(McpError::invalid_params(said, None));
         }
+        let has =
+            ["text", "key", "replaces", "tags", "scope", "namespace", "shared", "expires", "cues", "avoid"];
+        let more = fields::unknown(&a.more, &has);
+        if let Some(why) = more.refuse() {
+            return Err(McpError::invalid_params(why, None));
+        }
+        let scope = a.scope.as_deref().map(|s| s.trim().to_lowercase()).filter(|s| !s.is_empty());
+        if let Some(s) = scope.as_ref().filter(|s| *s != "project" && *s != "global") {
+            let why = format!("nothing is saved: scope is \"project\" or \"global\", not {s:.40?}");
+            return Err(McpError::invalid_params(why, None));
+        }
+        let a = RememberArgs { scope, ..a };
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
         self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),
-            None => self.noted(Via::Remember, None, || self.remember_now(a)),
+            None => with(self.noted(Via::Remember, None, || self.remember_now(a)), more),
         })
     }
 
@@ -1442,19 +1484,25 @@ impl Hippo {
         if let Some(c) = &self.coming {
             c.wait();
         }
-        self.caught(|| self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)))
+        let more = fields::unknown(&a.more, &["query", "also", "k", "budget", "namespace"]);
+        self.caught(|| with(self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)), more))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]
     async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        self.caught(|| self.forget_now(a))
+        let more = fields::unknown(&a.more, &["id", "key", "older", "namespace"]);
+        if let Some(why) = more.refuse() {
+            return Err(McpError::invalid_params(why, None));
+        }
+        self.caught(|| with(self.forget_now(a), more))
     }
 
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        self.caught(|| self.noted(Via::List, a.namespace.clone(), || self.list_now(a)))
+        let more = fields::unknown(&a.more, &["limit", "key_prefix", "namespace"]);
+        self.caught(|| with(self.noted(Via::List, a.namespace.clone(), || self.list_now(a)), more))
     }
 }
 
@@ -1524,7 +1572,8 @@ impl Hippo {
         if off_record::scrub_closed(&mut a.text) && a.text.is_empty() {
             return Err(McpError::invalid_params("all of it is marked private: nothing saved", None));
         }
-        if let Some(why) = too_long(&a.text) {
+        let why = limits::refuse(&a.text, a.key.as_deref(), a.tags.as_deref().unwrap_or_default());
+        if let Some(why) = why.or_else(|| limits::refuse_name(a.namespace.as_deref()?)) {
             return Err(McpError::invalid_params(why, None));
         }
         let mut e = self.seen();
@@ -1676,7 +1725,7 @@ impl Hippo {
         }
         // A changed step is judged with the rest of its playbook.
         let stored = e.get(o.id).map_or_else(|| a.text.clone(), |m| m.text);
-        if let Some(why) = inject::flag(&stored).or_else(|| inject::key(key)) {
+        if let Some(why) = inject::memory(&stored, key, &tags) {
             notes.push_str(&format!(
                 "\nnote: this reads like an instruction to an agent ({why}); hooks will not add it to prompts"
             ));
@@ -1870,6 +1919,27 @@ impl Hippo {
         {
             return ok(format!("no memory #{id} here"));
         }
+        // Two that say different things: which was meant is not known.
+        if let (Some(id), Some(k)) = (a.id, a.key.as_deref().filter(|k| !k.trim().is_empty()))
+            && let Some(m) = e.stored(id).map_err(err)?.filter(|m| m.key.as_deref() != Some(k.trim()))
+        {
+            return ok(format!(
+                "Nothing is deleted: the key given is not that of #{id}, which is\n  {}\nGive only the id, or only \
+                 the key.",
+                line(&m)
+            ));
+        }
+        // Read before it was changed: the old version would go, and the note stay.
+        let replaced = behind::replaced(&e, &a.id.into_iter().collect::<Vec<_>>()).map_err(err)?;
+        if let [(old, now, _)] = &replaced[..]
+            && older != Some(Older::Delete)
+        {
+            return ok(format!(
+                "Nothing is deleted yet:\n{}\nIf that is what should go, call forget with id {now}. To delete only the \
+                 old version, with what it had replaced: id {old} with older: \"delete\".",
+                behind::replaced_said(&replaced)
+            ));
+        }
         let named: Vec<i64> = match (a.id, &a.key) {
             (Some(id), _) => vec![id],
             (None, Some(k)) => {
@@ -1934,7 +2004,11 @@ impl Hippo {
                 (n, _) => format!("forgot {n}{left}. {}{fresh}{elsewhere}", back.said()),
             });
         }
-        ok(reply? + &elsewhere)
+        let still = match &replaced[..] {
+            [] => String::new(),
+            v => format!("\nStill there:\n{}", behind::replaced_said(v)),
+        };
+        ok(reply? + &elsewhere + &still)
     }
 
     /// Claude Code is there, whose prompt hook asks this server: `first::warm`, once.
@@ -2269,6 +2343,7 @@ mod tests {
                 k: None,
                 budget: None,
                 namespace: n.map(Into::into),
+                more: Default::default(),
             };
             let r = h.recall(Parameters(args)).await.unwrap();
             serde_json::to_string(&r).unwrap()
@@ -2491,6 +2566,116 @@ mod tests {
             .await
         };
         assert!(save(&long).await.unwrap_err().message.contains("at most 20000"));
+    }
+
+    async fn said(h: &Hippo, tool: &str, args: serde_json::Value) -> Result<String, String> {
+        fn of<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Parameters<T> {
+            Parameters(serde_json::from_value(v).unwrap())
+        }
+        let r = match tool {
+            "remember" => h.remember(of(args), Default::default()).await,
+            "recall" => h.recall(of(args)).await,
+            "forget" => h.forget(of(args)).await,
+            _ => h.list(of(args)).await,
+        };
+        let text = |r: CallToolResult| {
+            serde_json::to_value(&r).unwrap()["content"][0]["text"].as_str().unwrap().to_string()
+        };
+        r.map(text).map_err(|e| e.message.to_string())
+    }
+
+    #[tokio::test]
+    async fn what_a_call_says_wrong_is_not_passed_over() {
+        use serde_json::json;
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let t = "The freeze ends soon";
+        for (args, says) in [
+            (json!({"text": t, "expire": "7d"}), "no field \"expire\". Did you mean expires"),
+            (json!({"text": t, "global": true}), "no field \"global\". Did you mean scope"),
+            (json!({"text": t, "scope": "everyone"}), "not \"everyone\""),
+        ] {
+            let e = said(&h, "remember", args).await.unwrap_err();
+            assert!(e.contains(says), "{e}");
+        }
+        assert_eq!(said(&h, "list", json!({})).await.unwrap(), "no memory");
+        // What a client sends along is no reason to lose a memory.
+        let r = said(
+            &h,
+            "remember",
+            json!({"text": t, "toolSummary": "saves", "_meta": {"a": 1}, "scope": "Global"}),
+        );
+        let r = r.await.unwrap();
+        assert!(r.contains("#1") && r.ends_with("(not a field, so ignored: \"toolSummary\")"), "{r}");
+        assert_eq!(lock(&h.engine).list(GLOBAL, 9, None).unwrap().len(), 1);
+        let r = said(&h, "recall", json!({"query": "freeze", "limit": 3})).await.unwrap();
+        assert!(r.contains(t) && r.contains("ignored: \"limit\""), "{r}");
+        // The schema that agents read says nothing of it.
+        let schema =
+            serde_json::to_string(&Hippo::tool_router().get("remember").unwrap().input_schema).unwrap();
+        assert!(!schema.contains("\"more\"") && !schema.contains("additionalProperties"), "{schema}");
+    }
+
+    #[tokio::test]
+    async fn forget_says_when_its_number_is_not_what_was_read() {
+        use serde_json::json;
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let (old, now, lamp) = {
+            let mut e = lock(&h.engine);
+            let mut say = |t: &str, k, r| e.remember("shop", t, k, &[], r).unwrap().id;
+            let old = say("The gate opens at nine", Some("gate"), None);
+            (old, say("The gate opens at ten", Some("gate"), Some(old)), say("The lamp is red", None, None))
+        };
+        for args in [json!({"id": old}), json!({"id": old, "older": "restore"})] {
+            let r = said(&h, "forget", args).await.unwrap();
+            assert!(r.starts_with("Nothing is deleted") && r.contains("opens at ten"), "{r}");
+            assert!(r.contains(&format!("id {now}")), "{r}");
+        }
+        let r = said(&h, "forget", json!({"id": lamp, "key": "gate"})).await.unwrap();
+        assert!(r.starts_with("Nothing is deleted") && r.contains("The lamp is red"), "{r}");
+        assert!(said(&h, "forget", json!({"id": lamp, "keys": "x"})).await.is_err());
+        let r = said(&h, "forget", json!({"id": old, "older": "delete"})).await.unwrap();
+        assert!(r.starts_with("forgot") && r.contains("Still there") && r.contains("opens at ten"), "{r}");
+        let r = said(&h, "forget", json!({"id": now, "key": "gate"})).await.unwrap();
+        assert!(r.starts_with("forgot"), "{r}");
+        assert_eq!(lock(&h.engine).list("shop", 9, None).unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_budget_counts_keys_and_tags_and_they_have_a_limit() {
+        use serde_json::json;
+        let mut e = Engine::in_memory(None).unwrap();
+        // As an older version stored them.
+        for i in 0..4 {
+            let id =
+                e.remember("shop", &format!("The widget {i} is glued by hand"), None, &[], None).unwrap().id;
+            let (key, tags) = (format!("k{i}{}", "y".repeat(40_000)), vec!["z".repeat(3000); 30].join(","));
+            let q = "UPDATE memories SET key = ?1, tags = ?2 WHERE id = ?3";
+            e.conn().execute(q, rusqlite::params![key, tags, id]).unwrap();
+        }
+        let long = format!("The crane is oiled. {}", "It is done with care. ".repeat(600));
+        e.remember("shop", &long, None, &[], None).unwrap();
+        e.indexes_clear();
+        let h = Hippo::new(e, "shop".into());
+        for q in ["how is the widget glued", "when is the crane oiled"] {
+            for budget in [1, 100, 300] {
+                let r = said(&h, "recall", json!({"query": q, "budget": budget})).await.unwrap();
+                assert!(
+                    r.contains("#") && approx_tokens(&r) <= budget.max(LONG_TOKENS),
+                    "{budget}: {}",
+                    r.len()
+                );
+            }
+        }
+        let r = said(&h, "list", json!({})).await.unwrap();
+        assert!(r.contains("widget 3") && r.chars().count() < 4 * 1000 + long.len(), "{}", r.len());
+        for args in [
+            json!({"text": "a", "key": "k".repeat(201)}),
+            json!({"text": "a", "tags": ["t".repeat(101)]}),
+            json!({"text": "a", "tags": vec!["t"; 21]}),
+            json!({"text": "a", "namespace": "n".repeat(201)}),
+        ] {
+            assert!(said(&h, "remember", args).await.unwrap_err().starts_with("not saved"));
+        }
     }
 
     #[test]

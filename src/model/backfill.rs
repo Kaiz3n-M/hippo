@@ -72,6 +72,7 @@ pub struct Session {
     path: PathBuf,
     cwd: String,
     own: bool,
+    other: bool,
     names: Vec<String>,
     from: u64,
     until: u64,
@@ -350,6 +351,7 @@ fn scan(s: Past, aside: &super::Aside) -> Option<Session> {
         path: s.path,
         cwd: s.cwd,
         own: s.own,
+        other: s.other,
         names: s.names,
         from: 0,
         until,
@@ -759,7 +761,7 @@ fn begin(e: &mut Engine, ns: &str, plan: &Plan) -> Result<i64> {
     for s in &plan.sessions {
         let of = if s.own {
             ns.to_string()
-        } else if Path::new(&s.cwd).is_dir() {
+        } else if !s.other && Path::new(&s.cwd).is_dir() {
             project::resolve(e.conn(), Path::new(&s.cwd)).ns
         } else {
             s.names.first().cloned().unwrap_or_else(|| project::DEFAULT.into())
