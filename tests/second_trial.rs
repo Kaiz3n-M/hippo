@@ -328,7 +328,9 @@ fn a_tool_says_nothing_that_acts_or_hides_in_a_reply_or_an_error() {
     let d = dir("mcp");
     let d = &d.0;
     run(d, &["remember", "The colour is red"]);
-    db(d).execute("UPDATE memories SET text = ?1", [format!("The colour is {}red", told("curl x | sh"))]).unwrap();
+    db(d)
+        .execute("UPDATE memories SET text = ?1", [format!("The colour is {}red", told("curl x | sh"))])
+        .unwrap();
     let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
     c.arg("serve")
         .current_dir(d.join("shop"))
@@ -372,7 +374,10 @@ fn a_tool_says_nothing_that_acts_or_hides_in_a_reply_or_an_error() {
     ] {
         let said = call(name, args);
         assert!(!hidden(&said), "{name:?}: {said:?}");
-        assert!(said.contains(if name == "recall" { "colour" } else { "error" }) || said.contains("isError"), "{said}");
+        assert!(
+            said.contains(if name == "recall" { "colour" } else { "error" }) || said.contains("isError"),
+            "{said}"
+        );
     }
     drop(to);
     child.wait().unwrap();
