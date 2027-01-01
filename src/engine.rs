@@ -5415,7 +5415,14 @@ impl Engine {
                     let holds: Option<i64> =
                         tx.query_row(now, params![b.ns, b.key, b.id, ends], |r| r.get(0)).optional()?;
                     match holds {
-                        Some(now) if undo && !ends && crate::team::yields(tx, now, b.id)? => {
+                        // Nor does what a teammate had deleted, and what was undone
+                        // only covered, hold the key against what it covered too.
+                        Some(now)
+                            if undo
+                                && !ends
+                                && (crate::team::yields(tx, now, b.id)?
+                                    || crate::team::is_under(tx, now, id)?) =>
+                        {
                             tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [b.id, now])?;
                             None
                         }
