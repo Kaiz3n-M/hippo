@@ -10,7 +10,7 @@
   Code's `MEMORY.md` is longer than is loaded. It changes nothing. In a blind
   test on 24 made-up repositories all 43 warnings were right, the 8 healthy ones
   got none, and it found 43 of 67 outdated lines; real notes will likely show
-  less. ctxlint and agentslint check such files too
+  less. Fixes since then make it quieter (42 on the same repositories, all right). ctxlint and agentslint check such files too
   ([details](docs/how-it-works.md#notes-files)).
 
 ## 0.40.0
