@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Build the cases of eval/files/PLAN.md: `python3 -I cases.py <new folder> <this repository>`.
+"""Build the made-up cases of eval/files/PLAN.md, run `hippo-mem lint` on each and
+count its lines against the labels:
 
-Writes <folder>/cases.json for the ignored test `replay_files` (src/lint.rs).
-Nothing is downloaded: the repository is cloned from this one."""
+    python3 -I cases.py <new folder> <this repository> <hippo-mem binary>
+
+Only for a look at what is still found: these cases are like those the marks
+were built on, and say nothing of how right the warnings are on real notes.
+"""
 import json,os,subprocess,shutil,sys
-S=os.path.abspath(sys.argv[1]); W=sys.argv[2]
+S=os.path.abspath(sys.argv[1]); W=sys.argv[2]; BIN=sys.argv[3]
 os.makedirs(S+'/home',exist_ok=True); os.makedirs(S+'/cases',exist_ok=True)
 env=dict(os.environ,HOME=S+'/home',GIT_CONFIG_NOSYSTEM='1')
 def git(r,*a): return subprocess.run(['git','-C',r,'-c','user.name=t','-c','user.email=t@example.invalid','-c','commit.gpgsign=false','-c','core.hooksPath=/dev/null',*a],check=True,capture_output=True,text=True,env=env).stdout
@@ -33,11 +37,14 @@ for name,half in (('scenario','dev'),('heldout','held')):
             else: os.makedirs(os.path.dirname(os.path.join(root,op['to'])),exist_ok=True); git(root,'mv',op['from'],op['to'])
         git(root,'add','-A'); git(root,'commit','-q','-m','refactor')
         cases.append(dict(repo=root,files=list(notes),half=half,set=name,labels=labels))
-clone=S+'/cases/hippo-docs'; shutil.rmtree(clone,ignore_errors=True)
-subprocess.run(['git','clone','-q','--no-local',W,clone],check=True,env=env)
-git(clone,'checkout','-q','b15cd22')
-import re
-docs=sorted(x for x in git(clone,'ls-files','*.md').split() if re.match(r'^(README\.md|docs/[^/]*\.md|eval/[^/]*/README\.md)$',x))
-for half,l in (('dev',docs[0::2]),('held',docs[1::2])):
-    cases.append(dict(repo=clone,files=l,half=half,set='docs',labels={}))
-json.dump(cases,open(S+'/cases.json','w'))
+run=dict(PATH=os.environ['PATH'],HOME=S+'/home',USERPROFILE=S+'/home',HIPPO_HOME=S+'/home/hippo',CLAUDE_CONFIG_DIR=S+'/home/claude',GIT_CONFIG_NOSYSTEM='1')
+total={}
+for c in cases:
+    out=subprocess.run([os.path.abspath(BIN),'lint'],cwd=c['repo'],env=run,check=True,capture_output=True,text=True).stdout
+    said={':'.join(l.split(':')[:2]) for l in out.splitlines() if l.split(':')[0].endswith('.md')}
+    t=total.setdefault(c['half'],[0,0,0,0])
+    for at,stale in c['labels'].items():
+        if not os.path.exists(os.path.join(c['repo'],at.rsplit(':',1)[0])): continue
+        t[0 if stale else 2]+=1; t[1 if stale else 3]+=at in said
+    for l in out.splitlines(): print(c['set'],os.path.basename(c['repo']),l)
+for half,(st,hit,va,fp) in total.items(): print(f'{half}: outdated lines said {hit} of {st}; current lines said {fp} of {va}')

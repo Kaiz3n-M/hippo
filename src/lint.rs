@@ -1,29 +1,64 @@
 //! `hippo-mem lint`: the notes files agents read, checked where they are.
 //!
-//! A line of `CLAUDE.md`, `AGENTS.md`, a rules folder or Claude Code's memory
-//! is checked like a memory that names code (see `stale`), with the commit
-//! that wrote the line as the moment it was saved: only what held then and
-//! does not hold now is said. An example path, a placeholder, another
-//! repository's file or "we removed x" never held, so it is not. A file git
-//! does not track is taken as written at its last change. Nothing is written,
-//! imported or changed, and of a file only the names in a line are printed.
+//! Only two things are said of a line, each only of a file git tracks and of a
+//! line that is committed:
+//!
+//! - it names a file or folder that was there in the commit that wrote the
+//!   line, and that is now neither on disk, tracked nor ignored;
+//! - it runs a script that the manifest of the notes file's own folder had
+//!   then, and that no manifest of the repository has now.
+//!
+//! A line that speaks of a removal, a change or a ban is left alone. Beside
+//! that, a `MEMORY.md` longer than Claude Code loads is said.
+//!
+//! Nothing is written. git is asked only what compares trees and reads
+//! objects, with hooks off, so nothing the repository's settings name is
+//! started. What could not be checked is said.
 
-use crate::stale::{self, Probe, Prov, Ref};
-use crate::{import, secrets, shell, versions};
+use crate::{import, project, secrets, shell, stale};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// What Claude Code loads of `MEMORY.md` (code.claude.com/docs/en/memory).
 const LOADED_LINES: usize = 200;
 const LOADED_BYTES: usize = 25 * 1024;
-/// Larger files and longer ones are not read through for names.
+/// Larger files, and longer ones, are not read through for names.
 const MAX_BYTES: u64 = 1 << 20;
 const MAX_LINES: usize = 5000;
-/// Where code is not searched for identifiers: the notes would find themselves.
-const NOTES: &[&str] = &[":(exclude)*.md", ":(exclude)*.mdc", ":(exclude,glob)**/.cursorrules"];
+/// Most manifests of one kind compared, and most of git's output taken.
+const MAX_MANIFESTS: usize = 500;
+const MAX_OUT: u64 = 200 << 20;
+/// What all calls of git may take together.
+const BUDGET: Duration = Duration::from_secs(20);
+
+/// Words that make a line, or the item it is part of, speak of a removal, a
+/// change or a ban.
+#[rustfmt::skip]
+const ABOUT_CHANGE: &[&str] = &[
+    "archived", "avoid", "ban", "banned", "became", "become", "can't", "cannot", "deleted", "delete",
+    "deletes", "deleting", "deprecated", "doesn't", "don't", "dont", "drop", "dropped", "drops", "forbid",
+    "forbidden", "former", "formerly", "gone", "instead", "isn't", "aren't", "legacy", "longer", "merged",
+    "migrate", "migrated", "move", "moved", "moves", "never", "no", "nor", "not", "now", "obsolete", "old",
+    "older", "previous", "previously", "prohibit", "prohibited", "remove", "removed", "removes", "removing",
+    "rename", "renamed", "renames", "replace", "replaced", "replaces", "retire", "retired", "split",
+    "stopped", "superseded", "switched", "was", "were", "without", "won't",
+];
+/// The same for a heading, over everything under it.
+#[rustfmt::skip]
+const ABOUT_CHANGE_HEADING: &[&str] = &[
+    "archive", "archived", "changelog", "changes", "deleted", "deprecated", "don't", "dont", "don'ts", "donts",
+    "former", "gone", "history", "legacy", "moved", "never", "obsolete", "old", "previous", "removed",
+    "renamed", "migration",
+];
+/// What says a command is meant for another folder than the notes file's own.
+const ELSEWHERE: &[&str] =
+    &["cd ", "pushd ", "--workspace", "--filter", "--prefix", "--cwd", "--dir", " -C", " -w", " -f "];
 
 /// What to do about one line.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 pub struct Warning {
     pub file: String,
     pub line: usize,
@@ -35,15 +70,19 @@ pub struct Report {
     pub warnings: Vec<Warning>,
     /// A `MEMORY.md` that is not loaded whole: what to say of it.
     pub long: Vec<String>,
-    pub files: usize,
-    /// No repository: lines can't be checked.
-    pub no_repo: bool,
+    /// Notes files whose lines were checked.
+    pub checked: usize,
+    /// `MEMORY.md` files whose length was checked.
+    pub memories: usize,
+    /// What could not be checked, and why.
+    pub skipped: Vec<String>,
 }
 
+/// A notes file that git tracks.
 struct Notes {
-    path: PathBuf,
-    shown: String,
-    /// The folder paths in it may also be read from, relative to the root.
+    /// Relative to the root, with `/`.
+    rel: String,
+    /// The folder it speaks for: its own, or the root for a rules folder.
     folder: String,
     lines: Vec<String>,
 }
@@ -53,287 +92,769 @@ struct Notes {
 pub fn check(dir: &Path, claude: &Path, home: &Path) -> Report {
     let real = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = real(dir);
-    let repo = crate::project::root_of(&dir).map(Path::to_path_buf);
+    let repo = project::root_of(&dir).map(Path::to_path_buf);
     let root = repo.clone().unwrap_or_else(|| dir.clone());
-    let (own, memory) = import::project_notes(&root, claude);
-    let mut report = Report { no_repo: repo.is_none(), ..Default::default() };
-    let shown = |p: &Path| match (p.strip_prefix(&root), p.strip_prefix(home)) {
-        (Ok(rest), _) => rest.to_string_lossy().replace('\\', "/"),
-        (_, Ok(rest)) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
-        _ => p.display().to_string(),
-    };
-    let mut seen = HashSet::new();
-    let mut files = Vec::new();
-    for (path, in_memory) in own.iter().map(|p| (p, false)).chain(memory.iter().map(|p| (p, true))) {
-        // CLAUDE.md is often a link to AGENTS.md.
-        let path = real(path);
-        if !seen.insert(path.clone()) || std::fs::metadata(&path).map_or(true, |m| m.len() > MAX_BYTES) {
-            continue;
-        }
-        let Ok(bytes) = std::fs::read(&path) else { continue };
-        let text = String::from_utf8_lossy(&bytes);
-        report.files += 1;
-        if in_memory && path.file_name().is_some_and(|n| n == "MEMORY.md") {
-            report.long.extend(too_long(&shown(&path), &text));
-        }
-        let inside = path.strip_prefix(&root).ok().and_then(Path::parent);
-        files.push(Notes {
-            shown: shown(&path),
-            folder: inside.map(stale::rel_str).unwrap_or_default(),
-            lines: text.lines().take(MAX_LINES).map(str::to_string).collect(),
-            path,
-        });
+    let mut report = Report::default();
+    // A `.git` file that does not lead back here must lead nowhere.
+    let dirs = repo.as_deref().and_then(project::git_dirs).filter(|d| leads_back(&root, &d.0));
+    let mut roots = vec![root.clone()];
+    if let Some((own, common)) = &dirs
+        && own != common
+        && common.file_name().is_some_and(|n| n == ".git")
+    {
+        roots.extend(common.parent().map(Path::to_path_buf));
     }
-    if repo.is_some() {
-        report.warnings = outdated(&root, &files);
+    for r in &roots {
+        memory(&import::memory_index(claude, r), home, &mut report);
+    }
+    match (&repo, dirs) {
+        (None, _) => report.skipped.push("not in a git repository".into()),
+        (Some(_), None) => report.skipped.push("`.git` does not lead to a repository of this folder".into()),
+        (Some(_), Some(_)) => {
+            let git = Git { root: root.clone(), until: Instant::now() + BUDGET };
+            if let Err(why) = outdated(&git, &mut report) {
+                report.checked = 0;
+                report.warnings.clear();
+                report.skipped.push(why.into());
+            }
+        }
     }
     report
 }
 
-/// The first line of `MEMORY.md` that is not loaded whole.
-fn too_long(shown: &str, text: &str) -> Option<String> {
-    let lines = text.split_inclusive('\n').count();
-    let mut bytes = 0;
-    let first = text.split_inclusive('\n').enumerate().find_map(|(i, l)| {
-        bytes += l.len();
-        (i >= LOADED_LINES || bytes > LOADED_BYTES).then_some(i + 1)
-    })?;
-    Some(format!(
-        "{shown}: {lines} lines, {:.1} KB; Claude Code loads the first {LOADED_LINES} lines or 25 KB, so nothing \
-         from line {first} on is read at the start: keep one line per entry and move detail into topic files",
-        text.len() as f64 / 1024.0
-    ))
+/// Whether the git directory of a linked work tree names this folder's `.git`.
+fn leads_back(root: &Path, own: &Path) -> bool {
+    match std::fs::read_to_string(own.join("gitdir")) {
+        Err(_) => true,
+        Ok(back) => {
+            let real = |p: PathBuf| dunce::canonicalize(p).ok();
+            real(own.join(back.trim())).is_some_and(|b| Some(b) == real(root.join(".git")))
+        }
+    }
 }
 
-/// A line with something in it that does not hold now.
-struct Suspect<'a> {
-    file: usize,
-    line: usize,
-    text: &'a str,
-    paths: Vec<String>,
-    commands: Vec<(String, String)>,
-    tools: Vec<&'static str>,
-    symbols: Vec<String>,
-    version: bool,
+/// The length of one `MEMORY.md`, whatever its size.
+fn memory(path: &Path, home: &Path, report: &mut Report) {
+    let Ok(file) = std::fs::File::open(path) else { return };
+    let mut read = std::io::BufReader::new(file.take(64 << 20));
+    let (mut lines, mut bytes, mut first) = (0, 0, None);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match std::io::BufRead::read_until(&mut read, b'\n', &mut line) {
+            Ok(0) => break,
+            Ok(n) => {
+                lines += 1;
+                bytes += n;
+                if first.is_none() && (lines > LOADED_LINES || bytes > LOADED_BYTES) {
+                    first = Some(lines);
+                }
+            }
+            Err(e) => {
+                report.skipped.push(format!("MEMORY.md could not be read: {e}"));
+                return;
+            }
+        }
+    }
+    report.memories += 1;
+    let Some(first) = first else { return };
+    let shown = match path.strip_prefix(home) {
+        Ok(rest) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
+        Err(_) => path.display().to_string(),
+    };
+    report.long.push(format!(
+        "{shown}: {lines} lines, {:.1} KB; Claude Code loads the first {LOADED_LINES} lines or 25 KB, so nothing \
+         from line {first} on is read at the start: keep one line per entry and move detail into topic files",
+        bytes as f64 / 1024.0
+    ));
+}
+
+/// git, reading only.
+struct Git {
+    root: PathBuf,
+    until: Instant,
+}
+
+impl Git {
+    /// What `git args` prints, given `input`; Err says why nothing can be told.
+    /// `one` allows the exit status 1 that means "none".
+    fn run(&self, args: &[&str], input: String, one: bool) -> Result<Vec<u8>, &'static str> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err("git took too long");
+        }
+        let mut c = Command::new("git");
+        c.arg("-C").arg(&self.root);
+        // Nothing the repository's settings name is started, and no lock taken.
+        for set in [
+            "core.fsmonitor=false",
+            "core.untrackedCache=false",
+            "core.hooksPath=/dev/null",
+            "core.quotepath=off",
+            "log.showSignature=false",
+            "blame.ignoreRevsFile=",
+        ] {
+            c.args(["-c", set]);
+        }
+        c.args(["--no-pager", "--no-optional-locks", "--no-replace-objects"]).args(args);
+        for var in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_EXTERNAL_DIFF"] {
+            c.env_remove(var);
+        }
+        c.envs([("GIT_NO_LAZY_FETCH", "1"), ("GIT_OPTIONAL_LOCKS", "0"), ("GIT_TERMINAL_PROMPT", "0")]);
+        let mut child = c
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| "git could not be run (is it installed?)")?;
+        let (Some(out), Some(mut to)) = (child.stdout.take(), child.stdin.take()) else {
+            return Err("git could not be run");
+        };
+        std::thread::spawn(move || to.write_all(input.as_bytes()));
+        let (send, got) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut s = Vec::new();
+            let ok = out.take(MAX_OUT).read_to_end(&mut s).is_ok() && (s.len() as u64) < MAX_OUT;
+            let _ = send.send(ok.then_some(s));
+        });
+        let printed = got.recv_timeout(left).ok();
+        if printed.is_none() {
+            let _ = child.kill();
+        }
+        let status = child.wait().ok().and_then(|s| s.code());
+        match (printed, status) {
+            (None, _) => Err("git took too long"),
+            (Some(Some(s)), Some(0)) => Ok(s),
+            (Some(Some(s)), Some(1)) if one => Ok(s),
+            _ => Err("git can't read this repository"),
+        }
+    }
+
+    fn text(&self, args: &[&str]) -> Result<String, &'static str> {
+        self.run(args, String::new(), false).map(|o| String::from_utf8_lossy(&o).into_owned())
+    }
+
+    /// The text of each "<commit>:<path>" that is a file, in order, by
+    /// `git cat-file --batch`; None where there is none.
+    fn blobs(&self, names: &[String]) -> Result<Vec<Option<String>>, &'static str> {
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let input = names.iter().map(|n| format!("{n}\n")).collect();
+        let out = self.run(&["cat-file", "--batch"], input, false)?;
+        let mut rest = &out[..];
+        let mut one = || {
+            // "<id> <type> <size>", the content; or "<name> missing".
+            let end = rest.iter().position(|b| *b == b'\n')?;
+            let head = String::from_utf8_lossy(&rest[..end]).into_owned();
+            rest = &rest[end + 1..];
+            let mut w = head.rsplit(' ');
+            let (size, kind) = (w.next().and_then(|n| n.parse::<usize>().ok()), w.next());
+            let Some(size) = size else { return Some(None) };
+            let body = rest.get(..size)?;
+            rest = rest.get(size + 1..)?;
+            Some((kind == Some("blob")).then(|| String::from_utf8_lossy(body).into_owned()))
+        };
+        Ok(names.iter().map_while(|_| one()).collect())
+    }
+}
+
+/// What git has now.
+struct Tracked {
+    files: BTreeSet<String>,
+    /// Submodules.
+    links: Vec<String>,
+}
+
+impl Tracked {
+    fn read(git: &Git) -> Result<Tracked, &'static str> {
+        let out = git.text(&["ls-files", "-z", "--stage"])?;
+        let (mut files, mut links) = (BTreeSet::new(), Vec::new());
+        for entry in out.split('\0') {
+            let Some((head, path)) = entry.split_once('\t') else { continue };
+            if head.starts_with("160000") {
+                links.push(path.to_string());
+            }
+            files.insert(path.to_string());
+        }
+        Ok(Tracked { files, links })
+    }
+
+    /// A file of this name, or a folder with files.
+    fn has(&self, p: &str) -> bool {
+        let under = format!("{p}/");
+        self.files.contains(p)
+            || self.files.range(under.clone()..).next().is_some_and(|f| f.starts_with(&under))
+    }
+
+    /// Whether `p` may still be meant by something here: it is tracked, lies
+    /// in a submodule, or a tracked file or folder further down ends with it.
+    fn may_mean(&self, p: &str) -> bool {
+        let tail = format!("/{p}");
+        let inner = format!("/{p}/");
+        self.has(p)
+            || self.links.iter().any(|l| p.strip_prefix(l.as_str()).is_some_and(|r| r.starts_with('/')))
+            || self.files.iter().any(|f| f.ends_with(&tail) || f.contains(&inner))
+    }
 }
 
 fn join(folder: &str, p: &str) -> String {
     if folder.is_empty() { p.to_string() } else { format!("{folder}/{p}") }
 }
 
-/// The lines with a name that does not hold now: nothing else needs history.
-fn suspects<'a>(root: &Path, files: &'a [Notes], now: &mut Probe) -> Vec<Suspect<'a>> {
-    let all: Vec<(usize, usize, &str, stale::Mentions)> = files
+fn rel_str(p: &Path) -> String {
+    p.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
+}
+
+// ------------------------------------------------------------- the lines
+
+/// The words of `text` outside file names and identifiers, lower case.
+fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| c.is_whitespace() || c == '`')
+        .map(|w| w.trim_end_matches(['.', ',', ':', ';', ')', '!', '?']))
+        .filter(|w| !w.contains(['/', '_', '.']))
+        .flat_map(|w| w.split(|c: char| !(c.is_alphabetic() || c == '\'' || c == '\u{2019}')))
+        .filter(|w| !w.is_empty())
+        .map(|w| w.replace('\u{2019}', "'").trim_matches('\'').to_lowercase())
+}
+
+fn item(l: &str) -> bool {
+    let l = l.trim_start();
+    let numbered = l.trim_start_matches(|c: char| c.is_ascii_digit());
+    l.starts_with("- ")
+        || l.starts_with("* ")
+        || l.starts_with("+ ")
+        || numbered.len() < l.len() && numbered.starts_with(". ")
+}
+
+fn edge(l: &str) -> bool {
+    let l = l.trim();
+    l.is_empty() || l.starts_with('#') || l.starts_with("```") || l.starts_with('|')
+}
+
+/// The item, paragraph or fenced block line `i` is part of.
+fn block(lines: &[String], i: usize) -> std::ops::Range<usize> {
+    let mut from = i;
+    while from > 0 && !item(&lines[from]) && !edge(&lines[from]) && !edge(&lines[from - 1]) {
+        from -= 1;
+    }
+    let mut to = i + 1;
+    while to < lines.len() && !edge(&lines[i]) && !edge(&lines[to]) && !item(&lines[to]) {
+        to += 1;
+    }
+    from..to
+}
+
+/// Whether line `i` speaks of a removal, a change or a ban: itself, the rest
+/// of its item or paragraph, the line that leads into its list, or a heading
+/// above it.
+fn about_change(lines: &[String], i: usize) -> bool {
+    let std::ops::Range { start: from, end: to } = block(lines, i);
+    let mut said: Vec<&str> = lines[from..to].iter().map(String::as_str).collect();
+    if item(&lines[from]) {
+        let lead =
+            lines[..from].iter().rev().find(|l| !(l.trim().is_empty() || item(l) || l.starts_with(' ')));
+        said.extend(lead.filter(|l| l.trim_end().ends_with(':')).map(String::as_str));
+    }
+    let arrow = said.iter().any(|l| ["->", "=>", "\u{2192}"].iter().any(|a| l.contains(a)));
+    let used_to = said.iter().any(|l| l.to_lowercase().contains("used to "));
+    if arrow || used_to || said.iter().any(|l| words(l).any(|w| ABOUT_CHANGE.contains(&w.as_str()))) {
+        return true;
+    }
+    // Every heading above that this line is under.
+    let mut level = usize::MAX;
+    lines[..=i].iter().rev().any(|l| {
+        let depth = l.chars().take_while(|c| *c == '#').count();
+        if depth == 0 || depth >= level || !l[depth..].starts_with(' ') {
+            return false;
+        }
+        level = depth;
+        words(l).any(|w| ABOUT_CHANGE_HEADING.contains(&w.as_str()))
+    })
+}
+
+/// What of each line is set as code: backtick spans, fenced and `$` lines.
+/// A script is only looked for there: "just run it" is no command.
+fn code(lines: &[String]) -> Vec<String> {
+    let mut fenced = false;
+    lines
         .iter()
-        .enumerate()
-        .flat_map(|(i, f)| {
-            f.lines.iter().enumerate().map(move |(n, l)| (i, n, l.as_str(), stale::mentions(l)))
+        .map(|l| {
+            let t = l.trim_start();
+            if t.starts_with("```") {
+                fenced = !fenced;
+                String::new()
+            } else if fenced || t.starts_with("$ ") {
+                l.clone()
+            } else {
+                l.split('`').skip(1).step_by(2).collect::<Vec<_>>().join(" ` ")
+            }
         })
-        .collect();
-    let symbols: BTreeSet<&String> = all.iter().flat_map(|a| &a.3.symbols).collect();
-    let words: Vec<&String> = symbols.into_iter().collect();
-    let there = stale::grep_words(root, &words, None, NOTES);
-    let texts: Vec<&str> = all.iter().map(|a| a.2).collect();
-    let versions = versions::unmet(root, &texts);
-    let mut out = Vec::new();
-    for ((file, line, text, m), version) in all.into_iter().zip(versions) {
-        let folder = &files[file].folder;
-        let paths: Vec<String> = m
-            .paths
-            .into_iter()
-            .filter(|p| {
-                !now.exists(p) && !now.exists(&join(folder, p)) && (p.contains('/') || !now.has_name(p))
-            })
-            .collect();
-        let commands: Vec<(String, String)> = m
-            .commands
-            .into_iter()
-            .filter(|(r, n)| {
-                let at = stale::script_file(now, r, Path::new(folder));
-                !at.is_some_and(|f| now.scripts(&f).is_some_and(|s| s.contains(n)))
-            })
-            .collect();
-        let tools: Vec<&str> = m.tools.into_iter().filter(|t| now.replaced_by(t).is_some()).collect();
-        let symbols: Vec<String> =
-            m.symbols.into_iter().filter(|s| there.as_ref().is_some_and(|t| !t.contains(s))).collect();
-        if version || !(paths.is_empty() && commands.is_empty() && tools.is_empty() && symbols.is_empty()) {
-            out.push(Suspect { file, line: line + 1, text, paths, commands, tools, symbols, version });
+        .collect()
+}
+
+// ------------------------------------------------------------- manifests
+
+fn manifest_names(runner: &str) -> &'static [&'static str] {
+    match runner {
+        "make" => &["GNUmakefile", "makefile", "Makefile"],
+        "just" => &["justfile", "Justfile", ".justfile"],
+        _ => &["package.json"],
+    }
+}
+
+/// The scripts a manifest defines; None if it can't be told from this file
+/// alone (not valid, or it takes others in).
+fn scripts(file: &str, text: &str) -> Option<HashSet<String>> {
+    let name = file.rsplit('/').next().unwrap_or(file).to_lowercase();
+    if name == "package.json" {
+        let v: serde_json::Value = serde_json::from_str(text).ok()?;
+        let of = v.get("scripts").and_then(|x| x.as_object());
+        return Some(of.into_iter().flat_map(|o| o.keys().cloned()).collect());
+    }
+    let mut out = HashSet::new();
+    for line in text.lines() {
+        let first = line.split_whitespace().next().unwrap_or("");
+        if ["include", "-include", "sinclude", "import", "import?", "mod", "mod?"].contains(&first)
+            || line.contains('%') && !line.starts_with([' ', '\t', '#'])
+        {
+            return None;
+        }
+        if line.starts_with([' ', '\t', '#']) {
+            continue;
+        }
+        let Some((head, rest)) = line.split_once(':') else { continue };
+        if rest.starts_with('=') {
+            continue;
+        }
+        let head = head.trim_start_matches('@');
+        if name.ends_with("justfile") {
+            out.extend(head.split_whitespace().next().map(str::to_string));
+        } else if !head.contains(['=', '$']) {
+            out.extend(head.split_whitespace().map(str::to_string));
         }
     }
+    Some(out)
+}
+
+/// Whether a folder on the way to `p` is a link.
+fn through_link(root: &Path, p: &str) -> bool {
+    let mut at = root.to_path_buf();
+    p.split('/').any(|part| {
+        at.push(part);
+        at.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink())
+    })
+}
+
+// ------------------------------------------------------------- history
+
+/// A name in a line that does not hold now.
+struct Suspect {
+    file: usize,
+    line: usize,
+    what: Named,
+}
+
+enum Named {
+    /// A file or folder, as it may be read from the root.
+    Path(Vec<String>),
+    Script {
+        runner: String,
+        name: String,
+        manifests: Vec<String>,
+    },
+}
+
+/// The notes files git tracks, and what about the others.
+fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    let (mut untracked, mut outside) = (0, 0);
+    for path in import::lint_files(root, tracked.files.iter().map(String::as_str)) {
+        let named = path.strip_prefix(root).map(rel_str).unwrap_or_default();
+        // A link out of the project is not the project's to read.
+        let Ok(real) = dunce::canonicalize(&path) else { continue };
+        let Ok(rel) = real.strip_prefix(root).map(rel_str) else {
+            outside += 1;
+            continue;
+        };
+        // CLAUDE.md is often a link to AGENTS.md.
+        if !seen.insert(real.clone()) {
+            continue;
+        }
+        if !tracked.files.contains(&rel) {
+            untracked += 1;
+            continue;
+        }
+        let shown = shell::seen(&named);
+        if std::fs::metadata(&real).map_or(true, |m| m.len() > MAX_BYTES) {
+            report.skipped.push(format!("{shown} is over 1 MB: its lines were not checked"));
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&real) else {
+            report.skipped.push(format!("{shown} could not be read"));
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        if text.lines().nth(MAX_LINES).is_some() {
+            report.skipped.push(format!("{shown}: only the first {MAX_LINES} lines were checked"));
+        }
+        let parent = rel.rsplit_once('/').map_or("", |(d, _)| d);
+        let settings = parent.split('/').any(|d| [".claude", ".cursor", ".github"].contains(&d));
+        out.push(Notes {
+            folder: if settings { String::new() } else { parent.to_string() },
+            lines: text.lines().take(MAX_LINES).map(str::to_string).collect(),
+            rel,
+        });
+    }
+    if untracked > 0 {
+        report.skipped.push(format!(
+            "{untracked} notes file(s) git does not track: when their lines were written can't be told, so they \
+             were not checked"
+        ));
+    }
+    if outside > 0 {
+        report
+            .skipped
+            .push(format!("{outside} notes file(s) are links out of the project and were not read"));
+    }
+    report.checked = out.len();
     out
 }
 
-/// The commit that wrote each line of a tracked file, None for a line not yet
-/// committed; for a file git does not have, the last commit before its last
-/// change.
-fn written(root: &Path, file: &Notes) -> impl Fn(usize) -> Option<String> {
-    let rel = file.path.strip_prefix(root).ok().map(stale::rel_str);
-    let blame = rel.and_then(|r| stale::git(root, &["blame", "--porcelain", "--no-textconv", "--", &r]));
-    let lines: Option<HashMap<usize, String>> = blame.map(|b| {
-        b.lines()
-            .filter_map(|l| {
-                // "<commit> <line then> <line now> [count]"
-                let mut w = l.split(' ');
-                let sha = w.next().filter(|s| s.len() >= 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))?;
-                Some((w.nth(1)?.parse().ok()?, sha.to_string()))
-            })
-            .collect()
-    });
-    let before = lines.is_none().then(|| {
-        let at = std::fs::metadata(&file.path).and_then(|m| m.modified()).ok()?;
-        let secs = at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-        let out = stale::git(root, &["rev-list", "-1", &format!("--before=@{secs}"), "HEAD"])?;
-        Some(out.trim().to_string()).filter(|s| !s.is_empty())
-    });
-    let before = before.flatten();
-    move |line| match &lines {
-        Some(l) => l.get(&line).filter(|s| s.bytes().any(|b| b != b'0')).cloned(),
-        None => before.clone(),
-    }
-}
-
-/// Of `paths` (with the notes file each is named in), those whose removal or
-/// rename also changed that file: whoever did it saw the line and left it, as
-/// in "x.rs was dropped". One call of git for all of them.
-fn seen_when_removed<'a>(
-    root: &Path,
-    since: &str,
-    paths: &[(String, &'a Path)],
-) -> HashSet<(String, &'a Path)> {
-    let range = format!("{since}..HEAD");
-    let rel: Vec<Option<String>> =
-        paths.iter().map(|(_, n)| n.strip_prefix(root).ok().map(stale::rel_str)).collect();
-    let mut log = vec!["-c", "core.quotepath=off", "log", "--full-history", "--format=%x01", "--no-renames"];
-    log.extend(["--name-status", &range, "--"]);
-    log.extend(paths.iter().map(|(p, _)| p.as_str()));
-    log.extend(rel.iter().flatten().map(String::as_str));
-    let Some(out) = stale::git(root, &log) else { return HashSet::new() };
-    // The newest commit first: a path's first removal is the one that counts.
-    let commits: Vec<Vec<(&str, &str)>> =
-        out.split('\u{1}').map(|c| c.lines().filter_map(|l| l.split_once('\t')).collect()).collect();
-    let seen = |p: &str, notes: &str| {
-        let under = format!("{p}/");
-        let removed = |(how, f): &(&str, &str)| *how == "D" && (*f == p || f.starts_with(&under));
-        commits.iter().find(|c| c.iter().any(removed)).is_some_and(|c| c.iter().any(|(_, f)| *f == notes))
-    };
-    paths
-        .iter()
-        .zip(&rel)
-        .filter(|((p, _), n)| n.as_deref().is_some_and(|n| seen(p, n)))
-        .map(|(x, _)| x.clone())
-        .collect()
-}
-
-fn outdated(root: &Path, files: &[Notes]) -> Vec<Warning> {
-    let mut now = Probe::new(root);
-    let suspects = suspects(root, files, &mut now);
-    let mut blamed = HashMap::new();
-    let mut by_commit: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for (i, s) in suspects.iter().enumerate() {
-        let of = blamed.entry(s.file).or_insert_with(|| written(root, &files[s.file]));
-        if let Some(c) = of(s.line) {
-            by_commit.entry(c).or_default().push(i);
-        }
-    }
-    let claims: Vec<(i64, String, String)> = by_commit
-        .iter()
-        .flat_map(|(c, at)| at.iter().map(move |&i| (c, i)))
-        .filter(|(_, i)| suspects[*i].version)
-        .map(|(c, i)| (i as i64, c.clone(), suspects[i].text.to_string()))
-        .collect();
-    let mut moved = versions::since_written(root, &claims);
-    let mut found: BTreeMap<usize, Vec<String>> = BTreeMap::new();
-    for (commit, at) in &by_commit {
-        let in_tree = |i: &usize| {
-            let s = &suspects[*i];
-            !(s.paths.is_empty() && s.commands.is_empty() && s.tools.is_empty())
-        };
-        // Listing a commit's files is only needed for names of files and commands.
-        let then = if at.iter().any(in_tree) { Probe::at(root, commit) } else { None };
-        let mut then = then.unwrap_or_else(|| Probe::new(Path::new("")));
-        let named: BTreeSet<&String> = at.iter().flat_map(|&i| &suspects[i].symbols).collect();
-        let words: Vec<&String> = named.into_iter().collect();
-        let had = stale::grep_words(root, &words, Some(commit), NOTES).unwrap_or_default();
-        let mut renames = None;
-        // Files that are gone: (line, path, what to say).
-        let mut gone_files: Vec<(usize, String, String)> = Vec::new();
-        for &i in at {
-            let s = &suspects[i];
-            let file = &files[s.file];
-            let mut what = Vec::new();
-            let quick = |r: Ref, now: &mut Probe| {
-                let p = Prov {
-                    id: 0,
-                    ns: String::new(),
-                    text: String::new(),
-                    root: root.to_path_buf(),
-                    commit: None,
-                    refs: vec![r],
-                    gone: Vec::new(),
-                };
-                stale::quick(&p, now).pop().map(|r| r.text)
-            };
-            for p in &s.paths {
-                let inside = join(&file.folder, p);
-                let held = [p, &inside].into_iter().find(|p| then.exists(p)).cloned();
-                let (path, r) = match held {
-                    Some(h) => (h.clone(), Ref::File(h)),
-                    None => match then.only(p).filter(|_| !p.contains('/')) {
-                        Some(h) => (h.clone(), Ref::Name { name: p.clone(), path: h }),
-                        None => continue,
-                    },
-                };
-                gone_files.extend(quick(r, &mut now).map(|gone| (i, path, gone)));
-            }
-            for (runner, name) in &s.commands {
-                let Some(f) = stale::script_file(&mut then, runner, Path::new(&file.folder)) else {
-                    continue;
-                };
-                if then.scripts(&f).is_some_and(|all| all.contains(name)) {
-                    let r = Ref::Script { runner: runner.clone(), file: f, name: name.clone() };
-                    what.extend(
-                        quick(r, &mut now).map(|t| format!("{t}: name what replaced it, or remove the line")),
-                    );
-                }
-            }
-            for t in &s.tools {
-                if then.present(t) {
-                    let r = Ref::Tool(t.to_string());
-                    what.extend(quick(r, &mut now).map(|t| format!("{t}: change the line to match")));
-                }
-            }
-            for sym in s.symbols.iter().filter(|s| had.contains(*s)) {
-                what.push(format!("`{sym}` no longer appears in the code: correct the line or remove it"));
-            }
-            what.extend(moved.remove(&(i as i64)).unwrap_or_default());
-            found.entry(i).or_default().extend(what);
-        }
-        if gone_files.is_empty() {
-            continue;
-        }
-        let paths: Vec<(String, &Path)> =
-            gone_files.iter().map(|(i, p, _)| (p.clone(), files[suspects[*i].file].path.as_path())).collect();
-        let seen = seen_when_removed(root, commit, &paths);
-        for ((i, path, gone), key) in gone_files.into_iter().zip(paths) {
-            if seen.contains(&key) {
+/// The names in the notes that do not hold now.
+fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect>, &'static str> {
+    let root = &git.root;
+    let there = |p: &str| root.join(p).symlink_metadata().is_ok();
+    // Every manifest of each kind as it is now: a script that any of them has
+    // may be the one meant.
+    let mut have: HashMap<&str, Option<HashSet<String>>> = HashMap::new();
+    let mut paths: Vec<Suspect> = Vec::new();
+    let mut out = Vec::new();
+    for (file, n) in notes.iter().enumerate() {
+        let code = code(&n.lines);
+        for (i, line) in n.lines.iter().enumerate() {
+            let m = stale::mentions(line);
+            let commands = stale::mentions(&code[i]).commands;
+            if m.paths.is_empty() && commands.is_empty() || about_change(&n.lines, i) {
                 continue;
             }
-            let map = renames.get_or_insert_with(|| stale::renames(root, commit));
-            found.entry(i).or_default().push(match stale::renamed_to(map, &path).filter(|n| now.exists(n)) {
-                Some(new) => format!("{path} was renamed to {new}: update the path"),
-                None => format!("{gone}: correct the line or remove it"),
-            });
+            for p in &m.paths {
+                let mut read = vec![p.clone()];
+                if !n.folder.is_empty() {
+                    read.push(join(&n.folder, p));
+                }
+                if read.iter().all(|p| !there(p) && !tracked.may_mean(p) && !through_link(root, p)) {
+                    paths.push(Suspect { file, line: i, what: Named::Path(read) });
+                }
+            }
+            if code[block(&n.lines, i)].iter().any(|l| ELSEWHERE.iter().any(|e| l.contains(e))) {
+                continue;
+            }
+            for (runner, name) in commands {
+                let names = manifest_names(&runner);
+                let manifests: Vec<String> = names
+                    .iter()
+                    .map(|m| join(&n.folder, m))
+                    .filter(|m| tracked.files.contains(m) && there(m))
+                    .collect();
+                if manifests.is_empty() {
+                    continue;
+                }
+                let kind = names[names.len() - 1];
+                let all = have.entry(kind).or_insert_with(|| {
+                    let of: Vec<&String> = tracked
+                        .files
+                        .iter()
+                        .filter(|f| names.contains(&f.rsplit('/').next().unwrap_or(f)))
+                        .collect();
+                    if of.len() > MAX_MANIFESTS {
+                        return None;
+                    }
+                    let mut all = HashSet::new();
+                    for f in of {
+                        // One that is not on disk can't be ruled out.
+                        all.extend(scripts(f, &std::fs::read_to_string(root.join(f)).ok()?)?);
+                    }
+                    Some(all)
+                });
+                if all.as_ref().is_some_and(|a| !a.contains(&name)) {
+                    out.push(Suspect { file, line: i, what: Named::Script { runner, name, manifests } });
+                }
+            }
         }
     }
-    found
-        .into_iter()
-        .filter(|(_, what)| !what.is_empty())
-        .map(|(i, what)| Warning {
-            file: files[suspects[i].file].shown.clone(),
-            line: suspects[i].line,
-            what,
+    // Ignored files come and go: `.env`, build output, generated files.
+    if !paths.is_empty() {
+        let ask: BTreeSet<String> = paths
+            .iter()
+            .flat_map(|s| match &s.what {
+                Named::Path(read) => read.iter().flat_map(|p| [p.clone(), format!("{p}/")]).collect(),
+                Named::Script { .. } => Vec::new(),
+            })
+            .collect();
+        let input = ask.iter().map(|p| format!("{p}\0")).collect();
+        let ignored = git.run(&["check-ignore", "-z", "--stdin"], input, true)?;
+        let ignored: HashSet<&str> = std::str::from_utf8(&ignored).unwrap_or_default().split('\0').collect();
+        paths.retain(|s| match &s.what {
+            Named::Path(read) => !read
+                .iter()
+                .any(|p| ignored.contains(p.as_str()) || ignored.contains(format!("{p}/").as_str())),
+            Named::Script { .. } => true,
+        });
+    }
+    out.extend(paths);
+    Ok(out)
+}
+
+/// The commit that wrote each line of `file`, None for a line that is not in
+/// the last commit. `blame` reads the committed file only, so no filter of the
+/// repository runs; a changed file's lines are found by their text.
+fn written(git: &Git, file: &Notes) -> Result<Vec<Option<String>>, &'static str> {
+    let out = git.text(&["blame", "--line-porcelain", "--no-textconv", "HEAD", "--", &file.rel])?;
+    let mut commit = "";
+    let mut then: Vec<(&str, &str)> = Vec::new();
+    for l in out.lines() {
+        if let Some(text) = l.strip_prefix('\t') {
+            then.push((commit, text.trim_end_matches('\r')));
+        } else if let Some(sha) = l.split(' ').next()
+            && sha.len() >= 40
+            && sha.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            commit = sha;
+        }
+    }
+    let same = then.len() >= file.lines.len() && file.lines.iter().zip(&then).all(|(a, (_, b))| a == b);
+    let mut by_text: HashMap<&str, Option<&str>> = HashMap::new();
+    if !same {
+        // A line that stands twice can't be told apart.
+        for (c, text) in &then {
+            by_text.entry(text).and_modify(|x| *x = None).or_insert(Some(c));
+        }
+    }
+    Ok(file
+        .lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            let c = if same { then.get(i).map(|t| t.0) } else { by_text.get(l.as_str()).copied().flatten() };
+            c.map(str::to_string)
         })
-        .collect()
+        .collect())
+}
+
+/// For each path, the newest commit that removed it, and what that commit
+/// renamed and touched. One walk of the history for all of them.
+struct Removals {
+    of: HashMap<String, String>,
+    /// By commit: (status, old path, new path).
+    changes: HashMap<String, Vec<(char, String, String)>>,
+}
+
+impl Removals {
+    fn read(git: &Git, paths: &BTreeSet<&str>) -> Result<Removals, &'static str> {
+        let mut of = HashMap::new();
+        if paths.is_empty() {
+            return Ok(Removals { of, changes: HashMap::new() });
+        }
+        let log = git.text(&[
+            "log",
+            "--no-show-signature",
+            "--no-renames",
+            "--diff-filter=D",
+            "--name-only",
+            "--format=%x01%H",
+            "HEAD",
+        ])?;
+        let mut commit = "";
+        for l in log.lines() {
+            if let Some(c) = l.strip_prefix('\u{1}') {
+                commit = c;
+                continue;
+            }
+            // The file itself, or a folder it was in.
+            let mut p = l;
+            loop {
+                if paths.contains(p) {
+                    of.entry(p.to_string()).or_insert_with(|| commit.to_string());
+                }
+                let Some((up, _)) = p.rsplit_once('/') else { break };
+                p = up;
+            }
+        }
+        let commits: BTreeSet<&String> = of.values().collect();
+        let input = commits.iter().map(|c| format!("{c}\n")).collect();
+        let args = ["diff-tree", "--stdin", "-r", "--root", "-M", "--name-status", "--no-ext-diff"];
+        let out = git.run(&args, input, false)?;
+        let mut changes: HashMap<String, Vec<(char, String, String)>> = HashMap::new();
+        let mut commit = String::new();
+        for l in String::from_utf8_lossy(&out).lines() {
+            let mut f = l.split('\t');
+            let (first, old, new) = (f.next().unwrap_or(""), f.next(), f.next());
+            match old {
+                None => commit = first.to_string(),
+                Some(old) => {
+                    let how = first.chars().next().unwrap_or(' ');
+                    let new = new.unwrap_or(old).to_string();
+                    changes.entry(commit.clone()).or_default().push((how, old.to_string(), new));
+                }
+            }
+        }
+        Ok(Removals { of, changes })
+    }
+
+    /// Whether the commit that removed `path` also changed the notes file:
+    /// whoever did it had the line before them and left it.
+    fn seen(&self, path: &str, notes: &str) -> bool {
+        let changes = self.of.get(path).and_then(|c| self.changes.get(c));
+        changes.is_some_and(|c| c.iter().any(|(_, old, new)| old == notes || new == notes))
+    }
+
+    /// Where `path`, a file or a folder, was moved to.
+    fn renamed(&self, path: &str) -> Option<String> {
+        let changes = self.of.get(path).and_then(|c| self.changes.get(c))?;
+        let mut moved = changes.iter().filter(|c| c.0 == 'R');
+        if let Some((_, _, new)) = moved.clone().find(|c| c.1 == path) {
+            return Some(new.clone());
+        }
+        // A folder: every file under it went to one place.
+        let under = format!("{path}/");
+        let mut to = moved.by_ref().filter_map(|(_, old, new)| Some((old.strip_prefix(&under)?, new)));
+        let (rest, new) = to.next()?;
+        let dest = new.strip_suffix(rest)?.strip_suffix('/')?;
+        to.all(|(rest, new)| new.strip_suffix(rest).and_then(|d| d.strip_suffix('/')) == Some(dest))
+            .then(|| dest.to_string())
+    }
+}
+
+/// The lines of the tracked notes that no longer hold.
+fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
+    // A clone that is cut short or fetched in part does not say when a line
+    // was written.
+    if git.text(&["rev-parse", "--is-shallow-repository"])?.trim() == "true" {
+        return Err("a shallow clone has no whole history");
+    }
+    let partial = r"^(extensions\.partialclone|remote\..*\.promisor)$";
+    if !git.run(&["config", "--get-regexp", partial], String::new(), true)?.is_empty() {
+        return Err("a partial clone has not all of its history here");
+    }
+    if git.run(&["rev-parse", "--verify", "-q", "HEAD"], String::new(), true)?.is_empty() {
+        return Err("there is no commit yet");
+    }
+    let tracked = Tracked::read(git)?;
+    let notes = read_notes(&git.root, &tracked, report);
+    let suspects = suspects(git, &notes, &tracked)?;
+    if suspects.is_empty() {
+        return Ok(());
+    }
+    let mut blamed: HashMap<usize, Vec<Option<String>>> = HashMap::new();
+    for s in &suspects {
+        if blamed.contains_key(&s.file) {
+            continue;
+        }
+        let file = &notes[s.file];
+        // In the index, not in a commit yet: nothing says when it was written.
+        let at = format!("HEAD:{}", file.rel);
+        let lines = match git.run(&["rev-parse", "--verify", "-q", &at], String::new(), true)?.is_empty() {
+            true => vec![None; file.lines.len()],
+            false => written(git, file)?,
+        };
+        blamed.insert(s.file, lines);
+    }
+    let new: BTreeSet<(usize, usize)> = suspects
+        .iter()
+        .filter(|s| blamed[&s.file].get(s.line).is_none_or(Option::is_none))
+        .map(|s| (s.file, s.line))
+        .collect();
+    if !new.is_empty() {
+        report.skipped.push(format!("{} line(s) not committed yet", new.len()));
+    }
+    let commit = |s: &Suspect| blamed[&s.file].get(s.line).cloned().flatten();
+    // What each name was in the commit that wrote its line, asked all at once.
+    let mut ask: BTreeSet<String> = BTreeSet::new();
+    for s in &suspects {
+        let Some(c) = commit(s) else { continue };
+        let of = match &s.what {
+            Named::Path(read) => read,
+            Named::Script { manifests, .. } => manifests,
+        };
+        ask.extend(of.iter().map(|p| format!("{c}:{p}")));
+    }
+    let ask: Vec<String> = ask.into_iter().collect();
+    // Folders answer with their listing, which is not used: only that there is one.
+    let input = ask.iter().map(|n| format!("{n}\n")).collect();
+    let checked = git.run(&["cat-file", "--batch-check=%(objecttype)"], input, false)?;
+    let there: HashSet<&str> = ask
+        .iter()
+        .zip(String::from_utf8_lossy(&checked).lines())
+        .filter(|(_, t)| *t == "blob" || *t == "tree")
+        .map(|(n, _)| n.as_str())
+        .collect();
+    let manifests: Vec<String> = ask
+        .iter()
+        .filter(|n| there.contains(n.as_str()) && n.rsplit([':', '/']).next().is_some_and(is_manifest))
+        .cloned()
+        .collect();
+    let then: HashMap<&str, HashSet<String>> = manifests
+        .iter()
+        .zip(git.blobs(&manifests)?)
+        .filter_map(|(n, t)| Some((n.as_str(), scripts(n.rsplit(':').next()?, &t?)?)))
+        .collect();
+
+    // The path each line's name was then.
+    let held: Vec<Option<&String>> = suspects
+        .iter()
+        .map(|s| match (&s.what, commit(s)) {
+            (Named::Path(read), Some(c)) => read.iter().find(|p| there.contains(format!("{c}:{p}").as_str())),
+            _ => None,
+        })
+        .collect();
+    let gone: BTreeSet<&str> = held.iter().flatten().map(|p| p.as_str()).collect();
+    let removals = Removals::read(git, &gone)?;
+
+    let mut found: BTreeMap<(usize, usize), Vec<String>> = BTreeMap::new();
+    for (s, held) in suspects.iter().zip(held.iter().copied()) {
+        let what = match &s.what {
+            Named::Path(_) => {
+                let Some(p) = held else { continue };
+                if removals.seen(p, &notes[s.file].rel) {
+                    continue;
+                }
+                match removals.renamed(p).filter(|n| tracked.has(n)) {
+                    Some(new) => format!("{p} was renamed to {new}: update the path"),
+                    None => format!("{p} no longer exists: correct the line or remove it"),
+                }
+            }
+            Named::Script { runner, name, manifests } => {
+                let Some(c) = commit(s) else { continue };
+                let had =
+                    |m: &&String| then.get(format!("{c}:{m}").as_str()).is_some_and(|t| t.contains(name));
+                let Some(m) = manifests.iter().find(had) else { continue };
+                let what = match runner.as_str() {
+                    "make" => "target",
+                    "just" => "recipe",
+                    _ => "script",
+                };
+                format!(
+                    "{what} \"{name}\" ({runner}) is no longer in {m}: name what replaced it, or remove the line"
+                )
+            }
+        };
+        let of = found.entry((s.file, s.line)).or_default();
+        if !of.contains(&what) {
+            of.push(what);
+        }
+    }
+    report.warnings = found
+        .into_iter()
+        .map(|((file, line), what)| Warning { file: notes[file].rel.clone(), line: line + 1, what })
+        .collect();
+    Ok(())
+}
+
+fn is_manifest(name: &str) -> bool {
+    ["package.json", "GNUmakefile", "makefile", "Makefile", "justfile", "Justfile", ".justfile"]
+        .contains(&name)
 }
 
 /// The report as printed.
@@ -346,68 +867,24 @@ pub fn describe(r: &Report) -> String {
     for l in &r.long {
         out.push_str(&format!("{}\n", safe(l)));
     }
-    let files = if r.files == 1 { "1 file".to_string() } else { format!("{} files", r.files) };
-    if r.files == 0 {
+    let count = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+    if r.checked == 0 && r.memories == 0 && r.skipped.is_empty() {
         out.push_str("no notes files found for this project\n");
-    } else if r.warnings.is_empty() && r.long.is_empty() {
-        out.push_str(&format!("{files} checked, nothing to say. Nothing was changed.\n"));
-    } else {
-        let lines = match r.warnings.len() {
-            1 => "1 line".to_string(),
-            n => format!("{n} lines"),
-        };
-        out.push_str(&format!("{lines} to look at, {files} checked. Nothing was changed.\n"));
+        return out;
     }
-    if r.no_repo {
-        out.push_str("not in a git repository: only the length of MEMORY.md was checked\n");
+    let lines = match r.warnings.len() {
+        0 if r.checked == 0 => "no lines were checked".to_string(),
+        0 => format!("no line to look at in {}", count(r.checked, "notes file")),
+        n => format!("{} to look at in {} checked", count(n, "line"), count(r.checked, "notes file")),
+    };
+    let memory = match (r.long.len(), r.memories) {
+        (0, 0) => "",
+        (0, _) => "; MEMORY.md is loaded whole",
+        _ => "; MEMORY.md is too long to be loaded whole",
+    };
+    out.push_str(&format!("{lines}{memory}. Nothing was changed.\n"));
+    for s in &r.skipped {
+        out.push_str(&format!("not checked: {}\n", safe(s)));
     }
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The measurement of `eval/files`: `HIPPO_FILES` is the cases file that
-    /// `eval/files/cases.py` wrote, `HIPPO_HALF` is `dev` or `held`. Prints
-    /// every warning, with its label where the set has one.
-    #[test]
-    #[ignore]
-    fn replay_files() {
-        let cases = std::fs::read_to_string(std::env::var("HIPPO_FILES").unwrap()).unwrap();
-        let cases: serde_json::Value = serde_json::from_str(&cases).unwrap();
-        let half = std::env::var("HIPPO_HALF").unwrap();
-        for case in cases.as_array().unwrap().iter().filter(|c| c["half"] == half.as_str()) {
-            let root = dunce::canonicalize(case["repo"].as_str().unwrap()).unwrap();
-            let files: Vec<Notes> = case["files"]
-                .as_array()
-                .unwrap()
-                .iter()
-                // The refactor of a case may take a notes file with it.
-                .filter(|f| root.join(f.as_str().unwrap()).is_file())
-                .map(|f| {
-                    let shown = f.as_str().unwrap().to_string();
-                    let path = root.join(&shown);
-                    let lines = std::fs::read_to_string(&path).unwrap().lines().map(str::to_string).collect();
-                    let folder = stale::rel_str(Path::new(&shown).parent().unwrap());
-                    Notes { path, shown, folder, lines }
-                })
-                .collect();
-            let start = std::time::Instant::now();
-            let warnings = outdated(&root, &files);
-            let set = case["set"].as_str().unwrap();
-            let name = root.file_name().unwrap().to_string_lossy();
-            println!("T\t{set}\t{name}\t{} files\t{:?}", files.len(), start.elapsed());
-            for w in warnings {
-                let text = &files.iter().find(|f| f.shown == w.file).unwrap().lines[w.line - 1];
-                let label = case["labels"][format!("{}:{}", w.file, w.line)].as_bool();
-                println!(
-                    "W\t{set}\t{name}\t{}:{}\t{label:?}\t{}\t{text}",
-                    w.file,
-                    w.line,
-                    w.what.join(" ;; ")
-                );
-            }
-        }
-    }
 }

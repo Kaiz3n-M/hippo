@@ -59,3 +59,28 @@ no warning to judge at all.
 
 If a bar is missed, it goes to "Tried, measured, not shipped" and nothing is
 built. The length check of `MEMORY.md` is arithmetic and is judged by tests.
+
+## Added after the review of the first version
+
+The figures of the first try (all warnings right on both halves) did not hold.
+An independent reviewer ran it on about 28 notes files of their own: 7 of 37
+warnings were right and 26 wrong. The held-back half above is too much like
+the sets the marks were built on to have shown it. Wrong warnings came from:
+memory files written before the commit; lines that say themselves that
+something was removed or replaced; bans that are obeyed ("never call x");
+sparse checkouts, submodules and files untracked on purpose; commands meant
+for a subfolder; tool names that are ordinary words. A `git grep` change made
+for speed also made `tidy` report names as gone that 0.39.0 did not; it is
+taken out. The review also found programs named by the repository's settings
+being started, unsaid cases where nothing was checked, and a run of 359 s.
+
+The second and last version is narrower: a tracked file or folder that went,
+a script of the notes file's own folder that no manifest has, and the length
+of `MEMORY.md`. Identifiers, tools, versions and files git does not track are
+left out.
+
+**The rule for the decision.** A fresh set of notes files, made by somebody
+who has not seen this code, decides: at least 90% of warnings right and at
+most 1 false alarm per healthy file. If either is missed, the command is
+dropped and recorded under "Tried, measured, not shipped". Nothing measured on
+the author's own material counts towards it.

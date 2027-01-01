@@ -4,9 +4,9 @@
 
 ### Added
 
-- **`hippo-mem lint`** checks the notes files agents read, where they are: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, rules folders and Claude Code's memory folder for the project. It says which lines name a file,
-  script, tool, identifier or version that has changed since the line was written, what to do about each, and when `MEMORY.md` is longer than Claude Code loads. It imports, changes and deletes nothing.
-  Measured on small made-up repositories only; ctxlint and agentslint do such checks too ([details](docs/how-it-works.md#notes-files)).
+- **`hippo-mem lint`** reads `CLAUDE.md`, `AGENTS.md` and rules folders where they are and says which committed lines name a file or folder, or a script of the same folder, that has gone since the line was written, and when
+  Claude Code's `MEMORY.md` is longer than is loaded. It changes nothing. How often it is right on real notes is not measured yet; ctxlint and agentslint check such files too
+  ([details](docs/how-it-works.md#notes-files)).
 
 ## 0.39.0
 

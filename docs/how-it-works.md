@@ -343,60 +343,56 @@ version changed, the prompt hook takes 0.05 s more and the session start
 
 ## Notes files
 
-`CLAUDE.md`, `AGENTS.md`, rules folders and Claude Code's `MEMORY.md` are read
-by agents every session and go out of date like any note.
-[`hippo-mem lint`](cli.md#check-your-notes-files) checks them where they are
-with the checks above. Other tools do this too (ctxlint, agentslint).
+[`hippo-mem lint`](cli.md#check-your-notes-files) looks at `CLAUDE.md`,
+`AGENTS.md` and rules folders where they are. Other tools check such files too
+(ctxlint, agentslint). It says two things of a line, each only of a committed
+line in a file git tracks, and dated by `git blame`:
 
-A line in a file was never "saved", so the commit that wrote it (`git blame`)
-stands for the moment of saving: a file, script, tool, identifier or version is
-said to have changed only if it held then and does not hold now. A file git
-does not track, such as Claude Code's memory, is taken as written at its last
-change. A removed or renamed file is left alone when the commit that did it
-also changed the notes file: whoever did it had the line before them.
-`MEMORY.md` is also checked against what Claude Code loads of it, [the first
-200 lines or 25 KB](https://code.claude.com/docs/en/memory) (read 2026-12-31).
+- a **file or folder** the line names was there in the commit that wrote it, and
+  is now neither on disk, nor tracked, nor ignored, nor the end of a tracked
+  path;
+- a **script** the line sets as code (`npm run x`, `make x`, `just x`) was in
+  the manifest of the notes file's own folder then, and no manifest of that
+  kind in the repository has it now.
+
+It is silent on a line that speaks of a removal, a change or a ban, by a list of
+words, in the line, its item or paragraph, the line leading into its list, or a
+heading above. It also says when `MEMORY.md` is longer than [Claude Code
+loads](https://code.claude.com/docs/en/memory), the first 200 lines or 25 KB
+(read 2026-12-31).
+
+git is only asked to compare trees and read objects, with hooks off, so nothing
+the repository's settings name is started, and nothing is written. All calls of
+git together have 20 seconds.
 
 **What it misses.**
 
-- A line rewritten after the change, also by rewrapping, counts as written
-  then. A note in an untracked file is quiet about what changed before the
-  file was last written, which for a busy `MEMORY.md` is most things.
-- A line that was already wrong when it was written.
-- A removed file, when the same commit edited the notes file and left one line
-  of it behind.
-- Ports, limits and other values; imports (`@path`); links between memory
-  files; a memory folder moved with `autoMemoryDirectory`.
+- **Files and folders:** a line that says "not", "now", "moved", "old" and the
+  like for any reason; a file moved further down, so that its old path still
+  ends a tracked one; a name another folder also has; one removed in a commit
+  that also changed the notes file; a line rewritten after the removal, also by
+  rewrapping.
+- **Scripts:** a command outside backticks and fenced blocks; one beside a `cd`,
+  `--workspace`, `--filter`, `-C` or the like; one that any other manifest
+  still has; all `make` or `just` scripts where some Makefile or justfile takes
+  others in or has a pattern rule.
+- **Not checked at all:** tools, identifiers, versions; Claude Code's memory
+  files and other files git does not track; your own files for all projects;
+  shallow and partial clones.
+- **`MEMORY.md`:** only its length, and not a folder moved with
+  `autoMemoryDirectory`.
 
-**Measured** ([plan and bars](../eval/files/PLAN.md), written first). The
-files are made up: the memories of the ten repositories of `eval/staleness`,
-turned into `CLAUDE.md` files. The marks were built on those repositories, so
-this shows that the checks work on file lines, not how they do on yours.
+**Time** (release build, the author's laptop): 0.6 s on a made repository of
+30,000 files and 900 commits with 300 outdated lines written over 150 of them;
+0.2 s on a small one with a few.
 
-| | development half | held-back half |
-|---|---:|---:|
-| warnings right, read by hand | 71 of 71 | 75 of 75 |
-| outdated lines found | 58 of 62 | 59 of 76 |
-| current lines flagged | 0 of 88 | 0 of 88 |
-
-Tools, files and scripts make up most warnings; versions only 3, too few to
-say anything about them here (they are [measured for
-memories](#versions-that-change)). On this repository's own 91 documents, with
-their real history, the held-back half gave no warning at all, and the
-development half 3 wrong ones, all for files a document itself says were taken
-out, which the rule on the same commit now leaves alone. So there is no figure
-for how many warnings are right on real notes.
-
-Two simpler ways were tried on the development half. Checking every name
-against today's files alone gave over 200 warnings on the documents, and the
-ones looked at were wrong (example paths, "npm and" read as a script). Asking
-only whether a missing file had ever been in the history gave 11 there, most
-for files the text itself says were taken out.
-
-Time (release build, the author's laptop): 0.2 to 0.3 s on the small
-repositories with 12 to 23 lines to report; 0.25 to 0.4 s with a notes file of
-250 to 600 lines in this repository (2,200 files). Dozens of long files with
-old lines take several seconds.
+**Not yet shown to be right often enough.** A first, wider version was right on
+every warning about the made-up repositories it was measured on, and wrong on
+26 of 37 warnings about a reviewer's realistic notes files. This version was
+made from those findings and has not been measured on files its author had not
+seen. It also says less: on the made-up repositories, 60 of 138 outdated lines
+(and none of 176 current ones). The [plan](../eval/files/PLAN.md) has the rule that decides whether it
+stays.
 
 ## Playbooks
 
