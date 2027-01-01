@@ -1031,6 +1031,24 @@ pub fn is_busy(x: &anyhow::Error) -> bool {
     x.chain().any(|c| code(c) == Some(rusqlite::ErrorCode::DatabaseBusy))
 }
 
+/// An engine that waits `busy::BRIEF` at most for the lock, until this is
+/// dropped, also by a panic: a server lives on.
+struct Brief<E: std::ops::Deref<Target = Engine>>(E, std::time::Duration);
+
+impl<E: std::ops::Deref<Target = Engine>> Brief<E> {
+    fn new(e: E) -> Self {
+        let asked = e.lock_wait.get();
+        let _ = e.wait_for_lock(busy::BRIEF.min(asked));
+        Brief(e, asked)
+    }
+}
+
+impl<E: std::ops::Deref<Target = Engine>> Drop for Brief<E> {
+    fn drop(&mut self) {
+        let _ = self.0.wait_for_lock(self.1);
+    }
+}
+
 /// A vector still to be stored.
 struct Vector {
     id: i64,
@@ -4934,21 +4952,15 @@ impl Engine {
     /// `f`, which waits `busy::BRIEF` at most for another process that is
     /// writing: for what a search only writes down besides.
     pub fn briefly<T>(&self, f: impl FnOnce() -> T) -> T {
-        let asked = self.lock_wait.get();
-        let _ = self.wait_for_lock(busy::BRIEF.min(asked));
-        let r = f();
-        let _ = self.wait_for_lock(asked);
-        r
+        let _restore = Brief::new(self);
+        f()
     }
 
     /// `briefly`, for what changes the engine. Also what sets the wait again on
     /// the way (`scrub`) keeps to it.
     pub fn briefly_mut<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
-        let asked = self.lock_wait.get();
-        let _ = self.wait_for_lock(busy::BRIEF.min(asked));
-        let r = f(self);
-        let _ = self.wait_for_lock(asked);
-        r
+        let mut e = Brief::new(self);
+        f(&mut e.0)
     }
 
     /// The database, for provenance checks (`stale`).
@@ -7955,6 +7967,17 @@ pub mod tests {
         assert!(a.save_vectors().unwrap());
         assert_eq!(lacking(&other), (0, 0));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_panic_does_not_leave_the_short_wait() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.wait_for_lock(busy::ASKED).unwrap();
+        let quiet = std::panic::AssertUnwindSafe(|| {
+            e.briefly_mut(|_| std::panic::resume_unwind(Box::new("mid-way")))
+        });
+        assert!(std::panic::catch_unwind::<_, ()>(quiet).is_err());
+        assert_eq!(e.lock_wait.get(), busy::ASKED);
     }
 
     #[test]
