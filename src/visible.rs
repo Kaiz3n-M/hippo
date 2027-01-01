@@ -80,20 +80,31 @@ fn ideograph(c: char) -> bool {
     matches!(c, '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{3ffff}')
 }
 
-/// Whether variation selector `v` can follow `base`.
+/// Whether variation selector `v` can follow `base`. Only those that such a
+/// character has: every other choice would be a place to hide something.
 fn varies(base: char, v: char) -> bool {
+    let digit = matches!(base, '0'..='9' | '#' | '*');
     match v {
         '\u{e0100}'..='\u{e01ef}' => ideograph(base),
         '\u{180b}'..='\u{180f}' => matches!(base, '\u{1820}'..='\u{18aa}'),
-        _ => {
+        // As text, or as an emoji.
+        '\u{fe0e}' | '\u{fe0f}' => digit || pictograph(base) || matches!(base, '\u{2190}'..='\u{2bff}'),
+        '\u{fe00}'..='\u{fe06}' if matches!(base, '\u{13000}'..='\u{1342f}') => true,
+        '\u{fe02}' => ideograph(base),
+        '\u{fe01}' => {
             ideograph(base)
-                || pictograph(base)
                 || matches!(base,
-                    '0'..='9' | '#' | '*' | '\u{2018}' | '\u{2019}' | '\u{201c}' | '\u{201d}'
-                    | '\u{2190}'..='\u{2bff}' | '\u{3001}' | '\u{3002}' | '\u{ff00}'..='\u{ff65}'
-                    | '\u{1000}'..='\u{109f}' | '\u{a840}'..='\u{a877}' | '\u{10ac0}'..='\u{10aef}'
-                    | '\u{13000}'..='\u{1342f}')
+                    '\u{2018}' | '\u{2019}' | '\u{201c}' | '\u{201d}' | '\u{3001}' | '\u{3002}'
+                    | '\u{ff00}'..='\u{ff65}' | '\u{10ac0}'..='\u{10aef}')
         }
+        '\u{fe00}' => {
+            ideograph(base)
+                || matches!(base,
+                    '0' | '\u{2018}' | '\u{2019}' | '\u{201c}' | '\u{201d}' | '\u{2200}'..='\u{22ff}' | '\u{2a00}'..='\u{2aff}'
+                    | '\u{3001}' | '\u{3002}' | '\u{ff00}'..='\u{ff65}' | '\u{1000}'..='\u{109f}'
+                    | '\u{a840}'..='\u{a877}' | '\u{10ac0}'..='\u{10aef}')
+        }
+        _ => false,
     }
 }
 
@@ -285,7 +296,10 @@ mod tests {
 
     #[test]
     fn what_acts_or_hides_goes_and_what_writes_a_language_stays() {
-        assert_eq!(text("a\u{1b}]0;T\u{7}\u{9b}2J\u{202e}b\u{200b}\u{e0041}\u{0}\u{34f}\u{3164}\u{ad}"), "a]0;T2Jb");
+        assert_eq!(
+            text("a\u{1b}]0;T\u{7}\u{9b}2J\u{202e}b\u{200b}\u{e0041}\u{0}\u{34f}\u{3164}\u{ad}"),
+            "a]0;T2Jb"
+        );
         assert_eq!(text("a\r\nb\rc\td\u{85}e\u{2028}f\u{2029}"), "a\nb\nc\td\ne\nf\n");
         for kept in [
             "می\u{200c}خواهم",
@@ -302,6 +316,7 @@ mod tests {
         assert_eq!(text(&format!("Fridays 🏴{told}\u{e007f}")), "Fridays 🏴");
         assert_eq!(text("a\u{200d}\u{200d}b x\u{fe0f}\u{e0101} ❤\u{fe0f}\u{fe0f}\u{2800}"), "ab x ❤\u{fe0f}");
         assert_eq!(text("می\u{200c}\u{200c}\u{200d}خ\u{200e}\u{200f}\u{200e}"), "می\u{200d}خ\u{200e}");
+        assert_eq!(text("1\u{fe03} ❤\u{fe00} 葛\u{fe03} ≨\u{fe00}"), "1 ❤ 葛 ≨\u{fe00}");
         assert_eq!(output(r#"{"t":"a\u001bb\u202ec"}"#), r#"{"t":"abc"}"#);
         assert_eq!(output(r#"{"t":"as it is"}"#), r#"{"t":"as it is"}"#);
     }
@@ -317,7 +332,10 @@ mod tests {
     /// Whether every character of `t` that a reader cannot see stands where it
     /// may. Told apart from `pass` by the property itself.
     pub fn seen_or_allowed(t: &str) -> bool {
-        let hidden = regex::Regex::new(r"[\p{Default_Ignorable_Code_Point}\p{Cc}\x{2028}\x{2029}\x{2800}\x{fff9}-\x{fffb}]").unwrap();
+        let hidden = regex::Regex::new(
+            r"[\p{Default_Ignorable_Code_Point}\p{Cc}\x{2028}\x{2029}\x{2800}\x{fff9}-\x{fffb}]",
+        )
+        .unwrap();
         let letter = regex::Regex::new(r"[\p{Arabic}\p{Devanagari}]").unwrap();
         let emoji = regex::Regex::new(r"\p{Extended_Pictographic}|\x{fe0f}|\p{Emoji_Modifier}").unwrap();
         let is = |r: &regex::Regex, c: Option<&char>| c.is_some_and(|c| r.is_match(&c.to_string()));
@@ -343,7 +361,9 @@ mod tests {
                 j if joiner(j) => {
                     is(&letter, before) && is(&letter, after) || is(&emoji, before) && is(&emoji, after)
                 }
-                s if selector(s) => before.is_some_and(|&b| !hidden.is_match(&b.to_string()) && !b.is_ascii_alphabetic()),
+                s if selector(s) => {
+                    before.is_some_and(|&b| !hidden.is_match(&b.to_string()) && !b.is_ascii_alphabetic())
+                }
                 BLANK => c[..i].iter().any(|c| ('\u{2801}'..='\u{28ff}').contains(c)),
                 o => !hidden.is_match(&o.to_string()),
             };
@@ -358,12 +378,62 @@ mod tests {
     #[test]
     fn no_mix_leaves_what_cannot_be_seen_and_once_is_enough() {
         const PARTS: &[&str] = &[
-            "a", "7", " ", "\n", "ی", "خ", "क", "\u{94d}", "葛", "❤", "👩", "🏽", "🏴", "⠓", "\u{2800}",
-            "\u{200b}", "\u{200c}", "\u{200d}", "\u{200e}", "\u{200f}", "\u{61c}", "\u{202a}", "\u{202e}",
-            "\u{2066}", "\u{2069}", "\u{fe0f}", "\u{fe00}", "\u{e0100}", "\u{180b}", "\u{34f}", "\u{115f}",
-            "\u{1160}", "\u{3164}", "\u{ffa0}", "\u{1d173}", "\u{ad}", "\u{2060}", "\u{feff}", "\u{fff9}",
-            "\u{2028}", "\u{2029}", "\u{85}", "\r", "\u{1b}", "\u{7}", "\u{9b}", "\u{0}", "\u{e0067}",
-            "\u{e0062}", "\u{e0065}", "\u{e006e}", "\u{e0073}", "\u{e007f}", "\u{e0001}", "\u{e0020}", "\u{1bca0}",
+            "a",
+            "7",
+            " ",
+            "\n",
+            "ی",
+            "خ",
+            "क",
+            "\u{94d}",
+            "葛",
+            "❤",
+            "👩",
+            "🏽",
+            "🏴",
+            "⠓",
+            "\u{2800}",
+            "\u{200b}",
+            "\u{200c}",
+            "\u{200d}",
+            "\u{200e}",
+            "\u{200f}",
+            "\u{61c}",
+            "\u{202a}",
+            "\u{202e}",
+            "\u{2066}",
+            "\u{2069}",
+            "\u{fe0f}",
+            "\u{fe00}",
+            "\u{e0100}",
+            "\u{180b}",
+            "\u{34f}",
+            "\u{115f}",
+            "\u{1160}",
+            "\u{3164}",
+            "\u{ffa0}",
+            "\u{1d173}",
+            "\u{ad}",
+            "\u{2060}",
+            "\u{feff}",
+            "\u{fff9}",
+            "\u{2028}",
+            "\u{2029}",
+            "\u{85}",
+            "\r",
+            "\u{1b}",
+            "\u{7}",
+            "\u{9b}",
+            "\u{0}",
+            "\u{e0067}",
+            "\u{e0062}",
+            "\u{e0065}",
+            "\u{e006e}",
+            "\u{e0073}",
+            "\u{e007f}",
+            "\u{e0001}",
+            "\u{e0020}",
+            "\u{1bca0}",
         ];
         let mut x = 0x9e37_79b9_7f4a_7c15_u64;
         let mut die = |n: usize| {

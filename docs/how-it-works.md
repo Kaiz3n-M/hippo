@@ -1881,12 +1881,15 @@ their neighbours look:
 
 - a joiner (ZWJ, ZWNJ), one at a time, between two characters of Arabic, an
   Indic or a related script, and ZWJ between two emoji;
-- a variation selector, one after a character that can have it (those for
+- a variation selector, one after a character that has that one (those for
   U+E0100 and up only after a CJK ideograph);
 - the direction marks LRM, RLM and ALM, one at a time: they cannot reorder the
   text around them, as embeddings, overrides and isolates can, which all go;
 - the tag characters of the flags of England, Scotland and Wales, and no others;
 - the empty Braille pattern between other Braille.
+
+What stays can still carry a little that is not seen, above all one of 240
+selectors after each CJK ideograph.
 
 Zero-width spaces and soft hyphens go, as they do at import. A joiner at the end
 of a word, as in an old way of writing some Malayalam letters, goes too.
