@@ -260,6 +260,12 @@ fn commands_that_still_work_are_not_called_gone() {
     p.write("justfile", "alias build := compile\ncompile:\n    echo\n");
     p.commit("other ways to the same");
     p.quiet();
+    for make in ["  lint:\n\techo\n", "ifdef CI\nlint:\n\techo\nendif\n", "fmt:\n\techo\n.DEFAULT:\n\techo\n"]
+    {
+        p.write("Makefile", make);
+        p.commit("a rule in another form");
+        p.quiet();
+    }
 
     // `run` of a script no dependency brings, and `npm test`, do stop working.
     p.write("package.json", &scripts("\"test\":\"x\",\"gen\":\"x\""));
@@ -568,4 +574,19 @@ fn nothing_the_repository_names_is_started_and_nothing_written() {
     assert!(out.contains("renamed to scripts/b.sh"), "{out}");
     assert!(!mark.exists(), "{}", std::fs::read_to_string(&mark).unwrap());
     assert!(std::fs::read(p.root.join("shop/.git/index")).unwrap() == index);
+}
+
+#[test]
+fn too_many_manifests_are_told() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("many");
+    for i in 0..501 {
+        p.write(&format!("packages/p{i}/package.json"), "{}\n");
+    }
+    p.write("CLAUDE.md", "- `npm run gen`\n");
+    p.commit("first");
+    let out = p.lint();
+    assert!(out.contains("not checked: 501 files package.json"), "{out}");
 }

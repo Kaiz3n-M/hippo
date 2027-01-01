@@ -55,8 +55,19 @@ const ABOUT_CHANGE_HEADING: &[&str] = &[
     "renamed", "migration",
 ];
 /// What says a command is meant for another folder than the notes file's own.
-const ELSEWHERE: &[&str] =
-    &["cd ", "pushd ", "--workspace", "--filter", "--prefix", "--cwd", "--dir", " -C", " -w", " -f "];
+const ELSEWHERE: &[&str] = &[
+    "cd ",
+    "pushd ",
+    "--workspace",
+    "--filter",
+    "--prefix",
+    "--cwd",
+    "--dir",
+    " -C",
+    " -w",
+    " -f ",
+    "--if-present",
+];
 
 /// What to do about one line.
 #[derive(Debug)]
@@ -447,12 +458,16 @@ fn scripts(file: &str, text: &str) -> Option<HashSet<String>> {
     let mut out = HashSet::new();
     for line in text.lines() {
         let first = line.split_whitespace().next().unwrap_or("");
+        // Conditions and a rule for everything else, too, say nothing certain.
         if ["include", "-include", "sinclude", "import", "import?", "mod", "mod?"].contains(&first)
+            || !just && ["ifdef", "ifndef", "ifeq", "ifneq", "define"].contains(&first)
+            || !just && first.starts_with(".DEFAULT:")
             || line.contains('%') && !line.starts_with([' ', '\t', '#'])
         {
             return None;
         }
-        if line.starts_with([' ', '\t', '#']) {
+        // `make` takes a rule that is set in by spaces.
+        if line.starts_with(['\t', '#']) || just && line.starts_with(' ') {
             continue;
         }
         // `alias build := compile` makes `just build` work.
@@ -685,6 +700,7 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
                     continue;
                 }
                 let kind = names[names.len() - 1];
+                // Too many are told of in `outdated`.
                 let all = have.entry(kind).or_insert_with(|| {
                     let of: Vec<&String> = tracked
                         .files
@@ -869,6 +885,13 @@ fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
     }
     let tracked = Tracked::read(git)?;
     let notes = read_notes(&git.root, &tracked, report);
+    for kind in ["npm", "make", "just"].map(manifest_names) {
+        let n = tracked.files.iter().filter(|f| kind.contains(&f.rsplit('/').next().unwrap_or(f))).count();
+        if n > MAX_MANIFESTS {
+            let name = kind[kind.len() - 1];
+            report.skipped.push(format!("{n} files {name}: commands that use them were not checked"));
+        }
+    }
     let suspects = suspects(git, &notes, &tracked)?;
     if suspects.is_empty() {
         return Ok(());
