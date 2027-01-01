@@ -26,6 +26,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
 | `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
 | `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's. A name that reads as a command (`list`, `show`, `none`) needs `--` before it: `hippo-mem project use -- list` |
+| `hippo-mem lint` | some of the lines of `CLAUDE.md`, `AGENTS.md` and rules that name a file or script that has gone, and a `MEMORY.md` longer than is loaded; see [Check your notes files](#check-your-notes-files) |
 | `hippo-mem doctor` | check the database, models, project detection and each agent's setup, and count stored secrets; exits with 1 if the program an agent's server runs is gone |
 | `hippo-mem last [rule or "#12"]` | what the latest session here was shown, when and by which path; for `"#12"`, whether it was shown or why not; for a rule in your words, the five closest memories, each with that answer. "Shown" means handed to the agent, not that it heeded it. Keeps ids, times and reasons only, for 7 days or 2,000 events |
 | `hippo-mem scan` | list memories that hold a secret or read as instructions to the agent; `--apply` masks the secrets in place. In a git repository it also reads the manifests into [stack facts](how-it-works.md#project-facts-from-manifests) now (the session-start hook does it when they change) and lists them, with any a memory of yours keeps out |
@@ -400,6 +401,27 @@ imported at once, unless you add `--dry-run`.
 - Your agent still loads its own `CLAUDE.md` or `AGENTS.md`. Importing them
   helps the other agents you use, and `recall`; in the agent that reads the
   file anyway, a prompt may now carry a line of it twice.
+
+## Check your notes files
+
+`hippo-mem lint`, run inside a git repository, reads the instruction files and
+rules of the project where they are, and says which lines to look at:
+
+```console
+$ hippo-mem lint
+CLAUDE.md:2: scripts/deploy.sh was renamed to scripts/release.sh: update the path
+CLAUDE.md:3: scripts/seed.sh no longer exists: correct the line or remove it
+CLAUDE.md:4: script 'e2e' (npm) is no longer in package.json: name what replaced it, or remove the line
+3 lines to look at in 1 notes file checked. Nothing was changed.
+```
+
+It reads `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+`.cursorrules`, Copilot's instructions, the rules folders, and `CLAUDE.md` and
+`AGENTS.md` in subfolders (also `CLAUDE.local.md`), as far as git tracks them, and the length of Claude
+Code's `MEMORY.md` for the project. It writes nothing, opens no memory database
+and uses no model. What it could not check is listed after `not checked:`. It
+exits with 0 whether or not it has something to say, and with 1 only if it
+fails. [What it checks and what it misses](how-it-works.md#notes-files).
 
 ## Backup and move
 

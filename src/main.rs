@@ -35,6 +35,7 @@ mod jsonc;
 mod lang;
 mod last;
 mod links;
+mod lint;
 mod look;
 mod many;
 mod markdown;
@@ -585,6 +586,11 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Check CLAUDE.md, AGENTS.md and rules of this project, where they are:
+    /// committed lines that name a file or folder, or a script (npm, make,
+    /// just), that has gone since the line was written; and a MEMORY.md longer
+    /// than Claude Code loads. Finds some of them. Reads only; changes nothing.
+    Lint,
     /// Which project this folder belongs to, by what name, and what else has
     /// that name.
     Project {
@@ -2435,6 +2441,13 @@ async fn run() -> Result<()> {
         }
     }
     // Before anything looks at the real store.
+    // Reads the notes and the repository; no store, so that none is made.
+    if matches!(cli.cmd, Cmd::Lint) {
+        let home = setup::user_home();
+        let report = lint::check(&std::env::current_dir()?, &setup::claude_dir(), &home);
+        print!("{}", lint::describe(&report));
+        return Ok(());
+    }
     if matches!(cli.cmd, Cmd::Demo) {
         exit_quietly_on_closed_pipe();
         return demo(&cli);
@@ -3867,6 +3880,7 @@ async fn run() -> Result<()> {
         | Cmd::Setup { .. }
         | Cmd::Uninstall { .. }
         | Cmd::Demo
+        | Cmd::Lint
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
         | Cmd::PlaybookEval { .. }

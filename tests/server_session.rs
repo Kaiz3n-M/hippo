@@ -44,9 +44,10 @@ impl Scratch {
             w => format!("{w} <&3 3<&- &"),
         };
         // It runs what it is told until its server's input ends.
+        // The pipe stays open: an order given while it is closed between two would be lost.
         let script = format!(
             "exec 3<&0; {serve} exec 3<&- </dev/null >/dev/null
-             while :; do while read -r order; do eval \"$order\"; done < \"$ORDERS\"; done"
+             exec 4<>\"$ORDERS\"; while read -r order <&4; do eval \"$order\"; done"
         );
         let mut c = Command::new("sh");
         c.args(["-c", &script]);

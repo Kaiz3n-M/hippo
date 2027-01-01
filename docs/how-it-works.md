@@ -341,6 +341,74 @@ version changed, the prompt hook takes 0.05 s more and the session start
 - A dependency in a commented-out block of a pom.xml or Gradle file counts.
 - TOML files over 64 KB or with more than 3,000 dots are not read.
 
+## Notes files
+
+[`hippo-mem lint`](cli.md#check-your-notes-files) looks at `CLAUDE.md`,
+`AGENTS.md` and rules folders where they are. Other tools check such files too
+(ctxlint, agentslint). It says two things of a line, each only of a committed
+line in a file git tracks, and dated by `git blame`:
+
+- a **file or folder** the line names was there in the commit that wrote it, and
+  is now neither on disk, nor tracked, nor ignored, nor the end of a tracked
+  path;
+- a **script** the line sets as code (`npm run x`, `npm test`, `make x`,
+  `just x`; for pnpm, yarn and bun only with `run`) was in the manifest of the
+  notes file's own folder then, and no manifest of that kind in the repository
+  has it now.
+
+It is silent on a line that speaks of a removal, a change or a ban, by a list of
+words, in the line, its item or paragraph, the line leading into its list, or a
+heading above. It also says when `MEMORY.md` is longer than [Claude Code
+loads](https://code.claude.com/docs/en/memory), the first 200 lines or 25 KB
+(read 2026-12-31).
+
+git is only asked to compare trees and read objects, with hooks off, so nothing
+the repository's settings name is started, and nothing is written. All calls of
+git together have 20 seconds.
+
+**What it says that you may not want.** A removal announced ahead ("will be
+deleted", "is going away", "scheduled for removal", "Keep x until ...", or the
+like in German, Spanish or French) does not silence a line. Once it has
+happened, the line is said, as it no longer holds.
+
+**What it misses.**
+
+- **Files and folders:** a line that says "not", "now", "moved", "old" and the
+  like for any reason; a file moved further down, so that its old path still
+  ends a tracked one; a name another folder also has; one removed in a commit
+  that also changed the notes file; a line rewritten after the removal, also by
+  rewrapping.
+- **Scripts:** a command outside backticks and fenced blocks, also in a code
+  block made by indenting; every command of a block or paragraph that has a
+  `cd`, `--workspace`, `--filter`, `-C` or the like anywhere in its code; one
+  that any other manifest still has; `pnpm x`, `yarn x` and `bun x` without
+  `run`, and `yarn run x` or `bun run x` where a dependency may bring a binary
+  `x`; all `make` or `just` scripts where some Makefile or justfile takes others
+  in, and all `make` ones where a Makefile has a pattern rule or a variable in a
+  target.
+- **Not checked at all:** tools, identifiers, versions; Claude Code's memory
+  files and other files git does not track; your own files for all projects;
+  shallow and partial clones.
+- **`MEMORY.md`:** only its length, and not a folder moved with
+  `autoMemoryDirectory`.
+
+**Time** (release build, the author's laptop): 0.6 s on a made repository of
+30,000 files and 900 commits with 300 outdated lines written over 150 of them;
+0.2 s on a small one with a few.
+
+**How often it is right.** In a blind test (2027-01-01) a judge wrote 24
+made-up repositories, and which lines in them were outdated, before seeing the
+tool. All 43 warnings were right, the 8 healthy repositories got none, and it
+found 43 of the 67 outdated lines: files 31 of 42, folders 8 of 13, scripts 4
+of 11. Read that with its limits: the repositories were made up, one judge wrote
+the material and the labels and gave the verdicts, and each notes file was
+written in one commit and never edited, so real ones will likely show less.
+`MEMORY.md`'s length, the time it takes and shallow clones were not part of it.
+The figures are those of the version tested. It has been made more careful
+since, and on the same repositories now says 42 lines, all right: `pnpm x`
+without `run` is no longer checked. The [record](../eval/files/PLAN.md) has
+both.
+
 ## Playbooks
 
 A fact answers "which port?"; a playbook answers "how do we ship this?". An

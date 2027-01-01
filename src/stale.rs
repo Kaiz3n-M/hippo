@@ -1426,6 +1426,48 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A word beside letters that are not ASCII is still found whole: a
+    /// quicker pattern with `\b` took them for its own, and `tidy` said of
+    /// names in the code that they were gone.
+    #[test]
+    fn a_name_beside_other_letters_is_found() {
+        if Command::new("git").arg("--version").output().is_err() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("hippo-stale-words-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.py"), "調用parse_config函数\ncaféother_name\n").unwrap();
+        assert!(Command::new("git").arg("-C").arg(&dir).args(["init", "-q"]).status().unwrap().success());
+        let words: Vec<String> =
+            ["parse_config", "other_name"].into_iter().chain(["a_b"; 12]).map(str::to_string).collect();
+        let found = grep_words(&dir, &words.iter().collect::<Vec<_>>(), None);
+        // Whether git takes them for part of the word is its locale's to say;
+        // what 0.39.0 found is what is found.
+        let plain = Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args([
+                "grep",
+                "-I",
+                "-h",
+                "-o",
+                "-w",
+                "-F",
+                "--untracked",
+                "-e",
+                "parse_config",
+                "-e",
+                "other_name",
+            ])
+            .output()
+            .unwrap();
+        let plain: HashSet<String> =
+            String::from_utf8_lossy(&plain.stdout).lines().map(str::to_string).collect();
+        assert_eq!(found.unwrap(), plain);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// The staleness benchmark (eval/staleness/scenario.json): repositories
     /// built in a temp folder, memories saved in them, refactors committed,
     /// then every memory's flag compared with its label. Run with

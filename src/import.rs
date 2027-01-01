@@ -670,6 +670,31 @@ fn discover(ask: &Ask) -> (Vec<PathBuf>, Vec<String>, Vec<Folder>) {
     (files, say, folders)
 }
 
+/// For `lint`: the instruction files of the repository at `root`, those git
+/// has in subfolders (`tracked`, relative to the root) included. Links are the
+/// caller's to judge.
+pub fn lint_files<'a>(root: &Path, tracked: impl Iterator<Item = &'a str>) -> Vec<PathBuf> {
+    let mut own: Vec<PathBuf> = AT_ROOT.iter().map(|f| root.join(f)).filter(|f| f.is_file()).collect();
+    RULES.iter().for_each(|d| walk(&root.join(d), &|_| false, &is_notes, &mut own));
+    for p in tracked {
+        let mut parts: Vec<&str> = p.split('/').collect();
+        let name = parts.pop().unwrap_or_default();
+        if ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"].contains(&name)
+            && !parts.is_empty()
+            && !parts.iter().any(|d| skip(d) || *d == ".claude")
+        {
+            own.push(root.join(p));
+        }
+    }
+    own.truncate(MAX_FILES);
+    own
+}
+
+/// Claude Code's `MEMORY.md` for the repository at `root`.
+pub fn memory_index(claude: &Path, root: &Path) -> PathBuf {
+    claude.join("projects").join(encoded(root)).join("memory").join("MEMORY.md")
+}
+
 /// The notes in a folder: in a repository the agents' instruction files, at
 /// any depth; elsewhere every Markdown file.
 fn folder(dir: &Path) -> Result<Vec<PathBuf>> {

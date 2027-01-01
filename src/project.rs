@@ -114,7 +114,7 @@ pub fn root_of(dir: &Path) -> Option<&Path> {
 /// `.git` leads nowhere, or to a repository that does not know the worktree:
 /// a `.git` file someone packed into a download must not open another
 /// project's memory.
-fn git_dirs(root: &Path) -> Option<(PathBuf, PathBuf)> {
+pub(crate) fn git_dirs(root: &Path) -> Option<(PathBuf, PathBuf)> {
     let dot = root.join(".git");
     if dot.is_dir() {
         let d = canonical(&dot).unwrap_or(dot);
