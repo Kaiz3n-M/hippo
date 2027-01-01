@@ -32,6 +32,9 @@ const MAX_BYTES: u64 = 1 << 20;
 const MAX_LINES: usize = 5000;
 /// Most manifests of one kind compared, and most of git's output taken.
 const MAX_MANIFESTS: usize = 500;
+/// Most notes files checked, and most of a kind named as not checked.
+const MAX_NOTES: usize = 2000;
+const NAMED: usize = 20;
 const MAX_OUT: u64 = 200 << 20;
 /// What all calls of git may take together, lint's own work not counted.
 const BUDGET: Duration = Duration::from_secs(20);
@@ -137,6 +140,17 @@ impl Report {
         self.skipped.push(Skip { why: why.into(), failed: false });
     }
 
+    /// One entry for each of `names`, up to a number, and one for the rest.
+    fn each(&mut self, failed: bool, names: &[String], why: impl Fn(&str) -> String) {
+        for name in names.iter().take(NAMED) {
+            self.skipped.push(Skip { why: why(&shell::seen(name)), failed });
+        }
+        if names.len() > NAMED {
+            let rest = why(&format!("{} more like it", names.len() - NAMED));
+            self.skipped.push(Skip { why: rest, failed });
+        }
+    }
+
     /// Whether every line that should have been checked was.
     pub fn complete(&self) -> bool {
         !self.skipped.iter().any(|s| s.failed)
@@ -187,11 +201,17 @@ pub fn check(dir: &Path, claude: &Path, home: &Path, commits: bool) -> Report {
     match (&repo, dirs) {
         (None, _) => report.failed("not in a git repository"),
         (Some(_), None) => report.failed("`.git` does not lead to a repository of this folder"),
-        (Some(_), Some((own, common))) => {
-            // A commit hook is given the index that is being committed.
-            let index = std::env::var_os("GIT_INDEX_FILE")
-                .and_then(|i| dunce::canonicalize(i).ok())
-                .filter(|i| [&own, &common].iter().any(|d| i.starts_with(real(d))));
+        (Some(_), Some((own, _))) => {
+            // A commit hook is given the index that is being committed: this
+            // work tree's, or git's own temporary one beside it.
+            let index =
+                std::env::var_os("GIT_INDEX_FILE").and_then(|i| dunce::canonicalize(i).ok()).filter(|i| {
+                    let name = i.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                    i.parent() == Some(real(&own).as_path())
+                        && (name == "index"
+                            || name == "index.lock"
+                            || name.starts_with("next-index-") && name.ends_with(".lock"))
+                });
             let git = Git { root: root.clone(), index, spent: Cell::new(Duration::ZERO) };
             if let Err(why) = outdated(&git, commits, &mut report) {
                 report.checked = 0;
@@ -416,17 +436,58 @@ fn item(l: &str) -> bool {
         || numbered.len() < l.len() && numbered.starts_with(". ")
 }
 
-fn edge(l: &str) -> bool {
+/// What a line is to the fenced blocks.
+#[derive(Clone, Copy, PartialEq)]
+enum Fence {
+    Text,
+    Open,
+    Inside,
+    Close,
+}
+
+/// Fences of three or more backticks or tildes. A block is closed by as many of
+/// the same, or more, with nothing after; backticks with a backtick after them
+/// are a code span.
+fn fences(lines: &[String]) -> Vec<Fence> {
+    let mut open: Option<(char, usize)> = None;
+    lines
+        .iter()
+        .map(|l| {
+            let mut t = l.trim_start();
+            if open.is_none() && item(t) {
+                t = t.split_once(' ').map_or(t, |(_, rest)| rest.trim_start());
+            }
+            let c = t.chars().next().filter(|c| matches!(c, '`' | '~'));
+            let run = c.map_or(0, |c| t.chars().take_while(|x| *x == c).count());
+            match open {
+                Some((of, n)) if c == Some(of) && run >= n && t[run..].trim().is_empty() => {
+                    open = None;
+                    Fence::Close
+                }
+                Some(_) => Fence::Inside,
+                None if run >= 3 && (c == Some('~') || !t[run..].contains('`')) => {
+                    open = c.map(|c| (c, run));
+                    Fence::Open
+                }
+                None => Fence::Text,
+            }
+        })
+        .collect()
+}
+
+fn edge(l: &str, fence: Fence) -> bool {
     let l = l.trim();
-    l.is_empty() || l.starts_with('#') || l.starts_with("```") || l.starts_with('|')
+    l.is_empty() || l.starts_with('#') || l.starts_with('|') || matches!(fence, Fence::Open | Fence::Close)
 }
 
 /// The items, paragraphs and fenced blocks, as ranges of lines.
-fn blocks(lines: &[String]) -> Vec<std::ops::Range<usize>> {
+fn blocks(lines: &[String], fences: &[Fence]) -> Vec<std::ops::Range<usize>> {
     let mut out: Vec<std::ops::Range<usize>> = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         match out.last_mut() {
-            Some(b) if !(item(line) || edge(line) || edge(&lines[i - 1])) => b.end = i + 1,
+            Some(b) if !(item(line) || edge(line, fences[i]) || edge(&lines[i - 1], fences[i - 1])) => {
+                b.end = i + 1
+            }
             _ => out.push(i..i + 1),
         }
     }
@@ -445,12 +506,45 @@ fn speaks(line: &str, code: &str) -> bool {
         || words(&said).any(|w| ABOUT_CHANGE.contains(&w.as_str()))
 }
 
+/// The lines without what opens and closes their HTML comments, whose `-->` is
+/// no arrow from one name to another.
+fn uncommented(lines: &[String], fences: &[Fence]) -> Vec<String> {
+    let mut open = false;
+    lines
+        .iter()
+        .zip(fences)
+        .map(|(line, fence)| {
+            if matches!(fence, Fence::Open | Fence::Close) {
+                open = false;
+            }
+            // In a block `-->` is an arrow unless the line opens a comment.
+            if *fence == Fence::Inside && !line.contains("<!--") {
+                return line.clone();
+            }
+            let (mut rest, mut out) = (line.as_str(), String::new());
+            while let Some((before, after)) = rest.split_once(if open { "-->" } else { "<!--" }) {
+                out.push_str(before);
+                out.push(' ');
+                rest = after;
+                open = !open;
+            }
+            out.push_str(rest);
+            out
+        })
+        .collect()
+}
+
 /// For each line, whether it speaks of a removal, a change or a ban: itself,
 /// the rest of its item or paragraph, the line that leads into its list, or a
 /// heading above it. A `#` line in a fenced block is a comment of that block,
 /// not a heading of the text. One pass over the lines.
-fn about_change(lines: &[String], code: &[String], blocks: &[std::ops::Range<usize>]) -> Vec<bool> {
-    let speaks: Vec<bool> = lines.iter().zip(code).map(|(l, c)| speaks(l, c)).collect();
+fn about_change(
+    lines: &[String],
+    code: &[String],
+    fences: &[Fence],
+    blocks: &[std::ops::Range<usize>],
+) -> Vec<bool> {
+    let speaks: Vec<bool> = uncommented(lines, fences).iter().zip(code).map(|(l, c)| speaks(l, c)).collect();
     let mut out = vec![false; lines.len()];
     // The last line that may lead into a list.
     let mut lead = None;
@@ -470,15 +564,13 @@ fn about_change(lines: &[String], code: &[String], blocks: &[std::ops::Range<usi
     // speaks of a change; the same for the comments of a fenced block.
     let mut headings: Vec<(usize, bool)> = Vec::new();
     let mut comments: Vec<(usize, bool)> = Vec::new();
-    let mut fenced = false;
-    for (l, out) in lines.iter().zip(&mut out) {
-        if l.trim_start().starts_with("```") {
-            fenced = !fenced;
+    for ((l, fence), out) in lines.iter().zip(fences).zip(&mut out) {
+        if matches!(fence, Fence::Open | Fence::Close) {
             comments.clear();
         }
         let depth = l.chars().take_while(|c| *c == '#').count();
         if depth > 0 && l[depth..].starts_with(' ') {
-            let stack = if fenced { &mut comments } else { &mut headings };
+            let stack = if *fence == Fence::Inside { &mut comments } else { &mut headings };
             while stack.last().is_some_and(|h| h.0 >= depth) {
                 stack.pop();
             }
@@ -492,20 +584,15 @@ fn about_change(lines: &[String], code: &[String], blocks: &[std::ops::Range<usi
 
 /// What of each line is set as code: backtick spans, fenced and `$` lines.
 /// A script is only looked for there: "just run it" is no command.
-fn code(lines: &[String]) -> Vec<String> {
-    let mut fenced = false;
+fn code(lines: &[String], fences: &[Fence]) -> Vec<String> {
     lines
         .iter()
-        .map(|l| {
-            let t = l.trim_start();
-            if t.starts_with("```") {
-                fenced = !fenced;
-                String::new()
-            } else if fenced || t.starts_with("$ ") {
-                l.clone()
-            } else {
-                l.split('`').skip(1).step_by(2).collect::<Vec<_>>().join(" ` ")
-            }
+        .zip(fences)
+        .map(|(l, fence)| match fence {
+            Fence::Open | Fence::Close => String::new(),
+            Fence::Inside => l.clone(),
+            Fence::Text if l.trim_start().starts_with("$ ") => l.clone(),
+            Fence::Text => l.split('`').skip(1).step_by(2).collect::<Vec<_>>().join(" ` "),
         })
         .collect()
 }
@@ -515,7 +602,9 @@ fn unmarked(line: &str) -> Option<String> {
     let mut from = 0;
     while let Some(a) = line[from..].find("<!--").map(|a| a + from) {
         let end = line[a + 4..].find("-->").map(|b| a + 4 + b)?;
-        if line[a + 4..end].contains(IGNORE) {
+        // The word, alone or before a reason: a typo of it silences nothing.
+        let said = line[a + 4..end].trim().strip_prefix(IGNORE);
+        if said.is_some_and(|r| r.is_empty() || r.starts_with(':') || r.starts_with(char::is_whitespace)) {
             return Some(format!("{}{}", &line[..a], &line[end + 3..]));
         }
         from = end + 3;
@@ -535,7 +624,9 @@ struct View {
 
 fn view(text: &[String]) -> View {
     let mut v = View { lines: Vec::new(), at: Vec::new(), quiet: Vec::new() };
-    let (mut next, mut block, mut fenced) = (false, false, false);
+    // For each line kept: has the comment, and follows a line that is only it.
+    let mut marks: Vec<(bool, bool)> = Vec::new();
+    let mut after = false;
     for (i, line) in text.iter().enumerate() {
         let (line, marked) = match unmarked(line) {
             Some(rest) => (rest, true),
@@ -543,18 +634,33 @@ fn view(text: &[String]) -> View {
         };
         // In a fenced block the comment may stand behind a `#`.
         if marked && matches!(line.trim(), "" | "#" | "//") {
-            next = true;
+            after = true;
             continue;
         }
-        if line.trim_start().starts_with("```") {
-            fenced = !fenced;
-            block |= fenced && (next || marked);
-        }
-        v.quiet.push(marked || next || block);
-        block &= fenced;
-        next = false;
+        marks.push((marked, after));
+        after = false;
         v.lines.push(line);
         v.at.push(i);
+    }
+    let fences = fences(&v.lines);
+    let delimiter = |l: &String| {
+        l.contains('|') && l.contains('-') && l.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
+    };
+    let (mut next, mut block, mut table) = (false, false, false);
+    for (i, line) in v.lines.iter().enumerate() {
+        let (marked, after) = marks[i];
+        next |= after;
+        // Blank lines may stand between the comment and what it is for.
+        if next && line.trim().is_empty() {
+            v.quiet.push(false);
+            continue;
+        }
+        block |= fences[i] == Fence::Open && (next || marked);
+        table &= line.contains('|');
+        table |= next && (line.trim_start().starts_with('|') || v.lines.get(i + 1).is_some_and(delimiter));
+        v.quiet.push(marked || next || block || table);
+        block &= fences[i] != Fence::Close;
+        next = false;
     }
     v
 }
@@ -695,15 +801,40 @@ enum Named {
     },
 }
 
-/// The notes files git tracks, and what about the others.
-fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes> {
+/// Whether the link at `path` names something inside the project.
+fn leads_inside(root: &Path, path: &Path) -> bool {
+    let Ok(to) = std::fs::read_link(path) else { return true };
+    let mut at = if to.is_absolute() { PathBuf::new() } else { path.parent().unwrap_or(root).to_path_buf() };
+    for part in to.components() {
+        match part {
+            std::path::Component::ParentDir => drop(at.pop()),
+            std::path::Component::CurDir => {}
+            p => at.push(p),
+        }
+    }
+    at.starts_with(root)
+}
+
+/// The notes files git tracks, and what about the others. A commit hook's are
+/// read from the index it was given: what is committed, not what is on disk.
+fn read_notes(git: &Git, tracked: &Tracked, report: &mut Report) -> Result<Vec<Notes>, &'static str> {
+    let root = &git.root;
     let mut seen = HashSet::new();
-    let mut out = Vec::new();
     let (mut untracked, mut outside) = (0, 0);
+    let (mut missing, mut beyond, mut found) = (Vec::new(), Vec::new(), Vec::new());
     for path in import::lint_files(root, tracked.files.iter().map(String::as_str)) {
         let named = path.strip_prefix(root).map(rel_str).unwrap_or_default();
+        let Ok(real) = dunce::canonicalize(&path) else {
+            // Not there: left out of a sparse checkout, deleted, or a link to nothing.
+            if tracked.files.contains(&named) {
+                match leads_inside(root, &path) {
+                    true => missing.push(named),
+                    false => outside += 1,
+                }
+            }
+            continue;
+        };
         // A link out of the project is not the project's to read.
-        let Ok(real) = dunce::canonicalize(&path) else { continue };
         let Ok(rel) = real.strip_prefix(root).map(rel_str) else {
             outside += 1;
             continue;
@@ -714,18 +845,42 @@ fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes>
         }
         if !tracked.files.contains(&rel) {
             untracked += 1;
-            continue;
+        } else if found.len() == MAX_NOTES {
+            beyond.push(named);
+        } else {
+            found.push((named, rel, real));
         }
+    }
+    let indexed = match git.index {
+        Some(_) => git.blobs(&found.iter().map(|f| format!(":{}", f.1)).collect::<Vec<_>>())?,
+        None => Vec::new(),
+    };
+    let mut out = Vec::new();
+    for (i, (named, rel, real)) in found.into_iter().enumerate() {
         let shown = shell::seen(&named);
-        if std::fs::metadata(&real).map_or(true, |m| m.len() > MAX_BYTES) {
-            report.failed(format!("{shown} is over 1 MB: its lines were not checked"));
+        let big = || format!("{shown} is over 1 MB: its lines were not checked");
+        let text = match indexed.get(i) {
+            Some(Some(text)) => text.clone(),
+            Some(None) => {
+                report.failed(format!("{shown} could not be read"));
+                continue;
+            }
+            None if std::fs::metadata(&real).is_ok_and(|m| m.len() > MAX_BYTES) => {
+                report.failed(big());
+                continue;
+            }
+            None => match std::fs::read(&real) {
+                Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                Err(_) => {
+                    report.failed(format!("{shown} could not be read"));
+                    continue;
+                }
+            },
+        };
+        if text.len() as u64 > MAX_BYTES {
+            report.failed(big());
             continue;
         }
-        let Ok(bytes) = std::fs::read(&real) else {
-            report.failed(format!("{shown} could not be read"));
-            continue;
-        };
-        let text = String::from_utf8_lossy(&bytes);
         if text.lines().nth(MAX_LINES).is_some() {
             report.failed(format!("{shown}: only the first {MAX_LINES} lines were checked"));
         }
@@ -737,6 +892,8 @@ fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes>
             rel,
         });
     }
+    report.each(true, &missing, |f| format!("{f}: not on disk, so its lines were not checked"));
+    report.each(true, &beyond, |f| format!("{f}: beyond the first {MAX_NOTES} notes files, not checked"));
     if untracked > 0 {
         report.left_out(format!(
             "{untracked} notes file(s) git does not track: when their lines were written can't be told, so they \
@@ -746,8 +903,11 @@ fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes>
     if outside > 0 {
         report.left_out(format!("{outside} notes file(s) are links out of the project and were not read"));
     }
+    report.each(false, &tracked.links, |l| {
+        format!("submodule {l}: notes inside it are not checked from here; run lint in it")
+    });
     report.checked = out.len();
-    out
+    Ok(out)
 }
 
 /// The names in the notes that do not hold now.
@@ -764,9 +924,10 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
     let mut meant: HashMap<String, bool> = HashMap::new();
     for (file, n) in notes.iter().enumerate() {
         let v = view(&n.lines);
-        let code = code(&v.lines);
-        let blocks = blocks(&v.lines);
-        let silent = about_change(&v.lines, &code, &blocks);
+        let fences = fences(&v.lines);
+        let code = code(&v.lines, &fences);
+        let blocks = blocks(&v.lines, &fences);
+        let silent = about_change(&v.lines, &code, &fences, &blocks);
         let mut elsewhere = vec![false; v.lines.len()];
         for b in &blocks {
             if code[b.clone()].iter().any(|l| ELSEWHERE.iter().any(|e| l.contains(e))) {
@@ -993,23 +1154,40 @@ impl Removals {
     }
 }
 
-/// The newest commit after which `manifest` was without the script `name`.
-fn script_removed(git: &Git, manifest: &str, name: &str) -> Option<String> {
+/// The commit that removed from `path` what `has` looks for, asked of
+/// "<commit>:<path>" names; None unless that is sure. A removal made by a merge
+/// itself is no commit's own and is not told.
+fn removed_by(git: &Git, path: &str, has: impl Fn(&[String]) -> Option<Vec<bool>>) -> Option<String> {
+    let list = |args: &[&str]| git.text(args).ok().map(|o| o.lines().map(str::to_string).collect::<Vec<_>>());
     let log =
-        git.text(&["log", "--no-show-signature", "--format=%H", "-n", "200", "HEAD", "--", manifest]).ok()?;
-    let of: Vec<String> = log.lines().map(|c| format!("{c}:{manifest}")).collect();
-    let mut removed = None;
-    for (at, text) in of.iter().zip(git.blobs(&of).ok()?) {
-        if text.and_then(|t| scripts(manifest, &t)).is_some_and(|s| s.contains(name)) {
-            return removed;
-        }
-        removed = at.split_once(':').map(|(c, _)| c.to_string());
-    }
-    None
+        list(&["log", "--no-show-signature", "--no-merges", "--format=%H", "-n", "200", "HEAD", "--", path])?;
+    let names: Vec<String> =
+        log.iter().flat_map(|c| [format!("{c}:{path}"), format!("{c}^:{path}")]).collect();
+    // The newest that has it before and not after.
+    let here = has(&names)?;
+    let at = here.chunks(2).position(|c| matches!(c, [false, true]))?;
+    let commit = log.get(at)?;
+    // It must not have come back since, which also a merge can do.
+    let since = list(&["rev-list", "--ancestry-path", "--max-count=2000", &format!("{commit}..HEAD")])?;
+    let since: Vec<String> = since.iter().map(|c| format!("{c}:{path}")).collect();
+    (since.len() < 2000 && !has(&since)?.contains(&true)).then(|| commit.clone())
+}
+
+/// Whether each name is a file or a folder.
+fn exist(git: &Git, names: &[String]) -> Option<Vec<bool>> {
+    let input = names.iter().map(|n| format!("{n}\n")).collect();
+    let out = git.run(&["cat-file", "--batch-check=%(objecttype)"], input, false).ok()?;
+    Some(String::from_utf8_lossy(&out).lines().map(|t| t == "blob" || t == "tree").collect())
 }
 
 /// The lines of the tracked notes that no longer hold.
 fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'static str> {
+    let tracked = Tracked::read(git)?;
+    let notes = read_notes(git, &tracked, report)?;
+    // No notes: nothing to check, whatever else the repository is.
+    if notes.is_empty() && report.complete() {
+        return Ok(());
+    }
     // A clone that is cut short or fetched in part does not say when a line
     // was written.
     if git.text(&["rev-parse", "--is-shallow-repository"])?.trim() == "true" {
@@ -1020,10 +1198,18 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
         return Err("a partial clone has not all of its history here");
     }
     if git.run(&["rev-parse", "--verify", "-q", "HEAD"], String::new(), true)?.is_empty() {
-        return Err("there is no commit yet");
+        // A first commit, or a new branch without history: no line has a date.
+        report.checked = 0;
+        report.left_out("there is no commit yet");
+        return Ok(());
     }
-    let tracked = Tracked::read(git)?;
-    let notes = read_notes(&git.root, &tracked, report);
+    let manifests: Vec<String> = tracked
+        .files
+        .iter()
+        .filter(|f| f.rsplit('/').next().is_some_and(is_manifest) && !git.root.join(f).exists())
+        .cloned()
+        .collect();
+    report.each(true, &manifests, |f| format!("{f}: not on disk, so commands that use it were not checked"));
     for kind in ["npm", "make", "just"].map(manifest_names) {
         let n = tracked.files.iter().filter(|f| kind.contains(&f.rsplit('/').next().unwrap_or(f))).count();
         if n > MAX_MANIFESTS {
@@ -1112,12 +1298,12 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
         let what = match &s.what {
             Named::Path(_) => {
                 let (Some(p), Some(c)) = (held, commit(s)) else { continue };
-                if removals.seen(p, &notes[s.file].rel) {
-                    continue;
-                }
                 // Still in the last commit: the removal is not committed, and
                 // an older one of the same name says nothing about it.
                 let committed = !there.contains_key(format!("HEAD:{p}").as_str());
+                if committed && removals.seen(p, &notes[s.file].rel) {
+                    continue;
+                }
                 let renamed_to = removals.renamed(p).filter(|n| committed && tracked.has(n));
                 let message = match &renamed_to {
                     Some(new) => format!("{p} was renamed to {new}: update the path"),
@@ -1132,7 +1318,9 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
                     runner: None,
                     manifest: None,
                     renamed_to,
-                    commit: removals.of.get(p.as_str()).filter(|_| committed).cloned(),
+                    commit: (commits && committed)
+                        .then(|| removed_by(git, p, |names| exist(git, names)))
+                        .flatten(),
                     message,
                 }
             }
@@ -1152,7 +1340,15 @@ fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'stati
                     runner: Some(runner.clone()),
                     manifest: Some(m.clone()),
                     renamed_to: None,
-                    commit: commits.then(|| script_removed(git, m, name)).flatten(),
+                    commit: commits
+                        .then(|| {
+                            removed_by(git, m, |names| {
+                                let texts = git.blobs(names).ok()?.into_iter();
+                                let had = |t: String| scripts(m, &t).is_some_and(|s| s.contains(name));
+                                Some(texts.map(|t| t.is_some_and(had)).collect())
+                            })
+                        })
+                        .flatten(),
                     message: format!(
                         "{what} \"{name}\" ({runner}) is no longer in {m}: name what replaced it, or remove the line"
                     ),
