@@ -4435,6 +4435,33 @@ impl Engine {
         Ok(key.filter(|k| !stack::is_fact(Some(k)) && !playbook::is(Some(k), text)))
     }
 
+    /// `supersede` of `old` by the note just saved to take its place, which
+    /// takes the key too, as one saved by `remember` in its place does.
+    pub(crate) fn supersede_keyed(&mut self, ns: &str, old: i64, new: i64) -> Result<bool> {
+        let q = "SELECT text FROM memories WHERE id = ?1 AND namespace = ?2 AND key IS NULL";
+        let text: Option<String> =
+            self.conn.prepare_cached(q)?.query_row(params![new, ns], |r| r.get(0)).optional()?;
+        let key = match text {
+            Some(t) => self.key_to_keep(ns, old, &t)?,
+            None => None,
+        };
+        if !self.supersede(ns, old, new)? {
+            return Ok(false);
+        }
+        let Some(key) = key else { return Ok(true) };
+        self.conn.execute("UPDATE memories SET key = ?1 WHERE id = ?2", params![key, new])?;
+        // One value per key: what stood under one that only held for a while.
+        let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL AND id != ?3";
+        let others: Vec<i64> = (self.conn.prepare_cached(q)?)
+            .query_map(params![ns, key, new], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for other in others {
+            self.supersede(ns, other, new)?;
+        }
+        self.indexes.clear();
+        Ok(true)
+    }
+
     /// `remember_until`, in place of a note of another namespace.
     pub fn remember_over(
         &mut self,
@@ -5415,7 +5442,14 @@ impl Engine {
                     let holds: Option<i64> =
                         tx.query_row(now, params![b.ns, b.key, b.id, ends], |r| r.get(0)).optional()?;
                     match holds {
-                        Some(now) if undo && !ends && crate::team::yields(tx, now, b.id)? => {
+                        // Nor does what a teammate had deleted, and what was undone
+                        // only covered, hold the key against what it covered too.
+                        Some(now)
+                            if undo
+                                && !ends
+                                && (crate::team::yields(tx, now, b.id)?
+                                    || crate::team::is_under(tx, now, id)?) =>
+                        {
                             tx.execute("UPDATE memories SET superseded_by = ?1 WHERE id = ?2", [b.id, now])?;
                             None
                         }

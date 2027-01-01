@@ -494,12 +494,13 @@ const OPEN: [(u64, &str); 4] = [
     // A private note was merged into a teammate's. That one is replaced, brought back and
     // merged anew by its writer, who undoes it: the private one is live again beside it.
     (51174, "6 NOT AS BEFORE at the other"),
-    // Undos across two stores, of keyed notes replaced by number. In 0.42 too, where the
-    // key is given with `--replaces`; reached without it since 0.43, which keeps it.
+    // The story stamps what it saves to be undone with an earlier time than the notes
+    // before it, as no clock does: a teammate's older value under the key then counts as
+    // the newer one. With the later time the seed passes.
     (232, "6 NOT BACK"),
 ];
 /// The same of those who mostly replace each other's.
-const OPEN_CROSSING: [(u64, &str); 1] = [(226, "6 NOT AS BEFORE at the one")];
+const OPEN_CROSSING: [(u64, &str); 0] = [];
 
 fn many(crossing: bool) {
     let known: &[(u64, &str)] = if crossing { &OPEN_CROSSING } else { &OPEN };
