@@ -65,7 +65,7 @@ value under the same key *supersedes* the old one: the old memory is kept in
 the database as history but no longer returned. `forget(key=...)` removes a key
 with its history. A note is not stored twice
 when it is the same text, character for character, but for white space at the very end; only in a single line with no backtick, tab or leading space are runs of spaces also taken as one and one final full stop ignored.
-One that only reads alike is stored, and `remember` names the near one, so the
+One that only reads alike is stored, and `remember` names the near one where it finds one, so the
 agent can pass `replaces` instead.
 
 When you say in a chat that something is not so any more, the agent is the one
