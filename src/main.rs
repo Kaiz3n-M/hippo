@@ -3595,12 +3595,14 @@ async fn run() -> Result<()> {
             let db = db_path(&cli);
             let size = std::fs::metadata(&db).map(|m| m.len()).unwrap_or(0);
             let live: i64 = engine.stats()?.iter().map(|(_, l, _)| l).sum();
+            // Read-only by itself, the file opens and nothing can be saved. SQLite is asked: opening and closing
+            // the file here would drop this process's locks on it.
+            let fixed = engine.conn().is_readonly("main")?;
             say(
-                mark(true),
+                if fixed { "--  " } else { mark(true) },
                 format!("database: {} ({} memories, {:.1} MB)", db.display(), live, size as f64 / 1e6),
             );
-            // Read-only by itself, it opens and nothing can be saved.
-            if db.is_file() && std::fs::OpenOptions::new().append(true).open(&db).is_err() {
+            if fixed {
                 say(BROKEN, engine::read_only(&db));
             }
             let damaged = wants_encoder(&cli)

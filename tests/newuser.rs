@@ -281,7 +281,7 @@ fn a_write_that_a_read_only_file_refuses_names_it() {
     let said = |s: &str| s.contains("writable") && s.contains(db.to_str().unwrap());
     let got = got.unwrap();
     assert!(got.iter().all(|s| said(s)), "{got:?}");
-    assert!(!doctor.0 && said(&doctor.1), "{doctor:?}");
+    assert!(!doctor.0 && said(&doctor.1) && !doctor.1.contains("ok  database"), "{doctor:?}");
     assert!(!saved.0 && said(&saved.1), "{saved:?}");
 }
 
