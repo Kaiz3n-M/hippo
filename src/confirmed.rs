@@ -586,7 +586,7 @@ pub fn at_start(engine: &Engine, ns: &str, root: Option<&Path>, loads: bool) -> 
     let mut ids: Vec<i64> = all.iter().map(|m| m.id).collect();
     // Nor while another process writes, where a file could not be noted: at a
     // later start.
-    let waits = !have.is_empty() && engine.locked();
+    let waits = !have.is_empty() && engine.locked_still();
     if let Some(r) = root.filter(|_| !have.is_empty() && !engine.paused && !waits) {
         // Without a file the rules go into the brief.
         if let Err(e) = take_in(engine, ns, r) {

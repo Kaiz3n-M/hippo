@@ -425,15 +425,6 @@ impl Shop {
         let q = "SELECT count(*) FROM memories WHERE text LIKE '%' || ?1 || '%'";
         self.db().query_row(q, [text], |r| r.get(0)).unwrap()
     }
-
-    /// Everything that waits to be saved.
-    fn waiting(&self) -> String {
-        std::fs::read_dir(self.0.join("hippo/memory.db-later"))
-            .into_iter()
-            .flatten()
-            .map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap())
-            .collect()
-    }
 }
 
 /// A session start waits about a moment in all while another process writes.

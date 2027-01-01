@@ -4965,6 +4965,11 @@ impl Engine {
         r.is_err()
     }
 
+    /// The same after waiting as long as a write would now.
+    pub fn locked_still(&self) -> bool {
+        self.conn.execute_batch("BEGIN IMMEDIATE; ROLLBACK").is_err()
+    }
+
     /// `briefly`, for what changes the engine. Also what sets the wait again on
     /// the way (`scrub`) keeps to it.
     pub fn briefly_mut<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {

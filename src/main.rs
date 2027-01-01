@@ -1994,8 +1994,12 @@ fn run_hook(
                 // What the prompt hook showed may be gone from the context.
                 session::forget_shown(&home(), id, now);
                 if matches!(input.source.as_deref(), Some("compact" | "clear")) {
-                    // Where it can't be, a stop given before is not given again.
-                    if let Err(x) = guard::forget_stops(engine.conn(), id)
+                    // No later hook does it, so it is waited for; if in vain, a
+                    // stop given before is not given again.
+                    engine.wait_for_lock(busy::WAIT)?;
+                    let forgot = guard::forget_stops(engine.conn(), id);
+                    engine.wait_for_lock(wait)?;
+                    if let Err(x) = forgot
                         && !engine::is_busy(&x)
                     {
                         return Err(x);
