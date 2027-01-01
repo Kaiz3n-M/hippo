@@ -15,7 +15,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, schemars, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Namespace for facts about the user that hold in every project.
@@ -34,6 +34,8 @@ pub struct Hippo {
     /// The agent session session-scoped memories belong to, once one was
     /// saved here; until then it is looked up on each call.
     session: Arc<Mutex<Option<String>>>,
+    /// Over HTTP, whose calls these are (`for_client`).
+    client: Option<Arc<Client>>,
     /// What tells which Claude Code process started this server (`followed`).
     launch: Arc<Launch>,
     /// Notes for `hippo-mem last` still to be written (`last::Unwritten`).
@@ -866,6 +868,21 @@ struct Launch {
     early: Mutex<Vec<(i64, String)>>,
 }
 
+/// A client of `serve --http`, which all share one engine: its session is its
+/// own, and no other client's session-only notes are seen or added to.
+struct Client {
+    id: String,
+    /// It opened an MCP session. Since MCP 2026-07-28 there are none, and each
+    /// request comes by itself: nothing can be kept for that session then.
+    opened: AtomicBool,
+}
+
+impl Client {
+    fn session(&self) -> &str {
+        if self.opened.load(Ordering::Relaxed) { &self.id } else { "" }
+    }
+}
+
 #[tool_router]
 impl Hippo {
     pub fn new(mut engine: Engine, namespace: String) -> Self {
@@ -878,6 +895,7 @@ impl Hippo {
             repo: None,
             home: None,
             session: Arc::new(Mutex::new(None)),
+            client: None,
             launch: Default::default(),
             unwritten: Default::default(),
             had: Default::default(),
@@ -889,6 +907,29 @@ impl Hippo {
             llm: None,
             tool_router: Self::tool_router(),
         }
+    }
+
+    /// For one more client over HTTP (`Client`).
+    pub fn for_client(&self) -> Self {
+        static CLIENTS: AtomicUsize = AtomicUsize::new(1);
+        let n = CLIENTS.fetch_add(1, Ordering::Relaxed);
+        let id = format!("http-{}-{n}-{}", std::process::id(), last::clock() as i64);
+        Self {
+            client: Some(Arc::new(Client { id, opened: AtomicBool::new(false) })),
+            session: Default::default(),
+            had: Default::default(),
+            ..self.clone()
+        }
+    }
+
+    /// The engine for this call. Over HTTP whose session it is changes with
+    /// every client, and whoever held it last may have been another.
+    fn seen(&self) -> MutexGuard<'_, Engine> {
+        let mut e = lock(&self.engine);
+        if let Some(c) = &self.client {
+            e.session = Some(c.session().to_string());
+        }
+        e
     }
 
     /// The encoders `recall` waits for while they load.
@@ -994,7 +1035,7 @@ impl Hippo {
     /// The server ends: what waits for a later call is done now.
     pub fn at_the_end(&self) {
         {
-            let e = lock(&self.engine);
+            let e = self.seen();
             if let Some(id) = self.followed() {
                 let _ = e.wait_for_lock(crate::busy::WAIT);
                 self.bring_along(&e, &id, true);
@@ -1009,6 +1050,10 @@ impl Hippo {
     /// does not), else one of this server's own. `pin` keeps the latter answers
     /// for the rest of the server's life.
     fn session_id(&self, e: &Engine, pin: bool) -> String {
+        // Never one that hooks saw: that may be any client's, or none's.
+        if let Some(c) = &self.client {
+            return c.session().to_string();
+        }
         if let Some(id) = self.followed() {
             self.bring_along(e, &id, false);
             return id;
@@ -1036,7 +1081,7 @@ impl Hippo {
     fn paused(&self, call: Option<&str>) -> Result<Option<String>, McpError> {
         // Another connection than the engine's would be needed to look for
         // the call without holding it: nobody else waits long.
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         let names = e.own_names(&self.namespace);
         crate::pause::learn(e.conn(), &names).map_err(err)?;
         let root = e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default();
@@ -1052,7 +1097,7 @@ impl Hippo {
     /// Before a call that saves nothing itself: the team's file waits while
     /// anything here is paused.
     fn look_paused(&self) {
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         let names = e.own_names(&self.namespace);
         let root = e.code.as_ref().map(|c| c.root.to_string_lossy().into_owned()).unwrap_or_default();
         e.paused = !matches!(crate::pause::maybe(e.conn(), self.home.as_deref(), &names, &root), Ok(None));
@@ -1294,10 +1339,10 @@ impl Hippo {
             // On any failure, the CPU reply below.
             if let Some(r) = crate::model::recall::serve(&self.engine, e, cfg, &nss, &a.query, a.k, a.budget)
             {
-                let mut e = lock(&self.engine);
+                let mut e = self.seen();
                 return with_playbooks(&mut e, &nss, &a.query, r, a.budget).map_err(err);
             }
-            e = lock(&self.engine);
+            e = self.seen();
         }
         self.recall_here(&mut e, &mut a, scope)
     }
@@ -1419,7 +1464,7 @@ impl Hippo {
         &self,
         f: impl FnOnce() -> Result<CallToolResult, McpError>,
     ) -> Result<CallToolResult, McpError> {
-        let lost = || lock(&self.engine).lost();
+        let lost = || self.seen().lost();
         Self::unbroken(|| match lost() {
             Some(why) => Err(err(why)),
             None => f(),
@@ -1440,7 +1485,7 @@ impl Hippo {
         call: impl FnOnce() -> Result<CallToolResult, McpError>,
     ) -> Result<CallToolResult, McpError> {
         let (note, root) = {
-            let e = lock(&self.engine);
+            let e = self.seen();
             let mut n = last::Note::begin(e.conn(), "", &self.namespace, via);
             let scope = match via {
                 Via::List => vec![self.ns(&e, named)],
@@ -1475,7 +1520,7 @@ impl Hippo {
         if let Some(why) = too_long(&a.text) {
             return Err(McpError::invalid_params(why, None));
         }
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         let named = a.namespace.as_deref().is_some_and(|n| !n.trim().is_empty());
         let mut ns = match (a.namespace, a.scope.as_deref()) {
             (Some(n), _) if !n.trim().is_empty() => self.ns(&e, Some(n)),
@@ -1695,7 +1740,7 @@ impl Hippo {
     }
 
     fn recall_now(&self, mut a: RecallArgs) -> Result<CallToolResult, McpError> {
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         let (scope, aside) = self.search_scope(&e, a.namespace.clone()).map_err(err)?;
         if scope.contains(&self.namespace)
             && let Some((copy, more)) = self.team_ahead(&mut e)
@@ -1715,7 +1760,7 @@ impl Hippo {
             self.recall_in(e, a, &scope)
         };
         let r = r?;
-        let e = lock(&self.engine);
+        let e = self.seen();
         // For agents without hooks, whose session starts say it. Not from a copy,
         // where it can't be noted as told.
         let news = match self.project.as_ref().filter(|_| !e.dry) {
@@ -1734,7 +1779,7 @@ impl Hippo {
     }
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         // As the call before left it, unless the session is another by now.
         if let Some(id) = self.followed() {
             self.bring_along(&e, &id, false);
@@ -1874,7 +1919,7 @@ impl Hippo {
             self.launch.claude.store(true, Ordering::Relaxed);
         }
         if self.warms && client.starts_with("claude-code") && !self.warmed.swap(true, Ordering::Relaxed) {
-            let (e, scope) = (self.engine.clone(), lock(&self.engine).scope(&self.namespace));
+            let (e, scope) = (self.engine.clone(), self.seen().scope(&self.namespace));
             std::thread::spawn(move || crate::first::warm(&e, &scope));
         }
     }
@@ -1887,7 +1932,7 @@ impl Hippo {
         if !self.looks {
             return ok("{}".into());
         }
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         // The tools say it; a hook would after every edit.
         if e.lost().is_some() {
             return ok("{}".into());
@@ -1933,7 +1978,7 @@ impl Hippo {
     }
 
     fn list_now(&self, a: ListArgs) -> Result<CallToolResult, McpError> {
-        let mut e = lock(&self.engine);
+        let mut e = self.seen();
         let ns = self.ns(&e, a.namespace.clone());
         if ns == self.namespace
             && let Some((copy, more)) = self.team_ahead(&mut e)
@@ -2013,6 +2058,9 @@ impl ServerHandler for Hippo {
         context: RequestContext<RoleServer>,
     ) -> Result<InitializeResult, McpError> {
         context.peer.set_peer_info(request.clone());
+        if let Some(c) = &self.client {
+            c.opened.store(true, Ordering::Relaxed);
+        }
         self.warm(&request.client_info.name);
         let mut r = self.negotiate_initialize(&request)?;
         let name = request.client_info.name.to_ascii_lowercase();

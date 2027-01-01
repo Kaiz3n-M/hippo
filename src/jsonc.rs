@@ -421,12 +421,20 @@ pub fn remove(text: &str, path: &[&str]) -> Result<String> {
     } else if comma_after && text[end..].starts_with(' ') {
         end += 1;
     }
-    out.replace_range(start..end, "");
+    let mut before = None;
     if !comma_after && i > 0 {
         let comma = skip(text, members[i - 1].value.span.end);
         if text[comma..].starts_with(',') {
-            out.remove(comma);
+            before = Some(comma);
+            // `[a, b]` is `[a]` without `b`, not `[a ]`.
+            if text[comma + 1..start.max(comma + 1)].chars().all(|c| c == ' ' || c == '\t') && start > comma {
+                (start, before) = (comma, None);
+            }
         }
+    }
+    out.replace_range(start..end, "");
+    if let Some(comma) = before {
+        out.remove(comma);
     }
     // `{}` or `[]` with only space between: it is empty now. One that
     // was there before hippo had its entry put in place, not on a new line.

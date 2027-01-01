@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **With `review on`, an agent's `import` was saved at once** and could replace a keyed value. It is now
+  refused in an agent's shell, with the command to run yourself; `--dry-run` still shows what it would save.
+- **With `review on`, `consolidate` saved what the model wrote down without asking.** It is refused in an
+  agent's shell, and saves nothing when it runs by itself after a session.
+- **`serve --http` gave every client every other client's session-only notes.** Each MCP session now has a
+  session of its own; a client that sends none sees no session-only note and can save none. Notes that hooks
+  saved for a session are no longer recalled over HTTP.
+- **`uninstall` took more than `setup` had put in:** an empty hook list of yours (and `hooks` with it), an empty
+  `AGENTS.md`, the mark at the start of Codex's `config.toml`, a missing final newline. Where nothing else
+  changed since, the file is now as it was, byte for byte; where it did, empty hook lists still stay.
+
 ## 0.42.0
 
 Mostly faults that somebody new to hippo-mem met in 0.41.0. The first three could hide or delete a note that you need.

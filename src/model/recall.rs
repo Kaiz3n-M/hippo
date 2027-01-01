@@ -336,19 +336,23 @@ pub fn serve(
 ) -> Option<String> {
     let mut p = prepare(&mut e, nss, query, k, budget).ok()?;
     let clock = e.params.clock;
+    // Over HTTP another client's call may come in while the model reads.
+    let session = e.session.clone();
     drop(e);
     let multi = tokio::runtime::Handle::try_current()
         .is_ok_and(|h| h.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread);
     let mut ask = || {
         p.ask_as(cfg, &mut |nss, q| {
             let mut e = crate::engine::lock(engine);
+            e.session = session.clone();
             candidates(&mut e, nss, q, clock)
         })
     };
     let choice = if multi { tokio::task::block_in_place(ask) } else { ask() };
     match choice {
         Ok(c) => {
-            let e = crate::engine::lock(engine);
+            let mut e = crate::engine::lock(engine);
+            e.session = session;
             Some(p.reply(&e, &c, false))
         }
         Err(x) => {

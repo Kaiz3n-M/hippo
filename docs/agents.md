@@ -8,7 +8,8 @@ every file it changes (`<file>.hippo-backup`, next to it) and leaves your other
 servers and hooks alone. In JSON files only the text of hippo-mem's own entries
 changes: comments, the order, numbers as you wrote them and empty lists stay, and
 so do fields you added to its entry (`env`, a timeout). A backup from before
-hippo-mem was in a file is never overwritten with a later one.
+hippo-mem was in a file is never overwritten with a later one. Where nothing but hippo-mem's entries changed
+since that copy, `uninstall` puts it back byte for byte.
 
 ```sh
 hippo-mem setup                 # finds the agents on this computer, shows the changes, asks once

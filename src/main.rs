@@ -3533,6 +3533,14 @@ async fn run() -> Result<()> {
         Cmd::Import { paths, into, dry_run, yes, full, again, prune, all } => {
             use std::io::{BufRead, IsTerminal, Read};
             let show = dry_run || (paths.is_empty() && !yes);
+            // Not held one by one: an import keeps each note's day and what it replaced,
+            // which the list of what waits can't, and hundreds of lines get a yes unread.
+            if !show && waiting::on(engine.conn()) {
+                only_a_person(
+                    ". Review is on, so what an agent brings in needs their yes, and an import can't wait for it \
+                     (`--dry-run` shows what it would save)",
+                )?;
+            }
             let lines = |r: transfer::Imported| {
                 println!(
                     "imported {} memories ({} already known, {} lines skipped)",
@@ -4093,6 +4101,14 @@ async fn run() -> Result<()> {
                 }
                 return Ok(());
             };
+            // What a model writes down would be saved without the user's yes.
+            if waiting::on(engine.conn()) {
+                // The Stop hook's run, with nobody to tell.
+                if quiet {
+                    return Ok(());
+                }
+                only_a_person(". Review is on, and what this saves doesn't wait for their yes")?;
+            }
             let Some(_lock) = model::consolidate::Lock::take(&home()) else {
                 if !quiet {
                     println!("another hippo-mem consolidate is running");
@@ -4374,8 +4390,9 @@ fn run_review(engine: &mut Engine, cmd: Option<ReviewCmd>, json: bool) -> Result
             waiting::turn(engine.conn(), true)?;
             println!(
                 "On. What your agent or capture saves by itself now waits for your yes, and no session gets it \
-                 before. What you state yourself is saved at once, as is what you import. A session start says, at \
-                 most once a day, how many wait.\nLook at them: hippo-mem review"
+                 before. What you state yourself is saved at once, as is what you import in your own \
+                 terminal; an agent's shell can't import. A session start says, at most once a day, how \
+                 many wait.\nLook at them: hippo-mem review"
             );
         }
         Some(ReviewCmd::Off) => {

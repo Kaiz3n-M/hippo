@@ -2347,7 +2347,9 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
             doc.remove("mcp_servers");
         }
     }
-    Ok(doc.to_string())
+    // The mark some editors put first is not TOML's to write.
+    let bom = if text.starts_with('\u{feff}') { "\u{feff}" } else { "" };
+    Ok(format!("{bom}{doc}"))
 }
 
 fn toml_is_ours(entry: &toml_edit::Item) -> bool {
@@ -2926,9 +2928,65 @@ fn line_endings_of(old: Option<&str>, new: String) -> String {
     }
 }
 
-/// Apply every part that touches `path` to its current contents.
+/// What is to happen to the file at `path`. Taking hippo out, that is also told
+/// by the copy from before it was in (`back_up`).
 fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<Plan> {
     let text = read_text(path)?;
+    let plan = planned(path, parts, text.as_deref(), add_mcp, add_hooks)?;
+    let backup = sibling(path, "hippo-backup");
+    if add_mcp || add_hooks || plan == Plan::Unchanged || !backup.exists() || holds_ours(&backup) {
+        return Ok(plan);
+    }
+    let Ok(Some(old)) = read_text(&backup) else { return Ok(plan) };
+    // Nothing but hippo's changed since the copy, if setting up the copy and
+    // taking hippo out again ends where this does. Then the copy goes back byte
+    // for byte: an empty list, an empty file, a BOM, no final newline.
+    let there = planned(path, parts, Some(&old), true, true).and_then(|p| {
+        let set_up = match p {
+            Plan::Write(s) => s,
+            _ => old.clone(),
+        };
+        planned(path, parts, Some(&set_up), false, false)
+    });
+    if there.is_ok_and(|p| p == plan) {
+        return Ok(Plan::Write(old));
+    }
+    Ok(match &parts[0].edit {
+        Edit::Json(_) => keeping_empty(plan, text.as_deref(), &old)?,
+        _ => plan,
+    })
+}
+
+/// `plan`, for a file that has changed since the copy `old`: the lists and the
+/// map of hooks that were empty there, and were only filled by hippo, stay.
+fn keeping_empty(plan: Plan, text: Option<&str>, old: &str) -> Result<Plan> {
+    let new = match &plan {
+        Plan::Write(s) => s.as_str(),
+        _ => "{}\n",
+    };
+    let (had, old) = (jsonc::parse(text.unwrap_or_default())?, jsonc::parse(old).unwrap_or_default());
+    let mut after = jsonc::parse(new)?;
+    let (Some(old), Some(had), Some(map)) =
+        (old["hooks"].as_object(), had["hooks"].as_object(), after.as_object_mut())
+    else {
+        return Ok(plan);
+    };
+    let hooks = map.entry("hooks").or_insert_with(|| json!({}));
+    let Some(hooks) = hooks.as_object_mut() else { return Ok(plan) };
+    for event in empty_lists(old) {
+        if had.contains_key(&event) {
+            hooks.entry(event).or_insert_with(|| json!([]));
+        }
+    }
+    if hooks.is_empty() && !old.is_empty() {
+        return Ok(plan);
+    }
+    Ok(Plan::Write(rewritten(Some(new), &after)?))
+}
+
+/// Apply every part that touches `path` to `text`, what is in it.
+fn planned(path: &Path, parts: &[&Part], text: Option<&str>, add_mcp: bool, add_hooks: bool) -> Result<Plan> {
+    let text = text.map(str::to_string);
     let add = |p: &Part| if p.hooks() { add_hooks } else { add_mcp };
     match &parts[0].edit {
         Edit::Text(content) => {
