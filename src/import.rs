@@ -48,7 +48,7 @@ pub struct Ask {
     pub into: Option<String>,
     /// `--again`: also what an earlier import saved and is gone since.
     pub again: bool,
-    /// `--all`: every kind of claude-mem observation.
+    /// `--all`: every kind of claude-mem observation, and every Markdown file of a folder.
     pub all: bool,
 }
 
@@ -173,13 +173,17 @@ pub fn plan(engine: &mut Engine, ask: &Ask, sources: Vec<Source>) -> Result<Plan
             files.push((real, false));
             continue;
         }
-        let inside = folder(&real)?;
+        let inside = folder(&real, ask.all)?;
         folders.push(Folder { shown: named(ask, &real), under: vec![real.clone()] });
-        if inside.is_empty() {
-            let left = vec![(shown(ask, &real), "no notes found in it".into())];
-            found.push(Found { left, ..Default::default() });
+        let mut left = left_out(&p, &real, &inside);
+        // Never said when something was left out, and an export is read by itself.
+        if inside.files.is_empty() && left.is_empty() && inside.exports == 0 {
+            left.push("no notes found in it".into());
         }
-        files.extend(inside.into_iter().map(|f| (f, true)));
+        let at = named(ask, &real);
+        let left = left.into_iter().map(|why| (at.clone(), why)).collect();
+        found.push(Found { left, ..Default::default() });
+        files.extend(inside.files.into_iter().map(|f| (f, true)));
     }
     let mut seen = HashSet::new();
     for (f, notes) in files {
@@ -699,19 +703,95 @@ pub fn memory_index(claude: &Path, root: &Path) -> PathBuf {
     claude.join("projects").join(encoded(root)).join("memory").join("MEMORY.md")
 }
 
-/// The notes in a folder: in a repository the agents' instruction files, at
-/// any depth; elsewhere every Markdown file.
-fn folder(dir: &Path) -> Result<Vec<PathBuf>> {
-    let mut out = Vec::new();
-    let in_repo = in_repo(dir);
-    let rules = RULES.iter().any(|r| dir.ends_with(r));
-    let want = |f: &Path| if in_repo && !rules { is_instructions(f) } else { is_notes(f) };
-    // Our own exports are read as records (`exports`), not as notes.
-    walk(dir, &skip, &|f| want(f) && !crate::markdown::is_export_file(f), &mut out);
-    if out.len() > MAX_FILES {
+/// What a folder that was named holds.
+#[derive(Default)]
+struct Inside {
+    files: Vec<PathBuf>,
+    /// Markdown that is not read as the folder is a code repository.
+    plain: Vec<PathBuf>,
+    /// Markdown in folders such as `build`, which are not looked into.
+    unread: Vec<PathBuf>,
+    /// hippo's own exports among them: read as records (`exports`).
+    exports: usize,
+}
+
+/// Whether only the agents' instruction files are read in `dir`: it is the
+/// root of a repository, and not plainly a vault of notes. A folder named
+/// inside one is meant, and so is everything in it.
+fn instructions_only(dir: &Path, all: bool) -> bool {
+    let vault = [".obsidian", ".logseq", ".foam", ".dendron.yml"];
+    !all && in_repo(dir)
+        && !RULES.iter().any(|r| dir.ends_with(r))
+        && project::root_of(dir).is_some_and(|r| dunce::canonicalize(r).is_ok_and(|r| r == dir))
+        && !vault.iter().any(|m| dir.join(m).exists())
+}
+
+/// The notes in a folder: every Markdown file at any depth, but at the root of
+/// a code repository only the agents' instruction files.
+fn folder(dir: &Path, all: bool) -> Result<Inside> {
+    let only = instructions_only(dir, all);
+    let mut out = Inside::default();
+    walk(dir, &skip, &|f| is_notes(f) && (!only || is_instructions(f)), &mut out.files);
+    if out.files.len() > MAX_FILES {
         bail!("{} holds more than {MAX_FILES} notes: import its folders one by one", dir.display());
     }
+    // Dependencies and what programs keep for themselves are no notes.
+    let never = |n: &str| ["node_modules", ".git", ".obsidian", ".trash", "worktrees"].contains(&n);
+    let mut there = Vec::new();
+    walk(dir, &never, &is_notes, &mut there);
+    let read: HashSet<&PathBuf> = out.files.iter().collect();
+    for f in there.iter().filter(|f| !read.contains(f) && !crate::markdown::is_export_file(f)) {
+        let mut parts = f.strip_prefix(dir).unwrap_or(f).components();
+        parts.next_back();
+        if parts.any(|p| skip(&p.as_os_str().to_string_lossy())) {
+            out.unread.push(f.clone());
+        } else {
+            out.plain.push(f.clone());
+        }
+    }
+    // Our own exports are read as records, not as notes.
+    let before = out.files.len();
+    out.files.retain(|f| !crate::markdown::is_export_file(f));
+    out.exports = before - out.files.len();
     Ok(out)
+}
+
+/// What to say of the files that the import of the folder `typed` leaves.
+fn left_out(typed: &Path, dir: &Path, inside: &Inside) -> Vec<String> {
+    let told = |files: &[PathBuf]| {
+        let mut names: Vec<String> = files
+            .iter()
+            .take(3)
+            .map(|f| f.strip_prefix(dir).unwrap_or(f).to_string_lossy().replace('\\', "/"))
+            .map(|f| crate::shell::seen(&f))
+            .collect();
+        if files.len() > 3 {
+            names.push("…".into());
+        }
+        let n = if files.len() > MAX_FILES { format!("over {MAX_FILES}") } else { files.len().to_string() };
+        let s = if files.len() == 1 { "" } else { "s" };
+        format!("{n} Markdown file{s} ({})", names.join(", "))
+    };
+    let mut out = Vec::new();
+    if !inside.plain.is_empty() {
+        let typed = typed.to_string_lossy().replace('\\', "/");
+        let how = match crate::shell::last(&typed) {
+            Some(p) => format!("`hippo-mem import --all {p}`"),
+            None => "the same command with --all".into(),
+        };
+        out.push(format!(
+            "{} not read, as only agents' instruction files are read at the root of a code repository: \
+             for every one, {how}, or name a folder inside it",
+            told(&inside.plain)
+        ));
+    }
+    if !inside.unread.is_empty() {
+        out.push(format!(
+            "{} not read, being in a folder of build output or of others' code: name that folder to read them",
+            told(&inside.unread)
+        ));
+    }
+    out
 }
 
 fn in_repo(dir: &Path) -> bool {
@@ -724,14 +804,18 @@ fn skip(name: &str) -> bool {
     no.contains(&name)
 }
 
-/// The Markdown exports of ours in a folder (in a repository, of that folder
-/// itself only), and whether there are other notes beside them.
-pub fn exports(dir: &Path) -> Result<(Vec<PathBuf>, bool)> {
+/// The Markdown exports of ours in a folder (at the root of a code repository,
+/// of that folder itself only), and whether there are other notes beside them.
+pub fn exports(dir: &Path, all: bool) -> Result<(Vec<PathBuf>, bool)> {
     let mut out = Vec::new();
     let md = |f: &Path| f.extension().is_some_and(|x| x == "md") && crate::markdown::is_export_file(f);
-    let shallow = in_repo(dir);
+    let real = dunce::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let shallow = instructions_only(&real, all);
     walk(dir, &|n| shallow || skip(n), &md, &mut out);
-    let others = !out.is_empty() && !folder(dir)?.is_empty();
+    let others = !out.is_empty() && {
+        let beside = folder(&real, all)?;
+        !(beside.files.is_empty() && beside.plain.is_empty() && beside.unread.is_empty())
+    };
     Ok((out, others))
 }
 

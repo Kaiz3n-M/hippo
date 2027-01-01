@@ -683,6 +683,7 @@ enum Cmd {
         #[arg(long)]
         prune: bool,
         /// From claude-mem, take every observation, not only decisions and discoveries.
+        /// In a folder, read every Markdown file, also at the root of a code repository.
         #[arg(long)]
         all: bool,
     },
@@ -3605,7 +3606,7 @@ async fn run() -> Result<()> {
                         all_of.read_to_string(&mut s)?;
                         rest.push(import::Source::Text(s));
                     }
-                } else if let Some((records, others)) = markdown::read(p)? {
+                } else if let Some((records, others)) = markdown::read(p, all)? {
                     lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
                     if others {
                         rest.push(import::Source::Path(p.clone()));
@@ -3619,7 +3620,7 @@ async fn run() -> Result<()> {
             }
             if show {
                 for p in &paths {
-                    let found = markdown::read(p)?;
+                    let found = markdown::read(p, all)?;
                     if found.as_ref().is_none_or(|(_, others)| *others) {
                         rest.push(import::Source::Path(p.clone()));
                     }

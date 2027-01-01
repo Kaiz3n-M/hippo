@@ -246,9 +246,9 @@ pub fn is_export_file(path: &Path) -> bool {
 
 /// The records of the Markdown exports at `path`, a file or a folder; None
 /// where there is none. With whether a folder has other notes beside them.
-pub fn read(path: &Path) -> Result<Option<(String, bool)>> {
+pub fn read(path: &Path, all: bool) -> Result<Option<(String, bool)>> {
     let (files, others) = if path.is_dir() {
-        crate::import::exports(path)?
+        crate::import::exports(path, all)?
     } else if is_export_file(path) {
         (vec![path.to_path_buf()], false)
     } else {
