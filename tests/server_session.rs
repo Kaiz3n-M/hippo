@@ -288,3 +288,46 @@ fn without_word_from_the_hooks_the_server_stays_where_it_was() {
     claude.starts("a2", "resume");
     assert_eq!(claude.sees(), ["numbat"]);
 }
+
+/// A note for the session saved before any hook had told of it stays in view
+/// once one does.
+#[test]
+fn a_note_saved_before_the_first_hook_goes_along() {
+    let s = Scratch::new("early");
+    let mut one = s.claude("a1", "claude-code");
+    one.keep("The quokka port is 8101 today");
+    one.starts("a1", "startup");
+    assert_eq!(one.sees(), ["quokka"]);
+    // It is that session's from then on.
+    one.starts("a2", "clear");
+    assert_eq!(one.sees(), NONE);
+    one.starts("a1", "resume");
+    assert_eq!(one.sees(), ["quokka"]);
+}
+
+/// `/clear` is the first that is heard: the note is the one of the session that was left.
+#[test]
+fn a_note_saved_before_a_clear_stays_with_the_session_left() {
+    let s = Scratch::new("early-clear");
+    let mut one = s.claude("a1", "claude-code");
+    one.keep("The quokka port is 8101 today");
+    one.starts("a2", "clear");
+    assert_eq!(one.sees(), NONE);
+    one.starts("a1", "resume");
+    assert_eq!(one.sees(), ["quokka"]);
+}
+
+/// Another session seen lately is taken for the server's own until its hooks
+/// tell: what it saved so goes along too, and that session's notes do not.
+#[test]
+fn a_note_filed_under_a_guessed_session_goes_along() {
+    let s = Scratch::new("early-guess");
+    let mut two = s.claude("b1", "claude-code");
+    two.starts("b1", "startup");
+    two.keep("The wombat port is 8103 today");
+    let mut one = s.claude("a1", "claude-code");
+    one.keep("The quokka port is 8101 today");
+    one.starts("a1", "startup");
+    assert_eq!(one.sees(), ["quokka"]);
+    assert_eq!(two.sees(), ["wombat"]);
+}

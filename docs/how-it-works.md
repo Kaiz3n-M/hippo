@@ -1634,6 +1634,11 @@ processes have the same ones), so the note goes by when the process started and,
 a shell, with its own session in `CLAUDE_CODE_SESSION_ID`: another agent started from Claude Code has the variables too. What the old session kept for itself is then not shown to the new one, and comes
 back if that session is resumed.
 
+**A session-only note saved before the first word of the hooks** goes to the session the server was started for, once they tell of one: until then the server can't know it, and saves under a name of
+its own, or under the one other session seen lately. One filed under such another session is moved only if Claude Code is still in the session it started the server for. If the first word is of
+`/clear`, the note stays with the session that was left and comes back when it is resumed. With `--continue` or `--resume` the server is given an id that no session has, so a note saved before the
+first hook there is not shown again. No note that another server saved is moved.
+
 **Once it has followed, it stays in the last session it was told of until it is told of another.** So after `/branch` it goes on with the session before, until the next `/clear` or
 `/resume`, as it does if the hooks of an older hippo-mem tell of the change.
 

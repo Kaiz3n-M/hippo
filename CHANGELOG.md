@@ -8,6 +8,8 @@
   the file had deleted or replaced included. They now answer from a copy of the database in memory that has the file taken in: nothing the file deletes or replaces is shown, notes that
   are new in it are left out and the reply says so, and the database takes the file in at a later call. About half a second in place of 15 s with up to 10,000 notes, 1 s with 50,000
   ([details](docs/how-it-works.md#a-locked-database)).
+- **A session-only note saved before the first hook had noted the session went out of view** once it did, as the server then followed Claude Code to its session (0.38.0; 0.37.0 kept showing
+  it). Such notes now go to the session the server was started for ([details](docs/how-it-works.md#server-session)).
 
 ## 0.38.0
 

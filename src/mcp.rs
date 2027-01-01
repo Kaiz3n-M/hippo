@@ -857,6 +857,9 @@ struct Launch {
     claude: AtomicBool,
     /// The session that process was in when last it was certain.
     at: Mutex<Option<String>>,
+    /// The session-only notes this server saved before `at` was known, each
+    /// with the session it was saved under (`bring_along`).
+    early: Mutex<Vec<(i64, String)>>,
 }
 
 #[tool_router]
@@ -955,6 +958,25 @@ impl Hippo {
         at.clone()
     }
 
+    /// The session-only notes saved before the hooks told of any session go to
+    /// the one this server was started for, as the first thing it hears of it
+    /// would else take them out of view. Those filed under another session,
+    /// guessed as the only one seen lately, only while Claude Code is still in the
+    /// one it started the server for: after `/clear` or `/resume` there is no
+    /// telling whose they are.
+    fn bring_along(&self, e: &Engine, now: &str) {
+        let Some(own) = self.launch.spawned.as_deref() else { return };
+        let mut early = self.launch.early.lock().unwrap_or_else(|p| p.into_inner());
+        early.retain(|(id, under)| {
+            if now != own && !under.starts_with("mcp-") {
+                return false;
+            }
+            let q = "UPDATE memories SET session = ?1 WHERE id = ?2 AND session = ?3";
+            // While another process writes: at a later call.
+            e.briefly(|| e.conn().execute(q, rusqlite::params![own, id, under])).is_err()
+        });
+    }
+
     /// The agent session this server serves: the one its Claude Code is in, if
     /// that told of it (`followed`), else the one saved to before, else the single
     /// session hooks saw in this project lately (hooks know the session id, MCP
@@ -962,6 +984,7 @@ impl Hippo {
     /// for the rest of the server's life.
     fn session_id(&self, e: &Engine, pin: bool) -> String {
         if let Some(id) = self.followed() {
+            self.bring_along(e, &id);
             return id;
         }
         let mut pinned = self.session.lock().unwrap_or_else(|p| p.into_inner());
@@ -1576,6 +1599,11 @@ impl Hippo {
         notes.push_str(&self.alone(&e));
         if o.duplicate_of.is_none() {
             origin::note(&e, o.id, Some(&id), e.clock(), None);
+            let unheard = self.launch.at.lock().unwrap_or_else(|p| p.into_inner()).is_none();
+            if unheard && expiry.session.is_some() {
+                let mut early = self.launch.early.lock().unwrap_or_else(|p| p.into_inner());
+                early.push((o.id, id.clone()));
+            }
         }
         if let Some(d) = o.duplicate_of {
             let replaced: String =
@@ -1678,6 +1706,7 @@ impl Hippo {
         let mut e = lock(&self.engine);
         // As the call before left it, unless the session is another by now.
         if let Some(id) = self.followed() {
+            self.bring_along(&e, &id);
             e.session = Some(id);
         }
         let ns = self.ns(&e, a.namespace);
