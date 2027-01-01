@@ -16,6 +16,7 @@
 //! started. What could not be checked is said.
 
 use crate::{import, project, secrets, shell, stale};
+use serde_json::{Value, json};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
@@ -69,25 +70,88 @@ const ELSEWHERE: &[&str] = &[
     "--if-present",
 ];
 
+/// In an HTML comment, which markdown does not show: say nothing of this line,
+/// or, alone on a line, of the next line or fenced block.
+const IGNORE: &str = "hippo-lint-ignore";
+
 /// What to do about one line.
 #[derive(Debug)]
 pub struct Warning {
     pub file: String,
     pub line: usize,
-    pub what: Vec<String>,
+    pub what: Vec<Finding>,
+}
+
+/// One name in a line that no longer holds.
+#[derive(Debug)]
+pub struct Finding {
+    /// `file`, `folder` or `script`.
+    pub kind: &'static str,
+    pub name: String,
+    /// For a script: `npm`, `make` ..., and the manifest that had it.
+    pub runner: Option<String>,
+    pub manifest: Option<String>,
+    pub renamed_to: Option<String>,
+    /// The commit that removed it; None where that can't be told.
+    pub commit: Option<String>,
+    pub message: String,
+}
+
+/// A `MEMORY.md` that is not loaded whole.
+#[derive(Debug)]
+pub struct Long {
+    pub file: String,
+    pub lines: usize,
+    pub bytes: usize,
+    pub first_not_loaded: usize,
+    pub message: String,
+}
+
+/// Something that was not checked.
+#[derive(Debug)]
+pub struct Skip {
+    pub why: String,
+    /// Lines that should have been checked were not; else it is outside what
+    /// is checked at all.
+    pub failed: bool,
 }
 
 #[derive(Debug, Default)]
 pub struct Report {
     pub warnings: Vec<Warning>,
-    /// A `MEMORY.md` that is not loaded whole: what to say of it.
-    pub long: Vec<String>,
+    pub long: Vec<Long>,
     /// Notes files whose lines were checked.
     pub checked: usize,
     /// `MEMORY.md` files whose length was checked.
     pub memories: usize,
     /// What could not be checked, and why.
-    pub skipped: Vec<String>,
+    pub skipped: Vec<Skip>,
+}
+
+impl Report {
+    fn failed(&mut self, why: impl Into<String>) {
+        self.skipped.push(Skip { why: why.into(), failed: true });
+    }
+
+    fn left_out(&mut self, why: impl Into<String>) {
+        self.skipped.push(Skip { why: why.into(), failed: false });
+    }
+
+    /// Whether every line that should have been checked was.
+    pub fn complete(&self) -> bool {
+        !self.skipped.iter().any(|s| s.failed)
+    }
+
+    /// The exit status of `--check`: 1 if there are lines to look at, else 2 if
+    /// some could not be checked, else 0. `MEMORY.md` is the user's own, not
+    /// the repository's, and changes nothing here.
+    pub fn status(&self) -> i32 {
+        match (self.warnings.is_empty(), self.complete()) {
+            (false, _) => 1,
+            (true, false) => 2,
+            (true, true) => 0,
+        }
+    }
 }
 
 /// A notes file that git tracks.
@@ -101,7 +165,8 @@ struct Notes {
 
 /// Check the notes of the project that `dir` is in. `claude` is Claude Code's
 /// config folder, `home` the user's.
-pub fn check(dir: &Path, claude: &Path, home: &Path) -> Report {
+/// With `commits`, the commit that removed a script is looked for too.
+pub fn check(dir: &Path, claude: &Path, home: &Path, commits: bool) -> Report {
     let real = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = real(dir);
     let repo = project::root_of(&dir).map(Path::to_path_buf);
@@ -120,14 +185,18 @@ pub fn check(dir: &Path, claude: &Path, home: &Path) -> Report {
         memory(&import::memory_index(claude, r), home, &mut report);
     }
     match (&repo, dirs) {
-        (None, _) => report.skipped.push("not in a git repository".into()),
-        (Some(_), None) => report.skipped.push("`.git` does not lead to a repository of this folder".into()),
-        (Some(_), Some(_)) => {
-            let git = Git { root: root.clone(), spent: Cell::new(Duration::ZERO) };
-            if let Err(why) = outdated(&git, &mut report) {
+        (None, _) => report.failed("not in a git repository"),
+        (Some(_), None) => report.failed("`.git` does not lead to a repository of this folder"),
+        (Some(_), Some((own, common))) => {
+            // A commit hook is given the index that is being committed.
+            let index = std::env::var_os("GIT_INDEX_FILE")
+                .and_then(|i| dunce::canonicalize(i).ok())
+                .filter(|i| [&own, &common].iter().any(|d| i.starts_with(real(d))));
+            let git = Git { root: root.clone(), index, spent: Cell::new(Duration::ZERO) };
+            if let Err(why) = outdated(&git, commits, &mut report) {
                 report.checked = 0;
                 report.warnings.clear();
-                report.skipped.push(why.into());
+                report.failed(why);
             }
         }
     }
@@ -163,7 +232,7 @@ fn memory(path: &Path, home: &Path, report: &mut Report) {
                 }
             }
             Err(e) => {
-                report.skipped.push(format!("MEMORY.md could not be read: {e}"));
+                report.left_out(format!("MEMORY.md could not be read: {e}"));
                 return;
             }
         }
@@ -174,16 +243,19 @@ fn memory(path: &Path, home: &Path, report: &mut Report) {
         Ok(rest) => format!("~/{}", rest.to_string_lossy().replace('\\', "/")),
         Err(_) => path.display().to_string(),
     };
-    report.long.push(format!(
+    let message = format!(
         "{shown}: {lines} lines, {:.1} KB; Claude Code loads the first {LOADED_LINES} lines or 25 KB, so nothing \
          from line {first} on is read at the start: keep one line per entry and move detail into topic files",
         bytes as f64 / 1024.0
-    ));
+    );
+    report.long.push(Long { file: shown, lines, bytes, first_not_loaded: first, message });
 }
 
 /// git, reading only.
 struct Git {
     root: PathBuf,
+    /// The index a commit hook was given, inside this repository's own.
+    index: Option<PathBuf>,
     /// Time spent waiting for git so far.
     spent: Cell<Duration>,
 }
@@ -211,6 +283,9 @@ impl Git {
         c.args(["--no-pager", "--no-optional-locks", "--no-replace-objects"]).args(args);
         for var in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_EXTERNAL_DIFF"] {
             c.env_remove(var);
+        }
+        if let Some(index) = &self.index {
+            c.env("GIT_INDEX_FILE", index);
         }
         c.envs([("GIT_NO_LAZY_FETCH", "1"), ("GIT_OPTIONAL_LOCKS", "0"), ("GIT_TERMINAL_PROMPT", "0")]);
         let started = Instant::now();
@@ -435,6 +510,55 @@ fn code(lines: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The line without a comment that says to ignore it, if it has one.
+fn unmarked(line: &str) -> Option<String> {
+    let mut from = 0;
+    while let Some(a) = line[from..].find("<!--").map(|a| a + from) {
+        let end = line[a + 4..].find("-->").map(|b| a + 4 + b)?;
+        if line[a + 4..end].contains(IGNORE) {
+            return Some(format!("{}{}", &line[..a], &line[end + 3..]));
+        }
+        from = end + 3;
+    }
+    None
+}
+
+/// A notes file as it is read: without the comments that silence, and without
+/// the lines that hold nothing else, so that they change nothing around them.
+struct View {
+    lines: Vec<String>,
+    /// Where each stands in the file.
+    at: Vec<usize>,
+    /// Whether nothing is to be said of it.
+    quiet: Vec<bool>,
+}
+
+fn view(text: &[String]) -> View {
+    let mut v = View { lines: Vec::new(), at: Vec::new(), quiet: Vec::new() };
+    let (mut next, mut block, mut fenced) = (false, false, false);
+    for (i, line) in text.iter().enumerate() {
+        let (line, marked) = match unmarked(line) {
+            Some(rest) => (rest, true),
+            None => (line.clone(), false),
+        };
+        // In a fenced block the comment may stand behind a `#`.
+        if marked && matches!(line.trim(), "" | "#" | "//") {
+            next = true;
+            continue;
+        }
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+            block |= fenced && (next || marked);
+        }
+        v.quiet.push(marked || next || block);
+        block &= fenced;
+        next = false;
+        v.lines.push(line);
+        v.at.push(i);
+    }
+    v
+}
+
 // ------------------------------------------------------------- manifests
 
 fn manifest_names(runner: &str) -> &'static [&'static str] {
@@ -594,16 +718,16 @@ fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes>
         }
         let shown = shell::seen(&named);
         if std::fs::metadata(&real).map_or(true, |m| m.len() > MAX_BYTES) {
-            report.skipped.push(format!("{shown} is over 1 MB: its lines were not checked"));
+            report.failed(format!("{shown} is over 1 MB: its lines were not checked"));
             continue;
         }
         let Ok(bytes) = std::fs::read(&real) else {
-            report.skipped.push(format!("{shown} could not be read"));
+            report.failed(format!("{shown} could not be read"));
             continue;
         };
         let text = String::from_utf8_lossy(&bytes);
         if text.lines().nth(MAX_LINES).is_some() {
-            report.skipped.push(format!("{shown}: only the first {MAX_LINES} lines were checked"));
+            report.failed(format!("{shown}: only the first {MAX_LINES} lines were checked"));
         }
         let parent = rel.rsplit_once('/').map_or("", |(d, _)| d);
         let settings = parent.split('/').any(|d| [".claude", ".cursor", ".github"].contains(&d));
@@ -614,15 +738,13 @@ fn read_notes(root: &Path, tracked: &Tracked, report: &mut Report) -> Vec<Notes>
         });
     }
     if untracked > 0 {
-        report.skipped.push(format!(
+        report.left_out(format!(
             "{untracked} notes file(s) git does not track: when their lines were written can't be told, so they \
              were not checked"
         ));
     }
     if outside > 0 {
-        report
-            .skipped
-            .push(format!("{outside} notes file(s) are links out of the project and were not read"));
+        report.left_out(format!("{outside} notes file(s) are links out of the project and were not read"));
     }
     report.checked = out.len();
     out
@@ -641,19 +763,21 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
     // A name asked about once is not looked for again.
     let mut meant: HashMap<String, bool> = HashMap::new();
     for (file, n) in notes.iter().enumerate() {
-        let code = code(&n.lines);
-        let blocks = blocks(&n.lines);
-        let silent = about_change(&n.lines, &code, &blocks);
-        let mut elsewhere = vec![false; n.lines.len()];
+        let v = view(&n.lines);
+        let code = code(&v.lines);
+        let blocks = blocks(&v.lines);
+        let silent = about_change(&v.lines, &code, &blocks);
+        let mut elsewhere = vec![false; v.lines.len()];
         for b in &blocks {
             if code[b.clone()].iter().any(|l| ELSEWHERE.iter().any(|e| l.contains(e))) {
                 elsewhere[b.clone()].fill(true);
             }
         }
-        for (i, line) in n.lines.iter().enumerate() {
-            if silent[i] {
+        for (i, line) in v.lines.iter().enumerate() {
+            if silent[i] || v.quiet[i] {
                 continue;
             }
+            let at = v.at[i];
             let m = stale::mentions(line);
             let commands = stale::mentions(&code[i]).commands;
             for p in &m.paths {
@@ -667,7 +791,7 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
                         .or_insert_with(|| there(p) || tracked.may_mean(p) || through_link(root, p))
                 };
                 if read.iter().all(&mut gone) {
-                    paths.push(Suspect { file, line: i, what: Named::Path(read) });
+                    paths.push(Suspect { file, line: at, what: Named::Path(read) });
                 }
             }
             if elsewhere[i] {
@@ -718,7 +842,7 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
                     Some(all)
                 });
                 if all.as_ref().is_some_and(|a| !a.contains(&name)) {
-                    out.push(Suspect { file, line: i, what: Named::Script { runner, name, manifests } });
+                    out.push(Suspect { file, line: at, what: Named::Script { runner, name, manifests } });
                 }
             }
         }
@@ -869,8 +993,23 @@ impl Removals {
     }
 }
 
+/// The newest commit after which `manifest` was without the script `name`.
+fn script_removed(git: &Git, manifest: &str, name: &str) -> Option<String> {
+    let log =
+        git.text(&["log", "--no-show-signature", "--format=%H", "-n", "200", "HEAD", "--", manifest]).ok()?;
+    let of: Vec<String> = log.lines().map(|c| format!("{c}:{manifest}")).collect();
+    let mut removed = None;
+    for (at, text) in of.iter().zip(git.blobs(&of).ok()?) {
+        if text.and_then(|t| scripts(manifest, &t)).is_some_and(|s| s.contains(name)) {
+            return removed;
+        }
+        removed = at.split_once(':').map(|(c, _)| c.to_string());
+    }
+    None
+}
+
 /// The lines of the tracked notes that no longer hold.
-fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
+fn outdated(git: &Git, commits: bool, report: &mut Report) -> Result<(), &'static str> {
     // A clone that is cut short or fetched in part does not say when a line
     // was written.
     if git.text(&["rev-parse", "--is-shallow-repository"])?.trim() == "true" {
@@ -889,7 +1028,7 @@ fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
         let n = tracked.files.iter().filter(|f| kind.contains(&f.rsplit('/').next().unwrap_or(f))).count();
         if n > MAX_MANIFESTS {
             let name = kind[kind.len() - 1];
-            report.skipped.push(format!("{n} files {name}: commands that use them were not checked"));
+            report.failed(format!("{n} files {name}: commands that use them were not checked"));
         }
     }
     let suspects = suspects(git, &notes, &tracked)?;
@@ -916,7 +1055,7 @@ fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
         .map(|s| (s.file, s.line))
         .collect();
     if !new.is_empty() {
-        report.skipped.push(format!("{} line(s) not committed yet", new.len()));
+        report.left_out(format!("{} line(s) not committed yet", new.len()));
     }
     let commit = |s: &Suspect| blamed[&s.file].get(s.line).cloned().flatten();
     // What each name was in the commit that wrote its line, asked all at once.
@@ -928,20 +1067,25 @@ fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
             Named::Script { manifests, .. } => manifests,
         };
         ask.extend(of.iter().map(|p| format!("{c}:{p}")));
+        // Whether the removal is committed at all.
+        if let Named::Path(read) = &s.what {
+            ask.extend(read.iter().map(|p| format!("HEAD:{p}")));
+        }
     }
     let ask: Vec<String> = ask.into_iter().collect();
     // Folders answer with their listing, which is not used: only that there is one.
     let input = ask.iter().map(|n| format!("{n}\n")).collect();
     let checked = git.run(&["cat-file", "--batch-check=%(objecttype)"], input, false)?;
-    let there: HashSet<&str> = ask
+    let checked = String::from_utf8_lossy(&checked);
+    let there: HashMap<&str, &str> = ask
         .iter()
-        .zip(String::from_utf8_lossy(&checked).lines())
+        .zip(checked.lines())
         .filter(|(_, t)| *t == "blob" || *t == "tree")
-        .map(|(n, _)| n.as_str())
+        .map(|(n, t)| (n.as_str(), t))
         .collect();
     let manifests: Vec<String> = ask
         .iter()
-        .filter(|n| there.contains(n.as_str()) && n.rsplit([':', '/']).next().is_some_and(is_manifest))
+        .filter(|n| there.contains_key(n.as_str()) && n.rsplit([':', '/']).next().is_some_and(is_manifest))
         .cloned()
         .collect();
     let then: HashMap<&str, HashSet<String>> = manifests
@@ -954,24 +1098,42 @@ fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
     let held: Vec<Option<&String>> = suspects
         .iter()
         .map(|s| match (&s.what, commit(s)) {
-            (Named::Path(read), Some(c)) => read.iter().find(|p| there.contains(format!("{c}:{p}").as_str())),
+            (Named::Path(read), Some(c)) => {
+                read.iter().find(|p| there.contains_key(format!("{c}:{p}").as_str()))
+            }
             _ => None,
         })
         .collect();
     let gone: BTreeSet<&str> = held.iter().flatten().map(|p| p.as_str()).collect();
     let removals = Removals::read(git, &gone)?;
 
-    let mut found: BTreeMap<(usize, usize), Vec<String>> = BTreeMap::new();
+    let mut found: BTreeMap<(usize, usize), Vec<Finding>> = BTreeMap::new();
     for (s, held) in suspects.iter().zip(held.iter().copied()) {
         let what = match &s.what {
             Named::Path(_) => {
-                let Some(p) = held else { continue };
+                let (Some(p), Some(c)) = (held, commit(s)) else { continue };
                 if removals.seen(p, &notes[s.file].rel) {
                     continue;
                 }
-                match removals.renamed(p).filter(|n| tracked.has(n)) {
+                // Still in the last commit: the removal is not committed, and
+                // an older one of the same name says nothing about it.
+                let committed = !there.contains_key(format!("HEAD:{p}").as_str());
+                let renamed_to = removals.renamed(p).filter(|n| committed && tracked.has(n));
+                let message = match &renamed_to {
                     Some(new) => format!("{p} was renamed to {new}: update the path"),
                     None => format!("{p} no longer exists: correct the line or remove it"),
+                };
+                Finding {
+                    kind: match there.get(format!("{c}:{p}").as_str()) {
+                        Some(&"tree") => "folder",
+                        _ => "file",
+                    },
+                    name: p.clone(),
+                    runner: None,
+                    manifest: None,
+                    renamed_to,
+                    commit: removals.of.get(p.as_str()).filter(|_| committed).cloned(),
+                    message,
                 }
             }
             Named::Script { runner, name, manifests } => {
@@ -984,13 +1146,21 @@ fn outdated(git: &Git, report: &mut Report) -> Result<(), &'static str> {
                     "just" => "recipe",
                     _ => "script",
                 };
-                format!(
-                    "{what} \"{name}\" ({runner}) is no longer in {m}: name what replaced it, or remove the line"
-                )
+                Finding {
+                    kind: "script",
+                    name: name.clone(),
+                    runner: Some(runner.clone()),
+                    manifest: Some(m.clone()),
+                    renamed_to: None,
+                    commit: commits.then(|| script_removed(git, m, name)).flatten(),
+                    message: format!(
+                        "{what} \"{name}\" ({runner}) is no longer in {m}: name what replaced it, or remove the line"
+                    ),
+                }
             }
         };
         let of = found.entry((s.file, s.line)).or_default();
-        if !of.contains(&what) {
+        if !of.iter().any(|f| f.message == what.message) {
             of.push(what);
         }
     }
@@ -1011,10 +1181,11 @@ pub fn describe(r: &Report) -> String {
     let safe = |s: &str| shell::seen(&secrets::redact(s).0);
     let mut out = String::new();
     for w in &r.warnings {
-        out.push_str(&format!("{}:{}: {}\n", safe(&w.file), w.line, safe(&w.what.join("; "))));
+        let what: Vec<&str> = w.what.iter().map(|f| f.message.as_str()).collect();
+        out.push_str(&format!("{}:{}: {}\n", safe(&w.file), w.line, safe(&what.join("; "))));
     }
     for l in &r.long {
-        out.push_str(&format!("{}\n", safe(l)));
+        out.push_str(&format!("{}\n", safe(&l.message)));
     }
     let count = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
     if r.checked == 0 && r.memories == 0 && r.skipped.is_empty() {
@@ -1033,7 +1204,48 @@ pub fn describe(r: &Report) -> String {
     };
     out.push_str(&format!("{lines}{memory}. Nothing was changed.\n"));
     for s in &r.skipped {
-        out.push_str(&format!("not checked: {}\n", safe(s)));
+        out.push_str(&format!("not checked: {}\n", safe(&s.why)));
     }
     out
+}
+
+/// The report as `--json` gives it: one entry per name, secrets masked.
+pub fn json(r: &Report) -> Value {
+    let safe = |s: &str| secrets::redact(s).0;
+    let some = |s: &Option<String>| s.as_deref().map(safe);
+    let findings: Vec<Value> = r
+        .warnings
+        .iter()
+        .flat_map(|w| w.what.iter().map(move |f| (w, f)))
+        .map(|(w, f)| {
+            json!({
+                "file": safe(&w.file),
+                "line": w.line,
+                "kind": f.kind,
+                "name": safe(&f.name),
+                "runner": f.runner,
+                "manifest": some(&f.manifest),
+                "renamed_to": some(&f.renamed_to),
+                "commit": f.commit,
+                "message": safe(&f.message),
+            })
+        })
+        .collect();
+    let memory: Vec<Value> = r
+        .long
+        .iter()
+        .map(|l| {
+            json!({"file": safe(&l.file), "lines": l.lines, "bytes": l.bytes,
+                   "first_line_not_loaded": l.first_not_loaded, "message": safe(&l.message)})
+        })
+        .collect();
+    let not_checked: Vec<Value> =
+        r.skipped.iter().map(|s| json!({"reason": safe(&s.why), "failed": s.failed})).collect();
+    json!({
+        "findings": findings,
+        "memory": memory,
+        "files_checked": r.checked,
+        "complete": r.complete(),
+        "not_checked": not_checked,
+    })
 }

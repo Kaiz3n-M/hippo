@@ -181,7 +181,7 @@ what is saved to it, and for what a session in it saves as global.
 
 ## JSON output
 
-`recall`, `list`, `show`, `me`, `review`, `history`, `stats`, `doctor` and `remember` take
+`recall`, `list`, `show`, `me`, `review`, `history`, `stats`, `doctor`, `lint` and `remember` take
 `--json`: one object on one line on standard output, with `"version": 1` and
 `"command"`. Within a version fields may be added; none changes its meaning or
 goes away. Warnings stay on standard error, and a failed command exits
@@ -203,6 +203,7 @@ Secrets are masked.
 | `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
 | `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
 | `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning`, `problem` or `info`; `message`). With a `problem` it exits with 1: an agent's server runs a program that is gone |
+| `lint` | see [Check your notes files](#as-json) |
 | `remember` | `saved`, `id`, `duplicate_of`, `replaced`, `redacted`, `expires_at`, `similar` (`id`, `score`, `text`), `message`. Refused by the never-save list: `saved: false`, `message`, and exit code 1 |
 
 `message` and `checks[].message` are sentences for people: do not parse them.
@@ -422,6 +423,96 @@ Code's `MEMORY.md` for the project. It writes nothing, opens no memory database
 and uses no model. What it could not check is listed after `not checked:`. It
 exits with 0 whether or not it has something to say, and with 1 only if it
 fails. [What it checks and what it misses](how-it-works.md#notes-files).
+
+### A status for CI and commit hooks
+
+With `--check` the exit status says what was found:
+
+| status | meaning |
+|---|---|
+| 0 | every line that should have been checked was, and none is to be looked at |
+| 1 | there are lines to look at |
+| 2 | no line to look at, but lines could not be checked, or the command failed |
+
+Any other status is a failure too. "Could not be checked" is: no git
+repository, a shallow or partial clone, no commit yet, git failing or taking
+too long, a notes file over 1 MB, over 5,000 lines or unreadable, and more than
+500 manifests of a kind. So a CI job on a shallow clone fails instead of passing
+having checked nothing. Some things are listed after `not checked:` and leave
+the status 0, as they are outside what is checked: notes files git does not
+track, links out of the project, and lines not committed yet. A `MEMORY.md`
+that is too long is said and changes no status: it is yours, not the
+repository's.
+
+### Silencing a line
+
+A line that is right as it stands can be silenced with an HTML comment, which
+markdown does not show. A reason may follow the word.
+
+```markdown
+- `scripts/local.sh` is yours to write. <!-- hippo-lint-ignore -->
+
+<!-- hippo-lint-ignore: kept as an example -->
+- Handlers look like `src/handlers/orders.ts`.
+```
+
+In the line, it silences that line. Alone on a line, it silences the next line,
+or, directly above a ```` ``` ```` fence, the whole fenced block. Inside a
+fenced block markdown shows the comment: write it behind a `#`
+(`make old  # <!-- hippo-lint-ignore -->`), or put it above the fence.
+
+An agent that reads the file as it is pays a few tokens for each comment. Claude
+Code's documentation says it strips comments that stand on a line of their own
+from `CLAUDE.md` before the agent sees them, and keeps those in code blocks
+([memory](https://code.claude.com/docs/en/memory), read 2027-01-01); other
+agents and other files may differ.
+
+### In GitHub Actions
+
+`--check` is in 0.42.0 and later. `fetch-depth: 0` is needed: the default is a
+shallow clone, which cannot be checked (status 2).
+
+```yaml
+name: notes
+on: [pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/v0.42.0/install.sh | HIPPO_VERSION=v0.42.0 sh
+      - run: ~/.local/bin/hippo-mem lint --check
+```
+
+This workflow has not been run on GitHub.
+
+### Before a commit
+
+Save as `.git/hooks/pre-commit` and make it executable (`chmod +x`), with
+`hippo-mem` on the `PATH`:
+
+```sh
+#!/bin/sh
+exec hippo-mem lint --check
+```
+
+It stops the commit with status 1 or 2; `git commit --no-verify` goes past it.
+It compares the committed lines of the notes with the files as they are in the
+work tree and in what is being committed, so a commit that removes a file a line
+names is stopped. A line you are adding in that commit has no date yet and is
+not checked.
+
+### As JSON
+
+`--json` prints one object (see [JSON output](#json-output)), with or without
+`--check`: `findings`, one for each name (`file`, `line`, `kind` of `file`,
+`folder` or `script`, `name`, `runner` and `manifest` for a script,
+`renamed_to`, `commit` that removed it or null where that can't be told,
+`message`); `memory` (`file`, `lines`, `bytes`, `first_line_not_loaded`,
+`message`); `files_checked`; `complete`, false when `--check` would count
+something as not checked; and `not_checked` (`reason`, `failed`).
 
 ## Backup and move
 

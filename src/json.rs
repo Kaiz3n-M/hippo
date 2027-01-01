@@ -12,10 +12,15 @@ use std::collections::HashMap;
 pub const VERSION: u32 = 1;
 
 /// Print the result of `command`, an object, under the version.
-pub fn print(command: &str, mut body: Value) {
+pub fn print(command: &str, body: Value) {
+    println!("{}", under(command, body));
+}
+
+/// `body` with the version and the command's name.
+pub fn under(command: &str, mut body: Value) -> Value {
     body["version"] = json!(VERSION);
     body["command"] = json!(command);
-    println!("{body}");
+    body
 }
 
 /// A memory: secrets masked, as everywhere it is shown.

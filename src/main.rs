@@ -590,7 +590,16 @@ enum Cmd {
     /// committed lines that name a file or folder, or a script (npm, make,
     /// just), that has gone since the line was written; and a MEMORY.md longer
     /// than Claude Code loads. Finds some of them. Reads only; changes nothing.
-    Lint,
+    Lint {
+        /// For CI and commit hooks: exit with 1 if there are lines to look at,
+        /// with 2 if lines could not be checked (a shallow clone, no git) or
+        /// the command failed, with 0 otherwise.
+        #[arg(long)]
+        check: bool,
+        /// One JSON object instead of text (docs/cli.md).
+        #[arg(long)]
+        json: bool,
+    },
     /// Which project this folder belongs to, by what name, and what else has
     /// that name.
     Project {
@@ -2317,6 +2326,37 @@ fn close_prompt(n: &mut last::Note, engine: &Engine, input: &hook::Input, recall
     }
 }
 
+/// `hippo-mem lint`. With `--check` the exit status says what was found, and a
+/// failure has a status of its own; without it, 0 unless the command fails.
+fn lint_command(check: bool, json: bool) -> Result<()> {
+    use std::io::Write;
+    let dir = match std::env::current_dir() {
+        Ok(d) => d,
+        Err(e) if check => {
+            eprintln!("Error: {e}");
+            std::process::exit(2);
+        }
+        Err(e) => return Err(e.into()),
+    };
+    let report = lint::check(&dir, &setup::claude_dir(), &setup::user_home(), json);
+    if check {
+        // Output that nobody reads (`| head`) must not turn the status into 0.
+        let mut out = std::io::stdout().lock();
+        let _ = match json {
+            true => writeln!(out, "{}", json::under("lint", lint::json(&report))),
+            false => write!(out, "{}", lint::describe(&report)),
+        };
+        let _ = out.flush();
+        std::process::exit(report.status());
+    }
+    exit_quietly_on_closed_pipe();
+    match json {
+        true => json::print("lint", lint::json(&report)),
+        false => print!("{}", lint::describe(&report)),
+    }
+    Ok(())
+}
+
 /// A line of text output, which with `--json` goes beside it on stderr.
 fn eprintln_or(json: bool, line: String) {
     if json { eprintln!("{line}") } else { println!("{line}") }
@@ -2446,11 +2486,8 @@ async fn run() -> Result<()> {
     }
     // Before anything looks at the real store.
     // Reads the notes and the repository; no store, so that none is made.
-    if matches!(cli.cmd, Cmd::Lint) {
-        let home = setup::user_home();
-        let report = lint::check(&std::env::current_dir()?, &setup::claude_dir(), &home);
-        print!("{}", lint::describe(&report));
-        return Ok(());
+    if let Cmd::Lint { check, json } = cli.cmd {
+        return lint_command(check, json);
     }
     if matches!(cli.cmd, Cmd::Demo) {
         exit_quietly_on_closed_pipe();
@@ -3884,7 +3921,7 @@ async fn run() -> Result<()> {
         | Cmd::Setup { .. }
         | Cmd::Uninstall { .. }
         | Cmd::Demo
-        | Cmd::Lint
+        | Cmd::Lint { .. }
         | Cmd::Extract { .. }
         | Cmd::TidyEval { .. }
         | Cmd::PlaybookEval { .. }

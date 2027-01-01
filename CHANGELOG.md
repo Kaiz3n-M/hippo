@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- **`hippo-mem lint` for CI and commit hooks.** `--check` ends with 1 if there are lines to look at and with 2 if lines could not be checked (a shallow clone, no git) or the command failed.
+  `--json` gives each name with its file, line, kind and the commit that removed it, and what was not checked. `<!-- hippo-lint-ignore -->` silences a line that is right as it stands. What it
+  warns about is unchanged ([details](docs/cli.md#check-your-notes-files)).
+
 ### Fixed
 
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
