@@ -1455,7 +1455,19 @@ impl Hippo {
         }
         let has =
             ["text", "key", "replaces", "tags", "scope", "namespace", "shared", "expires", "cues", "avoid"];
-        let more = fields::unknown(&a.more, &has);
+        let named = |v: &serde_json::Value| {
+            v.as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case(&self.namespace))
+        };
+        let more = fields::unknown(&a.more, &has, |field, v| match field {
+            "scope" => a.scope.as_deref().is_some_and(|s| v != true || s.trim().eq_ignore_ascii_case(GLOBAL)),
+            "shared" => a.shared.is_some_and(|s| v != true || s),
+            "namespace" => a.namespace.is_some() || named(v),
+            "text" => true,
+            "key" => a.key.is_some(),
+            "expires" => a.expires.is_some(),
+            "replaces" => a.replaces.is_some(),
+            _ => false,
+        });
         if let Some(why) = more.refuse() {
             return Err(McpError::invalid_params(why, None));
         }
@@ -1468,7 +1480,14 @@ impl Hippo {
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
         self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),
-            None => with(self.noted(Via::Remember, None, || self.remember_now(a)), more),
+            None => {
+                let done = self.noted(Via::Remember, None, || self.remember_now(a));
+                if let Some(p) = &self.project {
+                    let e = self.seen();
+                    let _ = e.briefly(|| project::note(e.conn(), p));
+                }
+                with(done, more)
+            }
         })
     }
 
@@ -1484,14 +1503,22 @@ impl Hippo {
         if let Some(c) = &self.coming {
             c.wait();
         }
-        let more = fields::unknown(&a.more, &["query", "also", "k", "budget", "namespace"]);
+        let more = fields::unknown(&a.more, &["query", "also", "k", "budget", "namespace"], |_, _| true);
         self.caught(|| with(self.noted(Via::Recall, a.namespace.clone(), || self.recall_now(a)), more))
     }
 
     #[tool(description = "Delete a memory by id, or by key (with its history).")]
     async fn forget(&self, Parameters(a): Parameters<ForgetArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        let more = fields::unknown(&a.more, &["id", "key", "older", "namespace"]);
+        let more = fields::unknown(&a.more, &["id", "key", "older", "namespace"], |field, v| match field {
+            "id" => a.id.is_some(),
+            "key" => a.key.is_some(),
+            "older" => a.older.is_some(),
+            _ => {
+                a.namespace.is_some()
+                    || v.as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case(&self.namespace))
+            }
+        });
         if let Some(why) = more.refuse() {
             return Err(McpError::invalid_params(why, None));
         }
@@ -1501,7 +1528,7 @@ impl Hippo {
     #[tool(description = "List the most recent memories, optionally under a key prefix.")]
     async fn list(&self, Parameters(a): Parameters<ListArgs>) -> Result<CallToolResult, McpError> {
         self.look_paused();
-        let more = fields::unknown(&a.more, &["limit", "key_prefix", "namespace"]);
+        let more = fields::unknown(&a.more, &["limit", "key_prefix", "namespace"], |_, _| true);
         self.caught(|| with(self.noted(Via::List, a.namespace.clone(), || self.list_now(a)), more))
     }
 }
