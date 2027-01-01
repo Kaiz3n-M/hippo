@@ -2319,6 +2319,12 @@ changed since.
   does not: at 10,000 memories that prompt took 0.20 s where it takes 0.38 (0.55 on a store never read), as long as a first prompt that finds the
   snapshot (0.20) and 0.06 s more than the same one sent again. A server never asked then peaked at 194 MB instead of 174 (12% more).
 
+Measured on 1 January 2027, on 0.41, without a model ([eval/atstop](../eval/atstop/RESULT.md)):
+- **A check before the agent finishes**, searching with the message and the lines it added, and **notes told at the files it works on**, matched by the
+  names they share. Three more notes each, on 42 tasks in stores of 2,500 notes: +1.6 points (95% -5.0 to +7.2) and -1.6 (-9.6 to +7.6) over three more notes of the
+  message alone, where 8 were asked for. On the half used for choosing, the first had +9.2. An agent that searches by itself (Sonnet 5.6) had 120 of 126 parts of a decision in view
+  without either.
+
 Measured in December 2026, on 0.39, without a model:
 - **Searching also with the code a message names** ("fix `cloth_needed` in `bobbin/yardage.py`"): the definition's names, comments and
   docstrings as one more query, merged with what the message finds, as many notes as today. On 10 invented projects in one store the best of
