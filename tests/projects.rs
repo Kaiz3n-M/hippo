@@ -259,7 +259,8 @@ fn all_projects_are_searched_only_when_asked() {
     let out = h.cli(&shop, &all);
     assert!(out.contains("[shop] #1 ") && out.contains("[blog] #2 "), "{out}");
     assert!(out.contains("[global] #3 "), "{out}");
-    h.cli(&shop, &["forget", "2"]);
+    // A note of another project goes only when it is named.
+    h.cli(&shop, &["--namespace", "blog", "forget", "2"]);
     assert!(!h.cli(&shop, &all).contains("publish"));
     let out = h.cli(&shop, &["recall", "--all-projects", "zebra umbrella"]);
     assert_eq!(out.trim(), "no memory");

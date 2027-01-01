@@ -1008,7 +1008,7 @@ fn searched<'a>(text: &'a str, key: Option<&str>) -> std::borrow::Cow<'a, str> {
 
 /// What marks the index of a namespace's playbooks: they are searched apart
 /// from its notes (see `playbook`), so neither changes the other's scores.
-const PLAYBOOKS: &str = "\u{1}playbooks";
+pub(crate) const PLAYBOOKS: &str = "\u{1}playbooks";
 
 /// How long the writing of a snapshot waits for the write lock.
 const SNAPSHOT_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
@@ -6128,6 +6128,12 @@ impl Engine {
         let q = "UPDATE memories SET tags = trim(tags || ',' || ?2, ',') WHERE id = ?1";
         self.conn.execute(q, params![id, tidy::TAG])?;
         Ok(())
+    }
+
+    /// The project and text of memory `id`, live or not.
+    pub fn whose(&self, id: i64) -> Result<Option<(String, String)>> {
+        let q = "SELECT namespace, text FROM memories WHERE id = ?1";
+        Ok(self.conn.prepare_cached(q)?.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
     }
 
     /// Whether memory `id`, live or not, is of one of the projects `names`.

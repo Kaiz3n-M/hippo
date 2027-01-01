@@ -1214,6 +1214,55 @@ fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
     Ok(ids)
 }
 
+/// A number names a note wherever it is stored, and nobody sees which in a
+/// number. Those of another project than `ns` go only with a yes from somebody
+/// at a terminal, who is told whose they are; false where the answer is no.
+fn meant_elsewhere(engine: &Engine, ns: &str, ids: &[i64], verb: &str, command: &str) -> Result<bool> {
+    use std::io::{IsTerminal, Write};
+    let here = engine.scope(ns);
+    let mut there = Vec::new();
+    for &id in ids {
+        if let Some((of, text)) = engine.whose(id)?
+            && !here.contains(&of)
+        {
+            let of = of.trim_end_matches(engine::PLAYBOOKS).to_string();
+            if !here.contains(&of) {
+                let shared = team::shared_ids(engine, &of)?.contains(&id);
+                there.push((id, of, text, shared));
+            }
+        }
+    }
+    if there.is_empty() {
+        return Ok(true);
+    }
+    let said: Vec<String> = there
+        .iter()
+        .map(|(id, of, text, shared)| {
+            let team = if *shared { ", shared with its team: this is for everyone there" } else { "" };
+            let text: String =
+                text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect();
+            format!("#{id} is a note of {}, not of this project{team}:\n  {text}", shell::told(of))
+        })
+        .collect();
+    let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+    if person && confirmed::agents_shell().is_none() {
+        print!("{}\nReally {verb}? [y/N] ", said.join("\n"));
+        std::io::stdout().flush()?;
+        let mut line = String::new();
+        std::io::stdin().read_line(&mut line)?;
+        return Ok(matches!(line.trim(), "y" | "Y" | "yes"));
+    }
+    let how: Vec<String> = there
+        .iter()
+        .map(|(id, of, ..)| format!("hippo-mem --namespace {} {command} {id}", shell::told(of)))
+        .collect();
+    anyhow::bail!(
+        "nothing was {verb}d. {}\nIf that is meant, run it from that project, or: {}",
+        said.join("\n"),
+        how.join("; ")
+    );
+}
+
 /// `hippo-mem demo`, with the models that are on disk: it downloads nothing.
 fn demo(cli: &Cli) -> Result<()> {
     let cache = home().join("models");
@@ -3198,6 +3247,10 @@ async fn run() -> Result<()> {
             }
             let given = ids;
             let ids = named(&mut engine, &ns, &given)?;
+            if !meant_elsewhere(&engine, &ns, &ids, "delete", "forget")? {
+                println!("nothing was deleted");
+                return Ok(());
+            }
             let mut older = if with_older || restore { vec![] } else { behind::of(&engine, &ids)? };
             // A key is a fact with its history.
             older.retain(|m| m.key.as_ref().is_none_or(|k| !given.contains(k)));
@@ -3303,6 +3356,12 @@ async fn run() -> Result<()> {
                     }
                 }
                 return Ok(());
+            }
+            for (ids, flag) in [(&add, "rules --add"), (&remove, "rules --remove")] {
+                if !meant_elsewhere(&engine, &ns, ids, "change", flag)? {
+                    println!("nothing was changed");
+                    return Ok(());
+                }
             }
             confirmed::take_back(engine.conn(), &remove)?;
             let n = engine.mark_rules(&add, true, true)? + engine.mark_rules(&remove, false, true)?;
