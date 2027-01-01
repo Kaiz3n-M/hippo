@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The MCP server stayed with the first session after `/clear`.** Claude Code's server runs on when `/clear` begins a new session, so the server went on with the old one's: a
+  `recall` showed its session-only notes to the new session, new ones were saved to it, and with `HIPPO_WIDE_RECALL=on` notes were left out that the new session had never seen. The server
+  now follows its own Claude Code process to the session it is in, after `/clear` and `/resume`, also with a second one in the same project (Claude Code 2.1.214 or newer, with hooks). Not
+  after `/branch` or `/fork`, and not in [some other cases](docs/how-it-works.md#server-session).
+
 ## 0.37.0
 
 ### Corrected

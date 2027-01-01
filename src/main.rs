@@ -1695,6 +1695,16 @@ fn fits(out: &str, more: &str) -> bool {
     hook::units(out) + hook::units(more) + HINTS <= hook::MOST_OUT
 }
 
+/// The id of the Claude Code process that is in session `id` from this start on. Only
+/// when the hook's environment names this very session: another agent started from
+/// Claude Code's shell has its variables too. Not for a fork, which may run beside
+/// the session it was made from.
+fn claude_process(format: hook::Format, source: Option<&str>, id: &str) -> Option<u32> {
+    let claude = format == hook::Format::Claude && matches!(source, Some("startup" | "resume" | "clear"));
+    let own = std::env::var("CLAUDE_CODE_SESSION_ID").is_ok_and(|v| v == id);
+    std::env::var("CLAUDE_PID").ok().filter(|_| claude && own)?.parse().ok()
+}
+
 /// `who` is set to the session whose hook this is.
 fn run_hook(
     cli: &Cli,
@@ -1713,6 +1723,14 @@ fn run_hook(
     let cache = home().join("models");
     let recall = format.recalls_on_prompt();
     who.clone_from(&input.session_id);
+    // First of all: nothing later may keep the server from hearing of it.
+    if matches!(event, HookEvent::SessionStart)
+        && !matches!(cli.cmd, Cmd::Hook { part: Some(2..), .. })
+        && let Some(id) = input.session_id.as_deref()
+        && let Some(pid) = claude_process(format, input.source.as_deref(), id)
+    {
+        session::entered(&home(), id, pid, (last::clock() * 1000.0) as i64);
+    }
     // Another agent's sessions are not read: it is still asked to save itself.
     let reads = model::switch::is_on(&home(), &cli.llm)
         && input.transcript_path.as_deref().is_some_and(|t| model::capture::readable(Path::new(t)));
@@ -2731,6 +2749,11 @@ async fn run() -> Result<()> {
                 .with_project(Some(project.clone()).filter(|p| p.place.is_some()))
                 .with_repo(repo.clone())
                 .with_home(home())
+                // Not over HTTP: what this process was started from is not its client.
+                .with_spawned(
+                    std::env::var("CLAUDE_CODE_SESSION_ID").ok().filter(|_| http.is_none()),
+                    http.is_none(),
+                )
                 .with_llm(llm_cfg.map(Arc::new));
             let shared = hippo.engine();
             let e = shared.clone();

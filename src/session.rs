@@ -153,7 +153,17 @@ pub struct State {
     /// What it gave, where that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub begun: Option<Begun>,
+    /// The Claude Code processes that started or resumed it, or began it by
+    /// `/clear`, and when (unix milliseconds): how a server finds the session
+    /// its own process is in (`process_of`, `current_of`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub claude: Vec<(u32, i64)>,
 }
+
+/// Starts by a Claude Code process kept per session, the latest.
+const KEPT_STARTS: usize = 8;
+/// A server and the hook of its session's first start run within this long of each other.
+const LAUNCH_MS: i64 = 10 * 60_000;
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
@@ -279,6 +289,42 @@ pub fn transcripts(home: &Path, ns: &str, now: i64) -> Vec<PathBuf> {
         .filter(|st| st.ns == ns && now - st.seen <= ACTIVE_SECS)
         .filter_map(|st| st.transcript.map(PathBuf::from))
         .collect()
+}
+
+/// Claude Code process `pid` is in session `id` from `at` (unix milliseconds) on.
+pub fn entered(home: &Path, id: &str, pid: u32, at: i64) {
+    let mut st = load(home, id, at / 1000);
+    st.claude.push((pid, at));
+    let over = st.claude.len().saturating_sub(KEPT_STARTS);
+    st.claude.drain(..over);
+    save(home, id, &st);
+}
+
+/// The Claude Code process of a server it started at `born`: its `parent`, if hooks
+/// of that process told of a session (not so behind a wrapper, or on Windows),
+/// else the one that began session `spawned`, whose id the server was given, at
+/// about the same time. Not one that resumed it long before or after.
+pub fn process_of(home: &Path, parent: Option<u32>, spawned: Option<&str>, born: i64) -> Option<u32> {
+    if let Some(p) = parent.filter(|p| current_of(home, *p).is_some()) {
+        return Some(p);
+    }
+    let starts = load(home, spawned?, 0).claude.into_iter();
+    let near = starts.map(|(p, at)| ((at - born).abs(), p)).filter(|(apart, _)| *apart <= LAUNCH_MS);
+    near.min().map(|(_, p)| p)
+}
+
+/// The session Claude Code process `pid` is in: the one it entered last.
+pub fn current_of(home: &Path, pid: u32) -> Option<String> {
+    let files = std::fs::read_dir(dir(home)).into_iter().flatten().flatten().map(|e| e.path());
+    files
+        .filter(|p| p.extension() == Some("json".as_ref()))
+        .filter_map(|p| {
+            let st: State = serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?;
+            let at = st.claude.iter().filter(|(of, _)| *of == pid).map(|(_, at)| *at).max()?;
+            Some((at, p.file_stem()?.to_str()?.to_string()))
+        })
+        .max()
+        .map(|(_, id)| id)
 }
 
 /// Note that a hook of session `id` ran in namespace `ns`, in work tree

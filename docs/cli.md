@@ -233,9 +233,13 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   `hippo-mem tidy --apply` deletes it.
 - **`session`** (MCP `expires: "session"`, and what the prompt hook uses):
   recalled only in the agent session it was saved in, and for a week at most.
-  Hooks know the session id. An MCP server does not, so it uses the session
-  that hooks saw in the same project in the last half hour, if there is exactly
-  one; otherwise, a session of its own (only that server recalls those). The
+  Hooks know the session id. An MCP server is not told it with a call. For Claude
+  Code the server goes by which of its processes started it: it uses the session
+  that process is in, also after `/clear` and `/resume`, and never that of a
+  second Claude Code in the project (see [Which session the server
+  serves](how-it-works.md#server-session)). Otherwise it uses the session that
+  hooks saw in the same project in the last half hour, if there is exactly one,
+  and failing that a session of its own (only that server recalls those). The
   shell has no session: `hippo-mem remember --expires session` is refused.
 - `hippo-mem list`, `hippo-mem recall`, the UI and replies to the agent show
   `(this session only)` or `(until 2026-12-26)`. From the CLI and the UI you see

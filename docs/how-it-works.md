@@ -1589,8 +1589,8 @@ With `k` above 10 the reply is in the reranker's order for `query`, as long as a
 Memories the session has had give way first. The server reads that from the receipts behind `hippo-mem last`: what the hooks and the tools gave this session in full since its last start, with all notes or the newest
 if it began with them. A long one that was only named does not count. A compaction is a start,
 because what came before it may be gone from the context; resuming is not. **Where this is wrong:** a subagent that calls `recall` looks to the server like the session, so the session may be taken to have
-seen what only the subagent did. So the reply names what it left out for this reason, and `recall "#12"` brings it back. Without hooks, or with two sessions of a project open when it starts, the server cannot tell
-whose the receipts are and takes nothing as seen. Once it has found its session it keeps to it, so after `/clear`, or when another session begins, it goes on by the old one's receipts. Notes of the same
+seen what only the subagent did. So the reply names what it left out for this reason, and `recall "#12"` brings it back. Without hooks the server cannot tell whose the receipts are and takes nothing as seen.
+Whose they are is [its session](#server-session). Notes of the same
 conversation that were seen are dropped without being named.
 
 **Why it is off.** In a blind test with about 2,500 notes every needed note reached the session in 85 of 88 tasks against 80 (+5.7 points, 95% 0.0 to +12.5), and the lower end had to be above 0
@@ -1611,6 +1611,24 @@ reply grows from 1.5 memories (about 32 tokens) to 3.9 (about 86), delivers the
 answer as often or more, and stays silent exactly as often: the threshold
 still decides on the best match alone. The prompt hook keeps its small
 replies. See [benchmarks.md](benchmarks.md#a-fuller-reply-by-default).
+
+<a id="server-session"></a>
+
+### Which session the server serves
+
+Session-only notes (`expires: "session"`) and the receipts belong to an agent session. Hooks are told its id; an MCP server is not, and Claude Code's goes on running when `/clear` begins a new session.
+
+**Claude Code 2.1.214 or newer** gives its hooks the id of its own process (`CLAUDE_PID`). Each start of a session by `/clear`, `/resume` or a new process is noted with it, and the server serves the
+session its process entered last. It finds that process as its parent (not on Windows, nor behind a wrapper such as the npm one), or as the one that began the session whose id the server was started
+with (`CLAUDE_CODE_SESSION_ID`) within ten minutes of it. Two Claude Code processes in one project each keep their own. What the old session kept for itself is not shown to the new one, and comes back
+if that session is resumed.
+
+**Where the server does not follow**, it does as before: the one session hooks saw in the project in the last half hour, which it keeps to once it has saved a session-only note, else one of its own.
+
+- after `/branch` or `/fork` it stays with the session it served (a fork can run beside it), until the next `/clear` or `/resume`;
+- on Windows and behind a wrapper, when Claude Code gave the server an id that no hook heard of (`--continue`, or `--resume` without an id), or the server was started again
+  (`/mcp`) more than ten minutes after that session began;
+- with an older Claude Code, with other agents, without hooks and over `--http`.
 
 ## Models
 

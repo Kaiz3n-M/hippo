@@ -34,6 +34,8 @@ pub struct Hippo {
     /// The agent session session-scoped memories belong to, once one was
     /// saved here; until then it is looked up on each call.
     session: Arc<Mutex<Option<String>>>,
+    /// What tells which Claude Code process started this server (`followed`).
+    launch: Arc<Launch>,
     /// The memories in the replies so far: `look` does not tell them again.
     had: Arc<Mutex<std::collections::HashSet<i64>>>,
     /// Whether `look` answers (HIPPO_SECOND_LOOK).
@@ -842,6 +844,21 @@ fn with_playbooks(
     })
 }
 
+/// A server's start, for `session::process_of`.
+#[derive(Default)]
+struct Launch {
+    parent: Option<u32>,
+    /// `CLAUDE_CODE_SESSION_ID` as it was then; Claude Code does not change it.
+    spawned: Option<String>,
+    born: i64,
+    /// The client said it is Claude Code.
+    claude: AtomicBool,
+    /// The process, once found.
+    process: std::sync::OnceLock<u32>,
+    /// The session of that process at the last look.
+    at: Mutex<Option<String>>,
+}
+
 #[tool_router]
 impl Hippo {
     pub fn new(mut engine: Engine, namespace: String) -> Self {
@@ -854,6 +871,7 @@ impl Hippo {
             repo: None,
             home: None,
             session: Arc::new(Mutex::new(None)),
+            launch: Default::default(),
             had: Default::default(),
             looks: true,
             warms: false,
@@ -907,11 +925,54 @@ impl Hippo {
         self
     }
 
-    /// The agent session this server serves: the one saved to before, else
+    /// A server on stdio, started by an agent: `spawned` is the Claude Code session
+    /// its environment names, if any.
+    pub fn with_spawned(mut self, spawned: Option<String>, stdio: bool) -> Self {
+        #[cfg(unix)]
+        let parent = stdio.then(std::os::unix::process::parent_id);
+        #[cfg(not(unix))]
+        let parent = None;
+        let born = (last::clock() * 1000.0) as i64;
+        let spawned = spawned.filter(|_| stdio);
+        self.launch = Arc::new(Launch { parent, spawned, born, ..Default::default() });
+        self
+    }
+
+    /// The session that the Claude Code process which started this server is in
+    /// now, as its hooks tell it: after `/clear` or `/resume` another than at
+    /// the start, and never that of a second process in the same project.
+    /// None for other agents, and where hooks do not tell.
+    fn followed(&self) -> Option<String> {
+        let (l, home) = (&self.launch, self.home.as_deref()?);
+        if !l.claude.load(Ordering::Relaxed) {
+            return None;
+        }
+        let process = match l.process.get() {
+            Some(p) => *p,
+            None => {
+                let p = crate::session::process_of(home, l.parent, l.spawned.as_deref(), l.born)?;
+                *l.process.get_or_init(|| p)
+            }
+        };
+        let id = crate::session::current_of(home, process)?;
+        let mut at = l.at.lock().unwrap_or_else(|p| p.into_inner());
+        if at.as_ref().or(l.spawned.as_ref()).is_some_and(|was| *was != id) {
+            // The new session has seen none of it.
+            self.had.lock().unwrap_or_else(|p| p.into_inner()).clear();
+        }
+        *at = Some(id.clone());
+        Some(id)
+    }
+
+    /// The agent session this server serves: the one its Claude Code is in, if
+    /// hooks tell (`followed`), else the one saved to before, else
     /// the single session hooks saw in this project lately (hooks know the
     /// session id, MCP does not), else one of this server's own. `pin`
     /// keeps the answer for the rest of the server's life.
     fn session_id(&self, e: &Engine, pin: bool) -> String {
+        if let Some(id) = self.followed() {
+            return id;
+        }
         let mut pinned = self.session.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(s) = pinned.as_ref() {
             return s.clone();
@@ -1326,7 +1387,10 @@ impl Hippo {
         let said: String = r.content.iter().filter_map(|c| c.as_text()).map(|t| t.text.as_str()).collect();
         self.had.lock().unwrap_or_else(|p| p.into_inner()).extend(last::ids_in(&said));
         let now = last::clock() as i64;
-        let running = self.home.as_deref().map(|h| crate::session::running(h, &self.namespace, &root, now));
+        let running = match self.followed() {
+            Some(id) => Some(vec![id]),
+            None => self.home.as_deref().map(|h| crate::session::running(h, &self.namespace, &root, now)),
+        };
         last::from_server(&self.engine, note, running.unwrap_or_default(), &self.server, &said);
         Ok(r)
     }
@@ -1585,6 +1649,10 @@ impl Hippo {
 
     fn forget_now(&self, a: ForgetArgs) -> Result<CallToolResult, McpError> {
         let mut e = lock(&self.engine);
+        // As the call before left it, unless the session is another by now.
+        if let Some(id) = self.followed() {
+            e.session = Some(id);
+        }
         let ns = self.ns(&e, a.namespace);
         let older = match a.older.as_deref().map(|o| Older::named(o).ok_or(o)).transpose() {
             Ok(o) => o,
@@ -1715,6 +1783,9 @@ impl Hippo {
 
     /// Claude Code is there, whose prompt hook asks this server: `first::warm`, once.
     fn warm(&self, client: &str) {
+        if client.starts_with("claude-code") {
+            self.launch.claude.store(true, Ordering::Relaxed);
+        }
         if self.warms && client.starts_with("claude-code") && !self.warmed.swap(true, Ordering::Relaxed) {
             let (e, scope) = (self.engine.clone(), lock(&self.engine).scope(&self.namespace));
             std::thread::spawn(move || crate::first::warm(&e, &scope));
@@ -1753,6 +1824,8 @@ impl Hippo {
         };
         let mut st = crate::session::load(home, ask.session, e.clock());
         let note = last::Note::begin(e.conn(), ask.session, &self.namespace, Via::Look);
+        // Forgets what another session had.
+        self.followed();
         let had = self.had.lock().unwrap_or_else(|p| p.into_inner()).clone();
         let Some((id, text)) = look::look(&mut e, &nss, &root, &mut st, &had, &ask).map_err(err)? else {
             return ok("{}".into());
