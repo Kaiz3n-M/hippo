@@ -11,7 +11,8 @@
 - **Saving dropped a note as "already known"** when it differed from another only in what hippo did not read: "before" and "after", `[a-z]` and `{a-z}`, `save!` and `save`, "5 M" and "5 m",
   a moved comma. A note is now "already known" only when it is the same text, character for character, but for white space outside code (backticks, fenced blocks, indented lines) and one
   final full stop. Anything else is stored, and the reply names the near one. So a note said again with another capital letter or a comma more is now stored twice; `tidy` proposes the two.
-- **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs now go to the model's question.
+- **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs, and
+  one with a word or two changed for others (another customer, region, day or direction), now go to the model's question.
 - **`hippo-mem forget <id>` deleted a note of another project,** for the whole team where it was shared, and said only "forgot". It now says whose the note is and asks in a terminal, and
   otherwise deletes nothing and gives the `--namespace` command, with the
   `--db`, `--restore` and `--with-older` you gave. `rules --add` and `--remove` do the same, and so does `tidy --all --merge` with another project's note.

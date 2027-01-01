@@ -515,7 +515,19 @@ fn says(e: &Engine, m: &Memory, text: &str) -> bool {
             && c.from.iter().all(|w| said.contains(w))
             && !c.to.iter().any(|w| said.contains(w))
     };
-    kept::same(e, text, &m.text) && !change::change(&m.text).is_some_and(old)
+    said_by(e, text, &m.text) && !change::change(&m.text).is_some_and(old)
+}
+
+/// `kept::same`, and not the same sentence with one or two words changed for
+/// others: another customer, region, day or direction, which neither closeness
+/// nor a count of shared words sees.
+fn said_by(e: &Engine, text: &str, note: &str) -> bool {
+    fn words(t: &str) -> Vec<&str> {
+        t.split_whitespace().map(|w| w.trim_end_matches(['.', ',', ';', ':', '!', '?'])).collect()
+    }
+    let (a, b) = (words(text), words(note));
+    let swapped = a.len() == b.len() && (1..=2).contains(&a.iter().zip(&b).filter(|(x, y)| x != y).count());
+    !swapped && kept::same(e, text, note)
 }
 
 /// The live notes later than `f` that its own words find, the best first.
@@ -586,7 +598,7 @@ fn replaced_since(e: &Engine, f: &Fact) -> Result<bool> {
         }
     }
     close.sort_by_key(|c| std::cmp::Reverse(c.0));
-    Ok(close.iter().take(LOOKED_AT).any(|(_, t)| kept::same(e, &f.text, t)))
+    Ok(close.iter().take(LOOKED_AT).any(|(_, t)| said_by(e, &f.text, t)))
 }
 
 /// Said to the model when it is shown memories that are newer than the piece.

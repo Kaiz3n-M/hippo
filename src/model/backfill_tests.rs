@@ -370,6 +370,21 @@ fn private_and_listed_words_stay_out() {
     assert!(texts(&mut e).is_empty());
 }
 
+#[test]
+fn a_past_fact_about_another_customer_or_region_is_not_taken_for_known() {
+    let e = Engine::in_memory(None).unwrap();
+    let m = |text: &str| Memory { id: 1, text: text.into(), key: None, tags: vec![], created_at: 0 };
+    for (held, past) in [
+        ("The EU cluster is deployed on Mondays", "The US cluster is deployed on Mondays"),
+        ("Acme pays the invoices monthly by card", "Globex pays the invoices monthly by card"),
+        ("Events flow from the shop into the ledger", "Events flow from the ledger into the shop"),
+        ("Scale the build workers up at noon", "Scale the build workers down at noon"),
+    ] {
+        assert!(!says(&e, &m(held), past), "{past} / {held}");
+        assert!(says(&e, &m(held), &format!("{held}.")), "{held}");
+    }
+}
+
 /// A model that never says which memory a fact is about, and `says` when it
 /// is asked about the pairs.
 fn forgetful(says: &'static str) -> Arc<Fake> {
