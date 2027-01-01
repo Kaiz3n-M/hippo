@@ -4959,8 +4959,8 @@ impl Engine {
     /// `briefly`, for what changes the engine. Also what sets the wait again on
     /// the way (`scrub`) keeps to it.
     pub fn briefly_mut<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
-        let mut e = Brief::new(self);
-        f(&mut e.0)
+        let e = Brief::new(self);
+        f(&mut *e.0)
     }
 
     /// The database, for provenance checks (`stale`).
