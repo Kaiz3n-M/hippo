@@ -623,8 +623,9 @@ teammate that yours had replaced.
 
 **When you undo or restore**, the team gets the older value back too. `forget --restore` (and `older: "restore"` for an
 agent, "Delete only this one" on the page), `capture undo`, `capture past --undo` and `tidy --undo` take out the line of the
-newer value and give the one it had replaced a new line, whoever wrote either of them. What somebody has replaced or taken
-back since stays as they left it, and the reply lists what holds again, what could not be brought back and what
+newer value and give the one it had replaced a new line, whoever wrote either of them. A teammate whose own value under
+that key, never shared and said after the older one, had given way to the newer gets theirs back, not the older one. What
+somebody has replaced or taken back since stays as they left it, and the reply lists what holds again, what could not be brought back and what
 came new from the team's file, read from your store after the sync (`tidy --undo` gives only the numbers).
 If what holds again is your own and a teammate had taken it back, it holds for you alone: `forget --restore` says so,
 and `hippo-mem team share <id>` shares it again.

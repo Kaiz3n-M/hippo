@@ -394,6 +394,18 @@ fn times(p: &Person, remote: &str, text: &str) -> [usize; 2] {
     ]
 }
 
+/// Whether every line of the file with `text` waits there for `p`: under its key they have
+/// a value of their own that was said later, which holds until it ends or goes.
+fn waits(p: &Person, remote: &str, text: &str) -> bool {
+    // Their own, never shared.
+    let newer = "SELECT 1 FROM memories WHERE key = ?1 AND superseded_by IS NULL AND created_at > ?2
+                 AND id NOT IN (SELECT memory_id FROM team_memories WHERE state != 2)";
+    let mut newer = p.e.conn().prepare(newer).unwrap();
+    let live = |e: &team::Entry| e.superseded_by.is_none() && !e.deleted && e.text.as_deref() == Some(text);
+    (team::parse(remote).0.into_values().filter(live))
+        .all(|e| newer.exists(rusqlite::params![e.key, e.at]).unwrap())
+}
+
 /// What somebody ended: its text, who wrote it, whether they keep it, and by what new
 /// note it was replaced, if it was that.
 struct Ended {
@@ -482,22 +494,13 @@ fn what_replaced_one_another_is_not_back_once_its_writer_ended_it() {
 
 /// Those that are known to fail, in 0.30 too, and why: they are run all the same, and may
 /// fail in no other way.
-const OPEN: [(u64, &str); 4] = [
-    // The other undoes a merge that took a shared note out of the file as its place went to
-    // one that is not shared. The note holds again for both, but does not return to the
-    // file: that it left through the merge, and not as somebody took it back, only the
-    // store of the one who merged knows.
-    (27913, "6 NOT AS BEFORE in the file"),
+const OPEN: [(u64, &str); 2] = [
     // A note that lasts stood behind one in the same words as a note of the reader's that
     // ends. Two in the same words are one memory in a store: so there it is behind what ends.
     (31201, "1 BEHIND WHAT ENDS"),
     // A private note was merged into a teammate's. That one is replaced, brought back and
     // merged anew by its writer, who undoes it: the private one is live again beside it.
     (51174, "6 NOT AS BEFORE at the other"),
-    // The story stamps what it saves to be undone with an earlier time than the notes
-    // before it, as no clock does: a teammate's older value under the key then counts as
-    // the newer one. With the later time the seed passes.
-    (232, "6 NOT BACK"),
 ];
 /// The same of those who mostly replace each other's.
 const OPEN_CROSSING: [(u64, &str); 0] = [];
@@ -611,6 +614,11 @@ fn undone(
             _ => drop(p.e.remember(NS, &text, None, &[], Some(old)).unwrap()),
         }
         let id = p.rows().into_iter().find(|r| r.3.contains(&text)).unwrap().0;
+        // Said now, as a real clock has it: later than all that either has said.
+        let at = two[0].at.max(two[1].at) + 10;
+        two[0].at = at;
+        two[0].e.set_created_at(NS, id, at).unwrap();
+        let p = &mut *two[0];
         p.follows(&before);
         if way == 0 && d.below(2) == 0 && !p.shared.contains(&id) {
             p.shares(id);
@@ -1132,7 +1140,8 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                             if is.iter().any(|n| *n > most) {
                                 stop = stop.or(Some(format!("9 TWICE #{t}: {is:?}")));
                             }
-                            if opposite && !undid && sees && is[1] > 0 && is[0] == 0 {
+                            let missing = is[1] > 0 && is[0] == 0 && !waits(p, &remote, t);
+                            if opposite && !undid && sees && missing {
                                 stop = stop.or(Some(format!("9 ONLY IN THE FILE #{t}")));
                             }
                         }
@@ -1142,7 +1151,13 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                     let live = |e: &team::Entry| e.superseded_by.is_none() && !e.deleted;
                     let file = team::parse(&remote).0.into_values().filter(live);
                     let file = of(file.filter_map(|e| e.text).collect());
-                    let is = [of(shared(p)), of(shared(q)), file];
+                    let mut is = [of(shared(p)), of(shared(q)), file];
+                    // Nor one that is not with them, as it waits in the file.
+                    for (i, p) in [&*p, &*q].into_iter().enumerate() {
+                        for (j, t) in [x, y].into_iter().enumerate() {
+                            is[i][j] |= file[j] && !is[i][j] && waits(p, &remote, t);
+                        }
+                    }
                     if opposite && !undid && ended.is_empty() && (file == [false; 2] || is != [file; 3]) {
                         stop = stop.or(Some(format!("7 NOT ONE FOR ALL #{x} {y}: {is:?}")));
                     }

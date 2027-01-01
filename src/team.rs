@@ -2542,6 +2542,41 @@ fn ended_since(
     Ok(())
 }
 
+/// Whether the user has under `key` a value said after `at`, never shared, that
+/// only stands behind a teammate's memory whose last line has been deleted: it
+/// holds again when that one goes (`ends`), and wins as it did before it came.
+/// `ends_too`: one that only holds for a while counts.
+fn uncovered(
+    engine: &Engine,
+    ns: &str,
+    key: &str,
+    at: i64,
+    ends_too: bool,
+    entries: &BTreeMap<String, Entry>,
+) -> Result<bool> {
+    let q = "SELECT superseded_by FROM memories WHERE namespace = ?1 AND key = ?2 AND created_at > ?3
+                 AND superseded_by IS NOT NULL AND (expires_at IS NULL OR ?5) AND id NOT IN
+                 (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4)";
+    let covers: Vec<i64> = (engine.conn().prepare_cached(q)?)
+        .query_map(params![ns, key, at, PRIVATE, ends_too], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if covers.is_empty() {
+        return Ok(false);
+    }
+    let all = mapped(engine, ns)?;
+    for by in covers {
+        let lines: Vec<&Entry> =
+            all.iter().filter(|t| t.mid == by).filter_map(|t| entries.get(&t.sid)).collect();
+        if theirs(engine.conn(), by)?
+            && lines.iter().max_by_key(|e| e.nth()).is_some_and(|e| e.deleted)
+            && !lines.iter().any(|e| e.live())
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Line `e`, new here, into this store.
 fn read_in(
     engine: &mut Engine,
@@ -2573,7 +2608,7 @@ fn read_in(
             params![ns, k, at, PRIVATE, had.is_none(), e.again],
             |r| r.get(0),
         )?;
-        if newer {
+        if newer || uncovered(engine, ns, k, at, had.is_none(), entries)? {
             report.shadowed += 1;
             return Ok(());
         }
