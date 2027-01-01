@@ -2545,6 +2545,30 @@ fn closed_pipe(e: &anyhow::Error) -> bool {
     e.chain().any(|c| kind(c) == Some(std::io::ErrorKind::BrokenPipe))
 }
 
+/// What to say to a command whose words are empty or only blanks: looking for
+/// nothing is a mistake, most often a variable that is not set.
+fn nothing_given(cmd: &Cmd) -> Option<&'static str> {
+    let blank = |words: &[String]| words.iter().all(|w| w.trim().is_empty());
+    match cmd {
+        Cmd::Forget { about, .. } if !about.is_empty() && blank(about) => Some(
+            "--about is empty: name the subject, as in `hippo-mem forget --about \"staging database\"`",
+        ),
+        Cmd::Recall { query, .. } if query.trim().is_empty() => {
+            Some("the question is empty: say what to look for, as in `hippo-mem recall \"staging port\"`")
+        }
+        Cmd::History { what, .. } if blank(what) => {
+            Some("nothing to look up: give a memory number, a key or words of the fact")
+        }
+        Cmd::Sessions { cmd: Some(SessionsCmd::Search { words, .. }), .. } if blank(words) => {
+            Some("the search is empty: give words that were said")
+        }
+        Cmd::Import { into: Some(ns), .. } if ns.trim().is_empty() => {
+            Some("--into is empty: name a namespace such as \"global\", or leave --into out")
+        }
+        _ => None,
+    }
+}
+
 /// Windows gives a program's first thread 1 MB of stack, and an unoptimised
 /// build needs more to read the command line. A thread of our own has the same
 /// room everywhere.
@@ -2586,6 +2610,9 @@ async fn run() -> Result<()> {
             }
             _ => {}
         }
+    }
+    if let Some(what) = nothing_given(&cli.cmd) {
+        anyhow::bail!("{what}");
     }
     // Before anything looks at the real store.
     // Reads the notes and the repository; no store, so that none is made.
@@ -3306,8 +3333,10 @@ async fn run() -> Result<()> {
         Cmd::Forget { ids, mut about, limit, with_older, restore } => {
             use std::io::IsTerminal;
             let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
+            let asked = !about.is_empty();
             about.iter_mut().for_each(off_record::scrub);
-            about.retain(|a| !a.is_empty());
+            about.retain(|a| !a.trim().is_empty());
+            anyhow::ensure!(!asked || !about.is_empty(), "--about is empty once what is private is left out");
             // What went by `--about`, and what waits that names it.
             let (mut chosen, mut named_waits) = (None, Vec::new());
             if !about.is_empty() {

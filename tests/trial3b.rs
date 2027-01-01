@@ -172,6 +172,27 @@ fn a_date_that_no_calendar_has_is_an_error_and_loses_no_note() {
 }
 
 #[test]
+fn a_blank_argument_is_an_error_that_says_what_to_give() {
+    let t = Place::new("blank");
+    t.run(&["remember", "The kiln takes 6 hours"]);
+    let cases: [&[&str]; 8] = [
+        &["forget", "--about", ""],
+        &["forget", "--about", "  "],
+        &["forget", "--about", "<private>x</private>"],
+        &["recall", " "],
+        &["history", ""],
+        &["sessions", "search", " "],
+        &["import", "--into", "", "x.md"],
+        &["import", "--into", " ", "x.md"],
+    ];
+    for args in cases {
+        let (ok, out) = t.try_run(args, b"");
+        assert!(!ok && (out.contains("empty") || out.contains("nothing to")), "{args:?}: {out}");
+    }
+    assert!(t.list().contains("The kiln takes 6 hours"));
+}
+
+#[test]
 fn a_folder_named_inside_a_repository_is_read_whole() {
     let t = Place::new("inside");
     t.write("shop/docs/n.md", "- The kiln takes 6 hours\n");
