@@ -1,0 +1,61 @@
+# Checking the notes files agents read: the plan
+
+Written and committed before anything was measured.
+
+## What is checked
+
+`CLAUDE.md`, `AGENTS.md`, rules folders and Claude Code's auto memory, where
+they are: lines naming files, scripts, tools or versions that are gone or have
+changed, and a `MEMORY.md` longer than Claude Code loads (first 200 lines or
+25 KB, code.claude.com/docs/en/memory, read 2026-12-31). Nothing is written.
+Other tools do such checks (ctxlint, agentslint); this is not new.
+
+## Bars
+
+1. At least 90% of warnings are right, judged by eye: at least 100 warnings,
+   or all there are. A warning is right if what it names no longer holds and
+   the line, read as a note to an agent today, is wrong because of it.
+2. At most 1 false alarm per file on a healthy file (one with no right
+   warning), and counted per file on every file.
+3. Under 300 ms for an ordinary repository (release build, the whole command).
+
+## Material
+
+No instruction file of a public repository is under `eval/`, and the
+repositories of `eval/anchors/history-*.json` are not on this computer
+(nothing is downloaded), so those sets cannot be used. There is:
+
+- `eval/staleness`: ten small repositories with labelled memories. Each
+  repository's memories become the lines of a `CLAUDE.md`, committed with the
+  first state; the refactor is committed on top. Synthetic, and already used
+  to build the marks, so it says little about new repositories.
+- This repository's own documents that describe the present (`README.md`,
+  `docs/*.md`, `eval/*/README.md`), read as if they were instruction files,
+  with their real history. Records of the past (CHANGELOG, plans, results) are
+  left out. They are not instruction files: prose, not notes.
+
+**Halves.** Development: `scenario.json`, and of the sorted list of documents
+the 1st, 3rd, 5th, .... Held back: `heldout.json` and the 2nd, 4th, 6th, ....
+The held half is run once, with the code committed before it. Both halves'
+numbers are reported; bar 1 is judged on the held half, and on all warnings.
+
+## Ways compared, on the development half only
+
+The marks record only references that hold when a memory is saved. A line in a
+file has no such moment, so:
+
+- **now**: every reference on a line that does not hold today (the marks code's
+  extraction and checks, nothing else);
+- **written**: only references that held at the commit that wrote the line
+  (`git blame`; for an untracked file, the last commit before the file's time);
+- **ever**: references that do not hold today and did at some commit.
+
+The one with the best share of right warnings that still finds something is
+built. A kind of warning (file, renamed file, script, tool, identifier,
+version) under 90% right on the development half is left out; so is one with
+no warning to judge at all.
+
+## Miss
+
+If a bar is missed, it goes to "Tried, measured, not shipped" and nothing is
+built. The length check of `MEMORY.md` is arithmetic and is judged by tests.
