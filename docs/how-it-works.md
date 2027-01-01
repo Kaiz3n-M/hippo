@@ -1631,14 +1631,15 @@ processes have the same ones), so the note goes by when the process started and,
 a shell, with its own session in `CLAUDE_CODE_SESSION_ID`: another agent started from Claude Code has the variables too. What the old session kept for itself is then not shown to the new one, and comes
 back if that session is resumed.
 
-**Once it has followed, it stays in the last session it was told of until it is told of another.** So after `/branch` or `--fork-session` it goes on with the session before, until the next `/clear` or
+**Once it has followed, it stays in the last session it was told of until it is told of another.** So after `/branch` it goes on with the session before, until the next `/clear` or
 `/resume`, as it does if the hooks of an older hippo-mem tell of the change.
 
-**Where nothing is ever noted for its parent, it does as 0.37.0 did**: it takes the one session hooks saw in the project in the last half hour and keeps it from then on; with none or
+**Where nothing is noted for its parent, or only the start of another session than the one it was given, it does as 0.37.0 did**: it takes the one session hooks saw in the project in the last half hour and keeps it from then on; with none or
 several it uses one of its own, which it keeps once it has saved a session-only note. This is so:
 
 - on Windows, and wherever something stands between Claude Code and the server or the hooks, such as the npm wrapper;
-- with an older Claude Code, with other agents, without hooks and over `--http`.
+- with an older Claude Code, with other agents, without hooks and over `--http`;
+- in a Claude Code started with `--fork-session`, until the first `/clear` or `/resume`.
 
 ## Models
 

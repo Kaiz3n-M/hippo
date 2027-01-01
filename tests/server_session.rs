@@ -264,9 +264,6 @@ fn behind_a_wrapper_no_session_is_followed() {
     assert_eq!(two.sees(), ["numbat"]);
 }
 
-/// A hook of 0.37.0 says nothing of the process: its sessions are busy and no
-/// process is known to be in them. Then the server does as 0.37.0 did, and never
-/// goes back to a session it had left.
 /// Where nothing tells where it went on to, the server stays where it was last
 /// known to be, and what is saved there stays in view.
 #[test]
