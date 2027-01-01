@@ -9,6 +9,11 @@ servers and hooks alone. In JSON files only the text of hippo-mem's own entries
 changes: comments, the order, numbers as you wrote them and empty lists stay, and
 so do fields you added to its entry (`env`, a timeout). A backup from before
 hippo-mem was in a file is never overwritten with a later one.
+`uninstall` writes that copy back, byte for byte, only when the file is exactly what setup makes of the copy
+today; hippo-mem's program path and the options setup was given may differ. Otherwise, for instance after any
+other change to the file, or after setup by a version that wrote something else, it takes only hippo-mem's own
+entries out: a hook list that is empty without them goes too, and an empty file or a missing final newline may
+not come back.
 
 ```sh
 hippo-mem setup                 # finds the agents on this computer, shows the changes, asks once

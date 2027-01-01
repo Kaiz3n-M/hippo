@@ -8,6 +8,24 @@
   stored, printed and given to the session. Control characters and invisible (default-ignorable) ones are now removed from what is saved or read in, and from what is shown of what an older version stored,
   error messages included. Joiners, variation selectors, the flags of England, Scotland and Wales and the direction marks LRM, RLM and ALM stay where they change how the text looks; zero-width spaces and
   soft hyphens go, as at import ([the rules](docs/how-it-works.md)). Project names and the lines of a team file are stored as they are and cleaned where they are shown.
+- **`remember --replaces` (and `replaces` in MCP) lost the key**, so that a later save under the key left two values holding. The new note takes the key of the one it replaces, unless you give one.
+- **An edit that only added a final full stop or changed spaces was dropped** while the page said "Saved". What replaces a note now takes effect; only the very same text is "already known".
+- **`forget --about` did not find notes that had ended**, which `recall` still showed, nor those waiting for review. It now lists them, and says which they are.
+- **An agent could read, replace and delete a note that another session had saved for itself only**: with the
+  same `key`, with `replaces`, or with `forget`, over stdio (also in 0.42.0) as over HTTP. For other sessions it
+  is now as if it were not there, and its key is free. `hippo-mem list`, `forget` and the page still see and
+  delete all.
+- **With `review on`, an agent's `import` was saved at once** and could replace a keyed value. It is now
+  refused in an agent's shell, with the command to run yourself; `--dry-run` still shows what it would save.
+- **With `review on`, `consolidate` saved what the model wrote down without asking.** It is refused in an
+  agent's shell, and saves nothing when it runs by itself after a session.
+- **`serve --http` gave every client every other client's session-only notes.** Each MCP session now has a
+  session of its own; a client that sends none sees no session-only note and can save none. Notes that hooks
+  saved for a session are no longer recalled over HTTP.
+- **`uninstall` took more than `setup` had put in:** an empty hook list of yours (and `hooks` with it), an empty
+  `AGENTS.md`, the mark at the start of Codex's `config.toml`, a missing final newline. Where the file is still
+  exactly as setup left it, it is now as it was before, byte for byte. After any other change only hippo-mem's
+  entries are taken out, as before.
 
 ## 0.42.0
 

@@ -27,5 +27,7 @@ pub fn by_a_person<'a>(c: &'a mut Command, dir: &Path) -> &'a mut Command {
         let all = std::iter::once(bin).chain(std::env::split_paths(&path));
         c.env("PATH", std::env::join_paths(all).unwrap());
     }
+    #[cfg(not(unix))]
+    let _ = dir;
     c
 }

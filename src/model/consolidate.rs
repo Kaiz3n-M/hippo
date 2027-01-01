@@ -319,7 +319,8 @@ pub fn spawn_detached(home: &Path, flags: &[String]) -> Result<()> {
     {
         return Ok(());
     }
-    detached(flags, &["consolidate".to_string(), "--quiet".into(), "--all".into()])
+    let args = ["consolidate", "--quiet", "--all", "--background"].map(String::from);
+    detached(flags, &args)
 }
 
 /// Start hippo with `flags` and `args`, detached: the agent stopping the

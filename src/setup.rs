@@ -1644,6 +1644,16 @@ pub fn claude_code(o: Options, download: impl FnOnce() -> Result<()>) -> Result<
     if add && o.first_note == Some(true) {
         println!("    {}", first_note_told());
     }
+    // Taking them out, as they are set up: to tell whether anything else changed since.
+    if o.remove {
+        specs.retain(|s| s.event != SESSION_END.0);
+        if !before["hooks"][SESSION_END.0].is_null() {
+            specs.extend(self::specs(&exe, &[SESSION_END]));
+        }
+        if has_look(&before) {
+            specs.extend(look_specs(&name));
+        }
+    }
     let mut no_look = None;
     if add {
         match looks(&read_config(&path), &name) {
@@ -2347,7 +2357,9 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
             doc.remove("mcp_servers");
         }
     }
-    Ok(doc.to_string())
+    // The mark some editors put first is not TOML's to write.
+    let bom = if text.starts_with('\u{feff}') { "\u{feff}" } else { "" };
+    Ok(format!("{bom}{doc}"))
 }
 
 fn toml_is_ours(entry: &toml_edit::Item) -> bool {
@@ -2926,9 +2938,81 @@ fn line_endings_of(old: Option<&str>, new: String) -> String {
     }
 }
 
-/// Apply every part that touches `path` to its current contents.
+/// What is to happen to the file at `path`. Taking hippo out, the copy from before
+/// it was in (`back_up`) is written back, but only over what setup makes of it.
 fn plan(path: &Path, parts: &[&Part], add_mcp: bool, add_hooks: bool) -> Result<Plan> {
     let text = read_text(path)?;
+    let plan = planned(path, parts, text.as_deref(), add_mcp, add_hooks)?;
+    let backup = sibling(path, "hippo-backup");
+    let removing = !add_mcp && !add_hooks && plan != Plan::Unchanged;
+    // A file that setup writes whole has nothing of the user's.
+    if !removing || matches!(parts[0].edit, Edit::Text(_)) || !backup.exists() || holds_ours(&backup) {
+        return Ok(plan);
+    }
+    let (Some(now), Ok(Some(old)), Ok(exe)) = (text, read_text(&backup), this_exe()) else { return Ok(plan) };
+    // Byte for byte, or the user has changed something, and then nothing comes
+    // back that they may have taken out. With the hooks, or as `--no-hooks` does.
+    let now = with_program(path, &now, &exe);
+    let as_set_up = |hooks: bool| {
+        planned(path, parts, Some(&old), true, hooks).is_ok_and(|p| match p {
+            Plan::Write(s) => s == now,
+            _ => false,
+        })
+    };
+    Ok(if as_set_up(true) || as_set_up(false) { Plan::Write(old) } else { plan })
+}
+
+/// `text` with the program that hippo's entries in it run replaced by `exe`: setup
+/// may have been run from another path.
+fn with_program(path: &Path, text: &str, exe: &Path) -> String {
+    let mut found = Vec::new();
+    if path.extension().is_some_and(|e| e == "toml") {
+        if let Ok(doc) = text.parse::<toml_edit::DocumentMut>()
+            && let Some(servers) = doc.get("mcp_servers").and_then(toml_edit::Item::as_table_like)
+        {
+            for name in our_toml_servers(servers) {
+                let command = servers.get(&name).and_then(|e| e.get("command")).and_then(|c| c.as_str());
+                found.extend(command.map(str::to_string));
+            }
+        }
+    } else if let Ok(v) = jsonc::parse(text) {
+        programs(&v, &mut found);
+    }
+    let quoted = |s: &str| {
+        let s = Value::from(s).to_string();
+        s[1..s.len() - 1].to_string()
+    };
+    found.iter().fold(text.to_string(), |text, other| {
+        // As the path of a server, and as the first word of a hook's command.
+        let as_command = shell_path(exe);
+        text.replace(
+            &format!("\"{}\"", quoted(other)),
+            &format!("\"{}\"", quoted(&exe.display().to_string())),
+        )
+        .replace(&quoted(&format!("{other}{MARK}")), &quoted(&format!("{as_command}{MARK}")))
+    })
+}
+
+/// The programs that hippo's servers and hooks in `v` run, as they are written there.
+fn programs(v: &Value, found: &mut Vec<String>) {
+    if let Some(command) = v["command"].as_str() {
+        if namesake::is_our_server_json(v) {
+            found.push(command.to_string());
+        } else if namesake::is_our_hook(command)
+            && let Some((program, _)) = command.rsplit_once(MARK)
+        {
+            found.push(program.to_string());
+        }
+    }
+    let within = v.as_object().into_iter().flat_map(|o| o.values());
+    for v in within.chain(v.as_array().into_iter().flatten()) {
+        programs(v, found);
+    }
+}
+
+/// Apply every part that touches `path` to `text`, what is in it.
+fn planned(path: &Path, parts: &[&Part], text: Option<&str>, add_mcp: bool, add_hooks: bool) -> Result<Plan> {
+    let text = text.map(str::to_string);
     let add = |p: &Part| if p.hooks() { add_hooks } else { add_mcp };
     match &parts[0].edit {
         Edit::Text(content) => {

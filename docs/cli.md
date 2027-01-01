@@ -139,8 +139,15 @@ What the agent wanted to share with the team is shared when you accept it, and t
 `capture undo` also deletes what still waits of that reading. `accept`, `drop` and `off` refuse to
 run in an agent's shell, and so do `capture on`, `resume` and `never --remove`, which let more
 be saved or sent. An agent that means to get round that can, as it runs as you.
+
 `hippo-mem ui` has a Review page while it is on or something waits. A hippo-mem older than this one does
 not know the switch and saves at once.
+
+**An agent can't import while review is on.** `import` from an agent's shell is refused, with the command
+to run in a terminal of your own (`--dry-run` still shows what it would save): an import keeps each note's own
+day and what it replaced, which the list of what waits can't. `consolidate` is refused there too, and saves
+nothing when it runs by itself. Not held back: notes from the team's file, which come through git, and
+`tidy`, which only merges or removes what is stored.
 
 ## Never save
 
@@ -236,14 +243,16 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   the rest under "(ended, not so any more:)" with the day it ended, until
   `hippo-mem tidy --apply` deletes it.
 - **`session`** (MCP `expires: "session"`, and what the prompt hook uses):
-  recalled only in the agent session it was saved in, and for a week at most.
+  recalled only in the agent session it was saved in, and for a week at most. For other sessions it is as if it
+  were not there: they can't replace or forget it, by number or by key, and its key is free.
   Hooks know the session id. An MCP server is not told it with a call. For Claude
   Code on macOS and Linux the server can tell which session the process that
   started it is in, also after `/clear` and `/resume` ([Which session the server
   serves](how-it-works.md#server-session), and where it cannot). Otherwise it
   uses the session that hooks saw in the same project in the last half hour, if
   there is exactly one, and failing that a session of its own (only that server
-  recalls those). The
+  recalls those). Over HTTP each client has [a session of its
+  own](#sharing-one-server-over-http). The
   shell has no session: `hippo-mem remember --expires session` is refused.
 - `hippo-mem list`, `hippo-mem recall`, the UI and replies to the agent show
   `(this session only)` or `(until 2026-12-26)`. From the CLI and the UI you see
@@ -670,6 +679,16 @@ Point clients at `http://host:7878/mcp`. Without `HIPPO_TOKEN`, hippo-mem only
 accepts loopback connections. On any other address it refuses to start without
 a token, and clients must then send `Authorization: Bearer <token>`. The
 server speaks plain HTTP; put it behind TLS if it leaves your machine.
+
+**All clients save into one project:** that of the folder the server was started in (or of `--namespace`),
+wherever each client works. Clients' MCP roots are not asked for. A tool call can name another project with
+`namespace`.
+
+**Each client has a session of its own.** A note saved with `expires: "session"` is recalled only by the MCP
+session that saved it: not by another client, and not by the same one after it reconnects (or after the server
+restarts), which is a new session. A client that sends no session (MCP 2026-07-28 has none) sees no
+session-only note, and saving one is refused. This also holds for the notes that an agent's hooks save for
+their session: this server does not recall them.
 
 ## Forgetting a subject
 
