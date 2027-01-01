@@ -107,11 +107,12 @@ fn import_lines(
     let mut batch: Vec<Item> = Vec::new();
     let mut touched: Vec<String> = Vec::new();
     for (i, line) in input.lines().enumerate() {
-        let line = line?;
+        let line = line.with_context(|| format!("line {}: {}", i + 1, crate::import::NOT_TEXT))?;
+        let line = line.trim_start_matches('\u{feff}');
         if line.trim().is_empty() {
             continue;
         }
-        let v: Value = match serde_json::from_str(&line) {
+        let v: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(e) => {
                 // What came before the bad line is saved, as line by line.

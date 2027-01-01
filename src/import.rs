@@ -29,6 +29,39 @@ const MAX_NOTES: u64 = 4 << 20;
 /// Most files read from one folder.
 const MAX_FILES: usize = 2000;
 
+/// Said of a file, or of stdin, whose bytes are in another encoding.
+pub const NOT_TEXT: &str = "not UTF-8 text: save it as UTF-8 in your editor, or convert it with \
+    `iconv -f WINDOWS-1252 -t UTF-8 OLD > NEW`, and import that";
+
+/// `bytes` as text, without a byte-order mark: UTF-8, or UTF-16 with its mark.
+/// None for any other encoding, which would be read as garbled words.
+pub fn text_of(bytes: &[u8]) -> Option<String> {
+    let utf16 = |rest: &[u8], of: fn([u8; 2]) -> u16| {
+        let (two, odd) = rest.as_chunks::<2>();
+        let text = String::from_utf16(&two.iter().map(|b| of(*b)).collect::<Vec<_>>()).ok();
+        // UTF-32 has the same first two bytes, and zeros where text has none.
+        text.filter(|t| odd.is_empty() && !t.contains('\0'))
+    };
+    match bytes {
+        [0xff, 0xfe, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => std::str::from_utf8(bytes).ok().map(|t| t.strip_prefix('\u{feff}').unwrap_or(t).to_string()),
+    }
+}
+
+/// All of stdin, as text.
+pub fn stdin_text(input: &mut dyn std::io::Read) -> Result<String> {
+    let mut bytes = Vec::new();
+    input.read_to_end(&mut bytes)?;
+    text_of(&bytes).with_context(|| format!("stdin is {NOT_TEXT}"))
+}
+
+/// The text of the file at `path`.
+pub fn read_text(path: &Path) -> Result<String> {
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    text_of(&bytes).with_context(|| format!("{} is {NOT_TEXT}", path.display()))
+}
+
 /// What was imported from where, so that importing again brings back nothing
 /// that was forgotten, replaced or merged since. Only a hash of the text.
 const LEDGER: &str = "CREATE TABLE IF NOT EXISTS imported (
@@ -161,8 +194,7 @@ pub fn plan(engine: &mut Engine, ask: &Ask, sources: Vec<Source>) -> Result<Plan
                 continue;
             }
             Source::Path(p) if p.as_os_str() == "-" => {
-                let mut s = String::new();
-                std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)?;
+                let s = stdin_text(&mut std::io::stdin())?;
                 found.push(json(ask, &s, "stdin")?);
                 continue;
             }
@@ -847,7 +879,7 @@ fn file(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
     if is_notes(path) || ext == "txt" {
         return markdown(conn, ask, path);
     }
-    let text = std::fs::read_to_string(path).with_context(|| format!("{} is not text", path.display()))?;
+    let text = read_text(path)?;
     let mut out = json(ask, &text, &shown(ask, path))?;
     out.from = ask.source(path);
     Ok(out)
@@ -865,12 +897,19 @@ fn all_of(path: &Path) -> Result<(Vec<u8>, bool)> {
         let before = state()?;
         bytes = std::fs::read(path)?;
         if state()? == before && before.0 == bytes.len() as u64 {
-            let cut = std::str::from_utf8(&bytes).is_err_and(|e| e.error_len().is_none());
-            return Ok((bytes, !cut));
+            let whole = !cut(&bytes);
+            return Ok((bytes, whole));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     Ok((bytes, false))
+}
+
+/// Whether UTF-8 text stops within a character. What is all ASCII up to there
+/// may as well be another encoding.
+fn cut(bytes: &[u8]) -> bool {
+    std::str::from_utf8(bytes)
+        .is_err_and(|e| e.error_len().is_none() && !bytes[..e.valid_up_to()].is_ascii())
 }
 
 fn mtime(path: &Path) -> Option<i64> {
@@ -886,7 +925,12 @@ fn markdown(conn: &Connection, ask: &Ask, path: &Path) -> Result<Found> {
     }
     let (bytes, whole) = all_of(path)?;
     // Before it is cut into notes: a tag may span several.
-    let read_as = String::from_utf8_lossy(&bytes);
+    let read_as = match text_of(&bytes) {
+        Some(t) => t,
+        // Half written: what is there is read, and nothing is taken as gone.
+        None if cut(&bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        None => return left(NOT_TEXT),
+    };
     let text = off_record::strip_closed(&read_as);
     let project = claude_project(path);
     let index = path.file_name().is_some_and(|f| f == "MEMORY.md");
@@ -1038,14 +1082,24 @@ pub fn is_lines(first: &str) -> bool {
         .is_ok_and(|v| v.is_object() && records(&v).is_none())
 }
 
+/// Whether the file at `path` starts with the mark of UTF-16.
+pub fn utf16(path: &Path) -> bool {
+    let mut mark = [0u8; 2];
+    let read = std::fs::File::open(path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut mark));
+    read.is_ok() && matches!(mark, [0xff, 0xfe] | [0xfe, 0xff])
+}
+
 /// The first line of a file that may hold JSON Lines: None for notes and databases.
 pub fn first_line(path: &Path) -> Option<String> {
     if path.is_dir() || is_notes(path) {
         return None;
     }
+    let mut input = std::io::BufReader::new(std::fs::File::open(path).ok()?);
+    if utf16(path) {
+        return read_text(path).ok()?.lines().next().map(str::to_string);
+    }
     let mut s = String::new();
-    std::io::BufRead::read_line(&mut std::io::BufReader::new(std::fs::File::open(path).ok()?), &mut s)
-        .ok()?;
+    std::io::BufRead::read_line(&mut input, &mut s).ok()?;
     Some(s)
 }
 

@@ -87,6 +87,73 @@ impl Drop for Place {
 }
 
 #[test]
+fn a_file_with_a_space_in_its_name_is_missed_when_it_goes() {
+    let t = Place::new("spaced");
+    for f in ["my dir/run.sh", "dir/run.sh", "deploy.sh", "prod/eu.yml", "other/run me.sh"] {
+        t.write(&format!("shop/{f}"), "x\n");
+    }
+    t.git(&["add", "-A"]);
+    t.git(&["commit", "-qm", "a"]);
+    t.run(&["remember", "Start with `my dir/run.sh` each day"]);
+    t.run(&["remember", "Then `run me.sh` at noon"]);
+    t.run(&["remember", "Ship with `./deploy.sh prod/eu.yml` and `cargo run.sh`"]);
+    std::fs::remove_file(t.root.join("shop/my dir/run.sh")).unwrap();
+    std::fs::remove_file(t.root.join("shop/other/run me.sh")).unwrap();
+    let out = t.list();
+    assert!(out.contains("may be outdated: my dir/run.sh no longer exists"), "{out}");
+    assert!(out.contains("may be outdated: run me.sh (other/run me.sh) no longer exists"), "{out}");
+    let ship = out.lines().find(|l| l.contains("Ship with")).unwrap();
+    assert!(!ship.contains("outdated"), "a command is no path: {out}");
+}
+
+#[test]
+fn lint_names_a_removed_file_with_a_space() {
+    let t = Place::new("lintspace");
+    t.write("shop/my dir/go.sh", "x\n");
+    t.write("shop/CLAUDE.md", "- Start with `my dir/go.sh`\n- Build with `cargo run.sh`\n");
+    t.git(&["add", "-A"]);
+    t.git(&["commit", "-qm", "a"]);
+    t.git(&["rm", "-q", "my dir/go.sh"]);
+    t.git(&["commit", "-qm", "b"]);
+    let out = t.run(&["lint"]);
+    assert!(out.contains("my dir/go.sh no longer exists"), "{out}");
+    assert!(!out.contains("cargo run.sh"), "{out}");
+}
+
+#[test]
+fn utf16_is_read_and_other_encodings_are_named_not_garbled() {
+    let t = Place::new("encodings");
+    let wide = |s: &str, big: bool| {
+        let mark = std::iter::once(0xfeffu16);
+        let units = mark.chain(s.encode_utf16());
+        units.flat_map(|u| if big { u.to_be_bytes() } else { u.to_le_bytes() }).collect::<Vec<u8>>()
+    };
+    t.write("notes/le.md", wide("- The kiln takes 6 hours\n", false));
+    t.write("notes/be.md", wide("- Glaze is stored cold\n", true));
+    t.write("notes/latin.md", b"- The caf\xe9 opens at nine");
+    let out = t.run(&["import", "../notes"]);
+    assert!(out.contains("imported 2 memories"), "{out}");
+    assert!(out.contains("latin.md: not UTF-8 text") && out.contains("iconv"), "{out}");
+    let all = t.list();
+    assert!(all.contains("The kiln takes 6 hours") && all.contains("Glaze is stored cold"), "{all}");
+    assert!(!all.contains('\u{fffd}'), "{all}");
+
+    let line = "{\"text\": \"Bisque fires first\", \"namespace\": \"shop\"}\n";
+    let file = t.write("wide.jsonl", wide(line, false));
+    let out = t.run(&["import", file.to_str().unwrap()]);
+    assert!(out.contains("imported 1 memories"), "{out}");
+    let (ok, out) = t.try_run(&["import", "-"], &wide("{\"text\": \"Cones are in the drawer\"}\n", false));
+    assert!(ok && out.contains("imported 1 memories"), "{out}");
+    for input in [&b"- caf\xe9\n"[..], b"{\"text\": \"caf\xe9\"}\n"] {
+        let (ok, out) = t.try_run(&["import", "-"], input);
+        assert!(!ok && out.contains("stdin is not UTF-8 text"), "{out}");
+    }
+    let latin = t.write("latin.json", b"[\"caf\xe9\"]");
+    let (ok, out) = t.try_run(&["import", latin.to_str().unwrap()], b"");
+    assert!(!ok && out.contains("latin.json is not UTF-8 text"), "{out}");
+}
+
+#[test]
 fn a_folder_named_inside_a_repository_is_read_whole() {
     let t = Place::new("inside");
     t.write("shop/docs/n.md", "- The kiln takes 6 hours\n");

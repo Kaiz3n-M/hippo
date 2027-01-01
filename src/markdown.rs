@@ -240,8 +240,14 @@ fn is_export(s: &str) -> bool {
 pub fn is_export_file(path: &Path) -> bool {
     let mut start = Vec::new();
     let file = std::fs::File::open(path);
-    file.is_ok_and(|f| f.take(HEAD.len() as u64 + 3).read_to_end(&mut start).is_ok())
-        && is_export(&String::from_utf8_lossy(&start))
+    // Twice as long in UTF-16.
+    file.is_ok_and(|f| f.take(2 * HEAD.len() as u64 + 3).read_to_end(&mut start).is_ok()) && {
+        start.truncate(start.len() & !1);
+        match crate::import::text_of(&start) {
+            Some(t) => is_export(&t),
+            None => is_export(&String::from_utf8_lossy(&start)),
+        }
+    }
 }
 
 /// The records of the Markdown exports at `path`, a file or a folder; None
@@ -256,7 +262,7 @@ pub fn read(path: &Path, all: bool) -> Result<Option<(String, bool)>> {
     };
     let mut out = String::new();
     for f in &files {
-        let s = std::fs::read_to_string(f).with_context(|| format!("reading {}", f.display()))?;
+        let s = crate::import::read_text(f)?;
         out.push_str(&lines(&s).with_context(|| f.display().to_string())?);
     }
     Ok((!files.is_empty()).then_some((out, others)))

@@ -3562,7 +3562,7 @@ async fn run() -> Result<()> {
             }
         },
         Cmd::Import { paths, into, dry_run, yes, full, again, prune, all } => {
-            use std::io::{BufRead, IsTerminal, Read};
+            use std::io::{BufRead, IsTerminal};
             let show = dry_run || (paths.is_empty() && !yes);
             // Not held one by one: an import keeps each note's day and what it replaced,
             // which the list of what waits can't, and hundreds of lines get a yes unread.
@@ -3590,21 +3590,15 @@ async fn run() -> Result<()> {
             let mut rest = Vec::new();
             for p in paths.iter().filter(|_| !show) {
                 if p.as_os_str() == "-" {
-                    let mut stdin = std::io::BufReader::new(std::io::stdin());
-                    let mut first = String::new();
-                    stdin.read_line(&mut first)?;
-                    let mut all_of = std::io::Cursor::new(first.clone()).chain(stdin);
-                    if first.trim_start_matches('\u{feff}').starts_with(markdown::HEAD) {
-                        let mut s = String::new();
-                        all_of.read_to_string(&mut s)?;
-                        let records = markdown::lines(&s)?;
+                    let text = import::stdin_text(&mut std::io::stdin())?;
+                    let first = text.lines().next().unwrap_or_default();
+                    if first.starts_with(markdown::HEAD) {
+                        let records = markdown::lines(&text)?;
                         lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
-                    } else if first.trim().is_empty() || import::is_lines(&first) {
-                        lines(transfer::import(&mut engine, all_of, into.as_deref())?);
+                    } else if first.trim().is_empty() || import::is_lines(first) {
+                        lines(transfer::import(&mut engine, text.as_bytes(), into.as_deref())?);
                     } else {
-                        let mut s = String::new();
-                        all_of.read_to_string(&mut s)?;
-                        rest.push(import::Source::Text(s));
+                        rest.push(import::Source::Text(text));
                     }
                 } else if let Some((records, others)) = markdown::read(p, all)? {
                     lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
@@ -3613,7 +3607,11 @@ async fn run() -> Result<()> {
                     }
                 } else if import::first_line(p).is_some_and(|l| import::is_lines(&l)) {
                     let f = std::fs::File::open(p).with_context(|| format!("opening {}", p.display()))?;
-                    lines(transfer::import(&mut engine, std::io::BufReader::new(f), into.as_deref())?);
+                    let input: Box<dyn BufRead> = match import::utf16(p) {
+                        true => Box::new(std::io::Cursor::new(import::read_text(p)?)),
+                        false => Box::new(std::io::BufReader::new(f)),
+                    };
+                    lines(transfer::import(&mut engine, input, into.as_deref())?);
                 } else {
                     rest.push(import::Source::Path(p.clone()));
                 }
