@@ -556,12 +556,16 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let clean = secrets::redact(p).0;
     let keep =
         |t: &str| !t.contains(secrets::MASK) && secrets::find(t).is_empty() && inject::flag(t).is_none();
+    // What was stated and held a secret is told of, without a word of it.
+    let secret = |t: &str| clean != p && (t.contains(secrets::MASK) || !secrets::find(t).is_empty());
+    let mut hidden = false;
     // The session it was said in, and the sentence.
     let from = |e: &Engine, id: i64, said: Option<String>| {
         crate::origin::note(e, id, e.session.as_deref(), e.clock(), said.as_deref().map(|s| (s, true)));
     };
     let mut refused = false;
     let facts = if engine.paused { vec![] } else { capture::extract(&clean) };
+    hidden |= facts.iter().any(|f| f.scope != Scope::Nowhere && secret(&f.text));
     for f in facts.iter().filter(|f| f.scope != Scope::Nowhere && keep(&f.text)) {
         let target = if f.scope == Scope::Global { GLOBAL } else { ns };
         let save = |e: &mut Engine| {
@@ -584,7 +588,9 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let session = engine.session.clone().filter(|s| !s.is_empty());
     if facts.is_empty() && !engine.paused {
         let now = engine.clock();
-        for t in capture::extract_temporary(&clean).into_iter().filter(|t| keep(&t.text)) {
+        let stated = capture::extract_temporary(&clean);
+        hidden |= stated.iter().any(|t| secret(&t.text));
+        for t in stated.into_iter().filter(|t| keep(&t.text)) {
             let expiry = match (t.span, session.as_deref()) {
                 (capture::Span::Session, Some(id)) => Expiry::session(id, now),
                 (capture::Span::Session, None) | (capture::Span::Never, _) => continue,
@@ -720,6 +726,11 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     if refused {
         out.push_str(
             "hippo did not save all of this message: it names something on the user's never-save list\n",
+        );
+    }
+    if hidden {
+        out.push_str(
+            "hippo did not save all of this message: it holds what looks like a password, key or token\n",
         );
     }
     if let Some(why) = failed {
@@ -1633,7 +1644,8 @@ mod tests {
     fn a_secret_split_between_sentences_is_not_captured() {
         let mut e = Engine::in_memory(None).unwrap();
         let p = "Remember that we connect with Password=correcthorse; Server=db1; User=app";
-        assert_eq!(prompt(&mut e, "shop", p, true).unwrap(), "");
+        let out = prompt(&mut e, "shop", p, true).unwrap();
+        assert!(out.contains("looks like a password") && !out.contains("horse"), "{out}");
         assert!(e.list("shop", 5, None).unwrap().is_empty());
         let out = prompt(&mut e, "shop", &format!("{p}. We always deploy with make ship."), true).unwrap();
         assert!(out.contains("make ship") && !out.contains("horse"), "{out}");
@@ -1900,6 +1912,17 @@ mod tests {
         let mut e = Engine::in_memory(None).unwrap();
         let out = prompt(&mut e, "shop", "Remember that the staging DB password is hunter2", true).unwrap();
         assert!(!out.contains("hippo saved"), "{out}");
+        assert!(e.list("shop", 10, None).unwrap().is_empty());
+        assert!(out.contains("did not save all of this message") && !out.contains("hunter2"), "{out}");
+        let token = format!("ghp_{}", "16C7e42F292c6912E7710c838347Ae178B4a");
+        for p in [
+            format!("Remember that the CI deploy token is {token}"),
+            format!("For now, use the token {token} for the deploys"),
+        ] {
+            let out = prompt(&mut e, "shop", &p, true).unwrap();
+            assert!(out.contains("looks like a password, key or token"), "{p}: {out}");
+            assert!(!out.contains("16C7e42F"), "{out}");
+        }
         assert!(e.list("shop", 10, None).unwrap().is_empty());
         let out = prompt(&mut e, "shop", "Remember that the staging DB runs on port 5433", true).unwrap();
         assert!(out.contains("hippo saved"), "{out}");

@@ -233,7 +233,9 @@ the right things at the right moments.
   and facts about you (*"I prefer pnpm"*, *"my editor is Helix"*) go to your
   global memory, and project conventions (*"we deploy to Fly.io from main"*,
   *"never push to main"*) go to the project. Anything you ask it to keep
-  (*"remember that the staging DB is on port 5433"*) is always kept.
+  (*"remember that the staging DB is on port 5433"*) is always kept,
+  unless it holds a password, key or token, or a word on your never-save list:
+  hippo-mem then says that it did not save it.
 - **At session start** (every agent with hooks), it adds a short brief (1,500
   characters) of what changes how the agent works whatever the task: standing
   instructions, conventions, corrections and preferences first (*always*,

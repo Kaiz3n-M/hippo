@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **A prompt such as "Remember that the deploy token is ..." saved nothing and said nothing.** It now says that it did not save all of the message, without repeating any of it.
 - **The docs said that close matches are marked as possibly not answering.** An agent's `recall` gets them without a mark.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
