@@ -1077,8 +1077,23 @@ fn own(conn: &Connection, session: &str) -> Result<HashSet<i64>> {
 }
 
 /// Read session `id` on from where it was read to: one that hooks saw, or one
-/// of the `past`.
+/// of the `past`. The notes that another session saved for itself only are not
+/// there for it, to be shown or replaced.
 fn read(
+    e: &mut Engine,
+    cfg: &Config,
+    id: &str,
+    past_of: Option<&backfill::Reading>,
+    now: i64,
+    r: &mut Report,
+) -> Result<()> {
+    let before = e.session.replace(id.to_string());
+    let done = read_from(e, cfg, id, past_of, now, r);
+    e.session = before;
+    done
+}
+
+fn read_from(
     e: &mut Engine,
     cfg: &Config,
     id: &str,

@@ -2204,6 +2204,18 @@ impl Engine {
         session.is_some() && self.session.is_some() && *session != self.session
     }
 
+    /// Whether memory `id` is a note of another session. Here it is as if it were
+    /// not there: by its number, its key or `replaces`, and in every reply.
+    pub fn anothers(&self, id: i64) -> bool {
+        if self.session.is_none() {
+            return false;
+        }
+        let q = "SELECT session FROM memories WHERE id = ?1";
+        let of = self.conn.prepare_cached(q).and_then(|mut s| s.query_row([id], |r| r.get(0)).optional());
+        // Not known whose: not to be touched.
+        of.map_or(true, |s: Option<Option<String>>| s.is_some_and(|s| self.hides_session(&s)))
+    }
+
     /// Take in the embedding model after start-up. Indexes are rebuilt on next
     /// use, which also embeds any memory saved while it was loading.
     pub fn set_embedder(&mut self, embedder: Arc<dyn Embedder>) {
@@ -2764,6 +2776,9 @@ impl Engine {
 
     /// A memory as the store has it, live or not.
     pub fn stored(&self, id: i64) -> Result<Option<Memory>> {
+        if self.anothers(id) {
+            return Ok(None);
+        }
         let q = "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1";
         Ok(self.select_memories(q, [id])?.pop())
     }
@@ -4365,11 +4380,14 @@ impl Engine {
         let q = "SELECT namespace, key, text FROM memories WHERE id = ?1 AND superseded_by IS NULL";
         let row = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?));
         let (ns, key, text): (String, Option<String>, String) = self.conn.query_row(q, [id], row).ok()?;
-        (nss.contains(&ns) && !playbook::is(key.as_deref(), &text)).then_some(ns)
+        (nss.contains(&ns) && !playbook::is(key.as_deref(), &text) && !self.anothers(id)).then_some(ns)
     }
 
     /// The text of memory `id`, live or not.
     pub fn stored_text(&self, id: i64) -> Option<String> {
+        if self.anothers(id) {
+            return None;
+        }
         self.conn.query_row("SELECT text FROM memories WHERE id = ?1", [id], |r| r.get(0)).ok()
     }
 
@@ -4748,7 +4766,7 @@ impl Engine {
             if let Some(r) = item.replaces.filter(|&r| r != d) {
                 let live =
                     [home, other].iter().any(|n| self.indexes.get(*n).is_some_and(|x| x.get(r).is_some()));
-                if !live {
+                if !live || self.anothers(r) {
                     return Err(self.not_live(ns, r));
                 }
                 if !expiry.is_never() && !scoped.contains(&r) {
@@ -4779,8 +4797,10 @@ impl Engine {
                     .extend(idx.live_keyed(k).map(|i| idx.docs[i].mem.id).filter(|&id| replaceable(id)));
             }
         }
+        // A key under which another session has a note is free.
+        to_supersede.retain(|&id| !self.anothers(id));
         if let Some(r) = item.replaces {
-            if idx.get(r).is_none() && across.is_none_or(|x| x.get(r).is_none()) {
+            if idx.get(r).is_none() && across.is_none_or(|x| x.get(r).is_none()) || self.anothers(r) {
                 return Err(self.not_live(ns, r));
             }
             if !replaceable(r) {
@@ -5077,13 +5097,16 @@ impl Engine {
 
     /// The memory of `ns` that stands now for the replaced `id`.
     pub fn replaced_by(&self, ns: &str, id: i64) -> Option<i64> {
+        if self.anothers(id) {
+            return None;
+        }
         let mut now = None;
         let next = "SELECT superseded_by FROM memories WHERE id = ?1 AND namespace = ?2";
         let by = |id: i64| -> Option<i64> { self.conn.query_row(next, params![id, ns], |r| r.get(0)).ok()? };
         for _ in 0..1000 {
             match by(now.unwrap_or(id)) {
-                Some(n) => now = Some(n),
-                None => break,
+                Some(n) if !self.anothers(n) => now = Some(n),
+                _ => break,
             }
         }
         now
@@ -5127,6 +5150,9 @@ impl Engine {
     /// Delete one memory with its history, and say from which namespace. What
     /// it leaves in the files is up to the caller.
     fn delete(&mut self, id: i64) -> Result<Option<String>> {
+        if self.anothers(id) {
+            return Ok(None);
+        }
         let ns: Option<String> = self
             .conn
             .query_row("SELECT namespace FROM memories WHERE id = ?1", [id], |r| r.get(0))
@@ -5138,10 +5164,11 @@ impl Engine {
 
     /// Delete the live memory under `key` and its history. Returns how many rows went.
     pub fn forget_key(&mut self, ns: &str, key: &str) -> Result<usize> {
-        let ids: Vec<i64> = {
+        let mut ids: Vec<i64> = {
             let mut s = self.conn.prepare("SELECT id FROM memories WHERE namespace = ?1 AND key = ?2")?;
             s.query_map(params![ns, key], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?
         };
+        ids.retain(|&id| !self.anothers(id));
         let n = self.delete_with_history(ns, &ids)?;
         self.left.set(false);
         self.unfile();
@@ -6041,6 +6068,9 @@ impl Engine {
     /// Mark live memory `id` as replaced by `by`, as a keyed update would. Not
     /// if `by` has an end and `id` has none: it would go with it.
     pub(crate) fn supersede(&mut self, ns: &str, id: i64, by: i64) -> Result<bool> {
+        if self.anothers(id) {
+            return Ok(false);
+        }
         let n = self.conn.execute(
             "UPDATE memories SET superseded_by = ?1 WHERE id = ?2 AND superseded_by IS NULL
                AND (expires_at IS NOT NULL OR EXISTS (SELECT 1 FROM memories WHERE id = ?1 AND expires_at IS NULL))",
@@ -6240,7 +6270,7 @@ impl Engine {
     pub fn within(&self, names: &[String], id: i64) -> Result<bool> {
         let q = "SELECT namespace FROM memories WHERE id = ?1";
         let ns: Option<String> = self.conn.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?;
-        Ok(ns.is_some_and(|n| names.contains(&n)))
+        Ok(ns.is_some_and(|n| names.contains(&n)) && !self.anothers(id))
     }
 
     /// Whether memory `id` is there and nothing has replaced it, as the store has it.
@@ -6356,8 +6386,9 @@ impl Engine {
 
     /// Whether `ns` holds any live memory.
     pub fn holds(&self, ns: &str) -> Result<bool> {
-        let q = "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND superseded_by IS NULL)";
-        Ok(self.conn.query_row(q, [ns], |r| r.get(0))?)
+        let q = "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND superseded_by IS NULL
+                   AND (session IS NULL OR ?2 IS NULL OR session = ?2))";
+        Ok(self.conn.query_row(q, params![ns, self.session], |r| r.get(0))?)
     }
 
     /// (namespace, live, superseded) for every namespace.
@@ -7060,6 +7091,9 @@ pub mod tests {
             .filter(|d| key.is_some() && d.alive && d.mem.key.as_deref() == key && replaceable(d.mem.id))
             .map(|d| d.mem.id)
             .collect();
+        // Another session's note is not there to be replaced.
+        sup.retain(|&id| !e.anothers(id));
+        let idx = e.indexes.get(ns).expect("loaded above");
         if let Some(r) = replaces.filter(|r| !sup.contains(r)) {
             sup.push(r);
         }
@@ -7221,7 +7255,9 @@ pub mod tests {
                 .then(|| {
                     let idx = one.index(ns).unwrap();
                     let ok = |d: &&Doc| d.alive && (x.is_never() || scoped.contains(&d.mem.id));
-                    idx.docs.iter().filter(ok).map(|d| d.mem.id).max()
+                    let mut ids: Vec<i64> = idx.docs.iter().filter(ok).map(|d| d.mem.id).collect();
+                    ids.sort_unstable();
+                    ids.into_iter().rev().find(|&id| !one.anothers(id))
                 })
                 .flatten();
             replaces.push(r);

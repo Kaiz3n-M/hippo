@@ -5,9 +5,9 @@ mod common;
 
 use common::by_a_person;
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Lines, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 struct Place(PathBuf);
 
@@ -100,8 +100,9 @@ fn with_review_on_consolidate_saves_nothing_unasked() {
     };
     let (ok, said) = run(&["consolidate"]);
     assert!(!ok && said.contains("only a person"), "{said}");
+    assert!(!run(&["consolidate", "--quiet"]).0);
     // The Stop hook's run: nothing to tell anybody.
-    assert_eq!(run(&["consolidate", "--quiet"]), (true, String::new()));
+    assert_eq!(run(&["consolidate", "--quiet", "--background"]), (true, String::new()));
 }
 
 struct Server(Child, String);
@@ -215,6 +216,126 @@ fn over_http_a_session_only_note_stays_with_its_client() {
     assert!(refused.contains("no agent session"), "{refused}");
 }
 
+/// An agent's own `serve` over stdio.
+struct Stdio2(Child, ChildStdin, Lines<BufReader<ChildStdout>>);
+
+impl Drop for Stdio2 {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+impl Stdio2 {
+    fn new(p: &Place) -> Self {
+        let mut c = p.command(&["serve"]);
+        c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut child = c.spawn().unwrap();
+        let (to, from) = (child.stdin.take().unwrap(), child.stdout.take().unwrap());
+        let mut s = Stdio2(child, to, BufReader::new(from).lines());
+        s.send(
+            &json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",
+            "capabilities":{},"clientInfo":{"name":"t","version":"0"}}}),
+        );
+        s.say(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
+        s
+    }
+
+    fn say(&mut self, m: &Value) {
+        writeln!(self.1, "{m}").unwrap();
+    }
+
+    fn send(&mut self, m: &Value) -> Value {
+        self.say(m);
+        serde_json::from_str(&self.2.next().unwrap().unwrap()).unwrap()
+    }
+
+    fn call(&mut self, tool: &str, args: Value) -> String {
+        said(&self.send(&json!({"jsonrpc":"2.0","id":2,"method":"tools/call",
+            "params":{"name":tool,"arguments":args}})))
+    }
+}
+
+/// `a` has three notes for its session only; nothing `b` can call gets at them.
+fn apart(p: &Place, a: &mut dyn FnMut(&str, Value) -> String, b: &mut dyn FnMut(&str, Value) -> String) {
+    let mine = |text: &str, key: Option<&str>| match key {
+        Some(k) => json!({"text": text, "key": k, "expires": "session"}),
+        None => json!({"text": text, "expires": "session"}),
+    };
+    assert!(a("remember", mine("For now the zanzibar port is 9999", Some("port"))).starts_with("saved #1"));
+    assert!(a("remember", mine("For now the zanzibar host is kappa", Some("host"))).starts_with("saved #2"));
+    let plain = "The zanzibar build runs on the old runner today";
+    assert!(a("remember", mine(plain, None)).starts_with("saved #3"));
+    let mut check = |tool: &str, args: Value| {
+        let said = b(tool, args.clone());
+        // Its own words come back to it; nothing that only `a` said.
+        for word in ["9999", "kappa", "old runner"] {
+            assert!(!said.contains(word) || args.to_string().contains(word), "{tool} {args}: {said}");
+        }
+        said
+    };
+    for args in [json!({"query": "zanzibar port host build"}), json!({"query": "#1"}), json!({"query": "#3"})]
+    {
+        check("recall", args);
+    }
+    check("list", json!({}));
+    check("list", json!({"key_prefix": "port"}));
+    for n in [1, 3] {
+        let said = check("forget", json!({"id": n}));
+        assert_eq!(said, format!("no memory #{n} here"));
+        assert_eq!(check("forget", json!({"id": n, "older": "delete"})), format!("no memory #{n} here"));
+        let replaced = check("remember", json!({"text": "The zanzibar thing moved", "replaces": n}));
+        assert!(replaced.contains(&format!("memory #{n} not found")), "{replaced}");
+    }
+    assert_eq!(check("forget", json!({"key": "port"})), "no memory under port");
+    assert_eq!(check("forget", json!({"key": "host", "older": "restore"})), "no memory under host");
+    // The key is free, and the same words are not "already known".
+    let said = check("remember", json!({"text": "The zanzibar port is 8080", "key": "port"}));
+    assert!(said.starts_with("saved #4") && !said.contains("replaced"), "{said}");
+    let said = check("remember", json!({"text": plain}));
+    assert!(said.starts_with("saved #5") && !said.contains("similar"), "{said}");
+    check("forget", json!({"id": 4}));
+
+    let own = a("list", json!({}));
+    assert!(own.contains("9999") && own.contains("kappa") && own.contains("old runner"), "{own}");
+    // The user sees and deletes all of it.
+    let all = p.ok(&["list"]);
+    assert!(all.contains("9999") && all.contains("kappa"), "{all}");
+    p.ok(&["forget", "host"]);
+    assert!(!p.ok(&["list"]).contains("kappa"));
+}
+
+#[test]
+fn another_sessions_note_is_not_there_over_stdio() {
+    let p = Place::new("stdio");
+    let (mut a, mut b) = (Stdio2::new(&p), Stdio2::new(&p));
+    apart(&p, &mut |t, x| a.call(t, x), &mut |t, x| b.call(t, x));
+}
+
+#[test]
+fn another_sessions_note_is_not_there_over_http() {
+    let p = Place::new("http-keys");
+    let server = Server::new(&p);
+    let (a, b) = (server.open(), server.open());
+    apart(&p, &mut |t, x| server.call(&a, t, x), &mut |t, x| server.call(&b, t, x));
+}
+
+/// Review on: a value that waits and is accepted leaves another session's note.
+#[test]
+fn what_is_accepted_leaves_another_sessions_note() {
+    let p = Place::new("accept");
+    let (mut a, mut b) = (Stdio2::new(&p), Stdio2::new(&p));
+    a.call("remember", json!({"text": "For now the port is 9999", "key": "port", "expires": "session"}));
+    p.ok(&["review", "on"]);
+    let said = b.call("remember", json!({"text": "The port is 8080", "replaces": 1}));
+    assert!(said.contains("memory #1 not found"), "{said}");
+    let said = b.call("remember", json!({"text": "The port is 8080", "key": "port"}));
+    assert!(said.contains("waits as w1"), "{said}");
+    p.ok(&["review", "accept", "w1"]);
+    let list = p.ok(&["list"]);
+    assert!(list.contains("9999") && list.contains("8080"), "{list}");
+}
+
 /// What `setup` and then `uninstall` leave of the files `had`, which are to be
 /// as they were, and not to be there if they were not.
 #[test]
@@ -241,7 +362,7 @@ fn uninstall_gives_back_what_setup_found() {
         assert_eq!(std::fs::read_to_string(p.0.join(file)).ok().as_deref(), Some(text), "{file}");
     }
 
-    // Changed since: the change stays, and so do the empty lists.
+    // Changed since: only hippo's entries go, and nothing of the copy comes back.
     p.ok(&["setup", "claude-code"]);
     p.ok(&["setup", "codex"]);
     for (file, _) in &had[..2] {
@@ -249,10 +370,82 @@ fn uninstall_gives_back_what_setup_found() {
         std::fs::write(p.0.join(file), now.replacen('{', "{\"theirs\":1,", 1)).unwrap();
     }
     p.ok(&["uninstall"]);
-    for (file, text) in &had[..2] {
+    for (file, _) in &had[..2] {
         let now = std::fs::read_to_string(p.0.join(file)).unwrap();
-        let mut want: Value = serde_json::from_str(text).unwrap();
-        want["theirs"] = json!(1);
-        assert_eq!(serde_json::from_str::<Value>(&now).unwrap(), want, "{file}: {now}");
+        assert!(now.contains("theirs") && !now.contains("hippo"), "{file}: {now}");
     }
+}
+
+/// A comment with a token that the user deleted after setup stays deleted, for each
+/// agent whose config can hold one.
+#[test]
+fn uninstall_brings_back_nothing_deleted_since_setup() {
+    let p = Place::new("deleted");
+    let app = match () {
+        _ if cfg!(target_os = "macos") => "Library/Application Support",
+        _ if cfg!(windows) => "AppData/Roaming",
+        _ => "xdg",
+    };
+    let zed = if cfg!(windows) { "AppData/Roaming/Zed" } else { "xdg/zed" };
+    let map = |key: &str| format!("{{\n  \"{key}\": {{\n    // TOKEN=hunter2\n  }}\n}}\n");
+    let hooks = "{\n  \"hooks\": {\n    \"Stop\": [\n      // TOKEN=hunter2\n    ]\n  }\n}\n".to_string();
+    let cases = [
+        ("cursor", ".cursor/mcp.json".to_string(), map("mcpServers")),
+        ("claude-desktop", format!("{app}/Claude/claude_desktop_config.json"), map("mcpServers")),
+        ("vscode", format!("{app}/Code/User/mcp.json"), map("servers")),
+        ("zed", format!("{zed}/settings.json"), map("context_servers")),
+        ("gemini", ".gemini/settings.json".to_string(), map("mcpServers")),
+        ("claude-code", "claude/settings.json".to_string(), hooks.clone()),
+        ("codex", ".codex/hooks.json".to_string(), hooks),
+        ("codex", ".codex/config.toml".to_string(), "# TOKEN=hunter2\nmodel = \"x\"\n".to_string()),
+    ];
+    for (agent, file, had) in cases {
+        let path = p.0.join(&file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &had).unwrap();
+        let run = |args: &[&str]| {
+            let mut c = p.command(args);
+            c.env("APPDATA", p.0.join("AppData/Roaming"));
+            let (ok, said) = Place::output(c);
+            assert!(ok, "{args:?}: {said}");
+        };
+        run(&["setup", agent]);
+        let now = std::fs::read_to_string(&path).unwrap();
+        assert!(now.contains("hunter2") && now.contains("hippo"), "{file}: {now}");
+        let without: String = now.split_inclusive('\n').filter(|l| !l.contains("hunter2")).collect();
+        std::fs::write(&path, without).unwrap();
+        run(&["setup", agent, "--remove"]);
+        let left = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(!left.contains("hunter2") && !left.contains("hippo"), "{file}: {left}");
+    }
+}
+
+/// With options, and with the program at another path than now.
+#[test]
+fn uninstall_gives_back_after_setup_with_options_and_from_elsewhere() {
+    let p = Place::new("options");
+    let (claude, codex) = (p.0.join("claude/settings.json"), p.0.join(".codex/config.toml"));
+    for (file, had) in [(&claude, "{\"hooks\":{\"Stop\":[]}}"), (&codex, "model = \"x\"")] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, had).unwrap();
+    }
+    p.ok(&["setup", "claude-code", "--all-notes", "9000", "--first-note"]);
+    let other = p.0.join("bin").join(format!("hippo-mem{}", std::env::consts::EXE_SUFFIX));
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_hippo-mem"), &other).unwrap();
+    let mut c = p.command(&[]);
+    let mut there = Command::new(&other);
+    there.args(["setup", "codex"]).current_dir(p.0.join("shop"));
+    for (k, v) in c.get_envs() {
+        match v {
+            Some(v) => there.env(k, v),
+            None => there.env_remove(k),
+        };
+    }
+    let (ok, said) = Place::output(there);
+    assert!(ok, "{said}");
+    c = p.command(&["uninstall"]);
+    assert!(Place::output(c).0);
+    assert_eq!(std::fs::read_to_string(&claude).unwrap(), "{\"hooks\":{\"Stop\":[]}}");
+    assert_eq!(std::fs::read_to_string(&codex).unwrap(), "model = \"x\"");
 }

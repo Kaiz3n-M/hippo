@@ -243,7 +243,8 @@ hippo-mem remember --expires 2026-12-31 "The billing API is in read-only mode"
   the rest under "(ended, not so any more:)" with the day it ended, until
   `hippo-mem tidy --apply` deletes it.
 - **`session`** (MCP `expires: "session"`, and what the prompt hook uses):
-  recalled only in the agent session it was saved in, and for a week at most.
+  recalled only in the agent session it was saved in, and for a week at most. For other sessions it is as if it
+  were not there: they can't replace or forget it, by number or by key, and its key is free.
   Hooks know the session id. An MCP server is not told it with a call. For Claude
   Code on macOS and Linux the server can tell which session the process that
   started it is in, also after `/clear` and `/resume` ([Which session the server

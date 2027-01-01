@@ -540,6 +540,9 @@ enum Cmd {
         /// Print nothing (for the background run).
         #[arg(long)]
         quiet: bool,
+        /// The run that the Stop hook starts.
+        #[arg(long, hide = true)]
+        background: bool,
         /// Only the memory ids in this file, one per line (benchmark aid).
         #[arg(long, hide = true)]
         ids: Option<PathBuf>,
@@ -4091,7 +4094,7 @@ async fn run() -> Result<()> {
             }
         }
         Cmd::Capture { cmd } => run_capture(&mut engine, &cli.llm, cmd, &team_sync)?,
-        Cmd::Consolidate { limit, min_chars, all, quiet, ids, jobs } => {
+        Cmd::Consolidate { limit, min_chars, all, quiet, background, ids, jobs } => {
             let Some(cfg) = llm_cfg.filter(|c| c.uses(model::Stage::Consolidate)) else {
                 if !quiet {
                     println!(
@@ -4104,7 +4107,7 @@ async fn run() -> Result<()> {
             // What a model writes down would be saved without the user's yes.
             if waiting::on(engine.conn()) {
                 // The Stop hook's run, with nobody to tell.
-                if quiet {
+                if background {
                     return Ok(());
                 }
                 only_a_person(". Review is on, and what this saves doesn't wait for their yes")?;
