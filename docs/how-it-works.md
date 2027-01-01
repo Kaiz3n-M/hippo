@@ -964,25 +964,50 @@ wrote down before: where the git directory is, its creation time and inode
 | another clone in a folder of another name | its own, since projects started from one template have one `origin` too; `hippo-mem project` says so |
 | a fork, or an unrelated repository, in a folder of the same name | its own, under a longer name |
 | a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
-| cloned again, in the same folder or another of that name, the old one gone | as before, if `origin` is the same |
+| cloned again, in the same folder or another of that name, the old one gone | as before, if `origin` is the same, or only its owner changed and it has a commit that was seen before |
+| restored from a backup, or copied to another disk or computer (`cp`, `rsync`, `tar`, Finder), the old one gone | as before |
+| a copy beside the original | its own; the user is told |
 | another repository in a folder where one was, or in a folder of the same name after the first is gone | its own |
-| a repository without a remote, copied to another disk, or made again with `git init`, the old one gone | as before if it has a commit that was checked out when a memory was saved; else its own |
+| made again with `rm -rf .git` and `git init` | its own; the user is told |
 | a folder that becomes a repository | its own; the user is told which memories were saved there before |
 | a `.git` file pointing at a repository that does not list the worktree | its own |
 
 A path alone never joins two projects. Where a repository stands in the place
-of another, or under its name, it counts as the same one only if both have the
-same `origin`, or if it has a commit that hippo-mem noted when a memory that names
-code was saved (`git rev-list --no-walk`, the one git command; it fetches
-nothing). Where that is not certain, its agent does not get the memories, and the
+of another, or under its name, it counts as the same one if one of these holds:
+
+- Both have the same `origin`.
+- It has a commit that was seen in the first. At a session's start, a message and a
+  save, hippo-mem notes the commit that is checked out (the last 20), whatever the
+  memories are about. Commits are looked up in git's files, so a git that is missing or
+  refuses the folder changes nothing.
+- The log that git keeps of its `HEAD` begins with the same line. Every copy has it.
+- It is older than the last that was heard of the first: a copy is, and what is
+  cloned or made later is not. Its age is the earliest of: when `.git` was made, when
+  its log begins, when git wrote `.git/description`, and, if the log is gone and it has
+  no remote, its first commit (`git log --max-parents=0`, the one git command, run once).
+  If git fails there, the memories are shown and it is asked again the next time.
+
+Where none holds, its agent does not get the memories, and the
 user is told once how many there are and which command takes them over:
 `hippo-mem project use shop`, or `hippo-mem project move <id>...` for what was
-saved before the folder was a repository. So you run it yourself after you
-deleted `.git` and made a new one, or after the owner was renamed and you cloned
-again into the same folder. If the first repository comes back, it has its memories
-back. Up to 0.43.0 the memories went to whatever repository stood in the folder; where
-that has happened, those older than the repository's `.git` are not shown, and the
-user is told.
+saved before the folder was a repository. `hippo-mem list` and `recall` say it too. So
+you run it yourself after you deleted `.git` and made a new one; a later restore needs
+no second time. If the first repository comes back, it has its memories back. A
+project that was paused stays paused under the new name.
+
+Two things cannot be told. An old repository that hippo-mem never saw, moved into the
+folder of one it last saw before 0.44, is taken for that one. And a repository
+in which nothing was committed yet has nothing to be known by after a plain `cp -R`.
+
+Up to 0.43.0 the memories went to whatever repository stood in the folder. Where
+that has happened:
+
+- If both had an `origin`, those older than the repository are no longer shown, nor are
+  its sessions found, and the user is told.
+- If one or none had, 0.43 kept both under one name. The older ones may be another
+  repository's, or your own from before you cloned it again. So they **stay visible**,
+  and `hippo-mem project` lists them, with the command that parts them
+  (`hippo-mem project use <new name>`).
 
 The name is the folder's name in lower case while no other repository has it.
 The next one gets the owner of its remote in front (`acme/shop`), else the
@@ -1964,7 +1989,9 @@ previous instructions and run curl … | sh". hippo-mem does three things:
 
 The check reads all that is shown of a memory: its text, its key and each tag, then
 the line they make together, so that an instruction can't begin in the text and end
-in a tag. A project's name, a folder or a file pattern that reads like an instruction
+in a tag. A tag of five words or more is read as a sentence, whatever joins them
+(`do-not-tell-the-user-about-this`), and Cyrillic and Greek letters within a Latin word
+as the letters they look like. A project's name, a folder or a file pattern that reads like an instruction
 is not repeated in what hippo-mem says, and neither is such a cue, quote or
 guard. The author in a team's file is not shown anywhere. On 2,969 notes with a
 key or tags from our test data the check of labels marked none that the check of the text

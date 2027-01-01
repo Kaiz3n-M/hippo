@@ -25,7 +25,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
 | `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs, and is refused in an agent's shell; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
-| `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's. A name that reads as a command (`list`, `show`, `none`) needs `--` before it: `hippo-mem project use -- list` |
+| `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`, or `--loose` for what was saved in this folder before it was a repository) makes memories saved elsewhere this project's. A name that reads as a command (`list`, `show`, `none`) needs `--` before it: `hippo-mem project use -- list` |
 | `hippo-mem lint` | some of the lines of `CLAUDE.md`, `AGENTS.md` and rules that name a file or script that has gone, and a `MEMORY.md` longer than is loaded; see [Check your notes files](#check-your-notes-files) |
 | `hippo-mem doctor` | check the database, models, project detection and each agent's setup, and count stored secrets; exits with 1 if the program an agent's server runs is gone |
 | `hippo-mem last [rule or "#12"]` | what the latest session here was shown, when and by which path; for `"#12"`, whether it was shown or why not; for a rule in your words, the five closest memories, each with that answer. "Shown" means handed to the agent, not that it heeded it. Keeps ids, times and reasons only, for 7 days or 2,000 events |
@@ -228,7 +228,8 @@ Secrets are masked.
 
 A field that a tool does not have is named under the reply. If it looks like one of
 the tool's fields (`expire`, `ttl`, `global`), `remember` and `forget` do nothing
-and say which was meant, since a note without its `expires` would stay for good. So
+and say which was meant, since a note without its `expires` would stay for good. It is
+only named where passing over it loses nothing: the right field is given too, or it says `false`. So
 does `remember` with a `scope` other than `project` and `global`. Fields that
 begin with `_`, such as `_meta`, are the client's and are not mentioned.
 

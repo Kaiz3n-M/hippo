@@ -41,7 +41,8 @@ or title in it holds one. The index is built again from the transcripts, which
 still hold the secret, with what the patterns recognise masked. It does not
 rewrite a team's file, but says if one holds a secret. If the note here is clean,
 `forget` alone would delete it for everybody: save it corrected with
-`remember --replaces <id>` first, then forget the old id. That takes the old
+`remember --replaces <id>` first, then forget the old id with
+`--with-older`, which takes the old version too. That takes the old
 line out if it is yours. A line that a teammate wrote stays, secret included,
 until they forget the old note on their machine; `scan` says which of the two it
 is. Secrets are found by patterns, which miss some. Rotate a credential that was stored.

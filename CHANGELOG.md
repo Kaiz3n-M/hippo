@@ -7,19 +7,23 @@ Found by a trial of 0.43.0. Update if you have had two repositories one after th
 ### Fixed
 
 - **A repository could get the memories of another one that was in the same folder before.** Deleting `app` and cloning something else as `app` gave the new project's agent the old one's notes. A path alone no longer
-  joins two projects: it takes the same `origin`, or a commit that hippo-mem noted. Where that is not certain, the notes are kept from the agent, and you are told once how to take them over
-  (`hippo-mem project use`). That is also so after `rm -rf .git && git init`, and after cloning again under a new owner's address ([the rules](docs/how-it-works.md#which-project-a-folder-is)).
-  In a store where it has happened, notes older than the repository are no longer shown in it.
-- **Memories saved in a folder before it became a repository were lost from sight.** You are now told their numbers and the command that moves them.
-- **An instruction in a tag was given to the agent unmarked**, also from a teammate's file. Tags are now checked as text and keys are, and so is the line they make together. `hippo-mem scan` finds such notes in older
+  joins two projects: it takes the same `origin`, a commit that hippo-mem saw there, the same beginning of git's log, or a repository that is older than the last note. So one that you restored, copied
+  to a new disk or computer, or cloned again keeps its notes. Else they are kept from the agent, and you are told once how to take them over (`hippo-mem project use`): that is so after
+  `rm -rf .git && git init`, and for a copy beside the original ([the rules](docs/how-it-works.md#which-project-a-folder-is)).
+  In a store where it has happened and both had an `origin`, the other's notes are no longer shown. If one or both had none, they **stay visible**, since they may be your own from before you cloned again:
+  `hippo-mem project` lists the notes that are older than the repository, and the command that parts them.
+- **Memories saved in a folder before it became a repository were lost from sight.** You are now told, once after the update too, how many there are and the command that moves them
+  (`hippo-mem project move <id>...`, or `--loose` for all).
+- **An instruction in a tag was given to the agent unmarked**, also from a teammate's file. Tags are now checked as text and keys are, also with their words joined by `-` or `_`, and so is the line they make together. Cyrillic and Greek letters in a Latin word are
+  read as what they look like. `hippo-mem scan` finds such notes in older
   stores. A playbook with such a name was listed without a mark, and a project or folder with such a name was repeated as it is.
 - **Deleting from a page that was out of date said ok and removed only the old version.** The page now shows what the memory says since, for delete, edit, share and "still true", and you choose; what you had written in an
   edit stays. `hippo-mem forget <id>` and the MCP tool delete nothing when the id was replaced, and show what holds now. To delete only the old version: `--with-older`, or `older: "delete"`.
 - **Keys and tags had no size limit**, and `recall` with a budget of 100 tokens could return 149,000 characters. A key now has up to 200 characters and a tag 100, with up to 20 tags; more is refused, or cut by an import, which says so.
   The budget counts labels too ([limits](docs/how-it-works.md)).
 - **The page's edit took more than the 20,000 characters that `remember` takes.** It is one limit now.
-- **The MCP tools passed over fields they do not have:** `expire` instead of `expires` kept a note for good. `remember` and `forget` now do nothing and say which field was meant; any other unknown field is named
-  under the reply. An unknown `scope` is an error, and so is a `forget` whose `id` and `key` do not belong together.
+- **The MCP tools passed over fields they do not have:** `expire` instead of `expires` kept a note for good. `remember` and `forget` now do nothing and say which field was meant, if passing over it changes the meaning; any other unknown field is
+  named under the reply. An unknown `scope` is an error, and so is a `forget` whose `id` and `key` do not belong together.
 - **`import` of a folder in a git repository read only agents' instruction files**, so a folder of notes kept in git gave "no notes found". A folder you name inside a repository is now read whole, as is the root of
   a notes vault. At the root of a code repository the rule stays, what is left is counted and named, and `--all` reads it.
 - **A file with a space in its name was never marked outdated** when it was deleted (`my dir/run.sh` in backticks), and `lint` did not name it. Notes saved before this are not looked at again.
