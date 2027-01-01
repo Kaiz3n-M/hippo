@@ -568,7 +568,7 @@ doctor`**: it says whether saving is paused, and where.
 | where | `hippo-mem pause` | `hippo-mem resume` |
 |---|---|---|
 | typed in a session, as a message of its own | this session | this session, and the project if it is paused |
-| in a shell | this project, in every session and work tree | this project and all its sessions |
+| in a shell | this project, in every session and work tree | this project and all its sessions; refused in an agent's shell |
 
 Meanwhile hippo-mem stores nothing: no capture, no notes on the session but ids,
 times and counts, no question when the agent stops or before a compaction, no

@@ -1,6 +1,9 @@
 //! `hippo-mem pause` and `hippo-mem resume`, typed in a session and in a shell, over
 //! the real hooks, server and command line. Keyword-only and offline.
 
+mod common;
+
+use common::by_a_person;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -24,8 +27,8 @@ impl Place {
     }
 
     fn run(&self, args: &[&str], stdin: &str) -> String {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"))
-            .args(args)
+        let mut c = Command::new(env!("CARGO_BIN_EXE_hippo-mem"));
+        c.args(args)
             .current_dir(self.0.join("shop"))
             .env("HOME", &self.0)
             .env("HIPPO_HOME", self.0.join("home"))
@@ -35,9 +38,8 @@ impl Place {
             .env_remove("CLAUDE_CODE_SESSION_ID")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
+            .stderr(Stdio::piped());
+        let mut c = by_a_person(&mut c, &self.0).spawn().unwrap();
         c.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
         let o = c.wait_with_output().unwrap();
         format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))

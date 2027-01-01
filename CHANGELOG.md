@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- **`capture on`, `resume` and `never --remove` are refused in an agent's shell,** as `review accept` is: each lets more be saved or sent. The message gives the command to run in a terminal of your
+  own. `capture off`, `capture status`, `pause` and adding a word work there as before.
+
 ### Fixed
 
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to

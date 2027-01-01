@@ -24,7 +24,7 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem sessions [search "words"\|show <id>\|forget\|ignore\|unignore]` | search past Claude Code sessions word for word; nothing is read until you run it (see [past sessions](how-it-works.md#search-of-past-sessions)) |
 | `hippo-mem stats` | counts per namespace, and in [model mode](configuration.md#model-mode) the model calls made today and in all |
 | `hippo-mem consolidate` | model mode, stage `consolidate`: save the atomic facts in long memories as separate keyed memories tagged `derived` (the Stop hook runs it in the background; `--all` for every namespace, `--limit`, `--min-chars`) |
-| `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
+| `hippo-mem capture on\|off\|status\|past\|undo\|run` | off by default: have a model read each Claude Code session when it is over and save the lasting facts (see [model mode](configuration.md#model-mode)). `on` says what is sent and what it costs, and is refused in an agent's shell; `status` lists what each reading saved; `undo [n]` takes the last reading, or number n, back; `run` reads what is waiting now; `past` reads the sessions you had before, once you agree (see [past sessions through capture](how-it-works.md#the-sessions-you-had-before)) |
 | `hippo-mem project` | which project this folder is, what else has its name, and memories saved before hippo-mem told them apart. `hippo-mem project use <name>` keeps this repository's memories under another name, or shares another project's; `hippo-mem project move <id>...` (or `--from <name>`) makes memories saved elsewhere this project's. A name that reads as a command (`list`, `show`, `none`) needs `--` before it: `hippo-mem project use -- list` |
 | `hippo-mem lint` | some of the lines of `CLAUDE.md`, `AGENTS.md` and rules that name a file or script that has gone, and a `MEMORY.md` longer than is loaded; see [Check your notes files](#check-your-notes-files) |
 | `hippo-mem doctor` | check the database, models, project detection and each agent's setup, and count stored secrets; exits with 1 if the program an agent's server runs is gone |
@@ -137,7 +137,8 @@ said before the value you have now goes into its history, and the list says so b
 value it would stand behind. `accept all` does the same with several values of one thing.
 What the agent wanted to share with the team is shared when you accept it, and the list says so.
 `capture undo` also deletes what still waits of that reading. `accept`, `drop` and `off` refuse to
-run in an agent's shell. An agent that means to get round that can, as it runs as you.
+run in an agent's shell, and so do `capture on`, `resume` and `never --remove`, which let more
+be saved or sent. An agent that means to get round that can, as it runs as you.
 `hippo-mem ui` has a Review page while it is on or something waits. A hippo-mem older than this one does
 not know the switch and saves at once.
 
@@ -150,6 +151,7 @@ hippo-mem never                         # list
 hippo-mem never --remove salary
 ```
 
+Taking a word off the list is refused in an agent's shell: run it in a terminal of your own.
 `never add salary`, `never remove salary` and `never list` do the same. For a phrase that itself begins
 with such a word use quotes (`hippo-mem never "add on"`), and for the word alone `--` (`hippo-mem never -- list`).
 The answer names the exact words that are kept out. Up to 0.31 `never add salary` put the phrase "add salary" on the list, and
