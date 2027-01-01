@@ -468,8 +468,9 @@ enum Cmd {
     /// Find near-duplicate and outdated memories and propose merging them
     /// (a dry run unless --apply).
     Tidy {
-        /// Merge what is surely the same (reversible with --undo) and delete what
-        /// has expired. In a terminal, then ask about each proposal.
+        /// Merge notes with the same text, but for white space outside code and one
+        /// final full stop (reversible with --undo), and delete what has expired.
+        /// In a terminal, then ask about each proposal.
         #[arg(long, conflicts_with = "undo")]
         apply: bool,
         /// Merge these proposals, by the numbers of the notes to replace.
@@ -1215,9 +1216,16 @@ fn named(engine: &mut Engine, ns: &str, given: &[String]) -> Result<Vec<i64>> {
 }
 
 /// A number names a note wherever it is stored, and nobody sees which in a
-/// number. Those of another project than `ns` go only with a yes from somebody
-/// at a terminal, who is told whose they are; false where the answer is no.
-fn meant_elsewhere(engine: &Engine, ns: &str, ids: &[i64], verb: &str, command: &str) -> Result<bool> {
+/// number. What is done to those of another project than `ns` takes a yes from
+/// somebody at a terminal, who is told whose they are; false where the answer is
+/// no. Anybody else gets the command, with the `db` and `flags` that were given.
+fn meant_elsewhere(
+    engine: &Engine,
+    ns: &str,
+    db: Option<&Path>,
+    ids: &[i64],
+    (verb, command, flags): (&str, &str, &str),
+) -> Result<bool> {
     use std::io::{IsTerminal, Write};
     let here = engine.scope(ns);
     let mut there = Vec::new();
@@ -1252,9 +1260,25 @@ fn meant_elsewhere(engine: &Engine, ns: &str, ids: &[i64], verb: &str, command: 
         std::io::stdin().read_line(&mut line)?;
         return Ok(matches!(line.trim(), "y" | "Y" | "yes"));
     }
+    // Without it the same number is another note. Absolute, as the command may
+    // be run from elsewhere.
+    let db = db.map(|p| {
+        let p = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().into_owned();
+        let windows = |c: char| c.is_alphanumeric() || " ._-\\:/()+@,".contains(c);
+        match shell::option("--db", &p) {
+            Some(o) => format!("{o} "),
+            None if cfg!(windows) && p.chars().all(windows) => format!("--db \"{p}\" "),
+            None => format!("--db <the same file as now: {}> ", shell::seen(&p)),
+        }
+    });
+    let db = db.unwrap_or_default();
     let how: Vec<String> = there
         .iter()
-        .map(|(id, of, ..)| format!("hippo-mem --namespace {} {command} {id}", shell::told(of)))
+        .map(|(id, of, ..)| {
+            let of = shell::option("--namespace", of)
+                .unwrap_or_else(|| format!("--namespace {}", shell::told(of)));
+            format!("hippo-mem {db}{of} {command} {id}{flags}")
+        })
         .collect();
     anyhow::bail!(
         "nothing was {verb}d. {}\nIf that is meant, run it from that project, or: {}",
@@ -3246,7 +3270,12 @@ async fn run() -> Result<()> {
             }
             let given = ids;
             let ids = named(&mut engine, &ns, &given)?;
-            if !meant_elsewhere(&engine, &ns, &ids, "delete", "forget")? {
+            let flags = format!(
+                "{}{}",
+                if restore { " --restore" } else { "" },
+                if with_older { " --with-older" } else { "" }
+            );
+            if !meant_elsewhere(&engine, &ns, cli.db.as_deref(), &ids, ("delete", "forget", &flags))? {
                 println!("nothing was deleted");
                 return Ok(());
             }
@@ -3357,7 +3386,7 @@ async fn run() -> Result<()> {
                 return Ok(());
             }
             for (ids, flag) in [(&add, "rules --add"), (&remove, "rules --remove")] {
-                if !meant_elsewhere(&engine, &ns, ids, "change", flag)? {
+                if !meant_elsewhere(&engine, &ns, cli.db.as_deref(), ids, ("change", flag, ""))? {
                     println!("nothing was changed");
                     return Ok(());
                 }
@@ -3791,6 +3820,11 @@ async fn run() -> Result<()> {
                         ),
                     }
                 }
+                let ids: Vec<i64> = chosen.iter().map(|c| c.1).collect();
+                if !meant_elsewhere(&engine, &ns, cli.db.as_deref(), &ids, ("merge", "tidy --merge", ""))? {
+                    println!("nothing was merged");
+                    return Ok(());
+                }
                 for (keep, id) in chosen {
                     for old in team::leaves(&engine, keep, &[id])? {
                         println!(
@@ -3867,7 +3901,7 @@ async fn run() -> Result<()> {
                     println!("\nmerged {merged} {noun} into others (undo: hippo-mem tidy --undo)");
                 } else {
                     println!(
-                        "\n{} in {where_} in the same words as another. Merge with hippo-mem tidy --apply \
+                        "\n{} in {where_} with the same text as another. Merge with hippo-mem tidy --apply \
                          (nothing is deleted; hippo-mem tidy --undo restores).",
                         sure.len()
                     );
@@ -3881,7 +3915,10 @@ async fn run() -> Result<()> {
                 if apply && person && confirmed::agents_shell().is_none() && !engine.paused {
                     println!();
                     for &(keep, id) in &proposed {
-                        print!("Merge #{id} into #{keep}, so that your agent gets only #{keep}? [y/N] ");
+                        let of = engine.whose(id)?.map_or(String::new(), |(of, _)| shell::told(&of));
+                        print!(
+                            "In {of}: merge #{id} into #{keep}, so that your agent gets only #{keep}? [y/N] "
+                        );
                         std::io::stdout().flush()?;
                         let mut line = String::new();
                         if std::io::stdin().read_line(&mut line)? == 0 {

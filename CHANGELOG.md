@@ -13,7 +13,8 @@
   final full stop. Anything else is stored, and the reply names the near one. So a note said again with another capital letter or a comma more is now stored twice; `tidy` proposes the two.
 - **`capture past` could file a fact from an old session as history** behind a note about something else, where one name differed. Such pairs now go to the model's question.
 - **`hippo-mem forget <id>` deleted a note of another project,** for the whole team where it was shared, and said only "forgot". It now says whose the note is and asks in a terminal, and
-  otherwise deletes nothing and gives the `--namespace` command. `rules --add` and `--remove` do the same.
+  otherwise deletes nothing and gives the `--namespace` command, with the
+  `--db`, `--restore` and `--with-older` you gave. `rules --add` and `--remove` do the same, and so does `tidy --all --merge` with another project's note.
 - **Imported notes were never marked "may be outdated".** `import` now records the files, scripts and tools that a note names and that are there at that time. For notes imported before,
   run `hippo-mem import` again in the project: what is there then is watched from then on. What had gone by then is not reported.
 - **"The search service listens on port 9090 now, not 8080" stood beside the note that says 8080 as a second plain fact.** The old note is now marked `(superseded by #N)` when both are

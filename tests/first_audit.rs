@@ -1,6 +1,7 @@
 //! Faults a first-time user met: a number that named another project's note,
 //! imported notes that were never called outdated, and a note that says the
-//! old value is no longer true beside the old one, neither marked.
+//! old value is no longer true beside the old one, neither marked. And what a
+//! review of the mending found.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -70,6 +71,18 @@ fn a_number_from_another_project_deletes_nothing_unasked() {
         let o = out(h, &b, &["rules", flag, "1"]);
         assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("atlas"), "{o:?}");
     }
+    // The command that is offered keeps what was given.
+    let db = h.join("store").join("memory.db");
+    let db = db.to_str().unwrap();
+    let o = out(h, &b, &["--db", db, "forget", "--restore", "1"]);
+    let said = String::from_utf8_lossy(&o.stderr);
+    let offered = said.lines().last().unwrap();
+    assert!(
+        offered.contains("--db") && offered.contains("memory.db") && offered.contains("--restore"),
+        "{said}"
+    );
+    let o = out(h, &b, &["forget", "--with-older", "1"]);
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--with-older"), "{o:?}");
     assert!(run(h, &a, &["list"]).contains("port 8080"));
     run(h, &b, &["--namespace", "atlas", "forget", "1"]);
     assert!(!run(h, &a, &["list"]).contains("port 8080"));
@@ -126,4 +139,40 @@ fn a_value_called_no_longer_true_marks_the_note_that_has_it() {
     let line = |what: &str| found.lines().find(|l| l.contains(what)).unwrap_or_else(|| panic!("{found}"));
     assert!(line("search service listens on port 8080 ").contains("superseded by #2"), "{found}");
     assert!(!line("billing").contains("superseded"), "{found}");
+}
+
+#[test]
+fn another_projects_notes_are_merged_only_when_it_is_named() {
+    let home = dir("merge");
+    let h = home.0.as_path();
+    let (a, b) = (repo(h, "atlas"), repo(h, "borealis"));
+    run(h, &a, &["remember", "User's editor is Helix"]);
+    run(h, &a, &["remember", "User's editor is Neovim"]);
+    let refused = out(h, &b, &["tidy", "--all", "--merge", "1"]);
+    let said = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(!refused.status.success(), "{said}");
+    assert!(said.contains("atlas") && said.contains("tidy --merge 1"), "{said}");
+    assert!(run(h, &a, &["list"]).contains("Helix"));
+    run(h, &b, &["--namespace", "atlas", "tidy", "--merge", "1"]);
+    assert!(!run(h, &a, &["list"]).contains("Helix"));
+}
+
+#[test]
+fn a_pulled_note_that_looks_like_one_of_yours_is_stored() {
+    let home = dir("team");
+    let h = home.0.as_path();
+    let r = repo(h, "shop");
+    run(h, &r, &["remember", "The EU cluster is deployed on Mondays"]);
+    run(h, &r, &["team", "init"]);
+    let file = r.join(".hippo/memories.jsonl");
+    // A teammate, with a store of their own.
+    let other = dir("teammate");
+    let o = other.0.as_path();
+    let theirs = repo(o, "shop");
+    run(o, &theirs, &["team", "init"]);
+    run(o, &theirs, &["remember", "--share", "The US cluster is deployed on Mondays"]);
+    std::fs::copy(theirs.join(".hippo/memories.jsonl"), &file).unwrap();
+    run(h, &r, &["team", "sync"]);
+    let list = run(h, &r, &["list"]);
+    assert!(list.contains("The EU cluster") && list.contains("The US cluster"), "{list}");
 }
