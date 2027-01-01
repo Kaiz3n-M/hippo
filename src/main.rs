@@ -586,10 +586,10 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// Check CLAUDE.md, AGENTS.md, rules folders and Claude Code's memory of
-    /// this project, where they are: lines that name files, scripts, tools or
-    /// versions that have changed since they were written, and a MEMORY.md
-    /// longer than Claude Code loads. Reads only; changes nothing.
+    /// Check CLAUDE.md, AGENTS.md and rules of this project, where they are:
+    /// committed lines that name a file or folder, or a script (npm, make,
+    /// just), that has gone since the line was written; and a MEMORY.md longer
+    /// than Claude Code loads. Finds some of them. Reads only; changes nothing.
     Lint,
     /// Which project this folder belongs to, by what name, and what else has
     /// that name.

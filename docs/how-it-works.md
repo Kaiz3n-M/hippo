@@ -351,9 +351,10 @@ line in a file git tracks, and dated by `git blame`:
 - a **file or folder** the line names was there in the commit that wrote it, and
   is now neither on disk, nor tracked, nor ignored, nor the end of a tracked
   path;
-- a **script** the line sets as code (`npm run x`, `make x`, `just x`) was in
-  the manifest of the notes file's own folder then, and no manifest of that
-  kind in the repository has it now.
+- a **script** the line sets as code (`npm run x`, `npm test`, `make x`,
+  `just x`; for pnpm, yarn and bun only with `run`) was in the manifest of the
+  notes file's own folder then, and no manifest of that kind in the repository
+  has it now.
 
 It is silent on a line that speaks of a removal, a change or a ban, by a list of
 words, in the line, its item or paragraph, the line leading into its list, or a
@@ -365,6 +366,11 @@ git is only asked to compare trees and read objects, with hooks off, so nothing
 the repository's settings name is started, and nothing is written. All calls of
 git together have 20 seconds.
 
+**What it says that you may not want.** A removal announced ahead ("will be
+deleted", "is going away", "scheduled for removal", "Keep x until ...", or the
+like in German, Spanish or French) does not silence a line. Once it has
+happened, the line is said, as it no longer holds.
+
 **What it misses.**
 
 - **Files and folders:** a line that says "not", "now", "moved", "old" and the
@@ -375,8 +381,11 @@ git together have 20 seconds.
 - **Scripts:** a command outside backticks and fenced blocks, also in a code
   block made by indenting; every command of a block or paragraph that has a
   `cd`, `--workspace`, `--filter`, `-C` or the like anywhere in its code; one
-  that any other manifest still has; all `make` or `just` scripts where some Makefile or justfile takes
-  others in or has a pattern rule.
+  that any other manifest still has; `pnpm x`, `yarn x` and `bun x` without
+  `run`, and `yarn run x` or `bun run x` where a dependency may bring a binary
+  `x`; all `make` or `just` scripts where some Makefile or justfile takes others
+  in, and all `make` ones where a Makefile has a pattern rule or a variable in a
+  target.
 - **Not checked at all:** tools, identifiers, versions; Claude Code's memory
   files and other files git does not track; your own files for all projects;
   shallow and partial clones.
@@ -395,9 +404,10 @@ of 11. Read that with its limits: the repositories were made up, one judge wrote
 the material and the labels and gave the verdicts, and each notes file was
 written in one commit and never edited, so real ones will likely show less.
 `MEMORY.md`'s length, the time it takes and shallow clones were not part of it.
-The figures are those of the version tested; one mistake found afterwards has
-been mended (a `make migrate` silenced its whole block). The
-[record](../eval/files/PLAN.md) has both.
+The figures are those of the version tested. It has been made more careful
+since, and on the same repositories now says 42 lines, all right: `pnpm x`
+without `run` is no longer checked. The [record](../eval/files/PLAN.md) has
+both.
 
 ## Playbooks
 

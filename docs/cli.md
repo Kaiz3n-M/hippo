@@ -417,7 +417,7 @@ CLAUDE.md:4: script 'e2e' (npm) is no longer in package.json: name what replaced
 
 It reads `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
 `.cursorrules`, Copilot's instructions, the rules folders, and `CLAUDE.md` and
-`AGENTS.md` in subfolders, as far as git tracks them, and the length of Claude
+`AGENTS.md` in subfolders (also `CLAUDE.local.md`), as far as git tracks them, and the length of Claude
 Code's `MEMORY.md` for the project. It writes nothing, opens no memory database
 and uses no model. What it could not check is listed after `not checked:`. It
 exits with 0 whether or not it has something to say, and with 1 only if it

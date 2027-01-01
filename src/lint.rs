@@ -16,6 +16,7 @@
 //! started. What could not be checked is said.
 
 use crate::{import, project, secrets, shell, stale};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -31,7 +32,7 @@ const MAX_LINES: usize = 5000;
 /// Most manifests of one kind compared, and most of git's output taken.
 const MAX_MANIFESTS: usize = 500;
 const MAX_OUT: u64 = 200 << 20;
-/// What all calls of git may take together.
+/// What all calls of git may take together, lint's own work not counted.
 const BUDGET: Duration = Duration::from_secs(20);
 
 /// Words that make a line, or the item it is part of, speak of a removal, a
@@ -39,7 +40,7 @@ const BUDGET: Duration = Duration::from_secs(20);
 #[rustfmt::skip]
 const ABOUT_CHANGE: &[&str] = &[
     "archived", "avoid", "ban", "banned", "became", "become", "can't", "cannot", "deleted", "delete",
-    "deletes", "deleting", "deprecated", "doesn't", "don't", "dont", "drop", "dropped", "drops", "forbid",
+    "deletes", "deleting", "deprecated", "disappeared", "doesn't", "don't", "dont", "drop", "dropped", "drops", "forbid",
     "forbidden", "former", "formerly", "gone", "instead", "isn't", "aren't", "legacy", "longer", "merged",
     "migrate", "migrated", "move", "moved", "moves", "never", "no", "nor", "not", "now", "obsolete", "old",
     "older", "previous", "previously", "prohibit", "prohibited", "remove", "removed", "removes", "removing",
@@ -111,7 +112,7 @@ pub fn check(dir: &Path, claude: &Path, home: &Path) -> Report {
         (None, _) => report.skipped.push("not in a git repository".into()),
         (Some(_), None) => report.skipped.push("`.git` does not lead to a repository of this folder".into()),
         (Some(_), Some(_)) => {
-            let git = Git { root: root.clone(), until: Instant::now() + BUDGET };
+            let git = Git { root: root.clone(), spent: Cell::new(Duration::ZERO) };
             if let Err(why) = outdated(&git, &mut report) {
                 report.checked = 0;
                 report.warnings.clear();
@@ -172,14 +173,15 @@ fn memory(path: &Path, home: &Path, report: &mut Report) {
 /// git, reading only.
 struct Git {
     root: PathBuf,
-    until: Instant,
+    /// Time spent waiting for git so far.
+    spent: Cell<Duration>,
 }
 
 impl Git {
     /// What `git args` prints, given `input`; Err says why nothing can be told.
     /// `one` allows the exit status 1 that means "none".
     fn run(&self, args: &[&str], input: String, one: bool) -> Result<Vec<u8>, &'static str> {
-        let left = self.until.saturating_duration_since(Instant::now());
+        let left = BUDGET.saturating_sub(self.spent.get());
         if left.is_zero() {
             return Err("git took too long");
         }
@@ -192,7 +194,6 @@ impl Git {
             "core.hooksPath=/dev/null",
             "core.quotepath=off",
             "log.showSignature=false",
-            "blame.ignoreRevsFile=",
         ] {
             c.args(["-c", set]);
         }
@@ -201,6 +202,7 @@ impl Git {
             c.env_remove(var);
         }
         c.envs([("GIT_NO_LAZY_FETCH", "1"), ("GIT_OPTIONAL_LOCKS", "0"), ("GIT_TERMINAL_PROMPT", "0")]);
+        let started = Instant::now();
         let mut child = c
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -222,6 +224,7 @@ impl Git {
             let _ = child.kill();
         }
         let status = child.wait().ok().and_then(|s| s.code());
+        self.spent.set(self.spent.get() + started.elapsed());
         match (printed, status) {
             (None, _) => Err("git took too long"),
             (Some(Some(s)), Some(0)) => Ok(s),
@@ -332,56 +335,73 @@ fn edge(l: &str) -> bool {
     l.is_empty() || l.starts_with('#') || l.starts_with("```") || l.starts_with('|')
 }
 
-/// The item, paragraph or fenced block line `i` is part of.
-fn block(lines: &[String], i: usize) -> std::ops::Range<usize> {
-    let mut from = i;
-    while from > 0 && !item(&lines[from]) && !edge(&lines[from]) && !edge(&lines[from - 1]) {
-        from -= 1;
+/// The items, paragraphs and fenced blocks, as ranges of lines.
+fn blocks(lines: &[String]) -> Vec<std::ops::Range<usize>> {
+    let mut out: Vec<std::ops::Range<usize>> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        match out.last_mut() {
+            Some(b) if !(item(line) || edge(line) || edge(&lines[i - 1])) => b.end = i + 1,
+            _ => out.push(i..i + 1),
+        }
     }
-    let mut to = i + 1;
-    while to < lines.len() && !edge(&lines[i]) && !edge(&lines[to]) && !item(&lines[to]) {
-        to += 1;
-    }
-    from..to
+    out
 }
 
-/// Whether line `i` speaks of a removal, a change or a ban: itself, the rest
-/// of its item or paragraph, the line that leads into its list, or a heading
-/// above it.
-fn about_change(lines: &[String], code: &[String], i: usize) -> bool {
-    let std::ops::Range { start: from, end: to } = block(lines, i);
-    let mut said: Vec<usize> = (from..to).collect();
-    if item(&lines[from]) {
-        let lead = (0..from)
-            .rev()
-            .find(|&j| !(lines[j].trim().is_empty() || item(&lines[j]) || lines[j].starts_with(' ')));
-        said.extend(lead.filter(|&j| lines[j].trim_end().ends_with(':')));
-    }
+/// Whether the line itself speaks of a removal, a change or a ban.
+fn speaks(line: &str, code: &str) -> bool {
     // The name of a command is not speech: `make migrate` changes nothing here.
-    let said: Vec<String> = said
-        .into_iter()
-        .map(|j| {
-            let run = code[j].split('#').next().unwrap_or_default();
-            stale::mentions(run).commands.iter().fold(lines[j].clone(), |l, (runner, name)| {
-                l.replace(&format!("{runner} run {name}"), "").replace(&format!("{runner} {name}"), "")
-            })
-        })
-        .collect();
-    let arrow = said.iter().any(|l| ["->", "=>", "\u{2192}"].iter().any(|a| l.contains(a)));
-    let used_to = said.iter().any(|l| l.to_lowercase().contains("used to "));
-    if arrow || used_to || said.iter().any(|l| words(l).any(|w| ABOUT_CHANGE.contains(&w.as_str()))) {
-        return true;
-    }
-    // Every heading above that this line is under.
-    let mut level = usize::MAX;
-    lines[..=i].iter().rev().any(|l| {
-        let depth = l.chars().take_while(|c| *c == '#').count();
-        if depth == 0 || depth >= level || !l[depth..].starts_with(' ') {
-            return false;
+    let run = code.split('#').next().unwrap_or_default();
+    let said = stale::mentions(run).commands.iter().fold(line.to_string(), |l, (runner, name)| {
+        l.replace(&format!("{runner} run {name}"), "").replace(&format!("{runner} {name}"), "")
+    });
+    ["->", "=>", "\u{2192}"].iter().any(|a| said.contains(a))
+        || said.to_lowercase().contains("used to ")
+        || words(&said).any(|w| ABOUT_CHANGE.contains(&w.as_str()))
+}
+
+/// For each line, whether it speaks of a removal, a change or a ban: itself,
+/// the rest of its item or paragraph, the line that leads into its list, or a
+/// heading above it. A `#` line in a fenced block is a comment of that block,
+/// not a heading of the text. One pass over the lines.
+fn about_change(lines: &[String], code: &[String], blocks: &[std::ops::Range<usize>]) -> Vec<bool> {
+    let speaks: Vec<bool> = lines.iter().zip(code).map(|(l, c)| speaks(l, c)).collect();
+    let mut out = vec![false; lines.len()];
+    // The last line that may lead into a list.
+    let mut lead = None;
+    for b in blocks {
+        let mut said = speaks[b.clone()].contains(&true);
+        if item(&lines[b.start]) {
+            said |= lead.is_some_and(|j: usize| lines[j].trim_end().ends_with(':') && speaks[j]);
         }
-        level = depth;
-        words(l).any(|w| ABOUT_CHANGE_HEADING.contains(&w.as_str()))
-    })
+        for j in b.clone() {
+            out[j] = said;
+            if !(lines[j].trim().is_empty() || item(&lines[j]) || lines[j].starts_with(' ')) {
+                lead = Some(j);
+            }
+        }
+    }
+    // The headings a line is under, by depth, and whether one of them so far
+    // speaks of a change; the same for the comments of a fenced block.
+    let mut headings: Vec<(usize, bool)> = Vec::new();
+    let mut comments: Vec<(usize, bool)> = Vec::new();
+    let mut fenced = false;
+    for (l, out) in lines.iter().zip(&mut out) {
+        if l.trim_start().starts_with("```") {
+            fenced = !fenced;
+            comments.clear();
+        }
+        let depth = l.chars().take_while(|c| *c == '#').count();
+        if depth > 0 && l[depth..].starts_with(' ') {
+            let stack = if fenced { &mut comments } else { &mut headings };
+            while stack.last().is_some_and(|h| h.0 >= depth) {
+                stack.pop();
+            }
+            let under = stack.last().is_some_and(|h| h.1);
+            stack.push((depth, under || words(l).any(|w| ABOUT_CHANGE_HEADING.contains(&w.as_str()))));
+        }
+        *out |= headings.last().is_some_and(|h| h.1) || comments.last().is_some_and(|h| h.1);
+    }
+    out
 }
 
 /// What of each line is set as code: backtick spans, fenced and `$` lines.
@@ -423,6 +443,7 @@ fn scripts(file: &str, text: &str) -> Option<HashSet<String>> {
         let of = v.get("scripts").and_then(|x| x.as_object());
         return Some(of.into_iter().flat_map(|o| o.keys().cloned()).collect());
     }
+    let just = name.ends_with("justfile");
     let mut out = HashSet::new();
     for line in text.lines() {
         let first = line.split_whitespace().next().unwrap_or("");
@@ -434,18 +455,77 @@ fn scripts(file: &str, text: &str) -> Option<HashSet<String>> {
         if line.starts_with([' ', '\t', '#']) {
             continue;
         }
-        let Some((head, rest)) = line.split_once(':') else { continue };
+        // `alias build := compile` makes `just build` work.
+        let mut w = line.split_whitespace();
+        if just && w.next() == Some("alias") {
+            out.extend(w.next().map(|a| a.split(':').next().unwrap_or(a).to_string()));
+            continue;
+        }
+        let Some((head, rest)) = line.split_once(':') else {
+            // A list of targets that goes on in the next line.
+            if !just && line.trim_end().ends_with('\\') && !line.contains('=') {
+                return None;
+            }
+            continue;
+        };
         if rest.starts_with('=') {
             continue;
         }
         let head = head.trim_start_matches('@');
-        if name.ends_with("justfile") {
+        if just {
             out.extend(head.split_whitespace().next().map(str::to_string));
-        } else if !head.contains(['=', '$']) {
+        } else if !head.contains('=') {
+            // `$(TOOLS):` may be any name.
+            if head.contains('$') {
+                return None;
+            }
             out.extend(head.split_whitespace().map(str::to_string));
         }
     }
     Some(out)
+}
+
+/// Whether `code` runs `name` as `<runner> run <name>`.
+fn with_run(code: &str, runner: &str, name: &str) -> bool {
+    let words: Vec<&str> = code
+        .split(|c: char| c.is_whitespace() || c == '`')
+        .map(|w| {
+            w.trim_matches(|c: char| matches!(c, '"' | '\'' | '(' | ')' | ',' | ';' | '!' | '?' | '.' | ':'))
+        })
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.windows(3).enumerate().any(|(i, w)| {
+        // Short flags may stand between `run` and the name.
+        w[0] == runner && w[1] == "run" && words[i + 2..].iter().find(|x| !x.starts_with('-')) == Some(&name)
+    })
+}
+
+/// The names the dependencies of these `package.json` files may put a binary
+/// under: `yarn` and `bun` run those where there is no script of the name.
+fn binaries(root: &Path, manifests: &BTreeSet<String>) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for f in manifests.iter().filter(|f| f.rsplit('/').next() == Some("package.json")) {
+        let Ok(text) = std::fs::read_to_string(root.join(f)) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        for key in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
+            for dep in v.get(key).and_then(|x| x.as_object()).into_iter().flat_map(|o| o.keys()) {
+                out.insert(dep.rsplit('/').next().unwrap_or(dep).to_string());
+                // Packages whose binary has another name.
+                let other: &[&str] = match dep.as_str() {
+                    "typescript" => &["tsc", "tsserver"],
+                    "@angular/cli" => &["ng"],
+                    "@nestjs/cli" => &["nest"],
+                    "@vue/cli-service" => &["vue-cli-service"],
+                    "@storybook/cli" | "storybook" => &["sb", "storybook"],
+                    "@playwright/test" => &["playwright"],
+                    "@tauri-apps/cli" => &["tauri"],
+                    _ => &[],
+                };
+                out.extend(other.iter().map(|o| o.to_string()));
+            }
+        }
+    }
+    out
 }
 
 /// Whether a folder on the way to `p` is a link.
@@ -542,27 +622,59 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
     let mut have: HashMap<&str, Option<HashSet<String>>> = HashMap::new();
     let mut paths: Vec<Suspect> = Vec::new();
     let mut out = Vec::new();
+    let mut bins: Option<HashSet<String>> = None;
+    // A name asked about once is not looked for again.
+    let mut meant: HashMap<String, bool> = HashMap::new();
     for (file, n) in notes.iter().enumerate() {
         let code = code(&n.lines);
+        let blocks = blocks(&n.lines);
+        let silent = about_change(&n.lines, &code, &blocks);
+        let mut elsewhere = vec![false; n.lines.len()];
+        for b in &blocks {
+            if code[b.clone()].iter().any(|l| ELSEWHERE.iter().any(|e| l.contains(e))) {
+                elsewhere[b.clone()].fill(true);
+            }
+        }
         for (i, line) in n.lines.iter().enumerate() {
-            let m = stale::mentions(line);
-            let commands = stale::mentions(&code[i]).commands;
-            if m.paths.is_empty() && commands.is_empty() || about_change(&n.lines, &code, i) {
+            if silent[i] {
                 continue;
             }
+            let m = stale::mentions(line);
+            let commands = stale::mentions(&code[i]).commands;
             for p in &m.paths {
                 let mut read = vec![p.clone()];
                 if !n.folder.is_empty() {
                     read.push(join(&n.folder, p));
                 }
-                if read.iter().all(|p| !there(p) && !tracked.may_mean(p) && !through_link(root, p)) {
+                let mut gone = |p: &String| {
+                    !*meant
+                        .entry(p.clone())
+                        .or_insert_with(|| there(p) || tracked.may_mean(p) || through_link(root, p))
+                };
+                if read.iter().all(&mut gone) {
                     paths.push(Suspect { file, line: i, what: Named::Path(read) });
                 }
             }
-            if code[block(&n.lines, i)].iter().any(|l| ELSEWHERE.iter().any(|e| l.contains(e))) {
+            if elsewhere[i] {
                 continue;
             }
             for (runner, name) in commands {
+                // Without `run` these have commands of their own and run the
+                // dependencies' binaries; of npm's only `test` needs a script.
+                let js = matches!(runner.as_str(), "npm" | "pnpm" | "yarn" | "bun");
+                let run = js && with_run(&code[i], &runner, &name);
+                if js && !run && !(runner == "npm" && name == "test") {
+                    continue;
+                }
+                if run && runner != "npm" {
+                    let bin = join(&n.folder, &format!("node_modules/.bin/{name}"));
+                    if there(&bin)
+                        || there(&format!("node_modules/.bin/{name}"))
+                        || bins.get_or_insert_with(|| binaries(root, &tracked.files)).contains(&name)
+                    {
+                        continue;
+                    }
+                }
                 let names = manifest_names(&runner);
                 let manifests: Vec<String> = names
                     .iter()
@@ -622,7 +734,10 @@ fn suspects(git: &Git, notes: &[Notes], tracked: &Tracked) -> Result<Vec<Suspect
 /// the last commit. `blame` reads the committed file only, so no filter of the
 /// repository runs; a changed file's lines are found by their text.
 fn written(git: &Git, file: &Notes) -> Result<Vec<Option<String>>, &'static str> {
-    let out = git.text(&["blame", "--line-porcelain", "--no-textconv", "HEAD", "--", &file.rel])?;
+    // `--no-ignore-revs-file` empties the list that `blame.ignoreRevsFile`
+    // fills: a file named in the user's settings need not be in this repository.
+    let args = ["blame", "--no-ignore-revs-file", "--line-porcelain", "--no-textconv", "HEAD", "--"];
+    let out = git.text(&[&args[..], &[file.rel.as_str()]].concat())?;
     let mut commit = "";
     let mut then: Vec<(&str, &str)> = Vec::new();
     for l in out.lines() {

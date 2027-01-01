@@ -120,3 +120,17 @@ With the first mended, all 24 repositories were run again. One warning is new,
 `make mocks`, and it is right (labelled outdated); every other output is the
 same. This was seen on the material it was mended from, so it is no blind
 figure. Nothing else was tuned on this material.
+
+### After the recheck
+
+A review of the version above found commands that still work being called gone
+(`bun test`, `yarn tsc`, `just build` behind an alias, `make lint` behind a
+variable target), work that grew with the square of a block's length, a
+`blame.ignoreRevsFile` of the user's that stopped all checks, and a comment in a
+fenced block taken for a heading. All are mended, each with a test. For pnpm,
+yarn and bun only `run` is checked now, and of npm without `run` only `test`.
+
+The 24 repositories were run again. Against the blind run: the two `pnpm
+db:seed` lines of one repository, both right, are no longer said, and `make
+mocks` is (see above). 42 lines are said, all right; no warning is new beyond
+that one. The blind figures remain those of 71c9495.

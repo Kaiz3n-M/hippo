@@ -227,6 +227,106 @@ fn a_command_named_like_a_change_silences_nothing() {
 }
 
 #[test]
+fn commands_that_still_work_are_not_called_gone() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("works");
+    let scripts = |s: &str| {
+        format!("{{\"scripts\":{{{s}}},\"devDependencies\":{{\"typescript\":\"5\",\"jest\":\"29\"}}}}\n")
+    };
+    p.write(
+        "package.json",
+        &scripts("\"test\":\"x\",\"install\":\"x\",\"tsc\":\"x\",\"jest\":\"x\",\"gen\":\"x\""),
+    );
+    p.write("Makefile", "lint:\n\techo\nfmt:\n\techo\n");
+    p.write("justfile", "build:\n    echo\n");
+    p.write(
+        "CLAUDE.md",
+        "```\n\
+         bun test\n\
+         npm install\n\
+         yarn tsc\n\
+         pnpm jest src/a\n\
+         yarn run tsc\n\
+         bun run jest\n\
+         make lint\n\
+         just build\n\
+         ```\n",
+    );
+    p.commit("first");
+    p.write("package.json", &scripts(""));
+    p.write("Makefile", "TOOLS = lint fmt\n$(TOOLS):\n\techo\n");
+    p.write("justfile", "alias build := compile\ncompile:\n    echo\n");
+    p.commit("other ways to the same");
+    p.quiet();
+
+    // `run` of a script no dependency brings, and `npm test`, do stop working.
+    p.write("package.json", &scripts("\"test\":\"x\",\"gen\":\"x\""));
+    p.write("AGENTS.md", "- `yarn run gen`\n- `npm test`\n");
+    p.commit("back");
+    p.write("package.json", &scripts(""));
+    p.commit("gone");
+    let out = p.lint();
+    assert!(line(&out, "AGENTS.md:1:").contains("script 'gen' (yarn)"), "{out}");
+    assert!(line(&out, "AGENTS.md:2:").contains("script 'test' (npm)"), "{out}");
+    assert!(out.contains("2 lines to look at"), "{out}");
+}
+
+#[test]
+fn a_long_file_without_blank_lines_is_read_in_one_pass() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("long");
+    p.write("src/a.rs", "a\n");
+    let mut text = "- `src/a.rs`\n".to_string();
+    text.extend((0..4999).map(|i| format!("see src/none{i}.rs and run `make x{i}`\n")));
+    p.write("CLAUDE.md", &text);
+    p.commit("first");
+    p.git(&["rm", "-q", "-r", "src"]);
+    p.commit("gone");
+    let t = std::time::Instant::now();
+    let out = p.lint();
+    // Quadratic work took over half a minute.
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+    assert!(line(&out, "CLAUDE.md:1:").contains("src/a.rs no longer exists"), "{out}");
+    assert!(!out.contains("too long") && !out.contains("took"), "{out}");
+}
+
+#[test]
+fn an_ignore_revs_file_of_the_users_that_is_not_here_stops_nothing() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("revs");
+    p.write("src/a.rs", "a\n");
+    p.write("CLAUDE.md", "See `src/a.rs`.\n");
+    p.commit("first");
+    p.git(&["rm", "-q", "-r", "src"]);
+    p.commit("gone");
+    std::fs::write(p.root.join("home/.gitconfig"), "[blame]\n\tignoreRevsFile = .git-blame-ignore-revs\n")
+        .unwrap();
+    let out = p.lint();
+    assert!(line(&out, "CLAUDE.md:1:").contains("no longer exists"), "{out}");
+}
+
+#[test]
+fn a_comment_in_a_fenced_block_is_no_heading() {
+    if no_git() {
+        return;
+    }
+    let p = Place::new("comment");
+    p.write("src/a.rs", "a\n");
+    p.write("CLAUDE.md", "```sh\n# remove old builds\nrm -r out\n```\n\nSee `src/a.rs`.\n");
+    p.commit("first");
+    p.git(&["rm", "-q", "-r", "src"]);
+    p.commit("gone");
+    let out = p.lint();
+    assert!(line(&out, "CLAUDE.md:6:").contains("no longer exists"), "{out}");
+}
+
+#[test]
 fn what_git_does_not_give_back_is_not_gone() {
     if no_git() {
         return;

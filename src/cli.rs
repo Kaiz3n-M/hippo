@@ -24,7 +24,7 @@ Your agent
   hippo-mem last                  what the latest session got from hippo
   hippo-mem sessions              list and search past Claude Code sessions
   hippo-mem rules                 the rules every session here starts with
-  hippo-mem lint                  outdated lines in CLAUDE.md, AGENTS.md, MEMORY.md
+  hippo-mem lint                  outdated lines in CLAUDE.md, AGENTS.md and rules
   hippo-mem review on             what the agent saves waits for your yes
   hippo-mem pause, resume         store nothing in this project, and again
 
