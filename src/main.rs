@@ -2463,7 +2463,7 @@ fn main() -> Result<()> {
         Err(e) if CLOSED_PIPE_IS_QUIET.load(std::sync::atomic::Ordering::Relaxed) && closed_pipe(&e) => {
             Ok(())
         }
-        done => done,
+        done => done.map_err(engine::said_read_only),
     }
 }
 
@@ -2915,6 +2915,9 @@ async fn run() -> Result<()> {
             ending.at_the_end();
         }
         Cmd::Remember { text: words, key, global, replaces, share, expires, cues, paths, json } => {
+            if key.as_deref().is_some_and(|k| k.trim().is_empty()) {
+                anyhow::bail!("--key is empty: give a name such as \"user.city\", or leave --key out");
+            }
             let mut text = one_text(&words, key.is_some())?;
             let globs = paths::cleaned(&paths)?;
             anyhow::ensure!(
@@ -3114,7 +3117,13 @@ async fn run() -> Result<()> {
             let hits = engine.recall(&scope, &query, k)?;
             let books = mcp::playbooks(&mut engine, &scope, &query, None)?;
             if hits.is_empty() && books.is_none() && !json {
-                println!("no memory");
+                // Where nothing matches, an agent gets the closest: so does a person, told which they are.
+                let close = mcp::reply(&mut engine, &scope, &query, Some(k), None)?;
+                if close == "no memory" {
+                    println!("no memory");
+                } else {
+                    println!("no memory matches; the closest:\n{close}");
+                }
             }
             let notes = mcp::reply_notes(&engine, &hits.iter().map(|h| &h.memory).collect::<Vec<_>>());
             let ids = hits.iter().map(|h| h.memory.id).collect();
@@ -3156,6 +3165,9 @@ async fn run() -> Result<()> {
         }
         Cmd::Never { term, remove, add, list: _, global } => {
             let as_is = cli::as_is(&term);
+            if never::removes(&term, as_is || add, remove) {
+                only_a_person("")?;
+            }
             print!(
                 "{}",
                 never::command(
@@ -3181,7 +3193,10 @@ async fn run() -> Result<()> {
                 println!("Project {} holds no memory: is that the one you meant?", shell::told(&ns));
             }
         }
-        Cmd::Resume => println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?),
+        Cmd::Resume => {
+            only_a_person(", or type `hippo-mem resume` as a message of its own in the session")?;
+            println!("{}", pause::in_shell(engine.conn(), &names, pause::Command::Resume)?)
+        }
         Cmd::Forget { ids, mut about, limit, with_older, restore } => {
             use std::io::IsTerminal;
             let person = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
@@ -3942,6 +3957,7 @@ fn run_capture(
     let now = engine.clock();
     match cmd {
         CaptureCmd::On => {
+            only_a_person("")?;
             // The hook first: where it has no place, nothing is switched on.
             let was = switch::by_file(&home());
             let turn_on = || {
@@ -4124,6 +4140,28 @@ fn run_capture(
         }
     }
     Ok(())
+}
+
+/// What lets more be saved or sent is a person's to switch: an agent that could
+/// would lift the user's own limit. `or`: another way for them to do it.
+fn only_a_person(or: &str) -> Result<()> {
+    let Some(why) = confirmed::agents_shell() else { return Ok(()) };
+    let plain = |c: char| c.is_ascii_alphanumeric() || "._-/=:".contains(c);
+    let said: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| {
+            let a = a.to_string_lossy();
+            match a.chars().all(plain) {
+                true => a.into_owned(),
+                false => shell::sentence(&a).unwrap_or_else(|| "\"...\"".into()),
+            }
+        })
+        .collect();
+    anyhow::bail!(
+        "this shell is an agent's ({why}); only a person can do this. Nothing was changed. Ask the user to run \
+         `hippo-mem {}` in a terminal of their own{or}",
+        said.join(" ")
+    )
 }
 
 /// `hippo-mem review`. Only a person says yes: an agent that could would review

@@ -8,8 +8,20 @@
   `--json` gives each name with its file, line, kind and the commit that removed it, and what was not checked. `<!-- hippo-lint-ignore -->` silences a line that is right as it stands. What it
   warns about is unchanged ([details](docs/cli.md#check-your-notes-files)).
 
+### Changed
+
+- **`capture on`, `resume` and `never --remove` are refused in an agent's shell,** as `review accept` is: each lets more be saved or sent. The message gives the command to run in a terminal of your
+  own. `capture off`, `capture status`, `pause` and adding a word work there as before.
+- **`hippo-mem recall` shows the closest memories when nothing matches,** under "no memory matches; the closest", where it said `no memory`. `--json` and the exit status are as before.
+
 ### Fixed
 
+- **A prompt such as "Remember that the deploy token is ..." saved nothing and said nothing.** It now says that it did not save all of the message, without repeating any of it.
+- **An `--expires` day that has passed, and an empty `--key`, were accepted.** Both are refused, also by the `remember` tool. An import keeps a note with an empty key, without the key, as before.
+- **A read-only database failed with an SQLite error code.** It now says which file and what to make writable, and where no process has it open it can still be read. A folder that
+  can't be made for `--db` is named.
+- **A `--model`, `--reranker` or `--encoder` path that is not there was taken for a name on Hugging Face and asked for there.** What looks like a path never leaves the computer.
+- **The docs said that close matches are marked as possibly not answering.** An agent's `recall` gets them without a mark.
 - **A session start could say nothing of a rule that was taken back,** where your own instruction files had the same words in any order: "to staging before production" counted as "to
   production before staging", and so did swapped numbers, `>=` and `<=` or `-v` and `+v`. A taken-back rule is now named whatever those files say.
 - **It called a rule withdrawn that you still have confirmed** in another case or with a final period, or for all files where the copy taken back was for some only.

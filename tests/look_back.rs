@@ -1,6 +1,9 @@
 //! What the Stop hook asks for after the fourth message, with `hippo-mem capture`
 //! on and off. The real binary, keyword-only, in a home of its own.
 
+mod common;
+
+use common::by_a_person;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::PathBuf;
@@ -43,7 +46,8 @@ impl Session {
         c.args(args).current_dir(&self.dir).env("HIPPO_HOME", &self.dir).env("HOME", &self.dir);
         c.env("CLAUDE_CONFIG_DIR", self.dir.join("claude")).env("HIPPO_NO_MODEL", "1");
         c.env_remove("HIPPO_DB").env_remove("HIPPO_CHILD").env_remove("HIPPO_NO_LOOK_BACK");
-        c.env_remove("CLAUDE_CODE_SESSION_ID").envs(self.env.iter().copied());
+        c.env_remove("CLAUDE_CODE_SESSION_ID");
+        by_a_person(&mut c, &self.dir).envs(self.env.iter().copied());
         let mut p = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
         write!(p.stdin.take().unwrap(), "{input}").unwrap();
         String::from_utf8(p.wait_with_output().unwrap().stdout).unwrap()

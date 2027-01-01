@@ -103,11 +103,29 @@ pub fn resolve_pinned(repo_or_path: &str, cache: &Path, pin: &Pin) -> Result<Pat
     fetch(repo_or_path, cache, Some(pin).filter(|p| p.repo == repo_or_path))
 }
 
+/// `name` or `owner/name`, as Hugging Face allows them: no path begins with a
+/// dot, a slash, "~" or a drive letter and passes for one.
+fn is_repo_id(s: &str) -> bool {
+    let part = |p: &str| {
+        !p.is_empty()
+            && !p.starts_with(['.', '-'])
+            && p.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+    };
+    s.split('/').count() <= 2 && s.split('/').all(part)
+}
+
 fn fetch(repo_or_path: &str, cache: &Path, pin: Option<&Pin>) -> Result<PathBuf> {
     let local = Path::new(repo_or_path);
     if local.is_dir() {
         return Ok(local.to_path_buf());
     }
+    // What looks like a path is never asked for on the network.
+    anyhow::ensure!(
+        is_repo_id(repo_or_path) && !local.exists(),
+        "there is no model folder {repo_or_path}: give a folder that holds {}, or a Hugging Face name such as \
+         {DEFAULT_MODEL}",
+        FILES.join(", ")
+    );
     let dir = cache.join(repo_or_path.replace('/', "__"));
     if complete(&dir) {
         return Ok(dir);

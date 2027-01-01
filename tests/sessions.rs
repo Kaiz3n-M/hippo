@@ -1,6 +1,9 @@
 //! `hippo-mem sessions`: search of past Claude Code sessions, on made-up
 //! transcripts in a scratch CLAUDE_CONFIG_DIR.
 
+mod common;
+
+use common::by_a_person;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::PathBuf;
@@ -55,6 +58,7 @@ impl Scratch {
             .env("HIPPO_HOME", self.0.join("hippo"))
             .env("CLAUDE_CONFIG_DIR", self.0.join("claude"))
             .env("HIPPO_NO_MODEL", "1");
+        by_a_person(&mut c, &self.0);
         c
     }
 
