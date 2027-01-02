@@ -279,6 +279,7 @@ pub fn change(text: &str) -> Option<Change> {
     let t = toks(text);
     let mut c = Change::default();
     let mut found = false;
+    let mut now = Vec::new();
     for i in 0..t.len() {
         let Some(w) = t[i].as_deref() else { continue };
         let trigger = MOVE.contains(&w)
@@ -402,7 +403,7 @@ pub fn change(text: &str) -> Option<Change> {
             // is what the clause says, past any marker.
             let before = phrase_before(&t, i);
             let after = phrase_at(&t, i + 1);
-            c.to.extend(if after.is_empty() { before } else { after });
+            now.extend(if after.is_empty() { before } else { after });
             found = true;
         } else if used_to(&t, i) {
             // "used to be on Heroku, now Fly.io": the old value, past the verb
@@ -415,6 +416,11 @@ pub fn change(text: &str) -> Option<Change> {
     }
     if !found {
         return None;
+    }
+    // "Errors are now reported to Highlight instead of Sentry": what follows
+    // "now" is the new value only where nothing else names it.
+    if c.to.is_empty() {
+        c.to = now;
     }
     c.from.dedup();
     c.to.dedup();
@@ -922,6 +928,9 @@ mod tests {
         let replaced = "We replaced MongoDB with Postgres in the wishlist service";
         assert!(!marks("The order service keeps its data in MongoDB", replaced));
         assert!(marks("The wishlist service keeps its data in MongoDB", replaced));
+        // What follows "now" is no value where "instead of" names both.
+        let errors = "Errors are now reported to Highlight instead of Sentry";
+        assert!(marks("Errors are reported to Sentry", errors));
         // Nobody says what moved, or only who did.
         assert!(marks("We use npm", "Switched from npm to pnpm"));
         assert!(marks("We track work in Jira", "The team moved from Jira to Linear for tracking work"));

@@ -281,7 +281,7 @@ pub fn ask(
     out.flush()?;
     let mut l = String::new();
     input.read_line(&mut l)?;
-    if !matches!(l.trim().to_lowercase().as_str(), "yes" | "y") {
+    if !l.trim().eq_ignore_ascii_case("yes") {
         writeln!(out, "Nothing deleted.")?;
         return Ok(None);
     }

@@ -12,6 +12,7 @@ use crate::engine::{Engine, Memory, source};
 use crate::{day, mcp, paths, secrets, text, tidy};
 use anyhow::{Context, Result};
 use rusqlite::params;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
@@ -116,6 +117,19 @@ impl Store {
         at
     }
 
+    /// Where a row stands in its line: by its time, but never after what
+    /// replaced it. A note accepted in `hippo-mem review` keeps the time it
+    /// was suggested, and what it replaces may have been saved since.
+    fn place(&self, row: &Row) -> (i64, Reverse<usize>, i64) {
+        let (mut at, mut steps, mut r) = (row.memory.created_at, 0, row);
+        while let Some(next) = r.by.and_then(|b| self.rows.get(&b)).filter(|_| steps < self.rows.len()) {
+            at = at.min(next.memory.created_at);
+            steps += 1;
+            r = next;
+        }
+        (at, Reverse(steps), row.memory.id)
+    }
+
     /// Every value on the line of each of `ids`, oldest first; one line for
     /// each last value.
     pub fn lines(&self, ids: &[i64]) -> Vec<Vec<&Row>> {
@@ -126,7 +140,7 @@ impl Store {
             }
         }
         lines.retain(|_, l| !l.is_empty());
-        lines.values_mut().for_each(|l| l.sort_by_key(|r| (r.memory.created_at, r.memory.id)));
+        lines.values_mut().for_each(|l| l.sort_by_cached_key(|r| self.place(r)));
         lines.into_values().collect()
     }
 
@@ -410,6 +424,18 @@ mod tests {
             let out = run(&mut e, "shop", what).unwrap();
             assert!(out.starts_with("nothing is stored about") && !out.contains("deploys"), "{what}: {out}");
         }
+    }
+
+    /// Accepted in a review: suggested before what it replaces was saved.
+    #[test]
+    fn what_was_replaced_comes_before_what_replaced_it() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let a = save(&mut e, 200 * DAY, "The shop deploys to Heroku", Some("deploy.target"));
+        let b = save(&mut e, 300 * DAY, "The shop deploys to Fly.io", Some("deploy.target"));
+        e.set_created_at("shop", b, 100 * DAY).unwrap();
+        let store = Store::read(&e).unwrap();
+        let ids: Vec<i64> = store.lines(&[b])[0].iter().map(|r| r.memory.id).collect();
+        assert_eq!(ids, [a, b]);
     }
 
     #[test]
