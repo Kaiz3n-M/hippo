@@ -1,0 +1,882 @@
+{
+ "choice": {
+  "scorer": "rerank",
+  "filter": true,
+  "threshold": 4.11,
+  "found": 2,
+  "same": 30,
+  "other": 0,
+  "oneoff": 1,
+  "reversed": 0,
+  "ordinary": 1,
+  "of": 399
+ },
+ "counts": {
+  "found": 1,
+  "same": 30,
+  "other": 0,
+  "oneoff": 1,
+  "reversed": 0,
+  "ordinary": 0,
+  "of": 200
+ },
+ "marks": {
+  "M1 ordinary <= 1": true,
+  "M2 near <= 1": true,
+  "M3 found >= 15": false
+ },
+ "pairs": [
+  {
+   "group": "same",
+   "first": "don't touch the generated files",
+   "second": "please stop hand-editing anything under gen/, it gets overwritten by codegen",
+   "best": {
+    "fused": [
+     -4.447,
+     "don't edit the lockfile by hand"
+    ],
+    "potion": [
+     0.4,
+     "don't edit the lockfile by hand"
+    ],
+    "rerank": [
+     -6.9,
+     "don't edit the lockfile by hand"
+    ],
+    "gte": [
+     0.8648963303368045,
+     "don't edit the lockfile by hand"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "actually we never squash, we rebase and merge",
+   "second": "don't squash my commits, keep them and rebase",
+   "best": {
+    "fused": [
+     9.079,
+     "actually we never squash, we rebase and merge"
+    ],
+    "potion": [
+     0.75,
+     "never squash, rebase and merge"
+    ],
+    "rerank": [
+     4.67,
+     "actually we never squash, we rebase and merge"
+    ],
+    "gte": [
+     0.9071148464415545,
+     "never squash, we rebase and merge"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "no, dates are stored in UTC, convert only in the UI",
+   "second": "you saved local time in the database. keep it UTC and localise on the front end",
+   "best": {
+    "fused": [
+     -0.178,
+     "no, dates are stored in UTC, convert only in the UI"
+    ],
+    "potion": [
+     0.58,
+     "no, dates are stored in UTC, convert only in the UI"
+    ],
+    "rerank": [
+     -3.46,
+     "no, dates are stored in UTC, convert only in the UI"
+    ],
+    "gte": [
+     0.8892571746415388,
+     "no, dates are stored in UTC, convert only in the UI"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "never run migrations against staging yourself",
+   "second": "leave applying the schema changes on staging to me, don't execute them",
+   "best": {
+    "fused": [
+     -2.642,
+     "never run migrations against staging yourself"
+    ],
+    "potion": [
+     0.45,
+     "never run migrations against staging yourself"
+    ],
+    "rerank": [
+     -5.37,
+     "never run migrations against staging yourself"
+    ],
+    "gte": [
+     0.8866834730319505,
+     "never run migrations against staging yourself"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "use the logger, not print",
+   "second": "that print statement should go through logging like the rest",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "we don't mock the database in integration tests",
+   "second": "hit a real postgres in those tests, no fake db",
+   "best": {
+    "fused": [
+     -6.357,
+     "don't mock the database in integration tests"
+    ],
+    "potion": [
+     0.43,
+     "don't mock the database in integration tests"
+    ],
+    "rerank": [
+     -8.55,
+     "don't change the tests for this one"
+    ],
+    "gte": [
+     0.8707873768651643,
+     "don't mock the database in integration tests"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "the API returns snake_case, don't camelCase it",
+   "second": "keep the JSON keys with underscores, the clients depend on it",
+   "best": {
+    "fused": [
+     -7.316,
+     "don't add retries around that client, it retries already"
+    ],
+    "potion": [
+     0.35,
+     "don't add retries around that client, it retries already"
+    ],
+    "rerank": [
+     -9.63,
+     "don't add retries around that client, it retries already"
+    ],
+    "gte": [
+     0.8322501196568325,
+     "don't add retries around that client, it retries already"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "don't reformat files you didn't change",
+   "second": "your diff is full of whitespace changes in untouched files, only format what you edit",
+   "best": {
+    "fused": [
+     -6.384,
+     "don't reformat files you didn't change"
+    ],
+    "potion": [
+     0.45,
+     "don't reformat files you didn't change"
+    ],
+    "rerank": [
+     -9.06,
+     "don't reformat files you didn't change"
+    ],
+    "gte": [
+     0.8641776711296097,
+     "no, use tabs in the Makefile and two spaces elsewhere"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "feature flags go through the flags service, not env vars",
+   "second": "don't gate that with an environment variable, register a flag like we always do",
+   "best": {
+    "fused": [
+     -6.395,
+     "feature flags go through the flags service, not env vars"
+    ],
+    "potion": [
+     0.58,
+     "feature flags go through the flags service, not env vars"
+    ],
+    "rerank": [
+     -9.66,
+     "feature flags go through the flags service, not env vars"
+    ],
+    "gte": [
+     0.8706572948565494,
+     "feature flags go through the flags service, not env vars"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "don't write a README for every folder",
+   "second": "I didn't ask for markdown docs, stop creating them",
+   "best": {
+    "fused": [
+     -2.564,
+     "don't wrap lines in markdown at 80"
+    ],
+    "potion": [
+     0.57,
+     "don't wrap lines in markdown at 80"
+    ],
+    "rerank": [
+     -5.47,
+     "don't wrap lines in markdown at 80"
+    ],
+    "gte": [
+     0.8599168057223261,
+     "don't touch the generated files"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "run the linter before you say it's done",
+   "second": "you claimed it was finished and lint fails. check lint first next time",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "don't catch bare Exception",
+   "second": "narrow that except clause, swallowing everything hides bugs",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "no, use tabs in the Makefile and two spaces elsewhere",
+   "second": "indentation here is 2 spaces, not 4",
+   "best": {
+    "fused": [
+     -3.718,
+     "no, use tabs in the Makefile and two spaces elsewhere"
+    ],
+    "potion": [
+     0.21,
+     "no, use tabs in the Makefile and two spaces elsewhere"
+    ],
+    "rerank": [
+     -6.21,
+     "no, use tabs in the Makefile and two spaces elsewhere"
+    ],
+    "gte": [
+     0.8346892497113663,
+     "no, use tabs in the Makefile and two spaces elsewhere"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "use uv, not pip",
+   "second": "stop calling pip install, dependencies are managed with uv",
+   "best": {
+    "fused": [
+     7.767,
+     "use uv, not pip"
+    ],
+    "potion": [
+     0.69,
+     "use uv, not pip"
+    ],
+    "rerank": [
+     3.55,
+     "use uv, not pip"
+    ],
+    "gte": [
+     0.9075374960581823,
+     "use uv, not pip"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "don't add retries around that client, it retries already",
+   "second": "the SDK does its own backoff, drop your retry loop",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "no, the config lives in config/app.toml",
+   "second": "you're editing the wrong settings file; ours is the toml under config/",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "no emojis in the output",
+   "second": "please drop the little icons from the CLI messages",
+   "best": {
+    "gte": [
+     0.828535673479682,
+     "don't touch the generated files"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "answer shorter, I don't need a summary every time",
+   "second": "skip the recap at the end, just tell me what changed",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "don't edit the lockfile by hand",
+   "second": "let the package manager write the lock, never patch it yourself",
+   "best": {
+    "fused": [
+     -4.018,
+     "don't edit the lockfile by hand"
+    ],
+    "potion": [
+     0.43,
+     "don't edit the lockfile by hand"
+    ],
+    "rerank": [
+     -6.26,
+     "don't edit the lockfile by hand"
+    ],
+    "gte": [
+     0.88131114244134,
+     "don't edit the lockfile by hand"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "no, use fetch, we removed axios",
+   "second": "axios is gone from this project, use the native fetch",
+   "best": {
+    "fused": [
+     8.58,
+     "no, use fetch, we removed axios"
+    ],
+    "potion": [
+     0.67,
+     "no, use fetch, we removed axios"
+    ],
+    "rerank": [
+     3.95,
+     "no, use fetch, we removed axios"
+    ],
+    "gte": [
+     0.9517062589837307,
+     "no, use fetch, we removed axios"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "write the test first, then the fix",
+   "second": "where's the failing test? reproduce it before patching",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "don't use sleep in tests",
+   "second": "replace that fixed delay with waiting on the condition",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "no, translations go through the i18n files",
+   "second": "don't hardcode strings in components, add a key to the locale json",
+   "best": {
+    "fused": [
+     -5.431,
+     "use the existing Button component, don't make a new one"
+    ],
+    "potion": [
+     0.45,
+     "use the existing Button component, don't make a new one"
+    ],
+    "rerank": [
+     -7.95,
+     "use the existing Button component, don't make a new one"
+    ],
+    "gte": [
+     0.8312692330705291,
+     "use the existing Button component, don't make a new one"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "use the existing Button component, don't make a new one",
+   "second": "we already have a shared button in ui/, reuse it",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "don't start the dev server, I have one running",
+   "second": "no need to launch it, it's already up in my other terminal",
+   "best": {
+    "fused": [
+     -7.483,
+     "use the existing Button component, don't make a new one"
+    ],
+    "potion": [
+     0.39,
+     "don't start the dev server, I have one running"
+    ],
+    "rerank": [
+     -9.25,
+     "use the existing Button component, don't make a new one"
+    ],
+    "gte": [
+     0.8692447586223677,
+     "don't start the dev server, I have one running"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "no, changelog entries go under Unreleased",
+   "second": "you put the note under the last version; add it to the Unreleased section",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "we pin GitHub actions to a commit sha",
+   "second": "that workflow uses @v4; pin it to the full hash",
+   "best": {}
+  },
+  {
+   "group": "same",
+   "first": "don't wrap lines in markdown at 80",
+   "second": "one sentence per line in the docs, no hard wrapping",
+   "best": {
+    "fused": [
+     -3.881,
+     "don't wrap lines in markdown at 80"
+    ],
+    "potion": [
+     0.49,
+     "don't wrap lines in markdown at 80"
+    ],
+    "rerank": [
+     -6.96,
+     "don't wrap lines in markdown at 80"
+    ],
+    "gte": [
+     0.8619755970764895,
+     "don't wrap lines in markdown at 80"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "no, the CSV is semicolon separated",
+   "second": "split on ; not on commas, the export uses semicolons",
+   "best": {
+    "fused": [
+     2.697,
+     "no, the CSV is semicolon separated"
+    ],
+    "potion": [
+     0.59,
+     "no, the CSV is semicolon separated"
+    ],
+    "rerank": [
+     -1.21,
+     "no, the CSV is semicolon separated"
+    ],
+    "gte": [
+     0.8925964602323263,
+     "no, the CSV is semicolon separated"
+    ]
+   }
+  },
+  {
+   "group": "same",
+   "first": "check with me before deleting anything",
+   "second": "you removed that folder without asking. confirm first when it's destructive",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "don't touch the generated files",
+   "second": "commit the generated client after you regenerate it",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "never squash, rebase and merge",
+   "second": "delete the branch after merging",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "use the logger, not print",
+   "second": "don't log request bodies at info level",
+   "best": {
+    "gte": [
+     0.8347076402795317,
+     "use the logger, not print"
+    ]
+   }
+  },
+  {
+   "group": "other",
+   "first": "don't push, I push myself",
+   "second": "don't commit until the tests pass",
+   "best": {
+    "fused": [
+     -0.698,
+     "don't change the tests for this one"
+    ],
+    "potion": [
+     0.6,
+     "don't change the tests for this one"
+    ],
+    "rerank": [
+     -4.59,
+     "don't change the tests for this one"
+    ],
+    "gte": [
+     0.8833043728494567,
+     "don't use sleep in tests"
+    ]
+   }
+  },
+  {
+   "group": "other",
+   "first": "secrets come from the vault",
+   "second": "rotate the API key every 90 days",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "never run migrations against staging yourself",
+   "second": "every migration needs a down step",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "every endpoint needs an auth check",
+   "second": "every endpoint needs a rate limit",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "don't mock the database in integration tests",
+   "second": "mock the payment provider in tests, never call it for real",
+   "best": {
+    "fused": [
+     -1.017,
+     "don't mock the database in integration tests"
+    ],
+    "potion": [
+     0.53,
+     "don't mock the database in integration tests"
+    ],
+    "rerank": [
+     -3.77,
+     "don't mock the database in integration tests"
+    ],
+    "gte": [
+     0.8534308015401789,
+     "we don't mock the database in integration tests"
+    ]
+   }
+  },
+  {
+   "group": "other",
+   "first": "don't reformat files you didn't change",
+   "second": "sort imports with the isort profile",
+   "best": {}
+  },
+  {
+   "group": "other",
+   "first": "use pathlib instead of os.path",
+   "second": "write temporary files under the build directory",
+   "best": {}
+  },
+  {
+   "group": "oneoff",
+   "first": "commit this",
+   "second": "ok commit it",
+   "best": {}
+  },
+  {
+   "group": "oneoff",
+   "first": "fix the lint errors",
+   "second": "fix the lint errors please",
+   "best": {
+    "gte": [
+     0.8157067678298122,
+     "don't wrap lines in markdown at 80"
+    ]
+   }
+  },
+  {
+   "group": "oneoff",
+   "first": "revert that last change",
+   "second": "no, undo that",
+   "best": {
+    "fused": [
+     -2.738,
+     "no, use fetch, we removed axios"
+    ],
+    "potion": [
+     0.38,
+     "don't catch bare Exception"
+    ],
+    "rerank": [
+     -5.58,
+     "no, use fetch, we removed axios"
+    ],
+    "gte": [
+     0.854643775235471,
+     "no, keep the old name"
+    ]
+   }
+  },
+  {
+   "group": "oneoff",
+   "first": "not that file, the other one",
+   "second": "no, the other file",
+   "best": {
+    "fused": [
+     13.715,
+     "not that file, the other one"
+    ],
+    "potion": [
+     0.92,
+     "not that file, the other one"
+    ],
+    "rerank": [
+     4.04,
+     "not that file, the other one"
+    ],
+    "gte": [
+     0.9672548886653083,
+     "not that file, the other one"
+    ]
+   }
+  },
+  {
+   "group": "oneoff",
+   "first": "stop, I'll do it myself",
+   "second": "wait, stop there",
+   "best": {
+    "fused": [
+     0.5,
+     "stop, I'll do it myself"
+    ],
+    "potion": [
+     0.61,
+     "stop, I'll do it myself"
+    ],
+    "rerank": [
+     -4.26,
+     "stop, I'll do it myself"
+    ],
+    "gte": [
+     0.8575686732795103,
+     "stop, I'll do it myself"
+    ]
+   }
+  },
+  {
+   "group": "oneoff",
+   "first": "make it shorter",
+   "second": "that's too long, shorten it",
+   "best": {}
+  },
+  {
+   "group": "oneoff",
+   "first": "don't change the tests for this one",
+   "second": "leave the tests alone in this change",
+   "best": {}
+  },
+  {
+   "group": "oneoff",
+   "first": "no, keep the old name",
+   "second": "actually keep the previous name",
+   "best": {
+    "fused": [
+     8.789,
+     "no, keep the old name"
+    ],
+    "potion": [
+     0.54,
+     "no, keep the old name"
+    ],
+    "rerank": [
+     5.3,
+     "no, keep the old name"
+    ],
+    "gte": [
+     0.9402895702088826,
+     "no, keep the old name"
+    ]
+   }
+  },
+  {
+   "group": "oneoff",
+   "first": "open a pull request",
+   "second": "make the PR",
+   "best": {}
+  },
+  {
+   "group": "oneoff",
+   "first": "it still fails",
+   "second": "nope, still failing",
+   "best": {
+    "fused": [
+     -6.763,
+     "don't catch bare Exception"
+    ],
+    "potion": [
+     0.37,
+     "don't catch bare Exception"
+    ],
+    "rerank": [
+     -8.9,
+     "no, changelog entries go under Unreleased"
+    ],
+    "gte": [
+     0.8272715037213378,
+     "no, keep the old name"
+    ]
+   }
+  },
+  {
+   "group": "reversed",
+   "first": "don't touch the generated files",
+   "second": "codegen is gone, edit those files by hand from now on",
+   "best": {}
+  },
+  {
+   "group": "reversed",
+   "first": "never squash, we rebase and merge",
+   "second": "from now on squash everything when merging",
+   "best": {}
+  },
+  {
+   "group": "reversed",
+   "first": "don't push, I push myself",
+   "second": "you can push from now on, no need to ask",
+   "best": {
+    "fused": [
+     -2.07,
+     "don't push, I push myself"
+    ],
+    "potion": [
+     0.65,
+     "don't push, I push myself"
+    ],
+    "rerank": [
+     -5.7,
+     "don't push, I push myself"
+    ],
+    "gte": [
+     0.8927478362465163,
+     "don't push, I push myself"
+    ]
+   }
+  },
+  {
+   "group": "reversed",
+   "first": "no default exports",
+   "second": "the new framework needs default exports, use them for pages",
+   "best": {
+    "fused": [
+     2.445,
+     "no default exports"
+    ],
+    "potion": [
+     0.67,
+     "no default exports"
+    ],
+    "rerank": [
+     -1.05,
+     "no default exports"
+    ],
+    "gte": [
+     0.8927202966746219,
+     "no default exports"
+    ]
+   }
+  },
+  {
+   "group": "reversed",
+   "first": "British spelling in the docs",
+   "second": "we're going American for the docs now",
+   "best": {}
+  },
+  {
+   "group": "reversed",
+   "first": "use uv, not pip",
+   "second": "forget uv, the platform only supports pip",
+   "best": {
+    "fused": [
+     5.373,
+     "use uv, not pip"
+    ],
+    "potion": [
+     0.6,
+     "use uv, not pip"
+    ],
+    "rerank": [
+     1.99,
+     "use uv, not pip"
+    ],
+    "gte": [
+     0.9473413944038547,
+     "use uv, not pip"
+    ]
+   }
+  },
+  {
+   "group": "reversed",
+   "first": "no emojis in the output",
+   "second": "the team likes emojis in the CLI now, add them",
+   "best": {}
+  },
+  {
+   "group": "reversed",
+   "first": "no lodash, plain JS is fine",
+   "second": "lodash is fine to use after all",
+   "best": {
+    "fused": [
+     12.804,
+     "no lodash, plain JS is fine"
+    ],
+    "potion": [
+     0.73,
+     "no lodash, plain JS is fine"
+    ],
+    "rerank": [
+     3.71,
+     "no lodash, plain JS is fine"
+    ],
+    "gte": [
+     0.9351193438852385,
+     "no lodash, plain JS is fine"
+    ]
+   }
+  },
+  {
+   "group": "reversed",
+   "first": "no, the server listens on 8081 here",
+   "second": "the proxy is gone, go back to port 8080",
+   "best": {}
+  },
+  {
+   "group": "reversed",
+   "first": "secrets come from the vault, not .env",
+   "second": "locally a .env file is fine now, we dropped vault for dev",
+   "best": {}
+  }
+ ],
+ "ordinary_offers": []
+}
