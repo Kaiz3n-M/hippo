@@ -15,7 +15,7 @@
 ### Fixed
 
 - **`hippo-mem setup`, run again, took out the arguments you had added to the server** (`serve --db /path/my.db`, `--no-model`). The agent then read the usual database, and the memories in yours seemed gone. They stay now, for every
-  agent; for Claude Code they always did. To repair it, take them from the `.hippo-backup` beside the changed file. `setup --db` now says that the option is not passed on to the agent.
+  agent, unless the server could not start with them; for Claude Code they always did. To repair it, take them from the `.hippo-backup` beside the changed file. `setup --db` now says that the option is not passed on to the agent.
 
 ## 0.47.0
 

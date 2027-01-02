@@ -2301,14 +2301,20 @@ pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value 
 
 /// The fields of `entry`, with the arguments that ours had in the config: what the
 /// user added there (`--db`) stays, as without it the agent would read another store.
-/// OpenCode has program and arguments in one list.
+/// OpenCode has program and arguments in one list. Not what the server can't start with.
 fn keeping_args(entry: &Value, had: &Value) -> serde_json::Map<String, Value> {
-    let serves = |v: &&Value| v.as_array().is_some_and(|a| a.iter().any(|x| x == "serve"));
+    let serves = |from: usize| {
+        move |v: &&Value| {
+            let words =
+                v.as_array().map(|a| a.iter().skip(from).map(Value::as_str).collect::<Option<Vec<_>>>());
+            words.flatten().is_some_and(|w| crate::serves(&w))
+        }
+    };
     let mut e = entry.as_object().cloned().unwrap_or_default();
-    if let (Some(now), Some(was)) = (e.get_mut("args"), had.get("args").filter(serves)) {
+    if let (Some(now), Some(was)) = (e.get_mut("args"), had.get("args").filter(serves(0))) {
         *now = was.clone();
     }
-    let was = had.get("command").filter(serves).and_then(Value::as_array);
+    let was = had.get("command").filter(serves(1)).and_then(Value::as_array);
     if let (Some(Value::Array(now)), Some(was)) = (e.get_mut("command"), was) {
         now.truncate(1);
         now.extend(was.iter().skip(1).cloned());
@@ -2361,7 +2367,8 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
         let args_ok = h
             .get("args")
             .and_then(Item::as_array)
-            .is_some_and(|a| a.iter().any(|v| v.as_str() == Some("serve")));
+            .and_then(|a| a.iter().map(|v| v.as_str()).collect::<Option<Vec<_>>>())
+            .is_some_and(|a| crate::serves(&a));
         if !args_ok {
             h.insert("args", value(Array::from_iter(["serve"])));
         }
@@ -4173,6 +4180,12 @@ mod tests {
                 assert_eq!((&e["args"], &e["env"]["A"]), (&own, &json!("1")), "{e}");
                 assert_eq!(e["command"], "/opt/bin/hippo");
             }
+        }
+        // With these the server would not start.
+        for args in [json!(["serve", "--db"]), json!(["serve", "--gone-flag"]), json!(["serve", "serve"])] {
+            let had = json!({"mcpServers": {"hippo-mem": {"command": "/opt/bin/hippo-mem", "args": args}}});
+            let now = with_server(had, "mcpServers", Some(server_entry(exe, json!({}))));
+            assert_eq!(now["mcpServers"]["hippo-mem"]["args"], json!(["serve"]));
         }
         let had = r#"{"mcp": {"hippo-mem": {"type": "local", "command": ["/old/hippo-mem", "serve", "--db", "/my.db"]}}}"#;
         let entry = json!({"type": "local", "command": ["/opt/bin/hippo", "serve"]});

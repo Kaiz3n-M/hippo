@@ -279,6 +279,12 @@ enum ExportAs {
     Skills,
 }
 
+/// Whether our server starts with these arguments.
+fn serves(args: &[&str]) -> bool {
+    let all = std::iter::once("hippo-mem").chain(args.iter().copied());
+    Cli::try_parse_from(all).is_ok_and(|c| matches!(c.cmd, Cmd::Serve { .. }))
+}
+
 #[derive(Subcommand)]
 enum Cmd {
     /// See what hippo does, on a throwaway store: nothing of yours is read.

@@ -4580,12 +4580,16 @@ impl Engine {
 
     /// The best match for `text`, which memory `id` says already, among those saved
     /// after that one and worded like it: the user may have gone back to the older.
-    pub fn saved_since(&mut self, ns: &str, text: &str, id: i64) -> Result<Option<(i64, String)>> {
+    /// Not one that ends: it holds beside a lasting one, not in its place.
+    pub fn saved_since(&mut self, ns: &str, text: &str, id: i64) -> Result<Option<Memory>> {
         let (hits, close) = self.recall_asked(&[ns], text, 10, false)?;
-        let found = hits.into_iter().chain(close.hits).map(|h| h.memory).find(|m| {
-            m.id > id && !crate::stack::is_fact(m.key.as_deref()) && crate::past::worded_alike(&m.text, text)
-        });
-        Ok(found.map(|m| (m.id, m.text)))
+        let ending = self.expiring_ids()?;
+        Ok(hits.into_iter().chain(close.hits).map(|h| h.memory).find(|m| {
+            m.id > id
+                && !ending.contains(&m.id)
+                && !crate::stack::is_fact(m.key.as_deref())
+                && crate::past::worded_alike(&m.text, text)
+        }))
     }
 
     /// `f` in one write transaction (the one that is open, if any), so that

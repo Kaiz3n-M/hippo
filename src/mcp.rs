@@ -1783,13 +1783,21 @@ impl Hippo {
             if key.is_none() && o.superseded.is_empty() && shown_expiry.is_never() {
                 match e.saved_since(&ns, &a.text, d) {
                     Ok(None) => {}
-                    Ok(Some((id, text))) => s.push_str(&format!(
-                        "\nsaved after it, similar #{id}{}: {}\n(if only one of them can hold, say which: if #{id} is \
-                         out of date, call remember again the same way with replaces={id}; if #{d} is, call it with the \
-                         text of #{id} and replaces={d})",
-                        paths::shown(e.conn(), id),
-                        similar_text(&e, id, &text)
-                    )),
+                    Ok(Some(m)) => {
+                        let id = m.id;
+                        // Without its key it would be saved once more, beside itself.
+                        let key = m
+                            .key
+                            .as_deref()
+                            .map_or(String::new(), |k| format!(", its key {:?}", secrets::redact(k).0));
+                        s.push_str(&format!(
+                            "\nsaved after it, similar #{id}{}: {}\n(if only one of them can hold, say which: if \
+                             #{id} is out of date, call remember again the same way with replaces={id}; if #{d} is, \
+                             call it with the text of #{id}{key} and replaces={d})",
+                            paths::shown(e.conn(), id),
+                            similar_text(&e, id, &m.text)
+                        ));
+                    }
                     Err(x) => eprintln!("hippo-mem: what was saved after #{d}: {x:#}"),
                 }
             }
@@ -2320,6 +2328,17 @@ mod tests {
         let r = save(&h, json!({"text": "We use pnpm in this repo.", "replaces": 1})).await;
         assert!(r.contains("already known as #3, replaced #1") && !r.contains("saved after"), "{r}");
         assert!(only(save(&h, json!({"text": "We use pnpm in this repo."})).await, "already known as #3"));
+        // With its key, or a copy without one would stay when the key gets a new value.
+        save(&h, json!({"text": "CI runs on Jenkins."})).await;
+        save(&h, json!({"text": "CI runs on GitHub Actions.", "key": "ci"})).await;
+        let r = save(&h, json!({"text": "CI runs on Jenkins."})).await;
+        assert!(r.contains("with the text of #5, its key ") && r.contains(" and replaces=4)"), "{r}");
+        let r = save(&h, json!({"text": "CI runs on GitHub Actions.", "key": "ci", "replaces": 4})).await;
+        assert!(r.contains("already known as #5, replaced #4"), "{r}");
+        // What holds for a while only takes no lasting note's place.
+        save(&h, json!({"text": "The office opens at nine."})).await;
+        save(&h, json!({"text": "The office opens at ten.", "expires": "3d"})).await;
+        assert!(only(save(&h, json!({"text": "The office opens at nine."})).await, "already known as #6"));
     }
 
     #[tokio::test]
