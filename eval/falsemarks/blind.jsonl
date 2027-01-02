@@ -1,0 +1,160 @@
+{"id": "b001", "old": "Terraform modules live in the infra/ folder.", "new": "Moved all the Terraform modules under platform/terraform.", "want": true}
+{"id": "b002", "old": "Deploys to staging need one approval.", "new": "Staging deploys require two approvals as of the new policy.", "want": true}
+{"id": "b003", "old": "Docker images are pushed to Docker Hub.", "new": "Our build now publishes images to GHCR instead.", "want": true}
+{"id": "b004", "old": "Commit messages must start with the Jira ticket number.", "new": "New rule for commits: Conventional Commits prefix first, ticket number goes in the footer.", "want": true}
+{"id": "b005", "old": "We host the marketing site on Netlify.", "new": "The marketing site got moved over to Cloudflare Pages last night.", "want": true}
+{"id": "b006", "old": "DB connection pool max is 20.", "new": "pool size -> 50 (pgbouncer can take it)", "want": true}
+{"id": "b007", "old": "Nightly backup job runs at 02:00 UTC.", "new": "Rescheduled the nightly backup to 04:30 UTC.", "want": true}
+{"id": "b008", "old": "Our domain registrar is Namecheap.", "new": "DNS hosting moved to Route 53; the domains themselves are still registered where they were.", "want": false}
+{"id": "b009", "old": "Metrics are scraped every 60 seconds.", "new": "Dashboard auto-refresh in Grafana is set to 5 minutes now.", "want": false}
+{"id": "b010", "old": "Analytics events are written to BigQuery.", "new": "Finance reports now pull from Snowflake rather than the old MySQL replica.", "want": false}
+{"id": "b011", "old": "Lambda memory for the thumbnailer is 512 MB.", "new": "Thumbnailer kept OOMing so it has 1536 MB now.", "want": true}
+{"id": "b012", "old": "The weekly demo is hosted by Anneliese.", "new": "Anneliese stopped running retros, Ravindra facilitates them now.", "want": false}
+{"id": "b013", "old": "Sprint planning is every other Monday.", "new": "Sprint planning moved to Wednesdays, still fortnightly.", "want": true}
+{"id": "b014", "old": "API requests time out after 30 seconds.", "new": "I raised the API request timeout to 90s because the export endpoint kept failing.", "want": true}
+{"id": "b015", "old": "Background jobs go through RabbitMQ.", "new": "Upgraded RabbitMQ to 3.13 over the weekend, jobs flowing as before.", "want": false}
+{"id": "b016", "old": "We squash-merge all pull requests.", "new": "CI now runs on draft pull requests as well.", "want": false}
+{"id": "b017", "old": "The design files are in Sketch.", "new": "Design has fully migrated to Figma; the Sketch files are frozen and outdated.", "want": true}
+{"id": "b018", "old": "The cron scheduler is a single EC2 box called tick-01.", "new": "tick-01 is terminated; Kubernetes CronJobs do all the scheduling now.", "want": true}
+{"id": "b019", "old": "Access tokens last 15 minutes.", "new": "Refresh tokens now last 60 days instead of 30.", "want": false}
+{"id": "b020", "old": "We use Terraform for infrastructure.", "new": "A vendor pitched us Pulumi on Monday; we said we'd think about it.", "want": false}
+{"id": "b021", "old": "Access tokens last 15 minutes.", "new": "Changed access token lifetime from 15 to 60 minutes.", "want": true}
+{"id": "b022", "old": "The rate limit is 100 requests per minute per API key.", "new": "Per-key throttle is 300 req/min now.", "want": true}
+{"id": "b023", "old": "Production secrets are stored in AWS Secrets Manager.", "new": "For local development, .env files got replaced by the 1Password CLI.", "want": false}
+{"id": "b024", "old": "The contact form is protected by reCAPTCHA.", "new": "Swapped the contact form's captcha over to Cloudflare Turnstile.", "want": true}
+{"id": "b025", "old": "Use make test to run the test suite.", "new": "make lint now calls ruff instead of flake8.", "want": false}
+{"id": "b026", "old": "Sprint planning is on Mondays.", "new": "This Monday's planning ran long, we never got to the estimates.", "want": false}
+{"id": "b027", "old": "The job queue is Sidekiq.", "new": "Oyelaran offered to prototype GoodJob as a Sidekiq replacement; nothing decided.", "want": false}
+{"id": "b028", "old": "CI for the Lanternfish repo runs on CircleCI.", "new": "Lanternfish pipelines are GitHub Actions these days, the CircleCI config is deleted.", "want": true}
+{"id": "b029", "old": "Nginx sits in front of the app servers.", "new": "Caddy took nginx's place as the reverse proxy for the app servers.", "want": true}
+{"id": "b030", "old": "We use Prettier with single quotes in the dashboard.", "new": "Dashboard style flipped to double quotes, Prettier config changed accordingly.", "want": true}
+{"id": "b031", "old": "CSV exports use semicolons as the delimiter.", "new": "Exports are comma-separated now, customers complained about the semicolons.", "want": true}
+{"id": "b032", "old": "The API is written against Django 4.2.", "new": "Ticket opened to evaluate upgrading to Django 5; not scheduled yet.", "want": false}
+{"id": "b033", "old": "The production database is Postgres on RDS.", "new": "Our CI test database was switched from SQLite to Postgres.", "want": false}
+{"id": "b034", "old": "Priyanka owns the billing service.", "new": "Priyanka handed the notification service to Dashiell.", "want": false}
+{"id": "b035", "old": "The mobile team's lead is Saoirse.", "new": "Matthias is the new lead of the platform team.", "want": false}
+{"id": "b036", "old": "Nginx sits in front of the app servers.", "new": "The static landing page dropped nginx and is served straight from CloudFront.", "want": false}
+{"id": "b037", "old": "Max upload size for attachments is 10 MB.", "new": "Avatar images are now capped at 2 MB, down from 5.", "want": false}
+{"id": "b038", "old": "The default branch of the SDK repo is main.", "new": "In the docs repo we renamed gh-pages to published.", "want": false}
+{"id": "b039", "old": "Python services target 3.10.", "new": "Bumped Poetry to 1.8 in all the Python services.", "want": false}
+{"id": "b040", "old": "Payments are processed by Stripe.", "new": "Payroll moved to Deel this month.", "want": false}
+{"id": "b041", "old": "Release branches are named release/x.y.", "new": "From 4.0 onward, release branches follow rel-YYYY-MM.", "want": true}
+{"id": "b042", "old": "Session cookies expire after 24 hours.", "new": "Security asked for shorter sessions, cookies now die after 8 hours.", "want": true}
+{"id": "b043", "old": "Production database is Postgres 14 on RDS.", "new": "RDS upgrade finished; prod is running Postgres 16 now.", "want": true}
+{"id": "b044", "old": "Logs ship to Loki.", "new": "Loki was down for an hour this morning, it's back and ingesting again.", "want": false}
+{"id": "b045", "old": "Our Kubernetes cluster runs 1.27.", "new": "Helm on the build runners was upgraded to 3.14.", "want": false}
+{"id": "b046", "old": "The health check path is /healthz.", "new": "The metrics endpoint is at /internal/metrics as of this release.", "want": false}
+{"id": "b047", "old": "Dependabot opens update PRs weekly.", "new": "Dialled Dependabot down to monthly, the noise was too much.", "want": true}
+{"id": "b048", "old": "Product decisions are recorded in Confluence.", "new": "We take meeting notes in Notion these days, bye Google Docs.", "want": false}
+{"id": "b049", "old": "The staging cluster is in eu-west-1.", "new": "Staging was rebuilt in eu-central-1 and the Ireland one torn down.", "want": true}
+{"id": "b050", "old": "Frontend unit tests use Jest.", "new": "Replaced Selenium with Playwright for the end-to-end tests.", "want": false}
+{"id": "b051", "old": "Dependabot opens update PRs weekly.", "new": "The security scan with Trivy now runs nightly instead of weekly.", "want": false}
+{"id": "b052", "old": "Coverage threshold to merge is 70%.", "new": "PRs are blocked under 85% coverage from now on.", "want": true}
+{"id": "b053", "old": "Session cookies expire after 24 hours.", "new": "Password reset links now stay valid for 2 hours rather than 24.", "want": false}
+{"id": "b054", "old": "The nightly ETL starts at 01:00.", "new": "The nightly ETL failed twice this week with a disk-full error; cleared the temp files.", "want": false}
+{"id": "b055", "old": "Deploys to production need two approvals.", "new": "Expense claims over 500 euros now need just one approval, down from two.", "want": false}
+{"id": "b056", "old": "the dev server listens on port 3000", "new": "dev server default is 5173 since the Vite switch", "want": true}
+{"id": "b057", "old": "Priyanka owns the billing service.", "new": "Handover done: billing is Tobiah's responsibility from today.", "want": true}
+{"id": "b058", "old": "The team writes code in VS Code with the shared devcontainer.", "new": "The shared editor setup is Zed now; we stopped maintaining the VS Code devcontainer.", "want": true}
+{"id": "b059", "old": "The webhook retries three times.", "new": "Webhook delivery now makes up to eight retry attempts with backoff.", "want": true}
+{"id": "b060", "old": "The support inbox is handled by Wendeline.", "new": "Wendeline passed the support inbox to Oyelaran.", "want": true}
+{"id": "b061", "old": "Release day is Thursday.", "new": "Last Thursday's release went out two hours late because of a flaky test.", "want": false}
+{"id": "b062", "old": "Product decisions are recorded in Confluence.", "new": "Decision records now go in docs/adr in the repo, not Confluence.", "want": true}
+{"id": "b063", "old": "The Kafka topic for orders has 6 partitions.", "new": "The clickstream topic went from 6 to 12 partitions.", "want": false}
+{"id": "b064", "old": "We deploy the API to Fly.io.", "new": "The Discord bot moved off Fly.io to a Hetzner VPS.", "want": false}
+{"id": "b065", "old": "The admin panel is reachable at admin.fernloop.com.", "new": "The status page got its own domain, status.fernloop.com.", "want": false}
+{"id": "b066", "old": "The mobile app's minimum iOS version is 15.", "new": "Raised the Android minSdk to 29.", "want": false}
+{"id": "b067", "old": "We pin Node to version 18 for the web app.", "new": "The internal CLI tool now requires Node 22.", "want": false}
+{"id": "b068", "old": "The health check path is /healthz.", "new": "Load balancer and app both use /status/live for health checks now.", "want": true}
+{"id": "b069", "old": "Error tracking for the API is in Sentry.", "new": "We turned on Sentry for the mobile app too, replacing Crashlytics there.", "want": false}
+{"id": "b070", "old": "Ingrid reviews all database migrations.", "new": "Ingrid no longer triages bug reports, that's Lorcan's job now.", "want": false}
+{"id": "b071", "old": "Docker images are pushed to GHCR.", "new": "Our npm packages are now published to GitHub Packages instead of npmjs.", "want": false}
+{"id": "b072", "old": "We pin Node to version 18 for the web app.", "new": "Bumped .nvmrc in the web app to 22.", "want": true}
+{"id": "b073", "old": "Use make test to run the test suite.", "new": "The Makefile is gone, run just test for the suite.", "want": true}
+{"id": "b074", "old": "The mobile team's lead is Saoirse.", "new": "Matthias has succeeded Saoirse as mobile lead.", "want": true}
+{"id": "b075", "old": "Redis cache TTL for product pages is 5 minutes.", "new": "Product page cache entries now expire after an hour.", "want": true}
+{"id": "b076", "old": "API requests time out after 30 seconds.", "new": "Database statement timeout is now 10 seconds.", "want": false}
+{"id": "b077", "old": "The mobile app's minimum iOS version is 15.", "new": "We dropped iOS 15; the mobile app requires 16 or later.", "want": true}
+{"id": "b078", "old": "The weekly demo is hosted by Anneliese.", "new": "Ravindra is running the weekly demo from here on.", "want": true}
+{"id": "b079", "old": "Mind the code freeze: it starts December 18.", "new": "Code freeze got pulled forward to December 11.", "want": true}
+{"id": "b080", "old": "Customer invoices are generated on the 1st of the month.", "new": "Vendor payments are now approved on the 15th rather than the 1st.", "want": false}
+{"id": "b081", "old": "CI jobs time out after 45 minutes.", "new": "Made the CI pipeline faster by caching node_modules, builds take 12 minutes now.", "want": false}
+{"id": "b082", "old": "Dashboards for latency are in Datadog.", "new": "We cancelled Datadog, latency graphs are in Grafana now.", "want": true}
+{"id": "b083", "old": "The search feature runs on Elasticsearch.", "new": "Search is served by Meilisearch these days, we retired the Elasticsearch nodes.", "want": true}
+{"id": "b084", "old": "The Windows build uses MSVC 2019.", "new": "macOS builds now use Xcode 16.", "want": false}
+{"id": "b085", "old": "Analytics events are written to BigQuery.", "new": "Event sink changed: analytics now lands in ClickHouse, nothing writes to BigQuery.", "want": true}
+{"id": "b086", "old": "Feature flags are managed in LaunchDarkly.", "new": "A/B test analysis moved from spreadsheets into Statsig; flags stay where they are.", "want": false}
+{"id": "b087", "old": "Static assets are served from an S3 bucket named pebble-assets.", "new": "Static assets come from the new pebble-cdn-prod bucket; pebble-assets is emptied.", "want": true}
+{"id": "b088", "old": "The support address is help@mossgate.dev.", "new": "Support replies now carry a satisfaction survey link in the footer.", "want": false}
+{"id": "b089", "old": "Our VPN is Tailscale.", "new": "The office wifi password was rotated, new one is in 1Password.", "want": false}
+{"id": "b090", "old": "Background jobs go through RabbitMQ.", "new": "We swapped RabbitMQ out for SQS as the job queue.", "want": true}
+{"id": "b091", "old": "Standup is at 9:30 every morning.", "new": "Backlog grooming got a new slot, Fridays at 2pm.", "want": false}
+{"id": "b092", "old": "Beta feedback calls are scheduled for 30 minutes.", "new": "heads up: beta feedback calls are 45 min slots from now on", "want": true}
+{"id": "b093", "old": "We release the web app on Tuesdays.", "new": "The mobile app release day changed from Tuesday to Friday.", "want": false}
+{"id": "b094", "old": "Lambda memory for the thumbnailer is 512 MB.", "new": "Gave the PDF renderer Lambda 2 GB, it was 1 GB.", "want": false}
+{"id": "b095", "old": "The design files are in Figma.", "new": "Architecture diagrams are Mermaid files in the repo now, Lucidchart is retired.", "want": false}
+{"id": "b096", "old": "The main dashboard is built with React.", "new": "If we ever rewrite the dashboard, Wendeline would like to try Svelte.", "want": false}
+{"id": "b097", "old": "The iOS builds are signed by Fenwick on his laptop.", "new": "Nobody signs iOS builds by hand anymore, Fastlane on the CI runner does it.", "want": true}
+{"id": "b098", "old": "The admin panel is reachable at admin.fernloop.com.", "new": "Admin panel moved behind ops.fernloop.com; the old hostname no longer resolves.", "want": true}
+{"id": "b099", "old": "Release branches are named release/x.y.", "new": "Feature branches must now be prefixed with the author's initials.", "want": false}
+{"id": "b100", "old": "Metrics are scraped every 60 seconds.", "new": "Prometheus scrape interval is down to 15s.", "want": true}
+{"id": "b101", "old": "The Kafka topic for orders has 6 partitions.", "new": "Repartitioned the orders topic to 24.", "want": true}
+{"id": "b102", "old": "Nightly backup job runs at 02:00 UTC.", "new": "The search reindex was rescheduled to 02:00 UTC.", "want": false}
+{"id": "b103", "old": "The payments code is in services/payments.", "new": "Added a README and more tests under services/payments.", "want": false}
+{"id": "b104", "old": "We squash-merge all pull requests.", "new": "Merge policy changed: rebase and merge only, squashing is disabled on the repo.", "want": true}
+{"id": "b105", "old": "DB connection pool max is 20.", "new": "HTTP keep-alive pool for the partner client is capped at 50 now.", "want": false}
+{"id": "b106", "old": "The smoke tests are written in Cypress.", "new": "Rewrote the smoke suite in Playwright and deleted the Cypress one.", "want": true}
+{"id": "b107", "old": "Max upload size for attachments is 10 MB.", "new": "Attachments can be up to 25 MB now.", "want": true}
+{"id": "b108", "old": "We host the marketing site on Netlify.", "new": "The docs site moved from Netlify to GitHub Pages.", "want": false}
+{"id": "b109", "old": "Application logs are kept for 14 days.", "new": "Legal wants a longer trail, so app log retention is now 90 days.", "want": true}
+{"id": "b110", "old": "The changelog is maintained by hand in CHANGELOG.md.", "new": "release-please generates CHANGELOG.md now, don't edit it manually.", "want": true}
+{"id": "b111", "old": "Use yarn to install dependencies in the storefront.", "new": "Storefront is on pnpm now, please don't run yarn there anymore.", "want": true}
+{"id": "b112", "old": "Terraform modules live in the infra/ folder.", "new": "The Helm charts were moved out of infra/ into their own deploy/ folder.", "want": false}
+{"id": "b113", "old": "Our Kubernetes cluster runs 1.27.", "new": "Control plane and nodes are both at 1.30 after the weekend.", "want": true}
+{"id": "b114", "old": "The changelog is maintained by hand in CHANGELOG.md.", "new": "API reference docs are now auto-generated from the OpenAPI spec.", "want": false}
+{"id": "b115", "old": "Our VPN is OpenVPN.", "new": "Everyone's been moved to Tailscale and the OpenVPN server is gone.", "want": true}
+{"id": "b116", "old": "Our primary datastore is MongoDB.", "new": "Proposal from Dashiell: migrate to Postgres someday, needs an RFC first.", "want": false}
+{"id": "b117", "old": "Application logs are kept for 14 days.", "new": "Audit log retention went up to one year; application logs are unaffected.", "want": false}
+{"id": "b118", "old": "Linting for the Go code uses golangci-lint.", "new": "Switched the TypeScript packages from ESLint to Biome.", "want": false}
+{"id": "b119", "old": "CSV exports use semicolons as the delimiter.", "new": "CSV exports now include a header row with column names.", "want": false}
+{"id": "b120", "old": "The default branch is master.", "new": "Heads up, the default branch got renamed to main.", "want": true}
+{"id": "b121", "old": "We host the repos on GitHub.", "new": "We might look at GitLab next year if pricing keeps climbing.", "want": false}
+{"id": "b122", "old": "Transactional email is sent through SendGrid.", "new": "The newsletter switched from Mailchimp to Buttondown.", "want": false}
+{"id": "b123", "old": "The public API rate limit is 100 requests per minute per key.", "new": "Login attempts are now limited to 10 per minute per IP.", "want": false}
+{"id": "b124", "old": "Password minimum length is 8 characters.", "new": "Signup now rejects passwords shorter than 12 characters.", "want": true}
+{"id": "b125", "old": "Our domain registrar is GoDaddy.", "new": "Domain transfers are through, everything is registered at Porkbun now.", "want": true}
+{"id": "b126", "old": "Customer data is hosted in the US region.", "new": "All customer data has been relocated to the Frankfurt region.", "want": true}
+{"id": "b127", "old": "Dashboards for latency are in Datadog.", "new": "Ditched Pingdom, Better Stack does our uptime alerting now.", "want": false}
+{"id": "b128", "old": "The GraphQL server is Apollo.", "new": "GraphQL Yoga has replaced Apollo Server in the gateway code.", "want": true}
+{"id": "b129", "old": "The web app requires Node 20 or newer.", "new": "Tested the web app on Node 22 locally, works fine; requirement stays at 20+.", "want": false}
+{"id": "b130", "old": "Casimir maintains the deploy scripts.", "new": "Casimir is on holiday next week, ping him after the 14th about the deploy scripts.", "want": false}
+{"id": "b131", "old": "The office hours for API questions are Friday afternoons.", "new": "API office hours are Tuesday mornings going forward.", "want": true}
+{"id": "b132", "old": "Python services target 3.10.", "new": "All Python services are on 3.12 after this sprint's upgrade.", "want": true}
+{"id": "b133", "old": "Our error budget review is chaired by Oyelaran.", "new": "The incident postmortem template got a new section for customer impact.", "want": false}
+{"id": "b134", "old": "Line length limit is 80 characters in Python files.", "new": "Team agreed on 100 columns for Python; ruff config updated to match.", "want": true}
+{"id": "b135", "old": "Linting for the Go code uses golint.", "new": "golint is deprecated so Go linting is done by golangci-lint now.", "want": true}
+{"id": "b136", "old": "Backups are retained for 30 days.", "new": "Restored yesterday's backup into a scratch database to verify it, all good.", "want": false}
+{"id": "b137", "old": "Stripe is our payment provider.", "new": "Stripe's API version in our client was bumped to the latest release.", "want": false}
+{"id": "b138", "old": "Lorcan is the security contact.", "new": "Lorcan gave a nice talk about threat modelling at the Friday meetup.", "want": false}
+{"id": "b139", "old": "Customer invoices are generated on the 1st of the month.", "new": "Invoice run now happens on the 5th, finance asked for the buffer.", "want": true}
+{"id": "b140", "old": "Feature flags are managed in LaunchDarkly.", "new": "We've replaced LaunchDarkly with a self-hosted Unleash for all flags.", "want": true}
+{"id": "b141", "old": "Payments are processed by Braintree.", "new": "The Stripe cutover is complete and no charges go through Braintree.", "want": true}
+{"id": "b142", "old": "Hyacinth is the on-call contact for the data pipeline.", "new": "Benedek took over the payments on-call rotation from Quentin.", "want": false}
+{"id": "b143", "old": "Secrets are stored in AWS Secrets Manager.", "new": "Every secret has been migrated into HashiCorp Vault, which is the only source now.", "want": true}
+{"id": "b144", "old": "The Windows build uses MSVC 2019.", "new": "Windows builds compile with the 2022 toolset as of today.", "want": true}
+{"id": "b145", "old": "Our public docs are at docs.quillbarn.io.", "new": "Public docs now resolve at quillbarn.io/help; the old subdomain just redirects.", "want": true}
+{"id": "b146", "old": "The search feature runs on Elasticsearch.", "new": "For searching logs we dropped Elasticsearch in favour of Loki.", "want": false}
+{"id": "b147", "old": "Coverage threshold to merge is 70%.", "new": "Lighthouse performance score must now be at least 90 to merge.", "want": false}
+{"id": "b148", "old": "Error tracking for the API is in Rollbar.", "new": "API exceptions report to Sentry since yesterday's deploy, Rollbar is switched off.", "want": true}
+{"id": "b149", "old": "Frontend unit tests use Jest.", "new": "Finished porting every frontend unit test to Vitest and removed Jest.", "want": true}
+{"id": "b150", "old": "We deploy the API to Heroku.", "new": "The API lives on Fly.io now.", "want": true}
+{"id": "b151", "old": "The webhook retries three times.", "new": "Webhook payloads are now signed with HMAC-SHA256.", "want": false}
+{"id": "b152", "old": "Transactional email is sent through SendGrid.", "new": "Password resets and receipts all leave via Postmark now; SendGrid account is closed.", "want": true}
+{"id": "b153", "old": "Redis cache TTL for product pages is 5 minutes.", "new": "Session entries in Redis now expire after two hours instead of one.", "want": false}
+{"id": "b154", "old": "Ingrid reviews all database migrations.", "new": "Migration reviews go to Casimir now that Ingrid is on the search team.", "want": true}
+{"id": "b155", "old": "The smoke tests are written in Playwright.", "new": "Smoke tests now also run after every staging deploy, not just nightly.", "want": false}
+{"id": "b156", "old": "Standup is at 9:30 every morning.", "new": "Starting this week standup happens at 10:15.", "want": true}
+{"id": "b157", "old": "We release on Tuesdays.", "new": "Release day has shifted to Thursday.", "want": true}
+{"id": "b158", "old": "The staging cluster is in eu-west-1.", "new": "We added a second production region in ap-southeast-2.", "want": false}
+{"id": "b159", "old": "Hyacinth is the on-call contact for the data pipeline.", "new": "For data pipeline pages, call Benedek; he took that rotation over permanently.", "want": true}
+{"id": "b160", "old": "the dev server listens on port 3000", "new": "moved the local Grafana from 3000 to 3001 so it stops clashing with the dev server", "want": false}

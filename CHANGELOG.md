@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A note was marked "superseded" by a change of something else.** With "the image resizer runs on Hetzner" saved, "we moved the admin panel from Hetzner to Render" marked it, because both values are hosts. Now a change that says what moved
+  marks only notes on that. In 16 pairs built to hold this trap 12 were marked before and none is now; no true mark is lost in our sets. On 160 pairs by a stranger it makes little difference (3 false marks before, 2 now), which misses the
+  bar we had set.
+
+### Corrected
+
+- **Most changes in natural wordings are not recognised.** On those 160 pairs "superseded by" came at 3 of 80 true changes ("billing is Tobiah's responsibility from today"). Our earlier, better figure was from pairs by the author of the
+  patterns. Both notes are shown with their dates all the same, and a new value under the same key replaces the old one as before. See [eval/falsemarks](eval/falsemarks/RESULT.md).
+
 ## 0.49.0
 
 ### Fixed
