@@ -256,7 +256,7 @@ struct Cli {
     /// Project namespace. "auto" (default) is the enclosing git repository
     /// (see `hippo-mem project`), or "default" outside one. Recall also searches
     /// "global".
-    #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true)]
+    #[arg(long, short, env = "HIPPO_NAMESPACE", default_value = "auto", global = true, value_parser = not_blank)]
     namespace: String,
     /// Model mode (opt-in; CPU by default): see docs/configuration.md#model-mode.
     #[command(flatten)]
@@ -1653,6 +1653,12 @@ fn work_dir(dir: Option<&str>) -> PathBuf {
 /// The project of `dir` (the current directory by default): the namespace
 /// given with `--namespace`, or the one of the git repository around it (see
 /// `project`).
+/// A blank name is none: `HIPPO_NAMESPACE=` in a script, or `-n "$UNSET"`. Under it
+/// memories would be where no project sees them.
+fn not_blank(n: &str) -> Result<String, std::convert::Infallible> {
+    Ok(if n.trim().is_empty() { "auto" } else { n }.to_string())
+}
+
 fn find_project(conn: &rusqlite::Connection, n: &str, dir: Option<&str>) -> project::Project {
     if n != "auto" {
         return project::Project { ns: n.to_string(), place: None };
@@ -4152,7 +4158,8 @@ async fn run() -> Result<()> {
             }
             println!("db: {}\nembeddings: {embeddings}\nreranker: {reranker}", db_path(&cli).display());
             for (n, live, old) in engine.stats()? {
-                println!("{}: {live} live, {old} superseded", shell::seen(&n));
+                let n = if n.trim().is_empty() { shell::told(&n) } else { shell::seen(&n) };
+                println!("{n}: {live} live, {old} superseded");
             }
             if let Some(s) = usage {
                 println!("{s}");

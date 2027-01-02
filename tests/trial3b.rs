@@ -292,3 +292,15 @@ fn a_vault_of_notes_kept_in_git_is_read_whole_and_build_folders_are_named() {
     let out = t.run(&["import", "build"]);
     assert!(out.contains("imported 1 memories"), "{out}");
 }
+
+/// `HIPPO_NAMESPACE=` in a script, and `-n "$UNSET"`.
+#[test]
+fn a_blank_project_name_is_none() {
+    let t = Place::new("blank-name");
+    for (i, n) in ["", " "].iter().enumerate() {
+        let (ok, out) = t.try_run(&["-n", n, "remember", &format!("fact {i} of the shop")], b"");
+        assert!(ok, "{out}");
+    }
+    let (_, out) = t.try_run(&["list"], b"");
+    assert!(out.contains("fact 0 of the shop") && out.contains("fact 1 of the shop"), "{out}");
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **With `HIPPO_NAMESPACE` set but empty, or `-n ""`, memories were saved where no project shows them.** A blank name now counts as none, so the repository's own is used. What was saved that way is listed by
+  `hippo-mem stats` as `""`, and `hippo-mem project move --from ""`, run in the project, brings it back.
+
 ## 0.46.0
 
 ### Fixed
