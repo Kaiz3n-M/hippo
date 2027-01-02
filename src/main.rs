@@ -2672,6 +2672,13 @@ async fn run() -> Result<()> {
         return uninstall(&cli, data, dry_run);
     }
     if let Cmd::Setup { agent, yes, dry_run, no_hooks, remove } = cli.cmd {
+        // In the environment it may be there for the agent too.
+        if !remove && cli.db.is_some() && std::env::var_os("HIPPO_DB").is_none() {
+            eprintln!(
+                "hippo-mem: --db is for this command only: the agent will use the usual database, or the one that \
+                 HIPPO_DB names where the agent runs"
+            );
+        }
         let download = || {
             if cli.no_model {
                 return Ok(());

@@ -2290,13 +2290,30 @@ pub fn with_server(mut config: Value, key: &str, entry: Option<Value>) -> Value 
         servers.shift_remove(n);
     }
     if let Some(e) = entry {
-        whole.extend(e.as_object().cloned().unwrap_or_default());
+        whole.extend(keeping_args(&e, &Value::Object(whole.clone())));
         servers.insert(name, Value::Object(whole));
     }
     if servers.is_empty() {
         obj.remove(key);
     }
     config
+}
+
+/// The fields of `entry`, with the arguments that ours had in the config: what the
+/// user added there (`--db`) stays, as without it the agent would read another store.
+/// OpenCode has program and arguments in one list.
+fn keeping_args(entry: &Value, had: &Value) -> serde_json::Map<String, Value> {
+    let serves = |v: &&Value| v.as_array().is_some_and(|a| a.iter().any(|x| x == "serve"));
+    let mut e = entry.as_object().cloned().unwrap_or_default();
+    if let (Some(now), Some(was)) = (e.get_mut("args"), had.get("args").filter(serves)) {
+        *now = was.clone();
+    }
+    let was = had.get("command").filter(serves).and_then(Value::as_array);
+    if let (Some(Value::Array(now)), Some(was)) = (e.get_mut("command"), was) {
+        now.truncate(1);
+        now.extend(was.iter().skip(1).cloned());
+    }
+    e
 }
 
 /// The names setup gives our server; one the user added under another name
@@ -2344,7 +2361,7 @@ pub fn with_codex_server(text: &str, exe: &Path, add: bool) -> Result<String> {
         let args_ok = h
             .get("args")
             .and_then(Item::as_array)
-            .is_some_and(|a| a.len() == 1 && a.get(0).and_then(|v| v.as_str()) == Some("serve"));
+            .is_some_and(|a| a.iter().any(|v| v.as_str() == Some("serve")));
         if !args_ok {
             h.insert("args", value(Array::from_iter(["serve"])));
         }
@@ -2685,8 +2702,8 @@ pub fn keeping_server(text: &str, keys: &[&str], entry: Option<&Value>) -> Resul
     };
     let mut path = [keys, &[name.as_str()]].concat();
     match servers.get(&name) {
-        Some(Value::Object(_)) => {
-            for (field, value) in entry.as_object().into_iter().flatten() {
+        Some(had @ Value::Object(_)) => {
+            for (field, value) in &keeping_args(entry, had) {
                 path.push(field);
                 out = jsonc::set(&out, &path, value)?;
                 path.pop();
@@ -2697,7 +2714,7 @@ pub fn keeping_server(text: &str, keys: &[&str], entry: Option<&Value>) -> Resul
             let earlier = servers.as_object().into_iter().flatten();
             let mut earlier = earlier.filter(|(n, e)| ours_by_name(n) && namesake::is_our_server_json(e));
             let mut whole = earlier.next().and_then(|(_, e)| e.as_object().cloned()).unwrap_or_default();
-            whole.extend(entry.as_object().cloned().unwrap_or_default());
+            whole.extend(keeping_args(entry, &Value::Object(whole.clone())));
             out = jsonc::set(&out, &path, &Value::Object(whole))?;
         }
     }
@@ -4145,6 +4162,28 @@ mod tests {
             assert_eq!(with_server(added.clone(), key, Some(entry)), added);
             assert_eq!(with_server(added, key, None), mine);
         }
+        // What the user added behind `serve` stays, also where the program moved.
+        let own = json!(["serve", "--db", "/my.db"]);
+        for name in ["hippo-mem", "hippo"] {
+            let had =
+                json!({"mcpServers": {name: {"command": "/old/hippo-mem", "args": own, "env": {"A": "1"}}}});
+            let now = &with_server(had.clone(), "mcpServers", Some(server_entry(exe, json!({}))));
+            let text = keeping_server(&had.to_string(), &["mcpServers"], Some(&server_entry(exe, json!({}))));
+            for e in [now, &jsonc::parse(&text.unwrap()).unwrap()].map(|c| &c["mcpServers"]["hippo-mem"]) {
+                assert_eq!((&e["args"], &e["env"]["A"]), (&own, &json!("1")), "{e}");
+                assert_eq!(e["command"], "/opt/bin/hippo");
+            }
+        }
+        let had = r#"{"mcp": {"hippo-mem": {"type": "local", "command": ["/old/hippo-mem", "serve", "--db", "/my.db"]}}}"#;
+        let entry = json!({"type": "local", "command": ["/opt/bin/hippo", "serve"]});
+        let now = jsonc::parse(&keeping_server(had, &["mcp"], Some(&entry)).unwrap()).unwrap();
+        assert_eq!(now["mcp"]["hippo-mem"]["command"], json!(["/opt/bin/hippo", "serve", "--db", "/my.db"]));
+        let codex = "[mcp_servers.hippo-mem]\ncommand = \"/old/hippo-mem\"\nargs = [\"serve\", \"--db\", \"/my.db\"]\n";
+        let now = with_codex_server(codex, exe, true).unwrap();
+        assert!(
+            now.contains(r#"args = ["serve", "--db", "/my.db"]"#) && now.contains("/opt/bin/hippo"),
+            "{now}"
+        );
         let vs = server_entry(exe, json!({"type": "stdio"}));
         assert_eq!(vs.as_object().unwrap().keys().next().map(String::as_str), Some("type"));
     }
