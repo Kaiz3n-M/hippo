@@ -87,6 +87,7 @@ const MOVE: &[&str] = &[
     "moved", "move", "moving", "switched", "switch", "switching", "migrated", "migrate", "migrating",
     "changed", "change", "changing", "went", "upgraded", "upgrade", "upgrading", "downgraded", "transitioned",
     "converted", "ported", "swapped", "shifted", "relocated", "transferred", "moves", "switches", "migrates",
+    "raised", "lowered", "increased", "decreased", "reduced", "bumped", "extended", "shortened",
 ];
 
 /// Verbs of giving something up: "dropped A for B", "stopped using A".
@@ -220,7 +221,7 @@ fn bidden(t: &[Tok], i: usize) -> bool {
 #[rustfmt::skip]
 const DOES: &[&str] = &[
     "run", "runs", "ran", "live", "lives", "go", "goes", "use", "uses", "sit", "sits", "work", "works",
-    "sends", "stays", "having",
+    "sends", "stays", "having", "listens", "keeps", "kept", "stores", "needs",
 ];
 
 /// Who moved, where that says nothing of what: "the team moved from Jira".
@@ -311,6 +312,13 @@ pub fn change(text: &str) -> Option<Change> {
             let who = (0..i).rev().find(|&j| !any(&t[j], &["has", "have", "had", "is", "was", "will"]));
             c.to.extend(who.map_or(vec![], |j| phrase_before(&t, j + 1)));
             found = true;
+        } else if w == "swapped"
+            && let Some(x) = find(&t, i + 1, i + 7, &["for"])
+        {
+            c.from.extend(phrase_at(&t, i + 1));
+            c.to.extend(phrase_at(&t, x + 1));
+            c.what.extend(place(&t, x + 1));
+            found = true;
         } else if MOVE.contains(&w) {
             // "moved staging from Heroku to Fly.io", "switched to pnpm from npm",
             // "migrated off Mongo onto Postgres", "moved staging to Fly.io".
@@ -328,6 +336,9 @@ pub fn change(text: &str) -> Option<Change> {
             }
             if let Some(x) = to {
                 c.to.extend(phrase_at(&t, x + 1));
+                if from.is_none() {
+                    c.what.extend(moved(&t, i, x));
+                }
             }
             found = true;
         } else if w == "replaced" || w == "replace" || w == "replaces" || w == "superseded" {
@@ -391,8 +402,10 @@ pub fn change(text: &str) -> Option<Change> {
             c.to.extend(phrase_at(&t, i + 1));
             found = true;
         } else if w == "longer" && i > 0 && is(&t[i - 1], "no") {
-            // "no longer uses Jenkins", "staging no longer runs on Heroku".
-            c.from.extend(phrase_at(&t, i + 1));
+            // "no longer uses Jenkins", "staging no longer runs on Heroku",
+            // "no longer with Twilio".
+            let with = t.get(i + 1).is_some_and(|x| any(x, &["with", "through", "via", "by"]));
+            c.from.extend(phrase_at(&t, i + 1 + usize::from(with)));
             found = true;
         } else if w == "stopped" && i + 1 < t.len() {
             c.from.extend(phrase_at(&t, i + 1));
@@ -400,9 +413,18 @@ pub fn change(text: &str) -> Option<Change> {
         } else if w == "now" || w == "currently" || w == "nowadays" {
             // "staging now runs on Fly.io", "we're on Fly.io now": the new value
             // is what the clause says, past any marker.
+            if i > 0 && is(&t[i - 1], "from") && t.get(i + 1).is_some_and(|x| is(x, "on")) {
+                continue;
+            }
             let before = phrase_before(&t, i);
             let after = phrase_at(&t, i + 1);
             c.to.extend(if after.is_empty() { before } else { after });
+            // "… in Backblaze now, not in S3".
+            if let Some(j) = (i + 1..t.len()).find(|&j| is(&t[j], "not") && t[j - 1].is_none())
+                && clause(&t, j).len() <= 5
+            {
+                c.from.extend(phrase_at(&t, j + 1));
+            }
             found = true;
         } else if used_to(&t, i) {
             // "used to be on Heroku, now Fly.io": the old value, past the verb
@@ -422,6 +444,13 @@ pub fn change(text: &str) -> Option<Change> {
         (c.from.iter().cloned().collect(), c.to.iter().cloned().collect());
     c.from.retain(|w| !to.contains(w));
     c.to.retain(|w| !from.contains(w));
+    // "from 30 to 90 days", "1 approval instead of 2": the numbers are the
+    // values, the unit is in both.
+    let number = |w: &String| w.chars().all(|x| x.is_ascii_digit() || x == '.');
+    if c.from.iter().any(number) && c.to.iter().any(number) {
+        c.from.retain(number);
+        c.to.retain(number);
+    }
     Some(c)
 }
 
@@ -544,6 +573,12 @@ pub struct Facts {
     /// Developer tools it names, as (category, stems of the name, whether
     /// the name counts on its own: "Zed" is also an everyday word).
     tools: Vec<(usize, Vec<String>, bool)>,
+    /// What its first words name: "the session store" of "the session store
+    /// uses Redis".
+    head: Vec<String>,
+    /// Its numbers, each with the stems beside it: 7000 after "port", 14
+    /// before "days".
+    numbers: Vec<(String, Vec<String>)>,
     /// Its content stems in order, markers left out.
     terms: Vec<String>,
     /// Whose fact it is: a change says nothing about another's.
@@ -568,6 +603,8 @@ impl Facts {
             past: past_only(&m.text),
             pastish: has_past(&toks(&m.text)),
             subject: subject(&m.text),
+            head: thing(&toks(&m.text), 0, clause(&toks(&m.text), 0).end),
+            numbers: numbers(&m.text),
             short: m.text.split_whitespace().count() <= SHORT,
             tools: crate::glossary::tools_in(&m.text)
                 .into_iter()
@@ -609,12 +646,64 @@ fn on_subject(old: &Facts, new: &Facts) -> bool {
         && old.owner.same(&new.owner, &[])
 }
 
+/// The numbers of a text, each with the stems of the words beside it.
+fn numbers(text: &str) -> Vec<(String, Vec<String>)> {
+    let t = toks(text);
+    let digits = |w: &str| w.chars().all(|c| c.is_ascii_digit() || c == '.');
+    let beside = |j: Option<usize>| {
+        j.and_then(|j| t.get(j)?.as_deref()).filter(|w| !digits(w) && !CUT.contains(w)).map(stems)
+    };
+    (0..t.len())
+        .filter_map(|i| {
+            let w = t[i].as_deref().filter(|w| digits(w))?;
+            let near = [beside(i.checked_sub(1)), beside(Some(i + 1))];
+            Some((w.to_string(), near.into_iter().flatten().flatten().collect()))
+        })
+        .collect()
+}
+
+/// `new` gives a new value and doesn't say the old one: "the session store
+/// was migrated to Valkey", "the gateway now keeps its logs for 60 days".
+/// `old` is outdated by it where both begin with the same thing, and name
+/// another tool of one kind, or another number of one unit.
+fn given_anew(old: &Facts, new: &Facts) -> bool {
+    let Some(c) = new.change.as_ref().filter(|c| c.from.is_empty() && !c.to.is_empty()) else { return false };
+    // It doesn't name what it ends, so only what was saved before it can be that.
+    if (new.at, new.id) <= (old.at, old.id) || new.past || new.pastish {
+        return false;
+    }
+    if old.change.is_some() || old.head.is_empty() {
+        return false;
+    }
+    let what = if c.what.is_empty() { &new.head } else { &c.what };
+    let same: HashSet<&String> = what.iter().collect();
+    if same != old.head.iter().collect() || old.head.iter().all(|w| old.names.contains(w)) {
+        return false;
+    }
+    let tool = old.tools.iter().any(|(k, ot, oc)| {
+        !new.tools.iter().any(|(_, nt, _)| nt == ot)
+            && new
+                .tools
+                .iter()
+                .any(|(nk, nt, nc)| nk == k && (*oc || *nc) && !old.tools.iter().any(|(_, x, _)| x == nt))
+    });
+    let number = match (&old.numbers[..], &new.numbers[..]) {
+        ([(a, x)], [(b, y)]) => a != b && x.iter().any(|w| y.contains(w)),
+        _ => false,
+    };
+    tool || number
+}
+
 /// The strong case of `older_f`: `new` is a change away from a value `old`
 /// holds (all its words), and `old` doesn't hold the new value nor come from
 /// a later day, on the same subject.
 pub fn replaces(old: &Facts, new: &Facts) -> bool {
     if old.id == new.id {
         return false;
+    }
+    let in_order = old.past || old.at <= new.at || day::of(old.at) <= day::of(new.at);
+    if old.short && new.short && in_order && given_anew(old, new) && old.owner.same(&new.owner, &[]) {
+        return true;
     }
     let Some(c) = new.change.as_ref().filter(|_| old.short && new.short) else { return false };
     let (o, n) = (&old.subject, &new.subject);
@@ -642,7 +731,7 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
         && !c.to.iter().any(|w| o.contains(w))
         && shared_subject
         && old.owner.same(&new.owner, &c.from.iter().chain(&c.to).collect::<Vec<_>>())
-        && (old.past || old.at <= new.at || day::of(old.at) <= day::of(new.at))
+        && in_order
 }
 
 /// Whether `old` should follow `new` in a reply about the present: `new`
@@ -925,6 +1014,33 @@ mod tests {
         // Nobody says what moved, or only who did.
         assert!(marks("We use npm", "Switched from npm to pnpm"));
         assert!(marks("We track work in Jira", "The team moved from Jira to Linear for tracking work"));
+    }
+
+    #[test]
+    fn a_change_that_does_not_name_the_old_value() {
+        let marks = |old: &str, new: &str| older(&mem(1, old), &mem(2, new));
+        let port = "The billing service listens on port 7000";
+        assert!(marks(port, "The billing service moved to port 5000"));
+        assert!(!marks(port, "The audit service moved to port 5000"));
+        assert!(!marks(port, "The billing service now keeps its logs for 60 days"));
+        assert!(marks("The session store uses Redis", "The session store was migrated to Valkey"));
+        assert!(!marks("The job queue uses Redis", "The session store was migrated to Valkey"));
+        // Another kind of tool.
+        assert!(!marks("The docs site uses npm", "The docs site now runs on Vercel"));
+        // Saved after it: back to what was.
+        let (now, back) = ("The docs site now runs on Vercel", "The docs site runs on Netlify");
+        assert!(older(&mem(1, back), &mem(2, now)) && !older(&mem(2, back), &mem(1, now)));
+    }
+
+    #[test]
+    fn reads_numbers_and_what_is_no_longer_so() {
+        let of = |s: &str| change(s).map(|c| (c.from.join(" "), c.to.join(" "))).unwrap();
+        let is = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(of("Log retention was raised from 30 to 90 days"), is("30", "90"));
+        assert_eq!(of("We swapped Jest for Vitest in the backend"), is("jest", "vitest"));
+        assert_eq!(of("From now on the receiver uses 3001 instead of 3000"), is("3000", "3001"));
+        assert_eq!(of("We keep images in Cloudinary now, not in S3").0, "s3");
+        assert_eq!(of("We send SMS with Plivo now, no longer with Twilio").0, "twilio");
     }
 
     /// Not a test: every mark and move between two memories one recall could
