@@ -115,26 +115,6 @@ struct Home {
     root: Option<String>,
     /// The names its memories may be kept under.
     names: Vec<String>,
-    /// Where another repository was in the folder before: since when this one is
-    /// there, and the other's name.
-    since: Option<(i64, String)>,
-}
-
-impl Home {
-    /// The home of a session that started in this folder at `then`.
-    fn at(&self, then: i64) -> Home {
-        match &self.since {
-            Some((since, other)) if then < *since => {
-                Home { dir: String::new(), git: None, root: None, names: vec![other.clone()], since: None }
-            }
-            _ => self.clone(),
-        }
-    }
-
-    /// The same for the session in file `path`. Only looked at where it matters.
-    fn of(&self, path: &Path) -> Home {
-        if self.since.is_none() { self.clone() } else { self.at(started(path)) }
-    }
 }
 
 fn home_of(cwd: &str, db: Option<&Connection>, fixed: Option<&str>) -> Home {
@@ -162,7 +142,6 @@ fn home_of(cwd: &str, db: Option<&Connection>, fixed: Option<&str>) -> Home {
         }
     }
     Home {
-        since: db.zip(place.as_ref()).and_then(|(db, p)| project::since(db, p)),
         dir: norm(cwd),
         root: place.as_ref().map(|p| norm(&p.root.to_string_lossy())),
         git: place.map(|p| p.git),
@@ -352,20 +331,6 @@ fn cwd_of(path: &Path) -> Option<String> {
         }
     }
     None
-}
-
-/// When the session in file `path` began; 0 if that is not said at its start.
-fn started(path: &Path) -> i64 {
-    let Ok(f) = std::fs::File::open(path) else { return 0 };
-    let (mut r, mut buf) = (BufReader::new(f), Vec::new());
-    for _ in 0..200 {
-        let Ok(Some(_)) = line(&mut r, &mut buf) else { return 0 };
-        let v: Option<Value> = serde_json::from_slice(&buf).ok();
-        if let Some(t) = v.as_ref().and_then(|v| v["timestamp"].as_str()).and_then(pause::seconds) {
-            return t as i64;
-        }
-    }
-    0
 }
 
 fn head_of(path: &Path, offset: u64) -> std::io::Result<String> {
@@ -829,7 +794,7 @@ fn sync(run: &Run, index: &Connection) -> Result<Vec<i64>> {
     for path in found {
         let key = path.to_string_lossy().into_owned();
         let Some(cwd) = had.get(&key).map(|x| x.1.clone()).or_else(|| cwd_of(&path)) else { continue };
-        let h = homed(&cwd).of(&path);
+        let h = homed(&cwd);
         if is_ignored(&cwd, &h) || !(run.all || belongs(&h, &here)) {
             continue;
         }
@@ -849,16 +814,15 @@ fn sync(run: &Run, index: &Connection) -> Result<Vec<i64>> {
     // A session can be in two of Claude Code's folders, copied with the
     // settings: the copy that goes furthest stands for it.
     let mut st = index.prepare(
-        "SELECT id, cwd, sid, started FROM files WHERE title != ''
+        "SELECT id, cwd, sid FROM files WHERE title != ''
          ORDER BY (SELECT count(*) FROM ex WHERE file = files.id) DESC, ended DESC, id",
     )?;
-    let rows = st.query_map([], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get(3)?))
-    })?;
+    let rows =
+        st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
     let mut seen = HashSet::new();
     for r in rows {
-        let (id, cwd, sid, then) = r?;
-        if (run.all || belongs(&homed(&cwd).at(then), &here)) && seen.insert(sid) {
+        let (id, cwd, sid) = r?;
+        if (run.all || belongs(&homed(&cwd), &here)) && seen.insert(sid) {
             out.push(id);
         }
     }
@@ -872,8 +836,6 @@ pub struct Past {
     pub cwd: String,
     /// Whether it is one of this project.
     pub own: bool,
-    /// Whether another repository was in its folder then.
-    pub other: bool,
     /// The names its project's memories may be kept under.
     pub names: Vec<String>,
 }
@@ -892,14 +854,12 @@ pub fn past(run: &Run) -> Result<Vec<Past>> {
             continue;
         }
         let Some(cwd) = cwd_of(&path) else { continue };
-        let h = homes.entry(cwd.clone()).or_insert_with(|| home_of(&cwd, db.as_ref(), run.ns));
-        let (now, h) = (h.git.is_some(), h.of(&path));
+        let h = homes.entry(cwd.clone()).or_insert_with(|| home_of(&cwd, db.as_ref(), run.ns)).clone();
         let own = belongs(&h, &here);
         if is_ignored(&ignored, &cwd, &h) || !(run.all || own) {
             continue;
         }
-        let other = now && h.git.is_none();
-        out.push(Past { id, path, cwd, own, other, names: if own { here.names.clone() } else { h.names } });
+        out.push(Past { id, path, cwd, own, names: if own { here.names.clone() } else { h.names } });
     }
     Ok(out)
 }

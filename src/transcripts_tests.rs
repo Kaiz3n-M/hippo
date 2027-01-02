@@ -1,13 +1,7 @@
 use super::*;
 
 fn at(dir: &str, git: Option<&str>, root: Option<&str>, name: &str) -> Home {
-    Home {
-        dir: norm(dir),
-        git: git.map(PathBuf::from),
-        root: root.map(norm),
-        names: vec![name.to_string()],
-        since: None,
-    }
+    Home { dir: norm(dir), git: git.map(PathBuf::from), root: root.map(norm), names: vec![name.to_string()] }
 }
 
 #[test]
@@ -31,10 +25,6 @@ fn a_project_is_its_repository_and_a_gone_worktree_of_it() {
     assert!(belongs(&at("/src/shop/.claude/worktrees/gone", None, None, "default"), &here));
     assert!(belongs(&at("/src/elsewhere", None, None, "shop"), &here));
     assert!(!belongs(&at("/src/elsewhere", None, None, "default"), &here));
-    // Another repository was in the folder until 500.
-    let new = Home { since: Some((500, "old".into())), ..here.clone() };
-    assert!(!belongs(&new.at(499), &new) && belongs(&new.at(500), &new));
-    assert!(belongs(&new.at(499), &at("/src/again", Some("/src/again/.git"), Some("/src/again"), "old")));
     // Outside a repository a folder is all there is.
     let plain = at("/notes", None, None, "default");
     assert!(belongs(&at("/notes/a", None, None, "default"), &plain));

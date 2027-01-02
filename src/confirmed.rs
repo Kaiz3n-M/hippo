@@ -338,10 +338,6 @@ fn sync_one(engine: &Engine, here: Option<&Path>, f: File, said: &mut Sync, writ
     if !own && elsewhere_really(Path::new(&f.root)).is_some() {
         return Ok(()); // `status` says so.
     }
-    // The rules of a repository that was there are not this one's.
-    if !own && project::unmet(engine.conn(), Path::new(&f.root)) {
-        return Ok(());
-    }
     let Some(old) = ours(&f.path)? else { return Ok(()) }; // As above.
     let known = elsewhere(&f, &setup::claude_dir());
     let rules = live(engine, &f.names)?;
@@ -478,19 +474,6 @@ fn take_in(engine: &Engine, ns: &str, root: &Path) -> Result<()> {
         )?;
     }
     Ok(())
-}
-
-/// Another repository has the folder `root` now: no rules of the first are
-/// written there any more, and a file of them goes.
-pub fn taken(conn: &Connection, root: &Path) {
-    for f in files(conn).unwrap_or_default().iter().filter(|f| Path::new(&f.root) == root) {
-        let gone = remove_one(f).and_then(|_| {
-            Ok(conn.execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?)
-        });
-        if let Err(e) = gone {
-            eprintln!("hippo-mem rules: {e:#}");
-        }
-    }
 }
 
 /// Every file of ours goes, and every list of them (`hippo-mem setup --remove`).
