@@ -870,7 +870,7 @@ mod tests {
 
     #[test]
     fn only_a_yes_removes() {
-        for (typed, sure) in [("yes\n", true), ("Y\n", true), ("no\n", false), ("\n", false), ("", false)] {
+        for (typed, sure) in [("yes\n", true), ("Y\n", false), ("no\n", false), ("\n", false), ("", false)] {
             let mut out = Vec::new();
             assert_eq!(
                 crate::import::confirm(2, &mut typed.as_bytes(), &mut out).unwrap(),

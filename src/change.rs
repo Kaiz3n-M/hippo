@@ -224,7 +224,19 @@ const DOES: &[&str] = &[
 ];
 
 /// Who moved, where that says nothing of what: "the team moved from Jira".
-const WHO: &[&str] = &["team", "everyone", "everybody", "company", "org", "organisation", "organization"];
+const WHO: &[&str] = &[
+    "everything",
+    "all",
+    "user",
+    "developer",
+    "team",
+    "everyone",
+    "everybody",
+    "company",
+    "org",
+    "organisation",
+    "organization",
+];
 
 /// Stems of words that say of what kind a thing is, not which one.
 #[rustfmt::skip]
@@ -330,6 +342,9 @@ pub fn change(text: &str) -> Option<Change> {
             if let Some(x) = to {
                 c.to.extend(phrase_at(&t, x + 1));
             }
+            if c.what.is_empty() {
+                c.what.extend(place(&t, i + 1));
+            }
             found = true;
         } else if w == "replaced" || w == "replace" || w == "replaces" || w == "superseded" {
             // "A was replaced by B" / "A has been replaced with B": A before.
@@ -348,6 +363,7 @@ pub fn change(text: &str) -> Option<Change> {
                     .map_or(0, |j| j + 1);
                 c.from.extend(phrase_before(&t, start));
                 if let Some(x) = with {
+                    c.what.extend(place(&t, x + 1));
                     c.to.extend(phrase_at(&t, x + 1));
                 }
             } else if let Some(x) = with {
@@ -373,6 +389,7 @@ pub fn change(text: &str) -> Option<Change> {
                 continue;
             }
             c.from.extend(from);
+            c.what.extend(thing(&t, clause(&t, i).start, i));
             if let Some(x) = fav {
                 let x = if any(&t[x], &["favour", "favor"]) && is(t.get(x + 1).unwrap_or(&None), "of") {
                     x + 1
@@ -383,7 +400,8 @@ pub fn change(text: &str) -> Option<Change> {
             }
             found = true;
         } else if w == "instead" && is(t.get(i + 1).unwrap_or(&None), "of") {
-            // "B instead of A"
+            // "B instead of A"; "the shop runs on B instead of A".
+            c.what.extend(thing(&t, clause(&t, i).start, i));
             c.from.extend(phrase_at(&t, i + 2));
             c.to.extend(phrase_before(&t, i));
             found = true;
@@ -535,6 +553,36 @@ fn subject(text: &str) -> HashSet<String> {
     text::terms(text).into_iter().filter(|w| !MARKER_STEMS.contains(&w.as_str())).collect()
 }
 
+/// The thing a note is about: what it begins with, or after "we deploy".
+fn about(text: &str) -> Vec<String> {
+    let t = toks(text);
+    let end = clause(&t, 0).end;
+    let first = thing(&t, 0, end);
+    if first.is_empty() && any(t.first().unwrap_or(&None), &["we", "i", "they"]) {
+        thing(&t, 2, end)
+    } else {
+        first
+    }
+}
+
+/// One stem for the words people use for one thing.
+fn alike(w: &str) -> String {
+    const SAME: &[(&str, &str)] = &[
+        ("production", "prod"),
+        ("product", "prod"),
+        ("repositori", "repo"),
+        ("authent", "auth"),
+        ("mail", "email"),
+        ("databas", "db"),
+        ("document", "doc"),
+        ("environ", "env"),
+        ("config", "configur"),
+        ("frontend", "front"),
+        ("websit", "site"),
+    ];
+    SAME.iter().find(|(a, _)| *a == w).map_or(w, |(_, b)| b).to_string()
+}
+
 /// What `older` and `past_beside` read of a memory, worked out once.
 pub struct Facts {
     id: i64,
@@ -544,6 +592,9 @@ pub struct Facts {
     /// Any past marker, even beside a sign of the present.
     pastish: bool,
     subject: HashSet<String>,
+    /// What its first words name: "the session store" of "the session store
+    /// uses Redis".
+    head: Vec<String>,
     /// At most `SHORT` words: a note, not a chat turn that says "I used to"
     /// or "now" in passing. Only notes are read for changes.
     short: bool,
@@ -574,6 +625,7 @@ impl Facts {
             past: past_only(&m.text),
             pastish: has_past(&toks(&m.text)),
             subject: subject(&m.text),
+            head: about(&m.text),
             short: m.text.split_whitespace().count() <= SHORT,
             tools: crate::glossary::tools_in(&m.text)
                 .into_iter()
@@ -628,20 +680,25 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
     // The subject both name, besides the values: "staging" in "staging runs
     // on Heroku" and "we moved staging from Heroku to Fly.io".
     // Where the change says what moved, only that: "the planner runs on teasel"
-    // stays when "the receipt mailer moved off teasel". An owner's name says
-    // whose, not what.
-    let mut what: Vec<&String> =
-        c.what.iter().filter(|w| !new.names.contains(*w) && !values.contains(w)).collect();
-    // "The order service" is not "the wishlist service".
-    if what.iter().any(|w| !KIND.contains(&w.as_str())) {
-        what.retain(|w| !KIND.contains(&w.as_str()));
-    }
-    // Two hosts say nothing of what moved from one to the other: "the image
-    // resizer runs on Heroku" stays when "the admin panel moved from Heroku
-    // to Fly.io".
-    let shared_subject = match what.is_empty() {
-        true => same_kind(c) || o.iter().any(|w| n.contains(w) && !values.contains(w)),
-        false => what.into_iter().any(|w| o.contains(w)),
+    // stays when "the receipt mailer moved off teasel", and two hosts say
+    // nothing of it. An owner's name says whose, not what; "service" not which
+    // one; "our package manager" only what npm is.
+    let kinds: HashSet<String> =
+        shared_kinds(c, new).into_iter().flat_map(|k| text::terms(crate::glossary::category(k))).collect();
+    let own = |words: &[String], names: &HashSet<String>| -> HashSet<String> {
+        let of = |w: &&String| {
+            !names.contains(*w) && !values.contains(w) && !kinds.contains(*w) && !KIND.contains(&w.as_str())
+        };
+        words.iter().filter(of).map(|w| alike(w)).collect()
+    };
+    let what = own(&c.what, &new.names);
+    // "The API" is a thing too, when something else moved.
+    let plain = |w: &&String| !old.names.contains(*w) && !values.contains(w) && !kinds.contains(*w);
+    let had = old.head.iter().any(|w| plain(&w));
+    let shared_subject = if what.is_empty() {
+        !kinds.is_empty() || o.iter().any(|w| n.contains(w) && !values.contains(w))
+    } else {
+        o.iter().any(|w| what.contains(&alike(w))) || (!had && !kinds.is_empty())
     };
     !c.from.is_empty()
         && c.from.iter().all(|w| o.contains(w))
@@ -732,14 +789,15 @@ pub fn query_stems(query: &str, nss: &[&str]) -> HashSet<String> {
     subject(query).into_iter().filter(|w| !names.contains(w)).collect()
 }
 
-/// Both sides of a change are tools of one kind ("npm" → "pnpm"), so any
-/// memory naming the old one speaks of what changed.
-fn same_kind(c: &Change) -> bool {
+/// The kinds of tool that both sides of a change are ("npm" → "pnpm"). Any
+/// memory naming the old one speaks of what changed, unless one of the two
+/// is about a thing that uses it.
+fn shared_kinds(c: &Change, new: &Facts) -> HashSet<usize> {
     let kinds = |side: &[String]| -> HashSet<usize> {
-        side.iter().flat_map(|w| crate::glossary::categories_of(w)).collect()
+        let named = new.tools.iter().filter(|(_, t, _)| !t.is_empty() && t.iter().all(|w| side.contains(w)));
+        named.map(|(k, _, _)| *k).chain(side.iter().flat_map(|w| crate::glossary::categories_of(w))).collect()
     };
-    let (a, b) = (kinds(&c.from), kinds(&c.to));
-    !a.is_empty() && a.iter().any(|k| b.contains(k))
+    kinds(&c.from).intersection(&kinds(&c.to)).copied().collect()
 }
 
 #[cfg(test)]
@@ -928,6 +986,15 @@ mod tests {
         let replaced = "We replaced MongoDB with Postgres in the wishlist service";
         assert!(!marks("The order service keeps its data in MongoDB", replaced));
         assert!(marks("The wishlist service keeps its data in MongoDB", replaced));
+        assert!(!marks("The blog runs on Heroku", "The shop now runs on Fly.io instead of Heroku"));
+        assert!(!marks("The docs site uses npm", "The shop dropped npm for pnpm"));
+        assert!(!marks("We deploy the API to Fly.io", "The Discord bot moved off Fly.io to Hetzner"));
+        // What kind of tool it is says no more than the tool itself.
+        assert!(marks("We use npm in this repo", "We switched our package manager from npm to pnpm"));
+        assert!(marks("Tickets live in Jira", "We moved our issue tracker from Jira to Linear"));
+        assert!(marks("Auth is handled by Auth0", "We moved login from Auth0 to Clerk"));
+        // Tools are known by their names, not by the stems of them.
+        assert!(marks("Jenkins builds every branch", "We moved CI from Jenkins to GitHub Actions"));
         // What follows "now" is no value where "instead of" names both.
         let errors = "Errors are now reported to Highlight instead of Sentry";
         assert!(marks("Errors are reported to Sentry", errors));

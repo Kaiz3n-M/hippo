@@ -18,3 +18,14 @@ writer who sees neither the code nor these files. It is run once, after the code
 4. The six sets of the release check: no answer lost.
 
 (1) and (2) are judged apart, each against the version without it: if one misses, it goes and the other may stay. For (2) alone: at least 8 more true marks, and at most 2 more false ones.
+
+## Second blind set, written before its pairs were seen
+
+The review of 0.50.0 found what step 1 broke: "we switched our package manager from npm to pnpm" no longer marked "we use npm", as the change names the kind of tool and not a thing (`kinds.jsonl`, 30 such pairs: 16 marked by 0.49.0, 2 by step
+1). The rule now is: a note is spared where the change names a thing that is no word for the kind of the tools (`glossary`) and the note is about a thing of its own. And the kind of a tool is looked up by its name; it was by the stems of its
+words, so that Jenkins, Sentry and Postgres had none.
+
+`kinds-blind.jsonl`: 120 pairs by another writer who sees no code and no other pairs, 60 true and 60 false, all naming both tools. Run once, after the code is committed. **Both must hold, or 0.50.0 goes out with the marks of 0.49.0:**
+
+1. true marks: at least 6 of 60 more than 0.49.0;
+2. false marks: at most half of those of 0.49.0.

@@ -580,7 +580,7 @@ pub fn confirm(n: usize, input: &mut dyn std::io::BufRead, out: &mut dyn std::io
     out.flush()?;
     let mut l = String::new();
     input.read_line(&mut l)?;
-    Ok(matches!(l.trim().to_lowercase().as_str(), "yes" | "y"))
+    Ok(l.trim().eq_ignore_ascii_case("yes"))
 }
 
 /// `~/…`, a path inside the repository, or the whole path.

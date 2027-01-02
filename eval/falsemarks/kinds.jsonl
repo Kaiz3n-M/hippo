@@ -1,0 +1,71 @@
+{"old": "We use npm in this repo", "new": "We switched our package manager from npm to pnpm", "want": true, "set": "kind"}
+{"old": "We use npm", "new": "We moved the package manager from npm to pnpm", "want": true, "set": "kind"}
+{"old": "User uses Vim", "new": "User switched editor from Vim to Zed", "want": true, "set": "kind"}
+{"old": "I use Vim for everything", "new": "I switched my editor from Vim to Helix", "want": true, "set": "kind"}
+{"old": "We use MySQL 8", "new": "We migrated the database from MySQL to Postgres", "want": true, "set": "kind"}
+{"old": "MySQL holds all customer data", "new": "We moved our main database from MySQL to Postgres", "want": true, "set": "kind"}
+{"old": "Jenkins builds every branch", "new": "We moved CI from Jenkins to GitHub Actions", "want": true, "set": "kind"}
+{"old": "We build with Jenkins", "new": "We migrated our CI pipelines from Jenkins to GitHub Actions", "want": true, "set": "kind"}
+{"old": "We lint with ESLint", "new": "We switched the linter from ESLint to Biome", "want": true, "set": "kind"}
+{"old": "We use ESLint", "new": "We moved linting from ESLint to Biome", "want": true, "set": "kind"}
+{"old": "We write tests with Jest", "new": "We switched our test runner from Jest to Vitest", "want": true, "set": "kind"}
+{"old": "We use Jest", "new": "We migrated all tests from Jest to Vitest", "want": true, "set": "kind"}
+{"old": "We use Jira", "new": "We moved ticket tracking from Jira to Linear", "want": true, "set": "kind"}
+{"old": "Tickets live in Jira", "new": "We moved our issue tracker from Jira to Linear", "want": true, "set": "kind"}
+{"old": "We chat on Slack", "new": "We moved team chat from Slack to Teams", "want": true, "set": "kind"}
+{"old": "We use Sentry", "new": "We switched error tracking from Sentry to Bugsink", "want": true, "set": "kind"}
+{"old": "Errors go to Sentry", "new": "We moved monitoring from Sentry to Bugsink", "want": true, "set": "kind"}
+{"old": "We deploy to Heroku", "new": "We moved hosting from Heroku to Fly.io", "want": true, "set": "kind"}
+{"old": "We deploy to Heroku", "new": "We moved production from Heroku to Fly.io", "want": true, "set": "kind"}
+{"old": "The app runs on Heroku", "new": "We migrated our infrastructure from Heroku to Fly.io", "want": true, "set": "kind"}
+{"old": "We use Redux", "new": "We moved state management from Redux to Zustand", "want": true, "set": "kind"}
+{"old": "We use Webpack", "new": "We switched the bundler from Webpack to Vite", "want": true, "set": "kind"}
+{"old": "We use pip with requirements.txt", "new": "We switched dependency management from pip to uv", "want": true, "set": "kind"}
+{"old": "We use RabbitMQ", "new": "We moved the queue from RabbitMQ to SQS", "want": true, "set": "kind"}
+{"old": "User uses iTerm", "new": "User changed terminal from iTerm to Ghostty", "want": true, "set": "kind"}
+{"old": "We use Yarn for the frontend", "new": "We migrated package management from Yarn to pnpm", "want": true, "set": "kind"}
+{"old": "Python code is formatted with Black", "new": "We switched the formatter from Black to Ruff", "want": true, "set": "kind"}
+{"old": "We use Datadog", "new": "We moved our metrics from Datadog to Grafana", "want": true, "set": "kind"}
+{"old": "Docs are written in Confluence", "new": "We moved our wiki from Confluence to Notion", "want": true, "set": "kind"}
+{"old": "Secrets are in Vault", "new": "We moved credentials from Vault to 1Password", "want": true, "set": "kind"}
+{"old": "The site runs on Heroku", "new": "We moved the shop frontend from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "The website is hosted on Netlify", "new": "We moved the marketing site from Netlify to Vercel", "want": true, "set": "words"}
+{"old": "Prod runs on Heroku", "new": "We moved production from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "Production runs on Hetzner", "new": "We moved prod from Hetzner to Render", "want": true, "set": "words"}
+{"old": "The DB is hosted on Heroku", "new": "We moved the database from Heroku to Neon", "want": true, "set": "words"}
+{"old": "The backups go to S3", "new": "The nightly backup moved from S3 to Backblaze B2", "want": true, "set": "words"}
+{"old": "Background jobs run on Sidekiq", "new": "The background job moved from Sidekiq to Solid Queue", "want": true, "set": "words"}
+{"old": "The repo is hosted on GitLab", "new": "We moved our repositories from GitLab to GitHub", "want": true, "set": "words"}
+{"old": "The app runs on Heroku", "new": "We moved everything from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "The shop runs on Heroku", "new": "We moved everything from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "Everything runs on AWS", "new": "We moved the whole stack from AWS to Hetzner", "want": true, "set": "words"}
+{"old": "The API runs on Heroku", "new": "We moved the backend from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "The backend runs on Heroku", "new": "We moved the API from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "The service runs on Heroku", "new": "We moved the service from Heroku to Render", "want": true, "set": "words"}
+{"old": "The server runs on Hetzner", "new": "We moved the server from Hetzner to OVH", "want": true, "set": "words"}
+{"old": "The app runs on Heroku", "new": "The app moved from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "Our services run on Heroku", "new": "All our services moved from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "Staging runs on Heroku", "new": "We moved the staging environment from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "The staging environment runs on Heroku", "new": "We moved staging from Heroku to Fly.io", "want": true, "set": "words"}
+{"old": "Images are stored in S3", "new": "We moved product photos from S3 to Cloudflare R2", "want": true, "set": "words"}
+{"old": "Uploads are stored in S3", "new": "We moved file storage from S3 to Cloudflare R2", "want": true, "set": "words"}
+{"old": "Logs go to Papertrail", "new": "We moved logging from Papertrail to Loki", "want": true, "set": "words"}
+{"old": "Transactional email is sent with SendGrid", "new": "We moved our mails from SendGrid to Postmark", "want": true, "set": "words"}
+{"old": "Auth is handled by Auth0", "new": "We moved login from Auth0 to Clerk", "want": true, "set": "words"}
+{"old": "Authentication uses Auth0", "new": "We moved auth from Auth0 to Clerk", "want": true, "set": "words"}
+{"old": "The order export runs on Heroku", "new": "We moved the order service from Heroku to Fly.io", "want": false, "set": "false-left"}
+{"old": "The staging database is on Heroku", "new": "We moved the staging API from Heroku to Fly.io", "want": false, "set": "false-left"}
+{"old": "The public API server runs on Heroku", "new": "We moved the API server from Heroku to Fly.io", "want": false, "set": "false-left"}
+{"old": "The blog runs on Heroku", "new": "The shop now runs on Fly.io instead of Heroku", "want": false, "set": "false-left"}
+{"old": "The docs site uses npm", "new": "The shop dropped npm for pnpm", "want": false, "set": "false-left"}
+{"old": "The docs site uses npm", "new": "The shop now uses pnpm instead of npm", "want": false, "set": "false-left"}
+{"old": "The mobile app is tested with Jest", "new": "The web app is tested with Vitest instead of Jest", "want": false, "set": "false-left"}
+{"old": "The web frontend uses npm", "new": "We moved the mobile frontend from npm to pnpm", "want": false, "set": "false-left"}
+{"old": "The public API runs on Heroku", "new": "We moved the admin API from Heroku to Fly.io", "want": false, "set": "false"}
+{"old": "The blog runs on Heroku", "new": "Switched from Heroku to Fly.io for the shop", "want": false, "set": "false"}
+{"old": "The blog runs on Heroku", "new": "We replaced Heroku with Fly.io for the shop", "want": false, "set": "false"}
+{"old": "The blog runs on Heroku", "new": "The shop is no longer on Heroku, it lives on Fly.io", "want": false, "set": "false"}
+{"old": "The docs site uses npm", "new": "In the shop we switched from npm to pnpm", "want": false, "set": "false"}
+{"old": "The worker keeps its data in Redis", "new": "Heroku Redis was replaced by Postgres for the sessions", "want": false, "set": "false"}
+{"old": "The blog uses MySQL", "new": "MySQL was replaced by Postgres in the shop", "want": false, "set": "false"}
+{"old": "Staging runs on Heroku", "new": "We moved production from Heroku to Fly.io", "want": false, "set": "false"}
