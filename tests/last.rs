@@ -413,7 +413,9 @@ fn detail(i: usize) -> String {
 #[test]
 fn in_a_full_store_the_start_says_what_it_looked_at() {
     let p = Place::new("full-start");
-    let rule = p.remember("Never put a jokey line into a commit message");
+    let rule = p.remember("Never put a jokey line into a birthday card");
+    // How work is done in the project is looked for among all of them.
+    let on_work = p.remember("Never put a jokey line into a commit message");
     let keyed = p.cli("shop", &["remember", "The kiosk lease runs until spring", "--key", "kiosk.lease"]);
     assert!(keyed.contains('#'), "{keyed}");
     let put_right = p.fill(1, |_| "The night porter is called Osvaldo".into())[0];
@@ -421,7 +423,7 @@ fn in_a_full_store_the_start_says_what_it_looked_at() {
     let ids = p.fill(320, detail);
     let out = p.start("s1");
     let shown = |id: i64| out.contains(&format!("#{id} "));
-    assert!(!shown(rule) && out.contains("Osvaldo"), "{out}");
+    assert!(!shown(rule) && shown(on_work) && out.contains("Osvaldo"), "{out}");
     let looked = |s: &str| !s.contains("not among those a session start looks at");
     let s = p.why(rule);
     assert!(!looked(&s) && s.contains("60 newest") && !s.contains("no room"), "{s}");
