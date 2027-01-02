@@ -1480,14 +1480,7 @@ impl Hippo {
         let call = meta.0.get("claudecode/toolUseId").and_then(|v| v.as_str()).map(str::to_string);
         self.caught(|| match self.paused(call.as_deref())? {
             Some(why) => ok(why),
-            None => {
-                let done = self.noted(Via::Remember, None, || self.remember_now(a));
-                if let Some(p) = &self.project {
-                    let e = self.seen();
-                    let _ = e.briefly(|| project::note(e.conn(), p));
-                }
-                with(done, more)
-            }
+            None => with(self.noted(Via::Remember, None, || self.remember_now(a)), more),
         })
     }
 

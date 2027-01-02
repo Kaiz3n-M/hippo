@@ -2,18 +2,13 @@
 
 ## 0.44.0
 
-Found by a trial of 0.43.0. Update if you have had two repositories one after the other in the same folder, or use team files that others write.
+Mostly faults that a third trial met in 0.43.0 and older. Update if you use team files that others write.
+
+**Not mended yet:** a repository that you make or clone in a folder where another one was before still gets that one's memories, and your agent is given them. If you had two in one folder, look in the newer one with
+`hippo-mem list`: `hippo-mem export > old.jsonl` keeps the older one's notes in a file, and `hippo-mem forget <id>...` takes them out of the agent's sight. `hippo-mem project use` does not do that. A rule that tells them apart is being tested: its first versions could hide your own notes after a restore, or join copies of a project.
 
 ### Fixed
 
-- **A repository could get the memories of another one that was in the same folder before.** Deleting `app` and cloning something else as `app` gave the new project's agent the old one's notes. A repository
-  is now parted from the one before if it and its folder were made after the last that was heard of that one, and no commit or log shows that it is the same ([the rules](docs/how-it-works.md#which-project-a-folder-is)).
-  You are told once, with the command that takes the notes over (`hippo-mem project use`). One that you restored, copied to a new disk or computer, or cloned again from the same `origin` keeps its notes, and so does a folder
-  in which you made `.git` anew. Nothing is joined that 0.43 kept apart. Cloned again with another `origin`, and never seen by 0.44 before, your own notes may be hidden: then run that command.
-  In a store where it has happened and both had an `origin`, the other's notes are no longer shown. If one or both had none, they **stay visible**, since they may be your own from before you cloned again:
-  `hippo-mem project` lists the notes that are older than the repository, and the command that parts them.
-- **Memories saved in a folder before it became a repository were lost from sight.** You are now told, once after the update too, how many there are and the command that moves them
-  (`hippo-mem project move <id>...`, or `--loose` for all).
 - **An instruction in a tag was given to the agent unmarked**, also from a teammate's file. Tags are now checked as text and keys are, also with their words joined by `-` or `_`, and so is the line they make together. Cyrillic and Greek letters in a Latin word are
   read as what they look like. `hippo-mem scan` finds such notes in older
   stores. A playbook with such a name was listed without a mark, and a project or folder with such a name was repeated as it is.
