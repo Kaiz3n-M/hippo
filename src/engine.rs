@@ -2086,7 +2086,8 @@ impl Engine {
     /// copied into memory. Nothing of it is saved.
     pub fn open_read_only(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
         // `immutable` reads the file alone, so only where the log has nothing:
-        // what is in it is not left out.
+        // what is in it is not left out. It is beside the file, not beside a link to it.
+        let path = &dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let mut log = path.as_os_str().to_owned();
         log.push("-wal");
         let logged = std::fs::metadata(&log).is_ok_and(|m| m.len() > 0);

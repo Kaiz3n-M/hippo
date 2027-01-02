@@ -270,9 +270,18 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
                 said.target = t;
             } else if !f.restore && !ask.again && before(engine.conn(), &n.ns, &said.hash)? {
                 plan.gone += 1;
+            } else if f.restore
+                && crate::transfer::older(engine, &n.ns, n.key.as_deref(), &n.text, n.created_at)?
+            {
+                plan.left.push((n.origin.clone(), crate::transfer::OLDER.into()));
             } else if !ask.again
-                && let Some(o) =
-                    old.find(engine.conn(), &n.ns, &n.text, n.created_at.filter(|_| f.restore))?
+                && let Some(o) = old.find(
+                    engine.conn(),
+                    &n.ns,
+                    &n.text,
+                    n.key.as_deref(),
+                    n.created_at.filter(|_| f.restore),
+                )?
             {
                 plan.replaced.push((held(&n), o));
             } else if crate::never::hit(

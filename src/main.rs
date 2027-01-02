@@ -3686,12 +3686,12 @@ async fn run() -> Result<()> {
                     r.saved, r.duplicates, r.skipped
                 );
                 if r.older > 0 {
-                    println!("left out {}: a later value is stored under the same key", r.older);
+                    println!("left out {}: {}", r.older, transfer::OLDER);
                 }
                 if !r.replaced.is_empty() {
                     println!("left out {}, as you replaced them here since:", r.replaced.len());
-                    for o in r.replaced.iter().take(10) {
-                        println!("  #{}, now #{}", o.id, o.now);
+                    for (text, o) in r.replaced.iter().take(10) {
+                        println!("  {text}: was #{}, now #{}", o.id, o.now);
                     }
                     if r.replaced.len() > 10 {
                         println!("  ... and {} more", r.replaced.len() - 10);

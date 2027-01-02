@@ -344,7 +344,7 @@ fn an_older_export_does_not_bring_back_what_was_replaced() {
     run(&["remember", "--replaces", "1", "The cache server is valkey-new-7"]);
     run(&["forget", "2"]);
     let out = run(&["import", "b.jsonl"]);
-    assert!(out.contains("imported 1 memories") && out.contains("#1, now #3"), "{out}");
+    assert!(out.contains("imported 1 memories") && out.contains("redis-old-1: was #1, now #3"), "{out}");
     let list = run(&["list"]);
     assert!(
         !list.contains("redis-old-1") && list.contains("valkey-new-7") && list.contains("ruff"),
@@ -354,4 +354,31 @@ fn an_older_export_does_not_bring_back_what_was_replaced() {
     let later = r#"{"namespace":"shop","text":"The cache server is redis-old-1","created_at":4000000000}"#;
     t.write("shop/later.jsonl", later);
     assert!(run(&["import", "later.jsonl"]).contains("imported 1 memories"));
+}
+
+/// The same words under another key are another memory.
+#[test]
+fn an_export_brings_back_the_same_words_under_another_key() {
+    let t = Place::new("two-keys");
+    let run = |args: &[&str]| {
+        let (ok, out) = t.try_run(args, b"");
+        assert!(ok, "{args:?}: {out}");
+        out
+    };
+    run(&["remember", "PostgreSQL 16", "--key", "prod.database"]);
+    run(&["remember", "PostgreSQL 16", "--key", "test.database"]);
+    let b = run(&["export"]);
+    let b: String = b.lines().filter(|l| l.starts_with('{')).map(|l| format!("{l}\n")).collect();
+    t.write("shop/e.jsonl", &b);
+    // Times are kept in seconds.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    run(&["remember", "PostgreSQL 17", "--key", "prod.database"]);
+    run(&["forget", "2"]);
+    let dry = run(&["import", "e.jsonl", "--dry-run"]);
+    assert!(dry.contains("would save 1 memories") && dry.contains("later value"), "{dry}");
+    let out = run(&["import", "e.jsonl", "--again"]);
+    assert!(out.contains("imported 1 memories") && out.contains("left out 1: a later value"), "{out}");
+    let list = run(&["list"]);
+    assert!(list.contains("[test.database] PostgreSQL 16"), "{list}");
+    assert!(list.contains("[prod.database] PostgreSQL 17"), "{list}");
 }

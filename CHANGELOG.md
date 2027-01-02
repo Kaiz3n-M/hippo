@@ -7,7 +7,7 @@
 - **With `HIPPO_NAMESPACE` set but empty, or `-n ""`, memories were saved where no project shows them.** A blank name now counts as none, so the repository's own is used. What was saved that way is listed by
   `hippo-mem stats` as `""`, and `hippo-mem project move --from ""`, run in the project, brings it back.
 - **An import could bring back what you had replaced, as if it held now.** A `CLAUDE.md` that still said the old thing, or an export from before the change, put the old text beside the new one, and above it in a recall. Such notes
-  are now left out and named, with what holds in their place; `--again` saves them all the same. Only values under the same key were kept out so far, and only from an export.
+  are now left out and named, with what holds in their place; `--again` saves them all the same. So far only an older value of a key was kept out, from an export; that stays so, also with `--again`.
 - **`hippo-mem history <words>` showed one memory and said nothing of the others that matched.** Where several do, they are now named, those with earlier values first, each with the command that shows it. One
   clear match, a number or a key is shown as before. With `--json`, `lines` is as before and `others` has the rest.
 - **A team file that had lost lines was never refilled, and was said to be up to date.** `team sync` and `team status` now name the shared memories that have no line in the file, and `team share <id>` writes the

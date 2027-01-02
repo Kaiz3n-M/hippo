@@ -73,7 +73,7 @@ pub struct Imported {
     /// Left out: they name something on the never-save list.
     pub never: usize,
     /// Left out: replaced here since.
-    pub replaced: Vec<crate::outdated::Old>,
+    pub replaced: Vec<(String, crate::outdated::Old)>,
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues,
@@ -136,8 +136,14 @@ fn import_lines(
                 r.skipped += 1;
                 continue;
             }
-            if !again && let Some(o) = old.find(engine.conn(), &it.0, &it.1, it.4)? {
-                r.replaced.push(o);
+            // Under a key `save` asks, also with `again`.
+            if !again
+                && !older(engine, &it.0, it.2.as_deref(), &it.1, it.4)?
+                && let Some(o) = old.find(engine.conn(), &it.0, &it.1, it.2.as_deref(), it.4)?
+            {
+                let key = it.2.as_ref().map_or(String::new(), |k| format!("[{k}] "));
+                r.replaced
+                    .push((crate::secrets::redact(&format!("{key}{}", crate::mcp::brief_text(&it.1))).0, o));
                 continue;
             }
             if !touched.contains(&it.0) {
@@ -165,9 +171,7 @@ fn save(engine: &mut Engine, batch: &mut Vec<Item>, r: &mut Imported) -> Result<
     // of today's.
     let mut fresh = Vec::with_capacity(batch.len());
     for it in batch.drain(..) {
-        if let (Some(k), Some(at)) = (&it.2, it.4)
-            && later(engine, &it.0, k, &it.1, at)?
-        {
+        if older(engine, &it.0, it.2.as_deref(), &it.1, it.4)? {
             r.older += 1;
         } else {
             fresh.push(it);
@@ -226,6 +230,15 @@ pub fn keep_source(engine: &Engine, id: i64, from: Option<&str>) -> Result<()> {
         .prepare_cached("UPDATE memories SET source_there = ?1 WHERE id = ?2")?
         .execute(rusqlite::params![from, id])?;
     Ok(())
+}
+
+/// Said of each that `older` leaves out.
+pub const OLDER: &str = "a later value is stored under the same key";
+
+/// Whether the store has a later value than this one, of `at`, under its key.
+pub fn older(engine: &Engine, ns: &str, key: Option<&str>, text: &str, at: Option<i64>) -> Result<bool> {
+    let (Some(key), Some(at)) = (key, at) else { return Ok(false) };
+    later(engine, ns, key, text, at)
 }
 
 /// Whether another text is stored under `key` that was saved after `at`.

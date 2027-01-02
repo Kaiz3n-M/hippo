@@ -142,4 +142,12 @@ fn a_log_with_changes_is_never_left_out() {
     // Without the index of the log, SQLite would have to write one.
     let (ok, out, err) = copy(&["memory.db", "memory.db-wal"]);
     assert!(out.contains("port 9999") || !ok && err.contains("memory.db-wal"), "{out}{err}");
+    // A link to the database: the log is beside the file, not beside the link.
+    writable(&p.0.join("copy"), true);
+    std::fs::remove_dir_all(p.0.join("copy")).unwrap();
+    std::fs::create_dir_all(p.0.join("copy")).unwrap();
+    std::os::unix::fs::symlink(&db, p.0.join("copy").join("memory.db")).unwrap();
+    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o400)).unwrap();
+    let (ok, out, err) = p.run("copy", &["list"], "");
+    assert!(out.contains("port 9999") || !ok && err.contains("memory.db-wal"), "{out}{err}");
 }

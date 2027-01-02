@@ -598,7 +598,7 @@ edit it (without a key, an edited text comes in as a new memory). `import` of a
 folder takes the files of an export as records, with their projects and keys, and
 any other Markdown file beside them as notes. An older export does not bring back
 what you have replaced since it was made: those memories are left out and named, and
-`--again` takes them too. What you forgot since does come back. `--to` never
+`--again` takes them too, but never an older value of a key that has a later one. What you forgot since does come back. `--to` never
 overwrites a file that hippo-mem did not write, or that was changed since it did.
 
 **Copying the database.** While hippo-mem runs, `memory.db` is not all of it:

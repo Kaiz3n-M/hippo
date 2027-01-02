@@ -12,7 +12,7 @@ use crate::engine::{Engine, Memory, source};
 use crate::{day, mcp, paths, secrets, text, tidy};
 use anyhow::{Context, Result};
 use rusqlite::params;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 /// A stored row, live or not.
@@ -119,17 +119,15 @@ impl Store {
     /// Every value on the line of each of `ids`, oldest first; one line for
     /// each last value.
     pub fn lines(&self, ids: &[i64]) -> Vec<Vec<&Row>> {
-        let heads: BTreeSet<i64> = ids.iter().map(|&i| self.head(i)).collect();
-        heads
-            .into_iter()
-            .map(|h| {
-                let mut line: Vec<&Row> =
-                    self.rows.values().filter(|r| self.head(r.memory.id) == h).collect();
-                line.sort_by_key(|r| (r.memory.created_at, r.memory.id));
-                line
-            })
-            .filter(|l| !l.is_empty())
-            .collect()
+        let mut lines: BTreeMap<i64, Vec<&Row>> = ids.iter().map(|&i| (self.head(i), vec![])).collect();
+        for r in self.rows.values() {
+            if let Some(line) = lines.get_mut(&self.head(r.memory.id)) {
+                line.push(r);
+            }
+        }
+        lines.retain(|_, l| !l.is_empty());
+        lines.values_mut().for_each(|l| l.sort_by_key(|r| (r.memory.created_at, r.memory.id)));
+        lines.into_values().collect()
     }
 
     /// Whether hippo held `row` as true when `end` came (the first second
