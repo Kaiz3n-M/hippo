@@ -34,7 +34,7 @@ Held out:
 - false offer (5.30, above the found one): "no, keep the old name", later "actually keep the previous name"
 
 The filter drops one or both wordings of 26 of the 60 pairs; on the held-out half 12 of 30 second wordings never reach a
-scorer. The filter is not the main cause: without it the same rule is found 0 or 1 times at the limits.
+scorer. The filter is not the main cause: in development, without it the same rule was found 0 or 1 times of 30 at the limits. The plan says the gte-small figures are unchecked: they were checked, cosine 0.9999 against the vectors hippo-mem stores.
 
 Not part of the plan, development only ([diag.py](diag.py)): to find 15 of 30 without the filter, the best scorer
 (gte-small) offers something on 18 of 30 near misses and 4 of 399 ordinary prompts; the reranker on 22 and 11. A rule and
