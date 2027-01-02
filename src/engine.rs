@@ -4295,6 +4295,7 @@ impl Engine {
             .filter(|(s, c)| {
                 s.is_finite() && (scorer != Scorer::Rerank || c.rr.is_some() || c.need().is_some())
             })
+            .filter(|(_, c)| related(&p, scorer, c))
             .map(|(_, c)| c.id)
             .collect();
         let Some(&(top, _)) = ranked.first() else {
@@ -7776,6 +7777,16 @@ pub mod tests {
             Some(format!("superseded by #{}", moved.id).as_str())
         );
         assert!(!notes.contains_key(&moved.id));
+    }
+
+    /// A change that the question is not about is not brought in from further down.
+    #[test]
+    fn a_change_of_something_else_at_the_same_place_is_not_brought_in() {
+        let mut e = eng();
+        let images = e.remember("d", "Product images are stored in S3", None, &[], None).unwrap();
+        e.remember("d", "The nightly backups moved from S3 to Backblaze B2", None, &[], None).unwrap();
+        let hits = e.recall(&["d"], "where are product images stored?", 5).unwrap();
+        assert_eq!(hits[0].memory.id, images.id);
     }
 
     #[test]

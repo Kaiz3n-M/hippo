@@ -550,6 +550,8 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
     let mut saved: Vec<(i64, String)> = Vec::new();
     let mut failed: Option<String> = None;
     engine.source = source::CAPTURE;
+    // Of an earlier message, whose search ended in an error.
+    engine.just_said.clear();
     // A statement holding a secret is not kept at all (an explicit
     // `remember` stores it masked); nor is one that reads as an instruction.
     // Masked before it is split into sentences, or a secret with a "; " in

@@ -29,11 +29,20 @@ What was just saved is left out of the search. With three notes in the store, on
 
 How often that happens in real work was not measured.
 
-## 3. A change is found further down: hardly ever matters
+## 3. A change is found further down: **not shipped**
 
-The change is now taken from all reranked candidates, not only from those related to the question. 706 questions, `recall` and hook: 13 replies differ. Four of them also differ between two runs of 0.48.0, so a part of the order at the end of a reply is chance.
-In two the old note now gives its place to its change (a bank, a search engine), both right, in replies to questions about something else. In one it is the other way round ("What database does pantry use?" now lists the old search engine and not the new one); whether that is chance was not looked into. One mark is new and right (a port), two are gone with notes that no longer make the reply. The trial's own case was not met again: in a store made like it, 0.48.0 had all four such questions right.
-The middle time of the hook: 89 ms, 87 before.
+It took the change from all reranked candidates, not only from those related to the question. On 706 questions of our sets it did next to nothing (13 replies differed in one run, 30 in another on a busy machine, most of them in the weak
+tail, which also differs between two runs of 0.48.0). Then the review of the release built the case they lack: with "Product images are stored in S3" and "The nightly backups moved from S3 to Backblaze B2" in the store, "where are product images
+stored?" got the backups first, and the right note marked as superseded. In 16 stores of about 120 notes with one right note and one move of something else away from the same host:
+
+| 16 questions | 0.48.0 | with the change |
+|---|---:|---:|
+| `recall`: right note first | 14 | 5 |
+| `recall`: right note marked as superseded | 2 | 11 |
+| hook: right note marked as superseded | 11 | 12 |
+
+So it is out. **The last row is a fault of 0.48.0 and older, and of 0.49.0**: where two things share a value and one of them moves, the note on the other can be marked as superseded. The stores are built to hold that case, so these are no rates for
+real ones.
 
 ## To run it again
 

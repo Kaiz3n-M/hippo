@@ -6,7 +6,6 @@
 
 - **A message that hippo-mem saved brought no other note.** Its own copy was the best match and pushed the rest out: "We never do production releases on Mondays" was saved, and the stored "Production releases happen on Tuesdays and Thursdays"
   was not shown. The prompt hook now leaves out what it has just saved and shows what else fits.
-- **An old value was sometimes shown without the note that changed it**, where that note matched the question badly. It is rare: 2 of 706 questions of our sets ([eval/steer](eval/steer/RESULT.md)).
 
 ### Corrected
 
