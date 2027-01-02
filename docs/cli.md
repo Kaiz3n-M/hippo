@@ -428,7 +428,7 @@ imported at once, unless you add `--dry-run`.
   yourself is not brought back, also when the file now says it in other words:
   the new wording is listed and not saved (`--again` saves everything held back).
   The same goes for a note that says word for word what you replaced in hippo-mem,
-  wherever that was from.
+  wherever that was from. What a file itself had changed, and says again, is saved.
   Of a forgotten note hippo-mem keeps no text, only a hash of it and the path of its
   file, so in a file with many notes it goes by the place between the
   neighbouring lines. A new line in that place is held back too, and a forgotten
