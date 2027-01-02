@@ -965,7 +965,7 @@ wrote down before: where the git directory is, its creation time and inode
 | a fork, or an unrelated repository, in another folder of the same name | its own, under a longer name; without an `origin`, one whose first is gone is taken for it, and the user is told |
 | another repository in the very folder where one was before, both with an `origin` | its own; the user is told how many memories of the first are not shown, and the command that takes them over |
 | the same, where one or both have no `origin` | **the first one's memories**: it can't be told from your own repository, made anew or restored. To part them: `hippo-mem list --limit 1000`, then `hippo-mem forget <id>... --with-older` (`hippo-mem export` first, to keep a copy) |
-| `.git` deleted and made anew in the same folder, as with a template | as before |
+| `.git` deleted and made anew in the same folder, as with a template | as before; its own, and told, if that folder was restored from a backup and nothing saved since |
 | a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
 | moved to another disk without a remote, the old place gone | as before, and the user is told of the assumption |
 | a `.git` file pointing at a repository that does not list the worktree | its own |
@@ -980,7 +980,8 @@ in the database, and stay. An agent in `acme/shop` that says `namespace:
 A repository counts as another one in the same folder if its `origin` and its `.git` are
 others, unless the folder is older than the last memory saved there and `.git` is newer:
 then you made only `.git` anew. This only ever hides memories, so it joins no two
-projects. A project that you renamed keeps its memories when another takes its old folder.
+projects. A project that you renamed keeps its memories when another takes its old folder, if its
+`origin` is still the same and nobody else has got its name by then; else it is told.
 On Windows, a folder made within 15 seconds after the old one was deleted still counts as
 the old one, as Windows gives it that one's creation time. Its own are hidden, and the user told, if it was
 cloned again under a new address (a renamed owner, say) with no session in between:

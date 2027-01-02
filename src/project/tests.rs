@@ -600,3 +600,51 @@ fn a_clone_made_earlier_and_moved_into_the_folder_gets_nothing_either() {
     let p = enter(&mut e, &app);
     assert!(sees(&mut e, &p.ns).is_empty(), "{}", p.ns);
 }
+
+/// By the time the renamed one is opened, a third has the name.
+#[test]
+fn a_renamed_project_does_not_join_who_has_its_name_now() {
+    let (d, mut e) = (Dir::new("third"), engine());
+    let wait = || std::thread::sleep(std::time::Duration::from_millis(50));
+    let app = d.repo("w/app", "https://github.com/acme/app");
+    if birth(&app.join(".git")).is_empty() {
+        return;
+    }
+    enter(&mut e, &app);
+    let first = save(&mut e, "app", "a fact", None);
+    e.set_created_at("app", first, 1000).unwrap();
+    fs::rename(&app, d.at("w/app-orig")).unwrap();
+    wait();
+    enter(&mut e, &d.repo("w/app", "https://github.com/initech/app"));
+    wait();
+    // Without an `origin` nothing says that it is another: as up to 0.44.
+    assert_eq!(enter(&mut e, &d.repo("x/app", "")).ns, "app");
+    save(&mut e, "app", "a fact of a third", None);
+    let p = enter(&mut e, &d.at("w/app-orig"));
+    assert_eq!((p.ns.as_str(), sees(&mut e, "app-orig")), ("app-orig", vec![]));
+    let said = take_news(e.conn(), &p).unwrap().unwrap();
+    assert!(said.contains("\"app\", and 2 memories") && said.contains("project use app"), "{said}");
+}
+
+/// It has another `origin` by the time it is opened: not known, but told.
+#[test]
+fn a_renamed_project_with_another_origin_is_told() {
+    let (d, mut e) = (Dir::new("moved"), engine());
+    let app = d.repo("w/app", "https://github.com/acme/app");
+    if birth(&app.join(".git")).is_empty() {
+        return;
+    }
+    enter(&mut e, &app);
+    let first = save(&mut e, "app", "a fact", None);
+    e.set_created_at("app", first, 1000).unwrap();
+    fs::rename(&app, d.at("w/app-orig")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    enter(&mut e, &d.repo("w/app", "https://github.com/initech/app"));
+    d.origin("w/app-orig/.git", "https://github.com/acme-inc/app");
+    let p = enter(&mut e, &d.at("w/app-orig"));
+    let said = take_news(e.conn(), &p).unwrap().unwrap();
+    assert!(said.contains("1 memory") && said.contains("project use app"), "{said}");
+    use_name(e.conn(), p.place.as_ref().unwrap(), "app").unwrap();
+    enter(&mut e, &d.at("w/app-orig"));
+    assert_eq!(sees(&mut e, "app"), [first]);
+}

@@ -453,9 +453,12 @@ fn gone(conn: &Connection, ns: &str) -> Result<Vec<String>> {
     Ok(s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
-/// The name `p` had in a folder that went to another repository since.
+/// The name `p` had last in a folder that went to another repository since, unless
+/// one from elsewhere has that by now.
 fn renamed(conn: &Connection, p: &Place) -> Result<Option<String>> {
-    let q = "SELECT other FROM project_gone WHERE birth = ?1 AND remote = ?2 AND birth != '' LIMIT 1";
+    let q = "SELECT other FROM project_gone WHERE birth = ?1 AND remote = ?2 AND birth != ''
+               AND NOT EXISTS (SELECT 1 FROM project_dirs WHERE namespace = other AND remote != ?2)
+             GROUP BY other ORDER BY min(rowid) DESC LIMIT 1";
     Ok(conn.prepare_cached(q)?.query_row([&p.birth, &p.remote], |r| r.get(0)).optional()?)
 }
 
@@ -569,6 +572,12 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
             [ns, &r.ns],
         )?;
     }
+    // One that was renamed and did not get its name back hears where its memories are.
+    conn.execute(
+        "INSERT OR IGNORE INTO project_gone SELECT ?1, other, remote, birth FROM project_gone
+         WHERE birth = ?2 AND birth != ''",
+        [ns, &p.birth],
+    )?;
     // Nor is it for one in another folder that would be shown it by name.
     conn.execute(
         "INSERT OR IGNORE INTO project_gone SELECT ?1, other, remote, birth FROM project_gone
@@ -840,7 +849,7 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
             None => "`hippo-mem project use`, with that name in quotes your shell leaves alone,".into(),
         };
         out.push(format!(
-            "another repository was in this folder before, {}, and {} saved there {} not shown here; if it is the \
+            "another repository had this folder or this name, {}, and {} saved there {} not shown here; if it is the \
              same project, {take} takes {} over",
             crate::shell::told(&b),
             memories(n),
