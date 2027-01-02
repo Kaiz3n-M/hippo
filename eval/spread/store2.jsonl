@@ -1,0 +1,80 @@
+{"n": 1, "text": "The firmware is written in C11 and built with `cmake --preset node`; no C++ sneaks in.", "sort": "general", "part": null}
+{"n": 2, "text": "The project is a beehive monitor that reports weight, temperature and humidity from hives in orchards.", "sort": "fact", "part": null}
+{"n": 3, "text": "Never allocate from the heap after startup, anywhere in the firmware.", "sort": "general", "part": null}
+{"n": 4, "text": "The scale driver must discard the first eight samples after waking the load cell amplifier.", "sort": "part", "part": "scale driver"}
+{"n": 5, "text": "Ingrid keeps the bees and owns the project; Mateo designs the boards.", "sort": "fact", "part": null}
+{"n": 6, "text": "Warnings are treated as errors in every build.", "sort": "general", "part": null}
+{"n": 7, "text": "The bootloader only accepts images signed with the project key.", "sort": "part", "part": "bootloader"}
+{"n": 8, "text": "Revision A boards had the regulator footprint mirrored, so all ten were reworked by hand.", "sort": "fact", "part": null}
+{"n": 9, "text": "Brood probe readings above 60 C are faults, not data, and the probe code must flag them.", "sort": "part", "part": "temperature probes"}
+{"n": 10, "text": "The first field unit went under hive number 4 at the Solheim orchard in mid March.", "sort": "fact", "part": null}
+{"n": 11, "text": "Measurements carry their unit in the variable name, for instance `weight_g` or `temp_mC`.", "sort": "general", "part": null}
+{"n": 12, "text": "A battery pack is four AA lithium cells and costs about 9 euros.", "sort": "fact", "part": null}
+{"n": 13, "text": "Host-side unit tests run with `ctest --preset host` and need no hardware attached.", "sort": "general", "part": null}
+{"n": 14, "text": "The status LED stays dark in normal operation because light disturbs the colony at night.", "sort": "part", "part": "status LED"}
+{"n": 15, "text": "Mateo ordered 25 revision B boards from the fab, due in three weeks.", "sort": "fact", "part": null}
+{"n": 16, "text": "Do not flash a unit that is installed in the field unless Ingrid has agreed to it.", "sort": "general", "part": null}
+{"n": 17, "text": "The SD card logger writes in 512-byte blocks and never keeps a file open across sleep.", "sort": "part", "part": "SD logger"}
+{"n": 18, "text": "Bears damaged one enclosure near the northern site in April.", "sort": "fact", "part": null}
+{"n": 19, "text": "LoRa transmissions must respect the 1 percent duty cycle on the 868 MHz band.", "sort": "part", "part": "radio"}
+{"n": 20, "text": "A payload never exceeds 24 bytes, so the radio stays usable at spreading factor 10.", "sort": "part", "part": "radio"}
+{"n": 21, "text": "The radio module needs 6 ms after reset before it answers over SPI.", "sort": "part", "part": "radio"}
+{"n": 22, "text": "Join keys are read from the protected flash page and are never printed on the debug console.", "sort": "part", "part": "radio"}
+{"n": 23, "text": "After three failed uplinks the radio backs off for an hour.", "sort": "part", "part": "radio"}
+{"n": 24, "text": "Downlink commands are only listened for in the window right after an uplink.", "sort": "part", "part": "radio"}
+{"n": 25, "text": "The antenna switch pin must be driven before transmit, otherwise the front end can be damaged.", "sort": "part", "part": "radio"}
+{"n": 26, "text": "The gateway sits in the barn loft, about 700 metres from the furthest hive.", "sort": "fact", "part": null}
+{"n": 27, "text": "Adaptive data rate is off because the hives are stationary but foliage changes weekly.", "sort": "part", "part": "radio"}
+{"n": 28, "text": "The radio driver does not use interrupts for DIO1; it polls, since that line is noisy on rev A.", "sort": "part", "part": "radio"}
+{"n": 29, "text": "Frame counters are saved every 50 uplinks and jump ahead after a reboot to avoid replay rejection.", "sort": "part", "part": "radio"}
+{"n": 30, "text": "The radio sends readings as deltas from the previous frame, with a full frame every twelfth.", "sort": "part", "part": "radio"}
+{"n": 31, "text": "Transmit power is capped at 14 dBm.", "sort": "part", "part": "radio"}
+{"n": 32, "text": "Every commit that changes behaviour gets a line in CHANGELOG.md.", "sort": "general", "part": null}
+{"n": 33, "text": "RSSI and SNR of the last downlink go into the diagnostic frame, not into normal readings.", "sort": "part", "part": "radio"}
+{"n": 34, "text": "Switching the radio to warm sleep costs less than a cold start only for intervals under 90 seconds.", "sort": "part", "part": "radio"}
+{"n": 35, "text": "Range tests on 2 April showed packet loss under 3 percent at all six hive positions.", "sort": "fact", "part": null}
+{"n": 36, "text": "Ingrid lost two colonies over last winter, which is why the project started.", "sort": "fact", "part": null}
+{"n": 37, "text": "The power manager must cut the sensor rail before entering deep sleep.", "sort": "part", "part": "power manager"}
+{"n": 38, "text": "Sleep interval is 10 minutes by day and 30 by night, decided from the RTC only.", "sort": "part", "part": "power manager"}
+{"n": 39, "text": "Mateo reviews anything that touches pin assignments or register settings.", "sort": "general", "part": null}
+{"n": 40, "text": "Below 4.4 V on the pack the power manager switches off card logging and sends weight only.", "sort": "part", "part": "power manager"}
+{"n": 41, "text": "The watchdog cannot be disabled once started, so sleeps longer than 26 seconds are chopped into segments.", "sort": "part", "part": "power manager"}
+{"n": 42, "text": "The power manager samples battery voltage under load, because an unloaded reading is misleadingly high.", "sort": "part", "part": "power manager"}
+{"n": 43, "text": "Quiescent current on the bench measured 11 microamps for revision B.", "sort": "fact", "part": null}
+{"n": 44, "text": "The power manager sets unused pins to analog; floating GPIOs cost 80 microamps in sleep.", "sort": "part", "part": "power manager"}
+{"n": 45, "text": "The power manager configures brown-out reset at 2.4 V, and that level must not be lowered.", "sort": "part", "part": "power manager"}
+{"n": 46, "text": "The goal is one full season, April to October, on a single set of cells.", "sort": "fact", "part": null}
+{"n": 47, "text": "Wake-up from the button bypasses the schedule but does not reset the next planned wake.", "sort": "part", "part": "power manager"}
+{"n": 48, "text": "The scale driver stores a tare per hive and changes it only when the button is held five seconds.", "sort": "part", "part": "scale driver"}
+{"n": 49, "text": "A neighbour, Per, lets them use his orchard in exchange for honey.", "sort": "fact", "part": null}
+{"n": 50, "text": "Mateo's first board took five weeks from schematic to delivery.", "sort": "fact", "part": null}
+{"n": 51, "text": "The agent should say which board revision it assumed whenever hardware behaviour matters.", "sort": "general", "part": null}
+{"n": 52, "text": "A full card must not stop measurements; the logger drops the oldest month.", "sort": "part", "part": "SD logger"}
+{"n": 53, "text": "Swarming on hive 2 showed up as a 1.8 kg drop in twenty minutes.", "sort": "fact", "part": null}
+{"n": 54, "text": "An update that fails its self-test within 60 seconds is rolled back by the bootloader.", "sort": "part", "part": "bootloader"}
+{"n": 55, "text": "Third-party drivers go under `vendor/` untouched; local fixes are kept as patch files.", "sort": "general", "part": null}
+{"n": 56, "text": "Weight is corrected for temperature in the scale driver using a two-point calibration.", "sort": "part", "part": "scale driver"}
+{"n": 57, "text": "The enclosures are IP65 junction boxes from a building supplier.", "sort": "fact", "part": null}
+{"n": 58, "text": "Both probes share one bus, so each is addressed by its ROM code and never by discovery order.", "sort": "part", "part": "temperature probes"}
+{"n": 59, "text": "Condensation corroded a connector on unit 3 after the wet week in May.", "sort": "fact", "part": null}
+{"n": 60, "text": "Keep a lab note in `docs/bench/` for each measurement session with the instrument and setup used.", "sort": "general", "part": null}
+{"n": 61, "text": "The bootloader region is 16 KB and application code must not be linked into it.", "sort": "part", "part": "bootloader"}
+{"n": 62, "text": "Mateo can only work on hardware at weekends.", "sort": "fact", "part": null}
+{"n": 63, "text": "Three short blinks after a button press mean the last uplink succeeded.", "sort": "part", "part": "status LED"}
+{"n": 64, "text": "A local beekeeping club asked for eight units if the season goes well.", "sort": "fact", "part": null}
+{"n": 65, "text": "Load cells drift when a super is added, and the driver does not try to auto-zero that away.", "sort": "part", "part": "scale driver"}
+{"n": 66, "text": "Version numbers follow semver and are burned into the image at build time.", "sort": "general", "part": null}
+{"n": 67, "text": "The dashboard is a small Grafana instance on a Raspberry Pi in Ingrid's kitchen.", "sort": "fact", "part": null}
+{"n": 68, "text": "Card initialisation is attempted twice at most, then logging is skipped until next boot.", "sort": "part", "part": "SD logger"}
+{"n": 69, "text": "Solar panels were considered and rejected because the hives sit in shade.", "sort": "fact", "part": null}
+{"n": 70, "text": "English for code and docs, although Ingrid's field notes arrive in Norwegian.", "sort": "general", "part": null}
+{"n": 71, "text": "Parts for one node cost roughly 42 euros at quantity 25.", "sort": "fact", "part": null}
+{"n": 72, "text": "The honey harvest is expected in the first week of August.", "sort": "fact", "part": null}
+{"n": 73, "text": "Ingrid photographs every hive inspection and files the pictures by hive number.", "sort": "fact", "part": null}
+{"n": 74, "text": "Ask before changing the wire format, since deployed units cannot all be updated on the same day.", "sort": "general", "part": null}
+{"n": 75, "text": "Unit 5 stopped reporting on 21 June and turned out to have a mouse nest on the antenna cable.", "sort": "fact", "part": null}
+{"n": 76, "text": "Ingrid wants an alert for sudden weight loss on her phone before next spring.", "sort": "fact", "part": null}
+{"n": 77, "text": "The conformal coating arrived and will be applied to the remaining boards in July.", "sort": "fact", "part": null}
+{"n": 78, "text": "A talk about the project is pencilled in for the beekeeping club's October meeting.", "sort": "fact", "part": null}
+{"n": 79, "text": "Varroa treatment starts after harvest and the hives will be opened more often then.", "sort": "fact", "part": null}
+{"n": 80, "text": "The second gateway idea was dropped after the April range tests.", "sort": "fact", "part": null}

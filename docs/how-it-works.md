@@ -2415,6 +2415,8 @@ changed since.
   whole stores those marks were mostly wrong, and a rule strict enough to add
   no wrong one added none at all in 1,003 stores ([eval/now](../eval/now/README.md)). The reply to a
   save asks the agent instead. With nearness in meaning as a second condition the nonsense went, but of the 55 nearest pairs about 4 were changes.
+- **Spreading the subjects at the start of a session**, so that no module fills it: with a note losing a little for each one shown before it on the same subject, 6 or 7 instead of 5 of 28 general notes came. Asking whether a note is about the
+  whole project gave 21, and no more with both ([eval/spread](../eval/spread/PLAN.md)).
 - **Better patterns for what a change is about, and more wordings of one** ([eval/falsemarks](../eval/falsemarks/RESULT.md)). Three tries, each judged on pairs by a stranger: 2 instead of 3 false marks of 80; 6 instead of 3 true ones of 80;
   22 instead of 18 true and 17 instead of 22 false ones of 60 each. Every one missed its bar.
 - **The second look and a command's other form**: after `uv sync`, the note that quotes `uv sync --extra cu124`. On 60 new cases twice as many wrong commands got the note that puts them right (16 instead of 8), but 17 more of 180 ordinary

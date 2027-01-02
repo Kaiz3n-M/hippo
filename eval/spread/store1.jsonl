@@ -1,0 +1,80 @@
+{"n": 1, "text": "The shop sells houseplants and pots, and went live on the new code base in early March with 212 products.", "sort": "fact", "part": null}
+{"n": 2, "text": "Ask before adding any third-party dependency; Noor wants to read its licence and size first.", "sort": "general", "part": null}
+{"n": 3, "text": "The whole stack starts locally with `make dev`, which also seeds a fake catalogue.", "sort": "general", "part": null}
+{"n": 4, "text": "Noor does the backend, while her partner Teun handles photography, copy and supplier calls.", "sort": "fact", "part": null}
+{"n": 5, "text": "Plant pages must show the pot diameter in centimetres; inches are never displayed.", "sort": "part", "part": "product page"}
+{"n": 6, "text": "The address form does not accept PO boxes, since live plants cannot be delivered to them.", "sort": "part", "part": "checkout"}
+{"n": 7, "text": "Commit messages are written in the imperative and start with the ticket code, like SHOP-41.", "sort": "general", "part": null}
+{"n": 8, "text": "The old shop ran on a hosted platform that charged 2.1 percent on every order on top of card fees.", "sort": "fact", "part": null}
+{"n": 9, "text": "Search only indexes published products; drafts must never leak into suggestions.", "sort": "part", "part": "search"}
+{"n": 10, "text": "Money is stored as integer cents everywhere in the code base.", "sort": "general", "part": null}
+{"n": 11, "text": "Roughly 70 percent of visitors browse on a phone, according to April's analytics.", "sort": "fact", "part": null}
+{"n": 12, "text": "Bulk price edits in the admin panel are limited to 200 rows per save.", "sort": "part", "part": "admin panel"}
+{"n": 13, "text": "Teun wants a plant-finder quiz some time after the summer.", "sort": "fact", "part": null}
+{"n": 14, "text": "The email sender must not attach invoices larger than 2 MB; it links to them instead.", "sort": "part", "part": "email sender"}
+{"n": 15, "text": "Never run a database migration against production by hand; the deploy job is the only way in.", "sort": "general", "part": null}
+{"n": 16, "text": "The first wholesale customer is a café chain in Utrecht ordering about 40 pots a month.", "sort": "fact", "part": null}
+{"n": 17, "text": "The stock sync reads the greenhouse spreadsheet every 15 minutes and never writes back to it.", "sort": "part", "part": "stock sync"}
+{"n": 18, "text": "Only one coupon applies per order, and it never discounts shipping.", "sort": "part", "part": "coupon engine"}
+{"n": 19, "text": "Synonyms such as 'snake plant' and 'sansevieria' live in a YAML file that search reloads only on restart.", "sort": "part", "part": "search"}
+{"n": 20, "text": "Noor prefers small pull requests and wants anything over roughly 400 changed lines split up.", "sort": "general", "part": null}
+{"n": 21, "text": "A storm on 19 April knocked out the greenhouse internet for a full day.", "sort": "fact", "part": null}
+{"n": 22, "text": "King's Day stall sales in April were entered into the books by hand.", "sort": "fact", "part": null}
+{"n": 23, "text": "Checkout recalculates totals on the server and never trusts prices sent by the browser.", "sort": "part", "part": "checkout"}
+{"n": 24, "text": "The payment webhook can arrive twice, so checkout must treat the provider's event id as a unique key.", "sort": "part", "part": "checkout"}
+{"n": 25, "text": "Checkout hides the shipping options until the postcode validates.", "sort": "part", "part": "checkout"}
+{"n": 26, "text": "Orders containing a tree over 120 cm only offer courier delivery at checkout.", "sort": "part", "part": "checkout"}
+{"n": 27, "text": "Guest checkout is allowed; forcing account creation was rejected by Teun.", "sort": "part", "part": "checkout"}
+{"n": 28, "text": "Checkout reserves an item for 12 minutes during payment, then releases it.", "sort": "part", "part": "checkout"}
+{"n": 29, "text": "Conversion rose from 1.4 to 1.9 percent in the two weeks after the new payment flow shipped.", "sort": "fact", "part": null}
+{"n": 30, "text": "The iDEAL return page must poll for status because the redirect often beats the webhook.", "sort": "part", "part": "checkout"}
+{"n": 31, "text": "Never log the full delivery address from checkout; the order id is enough for debugging.", "sort": "part", "part": "checkout"}
+{"n": 32, "text": "VAT for Belgian customers is computed at checkout from the destination, not from the warehouse.", "sort": "part", "part": "checkout"}
+{"n": 33, "text": "The pay button is disabled after the first click and only re-enabled on a provider error.", "sort": "part", "part": "checkout"}
+{"n": 34, "text": "Checkout tells buyers that orders placed after Friday 14:00 ship on Monday, so plants do not sit in a depot over the weekend.", "sort": "part", "part": "checkout"}
+{"n": 35, "text": "Gift notes are capped at 180 characters because the packing slip printer truncates beyond that.", "sort": "part", "part": "checkout"}
+{"n": 36, "text": "User-facing text goes through the translation files, in both Dutch and English.", "sort": "general", "part": null}
+{"n": 37, "text": "Teun's sister Lotte helps pack orders on Thursdays.", "sort": "fact", "part": null}
+{"n": 38, "text": "Rows marked 'quarantine' in the greenhouse sheet count as zero stock during the sync.", "sort": "part", "part": "stock sync"}
+{"n": 39, "text": "Checkout does not offer pay-later for orders above 300 euros.", "sort": "part", "part": "checkout"}
+{"n": 40, "text": "The provider's fee on iDEAL is a flat 29 cents per transaction.", "sort": "fact", "part": null}
+{"n": 41, "text": "Negative quantities are clamped to zero by the sync and reported to Teun by mail.", "sort": "part", "part": "stock sync"}
+{"n": 42, "text": "The sync matches plants by SKU only; renaming a plant in the sheet is harmless.", "sort": "part", "part": "stock sync"}
+{"n": 43, "text": "If more than 30 percent of rows change at once, the stock sync halts and waits for manual approval.", "sort": "part", "part": "stock sync"}
+{"n": 44, "text": "In May a supplier renumbered their SKUs without telling anyone, which caused a week of wrong counts.", "sort": "fact", "part": null}
+{"n": 45, "text": "Tests are run with `make check`, and a change is not finished until they pass.", "sort": "general", "part": null}
+{"n": 46, "text": "Deleting a product from the admin panel only archives it, so old orders keep their lines.", "sort": "part", "part": "admin panel"}
+{"n": 47, "text": "Hosting costs about 38 euros a month, most of it the managed database.", "sort": "fact", "part": null}
+{"n": 48, "text": "Order confirmations are queued and retried up to five times, never sent inside the web request.", "sort": "part", "part": "email sender"}
+{"n": 49, "text": "Do not paste real customer data into fixtures, issues or chat, anywhere in this project.", "sort": "general", "part": null}
+{"n": 50, "text": "Mother's Day produced 164 orders, the busiest day so far.", "sort": "fact", "part": null}
+{"n": 51, "text": "The care-level badge comes from a three-value enum; free text is not allowed there.", "sort": "part", "part": "product page"}
+{"n": 52, "text": "A sync run that fails midway must roll back entirely.", "sort": "part", "part": "stock sync"}
+{"n": 53, "text": "Expired codes show the same error as unknown ones, so that codes cannot be probed.", "sort": "part", "part": "coupon engine"}
+{"n": 54, "text": "Code comments are in English even though the two owners speak Dutch to each other.", "sort": "general", "part": null}
+{"n": 55, "text": "The accountant, Mrs Dekker, wants a CSV of all orders on the third of each month.", "sort": "fact", "part": null}
+{"n": 56, "text": "Only accounts with the 'owner' role can issue refunds from the admin panel.", "sort": "part", "part": "admin panel"}
+{"n": 57, "text": "A gift subscription box is planned for November.", "sort": "fact", "part": null}
+{"n": 58, "text": "Seasonal bulbs have no count in the sheet; the sync leaves their availability as set by hand.", "sort": "part", "part": "stock sync"}
+{"n": 59, "text": "Database columns use snake_case and timestamps are stored in UTC.", "sort": "general", "part": null}
+{"n": 60, "text": "Photo shoots happen on Wednesday mornings when the greenhouse light is best.", "sort": "fact", "part": null}
+{"n": 61, "text": "Filtering by 'pet safe' excludes any plant whose toxicity field is empty.", "sort": "part", "part": "search"}
+{"n": 62, "text": "Noor does not want work merged on Fridays after noon.", "sort": "general", "part": null}
+{"n": 63, "text": "The average basket in June was 47 euros.", "sort": "fact", "part": null}
+{"n": 64, "text": "Noor and Teun meet on Monday mornings to pick the week's priorities.", "sort": "fact", "part": null}
+{"n": 65, "text": "Back-in-stock alerts go out at most once per address per week.", "sort": "part", "part": "email sender"}
+{"n": 66, "text": "Returns of damaged plants run near 3 percent, mostly in heatwaves.", "sort": "fact", "part": null}
+{"n": 67, "text": "Secrets live in the 1Password vault 'shop' and are injected at deploy time.", "sort": "general", "part": null}
+{"n": 68, "text": "Results with zero stock are sorted to the bottom of search, not hidden.", "sort": "part", "part": "search"}
+{"n": 69, "text": "Lighthouse mobile score was 58 before the image resizing work and 86 after.", "sort": "fact", "part": null}
+{"n": 70, "text": "Explain the plan in a few lines before starting any change that touches more than one module.", "sort": "general", "part": null}
+{"n": 71, "text": "The domain renews in September and is registered in Teun's name.", "sort": "fact", "part": null}
+{"n": 72, "text": "Manual overrides in the shop win over the sheet for 24 hours.", "sort": "part", "part": "stock sync"}
+{"n": 73, "text": "A student intern, Bram, starts in July to write plant care guides.", "sort": "fact", "part": null}
+{"n": 74, "text": "Last year's heatwave cancellations cost an estimated 900 euros.", "sort": "fact", "part": null}
+{"n": 75, "text": "Teun is negotiating with a second pot supplier from Portugal.", "sort": "fact", "part": null}
+{"n": 76, "text": "The packing table moved into the old potting shed in July.", "sort": "fact", "part": null}
+{"n": 77, "text": "The newsletter list passed 2,000 subscribers at the end of June.", "sort": "fact", "part": null}
+{"n": 78, "text": "Noor is on holiday from 12 to 26 August and Teun will only do content changes then.", "sort": "fact", "part": null}
+{"n": 79, "text": "A fraud attempt with twelve stolen cards was blocked by the provider in late June.", "sort": "fact", "part": null}
+{"n": 80, "text": "A local newspaper feature is expected in September.", "sort": "fact", "part": null}

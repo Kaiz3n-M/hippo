@@ -11,7 +11,7 @@
 
 use crate::engine::{Memory, source};
 use crate::{past, text};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
 /// Words of a rule: something always or never done.
@@ -68,19 +68,28 @@ const ALL: &[&str] = &[
 /// sign of it, 1.5 for more. "Commit messages are in German" says neither
 /// "always" nor "never", and the limits of one module say little else.
 pub fn wide(text: &str) -> f32 {
-    static SIGNS: OnceLock<HashSet<&str>> = OnceLock::new();
-    let signs = SIGNS.get_or_init(|| WORK.iter().chain(ALL).copied().collect());
+    // By their first word: a start asks this of every older note.
+    static SIGNS: OnceLock<HashMap<&str, Vec<Vec<&str>>>> = OnceLock::new();
+    let signs = SIGNS.get_or_init(|| {
+        let mut by: HashMap<&str, Vec<Vec<&str>>> = HashMap::new();
+        for sign in WORK.iter().chain(ALL) {
+            let words: Vec<&str> = sign.split(' ').collect();
+            by.entry(words[0]).or_default().push(words);
+        }
+        by
+    });
     let lower = text.to_lowercase();
     let words: Vec<&str> =
         lower.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty()).collect();
-    let joined = words.join(" ");
-    let mut starts = vec![0];
-    starts.extend(joined.match_indices(' ').map(|(i, _)| i + 1));
-    starts.push(joined.len() + 1);
-    let mut found: HashSet<&str> = HashSet::new();
-    for n in 1..=5 {
-        for w in starts.windows(n + 1) {
-            found.extend(signs.get(&joined[w[0]..w[n] - 1]));
+    let mut found: Vec<&[&str]> = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        for sign in signs.get(w).into_iter().flatten() {
+            if words[i..].starts_with(sign) && !found.contains(&sign.as_slice()) {
+                found.push(sign);
+            }
+        }
+        if found.len() > 1 {
+            break;
         }
     }
     [0.0, 1.0, 1.5][found.len().min(2)]

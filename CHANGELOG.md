@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.50.0
+
+### Changed
+
+- **A session starts with the rules for the whole project, however old they are.** When more notes are stored than fit, the start chose from the 60 newest, and took the limits of one module ("must", "never") for rules while "commit messages are
+  in German" counted as a plain fact. Now notes on how work is done (commits, tests, reviews, naming, dependencies, secrets, …) go first, and older ones are looked at too. On two projects by a stranger 16 of 28 such notes were shown, 7 before;
+  with 300 later facts in the store 15, before none. Notes about one module and plain facts give up places for it; a search still finds them. Projects small enough to start with all notes don't change. The signs are English words. It takes
+  about 16 ms more at 10,000 notes. Whether agents work better with it is not measured. See [eval/spread](eval/spread/RESULT.md).
 
 ### Fixed
 

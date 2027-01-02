@@ -1,0 +1,80 @@
+{"n": 1, "text": "The pipeline turns GPS pings from a regional bus fleet into punctuality figures for the transit authority.", "sort": "fact", "part": null}
+{"n": 2, "text": "Python is formatted with ruff, and CI rejects anything it would reformat.", "sort": "general", "part": null}
+{"n": 3, "text": "The fleet has 143 buses, each reporting its position every 5 seconds.", "sort": "fact", "part": null}
+{"n": 4, "text": "Never write to the production warehouse from a laptop.", "sort": "general", "part": null}
+{"n": 5, "text": "The ingest gateway must answer within 500 ms or the on-board units resend the batch.", "sort": "part", "part": "ingest gateway"}
+{"n": 6, "text": "Priya owns the pipeline; Tobias is the contact at the transit authority.", "sort": "fact", "part": null}
+{"n": 7, "text": "A local copy of the stack comes up with `docker compose up` and replays one sample day.", "sort": "general", "part": null}
+{"n": 8, "text": "Raw pings older than 13 months are deleted by the archive job, not moved to cold storage.", "sort": "part", "part": "archive job"}
+{"n": 9, "text": "All times are handled as timezone-aware UTC and converted to local time only for display.", "sort": "general", "part": null}
+{"n": 10, "text": "The contract requires monthly punctuality figures by the fifth working day.", "sort": "fact", "part": null}
+{"n": 11, "text": "The scheduler never runs two instances of the same job at once.", "sort": "part", "part": "scheduler"}
+{"n": 12, "text": "A predecessor system built on spreadsheets was retired in February.", "sort": "fact", "part": null}
+{"n": 13, "text": "Priya wants to see a sample of output rows before any change to a transformation is merged.", "sort": "general", "part": null}
+{"n": 14, "text": "Loads are idempotent per service day: the warehouse loader deletes the partition before inserting.", "sort": "part", "part": "warehouse loader"}
+{"n": 15, "text": "Schema changes always ship with a written rollback step.", "sort": "general", "part": null}
+{"n": 16, "text": "About 9 million pings arrive on a normal weekday.", "sort": "fact", "part": null}
+{"n": 17, "text": "A departure counts as on time from one minute early to five minutes late.", "sort": "part", "part": "punctuality report"}
+{"n": 18, "text": "The deduplicator keys on vehicle id plus device timestamp, never on arrival time.", "sort": "part", "part": "deduplicator"}
+{"n": 19, "text": "Tobias prefers PDF reports and does not use the dashboard.", "sort": "fact", "part": null}
+{"n": 20, "text": "The map matcher must ignore pings with horizontal accuracy worse than 50 metres.", "sort": "part", "part": "map matcher"}
+{"n": 21, "text": "Route 12 gets the most complaints, largely because of the bridge roadworks.", "sort": "fact", "part": null}
+{"n": 22, "text": "Matching works on one trip at a time and never looks across the midnight boundary of a service day.", "sort": "part", "part": "map matcher"}
+{"n": 23, "text": "Depot polygons are excluded so that parked buses do not match to passing routes.", "sort": "part", "part": "map matcher"}
+{"n": 24, "text": "The matcher does not snap backwards along a route shape unless three consecutive pings agree.", "sort": "part", "part": "map matcher"}
+{"n": 25, "text": "On loop routes the map matcher breaks ties by stop sequence, since the same point is visited twice.", "sort": "part", "part": "map matcher"}
+{"n": 26, "text": "The matcher's candidate radius is 35 metres, widened to 70 only inside the two tunnel segments.", "sort": "part", "part": "map matcher"}
+{"n": 27, "text": "A trip with under 60 percent matched pings is marked unreliable and left out of statistics.", "sort": "part", "part": "map matcher"}
+{"n": 28, "text": "The matcher interpolates stop arrival between the pings on either side rather than taking the nearest one.", "sort": "part", "part": "map matcher"}
+{"n": 29, "text": "Each pipeline step logs the row counts it received and produced.", "sort": "general", "part": null}
+{"n": 30, "text": "Shapes from the timetable feed are simplified to 5 metre tolerance before matching.", "sort": "part", "part": "map matcher"}
+{"n": 31, "text": "When matching, detours in the disruption file override the normal shape for those dates only.", "sort": "part", "part": "map matcher"}
+{"n": 32, "text": "The matcher treats speeds over 120 km/h between pings as GPS jumps and drops the later ping.", "sort": "part", "part": "map matcher"}
+{"n": 33, "text": "The matcher rebuilds its spatial index only when the timetable version changes.", "sort": "part", "part": "map matcher"}
+{"n": 34, "text": "The matcher takes terminus departure as leaving a 40 metre circle; dwell must not count as lateness.", "sort": "part", "part": "map matcher"}
+{"n": 35, "text": "The matcher runs with at most 4 workers because each loads the full road graph into memory.", "sort": "part", "part": "map matcher"}
+{"n": 36, "text": "Accuracy of stop arrival times was checked by hand against video at three stops in April.", "sort": "fact", "part": null}
+{"n": 37, "text": "Do not add a new service or database without discussing it with Priya first.", "sort": "general", "part": null}
+{"n": 38, "text": "The hand check found a median error of 7 seconds.", "sort": "fact", "part": null}
+{"n": 39, "text": "Henrik built the first prototype over a weekend last December.", "sort": "fact", "part": null}
+{"n": 40, "text": "Unknown vehicle ids are accepted and parked in a holding table by the gateway, never rejected.", "sort": "part", "part": "ingest gateway"}
+{"n": 41, "text": "The gateway does not validate coordinates; it stores exactly what the device sent.", "sort": "part", "part": "ingest gateway"}
+{"n": 42, "text": "The telecom carrier had an outage on 3 April that delayed six hours of pings.", "sort": "fact", "part": null}
+{"n": 43, "text": "The ingest gateway refuses request bodies over 1 MB with a 413.", "sort": "part", "part": "ingest gateway"}
+{"n": 44, "text": "Credentials come from the cloud secret manager; `.env` files stay out of git.", "sort": "general", "part": null}
+{"n": 45, "text": "The ingest gateway holds one API token per depot, rotated quarterly.", "sort": "part", "part": "ingest gateway"}
+{"n": 46, "text": "Older units send local time without an offset, and the gateway tags those with the depot's zone.", "sort": "part", "part": "ingest gateway"}
+{"n": 47, "text": "Firmware on the on-board units is maintained by an outside vendor who answers email slowly.", "sort": "fact", "part": null}
+{"n": 48, "text": "The loader batches 50,000 rows per insert, above which the warehouse throttles.", "sort": "part", "part": "warehouse loader"}
+{"n": 49, "text": "Cancelled trips are listed separately and do not enter the on-time percentage.", "sort": "part", "part": "punctuality report"}
+{"n": 50, "text": "Pull request descriptions state how the change was checked.", "sort": "general", "part": null}
+{"n": 51, "text": "The cloud bill was 610 euros in April, mostly warehouse queries.", "sort": "fact", "part": null}
+{"n": 52, "text": "The gateway requires gzip on uploads from depot bulk sync.", "sort": "part", "part": "ingest gateway"}
+{"n": 53, "text": "Priya is the only person on call, and only during working hours.", "sort": "fact", "part": null}
+{"n": 54, "text": "The scheduler queues backfills behind the nightly run; they cannot jump ahead.", "sort": "part", "part": "scheduler"}
+{"n": 55, "text": "Duplicate batch ids get a 200 response so that units stop retrying.", "sort": "part", "part": "ingest gateway"}
+{"n": 56, "text": "A second operator with 40 buses may join the contract next year.", "sort": "fact", "part": null}
+{"n": 57, "text": "The report only compares against the timetable version that was valid on that service day.", "sort": "part", "part": "punctuality report"}
+{"n": 58, "text": "Summer timetable takes effect on 1 July.", "sort": "fact", "part": null}
+{"n": 59, "text": "The warehouse loader casts route codes to text, since a few contain letters.", "sort": "part", "part": "warehouse loader"}
+{"n": 60, "text": "Notebooks are for exploration and are never imported by pipeline code.", "sort": "general", "part": null}
+{"n": 61, "text": "The authority disputed March figures and the cause was a wrong holiday calendar.", "sort": "fact", "part": null}
+{"n": 62, "text": "The scheduler retries a failed job twice, ten minutes apart, before paging anyone.", "sort": "part", "part": "scheduler"}
+{"n": 63, "text": "Query cost dropped by half after the fact table was clustered on route and date.", "sort": "fact", "part": null}
+{"n": 64, "text": "Dates in file names are written as YYYY-MM-DD.", "sort": "general", "part": null}
+{"n": 65, "text": "Tobias asked for a per-driver breakdown, which legal turned down for privacy reasons.", "sort": "fact", "part": null}
+{"n": 66, "text": "The punctuality report rounds to one decimal and shows 'n/a' for routes with under 20 trips.", "sort": "part", "part": "punctuality report"}
+{"n": 67, "text": "The dashboard has eleven regular users at the authority.", "sort": "fact", "part": null}
+{"n": 68, "text": "Before deleting, the archive job verifies the daily aggregates exist for that date.", "sort": "part", "part": "archive job"}
+{"n": 69, "text": "Prefer SQL over pandas for anything that can run inside the warehouse.", "sort": "general", "part": null}
+{"n": 70, "text": "An intern, Sunniva, is building a bunching detector as a thesis project.", "sort": "fact", "part": null}
+{"n": 71, "text": "Bus 88 reported positions in the sea for two days because of a faulty antenna.", "sort": "fact", "part": null}
+{"n": 72, "text": "Write the incident down in `docs/incidents/` after any missed delivery deadline.", "sort": "general", "part": null}
+{"n": 73, "text": "Nightly processing takes 47 minutes, down from nearly three hours in March.", "sort": "fact", "part": null}
+{"n": 74, "text": "The contract is up for renewal in December.", "sort": "fact", "part": null}
+{"n": 75, "text": "Only the loader's service account has insert rights on the reporting schema.", "sort": "part", "part": "warehouse loader"}
+{"n": 76, "text": "May figures were delivered two days early.", "sort": "fact", "part": null}
+{"n": 77, "text": "A demo for the regional council is planned for September.", "sort": "fact", "part": null}
+{"n": 78, "text": "Priya plans to move the scheduler to a managed service in the autumn.", "sort": "fact", "part": null}
+{"n": 79, "text": "Tobias is on leave for most of July, with Henrik standing in.", "sort": "fact", "part": null}
+{"n": 80, "text": "Sunniva's thesis deadline is in late November.", "sort": "fact", "part": null}

@@ -1,0 +1,80 @@
+{"n": 1, "text": "The app helps members of an amateur choir learn their parts between Tuesday rehearsals.", "sort": "fact", "part": null}
+{"n": 2, "text": "The app is written in Flutter, and `flutter test` has to be green before a push.", "sort": "general", "part": null}
+{"n": 3, "text": "Marek conducts the choir; Aisha is the developer and sings alto.", "sort": "fact", "part": null}
+{"n": 4, "text": "Never commit sheet music or recordings to the repository, because of copyright.", "sort": "general", "part": null}
+{"n": 5, "text": "Login is by emailed magic link only; there are no passwords.", "sort": "part", "part": "login"}
+{"n": 6, "text": "Membership stood at 58 singers when work began.", "sort": "fact", "part": null}
+{"n": 7, "text": "Interface text is Polish first, with English as the fallback.", "sort": "general", "part": null}
+{"n": 8, "text": "The score viewer does not allow export or screenshots of licensed scores on Android.", "sort": "part", "part": "score viewer"}
+{"n": 9, "text": "The publisher's licence covers 70 digital copies per work.", "sort": "fact", "part": null}
+{"n": 10, "text": "Aisha wants every screen usable with the system font set to its largest size.", "sort": "general", "part": null}
+{"n": 11, "text": "Only section leaders can mark attendance for others.", "sort": "part", "part": "attendance screen"}
+{"n": 12, "text": "Push notifications are never sent between 22:00 and 07:00.", "sort": "part", "part": "push notifications"}
+{"n": 13, "text": "Agents must show a screenshot for any visual change before calling it done.", "sort": "general", "part": null}
+{"n": 14, "text": "The spring concert is on 14 June in St Anne's church.", "sort": "fact", "part": null}
+{"n": 15, "text": "A practice recording is limited to 5 minutes.", "sort": "part", "part": "recorder"}
+{"n": 16, "text": "Analytics and tracking libraries are not to be added, full stop.", "sort": "general", "part": null}
+{"n": 17, "text": "About a third of members are over 65.", "sort": "fact", "part": null}
+{"n": 18, "text": "The audio player must keep playing when the screen locks.", "sort": "part", "part": "audio player"}
+{"n": 19, "text": "Testers get builds through TestFlight and a closed Play track.", "sort": "fact", "part": null}
+{"n": 20, "text": "Each feature is tried on a real low-end Android phone before release, not just the simulator.", "sort": "general", "part": null}
+{"n": 21, "text": "Offline sync only downloads audio on Wi-Fi unless the member switches that off.", "sort": "part", "part": "offline sync"}
+{"n": 22, "text": "Marek records the guide tracks himself on a digital piano.", "sort": "fact", "part": null}
+{"n": 23, "text": "Slowing playback must not change pitch; the player offers 60 to 100 percent speed.", "sort": "part", "part": "audio player"}
+{"n": 24, "text": "Looping is set by bar numbers, which come from the marker file, not from seconds.", "sort": "part", "part": "audio player"}
+{"n": 25, "text": "Each voice part has its own stem, and muting one never restarts the others.", "sort": "part", "part": "audio player"}
+{"n": 26, "text": "Stems must stay within 20 ms of each other or singers hear an echo.", "sort": "part", "part": "audio player"}
+{"n": 27, "text": "The player ducks for phone calls and does not resume by itself afterwards.", "sort": "part", "part": "audio player"}
+{"n": 28, "text": "A one-bar count-in is optional and off by default.", "sort": "part", "part": "audio player"}
+{"n": 29, "text": "Bluetooth latency is not compensated in the player; the cursor simply trails slightly on some headsets.", "sort": "part", "part": "audio player"}
+{"n": 30, "text": "Seeking is disabled until all stems are buffered.", "sort": "part", "part": "audio player"}
+{"n": 31, "text": "Lock-screen controls show the piece title and voice part, never the composer photo.", "sort": "part", "part": "audio player"}
+{"n": 32, "text": "Keep the app under 60 MB installed; several members have full phones.", "sort": "general", "part": null}
+{"n": 33, "text": "The audio player tunes to A440 except for the two baroque pieces, which play at 415.", "sort": "part", "part": "audio player"}
+{"n": 34, "text": "The player only accepts AAC files; WAV uploads are converted on the server.", "sort": "part", "part": "audio player"}
+{"n": 35, "text": "Playback speed resets to 100 percent when a different piece is opened.", "sort": "part", "part": "audio player"}
+{"n": 36, "text": "The balance slider boosts your own voice by at most 6 dB.", "sort": "part", "part": "audio player"}
+{"n": 37, "text": "Beta testing started with the eight basses because they volunteered first.", "sort": "fact", "part": null}
+{"n": 38, "text": "Aisha sketched the first screens on paper during a train journey to Poznań.", "sort": "fact", "part": null}
+{"n": 39, "text": "Branch names look like `feat/...` or `fix/...`, and history is kept linear.", "sort": "general", "part": null}
+{"n": 40, "text": "The first release reached the stores on 2 April after one rejection from Apple.", "sort": "fact", "part": null}
+{"n": 41, "text": "Sync must never delete a member's own recordings, even if the piece is removed from the programme.", "sort": "part", "part": "offline sync"}
+{"n": 42, "text": "Apple rejected that build because account deletion was missing.", "sort": "fact", "part": null}
+{"n": 43, "text": "Conflicting edits to score annotations are kept as two layers, not merged.", "sort": "part", "part": "offline sync"}
+{"n": 44, "text": "Accessibility labels are required on every tappable control.", "sort": "general", "part": null}
+{"n": 45, "text": "Downloads resume from where they stopped instead of starting over.", "sort": "part", "part": "offline sync"}
+{"n": 46, "text": "A piece is marked available offline only once stems, markers and score are all present.", "sort": "part", "part": "offline sync"}
+{"n": 47, "text": "Server costs are paid from the choir's membership fees.", "sort": "fact", "part": null}
+{"n": 48, "text": "Offline sync queues changes made without a connection for at most 30 days.", "sort": "part", "part": "offline sync"}
+{"n": 49, "text": "Offline sync compares checksums after each download and fetches a bad file again.", "sort": "part", "part": "offline sync"}
+{"n": 50, "text": "Offline sync caps storage at 1 GB, evicting pieces from past concerts first.", "sort": "part", "part": "offline sync"}
+{"n": 51, "text": "Pages turn by tapping the right third of the screen; swiping was too error-prone in the viewer.", "sort": "part", "part": "score viewer"}
+{"n": 52, "text": "The treasurer, Halina, approves anything that costs money.", "sort": "fact", "part": null}
+{"n": 53, "text": "Do not email or notify real members from a development build.", "sort": "general", "part": null}
+{"n": 54, "text": "Rehearsal attendance averaged 44 in April.", "sort": "fact", "part": null}
+{"n": 55, "text": "Annotations are drawn on a separate layer and the original PDF is never altered.", "sort": "part", "part": "score viewer"}
+{"n": 56, "text": "The attendance list is ordered by voice part, then surname.", "sort": "part", "part": "attendance screen"}
+{"n": 57, "text": "A tenor named Ole tests everything on a seven-year-old phone.", "sort": "fact", "part": null}
+{"n": 58, "text": "Explain changes to Aisha in plain terms and mention what was left undone.", "sort": "general", "part": null}
+{"n": 59, "text": "A rehearsal reminder goes out only to members who have not already declined.", "sort": "part", "part": "push notifications"}
+{"n": 60, "text": "Two singers asked for a dark mode during April.", "sort": "fact", "part": null}
+{"n": 61, "text": "Recordings stay on the device until the singer explicitly shares one with their section leader.", "sort": "part", "part": "recorder"}
+{"n": 62, "text": "Marek changed the programme in May and dropped the Bruckner motet.", "sort": "fact", "part": null}
+{"n": 63, "text": "Ole wrote a two-page guide for members installing the app.", "sort": "fact", "part": null}
+{"n": 64, "text": "Dependencies are pinned to exact versions.", "sort": "general", "part": null}
+{"n": 65, "text": "Very large scans are downscaled to 2000 pixels wide before display.", "sort": "part", "part": "score viewer"}
+{"n": 66, "text": "Crash reports showed 14 crashes in May, nearly all on one Samsung model.", "sort": "fact", "part": null}
+{"n": 67, "text": "Member data stays on the EU server; never send it to any outside service.", "sort": "general", "part": null}
+{"n": 68, "text": "A neighbouring choir from Gdynia wants to try the app in autumn.", "sort": "fact", "part": null}
+{"n": 69, "text": "Past rehearsals become read-only after seven days.", "sort": "part", "part": "attendance screen"}
+{"n": 70, "text": "The June concert sold 310 tickets.", "sort": "fact", "part": null}
+{"n": 71, "text": "The June concert recording was shared with members as a thank-you.", "sort": "fact", "part": null}
+{"n": 72, "text": "Headphones are required to record against a guide track, otherwise the guide bleeds in.", "sort": "part", "part": "recorder"}
+{"n": 73, "text": "Aisha can give the project about six hours a week.", "sort": "fact", "part": null}
+{"n": 74, "text": "Section leaders cannot send free-text push messages; only the conductor can.", "sort": "part", "part": "push notifications"}
+{"n": 75, "text": "Rehearsals pause in July and August.", "sort": "fact", "part": null}
+{"n": 76, "text": "Halina set aside 600 złoty for store fees and hosting this year.", "sort": "fact", "part": null}
+{"n": 77, "text": "Halina wants ticket sales in the app, but nothing has been decided.", "sort": "fact", "part": null}
+{"n": 78, "text": "The September auditions usually bring in ten or so new singers.", "sort": "fact", "part": null}
+{"n": 79, "text": "An autumn programme of Baltic folk songs was announced at the last rehearsal.", "sort": "fact", "part": null}
+{"n": 80, "text": "Marek will be away for the first two September rehearsals.", "sort": "fact", "part": null}

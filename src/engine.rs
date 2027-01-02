@@ -5708,24 +5708,33 @@ impl Engine {
             params![ns, last, self.clock(), self.session],
         )?);
         // How work is done here is said in the first weeks, and holds.
-        let older = self.select_memories(
-            &format!(
-                "SELECT id, text, key, tags, created_at FROM memories
+        let mut older: Vec<(f32, i64)> = {
+            let mut q = self.conn.prepare_cached(&format!(
+                "SELECT id, text FROM memories
                  WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL AND id < ?2
                    AND source IS NOT 'corrected' AND {}
                  ORDER BY id DESC LIMIT {OLDER}",
                 self.visible(3, 4)?
-            ),
-            params![ns, last, self.clock(), self.session],
-        )?;
-        let mut older: Vec<(f32, Memory)> = older
-            .into_iter()
-            .map(|m| (crate::brief::wide(&m.text), m))
-            .filter(|(w, _)| *w > 0.0)
-            .map(|(w, m)| (2.0 * w + crate::brief::standing(&m.text), m))
-            .collect();
+            ))?;
+            let mut rows = q.query(params![ns, last, self.clock(), self.session])?;
+            let mut out = Vec::new();
+            while let Some(r) = rows.next()? {
+                let text = r.get_ref(1)?.as_str()?;
+                let wide = crate::brief::wide(text);
+                if wide > 0.0 {
+                    out.push((2.0 * wide + crate::brief::standing(text), r.get(0)?));
+                }
+            }
+            out
+        };
         older.sort_by(|a, b| b.0.total_cmp(&a.0));
-        v.extend(older.into_iter().take(40).map(|(_, m)| m));
+        // From the file: a start has not loaded the notes (`get`).
+        for (_, id) in older.into_iter().take(40) {
+            v.extend(self.select_memories(
+                "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1",
+                params![id],
+            )?);
+        }
         Ok(v)
     }
 
@@ -9083,6 +9092,34 @@ pub mod tests {
         assert_eq!(p("session", Some("s1")).unwrap(), Expiry::session("s1", now));
         assert!(p("session", None).is_err() && p("session", Some("")).is_err());
         assert!(p("soon", None).is_err() && p("0d", None).is_err() && p("3y", None).is_err());
+    }
+
+    #[test]
+    fn a_start_finds_old_notes_on_how_work_is_done() {
+        let path = std::env::temp_dir().join(format!("hippo-older-{}.db", std::process::id()));
+        let mut e = Engine::open(&path, None).unwrap();
+        let old = e.remember("d", "Commit messages are in German", None, &[], None).unwrap().id;
+        let gone = e.remember("d", "Code review goes through Gerrit", None, &[], None).unwrap().id;
+        let fact = e.remember("d", "The barn has a red door", None, &[], None).unwrap().id;
+        let other = e.remember("other", "Commit messages are in Dutch", None, &[], None).unwrap().id;
+        for i in 0..12 {
+            e.remember("d", &format!("Lorry {i} came with {} kilos", 300 + i * 7), None, &[], None).unwrap();
+        }
+        e.forget(gone).unwrap();
+        // As a hook does, which loads no notes.
+        let ids: Vec<i64> = Engine::open(&path, None)
+            .unwrap()
+            .keyed_and_recent("d", 5)
+            .unwrap()
+            .iter()
+            .map(|m| m.id)
+            .collect();
+        assert_eq!(ids.len(), 6, "{ids:?}");
+        assert!(ids.contains(&old));
+        assert!(![gone, fact, other].iter().any(|i| ids.contains(i)), "{ids:?}");
+        for end in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{end}", path.display()));
+        }
     }
 
     #[test]
