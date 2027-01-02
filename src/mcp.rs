@@ -1307,6 +1307,12 @@ impl Hippo {
                 .into();
         }
         match crate::team::share(e, ns, &[id]).and_then(|_| crate::team::sync(e, ns, root)) {
+            // Somebody may have taken the line out: the user says whether it goes back.
+            Ok(r) if r.missing.contains(&id) => {
+                format!(
+                    " (not in the team file, which had it before; the user can run `hippo-mem team share {id}`)"
+                )
+            }
             Ok(r) if r.refused.is_empty() => ", shared with the team".into(),
             Ok(_) => " (not shared: it looks like it contains a secret)".into(),
             Err(x) => format!(" (not shared: {x})"),

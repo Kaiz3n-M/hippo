@@ -815,6 +815,8 @@ pub struct Report {
     pub never: usize,
     /// Lines that could not be read.
     pub skipped_lines: usize,
+    /// Shared and live here, but the file has no line of them.
+    pub missing: Vec<i64>,
     pub file_changed: bool,
 }
 
@@ -845,6 +847,9 @@ impl Report {
         }
         for i in &self.alone {
             parts.push(not_shared(*i));
+        }
+        if !self.missing.is_empty() {
+            parts.push(not_in_file(&self.missing));
         }
         if parts.is_empty() { "up to date".to_string() } else { parts.join(", ") }
     }
@@ -1427,6 +1432,46 @@ pub fn taken_back(engine: &Engine, mems: &[Memory]) -> Result<Vec<i64>> {
     Ok(out)
 }
 
+/// Nobody can tell a line that was lost from one that was taken out, so it is asked.
+pub fn not_in_file(ids: &[i64]) -> String {
+    let named: Vec<String> = ids.iter().map(|i| format!("#{i}")).collect();
+    let typed: Vec<String> = ids.iter().map(|i| i.to_string()).collect();
+    format!(
+        "{} shared, but not in the team file: taken out of it by hand, or lost with a change of the file or the \
+         branch, which hippo-mem cannot tell apart. To write it again: hippo-mem team share {ids}. To keep it to \
+         yourself: hippo-mem team unshare {ids}",
+        named.join(", "),
+        ids = typed.join(" ")
+    )
+}
+
+/// Memories of `ns` that are shared and live here, and of which `entries` has no line.
+fn missing(engine: &Engine, ns: &str, entries: &BTreeMap<String, Entry>) -> Result<Vec<i64>> {
+    let q = "SELECT t.memory_id, t.sid FROM team_memories t JOIN memories m ON m.id = t.memory_id
+             WHERE t.namespace = ?1 AND m.namespace = ?1 AND t.state = ?2 AND m.superseded_by IS NULL";
+    let mut there: BTreeMap<i64, bool> = BTreeMap::new();
+    let mut q = engine.conn().prepare_cached(q)?;
+    let mut rows = q.query(params![ns, SYNCED])?;
+    while let Some(r) = rows.next()? {
+        *there.entry(r.get(0)?).or_default() |= entries.contains_key(&r.get::<_, String>(1)?);
+    }
+    Ok(there.into_iter().filter(|(_, there)| !there).map(|(id, _)| id).collect())
+}
+
+/// The user says to share `ids`: of one whose line is not in the file, it is to
+/// be written again. Only then, as somebody may have taken it out.
+pub fn rewrite(engine: &mut Engine, ns: &str, root: &Path, ids: &[i64]) -> Result<()> {
+    let Ok(text) = std::fs::read_to_string(file_in(root)) else { return Ok(()) };
+    ensure_schema(engine)?;
+    let gone = missing(engine, ns, &parse(&text).0)?;
+    let q = "UPDATE team_memories SET state = ?3 WHERE rowid =
+                 (SELECT max(rowid) FROM team_memories WHERE namespace = ?1 AND memory_id = ?2 AND state = ?4)";
+    for id in ids.iter().filter(|i| gone.contains(i)) {
+        engine.conn().execute(q, params![ns, id, PENDING, SYNCED])?;
+    }
+    Ok(())
+}
+
 fn not_shared(id: i64) -> String {
     format!(
         "#{id} is not shared with the team, though what it replaced was: hippo-mem team share {id} shares it"
@@ -1844,6 +1889,7 @@ pub fn sync(engine: &mut Engine, ns: &str, root: &Path) -> Result<Report> {
             put(&mut all, l);
         }
         settle(&mut all);
+        report.missing = missing(e, ns, &all)?;
         let text = render(&all);
         if text != now && !e.dry {
             write_atomic(&path, &text).context(

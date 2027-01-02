@@ -3,7 +3,7 @@
 //! meaning or goes away makes the next version. See docs/cli.md.
 
 use crate::engine::{Engine, Memory, RememberOutcome};
-use crate::history::Store;
+use crate::history::{Row, Store};
 use crate::{day, mcp, secrets};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -50,10 +50,22 @@ pub fn memories(e: &Engine, all: &[Memory], notes: &HashMap<i64, String>) -> Res
 }
 
 /// `history`: each line with its values, oldest first.
-pub fn history(e: &Engine, store: &Store, ids: &[i64]) -> Result<Value> {
+///
+/// `lines` is what words chose; `others`: what else matched them as well.
+pub fn history(e: &Engine, store: &Store, ids: &[i64], matched: &[Vec<&Row>]) -> Result<Value> {
     let now = e.clock();
-    let lines: Vec<Value> = store
-        .lines(ids)
+    let chosen = store.lines(ids);
+    let shown: Vec<i64> = chosen.iter().flatten().map(|r| r.memory.id).collect();
+    let others: Vec<Value> = matched
+        .iter()
+        .filter(|l| l.iter().all(|r| !shown.contains(&r.memory.id)))
+        .map(|l| {
+            let r = &store.rows[&store.head(l[0].memory.id)];
+            let (text, key, _) = crate::history::clean(&r.memory);
+            json!({"id": r.memory.id, "project": r.ns, "key": key, "text": text, "earlier": l.len() - 1})
+        })
+        .collect();
+    let lines: Vec<Value> = chosen
         .iter()
         .map(|line| {
             let values: Result<Vec<Value>> = line
@@ -71,7 +83,7 @@ pub fn history(e: &Engine, store: &Store, ids: &[i64]) -> Result<Value> {
             Ok(json!({ "project": line.last().map(|r| &r.ns), "values": values? }))
         })
         .collect::<Result<_>>()?;
-    Ok(json!({ "lines": lines }))
+    Ok(json!({ "lines": lines, "others": others }))
 }
 
 /// `remember`: what was saved, and what it did.

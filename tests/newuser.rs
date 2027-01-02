@@ -223,10 +223,11 @@ fn hooked(p: &Place, event: &str, prompt: &str) -> String {
 /// Root writes where nobody may: nothing to see then.
 #[cfg(unix)]
 #[test]
-fn a_read_only_store_says_so_and_serves_nothing_until_it_can_be_written() {
+fn a_read_only_store_is_read_and_says_that_nothing_is_saved() {
     use serde_json::json;
     let p = Place::new("readonly");
-    p.ok(&["remember", "The atlas API listens on port 8080"]);
+    // The hooks here go by the folder's project: a global one is in both.
+    p.ok(&["remember", "--global", "The atlas API listens on port 8080"]);
     let home = p.0.join("home");
     let db = home.join("memory.db");
     lock_files(&p, true);
@@ -245,11 +246,13 @@ fn a_read_only_store_says_so_and_serves_nothing_until_it_can_be_written() {
     let said = |s: &str| s.contains("writable") && s.contains(db.to_str().unwrap());
     let server = server.unwrap_err();
     assert!(said(&server), "{server}");
-    assert!(start.contains("not working") && said(&start) && !start.contains("8080"), "{start}");
-    assert!(!prompted.contains("8080"), "{prompted}");
-    for (ok, out) in [recalled, doctor] {
-        assert!(!ok && said(&out) && !out.contains("8080"), "{out}");
-    }
+    assert!(said(&start) && start.contains("8080"), "{start}");
+    assert!(prompted.contains("8080"), "{prompted}");
+    assert!(
+        recalled.0 && recalled.1.contains("8080") && recalled.1.contains("nothing is saved"),
+        "{recalled:?}"
+    );
+    assert!(!doctor.0 && said(&doctor.1) && !doctor.1.contains("8080"), "{doctor:?}");
     let got = served(
         &p,
         &[
@@ -311,6 +314,8 @@ fn a_store_a_sandbox_shuts_is_named() {
         return;
     }
     let db = home.join("memory.db");
+    assert!(ok && said.contains("8080") && said.contains("nothing is saved"), "{said}");
+    let (ok, said) = run(&["remember", "The shop closes at six"]);
     assert!(!ok && said.contains("could not be opened") && said.contains(db.to_str().unwrap()), "{said}");
     assert!(said.contains("if permissions or a sandbox forbid that"), "{said}");
 }

@@ -82,6 +82,41 @@ fn a_line_deleted_by_the_team_leaves_your_own_note() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A line that is gone from the file may have been lost, or taken out: nothing
+/// says which, so only the user who shares the memory again writes it.
+#[test]
+fn a_line_that_the_file_lost_is_said_and_written_only_when_shared_again() {
+    let mut t = Two::new("lost-line");
+    let (ann, bob) = (t.dir.join("ann"), t.dir.join("bob"));
+    let id = t.ann.remember(NS, "Staging listens on port 5433", None, &[], None).unwrap().id;
+    share(&mut t.ann, NS, &[id]).unwrap();
+    t.sync(true);
+    let theirs = t.bob.list(NS, 9, None).unwrap()[0].id;
+    let line = std::fs::read_to_string(file_in(&ann)).unwrap();
+    std::fs::write(file_in(&ann), "").unwrap();
+    let r = sync(&mut t.ann, NS, &ann).unwrap();
+    assert_eq!(r.missing, [id]);
+    assert!(r.summary().contains(&format!("hippo-mem team share {id}")), "{}", r.summary());
+    assert_eq!(std::fs::read_to_string(file_in(&ann)).unwrap(), "", "a sync guesses nothing");
+    rewrite(&mut t.ann, NS, &ann, &[id]).unwrap();
+    assert!(sync(&mut t.ann, NS, &ann).unwrap().missing.is_empty());
+    assert_eq!(std::fs::read_to_string(file_in(&ann)).unwrap(), line, "the same line");
+    // A teammate's too, if the user asks for it.
+    std::fs::write(file_in(&bob), "").unwrap();
+    assert_eq!(sync(&mut t.bob, NS, &bob).unwrap().missing, [theirs]);
+    rewrite(&mut t.bob, NS, &bob, &[theirs]).unwrap();
+    sync(&mut t.bob, NS, &bob).unwrap();
+    assert_eq!(std::fs::read_to_string(file_in(&bob)).unwrap(), line);
+    // What a teammate removed is deleted in the file, not lost: it stays removed.
+    t.ann.forget(id).unwrap();
+    t.sync(true);
+    assert!(texts(&mut t.bob).is_empty());
+    rewrite(&mut t.bob, NS, &bob, &[theirs]).unwrap();
+    let r = sync(&mut t.bob, NS, &bob).unwrap();
+    assert!(r.missing.is_empty() && r.written.is_empty(), "{r:?}");
+    assert!(!std::fs::read_to_string(file_in(&bob)).unwrap().contains("5433"));
+}
+
 /// Two stores and one file, which each reads as the other wrote it.
 pub(super) struct Two {
     pub(super) dir: PathBuf,

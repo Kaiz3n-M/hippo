@@ -1952,7 +1952,12 @@ fn run_hook(
     let beside = asks && !hook::saves(&input.prompt);
     let mut later = if beside { load_embedder_in_background(cli) } else { None };
     let embedder = if models && !beside { load_embedder(cli) } else { None };
-    let mut engine = Engine::open(&db_path(cli), embedder)?;
+    // Where the store can't be written to, a start and a prompt still get their notes.
+    // Not a prompt that states something to save or switches saving: that fails as before.
+    let readable = matches!(event, HookEvent::SessionStart | HookEvent::Prompt)
+        && !hook::saves(&input.prompt)
+        && pause::command(&input.prompt).is_none();
+    let (mut engine, unwritable) = open_for(&db_path(cli), embedder.clone(), readable)?;
     search_as_set(&mut engine, cli);
     // The user's message waits for this hook. What it only writes down besides
     // gets one short wait for other processes that are writing, all of it
@@ -2030,7 +2035,12 @@ fn run_hook(
     let mut real: Option<Engine> = None;
     let mut no_notes = false;
     // Pick up what teammates pulled in; never fail the hook over it.
-    if let Some(root) = &root
+    if unwritable {
+        if let Some(root) = &root {
+            let (copy, _) = team::ahead(&engine, &ns, root)?;
+            real = Some(std::mem::replace(&mut engine, copy));
+        }
+    } else if let Some(root) = &root
         && let Err(x) = engine.briefly_mut(|e| team::maybe_sync(e, &ns, root))
         && engine::is_busy(&x)
         && matches!(event, HookEvent::SessionStart | HookEvent::Prompt)
@@ -2094,6 +2104,7 @@ fn run_hook(
             eprintln!("hippo-mem capture: {x:#}");
         }
         if matches!(event, HookEvent::SessionStart)
+            && !unwritable
             && !model::capture::waiting(engine.conn(), now)?.is_empty()
             && model::capture::held(engine.conn(), now)?.is_none()
         {
@@ -2135,6 +2146,11 @@ fn run_hook(
             let at_edits = at_edits();
             let all = whole::all(&mut engine, &ns, at_edits, budget, whole_parts, newest)?;
             let mut out = String::new();
+            // Said at every start: else the user would go on telling it things.
+            if unwritable {
+                let why = engine::read_only(&db_path(cli));
+                out.push_str(&hook::news(&format!("notes are given, but {why}")));
+            }
             // What is told once is not told from a copy, where it can't be noted.
             if !engine.dry {
                 let left = root
@@ -2453,6 +2469,19 @@ fn lint_command(check: bool, json: bool) -> Result<()> {
         false => print!("{}", lint::describe(&report)),
     }
     Ok(())
+}
+
+/// The store at `db`. For what only `reads`, one that can't be written to is
+/// read all the same, and that is said once; the second value says that it is so.
+fn open_for(db: &Path, embedder: Option<Arc<dyn Embedder>>, reads: bool) -> Result<(Engine, bool)> {
+    match Engine::open(db, embedder.clone()) {
+        Ok(e) if !(reads && e.conn().is_readonly("main")?) => return Ok((e, false)),
+        Err(x) if !(reads && engine::not_writable(db, &x)) => return Err(x),
+        _ => {}
+    }
+    let e = Engine::open_read_only(db, embedder)?;
+    eprintln!("hippo-mem: {} can't be written to: read as it is, nothing is saved", db.display());
+    Ok((e, true))
 }
 
 /// A line of text output, which with `--json` goes beside it on stderr.
@@ -2887,7 +2916,19 @@ async fn run() -> Result<()> {
         engine.params.skip_rerank_below = f32::NEG_INFINITY;
         return bench::run(dataset, engine, *sweep, *failures, !*no_time, dump.as_deref(), llm(&cli));
     }
-    let mut engine = Engine::open(&db_path(&cli), embedder)?.with_reranker(reranker);
+    // What only reads goes on where the store can't be written to.
+    let reads = matches!(
+        cli.cmd,
+        Cmd::Export { .. }
+            | Cmd::List { .. }
+            | Cmd::Recall { .. }
+            | Cmd::History { .. }
+            | Cmd::Show { .. }
+            | Cmd::Me { .. }
+            | Cmd::Stats { .. }
+    );
+    let (engine, unwritable) = open_for(&db_path(&cli), embedder, reads)?;
+    let mut engine = engine.with_reranker(reranker);
     engine.wait_for_lock(busy::ASKED)?;
     search_as_set(&mut engine, &cli);
     let project = find_project(engine.conn(), &cli.namespace, None);
@@ -2986,16 +3027,22 @@ async fn run() -> Result<()> {
     let mut real: Option<Engine> = None;
     if matches!(cli.cmd, Cmd::Recall { .. } | Cmd::List { .. }) {
         if let Some(root) = &repo {
-            match engine.briefly_mut(|e| team::maybe_sync(e, &ns, root)) {
-                Err(x) if engine::is_busy(&x) => {
-                    let (copy, more) = team::ahead(&engine, &ns, root)
-                        .context("the team's file changed and another process keeps the database locked")?;
-                    real = Some(std::mem::replace(&mut engine, copy));
-                    if more {
-                        eprintln!("hippo-mem team: {}", mcp::NOT_IN_YET);
+            // A store that can't be written gets what the file deleted in its copy.
+            if engine.dry {
+                engine = team::ahead(&engine, &ns, root)?.0;
+            } else {
+                match engine.briefly_mut(|e| team::maybe_sync(e, &ns, root)) {
+                    Err(x) if engine::is_busy(&x) => {
+                        let (copy, more) = team::ahead(&engine, &ns, root).context(
+                            "the team's file changed and another process keeps the database locked",
+                        )?;
+                        real = Some(std::mem::replace(&mut engine, copy));
+                        if more {
+                            eprintln!("hippo-mem team: {}", mcp::NOT_IN_YET);
+                        }
                     }
+                    synced => team_said(&mut engine, synced),
                 }
-                synced => team_said(&mut engine, synced),
             }
         }
     } else if undoes || matches!(cli.cmd, Cmd::Remember { .. } | Cmd::Forget { .. }) {
@@ -3011,7 +3058,8 @@ async fn run() -> Result<()> {
         if matches!(cli.cmd, Cmd::Serve { .. } | Cmd::Consolidate { .. }) { llm(&cli) } else { None };
     if let Cmd::Recall { as_of: Some(day), .. } | Cmd::List { as_of: Some(day), .. } = &cli.cmd {
         // The notes on code are about today.
-        engine = history::as_of(&engine, &db_path(&cli), day)?;
+        let db = db_path(&cli);
+        engine = history::as_of(&engine, (!unwritable).then_some(db.as_path()), day)?;
     }
     match cli.cmd {
         Cmd::Sessions { .. } => unreachable!("answered above"),
@@ -3156,6 +3204,7 @@ async fn run() -> Result<()> {
             }
             if let Some(root) = shared_root {
                 team::share(&mut engine, target, &[id])?;
+                team::rewrite(&mut engine, target, root, &[id])?;
                 let r = team::sync(&mut engine, target, root)?;
                 eprintln_or(json, format!("shared with the team in {}", team::file_in(root).display()));
                 if r.imported + r.removed > 0 {
@@ -3569,7 +3618,8 @@ async fn run() -> Result<()> {
             if json {
                 let store = history::Store::read(&engine)?;
                 let ids = history::find(&mut engine, &store, &ns, &what)?;
-                json::print("history", json::history(&engine, &store, &ids)?);
+                let others = history::several(&engine, &store, &ns, &what)?;
+                json::print("history", json::history(&engine, &store, &ids, &others)?);
             } else {
                 print!("{}", history::run(&mut engine, &ns, &what)?);
             }
@@ -4916,6 +4966,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 anyhow::bail!("this repository does not share memories yet: run `hippo-mem team init` first");
             }
             team::share(engine, ns, &ids)?;
+            team::rewrite(engine, ns, root, &ids)?;
             let r = team::sync(engine, ns, root)?;
             print_report(engine, &r);
         }
@@ -4948,14 +4999,16 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 println!("{}: not shared (no {shown}). Start with: hippo-mem team init", shell::seen(ns));
                 return Ok(());
             }
-            let r = team::sync(engine, ns, root)?;
+            let mut r = team::sync(engine, ns, root)?;
+            // Said below, not as part of the sync.
+            let gone = std::mem::take(&mut r.missing);
             let all = team::shares_all(engine, ns, root)?;
             let ids = team::shared_ids(engine, ns)?;
             let not_yet = team::not_yet(engine, ns)?;
             let (missing, mems): (Vec<_>, Vec<_>) = engine
                 .list(ns, usize::MAX, None)?
                 .into_iter()
-                .filter(|m| ids.contains(&m.id))
+                .filter(|m| ids.contains(&m.id) && !gone.contains(&m.id))
                 .partition(|m| not_yet.contains(&m.id));
             println!(
                 "{}: shares {} {} in {shown} ({}); last sync: {}",
@@ -4963,7 +5016,10 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 mems.len(),
                 if mems.len() == 1 { "memory" } else { "memories" },
                 if all { "every project memory" } else { "only marked ones" },
-                r.summary()
+                match r.summary() {
+                    s if !gone.is_empty() && s == "up to date" => "some lines are not in the file".into(),
+                    s => s,
+                }
             );
             if let Some(why) = team::paused(engine, &engine.own_names(ns), root)? {
                 println!("{why}");
@@ -4984,6 +5040,9 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                     "Run `hippo-mem team sync` there. If that folder is gone: hippo-mem team share {}",
                     ids.join(" ")
                 );
+            }
+            if !gone.is_empty() {
+                println!("{}", team::not_in_file(&gone));
             }
             for texts in team::stuck(root)? {
                 println!(

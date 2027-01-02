@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.47.0
 
 ### Fixed
 
@@ -8,6 +8,12 @@
   `hippo-mem stats` as `""`, and `hippo-mem project move --from ""`, run in the project, brings it back.
 - **An import could bring back what you had replaced, as if it held now.** A `CLAUDE.md` that still said the old thing, or an export from before the change, put the old text beside the new one, and above it in a recall. Such notes
   are now left out and named, with what holds in their place; `--again` saves them all the same. Only values under the same key were kept out so far, and only from an export.
+- **`hippo-mem history <words>` showed one memory and said nothing of the others that matched.** Where several do, they are now named, those with earlier values first, each with the command that shows it. One
+  clear match, a number or a key is shown as before. With `--json`, `lines` is as before and `others` has the rest.
+- **A team file that had lost lines was never refilled, and was said to be up to date.** `team sync` and `team status` now name the shared memories that have no line in the file, and `team share <id>` writes the
+  line again. A sync alone writes nothing back, as somebody may have taken it out. A memory that a teammate deleted or unshared is marked so in the file, and stays removed.
+- **A store that could only be read could not be read.** With a read-only `HIPPO_HOME`, `export`, `list` and `recall` failed, saying that nothing is saved. These, `history`, `show`, `me` and `stats` now read it,
+  with one line on stderr, and the session-start and prompt hooks give their notes; the session is told that nothing is saved. What writes fails as before.
 
 ## 0.46.0
 

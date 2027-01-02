@@ -40,6 +40,11 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem hook <event>` | run as an agent hook (installed by `setup`) |
 | `hippo-mem bench` | evaluate retrieval on a labelled dataset (see [benchmarks.md](benchmarks.md)) |
 
+Where the database can't be written to, as in a read-only sandbox, `export`, `list`, `recall`, `history`, `show`,
+`me` and `stats` still read it and say so once, and the session-start and prompt hooks still give their notes.
+Nothing is saved. If the latest changes are in `memory.db-wal` and SQLite can't read that file without writing
+beside it, they say so and read nothing. The MCP server and the other commands need a database they can write to.
+
 ```sh
 hippo-mem remember "The atlas API listens on port 8080"
 hippo-mem recall "which port does atlas use" --scores
@@ -58,7 +63,9 @@ hippo-mem list --as-of 2026-03-01
 `history` takes a memory's number, its key, or words from any of its values,
 replaced ones too. Each value has the days it was held (your local days), how
 it was saved and what replaced it. A memory forgotten with its older values
-appears nowhere.
+appears nowhere. Where words are all in more than one memory, none is chosen:
+they are named, those with earlier values first, each with the command that
+shows it.
 
 `--as-of DAY` answers from what hippo-mem held as true at the end of that day.
 It is about **when hippo-mem learnt something, not when it became true**: a move
@@ -209,7 +216,7 @@ Secrets are masked.
 | `show` | `memory`, with `how`, `status`, `session`, `session_from`, `said_at`, `quote`, `said_by` (`user`, `assistant`), `from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
 | `me` | `count`, `groups` (`group`: `preferences`, `how_you_work`, `people`, `places` or `other`; `name`; `memories`) |
 | `review` | `on`, `waiting` (`id`, `project`, `text`, `key`, `tags`, `saved_at`, `source`, `session`, `quote`, `said_by`, `replaces`, `expires_at`, `avoid`, `flagged`, `long`: for more than 30 days) |
-| `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
+| `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at`. Where words match several memories, `lines` has the latest of them and `others` the rest (`id`, `project`, `key`, `text`, `earlier`: how many values it had before) |
 | `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
 | `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning`, `problem` or `info`; `message`). With a `problem` it exits with 1: an agent's server runs a program that is gone |
 | `lint` | see [Check your notes files](#as-json) |
@@ -639,6 +646,11 @@ are one memory in your store, but your edits of it stay private until you share 
 projects, and text that looks like a credential (cloud and API keys, tokens,
 private keys, `password=…`, URLs with a password, long random strings). These
 are refused even when asked for.
+
+**A line that is gone.** hippo-mem takes a memory out of the file by marking its line as deleted, never by
+removing it. A shared memory with no line there at all was taken out by hand, or lost with a bad conflict
+resolution, a revert or another branch, and nothing tells which. `team sync` and `team status` name it and write
+nothing: `hippo-mem team share <id>` writes the line again, `hippo-mem team unshare <id>` keeps the memory yours.
 
 **How teammates get them.** When a hook runs, or the MCP server answers, in a
 repository with a team file, hippo-mem checks whether the file changed since it

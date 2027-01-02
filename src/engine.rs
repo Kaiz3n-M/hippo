@@ -28,7 +28,7 @@ use crate::visible;
 use crate::when;
 use anyhow::{Context, Result, bail, ensure};
 use rayon::prelude::*;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -1944,6 +1944,12 @@ fn is_read_only(e: &anyhow::Error) -> bool {
     e.chain().any(|x| code(x) == Some(rusqlite::ErrorCode::ReadOnly))
 }
 
+/// Whether `e` is that the store at `path` is there and can't be written to.
+pub fn not_writable(path: &Path, e: &anyhow::Error) -> bool {
+    let code = e.chain().find_map(|c| c.downcast_ref::<rusqlite::Error>()?.sqlite_error_code());
+    path.is_file() && (is_read_only(e) || code == Some(rusqlite::ErrorCode::CannotOpen))
+}
+
 pub fn read_only(path: &Path) -> String {
     let dir = path.parent().unwrap_or(Path::new("."));
     format!(
@@ -1970,6 +1976,25 @@ pub fn said_read_only_too(said: String) -> String {
         Some(p) => format!("{}. If it still fails then, start the agent again: {said}", read_only(p)),
         None => said,
     }
+}
+
+/// `path` as SQLite reads a `file:` name.
+fn uri(path: &Path) -> String {
+    let p = path.to_string_lossy().replace('\\', "/");
+    let mut uri = String::from(if p.starts_with('/') {
+        "file:"
+    } else if p.contains(':') {
+        "file:/"
+    } else {
+        "file:"
+    });
+    for b in p.bytes() {
+        match b {
+            b'%' | b'?' | b'#' | 0x80.. => uri.push_str(&format!("%{b:02X}")),
+            _ => uri.push(b as char),
+        }
+    }
+    uri
 }
 
 /// Which file is at `path`: a number of it where the system has one, and 0
@@ -2054,6 +2079,39 @@ impl Engine {
         e.file = file_id(path);
         e.sweep_snapshots();
         e.settle();
+        Ok(e)
+    }
+
+    /// For what only reads, where the store can't be written to: what is there,
+    /// copied into memory. Nothing of it is saved.
+    pub fn open_read_only(path: &Path, embedder: Option<Arc<dyn Embedder>>) -> Result<Self> {
+        // `immutable` reads the file alone, so only where the log has nothing:
+        // what is in it is not left out.
+        let mut log = path.as_os_str().to_owned();
+        log.push("-wal");
+        let logged = std::fs::metadata(&log).is_ok_and(|m| m.len() > 0);
+        let copy = || -> Result<Connection> {
+            let how = if logged { "mode=ro" } else { "immutable=1" };
+            let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+            let from = Connection::open_with_flags(format!("{}?{how}", uri(path)), flags)?;
+            busy::wait(&from, busy::ASKED)?;
+            let mut to = Connection::open_in_memory()?;
+            let done = rusqlite::backup::Backup::new(&from, &mut to)?.step(-1)?;
+            if done != rusqlite::backup::StepResult::Done {
+                bail!("the database could not be copied ({done:?})");
+            }
+            Ok(to)
+        };
+        let conn = copy().with_context(|| match logged {
+            true => format!(
+                "the latest changes are in {}-wal, which can't be read without writing beside it: nothing was \
+                 read. Make the folder writable, or allow that in the sandbox this runs in",
+                path.display()
+            ),
+            false => format!("{} could not be read", path.display()),
+        })?;
+        let mut e = Self::with_conn(conn, embedder)?;
+        e.dry = true;
         Ok(e)
     }
 
