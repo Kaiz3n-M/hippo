@@ -40,6 +40,11 @@ The same binary is the MCP server, the hook runner and a CLI. Run
 | `hippo-mem hook <event>` | run as an agent hook (installed by `setup`) |
 | `hippo-mem bench` | evaluate retrieval on a labelled dataset (see [benchmarks.md](benchmarks.md)) |
 
+Where the database can't be written to, as in a read-only sandbox, `export`, `list`, `recall`, `history`, `show`,
+`me` and `stats` still read it and say so once, and the session-start and prompt hooks still give their notes.
+Nothing is saved. If the latest changes are in `memory.db-wal` and SQLite can't read that file without writing
+beside it, they say so and read nothing. The MCP server and the other commands need a database they can write to.
+
 ```sh
 hippo-mem remember "The atlas API listens on port 8080"
 hippo-mem recall "which port does atlas use" --scores

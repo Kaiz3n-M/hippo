@@ -10,6 +10,8 @@
   clear match, a number or a key is shown as before. With `--json`, `lines` is as before and `others` has the rest.
 - **A team file that had lost lines was never refilled, and was said to be up to date.** `team sync` and `team status` now name the shared memories that have no line in the file, and `team share <id>` writes the
   line again. A sync alone writes nothing back, as somebody may have taken it out. A memory that a teammate deleted or unshared is marked so in the file, and stays removed.
+- **A store that could only be read could not be read.** With a read-only `HIPPO_HOME`, `export`, `list` and `recall` failed, saying that nothing is saved. These, `history`, `show`, `me` and `stats` now read it,
+  with one line on stderr, and the session-start and prompt hooks give their notes; the session is told that nothing is saved. What writes fails as before.
 
 ## 0.46.0
 

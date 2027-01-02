@@ -352,12 +352,23 @@ pub fn end_of(s: &str) -> Result<i64> {
 
 /// An engine over what `e` held at the end of the day `day`: a copy in
 /// memory of those rows as they stood, so that `recall` and `list` work on
-/// it as they always do. The database at `db` is only read.
-pub fn as_of(e: &Engine, db: &Path, day: &str) -> Result<Engine> {
+/// it as they always do. The database at `db` is only read. None: `e` is a copy
+/// itself, and is cut down.
+pub fn as_of(e: &Engine, db: Option<&Path>, day: &str) -> Result<Engine> {
     let end = end_of(day)?;
     let store = Store::read(e)?;
     let ids: Vec<String> =
         store.rows.values().filter(|r| store.held(r, end)).map(|r| r.memory.id.to_string()).collect();
+    let ids = ids.join(",");
+    let Some(db) = db else {
+        let mut past = e.copy()?;
+        past.search_as(e);
+        past.params.clock = Some(end - 1);
+        past.conn().execute_batch(&format!(
+            "DELETE FROM memories WHERE id NOT IN ({ids}); UPDATE memories SET superseded_by = NULL"
+        ))?;
+        return Ok(past);
+    };
     let mut past = e.twin()?;
     past.params.clock = Some(end - 1);
     let conn = past.conn();
@@ -366,8 +377,7 @@ pub fn as_of(e: &Engine, db: &Path, day: &str) -> Result<Engine> {
         "INSERT INTO main.memories (id, namespace, text, key, tags, created_at, embedding, model, source, cues,
                                     expires_at, session)
          SELECT id, namespace, text, key, tags, created_at, embedding, model, source, cues, expires_at, session
-         FROM real.memories WHERE id IN ({}) ORDER BY id;",
-        ids.join(",")
+         FROM real.memories WHERE id IN ({ids}) ORDER BY id;"
     ))?;
     // The files a memory is for, as they are now: no record is kept of earlier ones.
     crate::paths::copy(conn, "real")?;
@@ -437,14 +447,14 @@ mod tests {
         let q = "UPDATE receipt_changes SET at = ?1";
         let _ = e.conn().execute(q, [day("2026-03-02")]);
         let texts = |e: &Engine, d: &str| {
-            let mut p = as_of(e, &db, d).unwrap();
+            let mut p = as_of(e, Some(&db), d).unwrap();
             p.list("shop", 10, None).unwrap().into_iter().map(|m| m.text).collect::<Vec<_>>()
         };
         assert_eq!(texts(&e, "2026-01-09"), Vec::<String>::new());
         assert_eq!(texts(&e, "2026-03-01"), ["The shop deploys to Heroku"]);
         assert_eq!(texts(&e, "2026-03-02"), ["The shop deploys to Fly.io"]);
         assert_eq!(texts(&e, "2026-03-05").len(), 2);
-        let mut p = as_of(&e, &db, "2026-03-01").unwrap();
+        let mut p = as_of(&e, Some(&db), "2026-03-01").unwrap();
         let hits = p.recall(&["shop"], "where does the shop deploy", 3).unwrap();
         assert!(hits[0].memory.text.contains("Heroku"), "{hits:?}");
         drop(e);
