@@ -4,8 +4,9 @@
 
 Mostly faults that a third trial met in 0.43.0 and older. Update if you use team files that others write.
 
-**Not mended yet:** a repository that you make or clone in a folder where another one was before still gets that one's memories, and your agent is given them. If you had two in one folder, look in the newer one with
-`hippo-mem list`: `hippo-mem export > old.jsonl` keeps the older one's notes in a file, and `hippo-mem forget <id>...` takes them out of the agent's sight. `hippo-mem project use` does not do that. A rule that tells them apart is being tested: its first versions could hide your own notes after a restore, or join copies of a project.
+**Not mended yet:** a repository that you make or clone in a folder where another one was before still gets that one's memories, and your agent is given them. If you had two in one folder, run in the newer one
+`hippo-mem list --limit 1000` (without the limit it shows the newest 20), and `hippo-mem forget <id>... --with-older` for the notes that are not its own. To keep them, run `hippo-mem export > old.jsonl` first. That file
+holds the notes of both, and importing it gives them their old project name again, so take out what you don't want before you do. `hippo-mem project use` does not part them. A rule that tells them apart is being tested: its first versions could hide your own notes after a restore, or join copies of a project.
 
 ### Fixed
 
@@ -24,7 +25,7 @@ Mostly faults that a third trial met in 0.43.0 and older. Update if you use team
 - **A file with a space in its name was never marked outdated** when it was deleted (`my dir/run.sh` in backticks), and `lint` did not name it. Notes saved before this are not looked at again.
 - **UTF-16 and Latin-1 files were imported as garbled text.** UTF-16 with its byte-order mark is read; other encodings are left out by name, with how to convert them.
 - **`--expires 2027-02-30` meant 2 March.** A date that no calendar has is an error; in an imported note it is ignored and the note kept.
-- **`forget --about ""` did nothing and said nothing.** An empty or blank `--about`, question, search or `--into` is an error that says what to give.
+- **`forget --about ""` did nothing and said nothing.** On the command line an empty or blank `--about`, question, search or `--into` is an error that says what to give.
 - **A copy of `memory.db` alone lacked the newest notes**, which are in `memory.db-wal`. A running server now copies them in a few seconds after the last save, and the docs say how to back up and move the store.
 - **A replaced value could hold again for one teammate, beside the value that holds for the other:** where a teammate had deleted the last of two replacements under one key, undoing the one before left the deleted value
   live for whoever wrote it. The value from before both holds now, for both.

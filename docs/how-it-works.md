@@ -963,7 +963,7 @@ wrote down before: where the git directory is, its creation time and inode
 | another clone (same `origin`) in a folder of the same name | shared |
 | another clone in a folder of another name | its own, since projects started from one template have one `origin` too; `hippo-mem project` says so |
 | a fork, or an unrelated repository, in another folder of the same name | its own, under a longer name; without an `origin`, one whose first is gone is taken for it, and the user is told |
-| another repository in the very folder where one was before | **the first one's memories**, which is wrong and not mended yet; `project use` does not change that. To part them: `hippo-mem export > old.jsonl`, then `hippo-mem forget <id>...` |
+| another repository in the very folder where one was before | **the first one's memories**, which is wrong and not mended yet; `project use` does not change that. To part them: `hippo-mem list --limit 1000`, then `hippo-mem forget <id>... --with-older` (`hippo-mem export` first, to keep a copy) |
 | a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
 | moved to another disk without a remote, the old place gone | as before, and the user is told of the assumption |
 | a `.git` file pointing at a repository that does not list the worktree | its own |
