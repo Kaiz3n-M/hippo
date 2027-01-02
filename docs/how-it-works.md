@@ -963,7 +963,9 @@ wrote down before: where the git directory is, its creation time and inode
 | another clone (same `origin`) in a folder of the same name | shared |
 | another clone in a folder of another name | its own, since projects started from one template have one `origin` too; `hippo-mem project` says so |
 | a fork, or an unrelated repository, in another folder of the same name | its own, under a longer name; without an `origin`, one whose first is gone is taken for it, and the user is told |
-| another repository in the very folder where one was before | **the first one's memories**, which is wrong and not mended yet; `project use` does not change that. To part them: `hippo-mem list --limit 1000`, then `hippo-mem forget <id>... --with-older` (`hippo-mem export` first, to keep a copy) |
+| another repository in the very folder where one was before, both with an `origin` | its own; the user is told how many memories of the first are not shown, and the command that takes them over |
+| the same, where one or both have no `origin` | **the first one's memories**: it can't be told from your own repository, made anew or restored. To part them: `hippo-mem list --limit 1000`, then `hippo-mem forget <id>... --with-older` (`hippo-mem export` first, to keep a copy) |
+| `.git` deleted and made anew in the same folder, as with a template | as before |
 | a repository whose folder was renamed or moved, or whose remote was added or changed | as before |
 | moved to another disk without a remote, the old place gone | as before, and the user is told of the assumption |
 | a `.git` file pointing at a repository that does not list the worktree | its own |
@@ -974,6 +976,15 @@ folder around it (`work/shop`), else a number (`shop-2`). Names are given once,
 in the database, and stay. An agent in `acme/shop` that says `namespace:
 "shop"` means its own project; the reply says how to reach the other one.
 `-n` and `HIPPO_NAMESPACE` are taken literally.
+
+A repository counts as another one in the same folder if its `origin` and its `.git` are
+others and the folder is newer than the last memory saved there. This only ever hides
+memories, so it joins no two projects. Its own are hidden, and the user told, if it was
+cloned again under a new address (a renamed owner, say) with no session in between:
+`hippo-mem project use <name>`, with the name from the message, brings them back. A
+repository that comes back to its folder has its name and memories again. Stores in which
+0.44 or older had already given the folder to the second one stay as they are, and
+`hippo-mem sessions search` goes by folder and finds the sessions of both.
 
 Up to 0.15 the folder's name was all there was, so an older database can hold
 two repositories under one name, and memories of a worktree under the

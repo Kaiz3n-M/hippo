@@ -475,3 +475,87 @@ fn two_folders_made_at_one_moment_are_two_repositories() {
     assert!(moved((&c, "77-5"), (&e, "77-5")) && !moved((&c, "77-5"), (&e, "77-6")));
     assert!(!moved((&c, ""), (&e, "")));
 }
+
+/// Made anew, and from elsewhere: what was there before is not for it.
+#[test]
+fn another_repository_in_the_folder_gets_nothing_of_the_one_before() {
+    let (d, mut e) = (Dir::new("place"), engine());
+    let wait = || std::thread::sleep(std::time::Duration::from_millis(50));
+    let app = d.repo("w/app", "https://github.com/acme/app");
+    enter(&mut e, &app);
+    let first =
+        [save_old(&mut e, &app, "a fact of ACME, a.sh"), save(&mut e, "app", "another fact of ACME", None)];
+    // Long ago: Windows gives a folder made anew at once the time of the old one.
+    first.iter().for_each(|&id| e.set_created_at("app", id, 1000).unwrap());
+    let again = |url: &str| {
+        fs::remove_dir_all(&app).unwrap();
+        wait();
+        d.repo("w/app", url)
+    };
+    let p = enter(&mut e, &again("https://github.com/initech/app"));
+    assert_eq!(p.ns, "initech/app");
+    assert!(sees(&mut e, "initech/app").is_empty());
+    let said = take_news(e.conn(), &p).unwrap().unwrap();
+    assert!(said.contains("\"app\", and 2 memories saved there are not shown here"), "{said}");
+    assert!(said.contains("`hippo-mem project use app`"), "{said}");
+    assert_eq!(take_news(e.conn(), &p).unwrap(), None, "said once");
+    let second = save(&mut e, "initech/app", "a fact of Initech", None);
+    e.set_created_at("initech/app", second, 2000).unwrap();
+    // Also where it is moved to, and after its own folder was made anew.
+    fs::rename(&app, d.at("app")).unwrap();
+    enter(&mut e, &d.at("app"));
+    assert_eq!(sees(&mut e, "initech/app"), [second]);
+    fs::rename(d.at("app"), &app).unwrap();
+    enter(&mut e, &app);
+    enter(&mut e, &again("https://github.com/initech/app"));
+    assert_eq!(sees(&mut e, "initech/app"), [second]);
+    // A third one gets nothing of either.
+    let p = enter(&mut e, &again("https://github.com/zeta/app"));
+    assert_eq!(p.ns, "zeta/app");
+    assert!(sees(&mut e, "zeta/app").is_empty());
+    // Nor one of that name in another folder.
+    let p = enter(&mut e, &d.repo("x/app", "https://github.com/beta/app"));
+    assert_eq!((p.ns.as_str(), sees(&mut e, "beta/app")), ("beta/app", vec![]));
+    // The second and the first come back to what they had.
+    assert_eq!(enter(&mut e, &again("https://github.com/initech/app")).ns, "initech/app");
+    assert_eq!(sees(&mut e, "initech/app"), [second]);
+    assert_eq!(enter(&mut e, &again("https://github.com/acme/app")).ns, "app");
+    assert_eq!(sees(&mut e, "app"), first);
+}
+
+/// It was the same project after all, under a new address: one command.
+#[test]
+fn what_is_kept_back_can_be_taken_over() {
+    let (d, mut e) = (Dir::new("over"), engine());
+    let app = d.repo("w/app", "https://github.com/acme/app");
+    enter(&mut e, &app);
+    let old = save(&mut e, "app", "a fact", None);
+    e.set_created_at("app", old, 1000).unwrap();
+    fs::remove_dir_all(&app).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let p = enter(&mut e, &d.repo("w/app", "https://github.com/acme-inc/app"));
+    assert!(sees(&mut e, "acme-inc/app").is_empty());
+    use_name(e.conn(), p.place.as_ref().unwrap(), "app").unwrap();
+    let p = enter(&mut e, &app);
+    assert_eq!((p.ns.as_str(), sees(&mut e, "app")), ("app", vec![old]));
+    assert_eq!(take_news(e.conn(), &p).unwrap(), None);
+    // An address that changes in place parts nothing.
+    d.origin("w/app/.git", "https://gitlab.com/new/app");
+    enter(&mut e, &app);
+    assert_eq!(sees(&mut e, "app"), [old]);
+}
+
+/// A template that was tried, and then made one's own.
+#[test]
+fn a_git_folder_made_anew_in_the_same_folder_hides_nothing() {
+    let (d, mut e) = (Dir::new("anew"), engine());
+    let app = d.repo("w/app", "https://github.com/acme/template");
+    enter(&mut e, &app);
+    let old = save(&mut e, "app", "a fact", None);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    e.set_created_at("app", old, now as i64 + 60).unwrap();
+    fs::remove_dir_all(app.join(".git")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let p = enter(&mut e, &d.repo("w/app", "https://github.com/me/app"));
+    assert_eq!(sees(&mut e, &p.ns), [old]);
+}

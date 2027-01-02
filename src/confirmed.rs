@@ -493,6 +493,19 @@ pub fn remove_files(conn: &Connection) -> Result<Vec<PathBuf>> {
     failed.map_or(Ok(out), Err)
 }
 
+/// Another repository has the folder `root` now: no rules of the first are
+/// written there any more, and a file of them goes.
+pub fn taken(conn: &Connection, root: &Path) {
+    for f in files(conn).unwrap_or_default().iter().filter(|f| Path::new(&f.root) == root) {
+        let gone = remove_one(f).and_then(|_| {
+            Ok(conn.execute("DELETE FROM rule_files WHERE path = ?1", [f.path.to_string_lossy()])?)
+        });
+        if let Err(e) = gone {
+            eprintln!("hippo-mem rules: {e:#}");
+        }
+    }
+}
+
 /// Whether there was one of ours.
 fn remove_one(f: &File) -> Result<bool> {
     // All is read before anything is changed.

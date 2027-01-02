@@ -52,6 +52,12 @@ CREATE TABLE IF NOT EXISTS project_names (
     namespace TEXT PRIMARY KEY,
     upto      INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS project_gone (
+    namespace TEXT NOT NULL,
+    other     TEXT NOT NULL,
+    remote    TEXT NOT NULL,
+    PRIMARY KEY (namespace, other)
+);
 ";
 
 // ------------------------------------------------------------ what is on disk
@@ -379,8 +385,7 @@ fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
     }
     // The same place: `git init` again, or cloned again. With another remote
     // it is another repository that took the place of the first.
-    let replaced = |r: &Row| differ(&r.birth, &p.birth) && differ(&r.remote, &p.remote);
-    if let Some(r) = rows.iter().find(|r| r.git == p.git && !replaced(r)) {
+    if let Some(r) = rows.iter().find(|r| r.git == p.git && !replaced(r, p)) {
         return Ok(r.ns.clone());
     }
     // Another clone. Only under the same name: projects started from one
@@ -398,8 +403,12 @@ fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
     for name in names(&p.base, &p.remote, &p.git) {
         let of: Vec<&Row> = rows.iter().filter(|r| r.ns == name).collect();
         let free = if of.is_empty() {
-            // A longer name someone already used by hand is not taken.
-            name == p.base || !holds(conn, &name)?
+            // The name of one whose folder another has now waits for it. A
+            // longer name someone already used by hand is not taken.
+            match left(conn, &name)? {
+                Some(remote) if !p.remote.is_empty() => remote == p.remote || !holds(conn, &name)?,
+                _ => name == p.base || !holds(conn, &name)?,
+            }
         } else {
             // All its folders are gone, and nothing says it was another
             // repository: moved to another disk, say.
@@ -410,6 +419,37 @@ fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
         }
     }
     unreachable!("names never ends")
+}
+
+/// Whether `p` is another repository in the place of `r`: made anew, and from elsewhere.
+fn replaced(r: &Row, p: &Place) -> bool {
+    differ(&r.birth, &p.birth) && differ(&r.remote, &p.remote)
+}
+
+/// Whether the folder `root` was there when something was last saved under `ns`: then
+/// only its `.git` was made anew, as one does with a template, and the work goes on.
+fn stayed(conn: &Connection, root: &Path, ns: &str) -> Result<bool> {
+    let q = "SELECT coalesce(max(created_at), 0) FROM memories WHERE namespace = ?1";
+    let last: i64 = conn.query_row(q, [ns], |r| r.get(0))?;
+    let made = std::fs::metadata(root).and_then(|m| m.created()).ok();
+    let made = made.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+    Ok(made.is_some_and(|t| (t.as_secs() as i64) < last))
+}
+
+/// The projects whose folder `ns` has now. Their memories are not for it, though
+/// they are under the name of its folder.
+fn gone(conn: &Connection, ns: &str) -> Result<Vec<String>> {
+    if !conn.prepare_cached("SELECT 1 FROM sqlite_master WHERE name = 'project_gone'")?.exists([])? {
+        return Ok(vec![]);
+    }
+    let mut s = conn.prepare_cached("SELECT other FROM project_gone WHERE namespace = ?1 ORDER BY other")?;
+    Ok(s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The `origin` of the project `ns`, if its folder went to another repository.
+fn left(conn: &Connection, ns: &str) -> Result<Option<String>> {
+    let mut s = conn.prepare_cached("SELECT remote FROM project_gone WHERE other = ?1 LIMIT 1")?;
+    Ok(s.query_row([ns], |r| r.get(0)).optional()?)
 }
 
 fn holds(conn: &Connection, ns: &str) -> Result<bool> {
@@ -502,6 +542,25 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
         .prepare("SELECT 1 FROM project_dirs WHERE namespace = ?1 AND git = ?2 AND told = 1")?
         .exists(params![ns, path_text(&p.git)])?;
     let told = heard && (p.was == p.base || !holds(conn, &p.was)?);
+    if let Some(r) = all.iter().find(|r| r.root == p.root && r.ns != ns) {
+        if replaced(r, p) && !stayed(conn, &p.root, &r.ns)? {
+            conn.execute("INSERT OR IGNORE INTO project_gone VALUES (?1, ?2, ?3)", [ns, &r.ns, &r.remote])?;
+            crate::confirmed::taken(conn, &p.root);
+        }
+        // What was another's for the one before, or under this one's earlier name, still is.
+        conn.execute(
+            "INSERT OR IGNORE INTO project_gone SELECT ?1, other, remote FROM project_gone WHERE namespace = ?2",
+            [ns, &r.ns],
+        )?;
+    }
+    // Nor is it for one in another folder that would be shown it by name.
+    conn.execute(
+        "INSERT OR IGNORE INTO project_gone SELECT DISTINCT ?1, other, remote FROM project_gone
+         WHERE other IN (?2, ?3, ?4) AND ?5 != '' AND remote != ?5
+           AND NOT EXISTS (SELECT 1 FROM project_dirs WHERE namespace = other)",
+        params![ns, p.base, p.was, p.alias, p.remote],
+    )?;
+    conn.execute("DELETE FROM project_gone WHERE namespace = other", [])?;
     conn.execute(
         "INSERT OR REPLACE INTO project_dirs (root, git, birth, remote, base, was, alias, namespace, told)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
@@ -606,11 +665,12 @@ impl View {
             .prepare_cached("SELECT 1 FROM project_dirs WHERE (was = ?1 OR alias = ?1) AND namespace != ?1")?
             .exists([&p.ns])?;
         let mut before = Vec::new();
+        let gone = gone(conn, &p.ns)?;
         // In a worktree, the main folder's too, which has what most sessions
         // saved. A bare repository has no such folder.
         let main = place.git.file_name().is_some_and(|f| f == ".git").then_some(&place.base);
         for n in [Some(&place.was), Some(&place.alias), main].into_iter().flatten() {
-            let new = !n.is_empty() && *n != p.ns && !before.contains(n);
+            let new = !n.is_empty() && *n != p.ns && !before.contains(n) && !gone.contains(n);
             if new && n != GLOBAL && n != DEFAULT && holds(conn, n)? {
                 before.push(n.clone());
             }
@@ -749,6 +809,23 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
             "this repository's memories are kept under {told}, because {} is another repository ({}{gone})",
             crate::shell::told(&place.base),
             crate::shell::seen(&r.root.display().to_string())
+        ));
+    }
+    for b in gone(conn, ns)? {
+        let n = live(conn, &b)?.len();
+        if n == 0 {
+            continue;
+        }
+        let take = match crate::shell::last(&b) {
+            Some(name) => format!("`hippo-mem project use {name}`"),
+            None => "`hippo-mem project use`, with that name in quotes your shell leaves alone,".into(),
+        };
+        out.push(format!(
+            "another repository was in this folder before, {}, and {} saved there {} not shown here; if it is the \
+             same project, {take} takes them over",
+            crate::shell::told(&b),
+            memories(n),
+            if n == 1 { "is" } else { "are" }
         ));
     }
     for b in view.iter().flat_map(|v| &v.before) {
