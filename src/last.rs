@@ -979,7 +979,7 @@ fn why_not(a: &Asked, m: &Mem, n: &Note) -> std::result::Result<String, String> 
         Via::Start if m.key.is_some() => NO_ROOM.into(),
         Via::Start if has(flag::LOOKED) => format!(
             "it was not among those a session start looks at: it has no key, and is older than the {} newest \
-             without one",
+             without one, and not among the older ones that are most about the whole project",
             hook::BRIEF_POOL
         ),
         Via::Start => {

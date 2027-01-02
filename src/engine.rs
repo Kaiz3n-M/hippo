@@ -225,6 +225,8 @@ const TALK_LEAST: usize = 3;
 const TALK_MOST: usize = 3;
 /// How far down the memories near one wording count.
 const EACH: usize = 400;
+/// Older notes looked through for what is about the whole project, at a start.
+const OLDER: usize = 20_000;
 
 /// Raw scoring components of one candidate, kept separate so the benchmark
 /// can re-score under different `Params` without searching again.
@@ -5671,7 +5673,8 @@ impl Engine {
     }
 
     /// Every live keyed memory, then the `recent` newest unkeyed ones, each
-    /// newest first: what the session-start brief shows.
+    /// newest first, then the older ones that the user put right or that are
+    /// about the whole project: what the session-start brief chooses from.
     pub fn keyed_and_recent(&mut self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
         let mut v = self.select_memories(
             // The key index, or SQLite reads every row of the namespace.
@@ -5704,6 +5707,25 @@ impl Engine {
             ),
             params![ns, last, self.clock(), self.session],
         )?);
+        // How work is done here is said in the first weeks, and holds.
+        let older = self.select_memories(
+            &format!(
+                "SELECT id, text, key, tags, created_at FROM memories
+                 WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL AND id < ?2
+                   AND source IS NOT 'corrected' AND {}
+                 ORDER BY id DESC LIMIT {OLDER}",
+                self.visible(3, 4)?
+            ),
+            params![ns, last, self.clock(), self.session],
+        )?;
+        let mut older: Vec<(f32, Memory)> = older
+            .into_iter()
+            .map(|m| (crate::brief::wide(&m.text), m))
+            .filter(|(w, _)| *w > 0.0)
+            .map(|(w, m)| (2.0 * w + crate::brief::standing(&m.text), m))
+            .collect();
+        older.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.extend(older.into_iter().take(40).map(|(_, m)| m));
         Ok(v)
     }
 

@@ -41,7 +41,7 @@ pub fn units(text: &str) -> usize {
 }
 
 /// Injected context stays well under it.
-const BRIEF_CHARS: usize = 1500;
+pub const BRIEF_CHARS: usize = 1500;
 /// Of which the user's own (global) memories keep up to this much.
 const BRIEF_GLOBAL: usize = 500;
 /// Memories per scope the brief chooses from, besides keyed ones.

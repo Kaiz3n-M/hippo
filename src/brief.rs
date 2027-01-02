@@ -11,7 +11,8 @@
 
 use crate::engine::{Memory, source};
 use crate::{past, text};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
+use std::sync::OnceLock;
 
 /// Words of a rule: something always or never done.
 #[rustfmt::skip]
@@ -37,6 +38,54 @@ const SOFT: &[&str] = &[
     "goes through", "policy", "standard",
 ];
 
+/// Words of how work is done in a whole project: they are said of no module.
+#[rustfmt::skip]
+const WORK: &[&str] = &[
+    "commit", "commits", "commit message", "commit messages", "pull request", "pull requests", "pr", "prs", "merge", "merged", "merging",
+    "rebase", "squash", "branch", "branches", "force push", "changelog", "release notes", "ticket", "tickets", "code review", "reviews",
+    "reviewer", "reviewers", "reviewed", "review", "approval", "approve", "tests", "unit tests", "test suite", "test file", "test files",
+    "test run", "coverage", "fixtures", "mocks", "lint", "linter", "linting", "format", "formatter", "formatted", "warnings", "type hints",
+    "types", "type check", "typecheck", "docstring", "docstrings", "comments", "code comments", "documentation", "docs", "readme", "naming",
+    "named", "variable names", "file names", "snake_case", "camelcase", "kebab case", "indentation", "indent", "tabs", "line length",
+    "imports", "dependency", "dependencies", "package", "packages", "library", "libraries", "third party", "vendor", "lockfile", "secrets",
+    "credentials", "passwords", "api keys", "customer data", "personal data", "ci", "pipeline", "pre commit", "build", "built with", "builds",
+    "compile", "compiler", "toolchain", "locally", "dev environment", "migration", "migrations", "refactor", "refactoring", "refactors",
+    "small changes", "diff", "diffs", "code", "codebase", "semver", "version numbers", "english", "spelling", "tone", "emojis", "emoji",
+    "deploy", "deploys", "deployment", "on fridays", "explain", "summary", "summaries", "ask before", "ask first", "check with",
+    "before starting", "before changing", "before adding", "before any", "one at a time", "the agent", "todo", "todos", "dead code",
+];
+
+/// Words by which a note says that it holds for all of a project.
+#[rustfmt::skip]
+const ALL: &[&str] = &[
+    "anywhere", "everywhere", "whole project", "whole code base", "whole codebase", "whole repo", "entire project", "entire codebase",
+    "this project", "this repo", "the repo", "repository", "project wide", "code base", "in general", "any change", "every change",
+    "all code", "new code", "any file", "every file", "every commit", "any task", "every task", "every module", "all modules",
+    "all services", "every service", "more than one module", "across",
+];
+
+/// Whether a note is about how work is done in the whole project: 1 for one
+/// sign of it, 1.5 for more. "Commit messages are in German" says neither
+/// "always" nor "never", and the limits of one module say little else.
+pub fn wide(text: &str) -> f32 {
+    static SIGNS: OnceLock<HashSet<&str>> = OnceLock::new();
+    let signs = SIGNS.get_or_init(|| WORK.iter().chain(ALL).copied().collect());
+    let lower = text.to_lowercase();
+    let words: Vec<&str> =
+        lower.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty()).collect();
+    let joined = words.join(" ");
+    let mut starts = vec![0];
+    starts.extend(joined.match_indices(' ').map(|(i, _)| i + 1));
+    starts.push(joined.len() + 1);
+    let mut found: HashSet<&str> = HashSet::new();
+    for n in 1..=5 {
+        for w in starts.windows(n + 1) {
+            found.extend(signs.get(&joined[w[0]..w[n] - 1]));
+        }
+    }
+    [0.0, 1.0, 1.5][found.len().min(2)]
+}
+
 /// How much a memory reads as a standing instruction: 2 for a rule
 /// ("always", "never", "every"), 1 for a preference or convention, plus a
 /// little when it is both; 0 for a plain fact.
@@ -59,11 +108,15 @@ pub fn standing(text: &str) -> f32 {
     }
 }
 
+/// What it counts in the brief that a note is about the whole project (`wide`):
+/// as much as "always" or "never" do.
+const WIDE: f32 = 2.0;
+
 /// What a memory is worth in the brief. `newer` is how many memories of its
 /// scope are newer than it; `expiring` marks temporary steering ("for now,
 /// skip the e2e tests"), which holds only while it lasts and so goes first.
 pub fn score(m: &Memory, newer: usize, src: Option<&str>, expiring: bool) -> f32 {
-    let mut s = standing(&m.text);
+    let mut s = standing(&m.text) + WIDE * wide(&m.text);
     if m.key.is_some() {
         // A keyed fact is one the agent or user expects to change and be
         // looked up (staging.db.port): worth more than an unkeyed one.
@@ -72,14 +125,14 @@ pub fn score(m: &Memory, newer: usize, src: Option<&str>, expiring: bool) -> f32
     if src == Some(source::CORRECTED) {
         // What the user had to put right once is a rule, however it is
         // worded, and the agent has shown that it does not know it.
-        s = s.max(2.0) + 1.0;
+        s = s.max(2.0) + 1.0 + 1.5 * WIDE;
     }
     if src == Some(source::CAPTURE) {
         // Said by the user in so many words.
         s += 0.5;
     }
     if expiring {
-        s += 2.5;
+        s += 2.5 + 1.5 * WIDE;
     }
     // Recency still counts, but less than kind: the newest plain fact
     // scores like a preference saved a dozen memories ago.
@@ -98,7 +151,7 @@ pub fn rank<'a>(
     let mut scored: Vec<(f32, &Memory)> = mems
         .iter()
         .map(|m| {
-            let newer = by_age.iter().position(|&id| id == m.id).unwrap_or(0);
+            let newer = by_age.partition_point(|&id| id > m.id);
             (score(m, newer, src(m.id), expiring(m.id)), m)
         })
         .collect();
@@ -157,6 +210,24 @@ mod tests {
         // Word boundaries: "everyone" is not "every", "unlike" not "like".
         assert_eq!(standing("Everyone met unlikely deadlines"), 0.0);
         assert_eq!(standing("Old reports are archived to cold storage every quarter."), 0.0);
+    }
+
+    #[test]
+    fn how_work_is_done_goes_before_the_limits_of_a_module() {
+        assert_eq!(wide("Commit messages are in German"), 1.5);
+        assert_eq!(wide("Ask before adding a dependency"), 1.5);
+        assert_eq!(wide("Code comments: none that repeat the code."), 1.5);
+        assert_eq!(wide("Checkout reserves an item for 12 minutes and never longer"), 0.0);
+        assert_eq!(wide("The prefix is committed"), 0.0);
+        assert_eq!(wide(""), 0.0);
+        let mut mems = vec![mem(1, "Commit messages are in German")];
+        for i in 2..40 {
+            mems.push(mem(i, &format!("The coupon engine must never do thing number {i}")));
+        }
+        assert_eq!(rank(&mems, |_| None, |_| false)[0].id, 1);
+        // What the user put right still goes before it.
+        mems.push(mem(40, "Texts live in strings.ts"));
+        assert_eq!(rank(&mems, |id| (id == 40).then_some(source::CORRECTED), |_| false)[0].id, 40);
     }
 
     #[test]
