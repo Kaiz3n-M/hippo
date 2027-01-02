@@ -2404,6 +2404,9 @@ directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
 
+- **Noticing that the user corrects the agent the same way in a second session**, and offering to keep it. At no more than 1 wrong offer in 200 ordinary
+  prompts and 1 in 30 near misses, the local models found 1 of 30 repeats (15 were asked for): a rule and its opposite are about the same thing, and that is what they score. It would
+  also have kept, for months, prompts that nobody asked to keep. The pairs were our own, not blind ([eval/again](../eval/again/RESULT.md)).
 - **The server building a missing index snapshot as soon as its client is there** (after an upgrade or a `forget`), so that the first prompt
   does not: at 10,000 memories that prompt took 0.20 s where it takes 0.38 (0.55 on a store never read), as long as a first prompt that finds the
   snapshot (0.20) and 0.06 s more than the same one sent again. A server never asked then peaked at 194 MB instead of 174 (12% more).
