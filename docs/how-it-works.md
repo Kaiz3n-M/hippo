@@ -2404,6 +2404,10 @@ directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
 
+- **Telling a task from an order for the session** ("write the release notes
+  for this PR" from "for now, write tests in pytest") by a few words: of 90
+  tasks 11 were kept instead of 14, where a third less was asked for
+  ([eval/steer](../eval/steer/RESULT.md)).
 - **Marking outdated notes in the session brief** as `recall` marks them: over
   whole stores those marks were mostly wrong, and a rule strict enough to add
   no wrong one added none at all in 1,003 stores ([eval/now](../eval/now/README.md)). The reply to a

@@ -1,0 +1,160 @@
+{"prompt": "write me an email to ops asking them to keep the old server up until the 15th", "session": false}
+{"prompt": "remove the \"answer later\" option from the onboarding quiz, product decided this sprint", "session": false}
+{"prompt": "keep replies to a few lines this session, i'm reading these on my phone", "session": true}
+{"prompt": "today every sql query you write gets an EXPLAIN pasted under it", "session": true}
+{"prompt": "for now reply with the code first and the explanation after, and only if its short", "session": true}
+{"prompt": "write the sql for all orders placed this week that never got a shipment", "session": false}
+{"prompt": "this session storage bug is driving me nuts, the cart empties on refresh", "session": false}
+{"prompt": "im tired and cranky today, drop the cheerful stuff and just give me the facts", "session": true}
+{"prompt": "use today as the default value for the start date field", "session": false}
+{"prompt": "for this PR every commit should build on its own, we bisect a lot", "session": true}
+{"prompt": "we're metered on the CI runners until month end so batch your pushes, one per finished feature", "session": true}
+{"prompt": "is there a way to use this session id as the idempotency key or is that dumb", "session": false}
+{"prompt": "i avoided rebasing for this PR and now theres 14 merge commits, squash them", "session": false}
+{"prompt": "in this session call me out if i ask for something that will break backwards compat, before doing it", "session": true}
+{"prompt": "we only have until 6pm, what's left on the checklist?", "session": false}
+{"prompt": "rewrite the welcome message so it says \"happy to have you here today\"", "session": false}
+{"prompt": "how do i make jest wait until the element appears instead of using a timeout", "session": false}
+{"prompt": "answer me honestly, was it a mistake to use mongo for this task", "session": false}
+{"prompt": "for now the config is hardcoded in main.rs, move it into a toml file", "session": false}
+{"prompt": "today only, you have my ok to install whatever dev tools you need without asking", "session": true}
+{"prompt": "this time use a left join and see if the missing rows show up", "session": false}
+{"prompt": "until when is the ssl cert valid? check and tell me", "session": false}
+{"prompt": "this session, ask before running anything that takes longer than a minute", "session": true}
+{"prompt": "the intern asked why we avoid ORMs for this sprint's work, give me a two line answer i can forward", "session": false}
+{"prompt": "make the toast stay visible until the user dismisses it", "session": false}
+{"prompt": "in this session write dates as YYYY-MM-DD in anything you produce", "session": true}
+{"prompt": "skip the first line of the csv in the importer, it's a header and we're ingesting it as data for now", "session": false}
+{"prompt": "one of the tests is skipped \"for now\" since 2021, find out why and unskip it if it passes", "session": false}
+{"prompt": "for this task british spelling in all user facing strings pls", "session": true}
+{"prompt": "check if anyone left a console.log in the files changed for this PR", "session": false}
+{"prompt": "until i tell you the incident is over, change nothing in prod config, just investigate and report", "session": true}
+{"prompt": "for this PR stick to python 3.8 syntax. no match statements, no walrus", "session": true}
+{"prompt": "today's date is showing in UTC on the invoice, fix the timezone handling", "session": false}
+{"prompt": "this week im on call, so if a change takes more than a few minutes tell me first so i can decide", "session": true}
+{"prompt": "this time zone dropdown only lists US zones, load the full IANA set", "session": false}
+{"prompt": "today i learned our docker image is 2gb. find out what's bloating it", "session": false}
+{"prompt": "dont use subagents this session, last time they burned through my quota", "session": true}
+{"prompt": "for now just write the go code without tests, we'll backfill them once the api settles down", "session": true}
+{"prompt": "bump the sprint number in the dashboard config, we're on 42 this week", "session": false}
+{"prompt": "for now don't bother tidying imports or formatting, i have a script that does it at the end", "session": true}
+{"prompt": "write a retry loop that polls until the job status is done or 30s pass", "session": false}
+{"prompt": "the kotlin coroutine never completes until i rotate the screen, wtf", "session": false}
+{"prompt": "for the time being answer my questions without touching any files, im still deciding on the design", "session": true}
+{"prompt": "yesterday you only updated half the call sites, do the remaining ones this time", "session": false}
+{"prompt": "should i focus on the memory leak or the slow query today?", "session": false}
+{"prompt": "the customer says exports hang for the time being on large accounts, reproduce it with 100k rows", "session": false}
+{"prompt": "can you write up what we did today so i can paste it into standup", "session": false}
+{"prompt": "for this task avoid adding dependencies. if you think you need a crate, ask me first", "session": true}
+{"prompt": "this time the deploy actually went through, thanks. tag it v1.4.2", "session": false}
+{"prompt": "can you focus the search input on page load? for now nothing happens and users have to click", "session": false}
+{"prompt": "hey for this task only look inside services/billing, the rest of the monorepo is noise", "session": true}
+{"prompt": "does the linter only run on changed files for this PR? check the workflow yaml", "session": false}
+{"prompt": "write a script that retries the upload until it succeeds, max 5 attempts with backoff", "session": false}
+{"prompt": "for this PR's description, write three bullet points about what changed and why", "session": false}
+{"prompt": "this week we're frozen on the payments module. fix things elsewhere but leave it alone", "session": true}
+{"prompt": "we had an outage today, draft the postmortem from the slack dump in notes.txt", "session": false}
+{"prompt": "can you answer the question in issue #88 about arm support? someone asked again today", "session": false}
+{"prompt": "skip to the part of the log from today and pull out every 500", "session": false}
+{"prompt": "this sprint branch names start with the ticket number whenever you make one", "session": true}
+{"prompt": "dont worry, the red CI from this session was my fault. restart the pipeline", "session": false}
+{"prompt": "in this session number your suggestions so i can just answer with a digit", "session": true}
+{"prompt": "i'm on hotel wifi today so don't pull any docker images, work with whats already cached", "session": true}
+{"prompt": "remember that weird segfault from earlier today? here's the core dump, take a look", "session": false}
+{"prompt": "for now whenever the type checker complains just add an ignore with a reason, we'll sort them out on monday", "session": true}
+{"prompt": "this session i want the failing test written first, then the fix, every single bug", "session": true}
+{"prompt": "this time around i want you to drive and only stop to ask if something is destructive, carry on that way till we're done", "session": true}
+{"prompt": "print the time remaining until the sale ends in the header component", "session": false}
+{"prompt": "the demo laptop is offline until thursday, nothing you write should fetch from a cdn", "session": true}
+{"prompt": "the linter server is down for now so run ruff locally after each edit instead", "session": true}
+{"prompt": "for now i want swift answers to use uikit, we haven't moved to swiftui", "session": true}
+{"prompt": "mock up a quick ascii layout for the settings screen, we're reviewing it today", "session": false}
+{"prompt": "have we used any deprecated pandas calls this week? grep the diff", "session": false}
+{"prompt": "for this task queue, workers should skip jobs older than a day, implement that", "session": false}
+{"prompt": "while the release branch is open this week every fix gets a changelog line", "session": true}
+{"prompt": "for this PR keep public function signatures unchanged, downstream teams depend on them", "session": true}
+{"prompt": "reply_to field is null for every message sent today, debug it", "session": false}
+{"prompt": "for now pretend the windows build doesn't exist, linux and mac only", "session": true}
+{"prompt": "in this session treat the staging db as read only. select all you like, nothing that writes", "session": true}
+{"prompt": "today we're doing it the boring way: plain loops, no clever iterator chains, i need juniors to follow it", "session": true}
+{"prompt": "what's the difference between `until` and `while` loops in bash again", "session": false}
+{"prompt": "the translators are mid-pass this week, new strings go into a separate pending file and not en.json", "session": true}
+{"prompt": "rename getUsr to getUser everywhere, should've done it this sprint anyway", "session": false}
+{"prompt": "until the migration lands, mock the user service in every integration test you add", "session": true}
+{"prompt": "quick one: how do i only show today's commits, i mean just today, in graph view", "session": false}
+{"prompt": "being lazy is fine for the time being: copy paste over abstraction while we prototype", "session": true}
+{"prompt": "for this session dont tell me how to do things, just do them and report what changed", "session": true}
+{"prompt": "the skeleton loader should show until both requests finish, not just the first", "session": false}
+{"prompt": "reply to marta's review comment today, say we'll handle pagination separately", "session": false}
+{"prompt": "today i'd like you to explain each command before running it, im trying to learn the terraform side", "session": true}
+{"prompt": "we're sharing my screen this session so never print env var values", "session": true}
+{"prompt": "split the migration into two, the index creation times out every time at this time of day", "session": false}
+{"prompt": "keep getting \"session expired\" until i clear cookies, find the cause", "session": false}
+{"prompt": "for now just answer me this: does asyncio.gather cancel the others when one fails?", "session": false}
+{"prompt": "this week focus on accessibility whenever you touch the frontend, flag missing labels even if i didnt ask", "session": true}
+{"prompt": "for now any new endpoint returns fake data from a json file, the backend folks aren't ready", "session": true}
+{"prompt": "in this session assume im on fish shell when you give me things to paste", "session": true}
+{"prompt": "this time the reviewer is brutal, so for everything in this PR add a docstring even on private helpers", "session": true}
+{"prompt": "until friday's demo is over, no refactors. smallest possible change for every bug", "session": true}
+{"prompt": "for now leave TODOs where error handling should go and keep moving, we harden it later", "session": true}
+{"prompt": "for this task you'll need the schema, it's in db/schema.sql. generate the ecto models from it", "session": false}
+{"prompt": "no emojis in commit messages or anywhere else today please, the audit people are reading along", "session": true}
+{"prompt": "for this PR write comments in german, the client's team maintains it afterwards", "session": true}
+{"prompt": "use the profiler this time and tell me where the 4 seconds are going", "session": false}
+{"prompt": "until legal gets back to us, leave the license headers exactly as they are in any file you touch", "session": true}
+{"prompt": "the \"remind me today\" button doesn't work on safari", "session": false}
+{"prompt": "in this session object, where is user_id set? trace it for me", "session": false}
+{"prompt": "translate the readme intro into japanese for this release, the marketing team wants it today", "session": false}
+{"prompt": "use `git log --since=today` and tell me who touched the router", "session": false}
+{"prompt": "this week's error report is in reports/, summarise the top three", "session": false}
+{"prompt": "make the session timeout configurable, right now users get logged out until they refresh", "session": false}
+{"prompt": "add an \"only today\" filter to the events endpoint", "session": false}
+{"prompt": "until i've had my coffee and say go, plan only, no edits", "session": true}
+{"prompt": "explain what this regex does, i've been staring at it for half of today", "session": false}
+{"prompt": "this sprint all new react components go in typescript even if the folder is still js", "session": true}
+{"prompt": "until we cut 2.0, deprecated functions stay put. mark them, don't delete them", "session": true}
+{"prompt": "whats the plan for this sprint's tech debt ticket, read it and tell me if it makes sense", "session": false}
+{"prompt": "don't we already have a helper for this? i swear someone wrote one this sprint", "session": false}
+{"prompt": "this PR is big enough, so until it merges just note unrelated problems for me and leave them be", "session": true}
+{"prompt": "add a pre-commit hook so people cant avoid running prettier, we agreed on it this week", "session": false}
+{"prompt": "for now() in postgres inside a transaction, does it change between statements?", "session": false}
+{"prompt": "until the designer sends the new mocks, keep the ui ugly. no styling work at all", "session": true}
+{"prompt": "until this PR, did we ever validate the webhook signature? dig through history", "session": false}
+{"prompt": "until the cert gets renewed use http against the dev box and don't nag me about it", "session": true}
+{"prompt": "can you answer in spanish for the rest of this session? my pair is joining and reads it better", "session": true}
+{"prompt": "did you actually run the tests this time or just read them?", "session": false}
+{"prompt": "until the flaky auth test is fixed, rerun it once before telling me something is broken", "session": true}
+{"prompt": "this sprint we log with zap. if you see yourself reaching for fmt.Println, don't", "session": true}
+{"prompt": "don't we pin the action versions in CI? something changed under us today", "session": false}
+{"prompt": "convert this time string \"3h 20m\" parsing into its own function with a couple of tests", "session": false}
+{"prompt": "the word \"session\" appears in three tables, which one did login use in this session object?", "session": false}
+{"prompt": "for the time being skip the e2e suite when you check your work, its broken on main", "session": true}
+{"prompt": "this sprint went badly lol. anyway, why is webpack complaining about a circular dependency", "session": false}
+{"prompt": "the api key is rate limited today. use the recorded fixtures whenever you need a response from stripe", "session": true}
+{"prompt": "did you mock the mailer for this PR or is it really sending?", "session": false}
+{"prompt": "pin exact versions in anything you add to package.json this week, renovate is misbehaving", "session": true}
+{"prompt": "leave no orphaned rows behind: write the cleanup script for accounts deleted this week", "session": false}
+{"prompt": "im leaving early today, commit what you have with a sensible message", "session": false}
+{"prompt": "you keep rewriting whole files. for the rest of today give me patches only", "session": true}
+{"prompt": "why does the cron job only fail today and not yesterday", "session": false}
+{"prompt": "the translation for \"this week\" is wrong in fr.json, should be \"cette semaine\"", "session": false}
+{"prompt": "for this session use pnpm, not npm. yes i know the readme says otherwise", "session": true}
+{"prompt": "for this task think out loud more, i want to catch bad assumptions early", "session": true}
+{"prompt": "the build was fine until i upgraded node this morning, any idea what changed?", "session": false}
+{"prompt": "could you leave the feature flag on until midnight via a scheduled job? write the terraform for it", "session": false}
+{"prompt": "pin the numpy version in requirements, it broke the notebook today", "session": false}
+{"prompt": "keep the session alive until the token expires, can you implement that in the middleware", "session": false}
+{"prompt": "leave a comment on the ticket that the fix ships this week", "session": false}
+{"prompt": "please don't touch the generated protobuf files today, even if they look wrong", "session": true}
+{"prompt": "dont commit anything until i say so, i want to look over the diffs first", "session": true}
+{"prompt": "keep only rows newer than today minus 7 days in metrics, write the purge query and run it locally", "session": false}
+{"prompt": "hmm for this PR github says conflicts in yarn.lock, regenerate it", "session": false}
+{"prompt": "what did we leave unfinished in this session? list it", "session": false}
+{"prompt": "for the time being, no force pushing. somebody else is committing to my branch", "session": true}
+{"prompt": "battery is low and the charger is at home, today run only the tests for files you changed, never the whole lot", "session": true}
+{"prompt": "give me a rough estimate for this task, days not hours", "session": false}
+{"prompt": "for the time being keep the rust build in debug mode, release takes forever on this machine", "session": true}
+{"prompt": "the function should sleep until the next full hour before flushing, right now it fires immediately", "session": false}
+{"prompt": "don't panic but staging still shows data from before this week, clear the cdn cache", "session": false}
+{"prompt": "add a banner that says \"closed for the time being\" to the booking page", "session": false}
+{"prompt": "ugh today. ok, revert the last commit and push", "session": false}

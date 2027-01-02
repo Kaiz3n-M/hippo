@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A message that hippo-mem saved brought no other note.** Its own copy was the best match and pushed the rest out: "We never do production releases on Mondays" was saved, and the stored "Production releases happen on Tuesdays and Thursdays"
+  was not shown. The prompt hook now leaves out what it has just saved and shows what else fits.
+- **An old value was sometimes shown without the note that changed it**, where that note matched the question badly. It is rare: 2 of 706 questions of our sets ([eval/steer](eval/steer/RESULT.md)).
+
+### Corrected
+
+- **Temporary instructions ("for now, skip the e2e tests") are recognised less well than the docs said.** On 160 messages by a writer who did not know the rules, 23 of 70 were kept, and 14 of 37 kept ones were tasks for once. A better rule missed
+  its bar and is not in.
+
 ## 0.48.0
 
 ### Added

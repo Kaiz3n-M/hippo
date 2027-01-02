@@ -558,7 +558,11 @@ instructions, 25 hard negatives such as the ones above):
 The first run missed *"Until the release is out, don't merge anything to
 main"* (no time phrase besides "until"); the rule now takes "until …," too,
 so the last row is no longer blind. A test keeps precision at 95% or more.
-These sets are small and synthetic; on real prompts expect lower recall.
+These sets are small and synthetic, and the rules were written on them. On 160
+harder messages by a writer who did not know the rules (January 2027), 23 of 70
+temporary instructions were kept, and 14 of the 37 messages kept were tasks for
+once ([eval/steer](../eval/steer/RESULT.md)). To be sure, ask the agent to
+remember it for this session.
 
 ### Pausing
 
