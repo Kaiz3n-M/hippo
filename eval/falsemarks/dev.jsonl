@@ -1,0 +1,46 @@
+{"old": "The image resizer runs on Heroku", "new": "We moved the admin panel from Heroku to Fly.io", "want": false}
+{"old": "The image resizer stores its files in S3", "new": "We moved the cron jobs from S3 to Backblaze B2", "want": false}
+{"old": "The customer portal runs on Hetzner", "new": "We moved the newsletter job from Hetzner to Render", "want": false}
+{"old": "The customer portal stores its files in S3", "new": "We moved the price import from S3 to Backblaze B2", "want": false}
+{"old": "The store locator runs on Hetzner", "new": "We moved the newsletter job from Hetzner to Render", "want": false}
+{"old": "The store locator runs on Heroku", "new": "We moved the cron jobs from Heroku to Fly.io", "want": false}
+{"old": "The staging API runs on Heroku", "new": "We moved the cron jobs from Heroku to Fly.io", "want": false}
+{"old": "The staging API stores its files in S3", "new": "We moved the newsletter job from S3 to Backblaze B2", "want": false}
+{"old": "The mobile backend runs on Hetzner", "new": "We moved the newsletter job from Hetzner to Render", "want": false}
+{"old": "The mobile backend runs on Hetzner", "new": "We moved the admin panel from Hetzner to Render", "want": false}
+{"old": "The invoice generator runs on Heroku", "new": "We moved the price import from Heroku to Fly.io", "want": false}
+{"old": "The invoice generator runs on Hetzner", "new": "We moved the cron jobs from Hetzner to Render", "want": false}
+{"old": "The chat widget runs on Hetzner", "new": "We moved the cron jobs from Hetzner to Render", "want": false}
+{"old": "The chat widget runs on Hetzner", "new": "We moved the newsletter job from Hetzner to Render", "want": false}
+{"old": "The login service runs on Hetzner", "new": "We moved the cron jobs from Hetzner to Render", "want": false}
+{"old": "The login service runs on Hetzner", "new": "We moved the newsletter job from Hetzner to Render", "want": false}
+{"old": "The image resizer runs on Hetzner", "new": "We moved the image resizer from Hetzner to Render", "want": true}
+{"old": "The customer portal runs on Heroku", "new": "The customer portal now runs on Fly.io", "want": true}
+{"old": "The store locator runs on Hetzner", "new": "The store locator is no longer on Hetzner, it lives on Render", "want": true}
+{"old": "The mobile backend runs on Heroku", "new": "Migrated the mobile backend off Heroku onto Fly.io", "want": true}
+{"old": "The chat widget stores its files in S3", "new": "The files of the chat widget went from S3 to Backblaze B2", "want": true}
+{"old": "The invoice generator runs on Hetzner", "new": "Since March the invoice generator has been on Render instead of Hetzner", "want": true}
+{"old": "The login service runs on Heroku", "new": "We switched hosting for the login service: Heroku is out, Fly.io is in", "want": true}
+{"old": "The staging API runs on Render", "new": "Staging API: Render -> Hetzner", "want": true}
+{"old": "The newsletter job runs on Hetzner", "new": "The newsletter job used to run on Hetzner; it runs on Render now", "want": true}
+{"old": "The price import runs on Heroku", "new": "Price import has been relocated to Fly.io", "want": true}
+{"old": "Product images are stored in S3", "new": "We keep product images in Backblaze B2 now, not in S3", "want": true}
+{"old": "The nightly backups go to S3", "new": "The nightly backups moved from S3 to Backblaze B2", "want": true}
+{"old": "The admin panel listens on port 8443", "new": "The port of the admin panel changed from 8443 to 9090", "want": true}
+{"old": "The billing service listens on port 7000", "new": "The billing service moved to port 5000", "want": true}
+{"old": "The webhook receiver listens on port 3000", "new": "From now on the webhook receiver uses 3001 instead of 3000", "want": true}
+{"old": "The analytics service keeps its data in MySQL", "new": "The analytics service switched from MySQL to ClickHouse", "want": true}
+{"old": "The wishlist service keeps its data in MongoDB", "new": "We replaced MongoDB with Postgres in the wishlist service", "want": true}
+{"old": "The session store uses Redis", "new": "The session store was migrated to Valkey", "want": true}
+{"old": "The importer uses RabbitMQ as its queue", "new": "The importer dropped RabbitMQ for SQS", "want": true}
+{"old": "The audit service keeps logs for 30 days", "new": "Log retention of the audit service was raised from 30 to 90 days", "want": true}
+{"old": "The gateway keeps logs for 14 days", "new": "The gateway now keeps its logs for 60 days", "want": true}
+{"old": "The payment call times out after 30 seconds", "new": "The timeout of the payment call was lowered from 30 to 10 seconds", "want": true}
+{"old": "Hotfixes need 2 approvals", "new": "A hotfix now needs only 1 approval instead of 2", "want": true}
+{"old": "The worker runs on Node 20", "new": "The worker was upgraded from Node 20 to Node 22", "want": true}
+{"old": "The backend is tested with Jest", "new": "We swapped Jest for Vitest in the backend", "want": true}
+{"old": "The docs site uses npm", "new": "The docs site went from npm to pnpm", "want": true}
+{"old": "SMS are sent through Twilio", "new": "We send SMS with MessageBird now, no longer with Twilio", "want": true}
+{"old": "The iOS build runs on CircleCI", "new": "GitHub Actions took over the iOS build from CircleCI", "want": true}
+{"old": "Anna is responsible for the partner feed", "new": "Ben took over the partner feed from Anna", "want": true}
+{"old": "Carla lives in Berlin", "new": "Carla moved from Berlin to Hamburg", "want": true}
