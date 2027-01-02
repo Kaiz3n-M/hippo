@@ -222,17 +222,18 @@ pub fn session_start_and(
     loop {
         let brief = brief_of(engine, ns, &had, at_edits, whole, less)?;
         let none = brief.is_empty();
-        let out = with(brief, less);
+        // Notes on how work is done give way first, and without a word.
+        let out = with(brief, less.saturating_sub(WORK_CHARS));
         let over = units(&out).saturating_sub(MOST_OUT);
         if over == 0 {
             return Ok(out);
         }
-        if none || less >= BRIEF_CHARS {
+        if none || less >= BRIEF_CHARS + WORK_CHARS {
             // Whole lines: a rule cut in two could say something else.
             let out = with(String::new(), less);
             return Ok(if units(&out) <= MOST_OUT { out } else { cut_lines(&out) });
         }
-        less = (less + over).min(BRIEF_CHARS);
+        less = (less + over).min(BRIEF_CHARS + WORK_CHARS);
     }
 }
 
@@ -263,12 +264,14 @@ pub fn with_reason(mut out: String, why: &str) -> String {
     out
 }
 
-/// The notes that the brief shows, the user's among them.
+/// The notes that the brief shows, the user's among them, without those that
+/// have room of their own (`WORK_CHARS`): a start with the newest notes is
+/// weighed against the brief itself.
 pub fn in_brief(engine: &mut Engine, ns: &str, at_edits: bool) -> Result<HashSet<i64>> {
     let had: Vec<i64> = confirmed::ids(engine.conn())?.into_iter().collect();
     let before = std::mem::take(&mut engine.trace);
     engine.trace.start();
-    let brief = brief_of(engine, ns, &had, at_edits, false, 0);
+    let brief = brief_of(engine, ns, &had, at_edits, false, WORK_CHARS);
     let trace = std::mem::replace(&mut engine.trace, before).take();
     brief?;
     Ok(trace.shown())
@@ -277,7 +280,8 @@ pub fn in_brief(engine: &mut Engine, ns: &str, at_edits: bool) -> Result<HashSet
 /// The brief, without the memories `had`: they are where the user's rules are.
 /// They take up their room here all the same, so that a session gets the notes
 /// it got before, and no others in their place.
-/// `less`: characters it has to do without.
+/// `less`: characters it has to do without, the first of them those that notes
+/// on how work is done have on top.
 fn brief_of(
     engine: &mut Engine,
     ns: &str,
@@ -362,7 +366,7 @@ fn brief_of(
     let mut used = stack_line.as_ref().map_or(0, |l| l.len() + 1);
     let mut shown: Vec<(i64, String)> = Vec::new();
     for (i, ls) in lines.into_iter().enumerate() {
-        let most = BRIEF_CHARS - less;
+        let most = BRIEF_CHARS - less.saturating_sub(WORK_CHARS);
         let cap = if i == 0 { most.saturating_sub(global_need.min(BRIEF_GLOBAL)) } else { most };
         for (id, l) in ls {
             if used + l.len() <= cap {
@@ -376,12 +380,10 @@ fn brief_of(
             // Room of its own, so that it costs no other note its place.
             let mut room = WORK_CHARS.saturating_sub(less);
             let there: HashSet<i64> = shown.iter().map(|(id, _)| *id).collect();
-            for (id, l) in work.iter().filter(|(id, _)| !there.contains(id)) {
+            for (id, l) in work.iter().filter(|(id, _)| !there.contains(id) && !had.contains(id)) {
                 if l.len() <= room {
                     room -= l.len();
-                    if !had.contains(id) {
-                        shown.push((*id, l.clone()));
-                    }
+                    shown.push((*id, l.clone()));
                 }
             }
         }
@@ -1946,6 +1948,16 @@ mod tests {
         assert!(!b.contains("generated code"), "{b}");
         let body = b.lines().filter(|l| l.starts_with('#')).map(str::len).sum::<usize>();
         assert!(body > BRIEF_CHARS && body <= BRIEF_CHARS + WORK_CHARS, "{body}");
+        // Where room is short they go first, and the brief itself stays whole.
+        let lines = |b: &str| b.lines().filter(|l| l.starts_with('#')).map(String::from).collect::<Vec<_>>();
+        let less = lines(&brief_of(&mut e, "shop", &[], false, false, WORK_CHARS).unwrap());
+        assert!(
+            !less.iter().any(|l| l.contains("in German")) && less.iter().any(|l| l.contains("port 8443"))
+        );
+        assert!(less.iter().all(|l| b.contains(l.as_str())) && less.len() < lines(&b).len());
+        let cut = lines(&brief_of(&mut e, "shop", &[], false, false, WORK_CHARS + 400).unwrap());
+        assert!(!cut.is_empty() && cut.len() < less.len());
+        assert_eq!(in_brief(&mut e, "shop", false).unwrap().len(), less.len());
     }
 
     #[test]

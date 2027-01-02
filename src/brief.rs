@@ -131,7 +131,8 @@ pub fn on_work(text: &str) -> f32 {
 pub fn work<'a>(mems: impl Iterator<Item = &'a Memory>) -> Vec<&'a Memory> {
     let mut v: Vec<(f32, &Memory)> = mems.map(|m| (on_work(&m.text), m)).filter(|(w, _)| *w > 0.0).collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.id.cmp(&a.1.id)));
-    apart(v.into_iter().map(|(_, m)| m).collect())
+    // A rule that was said again in other words may be the old one.
+    parted(v.into_iter().map(|(_, m)| m).collect()).0
 }
 
 /// What a memory is worth in the brief. `newer` is how many memories of its
@@ -188,7 +189,13 @@ const LOOKED_AT: usize = 80;
 /// the newer of the two keeps the place. An agent that saves more says a thing
 /// again, and three lines of a brief were about one old computer.
 /// Notes with other numbers or names in them are about other things.
-pub fn apart(mut ranked: Vec<&Memory>) -> Vec<&Memory> {
+pub fn apart(ranked: Vec<&Memory>) -> Vec<&Memory> {
+    let (first, again) = parted(ranked);
+    first.into_iter().chain(again).collect()
+}
+
+/// The two parts of `apart`.
+fn parted(mut ranked: Vec<&Memory>) -> (Vec<&Memory>, Vec<&Memory>) {
     let behind = ranked.split_off(ranked.len().min(LOOKED_AT));
     let mut first: Vec<(&Memory, [BTreeSet<String>; 2])> = Vec::new();
     let mut again = Vec::new();
@@ -210,7 +217,7 @@ pub fn apart(mut ranked: Vec<&Memory>) -> Vec<&Memory> {
             None => first.push((m, [terms, marks])),
         }
     }
-    first.into_iter().map(|(m, _)| m).chain(behind).chain(again).collect()
+    (first.into_iter().map(|(m, _)| m).chain(behind).collect(), again)
 }
 
 #[cfg(test)]
@@ -248,6 +255,11 @@ mod tests {
         }
         mems.push(mem(40, "Never merge without a review"));
         assert_eq!(work(mems.iter()).iter().map(|m| m.id).collect::<Vec<_>>(), [40, 1]);
+        // Said again with another word, only the newer is given.
+        let say = |w: &str| format!("Merge a pull request with a {w} commit after one review by the owner");
+        let mut two = [mem(1, &say("merge")), mem(2, &say("squash"))];
+        two[1].created_at = 9;
+        assert_eq!(work(two.iter()).iter().map(|m| m.id).collect::<Vec<_>>(), [2]);
     }
 
     #[test]

@@ -5716,6 +5716,7 @@ impl Engine {
     /// work is done in the whole project. It is said in the first weeks, and
     /// holds. Not those that wait for their files, nor what a start never shows.
     pub fn older_on_work(&self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
+        let tied = crate::paths::ids(&self.conn)?;
         let mut older: Vec<(f32, i64)> = {
             let mut q = self.conn.prepare_cached(&format!(
                 "SELECT id, text FROM memories
@@ -5728,8 +5729,9 @@ impl Engine {
             while let Some(r) = rows.next()? {
                 let text = r.get_ref(1)?.as_str()?;
                 let worth = crate::brief::on_work(text);
-                if worth > 0.0 {
-                    out.push((worth, r.get(0)?));
+                let id = r.get(0)?;
+                if worth > 0.0 && !tied.contains(&id) {
+                    out.push((worth, id));
                 }
             }
             out
@@ -5745,11 +5747,11 @@ impl Engine {
                 "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1",
                 params![id],
             )?;
-            v.extend(found.into_iter().filter(|m| {
-                crate::inject::of(m).is_none()
-                    && !crate::playbook::is_memory(m)
-                    && crate::paths::of_all(&self.conn, [m]).is_empty()
-            }));
+            v.extend(
+                found
+                    .into_iter()
+                    .filter(|m| crate::inject::of(m).is_none() && !crate::playbook::is_memory(m)),
+            );
         }
         Ok(v)
     }

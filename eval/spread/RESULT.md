@@ -1,4 +1,4 @@
-# Result: more than twice as many, and no note lost; two of the five bars narrowly missed
+# Result: more than twice as many, and none lost in the stores measured; two of the five bars narrowly missed
 
 The [second version](PLAN.md) run once on three unopened projects with 110 notes each and 30 notes on the user, against the released 0.49.0:
 
@@ -16,6 +16,9 @@ Our other sets and gates are compared before each release; they print the same a
 
 **What it doesn't show.** 49 of 75 notes on work still don't come at the start: there is room for about seven more, the word list is English, and a rule in words of its own has no sign. Of 36 hard limits that are not about work 10 were shown (8 before), and of 18 facts with a
 key 1, as before, in stores this full. No agent was run: whether sessions go better is not measured.
+
+After this run the review found two rare corners where notes were still lost (beside `--newest-notes`, and where rules and news fill the 10,000 characters of a start) and an outdated rule shown beside its newer wording. They are mended in what is released; the
+figures above were measured again and came out the same.
 
 ## The first version
 

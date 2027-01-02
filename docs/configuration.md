@@ -41,7 +41,7 @@ Agent config locations that `hippo-mem setup` honours: `CODEX_HOME` (Codex),
 
 ## All notes
 
-A session starts with a brief of 1,500 characters, and each message brings the
+A session starts with a brief of 1,500 characters (and up to 750 for notes on how work is done), and each message brings the
 few notes that match it. In Claude Code, while a project's notes take no more than
 4,000 tokens (some 60 to 70 notes), the agent has them all instead:
 

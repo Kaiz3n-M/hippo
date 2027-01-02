@@ -12,7 +12,7 @@ use crate::engine::{Engine, Memory};
 use crate::{inject, secrets};
 use anyhow::{Result, bail};
 use rusqlite::{Connection, OptionalExtension, params};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS memory_paths (memory_id INTEGER PRIMARY KEY, globs TEXT NOT NULL);
@@ -216,6 +216,15 @@ pub fn labels(c: &Connection, ids: &[i64]) -> HashMap<i64, String> {
 /// `labels` for a list of memories.
 pub fn of_all<'a>(c: &Connection, mems: impl IntoIterator<Item = &'a Memory>) -> HashMap<i64, String> {
     labels(c, &mems.into_iter().map(|m| m.id).collect::<Vec<_>>())
+}
+
+/// All memories that wait for their files.
+pub fn ids(c: &Connection) -> Result<HashSet<i64>> {
+    if !there(c)? {
+        return Ok(HashSet::new());
+    }
+    let mut q = c.prepare_cached("SELECT memory_id FROM memory_paths")?;
+    Ok(q.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
 /// " (only for src/api/**)", what goes after the number of memory `id`.
