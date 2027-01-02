@@ -20,7 +20,7 @@ On `eval/marks/check.json` 0.49.0 and step 1 mark 59 of 70 true and 1 of 108 fal
 
 ## The second blind set
 
-The rule was mended (a word for the kind of tool is not what moved; a tool is known by its name) and run once on `kinds-blind.jsonl` (sha256 b468cd0f3bfccdff…), 120 pairs by another stranger, all naming both tools:
+The rule was mended (a word for the kind of tool is not what moved; a tool is known by its name) and run once on `kinds-blind.jsonl` (sha256 b468cd0f3bfccdff… when it was run; one product name in it was changed since, with the same counts), 120 pairs by another stranger, all naming both tools:
 
 | `older_f` | `kinds.jsonl`: true of 55 | false of 16 | blind: true of 60 | blind: false of 60 |
 |---|---:|---:|---:|---:|
