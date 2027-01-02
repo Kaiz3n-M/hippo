@@ -3568,7 +3568,8 @@ async fn run() -> Result<()> {
             if json {
                 let store = history::Store::read(&engine)?;
                 let ids = history::find(&mut engine, &store, &ns, &what)?;
-                json::print("history", json::history(&engine, &store, &ids)?);
+                let others = history::several(&engine, &store, &ns, &what)?;
+                json::print("history", json::history(&engine, &store, &ids, &others)?);
             } else {
                 print!("{}", history::run(&mut engine, &ns, &what)?);
             }

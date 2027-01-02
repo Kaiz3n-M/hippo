@@ -6,6 +6,8 @@
 
 - **With `HIPPO_NAMESPACE` set but empty, or `-n ""`, memories were saved where no project shows them.** A blank name now counts as none, so the repository's own is used. What was saved that way is listed by
   `hippo-mem stats` as `""`, and `hippo-mem project move --from ""`, run in the project, brings it back.
+- **`hippo-mem history <words>` showed one memory and said nothing of the others that matched.** Where several do, they are now named, those with earlier values first, each with the command that shows it. One
+  clear match, a number or a key is shown as before. With `--json`, `lines` is as before and `others` has the rest.
 
 ## 0.46.0
 

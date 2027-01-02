@@ -58,7 +58,9 @@ hippo-mem list --as-of 2026-03-01
 `history` takes a memory's number, its key, or words from any of its values,
 replaced ones too. Each value has the days it was held (your local days), how
 it was saved and what replaced it. A memory forgotten with its older values
-appears nowhere.
+appears nowhere. Where words are all in more than one memory, none is chosen:
+they are named, those with earlier values first, each with the command that
+shows it.
 
 `--as-of DAY` answers from what hippo-mem held as true at the end of that day.
 It is about **when hippo-mem learnt something, not when it became true**: a move
@@ -209,7 +211,7 @@ Secrets are masked.
 | `show` | `memory`, with `how`, `status`, `session`, `session_from`, `said_at`, `quote`, `said_by` (`user`, `assistant`), `from`, `commit`, `repository`, `imported_from`, `replaced` (`id`, `text`), `replaced_by`, `cues`, `avoid`, `flagged`, `shown` (`times`, `last_at`, `last_session`, `last_via`) |
 | `me` | `count`, `groups` (`group`: `preferences`, `how_you_work`, `people`, `places` or `other`; `name`; `memories`) |
 | `review` | `on`, `waiting` (`id`, `project`, `text`, `key`, `tags`, `saved_at`, `source`, `session`, `quote`, `said_by`, `replaces`, `expires_at`, `avoid`, `flagged`, `long`: for more than 30 days) |
-| `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at` |
+| `history` | `lines`, each `project` and `values`: memories with `how`, `status`, `replaced_by`, `replaced_at`. Where words match several memories, `lines` has the latest of them and `others` the rest (`id`, `project`, `key`, `text`, `earlier`: how many values it had before) |
 | `stats` | `database`, `embeddings`, `reranker`, `projects` (`name`, `live`, `superseded`), `model_usage` |
 | `doctor` | `hippo_mem` (the version), `binary`, `checks` (`status`: `ok`, `warning`, `problem` or `info`; `message`). With a `problem` it exits with 1: an agent's server runs a program that is gone |
 | `lint` | see [Check your notes files](#as-json) |

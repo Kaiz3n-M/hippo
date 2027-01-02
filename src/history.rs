@@ -104,7 +104,7 @@ impl Store {
     }
 
     /// The last of the chain of replacements `id` is on.
-    fn head(&self, id: i64) -> i64 {
+    pub fn head(&self, id: i64) -> i64 {
         let mut at = id;
         let mut seen = BTreeSet::new();
         while seen.insert(at) {
@@ -153,6 +153,74 @@ fn scope(e: &Engine, ns: &str) -> Vec<String> {
     e.scope(ns)
 }
 
+/// The rows here that have all the words of `what` in one value.
+fn said<'a>(e: &Engine, store: &'a Store, ns: &str, what: &str) -> Result<Vec<&'a Row>> {
+    let names = scope(e, ns);
+    let apart = e.kept_apart()?;
+    let asked = text::terms(what);
+    let said = |r: &Row| {
+        let have: BTreeSet<String> =
+            text::terms(&format!("{} {}", r.memory.key.as_deref().unwrap_or(""), r.memory.text))
+                .into_iter()
+                .collect();
+        !asked.is_empty() && asked.iter().all(|w| have.contains(w))
+    };
+    Ok(store
+        .rows
+        .values()
+        .filter(|r| names.contains(&r.ns) && !apart.contains(&r.memory.id) && !e.hides_session(&r.session))
+        .filter(|r| said(r))
+        .collect())
+}
+
+/// The lines that words match, where they match more than one: those with
+/// earlier values first. None for a number or a key, which name what they name.
+pub fn several<'a>(e: &Engine, store: &'a Store, ns: &str, what: &str) -> Result<Vec<Vec<&'a Row>>> {
+    let what = what.trim();
+    let names = scope(e, ns);
+    let keyed = |r: &Row| names.contains(&r.ns) && r.memory.key.as_deref() == Some(what);
+    if what.trim_start_matches('#').parse::<i64>().is_ok() || store.rows.values().any(keyed) {
+        return Ok(vec![]);
+    }
+    let ids: Vec<i64> = said(e, store, ns, what)?.iter().map(|r| r.memory.id).collect();
+    let mut lines = store.lines(&ids);
+    if lines.len() < 2 {
+        return Ok(vec![]);
+    }
+    lines.sort_by_key(|l| {
+        let head = store.head(l[0].memory.id);
+        (l.len() == 1, std::cmp::Reverse(head))
+    });
+    Ok(lines)
+}
+
+/// Of `several`, how many are named.
+const NAMED: usize = 10;
+
+/// `several` in short lines, each with the command that shows it.
+fn list(store: &Store, lines: &[Vec<&Row>], what: &str) -> String {
+    let mut out = format!(
+        "{} memories match \"{}\". To see the values of one:\n",
+        lines.len(),
+        crate::shell::seen(what)
+    );
+    for line in lines.iter().take(NAMED) {
+        let id = store.head(line[0].memory.id);
+        let (said, key, _) = clean(&store.rows[&id].memory);
+        let key = key.map_or(String::new(), |k| format!("[{k}] "));
+        let earlier = match line.len() - 1 {
+            0 => String::new(),
+            1 => " (1 earlier value)".into(),
+            n => format!(" ({n} earlier values)"),
+        };
+        out.push_str(&format!("  hippo-mem history {id}    {key}{}{earlier}\n", mcp::brief_text(&said)));
+    }
+    if lines.len() > NAMED {
+        out.push_str(&format!("  and {} more: give more words\n", lines.len() - NAMED));
+    }
+    out
+}
+
 /// The memories `what` names: a number, a key, or words.
 pub fn find(e: &mut Engine, store: &Store, ns: &str, what: &str) -> Result<Vec<i64>> {
     let what = what.trim();
@@ -174,15 +242,7 @@ pub fn find(e: &mut Engine, store: &Store, ns: &str, what: &str) -> Result<Vec<i
         return Ok(keyed);
     }
     // Words that are all in one value, replaced ones too, the latest first.
-    let asked = text::terms(what);
-    let said = |r: &Row| {
-        let have: BTreeSet<String> =
-            text::terms(&format!("{} {}", r.memory.key.as_deref().unwrap_or(""), r.memory.text))
-                .into_iter()
-                .collect();
-        !asked.is_empty() && asked.iter().all(|w| have.contains(w))
-    };
-    let literal = store.rows.values().filter(here).filter(|r| said(r)).max_by_key(|r| r.memory.id);
+    let literal = said(e, store, ns, what)?.into_iter().max_by_key(|r| r.memory.id);
     if let Some(r) = literal {
         return Ok(vec![r.memory.id]);
     }
@@ -250,6 +310,10 @@ fn days(store: &Store, row: &Row, now: i64) -> String {
 /// `hippo-mem history`.
 pub fn run(e: &mut Engine, ns: &str, what: &str) -> Result<String> {
     let store = Store::read(e)?;
+    let matched = several(e, &store, ns, what)?;
+    if !matched.is_empty() {
+        return Ok(list(&store, &matched, what));
+    }
     let ids = find(e, &store, ns, what)?;
     let now = e.clock();
     let mut out = String::new();
@@ -337,6 +401,24 @@ mod tests {
         for what in ["deploy.target", "Heroku", &a.to_string()] {
             let out = run(&mut e, "shop", what).unwrap();
             assert!(out.starts_with("nothing is stored about") && !out.contains("deploys"), "{what}: {out}");
+        }
+    }
+
+    #[test]
+    fn words_that_match_several_name_them_all() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.source = source::CLI;
+        save(&mut e, 100 * DAY, "We deploy the shop to Heroku from main", Some("deploy.target"));
+        let b = save(&mut e, 200 * DAY, "We deploy the shop to Hetzner with Kamal", Some("deploy.target"));
+        let c = save(&mut e, 300 * DAY, "The search is deployed separately with make deploy-search", None);
+        let out = run(&mut e, "shop", "deploy").unwrap();
+        let first = out.find(&format!("hippo-mem history {b} ")).expect(&out);
+        let second = out.find(&format!("hippo-mem history {c} ")).expect(&out);
+        assert!(out.starts_with("2 memories match") && first < second, "{out}");
+        assert!(out.contains("(1 earlier value)") && !out.contains("Heroku"), "{out}");
+        // One clear match, a number and a key are shown as ever.
+        for what in ["Heroku", "deploy.target", &c.to_string()] {
+            assert!(run(&mut e, "shop", what).unwrap().contains(", saved by hand"), "{what}");
         }
     }
 
