@@ -1778,7 +1778,22 @@ impl Hippo {
         if let Some(d) = o.duplicate_of {
             let replaced: String =
                 o.superseded.iter().map(|&i| format!(", replaced {}", retired(&e, i))).collect();
-            return ok(format!("already known as #{d}{replaced}{shared}{notes}"));
+            let mut s = format!("already known as #{d}{replaced}{shared}{notes}");
+            // Said again after something else was: which of them holds?
+            if key.is_none() && o.superseded.is_empty() && shown_expiry.is_never() {
+                match e.saved_since(&ns, &a.text, d) {
+                    Ok(None) => {}
+                    Ok(Some((id, text))) => s.push_str(&format!(
+                        "\nsaved after it, similar #{id}{}: {}\n(if only one of them can hold, say which: if #{id} is \
+                         out of date, call remember again the same way with replaces={id}; if #{d} is, call it with the \
+                         text of #{id} and replaces={d})",
+                        paths::shown(e.conn(), id),
+                        similar_text(&e, id, &text)
+                    )),
+                    Err(x) => eprintln!("hippo-mem: what was saved after #{d}: {x:#}"),
+                }
+            }
+            return ok(s);
         }
         let mut s = format!("saved #{}{moved}{shared}{notes}", o.id);
         if !o.superseded.is_empty() {
@@ -2286,6 +2301,25 @@ mod tests {
         assert!(r.find("lasts all week").unwrap() > at && r.contains("ended 2023-11-14"), "{r}");
         let r = find(&h, "who bakes the bread?").await;
         assert!(!r.contains("billing") && !r.contains("Hanneke"), "{r}");
+    }
+
+    #[tokio::test]
+    async fn saying_an_older_note_again_names_the_later_one() {
+        let h = Hippo::new(Engine::in_memory(None).unwrap(), "shop".into());
+        let only = |r: String, said: &str| r.contains(said) && !r.contains("saved after");
+        save(&h, json!({"text": "We use npm in this repo."})).await;
+        save(&h, json!({"text": "The till is on port 8080."})).await;
+        assert!(only(save(&h, json!({"text": "We use npm in this repo."})).await, "already known as #1"));
+        save(&h, json!({"text": "We use pnpm in this repo."})).await;
+        let r = save(&h, json!({"text": "We use npm in this repo."})).await;
+        assert!(
+            r.contains("already known as #1\\nsaved after it, similar #3: We use pnpm in this repo."),
+            "{r}"
+        );
+        // Both answers do what they say.
+        let r = save(&h, json!({"text": "We use pnpm in this repo.", "replaces": 1})).await;
+        assert!(r.contains("already known as #3, replaced #1") && !r.contains("saved after"), "{r}");
+        assert!(only(save(&h, json!({"text": "We use pnpm in this repo."})).await, "already known as #3"));
     }
 
     #[tokio::test]

@@ -2404,6 +2404,10 @@ directly comparable with today's 83%, because the defaults and the bench (which
 now searches project and global memory together, as the agent does) have
 changed since.
 
+- **Marking outdated notes in the session brief** as `recall` marks them: over
+  whole stores those marks were mostly wrong, and a rule strict enough to add
+  no wrong one added none at all in 1,003 stores ([eval/now](../eval/now/README.md)). The reply to a
+  save asks the agent instead.
 - **Bringing up reasons from commit messages** that nobody saved as a memory. In one public library (boltons) an estimated 3.0% of 1,575 commits (95%: 2.3 to 7.0) hold a reason or
   decision that the code and docs of that commit don't say; 5% was asked for, so whether recall would find them was not measured. Of 60 commits of hippo-mem itself, 1. One judge read them: team applications may
   differ ([eval/commits](../eval/commits/RESULT.md)).

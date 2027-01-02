@@ -198,6 +198,23 @@ pub fn alike(old: &str, new: &str) -> bool {
     both >= 2 && 4 * both >= a.len().min(b.len()) || both >= 1 && crate::change::change(new).is_some()
 }
 
+/// Whether two notes say much the same with another value: half the words of the
+/// shorter one, and two at least, are in the other. Or one, where the sentence
+/// around it is the same ("we use npm in this repo", "we use pnpm in this repo").
+pub fn worded_alike(a: &str, b: &str) -> bool {
+    let set = |t: &str| text::terms(t).into_iter().collect::<BTreeSet<String>>();
+    let all = |t: &str| {
+        let words = t.to_lowercase();
+        let words = words.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+        words.map(String::from).collect::<BTreeSet<String>>()
+    };
+    let (x, y) = (all(a), all(b));
+    let (a, b) = (set(a), set(b));
+    let both = a.intersection(&b).count();
+    both >= 2 && 2 * both >= a.len().min(b.len())
+        || both == 1 && 4 * x.intersection(&y).count() >= 3 * x.len().max(y.len())
+}
+
 /// Why `new`, saved under the key of `old`, stands beside it and not in its
 /// place; None when it is a new value.
 pub fn beside(old: &str, new: &str) -> Option<&'static str> {

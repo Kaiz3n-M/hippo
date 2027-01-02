@@ -4578,6 +4578,16 @@ impl Engine {
             .map(|h| (h.memory.id, h.memory.text, h.score)))
     }
 
+    /// The best match for `text`, which memory `id` says already, among those saved
+    /// after that one and worded like it: the user may have gone back to the older.
+    pub fn saved_since(&mut self, ns: &str, text: &str, id: i64) -> Result<Option<(i64, String)>> {
+        let (hits, close) = self.recall_asked(&[ns], text, 10, false)?;
+        let found = hits.into_iter().chain(close.hits).map(|h| h.memory).find(|m| {
+            m.id > id && !crate::stack::is_fact(m.key.as_deref()) && crate::past::worded_alike(&m.text, text)
+        });
+        Ok(found.map(|m| (m.id, m.text)))
+    }
+
     /// `f` in one write transaction (the one that is open, if any), so that
     /// no other process writes between what it reads and what it saves; on
     /// an error, nothing it wrote stays. `names`: the indexes it needs.

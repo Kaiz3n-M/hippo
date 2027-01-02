@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- **Going back to an earlier choice is noticed.** With "we use npm" saved and "we use pnpm" after it, saving "we use npm" again was answered only with "already known", and pnpm went on looking like the newest. The reply to the agent now names
+  the later note and asks which of the two holds. Of 452 notes of three test projects, each saved once more, 39 named a later one, and about 15 of those were real changes by our own reading: so it is asked, not done.
+
 ### Changed
 
 - **Importing notes that have keys is much faster where a project has thousands of them.** Every lookup of a key read all the live memories of the project. An export of 5,000 such notes, imported in an empty folder, took 2.0
