@@ -30,3 +30,8 @@ The rule was mended (a word for the kind of tool is not what moved; a tool is kn
 
 **Both bars are missed, so the marks stay those of 0.49.0**, as the plan says, though both numbers are better. The code is kept on a local branch. Fixed patterns have now failed three times on words they were not written for; the next try is a
 trained judge, which on these 120 pairs, held out from its training, found 45% of the changes with 1 of 20 others marked (a first number, on material already seen once).
+
+## The trained judge, with four times the pairs
+
+1,009 notes that agents had really replaced in our earlier studies, and 3,256 near ones that stayed, were added to its training. Tested on six writers, each held out in turn, it got worse in every setting: at 2% false marks the best one found 26% of
+the changes without them and 20% with them; 40% was asked for. Those replacements mostly reword the whole old sentence, which a change told in passing doesn't. The judge is parked. Next: asking the user's own model, opt-in ([ends](../ends/PLAN.md)).
