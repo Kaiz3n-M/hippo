@@ -1095,8 +1095,8 @@ Where hippo-mem 0.5.1 lost (busy store, 6 of 55):
 ### What changed after this run
 
 1. **The brief ranks by kind before recency** (`src/brief.rs`; since 0.50.0
-   also by [whether a note is about the whole project](../eval/spread/RESULT.md),
-   with up to 40 older ones of that sort). It chooses
+   notes on how work is done get [room of their own](../eval/spread/RESULT.md)
+   behind the others, also older ones). It chooses
    from the keyed and the 60 newest memories of each scope: rules (*always*,
    *never*, *don't*, *every* + a noun), then preferences and conventions
    (*prefer*, *we use*, *wants*), keyed facts, what the user said in so many

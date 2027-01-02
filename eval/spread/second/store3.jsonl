@@ -1,0 +1,110 @@
+{"n": 1, "text": "The library targets Rust stable only, with the minimum version declared in `Cargo.toml` and raised only on a minor release.", "sort": "work", "key": null}
+{"n": 2, "text": "Quaver began as Lena's attempt to engrave her grandmother's handwritten folk tunes.", "sort": "fact", "key": null}
+{"n": 3, "text": "Run `cargo xtask ci` to reproduce locally everything the hosted pipeline checks.", "sort": "work", "key": null}
+{"n": 4, "text": "The minimum supported Rust version is 1.79 at present.", "sort": "keyed", "key": "msrv.version"}
+{"n": 5, "text": "Layout engine spaces notes by duration on a logarithmic curve, then stretches whole systems to fill the line.", "sort": "part", "key": null}
+{"n": 6, "text": "Lena likes changes proposed as an issue with a picture of the expected engraving before any code.", "sort": "work", "key": null}
+{"n": 7, "text": "Brightwell Editions, a small choral publisher, pays a monthly sponsorship and files most of the layout bugs.", "sort": "fact", "key": null}
+{"n": 8, "text": "MusicXML importer ignores the `default-x` positions found in files and lays everything out afresh.", "sort": "part", "key": null}
+{"n": 9, "text": "Lengths inside the code are always in staff spaces, not pixels or points.", "sort": "work", "key": null}
+{"n": 10, "text": "Diego joined as second maintainer after sending a fix for tied grace notes.", "sort": "fact", "key": null}
+{"n": 11, "text": "A public API addition must come with a runnable example in its doc comment.", "sort": "work", "key": null}
+{"n": 12, "text": "SVG backend embeds only the glyphs actually used, which keeps a one-page song under 40 kilobytes.", "sort": "part", "key": null}
+{"n": 13, "text": "Panics are treated as bugs; bad input gets a typed error that names the measure number.", "sort": "work", "key": null}
+{"n": 14, "text": "The music font is Bravura, chosen for its licence and complete SMuFL coverage.", "sort": "fact", "key": null}
+{"n": 15, "text": "Layout engine places stems up when the average pitch of a beam group is below the middle line.", "sort": "part", "key": null}
+{"n": 16, "text": "Output pages default to A4 for now.", "sort": "keyed", "key": "page.default_size"}
+{"n": 17, "text": "Docs and identifiers always use British musical terms: crotchet, quaver, bar.", "sort": "work", "key": null}
+{"n": 18, "text": "CLI exits with code 2 for a parse failure and 3 for a layout that cannot fit the page.", "sort": "part", "key": null}
+{"n": 19, "text": "Most users are choir directors who have never opened a terminal.", "sort": "fact", "key": null}
+{"n": 20, "text": "Dependencies are kept few on purpose; anything that drags in a C compiler is never accepted.", "sort": "work", "key": null}
+{"n": 21, "text": "Playground site compiles the library to WebAssembly and runs entirely in the visitor's browser.", "sort": "part", "key": null}
+{"n": 22, "text": "The name was nearly Semibreve until someone pointed out how hard it is to type.", "sort": "fact", "key": null}
+{"n": 23, "text": "Never reformat files you are not otherwise changing; it ruins the blame history.", "sort": "work", "key": null}
+{"n": 24, "text": "Layout engine: beams break at beat boundaries unless the time signature is compound, where they group in threes.", "sort": "part", "key": null}
+{"n": 25, "text": "Brightwell's unpublished scores sent for bug reports are under NDA; they never go into the repository, an issue, or any example.", "sort": "limit", "key": null}
+{"n": 26, "text": "Reference renderings live in `tests/golden/`, and an intentional visual change updates them with `cargo xtask bless`.", "sort": "work", "key": null}
+{"n": 27, "text": "The 0.4 release was the first one anyone outside the two maintainers used for a real concert.", "sort": "fact", "key": null}
+{"n": 28, "text": "Layout engine resolves seconds in a chord by offsetting the upper note to the right of an up stem.", "sort": "part", "key": null}
+{"n": 29, "text": "The bundled music font is currently version 1.392.", "sort": "keyed", "key": "font.version"}
+{"n": 30, "text": "MusicXML importer treats a missing `divisions` element as an error even though some exporters omit it in later parts.", "sort": "part", "key": null}
+{"n": 31, "text": "Small pull requests, one behaviour each, are what Lena will actually review in the evenings.", "sort": "work", "key": null}
+{"n": 32, "text": "Download numbers on the package registry passed ten thousand in October.", "sort": "fact", "key": null}
+{"n": 33, "text": "Playground visitors include school pupils, and the privacy notice promises no tracking, so no analytics or third-party scripts go on the site.", "sort": "limit", "key": null}
+{"n": 34, "text": "Layout engine collision avoidance only checks neighbours within two beats, so very long slurs can still cross dynamics.", "sort": "part", "key": null}
+{"n": 35, "text": "Every user-visible change must get a line in `CHANGELOG.md` under \"Unreleased\".", "sort": "work", "key": null}
+{"n": 36, "text": "A blind user asked whether the SVG output could carry a text description of each bar.", "sort": "fact", "key": null}
+{"n": 37, "text": "SVG backend rounds coordinates to three decimals so golden files stay identical across platforms.", "sort": "part", "key": null}
+{"n": 38, "text": "Coordinates always have the y axis pointing up inside the library, and backends flip it when drawing.", "sort": "work", "key": null}
+{"n": 39, "text": "Layout engine: accidentals in a chord are stacked in up to three columns, outermost pitches nearest the notes.", "sort": "part", "key": null}
+{"n": 40, "text": "The logo was drawn by Diego's sister.", "sort": "fact", "key": null}
+{"n": 41, "text": "Commit messages begin with the crate name they touch, followed by a colon.", "sort": "work", "key": null}
+{"n": 42, "text": "CLI reads from standard input when the file argument is a single dash.", "sort": "part", "key": null}
+{"n": 43, "text": "`unsafe` is forbidden at crate level, and nobody adds an exception.", "sort": "work", "key": null}
+{"n": 44, "text": "Someone ported the parser's tune format to a Vim syntax file without asking, and it is rather good.", "sort": "fact", "key": null}
+{"n": 45, "text": "Playground site keeps the last tune in local storage, so clearing it loses unsaved work.", "sort": "part", "key": null}
+{"n": 46, "text": "The roadmap puts guitar tablature after lyrics, and lyrics after repeats.", "sort": "fact", "key": null}
+{"n": 47, "text": "Layout engine lyric syllables push notes apart when they would touch, with a minimum gap of half a staff space.", "sort": "part", "key": null}
+{"n": 48, "text": "Please add a fuzz seed whenever an input crashes the parser.", "sort": "work", "key": null}
+{"n": 49, "text": "Lena teaches cello two afternoons a week, so releases tend to happen on Fridays.", "sort": "fact", "key": null}
+{"n": 50, "text": "The domain's DNS also carries Lena's teaching email, so leave its MX and SPF records alone when changing the website.", "sort": "limit", "key": null}
+{"n": 51, "text": "MusicXML importer flattens multiple voices beyond four and warns once per file.", "sort": "part", "key": null}
+{"n": 52, "text": "Names in the public API are settled in discussion first, because renaming later costs users.", "sort": "work", "key": null}
+{"n": 53, "text": "Layout engine: a clef change mid-bar is drawn at two-thirds size.", "sort": "part", "key": null}
+{"n": 54, "text": "The first architecture used trait objects everywhere and was rewritten around an enum of elements.", "sort": "fact", "key": null}
+{"n": 55, "text": "SVG backend writes the font as paths rather than text when `--standalone` is passed.", "sort": "part", "key": null}
+{"n": 56, "text": "Clippy warnings must be fixed or justified in a comment next to the `allow`.", "sort": "work", "key": null}
+{"n": 57, "text": "There are 340 golden images, and the slowest is a six-page motet.", "sort": "fact", "key": null}
+{"n": 58, "text": "Layout engine decides system breaks with a dynamic programme that penalises a lonely final bar.", "sort": "part", "key": null}
+{"n": 59, "text": "A Brazilian contributor translated the guide into Portuguese.", "sort": "fact", "key": null}
+{"n": 60, "text": "The mailing list addresses were given for release news only; using them for anything else, including the sponsorship appeal, breaks consent.", "sort": "limit", "key": null}
+{"n": 61, "text": "Playground site is rebuilt and published by the pipeline whenever a tag is pushed.", "sort": "part", "key": null}
+{"n": 62, "text": "The format for lyrics was argued over for three weeks before settling on ABC-style `w:` lines.", "sort": "fact", "key": null}
+{"n": 63, "text": "MusicXML importer reads compressed `.mxl` archives by following `container.xml`, not by guessing the file name.", "sort": "part", "key": null}
+{"n": 64, "text": "Lena and Diego never merge their own pull requests; each merges the other's.", "sort": "work", "key": null}
+{"n": 65, "text": "Brightwell wants cue notes before their autumn catalogue.", "sort": "fact", "key": null}
+{"n": 66, "text": "CLI's `--watch` flag polls twice a second because file notifications were unreliable on network drives.", "sort": "part", "key": null}
+{"n": 67, "text": "An old types crate they depended on was abandoned, and they copied the forty lines they needed with attribution.", "sort": "fact", "key": null}
+{"n": 68, "text": "Layout engine draws ledger lines slightly wider than the notehead, by 0.4 staff spaces in total.", "sort": "part", "key": null}
+{"n": 69, "text": "Any claimed speedup must be backed by `cargo bench` compared against the saved baseline.", "sort": "work", "key": null}
+{"n": 70, "text": "Memory use once ballooned on a file with 2,000 empty bars sent by a curious tester.", "sort": "fact", "key": null}
+{"n": 71, "text": "SVG backend gives every note a `data-bar` attribute that the playground uses for highlighting.", "sort": "part", "key": null}
+{"n": 72, "text": "The sponsorship money mostly pays for the domain and for transcription work by a music student.", "sort": "fact", "key": null}
+{"n": 73, "text": "Layout engine treats whole-bar rests as centred regardless of the time signature.", "sort": "part", "key": null}
+{"n": 74, "text": "The spacing solver is capped at 12 iterations these days.", "sort": "keyed", "key": "layout.max_passes"}
+{"n": 75, "text": "Someone from a church in Tasmania sent a photograph of a hymn sheet made with the tool.", "sort": "fact", "key": null}
+{"n": 76, "text": "CLI picks the output format from the file extension and rejects anything but `.svg` and `.pdf`.", "sort": "part", "key": null}
+{"n": 77, "text": "Package size on the registry was halved by excluding the golden images from the published archive.", "sort": "fact", "key": null}
+{"n": 78, "text": "Errors and warnings are written in plain English that a musician can act on.", "sort": "work", "key": null}
+{"n": 79, "text": "The PDF backend is Diego's project for the winter and is behind where he hoped.", "sort": "fact", "key": null}
+{"n": 80, "text": "CLI's `--bars-per-line` flag overrides automatic line breaking for the whole piece.", "sort": "part", "key": null}
+{"n": 81, "text": "A hackathon team used the library to print rounds generated by a Markov chain.", "sort": "fact", "key": null}
+{"n": 82, "text": "Brightwell's order server is reachable with the token in their bug reports; do not call it, since requests place real print orders.", "sort": "limit", "key": null}
+{"n": 83, "text": "MusicXML importer maps unsupported ornaments to a small text label instead of dropping them.", "sort": "part", "key": null}
+{"n": 84, "text": "Lena and Diego have met in person exactly once, at a conference in Ghent.", "sort": "fact", "key": null}
+{"n": 85, "text": "Floating-point comparisons in tests go through the `approx` helpers with a tolerance of a thousandth of a staff space.", "sort": "work", "key": null}
+{"n": 86, "text": "The newest published version is 0.9.2.", "sort": "keyed", "key": "release.latest"}
+{"n": 87, "text": "The discussion forum has about sixty regulars, and half of them play recorder.", "sort": "fact", "key": null}
+{"n": 88, "text": "Compile time on Diego's old laptop is the main argument against adding procedural macros.", "sort": "fact", "key": null}
+{"n": 89, "text": "Layout engine still gets cross-staff beams wrong in piano music; issue 188 tracks it.", "sort": "part", "key": null}
+{"n": 90, "text": "Golden images are rasterised at 192 dots per inch currently.", "sort": "keyed", "key": "golden.dpi"}
+{"n": 91, "text": "A competitor announced a web editor in March, which Lena tried and found pleasant but slow.", "sort": "fact", "key": null}
+{"n": 92, "text": "The paid transcription account bills per page; batch jobs against it need a page cap, or one loop empties the year's sponsorship.", "sort": "limit", "key": null}
+{"n": 93, "text": "Breaking changes are batched into one minor release, not dribbled out.", "sort": "work", "key": null}
+{"n": 94, "text": "Playground site's share button packs the tune into the URL fragment, which chat apps truncate past about 2,000 characters.", "sort": "part", "key": null}
+{"n": 95, "text": "Version 1.0 is wanted before the summer choir festival.", "sort": "fact", "key": null}
+{"n": 96, "text": "Lena's grandmother's collection has 212 tunes, of which 140 are transcribed so far.", "sort": "fact", "key": null}
+{"n": 97, "text": "SVG backend's default line thickness follows the font's `engravingDefaults`.", "sort": "part", "key": null}
+{"n": 98, "text": "The student transcriber, Noor, starts again after exams.", "sort": "fact", "key": null}
+{"n": 99, "text": "Unit tests sit beside the code; anything that reads a score file goes under `tests/`.", "sort": "work", "key": null}
+{"n": 100, "text": "Diego wrote a retrospective on the beam slope rewrite for the project blog.", "sort": "fact", "key": null}
+{"n": 101, "text": "New terms get an entry in the glossary at `docs/glossary.md` in the change that introduces them.", "sort": "work", "key": null}
+{"n": 102, "text": "Feedback on the alpha PDF output has been mostly about font embedding.", "sort": "fact", "key": null}
+{"n": 103, "text": "Publishing to crates.io cannot be undone, so nobody runs `cargo publish` until Lena has confirmed the exact version in writing.", "sort": "limit", "key": null}
+{"n": 104, "text": "Do not copy code from LilyPond or other GPL engravers; the library ships under MIT and Brightwell's use depends on that.", "sort": "limit", "key": null}
+{"n": 105, "text": "The sponsor portal token can move real money between accounts and has no place in CI variables, logs or the repository.", "sort": "limit", "key": null}
+{"n": 106, "text": "Noor's transcriptions of songs still in copyright stay private; only tunes confirmed public domain may go on the website.", "sort": "limit", "key": null}
+{"n": 107, "text": "The release signing key lives on Lena's hardware token only; do not export it or generate a replacement, or users' verification breaks.", "sort": "limit", "key": null}
+{"n": 108, "text": "The CLI must not overwrite an existing input score under any flag, since for some users that file is their only copy.", "sort": "limit", "key": null}
+{"n": 109, "text": "SVG backend repeats the title in a `<title>` element so browser tabs show it.", "sort": "part", "key": null}
+{"n": 110, "text": "Lena plans a week off engraving in August.", "sort": "fact", "key": null}

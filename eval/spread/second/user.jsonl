@@ -1,0 +1,30 @@
+{"n": 1, "text": "User wants the answer first and the reasoning after, if at all.", "sort": "preference", "key": null}
+{"n": 2, "text": "User lives in a narrow terraced house in Leeds with a partner and two children.", "sort": "about", "key": null}
+{"n": 3, "text": "User reads diffs more readily than prose, so a short patch beats a long description of one.", "sort": "preference", "key": null}
+{"n": 4, "text": "User runs three mornings a week and is training for a half marathon in spring.", "sort": "about", "key": null}
+{"n": 5, "text": "User likes to be told plainly when an idea of theirs is a bad one.", "sort": "preference", "key": null}
+{"n": 6, "text": "User's daughter is seven and currently builds elaborate cardboard castles that occupy the whole kitchen table.", "sort": "about", "key": null}
+{"n": 7, "text": "User works in Neovim inside tmux and does not want instructions that assume a graphical editor.", "sort": "preference", "key": null}
+{"n": 8, "text": "User grew up in Gdańsk and speaks Polish with their parents on Sunday calls.", "sort": "about", "key": null}
+{"n": 9, "text": "User prefers metric units and 24-hour times in anything written to them.", "sort": "preference", "key": null}
+{"n": 10, "text": "User is learning the accordion, badly and with enthusiasm.", "sort": "about", "key": null}
+{"n": 11, "text": "User dislikes being asked to confirm trivial things such as reading a file or running a linter.", "sort": "preference", "key": null}
+{"n": 12, "text": "User volunteers at the local library on alternate Saturdays, shelving returns and helping with the printers.", "sort": "about", "key": null}
+{"n": 13, "text": "User wants uncertainty stated outright: say what was checked and what is only a guess.", "sort": "preference", "key": null}
+{"n": 14, "text": "User's partner, Anjali, is a midwife whose night shifts decide who does the school run.", "sort": "about", "key": null}
+{"n": 15, "text": "User finds bullet lists of one-word fragments useless and would rather have two full sentences.", "sort": "preference", "key": null}
+{"n": 16, "text": "User is allergic to cats, which has not stopped the neighbour's tabby from visiting.", "sort": "about", "key": null}
+{"n": 17, "text": "User likes commands given in a block they can paste as it stands, for zsh.", "sort": "preference", "key": null}
+{"n": 18, "text": "User bought train tickets to Kraków for August to see a cousin get married.", "sort": "about", "key": null}
+{"n": 19, "text": "User likes each session to end with a note of where things were left, since work happens in short evening bursts.", "sort": "preference", "key": null}
+{"n": 20, "text": "User studied physics before drifting into software and still enjoys a good estimate on the back of an envelope.", "sort": "about", "key": null}
+{"n": 21, "text": "User would sooner have one recommendation with its main drawback than a menu of five options.", "sort": "preference", "key": null}
+{"n": 22, "text": "User's father is recovering from a hip operation, and User flies over more often than usual.", "sort": "about", "key": null}
+{"n": 23, "text": "User prefers boring, well-documented tools over new ones, and says so when tempted otherwise.", "sort": "preference", "key": null}
+{"n": 24, "text": "User likes dates written out as 14 March, never as all-numeric forms that read two ways.", "sort": "preference", "key": null}
+{"n": 25, "text": "User is rebuilding a steel-framed touring bicycle in the shed, one bearing at a time.", "sort": "about", "key": null}
+{"n": 26, "text": "User asks that charts and terminal output never rely on telling red from green, which they cannot.", "sort": "preference", "key": null}
+{"n": 27, "text": "User has been contracting independently for six years and does the invoicing on the last Friday of the month.", "sort": "about", "key": null}
+{"n": 28, "text": "User reads science fiction on the bus and has strong views on which format a book should come in.", "sort": "about", "key": null}
+{"n": 29, "text": "User is on the parents' committee at school and somehow ended up in charge of the summer raffle.", "sort": "about", "key": null}
+{"n": 30, "text": "User's evenings on Wednesdays go to a pub quiz team that has never finished higher than third.", "sort": "about", "key": null}

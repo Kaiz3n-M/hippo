@@ -248,6 +248,8 @@ the right things at the right moments.
   steering rank higher), then keyed and recent facts. Up to 500 characters are
   kept for your global memories, so a busy project cannot push out *"type
   hints on every function"*. Incidental facts are left to per-prompt recall.
+  Behind them come, in up to 750 characters more, notes on how work is done in
+  the project (commits, tests, reviews, naming …) that had no room, old ones too.
   In a git repository it first reads the manifests (package.json, lockfiles,
   pyproject.toml, Cargo.toml, go.mod, version files, Dockerfiles, workflows
   …) into at most 15 stack facts, cached by the files' sizes and times, and

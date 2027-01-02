@@ -1921,6 +1921,34 @@ mod tests {
     }
 
     #[test]
+    fn notes_on_how_work_is_done_come_behind_what_the_brief_had() {
+        let mut e = Engine::in_memory(None).unwrap();
+        let mut add = |t: &str| e.remember("shop", t, None, &[], None).unwrap().id;
+        add("Commit messages are in German");
+        let tied = add("Ask before merging the generated code");
+        for i in 0..70 {
+            add(&format!("Lorry number {i} came to the yard with {} kilos of sand", 300 + 7 * i));
+        }
+        for i in 0..3 {
+            add(&format!("The test suite of module {i} needs {i} unit tests and fixtures"));
+        }
+        for i in 0..7 {
+            add(&format!("Never touch the live account number {i} of the customer"));
+        }
+        e.remember("shop", "Staging listens on port 8443", Some("staging.port"), &[], None).unwrap();
+        e.remember(GLOBAL, "User's brother works for a build firm", None, &[], None).unwrap();
+        paths::add(&e, tied, &["src/gen/**".to_string()]).unwrap();
+        let b = session_start(&mut e, "shop", None, false, false).unwrap();
+        for i in 0..7 {
+            assert!(b.contains(&format!("live account number {i} ")), "{b}");
+        }
+        assert!(b.contains("port 8443") && b.contains("messages are in German"), "{b}");
+        assert!(!b.contains("generated code"), "{b}");
+        let body = b.lines().filter(|l| l.starts_with('#')).map(str::len).sum::<usize>();
+        assert!(body > BRIEF_CHARS && body <= BRIEF_CHARS + WORK_CHARS, "{body}");
+    }
+
+    #[test]
     fn brief_keeps_what_the_user_put_right_and_leaves_commands_to_the_hook() {
         let mut e = Engine::in_memory(None).unwrap();
         e.params.stop_mistakes = true;

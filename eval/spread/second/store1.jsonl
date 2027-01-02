@@ -1,0 +1,110 @@
+{"n": 1, "text": "Water levels must be stored and passed around as integer millimetres above harbour datum; conversion to metres happens only where a human reads it.", "sort": "work", "key": null}
+{"n": 2, "text": "Floodline replaces a twenty-year-old relay cabinet system that the district drainage board ran from a single shed at Gant's Sluice.", "sort": "fact", "key": null}
+{"n": 3, "text": "Timestamps in the database, logs and messages are always UTC. Local time appears only on screens, with the zone printed beside it.", "sort": "work", "key": null}
+{"n": 4, "text": "Outstations are currently polled every 15 seconds.", "sort": "keyed", "key": "poll.interval_s"}
+{"n": 5, "text": "Pump scheduler: a pump that has just stopped stays locked out for six minutes so the motor windings can cool, even if the level is rising.", "sort": "part", "key": null}
+{"n": 6, "text": "Run `make sim` before anything else; it starts the fake outstations, the broker and the database in one go.", "sort": "work", "key": null}
+{"n": 7, "text": "Marjorie Oyelaran is the duty engineer lead and the person who signs off any change to how gates behave.", "sort": "fact", "key": null}
+{"n": 8, "text": "Asha wants a short written plan before any change touching more than two services, and waits to approve it before code is written.", "sort": "work", "key": null}
+{"n": 9, "text": "Gate 3 at Cobb Lane has a cracked lower seal; commanding it below 120 mm open can tear the seal off and flood the allotment road.", "sort": "limit", "key": null}
+{"n": 10, "text": "Telemetry gateway drops any reading whose sensor clock is more than 90 seconds off and counts it under `stale_clock`.", "sort": "part", "key": null}
+{"n": 11, "text": "The catchment covers about 41 square kilometres of reclaimed farmland, most of it below mean high water.", "sort": "fact", "key": null}
+{"n": 12, "text": "Before picking up a ticket, read `docs/decisions/`; several odd-looking choices are explained there.", "sort": "work", "key": null}
+{"n": 13, "text": "Please keep commits small and in the imperative, with the ticket number at the front, for example FL-212.", "sort": "work", "key": null}
+{"n": 14, "text": "The Modbus serial links to the pump cabinets run at 19200 baud.", "sort": "keyed", "key": "serial.baud"}
+{"n": 15, "text": "Tom Reyes maintains the radio hardware and is only on site on Tuesdays and Thursdays.", "sort": "fact", "key": null}
+{"n": 16, "text": "Operator dashboard redraws the catchment map from a static SVG; element ids must match station codes or the marker silently disappears.", "sort": "part", "key": null}
+{"n": 17, "text": "Never add a third-party dependency without asking Asha first, however small it looks.", "sort": "work", "key": null}
+{"n": 18, "text": "Pump scheduler compares tide tables with the outfall level and refuses gravity discharge when the sea side is within 200 mm of the land side.", "sort": "part", "key": null}
+{"n": 19, "text": "The board's annual budget for the whole system, hardware included, is a little under what one replacement pump costs.", "sort": "fact", "key": null}
+{"n": 20, "text": "Errors are returned with context up to the service boundary and logged once there, not at every layer on the way.", "sort": "work", "key": null}
+{"n": 21, "text": "Alarm pager retries an unacknowledged page after seven minutes, then rings the deputy.", "sort": "part", "key": null}
+{"n": 22, "text": "Every physical quantity in a variable name must carry its unit, so `flow_lps` and `head_mm`, not `flow` or `head`.", "sort": "work", "key": null}
+{"n": 23, "text": "A first prototype was written in Python during the winter storms; the present services are a rewrite in Go.", "sort": "fact", "key": null}
+{"n": 24, "text": "Pumping into the Lode above 2400 mm overtops the neighbouring farm bank, so no automatic mode may discharge there past that level.", "sort": "limit", "key": null}
+{"n": 25, "text": "Rainfall importer treats the forecast provider's value -999 as missing, not as negative rain.", "sort": "part", "key": null}
+{"n": 26, "text": "The high-water alarm threshold at the main basin is presently 1850.", "sort": "keyed", "key": "alarm.high_level_mm"}
+{"n": 27, "text": "A branch must pass `make check`, which runs linters and unit tests together, before anyone is asked to review it.", "sort": "work", "key": null}
+{"n": 28, "text": "Two of the board members read the release notes closely and email questions about them the same evening.", "sort": "fact", "key": null}
+{"n": 29, "text": "Pump scheduler: the duty pump rotates weekly on Monday at 06:00 to even out running hours.", "sort": "part", "key": null}
+{"n": 30, "text": "The build server is an old desktop under the desk in the board office, and it reboots whenever the cleaner unplugs it.", "sort": "fact", "key": null}
+{"n": 31, "text": "When a design choice has two reasonable answers, Asha prefers to be asked rather than have one picked quietly.", "sort": "work", "key": null}
+{"n": 32, "text": "Station addresses are never hardcoded; configuration comes from files in `config/` with environment overrides.", "sort": "work", "key": null}
+{"n": 33, "text": "Pump scheduler keeps its state in memory and rebuilds it from the last hour of readings after a restart, which takes about forty seconds.", "sort": "part", "key": null}
+{"n": 34, "text": "Station codes follow the old ordnance survey sheet names, which is why Pump Station 7 is called NW7B.", "sort": "fact", "key": null}
+{"n": 35, "text": "Never write to a live outstation from a developer laptop; even a read-looking diagnostic register on those PLCs can restart a running pump.", "sort": "limit", "key": null}
+{"n": 36, "text": "Telemetry gateway has to acknowledge the Cobb Lane radio within two seconds or the unit resends and duplicates every reading.", "sort": "part", "key": null}
+{"n": 37, "text": "In October a fox chewed through the sensor cable at the eastern culvert, and the flat line went unnoticed for nine hours.", "sort": "fact", "key": null}
+{"n": 38, "text": "Database changes go in as numbered migration files with a matching down script.", "sort": "work", "key": null}
+{"n": 39, "text": "Operator dashboard shows a grey station when data is older than five minutes, distinct from red for a real alarm.", "sort": "part", "key": null}
+{"n": 40, "text": "The drainage board's insurer asked for a copy of the alarm history covering the November surge.", "sort": "fact", "key": null}
+{"n": 41, "text": "Pump scheduler: maximum two large pumps at NW7B at once because the shared feeder trips on a third start.", "sort": "part", "key": null}
+{"n": 42, "text": "Logs are always structured JSON, with a `station` field wherever one applies.", "sort": "work", "key": null}
+{"n": 43, "text": "Tom reckons the spare radio package in the store cupboard is the last one the manufacturer will ever ship.", "sort": "fact", "key": null}
+{"n": 44, "text": "Rainfall importer fetches at ten past the hour; fetching on the hour returns the previous run.", "sort": "part", "key": null}
+{"n": 45, "text": "Asha gave a talk to the parish council about why the pumps run at night when electricity is cheaper.", "sort": "fact", "key": null}
+{"n": 46, "text": "Alarm pager sends SMS as plain GSM characters; a degree sign forces Unicode and splits the message in two.", "sort": "part", "key": null}
+{"n": 47, "text": "User-facing text must say \"gate\" and \"pump\" as the operators do, never \"actuator\".", "sort": "work", "key": null}
+{"n": 48, "text": "Pump scheduler ignores a single level spike of more than 300 mm and waits for a second reading before acting.", "sort": "part", "key": null}
+{"n": 49, "text": "The format of the old relay logs is a fixed-width text dump, and someone typed three years of it in by hand.", "sort": "fact", "key": null}
+{"n": 50, "text": "A bug fix must arrive with a test that fails without it.", "sort": "work", "key": null}
+{"n": 51, "text": "Telemetry gateway maps NW7B's second sensor with reversed sign, a wiring quirk that is corrected in `stations.yaml`.", "sort": "part", "key": null}
+{"n": 52, "text": "The dosing tank beside Gant's Sluice holds herbicide for weed control; software is not permitted to open its valve under environmental permit EP-3318.", "sort": "limit", "key": null}
+{"n": 53, "text": "Marjorie wants a replay tool so that new operators can practise on last November's storm.", "sort": "fact", "key": null}
+{"n": 54, "text": "Telemetry gateway counts a station as recovered only after three good readings in a row.", "sort": "part", "key": null}
+{"n": 55, "text": "Pump scheduler has a manual override that expires after four hours and logs who set it.", "sort": "part", "key": null}
+{"n": 56, "text": "Always answer review comments in the thread before merging, even if the answer is just \"leaving as is\".", "sort": "work", "key": null}
+{"n": 57, "text": "Two of the volunteers who clear the intake screens have no smartphones and still get information by voice call.", "sort": "fact", "key": null}
+{"n": 58, "text": "Operator dashboard is used on a wall screen at 1080p and on Marjorie's phone; nothing between those sizes has been checked.", "sort": "part", "key": null}
+{"n": 59, "text": "Pump scheduler: energy tariff windows come from a CSV that the board treasurer updates each April.", "sort": "part", "key": null}
+{"n": 60, "text": "A power cut in December showed that the office UPS lasts eleven minutes, not the forty on its label.", "sort": "fact", "key": null}
+{"n": 61, "text": "Alarm delivery to the on-call engineer is a condition of the board's insurance, so do not disable the pager service on production, not even briefly, without a named person covering by phone.", "sort": "limit", "key": null}
+{"n": 62, "text": "Telemetry gateway writes raw frames to a ring file for 48 hours, handy when a vendor disputes what their unit sent.", "sort": "part", "key": null}
+{"n": 63, "text": "The types of pump on site are three axial-flow, four submersible and one ancient screw pump nobody wants to retire.", "sort": "fact", "key": null}
+{"n": 64, "text": "The west sluice motor has no torque cut-out, so any command driving it past the end stop will strip the gearbox.", "sort": "limit", "key": null}
+{"n": 65, "text": "A change is described to Asha in terms of what an operator will see differently, before the technical details.", "sort": "work", "key": null}
+{"n": 66, "text": "Alarm pager escalation order is read from the rota spreadsheet export, and blank cells mean skip that day.", "sort": "part", "key": null}
+{"n": 67, "text": "Library choice for Modbus was settled after the first one leaked file descriptors over a long weekend.", "sort": "fact", "key": null}
+{"n": 68, "text": "Pump scheduler logs its reason for every start and stop as a code such as `LVL_HIGH` or `TIDE_BLOCK`.", "sort": "part", "key": null}
+{"n": 69, "text": "Priya from the university may use a year of level data for a student project on subsidence.", "sort": "fact", "key": null}
+{"n": 70, "text": "Public functions get a doc comment that says what happens when the sensor data is missing.", "sort": "work", "key": null}
+{"n": 71, "text": "Operator dashboard's acknowledge button requires initials, and they appear in the shift handover printout.", "sort": "part", "key": null}
+{"n": 72, "text": "The board meets on the second Wednesday, and changes they care about are demonstrated there.", "sort": "fact", "key": null}
+{"n": 73, "text": "Feature flags must go within a month of being switched on for everyone.", "sort": "work", "key": null}
+{"n": 74, "text": "Rainfall importer averages the four grid cells over the catchment, weighted towards the two western ones.", "sort": "part", "key": null}
+{"n": 75, "text": "Replacing the shed's fibre link was quoted at a price the treasurer described as comedy.", "sort": "fact", "key": null}
+{"n": 76, "text": "Pump scheduler: screw pump runs only between 300 and 900 mm of head; outside that it vibrates badly.", "sort": "part", "key": null}
+{"n": 77, "text": "Marjorie's deputy is Kofi Mensah, who joined in January from a water utility.", "sort": "fact", "key": null}
+{"n": 78, "text": "Telemetry gateway restarts itself if no station has reported for ten minutes.", "sort": "part", "key": null}
+{"n": 79, "text": "An operator once acknowledged forty alarms in one go during a sensor fault, which is why alarms are now grouped.", "sort": "fact", "key": null}
+{"n": 80, "text": "Numbers shown to operators are rounded the same way everywhere: levels to 10 mm, flows to whole litres per second.", "sort": "work", "key": null}
+{"n": 81, "text": "Operator dashboard loads tide predictions once a day, so a corrected table needs a page reload.", "sort": "part", "key": null}
+{"n": 82, "text": "The package repository mirror on the office network saves about a quarter of an hour on a fresh build.", "sort": "fact", "key": null}
+{"n": 83, "text": "The SMS modem's daemon listens on port 2775 at the moment.", "sort": "keyed", "key": "pager.gateway_port"}
+{"n": 84, "text": "Tom plans to swap the eastern radios for LoRa units if the spring trial holds signal through the reed beds.", "sort": "fact", "key": null}
+{"n": 85, "text": "Work happens on short branches off `main`; long-running branches have caused grief twice.", "sort": "work", "key": null}
+{"n": 86, "text": "Alarm pager suppresses repeat low-battery warnings to one a day per station.", "sort": "part", "key": null}
+{"n": 87, "text": "The screw pump was installed in 1963 and its drawings are pinned, brittle and yellow, inside the shed door.", "sort": "fact", "key": null}
+{"n": 88, "text": "Pump scheduler treats a station with a failed level sensor as manual-only and raises `SENSOR_FAULT`.", "sort": "part", "key": null}
+{"n": 89, "text": "Dashboard requests to the core API time out after 8000 milliseconds for now.", "sort": "keyed", "key": "api.timeout_ms"}
+{"n": 90, "text": "Kofi suggested adding soil moisture probes, and the board deferred it until next financial year.", "sort": "fact", "key": null}
+{"n": 91, "text": "Asha likes a demo against the simulator attached to any change in pumping behaviour.", "sort": "work", "key": null}
+{"n": 92, "text": "Pump scheduler delays the second pump of a pair by twenty seconds to soften the pressure surge in the shared rising main.", "sort": "part", "key": null}
+{"n": 93, "text": "February's near miss came from a blocked intake screen, not from any software fault.", "sort": "fact", "key": null}
+{"n": 94, "text": "The version running at the board office is 2.7.1.", "sort": "keyed", "key": "release.current"}
+{"n": 95, "text": "Never edit sim fixtures by hand; `make fixtures` regenerates them and the result is checked in.", "sort": "work", "key": null}
+{"n": 96, "text": "Volunteer call-outs dropped from nineteen last winter to six this one.", "sort": "fact", "key": null}
+{"n": 97, "text": "Operator dashboard dims to night colours between 20:00 and 06:00 local time.", "sort": "part", "key": null}
+{"n": 98, "text": "Documentation for the cabinet wiring exists only as photographs on Tom's phone and a partial spreadsheet.", "sort": "fact", "key": null}
+{"n": 99, "text": "The consultants who audited cyber security last month asked about the shared login on the shed terminal.", "sort": "fact", "key": null}
+{"n": 100, "text": "Documentation for operators lives in `docs/ops/` and is updated in the same change as the behaviour it describes.", "sort": "work", "key": null}
+{"n": 101, "text": "Marjorie retires next summer and wants her rules of thumb written down before then.", "sort": "fact", "key": null}
+{"n": 102, "text": "Do not run gate calibration while the tide is above 1200 mm at the outfall, because the routine opens each gate fully.", "sort": "limit", "key": null}
+{"n": 103, "text": "Restarting the production broker during a storm warning loses queued gate commands; wait until the warning is lifted.", "sort": "limit", "key": null}
+{"n": 104, "text": "Operator names and mobile numbers in the rota are personal data and stay off the public status page and out of anything sent to the university.", "sort": "limit", "key": null}
+{"n": 105, "text": "The 11 kV isolator at NW7B is switched only by a certified person; no remote command or script may toggle its control relay.", "sort": "limit", "key": null}
+{"n": 106, "text": "Level data older than seven years is a statutory record for the environment agency, so nothing in the archive bucket gets deleted or overwritten.", "sort": "limit", "key": null}
+{"n": 107, "text": "Firmware pushes to pump cabinets are done one cabinet at a time with someone standing next to it, as a bricked controller leaves that pump dead.", "sort": "limit", "key": null}
+{"n": 108, "text": "Spring maintenance is pencilled in for the third week of March.", "sort": "fact", "key": null}
+{"n": 109, "text": "Asha is writing up the winter's lessons for the board's May meeting.", "sort": "fact", "key": null}
+{"n": 110, "text": "Alarm pager's test message goes out every Friday at noon to whoever is on call.", "sort": "part", "key": null}

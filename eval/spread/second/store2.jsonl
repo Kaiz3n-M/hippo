@@ -1,0 +1,110 @@
+{"n": 1, "text": "Nightjar is the analysis pipeline for a three-year study of sleep in hospital shift workers, run from Dr. Ines Carvalho's lab.", "sort": "fact", "key": null}
+{"n": 2, "text": "Dependencies are managed with `uv`; after pulling, `uv sync` is all it takes to get a working environment.", "sort": "work", "key": null}
+{"n": 3, "text": "Sleep recordings are currently scored in epochs of 30 seconds.", "sort": "keyed", "key": "epoch.seconds"}
+{"n": 4, "text": "Ingest script accepts EDF files only; the older actigraphy watches export CSV, which goes through a separate converter first.", "sort": "part", "key": null}
+{"n": 5, "text": "Scripts must take paths from `settings.toml`, so nothing assumes where the data drive is mounted.", "sort": "work", "key": null}
+{"n": 6, "text": "Recruitment target is 180 nurses and porters across two hospitals.", "sort": "fact", "key": null}
+{"n": 7, "text": "Random seeds are always fixed and written into each output's metadata.", "sort": "work", "key": null}
+{"n": 8, "text": "Raw recordings on the lab server are the only copy of some nights; open them read-only and write derived files elsewhere.", "sort": "limit", "key": null}
+{"n": 9, "text": "Rafael is the PhD student whose thesis depends on the spindle results.", "sort": "fact", "key": null}
+{"n": 10, "text": "Notebooks are for looking around. Anything that feeds a figure or table must live in `src/` as an ordinary module.", "sort": "work", "key": null}
+{"n": 11, "text": "Scoring module marks an epoch as unscorable when more than a fifth of it is clipped.", "sort": "part", "key": null}
+{"n": 12, "text": "Dr. Carvalho wants to see the numbers before and after whenever an analysis step changes.", "sort": "work", "key": null}
+{"n": 13, "text": "The headbands record two frontal channels and an accelerometer at 250 Hz.", "sort": "fact", "key": null}
+{"n": 14, "text": "Participant portal sends the morning diary link at the end of each person's shift, not at a fixed hour.", "sort": "part", "key": null}
+{"n": 15, "text": "Never fill missing values silently; carry them as NaN and report how many there were.", "sort": "work", "key": null}
+{"n": 16, "text": "Ethics approval came through in late summer after two rounds of questions about night-shift fatigue.", "sort": "fact", "key": null}
+{"n": 17, "text": "Ethics approval covers adults only, so data from anyone under 18, including visiting work-experience students, must not be recorded.", "sort": "limit", "key": null}
+{"n": 18, "text": "Scoring module's artefact threshold is 300 microvolts on the frontal pair; eye blinks below that are left in.", "sort": "part", "key": null}
+{"n": 19, "text": "The lower cut of the EEG band-pass filter is set to 0.3.", "sort": "keyed", "key": "bandpass.low_hz"}
+{"n": 20, "text": "Tables always go out as both CSV and Parquet, with identical column names in snake_case.", "sort": "work", "key": null}
+{"n": 21, "text": "Hana keeps the consent forms in a locked cabinet in room 4.12.", "sort": "fact", "key": null}
+{"n": 22, "text": "Anonymiser replaces names with codes like NJ-047 and shifts all dates by a per-person offset.", "sort": "part", "key": null}
+{"n": 23, "text": "Please explain any statistical choice in one plain sentence in the docstring.", "sort": "work", "key": null}
+{"n": 24, "text": "About one headband in ten comes back with a flat second channel, usually a loose electrode pad.", "sort": "fact", "key": null}
+{"n": 25, "text": "Scoring module expects channels named F7 and F8; recordings labelled the older way are renamed on ingest.", "sort": "part", "key": null}
+{"n": 26, "text": "You must run `just verify` (formatting, type checks, test suite) before opening a pull request.", "sort": "work", "key": null}
+{"n": 27, "text": "Report generator builds one PDF per participant and leaves out anything diagnostic, showing only sleep duration and timing.", "sort": "part", "key": null}
+{"n": 28, "text": "The statistician, Wei, joins the Friday meeting every other week.", "sort": "fact", "key": null}
+{"n": 29, "text": "Functions that touch recordings take an explicit sampling rate argument; there is no global default.", "sort": "work", "key": null}
+{"n": 30, "text": "The encrypted backup currently goes to the bucket named `nightjar-cold-eu`.", "sort": "keyed", "key": "storage.bucket"}
+{"n": 31, "text": "Ingest script refuses a file whose header start time is in 1985, which means the device clock was never set.", "sort": "part", "key": null}
+{"n": 32, "text": "Never add a library without asking; the lab has to list every package in the methods appendix.", "sort": "work", "key": null}
+{"n": 33, "text": "Scoring module smooths stage labels with a three-epoch majority vote.", "sort": "part", "key": null}
+{"n": 34, "text": "The first pilot had eleven volunteers, mostly from the lab itself.", "sort": "fact", "key": null}
+{"n": 35, "text": "Changes are made one analysis step at a time, so that a shift in results can be traced to its cause.", "sort": "work", "key": null}
+{"n": 36, "text": "Participant portal logs people out after fifteen minutes because ward computers are shared.", "sort": "part", "key": null}
+{"n": 37, "text": "A conference abstract is due at the end of April.", "sort": "fact", "key": null}
+{"n": 38, "text": "Participant portal accepts a diary entry up to 36 hours late and flags it as recalled.", "sort": "part", "key": null}
+{"n": 39, "text": "Anonymiser also strips the free-text diary field, where people tend to mention colleagues by name.", "sort": "part", "key": null}
+{"n": 40, "text": "Porters turned out to be much harder to recruit than nurses.", "sort": "fact", "key": null}
+{"n": 41, "text": "Participant names may not leave the hospital network; the code-to-name key is never copied to a laptop, cloud drive or chat.", "sort": "limit", "key": null}
+{"n": 42, "text": "Scoring module: spindle detection runs only on N2 and N3 epochs, between 11 and 16 Hz.", "sort": "part", "key": null}
+{"n": 43, "text": "Commit messages say why the analysis changed, not only what.", "sort": "work", "key": null}
+{"n": 44, "text": "The old scoring script was MATLAB, written by a postdoc who has since moved to Lisbon.", "sort": "fact", "key": null}
+{"n": 45, "text": "Report generator fails quietly if a participant has fewer than three valid nights; it writes a note instead of charts.", "sort": "part", "key": null}
+{"n": 46, "text": "Column names must spell out units, such as `onset_latency_min`.", "sort": "work", "key": null}
+{"n": 47, "text": "Two nurses withdrew after the first week, saying the headband was uncomfortable under a scrub cap.", "sort": "fact", "key": null}
+{"n": 48, "text": "Scoring module has a manual correction file per recording, applied after automatic staging and never merged back into it.", "sort": "part", "key": null}
+{"n": 49, "text": "Hana did the sleep technician course and hand-scores a sample each month for comparison.", "sort": "fact", "key": null}
+{"n": 50, "text": "The shared group drive syncs to a commercial cloud outside the EU; participant data in any form stays off it.", "sort": "limit", "key": null}
+{"n": 51, "text": "Ingest script computes a SHA-256 for every recording and skips ones already in the catalogue.", "sort": "part", "key": null}
+{"n": 52, "text": "Plots use the lab's colour-blind safe palette from `style.py`.", "sort": "work", "key": null}
+{"n": 53, "text": "Agreement between automatic and hand scoring sits around a kappa of 0.74.", "sort": "fact", "key": null}
+{"n": 54, "text": "Ward managers are employers of the participants and get no individual result, attendance or compliance figure, whatever reason they give.", "sort": "limit", "key": null}
+{"n": 55, "text": "Scoring module's classifier was trained on healthy adults sleeping at night, so daytime sleep after shifts is its weakest case.", "sort": "part", "key": null}
+{"n": 56, "text": "The lab server was rebuilt in November after a disk began reporting errors.", "sort": "fact", "key": null}
+{"n": 57, "text": "Tests use synthetic signals from `tests/synth.py`; real recordings never go into the repository.", "sort": "work", "key": null}
+{"n": 58, "text": "Participant portal shows Portuguese by default and remembers a switch to English per device.", "sort": "part", "key": null}
+{"n": 59, "text": "Dr. Carvalho's grant pays for Rafael until the following September.", "sort": "fact", "key": null}
+{"n": 60, "text": "The developer, Samuel, prefers a draft pull request early over a finished one late.", "sort": "work", "key": null}
+{"n": 61, "text": "Anonymiser's date offset is between minus 30 and plus 30 days and preserves weekday, so shift patterns survive.", "sort": "part", "key": null}
+{"n": 62, "text": "A reviewer at the departmental seminar asked whether caffeine intake was being recorded. It was not.", "sort": "fact", "key": null}
+{"n": 63, "text": "Scoring module treats a lights-on marker as ending the sleep period even if the signal still looks asleep.", "sort": "part", "key": null}
+{"n": 64, "text": "The charging dock holds eight headbands, and the ninth always lives in someone's bag.", "sort": "fact", "key": null}
+{"n": 65, "text": "Report generator uses LaTeX, and an ampersand in a ward name once broke a whole batch.", "sort": "part", "key": null}
+{"n": 66, "text": "Any long job must print progress per participant and be resumable after interruption.", "sort": "work", "key": null}
+{"n": 67, "text": "Caffeine and nap questions were added to the diary in January through an ethics amendment.", "sort": "fact", "key": null}
+{"n": 68, "text": "Scoring module: REM calls depend on the accelerometer agreeing there is no movement.", "sort": "part", "key": null}
+{"n": 69, "text": "Wei suggested mixed-effects models with ward as a random effect.", "sort": "fact", "key": null}
+{"n": 70, "text": "Ingest script reads the shift roster from a monthly spreadsheet that the ward manager formats differently almost every time.", "sort": "part", "key": null}
+{"n": 71, "text": "A student from the nursing school is helping with diary follow-ups on Thursdays.", "sort": "fact", "key": null}
+{"n": 72, "text": "Report generator draws each hypnogram from the saved stage labels, so building a PDF does not rescore anything.", "sort": "part", "key": null}
+{"n": 73, "text": "Warnings from `pandas` get fixed and are never filtered out.", "sort": "work", "key": null}
+{"n": 74, "text": "The first interim analysis covered 62 participants and 540 usable nights.", "sort": "fact", "key": null}
+{"n": 75, "text": "Anonymiser refuses to run if the key file is readable by anyone but its owner.", "sort": "part", "key": null}
+{"n": 76, "text": "Participant portal's reminder texts go through the hospital's gateway, which only delivers between 07:00 and 22:00.", "sort": "part", "key": null}
+{"n": 77, "text": "Rafael's laptop takes nearly three hours to rescore everything; the server does it in twenty minutes.", "sort": "fact", "key": null}
+{"n": 78, "text": "Results folders are named by date and short git hash.", "sort": "work", "key": null}
+{"n": 79, "text": "Scoring module caches filtered signals, and the cache has to be cleared by hand when filter settings change.", "sort": "part", "key": null}
+{"n": 80, "text": "The second hospital's ward managers asked for a summary of findings before agreeing to continue.", "sort": "fact", "key": null}
+{"n": 81, "text": "Anonymiser keeps age as a five-year band.", "sort": "part", "key": null}
+{"n": 82, "text": "The release of the anonymised dataset is planned for after the main paper is accepted.", "sort": "fact", "key": null}
+{"n": 83, "text": "A headband goes to its next wearer only after disinfection with the approved wipe is logged, since ward infection control can halt the study over it.", "sort": "limit", "key": null}
+{"n": 84, "text": "Currently 8 percent of nights are picked for hand scoring.", "sort": "keyed", "key": "hand_score.fraction"}
+{"n": 85, "text": "Scoring module rejects nights shorter than 90 minutes as naps and lists them separately.", "sort": "part", "key": null}
+{"n": 86, "text": "Samuel wrote a small viewer for flipping through epochs, and Hana uses it more than anyone.", "sort": "fact", "key": null}
+{"n": 87, "text": "Analysis code takes a participant code as input and has no business knowing who that person is.", "sort": "work", "key": null}
+{"n": 88, "text": "Battery life on the headbands has dropped to about nine hours on the oldest units.", "sort": "fact", "key": null}
+{"n": 89, "text": "Report generator prints times in 24-hour form.", "sort": "part", "key": null}
+{"n": 90, "text": "The build of the PDF container broke when a base image moved, and was pinned afterwards.", "sort": "fact", "key": null}
+{"n": 91, "text": "Staging currently uses classifier version `v4b`.", "sort": "keyed", "key": "scoring.model_version"}
+{"n": 92, "text": "`just figures` regenerates every figure for the paper from scratch, and hand-editing the image files is not how we fix a label.", "sort": "work", "key": null}
+{"n": 93, "text": "Porter recruitment picked up after Hana started visiting the night handover with biscuits.", "sort": "fact", "key": null}
+{"n": 94, "text": "New functions always get type hints.", "sort": "work", "key": null}
+{"n": 95, "text": "Participants now sign version 3.2 of the consent form.", "sort": "keyed", "key": "consent.form_version"}
+{"n": 96, "text": "Rafael is away at a summer school for the first two weeks of June.", "sort": "fact", "key": null}
+{"n": 97, "text": "Ingest script moves unreadable files to `quarantine/` with a text file saying why.", "sort": "part", "key": null}
+{"n": 98, "text": "The paper's working title mentions circadian misalignment, and Wei dislikes it.", "sort": "fact", "key": null}
+{"n": 99, "text": "A decision that changes which data are included is written into `DECISIONS.md` with the date and who agreed.", "sort": "work", "key": null}
+{"n": 100, "text": "Headband number 5 was lost for a month and turned up in a locker.", "sort": "fact", "key": null}
+{"n": 101, "text": "The main hypotheses are preregistered, so outcome definitions in the confirmatory analysis stay frozen unless Dr. Carvalho files an amendment first.", "sort": "limit", "key": null}
+{"n": 102, "text": "Nothing identifying a ward with fewer than five participants is published or shown to managers, since individuals could be picked out.", "sort": "limit", "key": null}
+{"n": 103, "text": "Withdrawal means deletion: when someone leaves the study and asks, their recordings are erased from server and backup within 30 days, as the consent form promises.", "sort": "limit", "key": null}
+{"n": 104, "text": "Study reports must not suggest a diagnosis to participants; a suspected sleep disorder goes to Dr. Carvalho, who contacts the person herself.", "sort": "limit", "key": null}
+{"n": 105, "text": "Headband firmware updates void the device's medical certification, so leave them at the approved version.", "sort": "limit", "key": null}
+{"n": 106, "text": "Wei will be on leave in July.", "sort": "fact", "key": null}
+{"n": 107, "text": "Do not point any script at the hospital roster system directly; it is a live clinical system and access is by exported file only.", "sort": "limit", "key": null}
+{"n": 108, "text": "The lab hopes to reuse the pipeline for a study of long-haul drivers next year.", "sort": "fact", "key": null}
+{"n": 109, "text": "Review happens between Samuel and Rafael before anything reaches `main`.", "sort": "work", "key": null}
+{"n": 110, "text": "Scoring module's summary counts wake after sleep onset only up to final awakening.", "sort": "part", "key": null}

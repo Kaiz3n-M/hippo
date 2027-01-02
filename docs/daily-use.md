@@ -102,7 +102,7 @@ that order the closest memories.
   ([details](how-it-works.md#playbooks)).
 - *At session start*, it adds a short brief: standing instructions,
   conventions and preferences first, then recent facts, with room kept for
-  what holds in every project. It opens with the project's stack as read
+  what holds in every project and for how work is done in this one. It opens with the project's stack as read
   from its manifests ("Stack: pnpm 9.1.0, Node 20, Next.js 14, Vitest …"),
   which also answers "which test runner do we use?" when nobody saved it
   ([details](how-it-works.md#project-facts-from-manifests)).

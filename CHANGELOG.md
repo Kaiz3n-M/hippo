@@ -4,10 +4,10 @@
 
 ### Changed
 
-- **A session starts with the rules for the whole project, however old they are.** When more notes are stored than fit, the start chose from the 60 newest, and took the limits of one module ("must", "never") for rules while "commit messages are
-  in German" counted as a plain fact. Now notes on how work is done (commits, tests, reviews, naming, dependencies, secrets, …) go first, and older ones are looked at too. On two projects by a stranger 16 of 28 such notes were shown, 7 before;
-  with 300 later facts in the store 15, before none. Notes about one module and plain facts give up places for it; a search still finds them. Projects small enough to start with all notes don't change. The signs are English words. It takes
-  about 16 ms more at 10,000 notes. Whether agents work better with it is not measured. See [eval/spread](eval/spread/RESULT.md).
+- **More of the rules for the whole project at the start of a session, old ones too.** When more notes are stored than fit, a start chose from the 60 newest and took the limits of one module ("must", "never") for rules, while "commit messages are
+  in German" counted as a plain fact. Now notes on how work is done (commits, tests, reviews, naming, dependencies, secrets, …) get up to 750 characters of their own behind the others, about 190 tokens once a session, and up to 40 older ones are
+  looked at too. In three projects by a stranger 26 of 75 such notes were shown, 11 before, and with 300 later facts in the store 16, before none; every note shown before still is. We had asked for 30 and 20, so both bars were missed by 4. The
+  signs are English words. Projects small enough to start with all notes don't change. It takes about 17 ms more at 10,000 notes. Whether agents work better with it is not measured. See [eval/spread](eval/spread/RESULT.md).
 
 ### Fixed
 

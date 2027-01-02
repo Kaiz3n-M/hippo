@@ -1,0 +1,203 @@
+{"text": "Staging listens on port 8443", "sort": "keyed", "key": "staging.port"}
+{"text": "The shop is deployed to Hetzner Falkenstein", "sort": "keyed", "key": "deploy.target"}
+{"text": "The live database is Postgres 16.4", "sort": "keyed", "key": "db.version"}
+{"text": "We use npm in this repo", "sort": "other", "key": null}
+{"text": "Production releases happen on Tuesdays and Thursdays before 14:00 CET, never on Fridays", "sort": "other", "key": null}
+{"text": "Releases are tagged by CI after the merge to main", "sort": "other", "key": null}
+{"text": "We deploy the shop to Hetzner with Kamal", "sort": "other", "key": null}
+{"text": "Staging runs at staging.shop.example on port 8443", "sort": "other", "key": null}
+{"text": "The till listens on port 9999", "sort": "other", "key": null}
+{"text": "The API listens on port 8080 in development", "sort": "other", "key": null}
+{"text": "Postgres 16 is the main database", "sort": "other", "key": null}
+{"text": "Redis is used for sessions and rate limits", "sort": "other", "key": null}
+{"text": "Background jobs run on Sidekiq with five queues", "sort": "other", "key": null}
+{"text": "The search index is Meilisearch, rebuilt nightly at 03:00", "sort": "other", "key": null}
+{"text": "Payments go through Stripe; test cards are in docs/payments.md", "sort": "other", "key": null}
+{"text": "Refunds over 500 euros need approval by finance", "sort": "other", "key": null}
+{"text": "Emails are sent through Postmark", "sort": "other", "key": null}
+{"text": "Error tracking is in Sentry, project shop-web", "sort": "other", "key": null}
+{"text": "Logs are kept for 30 days in Loki", "sort": "other", "key": null}
+{"text": "Feature flags live in config/flags.yml", "sort": "other", "key": null}
+{"text": "Tests run with cargo nextest in the billing service", "sort": "other", "key": null}
+{"text": "Frontend tests use Vitest and Testing Library", "sort": "other", "key": null}
+{"text": "End-to-end tests use Playwright and take about 12 minutes", "sort": "other", "key": null}
+{"text": "The e2e suite is flaky on the checkout page when Stripe is slow", "sort": "other", "key": null}
+{"text": "CI runs on GitHub Actions with self-hosted runners", "sort": "other", "key": null}
+{"text": "The CI cache must be cleared by hand after a Node upgrade", "sort": "other", "key": null}
+{"text": "We squash merge every pull request", "sort": "other", "key": null}
+{"text": "Pull requests need one approval, two for billing", "sort": "other", "key": null}
+{"text": "Branch names start with the ticket number, like SHOP-123-fix-cart", "sort": "other", "key": null}
+{"text": "Commit messages follow Conventional Commits", "sort": "other", "key": null}
+{"text": "The linter is Biome, not ESLint", "sort": "other", "key": null}
+{"text": "Python code is formatted with Ruff", "sort": "other", "key": null}
+{"text": "We indent with two spaces in TypeScript and four in Python", "sort": "other", "key": null}
+{"text": "Migrations must be reversible and run separately from the deploy", "sort": "other", "key": null}
+{"text": "Never run migrations on Fridays", "sort": "other", "key": null}
+{"text": "The orders table has 40 million rows, so add indexes concurrently", "sort": "other", "key": null}
+{"text": "Prices are stored as integers in cents", "sort": "other", "key": null}
+{"text": "All times are stored in UTC and shown in the customer's zone", "sort": "other", "key": null}
+{"text": "The admin panel is built with Retool", "sort": "other", "key": null}
+{"text": "Customer support uses Zendesk", "sort": "other", "key": null}
+{"text": "The mobile app is written in Flutter", "sort": "other", "key": null}
+{"text": "The iOS app is released every second Monday", "sort": "other", "key": null}
+{"text": "The Android build needs JDK 17", "sort": "other", "key": null}
+{"text": "The design system lives in packages/ui", "sort": "other", "key": null}
+{"text": "Icons come from Lucide", "sort": "other", "key": null}
+{"text": "The brand colour is #0A7CFF", "sort": "other", "key": null}
+{"text": "Translations are managed in Lokalise", "sort": "other", "key": null}
+{"text": "We support German, English and Dutch", "sort": "other", "key": null}
+{"text": "The cart expires after 24 hours", "sort": "other", "key": null}
+{"text": "Discount codes are case-insensitive", "sort": "other", "key": null}
+{"text": "Shipping is free above 50 euros in Germany", "sort": "other", "key": null}
+{"text": "Shipping labels are made by the DHL API", "sort": "other", "key": null}
+{"text": "The warehouse system is called Atlas and has only a SOAP API", "sort": "other", "key": null}
+{"text": "Atlas is down every Sunday from 02:00 to 04:00", "sort": "other", "key": null}
+{"text": "Invoices are generated as PDF with Typst", "sort": "other", "key": null}
+{"text": "Invoice numbers must be without gaps", "sort": "other", "key": null}
+{"text": "VAT rates come from the table vat_rates, never hard-coded", "sort": "other", "key": null}
+{"text": "The tax adviser wants an export by the fifth of each month", "sort": "other", "key": null}
+{"text": "Analytics events go to PostHog", "sort": "other", "key": null}
+{"text": "We do not use Google Analytics for privacy reasons", "sort": "other", "key": null}
+{"text": "Cookies need consent before any tracking", "sort": "other", "key": null}
+{"text": "User data is deleted 30 days after the account is closed", "sort": "other", "key": null}
+{"text": "The GDPR export is made by the job gdpr_export", "sort": "other", "key": null}
+{"text": "Passwords are hashed with Argon2id", "sort": "other", "key": null}
+{"text": "Login is rate limited to 5 tries a minute", "sort": "other", "key": null}
+{"text": "Admins must use passkeys", "sort": "other", "key": null}
+{"text": "API tokens expire after 90 days", "sort": "other", "key": null}
+{"text": "Secrets are kept in 1Password and loaded with op run", "sort": "other", "key": null}
+{"text": "Docker images are based on debian slim, not alpine", "sort": "other", "key": null}
+{"text": "Kubernetes was tried in 2024 and dropped as too complex", "sort": "other", "key": null}
+{"text": "Terraform state is in an S3 bucket in eu-central-1", "sort": "other", "key": null}
+{"text": "DNS is at Cloudflare", "sort": "other", "key": null}
+{"text": "The CDN is Bunny", "sort": "other", "key": null}
+{"text": "Images are resized by imgproxy", "sort": "other", "key": null}
+{"text": "Product photos are in the bucket shop-media", "sort": "other", "key": null}
+{"text": "Backups run every night at 01:00 and are tested monthly", "sort": "other", "key": null}
+{"text": "The restore drill is on the first Wednesday of the month", "sort": "other", "key": null}
+{"text": "On-call changes every Monday at 10:00", "sort": "other", "key": null}
+{"text": "Incidents are discussed in the channel #ops", "sort": "other", "key": null}
+{"text": "The status page is at status.shop.example", "sort": "other", "key": null}
+{"text": "Anna owns the checkout", "sort": "other", "key": null}
+{"text": "Ben owns search and recommendations", "sort": "other", "key": null}
+{"text": "Carla owns billing and invoices", "sort": "other", "key": null}
+{"text": "The product manager is Dmitri", "sort": "other", "key": null}
+{"text": "Standup is at 09:30 by video", "sort": "other", "key": null}
+{"text": "Planning is every second Tuesday", "sort": "other", "key": null}
+{"text": "Sprint reviews are on Thursdays at 15:00", "sort": "other", "key": null}
+{"text": "The office wifi blocks port 22", "sort": "other", "key": null}
+{"text": "The office is closed between Christmas and New Year", "sort": "other", "key": null}
+{"text": "The roadmap is kept in Linear", "sort": "other", "key": null}
+{"text": "Design files are in Figma", "sort": "other", "key": null}
+{"text": "Documentation is written in Markdown under docs/", "sort": "other", "key": null}
+{"text": "Architecture decisions are kept in docs/adr", "sort": "other", "key": null}
+{"text": "The README must stay under 200 lines", "sort": "other", "key": null}
+{"text": "The changelog is written by hand for customers", "sort": "other", "key": null}
+{"text": "Release notes are posted on Fridays in the newsletter", "sort": "other", "key": null}
+{"text": "The newsletter is sent with Buttondown", "sort": "other", "key": null}
+{"text": "GraphQL was replaced by REST in version 3", "sort": "other", "key": null}
+{"text": "API versions are in the URL, like /v3/orders", "sort": "other", "key": null}
+{"text": "Pagination uses cursors, not page numbers", "sort": "other", "key": null}
+{"text": "Errors are returned as problem+json", "sort": "other", "key": null}
+{"text": "The public API allows 100 requests a minute", "sort": "other", "key": null}
+{"text": "Webhooks are retried for 24 hours with backoff", "sort": "other", "key": null}
+{"text": "Webhook signatures use HMAC SHA-256", "sort": "other", "key": null}
+{"text": "The order state machine is in app/models/order_state.rb", "sort": "other", "key": null}
+{"text": "Orders are cancelled automatically after 7 days without payment", "sort": "other", "key": null}
+{"text": "Gift cards are valid for three years", "sort": "other", "key": null}
+{"text": "Stock is reserved for 15 minutes at checkout", "sort": "other", "key": null}
+{"text": "Out-of-stock products stay visible but can't be ordered", "sort": "other", "key": null}
+{"text": "Product names must not exceed 120 characters", "sort": "other", "key": null}
+{"text": "SKUs start with the letter of the category", "sort": "other", "key": null}
+{"text": "The recommendation model is retrained weekly", "sort": "other", "key": null}
+{"text": "Search synonyms are in config/synonyms.yml", "sort": "other", "key": null}
+{"text": "The homepage is cached for five minutes", "sort": "other", "key": null}
+{"text": "Category pages are rendered on the server", "sort": "other", "key": null}
+{"text": "The frontend is built with SvelteKit", "sort": "other", "key": null}
+{"text": "State is kept in Svelte stores, no Redux", "sort": "other", "key": null}
+{"text": "CSS is written with Tailwind", "sort": "other", "key": null}
+{"text": "We avoid default exports in TypeScript", "sort": "other", "key": null}
+{"text": "TypeScript runs in strict mode", "sort": "other", "key": null}
+{"text": "Node 22 is the version for all packages", "sort": "other", "key": null}
+{"text": "The monorepo uses Turborepo", "sort": "other", "key": null}
+{"text": "Ruby 3.3 is used for the backend", "sort": "other", "key": null}
+{"text": "Rails is at version 7.2", "sort": "other", "key": null}
+{"text": "Rubocop runs in the pre-commit hook", "sort": "other", "key": null}
+{"text": "Pre-commit hooks are installed with lefthook", "sort": "other", "key": null}
+{"text": "The seed data has 200 products", "sort": "other", "key": null}
+{"text": "The demo shop is reset every night", "sort": "other", "key": null}
+{"text": "Load tests are written with k6", "sort": "other", "key": null}
+{"text": "The checkout must answer in under 300 ms", "sort": "other", "key": null}
+{"text": "The slow query log threshold is 200 ms", "sort": "other", "key": null}
+{"text": "N+1 queries are caught by the bullet gem", "sort": "other", "key": null}
+{"text": "Long jobs must be idempotent", "sort": "other", "key": null}
+{"text": "Cron jobs are defined in config/schedule.yml", "sort": "other", "key": null}
+{"text": "Files over 10 MB are refused by the upload form", "sort": "other", "key": null}
+{"text": "Uploads are scanned with ClamAV", "sort": "other", "key": null}
+{"text": "PDF invoices are archived for ten years", "sort": "other", "key": null}
+{"text": "The price import from suppliers is a CSV over SFTP", "sort": "other", "key": null}
+{"text": "Supplier Nordwind sends prices with a comma as decimal sign", "sort": "other", "key": null}
+{"text": "Supplier Kaminski sends files in Latin-1", "sort": "other", "key": null}
+{"text": "The B2B portal shares the API but has its own frontend", "sort": "other", "key": null}
+{"text": "B2B customers pay by invoice within 14 days", "sort": "other", "key": null}
+{"text": "The dunning letters go out after 21 days", "sort": "other", "key": null}
+{"text": "The legal texts are reviewed by Brandt & Partner", "sort": "other", "key": null}
+{"text": "The imprint must be reachable in two clicks", "sort": "other", "key": null}
+{"text": "Accessibility is tested with axe in CI", "sort": "other", "key": null}
+{"text": "We follow WCAG 2.1 AA", "sort": "other", "key": null}
+{"text": "Modals trap the focus", "sort": "other", "key": null}
+{"text": "Forms are validated with Zod", "sort": "other", "key": null}
+{"text": "Dates are formatted with date-fns", "sort": "other", "key": null}
+{"text": "We don't use Moment", "sort": "other", "key": null}
+{"text": "Maps are shown with MapLibre", "sort": "other", "key": null}
+{"text": "Addresses are checked by the Google Places API", "sort": "other", "key": null}
+{"text": "Phone numbers are stored in E.164", "sort": "other", "key": null}
+{"text": "The fraud check is done by Stripe Radar", "sort": "other", "key": null}
+{"text": "Chargebacks are handled by Carla", "sort": "other", "key": null}
+{"text": "The loyalty programme starts in spring", "sort": "other", "key": null}
+{"text": "Points are worth one cent each", "sort": "other", "key": null}
+{"text": "Loyalty points expire after two years", "sort": "other", "key": null}
+{"text": "The store locator is a separate service in Go", "sort": "other", "key": null}
+{"text": "The Go service is built with ko", "sort": "other", "key": null}
+{"text": "gRPC is used between the locator and the API", "sort": "other", "key": null}
+{"text": "Protobuf files are in proto/", "sort": "other", "key": null}
+{"text": "The locator listens on port 50051", "sort": "other", "key": null}
+{"text": "Traces go to Tempo with OpenTelemetry", "sort": "other", "key": null}
+{"text": "Dashboards are in Grafana", "sort": "other", "key": null}
+{"text": "Alerts go to PagerDuty at night", "sort": "other", "key": null}
+{"text": "Alert thresholds are in ops/alerts", "sort": "other", "key": null}
+{"text": "The data warehouse is BigQuery", "sort": "other", "key": null}
+{"text": "dbt models run at 05:00", "sort": "other", "key": null}
+{"text": "The finance report is mailed on the first of the month", "sort": "other", "key": null}
+{"text": "The partner feed is XML and made hourly", "sort": "other", "key": null}
+{"text": "Affiliate links carry the parameter ref", "sort": "other", "key": null}
+{"text": "The blog runs on Ghost", "sort": "other", "key": null}
+{"text": "Blog images must have alt text", "sort": "other", "key": null}
+{"text": "Customer reviews are shown after moderation", "sort": "other", "key": null}
+{"text": "Reviews are moderated by support within two days", "sort": "other", "key": null}
+{"text": "The chat widget is loaded only after consent", "sort": "other", "key": null}
+{"text": "Black Friday has a code freeze from 20 to 30 November", "sort": "other", "key": null}
+{"text": "During a code freeze only fixes are merged", "sort": "other", "key": null}
+{"text": "Hotfix branches start from the last tag", "sort": "other", "key": null}
+{"text": "Rollbacks are done with kamal rollback", "sort": "other", "key": null}
+{"text": "The database is upgraded in January", "sort": "other", "key": null}
+{"text": "Old orders are moved to the archive after five years", "sort": "other", "key": null}
+{"text": "The archive is read-only", "sort": "other", "key": null}
+{"text": "Test coverage must stay above 80 percent", "sort": "other", "key": null}
+{"text": "Snapshot tests are not allowed", "sort": "other", "key": null}
+{"text": "Mocks are allowed only for outside services", "sort": "other", "key": null}
+{"text": "Fixtures are made with FactoryBot", "sort": "other", "key": null}
+{"text": "The linter must pass before review", "sort": "other", "key": null}
+{"text": "Dead code is removed, not commented out", "sort": "other", "key": null}
+{"text": "Comments are in English", "sort": "other", "key": null}
+{"text": "Variable names are in English", "sort": "other", "key": null}
+{"text": "The order queue is called orders-v3", "sort": "keyed", "key": "queue.name"}
+{"text": "Images come from img.shop.example", "sort": "keyed", "key": "cdn.host"}
+{"text": "Support answers from 9 to 17", "sort": "keyed", "key": "support.hours"}
+{"text": "Never send mail to real customers from staging", "sort": "limit", "key": null}
+{"text": "Never touch the live payment account by hand", "sort": "limit", "key": null}
+{"text": "Never log card numbers", "sort": "limit", "key": null}
+{"text": "The warehouse robot must be stopped before anybody changes its map", "sort": "limit", "key": null}
+{"text": "Refunds over 500 euros need a call to the customer first", "sort": "limit", "key": null}
+{"text": "Never delete an order; the tax office wants them for ten years", "sort": "limit", "key": null}
+{"text": "Never point the load test at the live shop", "sort": "limit", "key": null}
