@@ -41,20 +41,6 @@ pub fn last(name: &str) -> Option<String> {
     word(name).map(|w| if name.starts_with('-') { format!("-- {w}") } else { w })
 }
 
-/// `last`, and a name with other signs, such as `a (1)` or `it's`, in quotes as a sentence
-/// is. Only in double ones, which every shell reads alike: a name with a `$` or a backtick
-/// is told and never put in a command.
-pub fn given(name: &str) -> Option<String> {
-    let clear = !instructs(name) && !name.contains(['$', '`', '\\', '!', '%']) && !name.chars().any(unseen);
-    last(name).or_else(|| sentence(name).filter(|_| clear))
-}
-
-/// `option` for such a name.
-pub fn given_option(flag: &str, name: &str) -> Option<String> {
-    option(flag, name)
-        .or_else(|| given(name).filter(|_| !name.starts_with('-')).map(|n| format!("{flag} {n}")))
-}
-
 /// A sentence, behind everything else in the command. PowerShell takes curly quotes for
 /// straight ones, and cmd knows no single ones.
 pub fn sentence(text: &str) -> Option<String> {
@@ -163,7 +149,7 @@ mod tests {
         let more =
             ["don't use pnpm", "a 'b' \"c\"", "costs $5", "use `make`", "-x first", "plain (one) & two"];
         for t in NASTY.iter().chain(&more) {
-            for made in [word(t), sentence(t), given(t)].into_iter().flatten() {
+            for made in [word(t), sentence(t)].into_iter().flatten() {
                 let made = made.trim_start_matches("-- ");
                 let out =
                     std::process::Command::new("sh").args(["-c", &format!("printf %s {made}")]).output();
