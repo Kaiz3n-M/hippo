@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Importing notes that have keys is much faster where a project has thousands of them.** Every lookup of a key read all the live memories of the project. An export of 5,000 such notes, imported in an empty folder, took 2.0
+  seconds with 0.46.0 and 3.7 with 0.47.0, and now takes 0.3. Imported again it took 4.2 and 8.5, and now takes 0.2. In a repository, each new note is still checked against the files there, about 1 ms each.
+
 ## 0.47.0
 
 ### Fixed

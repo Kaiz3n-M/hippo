@@ -2649,7 +2649,7 @@ fn read_in(
         // behind that line, and holds only as it had gone, does again.
         let newer: bool = engine.conn().query_row(
             "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2
-                 AND superseded_by IS NULL AND created_at > ?3 AND (expires_at IS NULL OR ?5) AND id NOT IN
+                 AND +superseded_by IS NULL AND created_at > ?3 AND (expires_at IS NULL OR ?5) AND id NOT IN
                  (SELECT memory_id FROM team_memories WHERE namespace = ?1 AND state != ?4
                   UNION SELECT memory_id FROM team_freed WHERE sid = ?6))",
             params![ns, k, at, PRIVATE, had.is_none(), e.again],
@@ -2665,7 +2665,7 @@ fn read_in(
         .conn()
         .prepare_cached(
             "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND id > ?3
-                 AND superseded_by IS NULL AND expires_at IS NOT NULL",
+                 AND +superseded_by IS NULL AND expires_at IS NOT NULL",
         )?
         .query_map(params![ns, key, had], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;

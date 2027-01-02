@@ -1054,7 +1054,7 @@ pub fn movable(conn: &Connection, id: i64, ns: &str) -> Result<Option<String>> {
         Some((_, Some(k), _)) => {
             let own: Option<i64> = conn
                 .query_row(
-                    "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL",
+                    "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL",
                     [ns, &k],
                     |r| r.get(0),
                 )

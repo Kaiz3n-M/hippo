@@ -289,7 +289,7 @@ fn root(conn: &Connection, there: &[Waiting], w: &Waiting) -> Root {
         }
         if let Some(k) = s.key.as_deref().filter(|k| !playbook::is(Some(k), &s.text)) {
             // A key under which another session has a note is free.
-            let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+            let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL
                        AND (session IS NULL OR session = ?3) ORDER BY id DESC";
             let own = s.ends_with.as_ref().or(s.session.as_ref());
             let live = conn.query_row(q, params![s.ns, k, own], |r| r.get(0)).optional().ok().flatten();

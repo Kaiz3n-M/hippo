@@ -4517,7 +4517,7 @@ impl Engine {
         let Some(key) = key else { return Ok(true) };
         self.conn.execute("UPDATE memories SET key = ?1 WHERE id = ?2", params![key, new])?;
         // One value per key: what stood under one that only held for a while.
-        let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL AND id != ?3";
+        let q = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL AND id != ?3";
         let others: Vec<i64> = (self.conn.prepare_cached(q)?)
             .query_map(params![ns, key, new], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
@@ -5505,7 +5505,7 @@ impl Engine {
         let tidied = by.is_some() && split_tags(&tags).iter().any(|t| t == tidy::TAG);
         for b in &stay {
             // Saved again under its key since: that value holds.
-            let now = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+            let now = "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL
                        AND id != ?3 AND (expires_at IS NULL OR ?4) ORDER BY id DESC LIMIT 1";
             let lasts = "SELECT 1 FROM memories WHERE id = ?1 AND (expires_at IS NULL OR ?2)";
             let ends = b.expires_at.is_some();
@@ -6214,7 +6214,7 @@ impl Engine {
     /// unless an older version has a memory under it, which this is then about.
     pub fn key_kept(&self, ns: &str, key: &str) -> String {
         let short = crate::limits::key(key);
-        let q = "SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL";
+        let q = "SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL";
         let there = || (self.conn.prepare_cached(q)).and_then(|mut q| q.exists(params![ns, key]));
         if short != key && there().unwrap_or(false) { key.to_string() } else { short.into_owned() }
     }

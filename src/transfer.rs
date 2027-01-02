@@ -242,10 +242,12 @@ pub fn older(engine: &Engine, ns: &str, key: Option<&str>, text: &str, at: Optio
 }
 
 /// Whether another text is stored under `key` that was saved after `at`.
+/// (`+superseded_by`: without the plus SQLite takes the index on that, and reads
+/// every live memory of the namespace. So in each query by key.)
 fn later(engine: &Engine, ns: &str, key: &str, text: &str, at: i64) -> Result<bool> {
     let key = engine.key_kept(ns, key);
     let q =
-        "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+        "SELECT EXISTS (SELECT 1 FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL
              AND created_at > ?3 AND text != ?4)";
     Ok(engine.conn().query_row(q, rusqlite::params![ns, key, at, text], |r| r.get(0))?)
 }

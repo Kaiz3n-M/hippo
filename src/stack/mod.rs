@@ -533,7 +533,7 @@ fn live_text(engine: &Engine, ns: &str, key: &str) -> Result<Option<String>> {
     Ok(engine
         .conn()
         .query_row(
-            "SELECT text FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL",
+            "SELECT text FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL",
             params![ns, key],
             |r| r.get(0),
         )
@@ -561,7 +561,7 @@ fn replaced_by(engine: &Engine, ns: &str, key: &str) -> Result<Option<i64>> {
 /// The live, lasting memory under `key` that is no fact: the user's own.
 fn theirs(engine: &Engine, ns: &str, key: &str) -> Result<Option<i64>> {
     let q = format!(
-        "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND superseded_by IS NULL
+        "SELECT id FROM memories WHERE namespace = ?1 AND key = ?2 AND +superseded_by IS NULL
          AND expires_at IS NULL AND NOT coalesce({MADE}, 0) ORDER BY id DESC"
     );
     Ok(engine.conn().prepare_cached(&q)?.query_row(params![ns, key], |r| r.get(0)).optional()?)
