@@ -223,12 +223,31 @@ const DOES: &[&str] = &[
     "sends", "stays", "having",
 ];
 
+/// Who moved, where that says nothing of what: "the team moved from Jira".
+const WHO: &[&str] = &["team", "everyone", "everybody", "company", "org", "organisation", "organization"];
+
+/// Stems of words that say of what kind a thing is, not which one.
+#[rustfmt::skip]
+const KIND: &[&str] = &[
+    "servic", "job", "api", "app", "server", "site", "page", "modul", "project", "worker", "tool", "system",
+    "script", "environ", "cluster", "pipelin", "panel", "file", "data",
+];
+
+/// What a replacement whose values begin at `i` was for: "in the wishlist
+/// service" of "we replaced MongoDB with Postgres in the wishlist service".
+fn place(t: &[Tok], i: usize) -> Vec<String> {
+    let end = clause(t, i).end;
+    let of = |j: usize| any(&t[j], &["in", "for"]) && t.get(j + 1).is_some_and(|x| any(x, &["the", "our"]));
+    (i..end).find(|&j| of(j)).map_or(vec![], |j| thing(t, j + 1, end))
+}
+
 /// The words from `i` that name a thing, up to `end`: "the ownership of the
 /// ledger module" goes on past "of", "the cron on Pumpernickel" ends at "on".
 fn thing(t: &[Tok], i: usize, end: usize) -> Vec<String> {
     let start = (i..end).find(|&j| !any(&t[j], LEAD)).unwrap_or(end);
     let ends = |w: &str| (CUT.contains(&w) && w != "of") || DOES.contains(&w);
     let words = t[start..end].iter().map_while(|w| w.as_deref().filter(|w| !ends(w)));
+    let words = words.filter(|w| !WHO.contains(w));
     stems(&words.collect::<Vec<_>>().join(" "))
 }
 
@@ -332,6 +351,7 @@ pub fn change(text: &str) -> Option<Change> {
                 }
             } else if let Some(x) = with {
                 // "replaced A with B"
+                c.what.extend(place(&t, x + 1));
                 c.from.extend(phrase_at(&t, i + 1));
                 c.to.extend(phrase_at(&t, x + 1));
             } else {
@@ -604,16 +624,23 @@ pub fn replaces(old: &Facts, new: &Facts) -> bool {
     // Where the change says what moved, only that: "the planner runs on teasel"
     // stays when "the receipt mailer moved off teasel". An owner's name says
     // whose, not what.
-    let what: Vec<&String> =
+    let mut what: Vec<&String> =
         c.what.iter().filter(|w| !new.names.contains(*w) && !values.contains(w)).collect();
+    // "The order service" is not "the wishlist service".
+    if what.iter().any(|w| !KIND.contains(&w.as_str())) {
+        what.retain(|w| !KIND.contains(&w.as_str()));
+    }
+    // Two hosts say nothing of what moved from one to the other: "the image
+    // resizer runs on Heroku" stays when "the admin panel moved from Heroku
+    // to Fly.io".
     let shared_subject = match what.is_empty() {
-        true => o.iter().any(|w| n.contains(w) && !values.contains(w)),
+        true => same_kind(c) || o.iter().any(|w| n.contains(w) && !values.contains(w)),
         false => what.into_iter().any(|w| o.contains(w)),
     };
     !c.from.is_empty()
         && c.from.iter().all(|w| o.contains(w))
         && !c.to.iter().any(|w| o.contains(w))
-        && (shared_subject || same_kind(c))
+        && shared_subject
         && old.owner.same(&new.owner, &c.from.iter().chain(&c.to).collect::<Vec<_>>())
         && (old.past || old.at <= new.at || day::of(old.at) <= day::of(new.at))
 }
@@ -879,6 +906,25 @@ mod tests {
             &at(16, "We're on pnpm now", 200),
             &q("package manager?")
         ));
+    }
+
+    /// Two things on one host, one of them moves: the note on the other holds.
+    #[test]
+    fn a_change_marks_only_what_moved() {
+        let marks = |old: &str, new: &str| older(&mem(1, old), &mem(2, new));
+        let moved = "We moved the admin panel from Hetzner to Render";
+        assert!(!marks("The image resizer runs on Hetzner", moved));
+        assert!(marks("The admin panel runs on Hetzner", moved));
+        assert!(!marks(
+            "Product images are stored in S3",
+            "The nightly backups moved from S3 to Backblaze B2"
+        ));
+        let replaced = "We replaced MongoDB with Postgres in the wishlist service";
+        assert!(!marks("The order service keeps its data in MongoDB", replaced));
+        assert!(marks("The wishlist service keeps its data in MongoDB", replaced));
+        // Nobody says what moved, or only who did.
+        assert!(marks("We use npm", "Switched from npm to pnpm"));
+        assert!(marks("We track work in Jira", "The team moved from Jira to Linear for tracking work"));
     }
 
     /// Not a test: every mark and move between two memories one recall could
