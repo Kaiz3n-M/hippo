@@ -117,15 +117,28 @@ pub fn standing(text: &str) -> f32 {
     }
 }
 
-/// What it counts in the brief that a note is about the whole project (`wide`):
-/// as much as "always" or "never" do.
-const WIDE: f32 = 2.0;
+/// What a note is worth in the brief's share for how work is done; 0 if it is
+/// about something else.
+pub fn on_work(text: &str) -> f32 {
+    let w = wide(text);
+    if w > 0.0 { 2.0 * w + standing(text) } else { 0.0 }
+}
+
+/// The notes on how work is done, best first and then the newest: those that
+/// get some room of their own. Without it, in a busy project, limits of one
+/// module and the newest facts fill the brief; given the room of others, they
+/// pushed out fresh limits and named facts (eval/spread).
+pub fn work<'a>(mems: impl Iterator<Item = &'a Memory>) -> Vec<&'a Memory> {
+    let mut v: Vec<(f32, &Memory)> = mems.map(|m| (on_work(&m.text), m)).filter(|(w, _)| *w > 0.0).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.id.cmp(&a.1.id)));
+    apart(v.into_iter().map(|(_, m)| m).collect())
+}
 
 /// What a memory is worth in the brief. `newer` is how many memories of its
 /// scope are newer than it; `expiring` marks temporary steering ("for now,
 /// skip the e2e tests"), which holds only while it lasts and so goes first.
 pub fn score(m: &Memory, newer: usize, src: Option<&str>, expiring: bool) -> f32 {
-    let mut s = standing(&m.text) + WIDE * wide(&m.text);
+    let mut s = standing(&m.text);
     if m.key.is_some() {
         // A keyed fact is one the agent or user expects to change and be
         // looked up (staging.db.port): worth more than an unkeyed one.
@@ -134,14 +147,14 @@ pub fn score(m: &Memory, newer: usize, src: Option<&str>, expiring: bool) -> f32
     if src == Some(source::CORRECTED) {
         // What the user had to put right once is a rule, however it is
         // worded, and the agent has shown that it does not know it.
-        s = s.max(2.0) + 1.0 + 1.5 * WIDE;
+        s = s.max(2.0) + 1.0;
     }
     if src == Some(source::CAPTURE) {
         // Said by the user in so many words.
         s += 0.5;
     }
     if expiring {
-        s += 2.5 + 1.5 * WIDE;
+        s += 2.5;
     }
     // Recency still counts, but less than kind: the newest plain fact
     // scores like a preference saved a dozen memories ago.
@@ -233,10 +246,8 @@ mod tests {
         for i in 2..40 {
             mems.push(mem(i, &format!("The coupon engine must never do thing number {i}")));
         }
-        assert_eq!(rank(&mems, |_| None, |_| false)[0].id, 1);
-        // What the user put right still goes before it.
-        mems.push(mem(40, "Texts live in strings.ts"));
-        assert_eq!(rank(&mems, |id| (id == 40).then_some(source::CORRECTED), |_| false)[0].id, 40);
+        mems.push(mem(40, "Never merge without a review"));
+        assert_eq!(work(mems.iter()).iter().map(|m| m.id).collect::<Vec<_>>(), [40, 1]);
     }
 
     #[test]

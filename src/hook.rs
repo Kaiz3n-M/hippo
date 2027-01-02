@@ -44,6 +44,9 @@ pub fn units(text: &str) -> usize {
 pub const BRIEF_CHARS: usize = 1500;
 /// Of which the user's own (global) memories keep up to this much.
 const BRIEF_GLOBAL: usize = 500;
+/// On top of it, for notes on how work is done in the project that had no
+/// room in it: about 190 tokens, once a session (eval/spread).
+const WORK_CHARS: usize = 750;
 /// Memories per scope the brief chooses from, besides keyed ones.
 pub const BRIEF_POOL: usize = 60;
 /// Three short memories need less than half of it. A long one is shown whole or,
@@ -296,6 +299,17 @@ fn brief_of(
         pool.retain(|m| !stack::is_fact(m.key.as_deref()) && !playbook::is_memory(m));
         pools.push(pool);
     }
+    // Older notes on how work is done in the project; not what is the user's own.
+    let mut older: HashSet<i64> = HashSet::new();
+    if !whole && ns != GLOBAL {
+        for n in &engine.own_names(ns) {
+            let mut found = engine.older_on_work(n, BRIEF_POOL)?;
+            // What the user put right is there already.
+            found.retain(|m| pools[0].iter().all(|x| x.id != m.id));
+            older.extend(found.iter().map(|m| m.id));
+            pools[0].extend(found);
+        }
+    }
     if at_edits {
         // They wait for their files, and leave the room to notes for all of them.
         let only = paths::of_all(engine.conn(), pools.iter().flatten());
@@ -318,15 +332,24 @@ fn brief_of(
     let expiring = engine.expiries(&ids).unwrap_or_default();
     let notes = notes(engine, &all);
     let last = if engine.params.stop_mistakes { guard::on_commands(engine.conn(), &ids)? } else { vec![] };
+    let line = |m: &Memory| note(m, &notes).map(|l| (m.id, l));
     let lines: Vec<Vec<(i64, String)>> = pools
         .iter()
         .map(|pool| {
             let mut ranked =
                 brief::rank(pool, |id| srcs.get(&id).map(String::as_str), |id| expiring.contains_key(&id));
+            ranked.retain(|m| !older.contains(&m.id));
             ranked.sort_by_key(|m| last.contains(&m.id));
-            brief::apart(ranked).into_iter().filter_map(|m| note(m, &notes).map(|l| (m.id, l))).collect()
+            brief::apart(ranked).into_iter().filter_map(line).collect()
         })
         .collect();
+    let work: Vec<(i64, String)> = if whole || ns == GLOBAL {
+        vec![]
+    } else {
+        let only = paths::of_all(engine.conn(), &pools[0]);
+        let of = pools[0].iter().filter(|m| !only.contains_key(&m.id) && !last.contains(&m.id));
+        brief::work(of).into_iter().filter_map(line).collect()
+    };
     // The user's scope comes second but keeps up to BRIEF_GLOBAL of the space.
     let global_need: usize = lines.get(1).map_or(0, |g| g.iter().map(|(_, l)| l.len()).sum());
     if engine.trace.on() {
@@ -346,6 +369,19 @@ fn brief_of(
                 used += l.len();
                 if !had.contains(&id) {
                     shown.push((id, l));
+                }
+            }
+        }
+        if i == 0 {
+            // Room of its own, so that it costs no other note its place.
+            let mut room = WORK_CHARS.saturating_sub(less);
+            let there: HashSet<i64> = shown.iter().map(|(id, _)| *id).collect();
+            for (id, l) in work.iter().filter(|(id, _)| !there.contains(id)) {
+                if l.len() <= room {
+                    room -= l.len();
+                    if !had.contains(id) {
+                        shown.push((*id, l.clone()));
+                    }
                 }
             }
         }

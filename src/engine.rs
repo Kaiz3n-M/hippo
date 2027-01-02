@@ -227,6 +227,8 @@ const TALK_MOST: usize = 3;
 const EACH: usize = 400;
 /// Older notes looked through for what is about the whole project, at a start.
 const OLDER: usize = 20_000;
+/// How many of them it may choose from.
+const OLDER_SHOWN: usize = 40;
 
 /// Raw scoring components of one candidate, kept separate so the benchmark
 /// can re-score under different `Params` without searching again.
@@ -5673,8 +5675,8 @@ impl Engine {
     }
 
     /// Every live keyed memory, then the `recent` newest unkeyed ones, each
-    /// newest first, then the older ones that the user put right or that are
-    /// about the whole project: what the session-start brief chooses from.
+    /// newest first, then the older ones that the user put right: what the
+    /// session-start brief chooses from, besides `older_on_work`.
     pub fn keyed_and_recent(&mut self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
         let mut v = self.select_memories(
             // The key index, or SQLite reads every row of the namespace.
@@ -5707,33 +5709,47 @@ impl Engine {
             ),
             params![ns, last, self.clock(), self.session],
         )?);
-        // How work is done here is said in the first weeks, and holds.
+        Ok(v)
+    }
+
+    /// Of the notes without a key and older than the `recent` newest of them, those most about how
+    /// work is done in the whole project. It is said in the first weeks, and
+    /// holds. Not those that wait for their files, nor what a start never shows.
+    pub fn older_on_work(&self, ns: &str, recent: usize) -> Result<Vec<Memory>> {
         let mut older: Vec<(f32, i64)> = {
             let mut q = self.conn.prepare_cached(&format!(
                 "SELECT id, text FROM memories
-                 WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL AND id < ?2
-                   AND source IS NOT 'corrected' AND {}
-                 ORDER BY id DESC LIMIT {OLDER}",
+                 WHERE namespace = ?1 AND superseded_by IS NULL AND key IS NULL AND {}
+                 ORDER BY id DESC LIMIT {OLDER} OFFSET ?2",
                 self.visible(3, 4)?
             ))?;
-            let mut rows = q.query(params![ns, last, self.clock(), self.session])?;
+            let mut rows = q.query(params![ns, recent as i64, self.clock(), self.session])?;
             let mut out = Vec::new();
             while let Some(r) = rows.next()? {
                 let text = r.get_ref(1)?.as_str()?;
-                let wide = crate::brief::wide(text);
-                if wide > 0.0 {
-                    out.push((2.0 * wide + crate::brief::standing(text), r.get(0)?));
+                let worth = crate::brief::on_work(text);
+                if worth > 0.0 {
+                    out.push((worth, r.get(0)?));
                 }
             }
             out
         };
         older.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut v: Vec<Memory> = Vec::new();
         // From the file: a start has not loaded the notes (`get`).
-        for (_, id) in older.into_iter().take(40) {
-            v.extend(self.select_memories(
+        for (_, id) in older {
+            if v.len() == OLDER_SHOWN {
+                break;
+            }
+            let found = self.select_memories(
                 "SELECT id, text, key, tags, created_at FROM memories WHERE id = ?1",
                 params![id],
-            )?);
+            )?;
+            v.extend(found.into_iter().filter(|m| {
+                crate::inject::of(m).is_none()
+                    && !crate::playbook::is_memory(m)
+                    && crate::paths::of_all(&self.conn, [m]).is_empty()
+            }));
         }
         Ok(v)
     }
@@ -9107,16 +9123,10 @@ pub mod tests {
         }
         e.forget(gone).unwrap();
         // As a hook does, which loads no notes.
-        let ids: Vec<i64> = Engine::open(&path, None)
-            .unwrap()
-            .keyed_and_recent("d", 5)
-            .unwrap()
-            .iter()
-            .map(|m| m.id)
-            .collect();
-        assert_eq!(ids.len(), 6, "{ids:?}");
-        assert!(ids.contains(&old));
-        assert!(![gone, fact, other].iter().any(|i| ids.contains(i)), "{ids:?}");
+        let e = Engine::open(&path, None).unwrap();
+        let ids: Vec<i64> = e.older_on_work("d", 5).unwrap().iter().map(|m| m.id).collect();
+        assert_eq!(ids, [old], "not {gone}, {fact}, {other}");
+        drop(e);
         for end in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{end}", path.display()));
         }
