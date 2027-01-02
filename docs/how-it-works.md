@@ -978,8 +978,11 @@ in the database, and stay. An agent in `acme/shop` that says `namespace:
 `-n` and `HIPPO_NAMESPACE` are taken literally.
 
 A repository counts as another one in the same folder if its `origin` and its `.git` are
-others and the folder is newer than the last memory saved there. This only ever hides
-memories, so it joins no two projects. Its own are hidden, and the user told, if it was
+others, unless the folder is older than the last memory saved there and `.git` is newer:
+then you made only `.git` anew. This only ever hides memories, so it joins no two
+projects. A project that you renamed keeps its memories when another takes its old folder.
+On Windows, a folder made within 15 seconds after the old one was deleted still counts as
+the old one, as Windows gives it that one's creation time. Its own are hidden, and the user told, if it was
 cloned again under a new address (a renamed owner, say) with no session in between:
 `hippo-mem project use <name>`, with the name from the message, brings them back. A
 repository that comes back to its folder has its name and memories again. Stores in which

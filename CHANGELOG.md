@@ -5,7 +5,7 @@
 ### Fixed
 
 - **A repository got the memories of another one that was in its folder before.** Deleting `app` and cloning something else as `app` gave the new project's agent the old one's notes. Where both have an `origin`, and
-  they differ, the old one's are no longer shown, nor its confirmed rules written there. You are told once how many there are, with the command that takes them over if it is the same project after all, such as one cloned
+  they differ, the old one's are no longer shown, nor its confirmed rules written there. You are told once per folder how many there are, with the command that takes them over if it is the same project after all, such as one cloned
   again from a new address (`hippo-mem project use <name>`). If you only made `.git` anew, your memories stay. A repository that comes back to its folder has its memories again.
   Not mended: where one or both have no `origin`, and stores in which it has already happened ([what to do](docs/how-it-works.md#which-project-a-folder-is)).
 

@@ -551,11 +551,52 @@ fn a_git_folder_made_anew_in_the_same_folder_hides_nothing() {
     let (d, mut e) = (Dir::new("anew"), engine());
     let app = d.repo("w/app", "https://github.com/acme/template");
     enter(&mut e, &app);
+    // Times are kept in seconds: the note is later than the folder.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
     let old = save(&mut e, "app", "a fact", None);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    e.set_created_at("app", old, now as i64 + 60).unwrap();
     fs::remove_dir_all(app.join(".git")).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(50));
     let p = enter(&mut e, &d.repo("w/app", "https://github.com/me/app"));
     assert_eq!(sees(&mut e, &p.ns), [old]);
+}
+
+/// The first was renamed, and another cloned where it was: each has its own.
+#[test]
+fn a_renamed_project_keeps_its_memories_when_another_takes_its_folder() {
+    let (d, mut e) = (Dir::new("orig"), engine());
+    let app = d.repo("w/app", "https://github.com/acme/app");
+    if birth(&app.join(".git")).is_empty() {
+        return;
+    }
+    enter(&mut e, &app);
+    let first = save(&mut e, "app", "a fact", None);
+    e.set_created_at("app", first, 1000).unwrap();
+    fs::rename(&app, d.at("w/app-orig")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let p = enter(&mut e, &d.repo("w/app", "https://github.com/initech/app"));
+    assert_eq!((p.ns.as_str(), sees(&mut e, "initech/app")), ("initech/app", vec![]));
+    let said = take_news(e.conn(), &p).unwrap().unwrap();
+    assert!(said.contains("1 memory saved there is not") && said.contains("takes it over"), "{said}");
+    let p = enter(&mut e, &d.at("w/app-orig"));
+    assert_eq!((p.ns.as_str(), sees(&mut e, "app")), ("app", vec![first]));
+    // And the new one still has nothing of it.
+    enter(&mut e, &app);
+    assert!(sees(&mut e, "initech/app").is_empty());
+}
+
+/// The new clone lay beside the first while that was still in use.
+#[test]
+fn a_clone_made_earlier_and_moved_into_the_folder_gets_nothing_either() {
+    let (d, mut e) = (Dir::new("beside"), engine());
+    let app = d.repo("w/app", "https://github.com/acme/app");
+    enter(&mut e, &app);
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let new = d.repo("w/app-new", "https://github.com/initech/app");
+    let old = save(&mut e, "app", "a fact", None);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    e.set_created_at("app", old, now as i64 + 60).unwrap();
+    fs::remove_dir_all(&app).unwrap();
+    fs::rename(&new, &app).unwrap();
+    let p = enter(&mut e, &app);
+    assert!(sees(&mut e, &p.ns).is_empty(), "{}", p.ns);
 }

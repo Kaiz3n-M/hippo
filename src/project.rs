@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS project_gone (
     namespace TEXT NOT NULL,
     other     TEXT NOT NULL,
     remote    TEXT NOT NULL,
+    birth     TEXT NOT NULL,
     PRIMARY KEY (namespace, other)
 );
 ";
@@ -383,6 +384,10 @@ fn choose(conn: &Connection, rows: &[Row], p: &Place) -> Result<String> {
     {
         return Ok(r.ns.clone());
     }
+    // It was renamed, and another has the folder it was in.
+    if let Some(ns) = renamed(conn, p)? {
+        return Ok(ns);
+    }
     // The same place: `git init` again, or cloned again. With another remote
     // it is another repository that took the place of the first.
     if let Some(r) = rows.iter().find(|r| r.git == p.git && !replaced(r, p)) {
@@ -426,14 +431,16 @@ fn replaced(r: &Row, p: &Place) -> bool {
     differ(&r.birth, &p.birth) && differ(&r.remote, &p.remote)
 }
 
-/// Whether the folder `root` was there when something was last saved under `ns`: then
-/// only its `.git` was made anew, as one does with a template, and the work goes on.
-fn stayed(conn: &Connection, root: &Path, ns: &str) -> Result<bool> {
+/// Whether only `.git` was made anew since something was last saved under `ns`, in a
+/// folder that was there then: as one does with a template, and the work goes on.
+fn stayed(conn: &Connection, p: &Place, ns: &str) -> Result<bool> {
     let q = "SELECT coalesce(max(created_at), 0) FROM memories WHERE namespace = ?1";
     let last: i64 = conn.query_row(q, [ns], |r| r.get(0))?;
-    let made = std::fs::metadata(root).and_then(|m| m.created()).ok();
-    let made = made.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
-    Ok(made.is_some_and(|t| (t.as_secs() as i64) < last))
+    let made = |d: &Path| {
+        let t = std::fs::metadata(d).and_then(|m| m.created()).ok()?;
+        Some(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64)
+    };
+    Ok(made(&p.root).is_some_and(|t| t < last) && made(&p.git).is_some_and(|t| t >= last))
 }
 
 /// The projects whose folder `ns` has now. Their memories are not for it, though
@@ -444,6 +451,12 @@ fn gone(conn: &Connection, ns: &str) -> Result<Vec<String>> {
     }
     let mut s = conn.prepare_cached("SELECT other FROM project_gone WHERE namespace = ?1 ORDER BY other")?;
     Ok(s.query_map([ns], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The name `p` had in a folder that went to another repository since.
+fn renamed(conn: &Connection, p: &Place) -> Result<Option<String>> {
+    let q = "SELECT other FROM project_gone WHERE birth = ?1 AND remote = ?2 AND birth != '' LIMIT 1";
+    Ok(conn.prepare_cached(q)?.query_row([&p.birth, &p.remote], |r| r.get(0)).optional()?)
 }
 
 /// The `origin` of the project `ns`, if its folder went to another repository.
@@ -543,19 +556,22 @@ fn write(conn: &Connection, all: &[Row], p: &Place, ns: &str) -> Result<()> {
         .exists(params![ns, path_text(&p.git)])?;
     let told = heard && (p.was == p.base || !holds(conn, &p.was)?);
     if let Some(r) = all.iter().find(|r| r.root == p.root && r.ns != ns) {
-        if replaced(r, p) && !stayed(conn, &p.root, &r.ns)? {
-            conn.execute("INSERT OR IGNORE INTO project_gone VALUES (?1, ?2, ?3)", [ns, &r.ns, &r.remote])?;
+        if replaced(r, p) && !stayed(conn, p, &r.ns)? {
+            conn.execute(
+                "INSERT OR IGNORE INTO project_gone VALUES (?1, ?2, ?3, ?4)",
+                [ns, &r.ns, &r.remote, &r.birth],
+            )?;
             crate::confirmed::taken(conn, &p.root);
         }
         // What was another's for the one before, or under this one's earlier name, still is.
         conn.execute(
-            "INSERT OR IGNORE INTO project_gone SELECT ?1, other, remote FROM project_gone WHERE namespace = ?2",
+            "INSERT OR IGNORE INTO project_gone SELECT ?1, other, remote, birth FROM project_gone WHERE namespace = ?2",
             [ns, &r.ns],
         )?;
     }
     // Nor is it for one in another folder that would be shown it by name.
     conn.execute(
-        "INSERT OR IGNORE INTO project_gone SELECT DISTINCT ?1, other, remote FROM project_gone
+        "INSERT OR IGNORE INTO project_gone SELECT ?1, other, remote, birth FROM project_gone
          WHERE other IN (?2, ?3, ?4) AND ?5 != '' AND remote != ?5
            AND NOT EXISTS (SELECT 1 FROM project_dirs WHERE namespace = other)",
         params![ns, p.base, p.was, p.alias, p.remote],
@@ -812,7 +828,10 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         ));
     }
     for b in gone(conn, ns)? {
-        let n = live(conn, &b)?.len();
+        // Facts from manifests are read anew in each: nobody saved them.
+        let q = "SELECT count(*) FROM memories WHERE namespace = ?1 AND superseded_by IS NULL
+                   AND NOT (coalesce(key, '') >= 'manifest.' AND coalesce(key, '') < 'manifest/')";
+        let n = conn.query_row(q, [&b], |r| r.get::<_, i64>(0))? as usize;
         if n == 0 {
             continue;
         }
@@ -822,10 +841,11 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         };
         out.push(format!(
             "another repository was in this folder before, {}, and {} saved there {} not shown here; if it is the \
-             same project, {take} takes them over",
+             same project, {take} takes {} over",
             crate::shell::told(&b),
             memories(n),
-            if n == 1 { "is" } else { "are" }
+            if n == 1 { "is" } else { "are" },
+            if n == 1 { "it" } else { "them" }
         ));
     }
     for b in view.iter().flat_map(|v| &v.before) {
