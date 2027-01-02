@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- **The message to a renamed project whose name a third has by now** gave a command that joined the two. It now names the other repository, and the commands that list the memories and take over one.
+- **The message to a renamed project whose name a third has by now** gave a command that joined the two. It now names the other repository, says if that is gone, and gives the commands that list the memories and take over one.
 - **`hippo-mem project use <name>` says so when another repository has that name**, as each is then shown what the other saves.
 
 ## 0.45.0

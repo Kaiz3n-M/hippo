@@ -4782,7 +4782,7 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
             let with = project::shared(engine.conn(), place, &name)?.filter(|_| *ns != name);
             project::use_name(engine.conn(), place, &name)?;
             println!("this repository's memories are now kept under {}", shell::told(&name));
-            if let Some(at) = with {
+            if let Some((at, true)) = with {
                 println!(
                     "so are those of the repository at {}: each is shown what the other saves. If they are two \
                      projects, give this one a name of its own: hippo-mem project use <name>",

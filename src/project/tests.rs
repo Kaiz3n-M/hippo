@@ -629,8 +629,15 @@ fn a_renamed_project_does_not_join_who_has_its_name_now() {
         "{said}"
     );
     assert!(
-        shared(e.conn(), p.place.as_ref().unwrap(), "app").unwrap().is_some_and(|d| d.ends_with("x/app"))
+        shared(e.conn(), p.place.as_ref().unwrap(), "app")
+            .unwrap()
+            .is_some_and(|d| d.0.ends_with("x/app") && d.1)
     );
+    // The third is deleted: its memories may still be among them.
+    fs::remove_dir_all(d.at("x/app")).unwrap();
+    let said = news(e.conn(), &p).unwrap().unwrap();
+    assert!(said.contains("x/app, gone now") && said.contains("project use app"), "{said}");
+    assert!(said.contains("project move <id>"), "{said}");
 }
 
 /// It has another `origin` by the time it is opened: not known, but told.

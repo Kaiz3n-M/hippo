@@ -463,8 +463,10 @@ fn renamed(conn: &Connection, p: &Place) -> Result<Option<String>> {
 }
 
 /// Where another repository is kept under `name`: with `place` under it too, each is
-/// shown what the other saves. A clone of the same `origin` is no other.
-pub fn shared(conn: &Connection, place: &Place, name: &str) -> Result<Option<PathBuf>> {
+/// shown what the other saves. A clone of the same `origin` is no other. `false` if
+/// none of them is there any more: that may be another that was deleted, or `place`
+/// itself before it was copied elsewhere.
+pub fn shared(conn: &Connection, place: &Place, name: &str) -> Result<Option<(PathBuf, bool)>> {
     let other = |r: &&Row| {
         r.ns == name
             && r.root != place.root
@@ -473,7 +475,8 @@ pub fn shared(conn: &Connection, place: &Place, name: &str) -> Result<Option<Pat
             && (r.remote != place.remote || r.remote.is_empty())
     };
     let all = rows(conn)?;
-    Ok(all.iter().find(other).map(|r| r.root.clone()))
+    let found = all.iter().filter(other).map(|r| (r.root.clone(), r.alive()));
+    Ok(found.max_by_key(|x| x.1))
 }
 
 /// The `origin` of the project `ns`, if its folder went to another repository.
@@ -858,28 +861,36 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
         if n == 0 {
             continue;
         }
-        if let Some(at) = shared(conn, place, &b)? {
-            let see = match crate::shell::option("--namespace", &b) {
-                Some(o) => format!("`hippo-mem list --limit 1000 {o}`"),
-                None => {
-                    "`hippo-mem list --namespace`, with that name in quotes your shell leaves alone,".into()
-                }
-            };
-            out.push(format!(
-                "another repository had this folder or this name, {}, and {} saved there {} not shown here; the one at \
-                 {} has that name now, so some may be its own: {see} lists them, and `hippo-mem project move <id>` \
-                 makes one this project's",
-                crate::shell::told(&b),
-                memories(n),
-                if n == 1 { "is" } else { "are" },
-                crate::shell::seen(&at.display().to_string())
-            ));
-            continue;
-        }
         let take = match crate::shell::last(&b) {
             Some(name) => format!("`hippo-mem project use {name}`"),
             None => "`hippo-mem project use`, with that name in quotes your shell leaves alone,".into(),
         };
+        if let Some((at, there)) = shared(conn, place, &b)? {
+            let see = match crate::shell::option("--namespace", &b) {
+                Some(o) => format!("`hippo-mem list --limit 1000 {o}`"),
+                None => {
+                    "`hippo-mem list --limit 1000 --namespace`, with that name in quotes your shell leaves \
+                         alone,"
+                        .into()
+                }
+            };
+            let at = crate::shell::seen(&at.display().to_string());
+            let who = if there {
+                format!("the one at {at} has that name now, so some may be its own:")
+            } else {
+                format!(
+                    "so had the one at {at}, gone now. If all are this project's, {take} takes them over; if not,"
+                )
+            };
+            out.push(format!(
+                "another repository had this folder or this name, {}, and {} saved there {} not shown here; {who} \
+                 {see} lists them, and `hippo-mem project move <id>` makes one this project's",
+                crate::shell::told(&b),
+                memories(n),
+                if n == 1 { "is" } else { "are" },
+            ));
+            continue;
+        }
         out.push(format!(
             "another repository had this folder or this name, {}, and {} saved there {} not shown here; if it is the \
              same project, {take} takes {} over",

@@ -2405,7 +2405,7 @@ now searches project and global memory together, as the agent does) have
 changed since.
 
 - **Bringing up reasons from commit messages** that nobody saved as a memory. In one public library (boltons) an estimated 3.0% of 1,575 commits (95%: 2.3 to 7.0) hold a reason or
-  decision that the code and docs of that commit don't say; 5% was asked for, so whether recall would find them was not measured. One project, read by one judge: team applications may
+  decision that the code and docs of that commit don't say; 5% was asked for, so whether recall would find them was not measured. Of 60 commits of hippo-mem itself, 1. One judge read them: team applications may
   differ ([eval/commits](../eval/commits/RESULT.md)).
 - **Noticing that the user corrects the agent the same way in a second session**, and offering to keep it. At no more than 1 wrong offer in 200 ordinary
   prompts and 1 in 30 near misses, the local models found 1 of 30 repeats (15 were asked for): a rule and its opposite are about the same thing, and that is what they score. It would
