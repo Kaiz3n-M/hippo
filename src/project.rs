@@ -462,6 +462,20 @@ fn renamed(conn: &Connection, p: &Place) -> Result<Option<String>> {
     Ok(conn.prepare_cached(q)?.query_row([&p.birth, &p.remote], |r| r.get(0)).optional()?)
 }
 
+/// Where another repository is kept under `name`: with `place` under it too, each is
+/// shown what the other saves. A clone of the same `origin` is no other.
+pub fn shared(conn: &Connection, place: &Place, name: &str) -> Result<Option<PathBuf>> {
+    let other = |r: &&Row| {
+        r.ns == name
+            && r.root != place.root
+            && r.git != place.git
+            && !(r.birth == place.birth && !r.birth.is_empty())
+            && (r.remote != place.remote || r.remote.is_empty())
+    };
+    let all = rows(conn)?;
+    Ok(all.iter().find(other).map(|r| r.root.clone()))
+}
+
 /// The `origin` of the project `ns`, if its folder went to another repository.
 fn left(conn: &Connection, ns: &str) -> Result<Option<String>> {
     let mut s = conn.prepare_cached("SELECT remote FROM project_gone WHERE other = ?1 LIMIT 1")?;
@@ -842,6 +856,24 @@ pub fn news(conn: &Connection, p: &Project) -> Result<Option<String>> {
                    AND NOT (coalesce(key, '') >= 'manifest.' AND coalesce(key, '') < 'manifest/')";
         let n = conn.query_row(q, [&b], |r| r.get::<_, i64>(0))? as usize;
         if n == 0 {
+            continue;
+        }
+        if let Some(at) = shared(conn, place, &b)? {
+            let see = match crate::shell::option("--namespace", &b) {
+                Some(o) => format!("`hippo-mem list --limit 1000 {o}`"),
+                None => {
+                    "`hippo-mem list --namespace`, with that name in quotes your shell leaves alone,".into()
+                }
+            };
+            out.push(format!(
+                "another repository had this folder or this name, {}, and {} saved there {} not shown here; the one at \
+                 {} has that name now, so some may be its own: {see} lists them, and `hippo-mem project move <id>` \
+                 makes one this project's",
+                crate::shell::told(&b),
+                memories(n),
+                if n == 1 { "is" } else { "are" },
+                crate::shell::seen(&at.display().to_string())
+            ));
             continue;
         }
         let take = match crate::shell::last(&b) {

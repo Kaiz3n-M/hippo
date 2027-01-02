@@ -623,7 +623,14 @@ fn a_renamed_project_does_not_join_who_has_its_name_now() {
     let p = enter(&mut e, &d.at("w/app-orig"));
     assert_eq!((p.ns.as_str(), sees(&mut e, "app-orig")), ("app-orig", vec![]));
     let said = take_news(e.conn(), &p).unwrap().unwrap();
-    assert!(said.contains("\"app\", and 2 memories") && said.contains("project use app"), "{said}");
+    assert!(said.contains("\"app\", and 2 memories") && !said.contains("project use"), "{said}");
+    assert!(
+        said.contains("list --limit 1000 --namespace app") && said.contains("project move <id>"),
+        "{said}"
+    );
+    assert!(
+        shared(e.conn(), p.place.as_ref().unwrap(), "app").unwrap().is_some_and(|d| d.ends_with("x/app"))
+    );
 }
 
 /// It has another `origin` by the time it is opened: not known, but told.

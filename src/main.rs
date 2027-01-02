@@ -4779,8 +4779,16 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
                     shell::told(&name)
                 );
             }
+            let with = project::shared(engine.conn(), place, &name)?.filter(|_| *ns != name);
             project::use_name(engine.conn(), place, &name)?;
             println!("this repository's memories are now kept under {}", shell::told(&name));
+            if let Some(at) = with {
+                println!(
+                    "so are those of the repository at {}: each is shown what the other saves. If they are two \
+                     projects, give this one a name of its own: hippo-mem project use <name>",
+                    shell::seen(&at.display().to_string())
+                );
+            }
             let left = engine.stats()?.into_iter().find(|(n, live, _)| n == ns && n != &name && *live > 0);
             if let Some((_, n, _)) = left {
                 let how = match shell::option("--from", ns) {
@@ -4788,7 +4796,8 @@ fn run_project(engine: &mut Engine, p: &project::Project, cmd: Option<ProjectCmd
                     None => "hippo-mem project move --from, with that name in quotes your shell leaves alone"
                         .into(),
                 };
-                println!("{n} memories stay under {}; to bring them along: {how}", shell::told(ns));
+                let (what, them) = if n == 1 { ("memory stays", "it") } else { ("memories stay", "them") };
+                println!("{n} {what} under {}; to bring {them} along: {how}", shell::told(ns));
             }
             println!("restart agents that are running here, so that their hippo sees it");
         }
