@@ -919,7 +919,7 @@ fn one(seed: u64, dir: &Path, crossing: bool) -> Option<(String, String)> {
                 did("imports what the other has".into());
                 let (mut file, before) = (Vec::new(), p.rows());
                 transfer::export(&mut q.e, Some(NS), false, &mut file).unwrap();
-                transfer::import(&mut p.e, &file[..], Some(NS)).unwrap();
+                transfer::import(&mut p.e, &file[..], Some(NS), false).unwrap();
                 for r in p.rows().iter().filter(|r| r.2 && before.iter().all(|b| b.0 != r.0)) {
                     if r.3.starts_with("Note") {
                         p.own.insert(r.0, r.3.clone());

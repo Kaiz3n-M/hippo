@@ -6,6 +6,8 @@
 
 - **With `HIPPO_NAMESPACE` set but empty, or `-n ""`, memories were saved where no project shows them.** A blank name now counts as none, so the repository's own is used. What was saved that way is listed by
   `hippo-mem stats` as `""`, and `hippo-mem project move --from ""`, run in the project, brings it back.
+- **An import could bring back what you had replaced, as if it held now.** A `CLAUDE.md` that still said the old thing, or an export from before the change, put the old text beside the new one, and above it in a recall. Such notes
+  are now left out and named, with what holds in their place; `--again` saves them all the same. Only values under the same key were kept out so far, and only from an export.
 
 ## 0.46.0
 

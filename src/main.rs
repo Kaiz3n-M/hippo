@@ -56,6 +56,7 @@ mod notes;
 mod off_record;
 mod onboard;
 mod origin;
+mod outdated;
 mod owner;
 mod pairs;
 mod past;
@@ -3637,6 +3638,16 @@ async fn run() -> Result<()> {
                 if r.older > 0 {
                     println!("left out {}: a later value is stored under the same key", r.older);
                 }
+                if !r.replaced.is_empty() {
+                    println!("left out {}, as you replaced them here since:", r.replaced.len());
+                    for o in r.replaced.iter().take(10) {
+                        println!("  #{}, now #{}", o.id, o.now);
+                    }
+                    if r.replaced.len() > 10 {
+                        println!("  ... and {} more", r.replaced.len() - 10);
+                    }
+                    println!("hippo-mem history <id> shows one; to save them all the same: --again");
+                }
                 if r.never > 0 {
                     println!("left out {}: they name something on your never-save list", r.never);
                 }
@@ -3654,14 +3665,14 @@ async fn run() -> Result<()> {
                     let first = text.lines().next().unwrap_or_default();
                     if first.starts_with(markdown::HEAD) {
                         let records = markdown::lines(&text)?;
-                        lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
+                        lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref(), again)?);
                     } else if first.trim().is_empty() || import::is_lines(first) {
-                        lines(transfer::import(&mut engine, text.as_bytes(), into.as_deref())?);
+                        lines(transfer::import(&mut engine, text.as_bytes(), into.as_deref(), again)?);
                     } else {
                         rest.push(import::Source::Text(text));
                     }
                 } else if let Some((records, others)) = markdown::read(p, all)? {
-                    lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref())?);
+                    lines(transfer::import(&mut engine, records.as_bytes(), into.as_deref(), again)?);
                     if others {
                         rest.push(import::Source::Path(p.clone()));
                     }
@@ -3671,7 +3682,7 @@ async fn run() -> Result<()> {
                         true => Box::new(std::io::Cursor::new(import::read_text(p)?)),
                         false => Box::new(std::io::BufReader::new(f)),
                     };
-                    lines(transfer::import(&mut engine, input, into.as_deref())?);
+                    lines(transfer::import(&mut engine, input, into.as_deref(), again)?);
                 } else {
                     rest.push(import::Source::Path(p.clone()));
                 }

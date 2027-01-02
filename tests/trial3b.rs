@@ -304,3 +304,54 @@ fn a_blank_project_name_is_none() {
     let (_, out) = t.try_run(&["list"], b"");
     assert!(out.contains("fact 0 of the shop") && out.contains("fact 1 of the shop"), "{out}");
 }
+
+/// A notes file nobody corrected must not bring back what was replaced.
+#[test]
+fn a_notes_file_does_not_bring_back_what_was_replaced() {
+    let t = Place::new("replaced-notes");
+    let run = |args: &[&str]| {
+        let (ok, out) = t.try_run(args, b"");
+        assert!(ok, "{args:?}: {out}");
+        out
+    };
+    run(&["remember", "--key", "deploy.target", "We deploy the shop to Heroku from main."]);
+    run(&["remember", "--key", "deploy.target", "We deploy the shop to Hetzner with Kamal."]);
+    t.write("shop/CLAUDE.md", "- We deploy the shop to Heroku from main.\n- Lint with ruff.\n");
+    let dry = run(&["import", "--dry-run"]);
+    assert!(dry.contains("would save 1 memories") && dry.contains("was #1, now #2"), "{dry}");
+    let out = run(&["import", "--yes"]);
+    assert!(out.contains("imported 1 memories") && out.contains("was #1, now #2"), "{out}");
+    let list = run(&["list"]);
+    assert!(!list.contains("Heroku") && list.contains("Hetzner") && list.contains("ruff"), "{list}");
+    run(&["import", "--yes", "--again"]);
+    assert!(run(&["list"]).contains("Heroku"));
+}
+
+/// Nor an older backup, unless it has what was said again later.
+#[test]
+fn an_older_export_does_not_bring_back_what_was_replaced() {
+    let t = Place::new("replaced-export");
+    let run = |args: &[&str]| {
+        let (ok, out) = t.try_run(args, b"");
+        assert!(ok, "{args:?}: {out}");
+        out
+    };
+    run(&["remember", "The cache server is redis-old-1"]);
+    run(&["remember", "Lint with ruff"]);
+    let b = run(&["export"]);
+    let b: String = b.lines().filter(|l| l.starts_with('{')).map(|l| format!("{l}\n")).collect();
+    t.write("shop/b.jsonl", &b);
+    run(&["remember", "--replaces", "1", "The cache server is valkey-new-7"]);
+    run(&["forget", "2"]);
+    let out = run(&["import", "b.jsonl"]);
+    assert!(out.contains("imported 1 memories") && out.contains("#1, now #3"), "{out}");
+    let list = run(&["list"]);
+    assert!(
+        !list.contains("redis-old-1") && list.contains("valkey-new-7") && list.contains("ruff"),
+        "{list}"
+    );
+    // On the other computer it was chosen again, later than here.
+    let later = r#"{"namespace":"shop","text":"The cache server is redis-old-1","created_at":4000000000}"#;
+    t.write("shop/later.jsonl", later);
+    assert!(run(&["import", "later.jsonl"]).contains("imported 1 memories"));
+}

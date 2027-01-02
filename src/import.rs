@@ -149,6 +149,8 @@ pub struct Plan {
     pub gone: usize,
     /// What was not taken: from where, and why.
     pub left: Vec<(String, String)>,
+    /// Not taken: what the user replaced in hippo since, as it is shown.
+    pub replaced: Vec<(String, crate::outdated::Old)>,
     /// What was imported before, and what its files say now.
     pub again: Again,
     /// Notes held back, as the user has decided about them in hippo.
@@ -235,6 +237,7 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
     let mut plan = Plan::default();
     let mut batch: HashMap<(String, Option<String>, String), Target> = HashMap::new();
     let mut files = Vec::new();
+    let mut old = crate::outdated::Outdated::default();
     for f in found {
         plan.left.extend(f.left);
         plan.notes.extend(f.say);
@@ -267,6 +270,11 @@ fn sort(engine: &mut Engine, ask: &Ask, found: Vec<Found>, folders: &[Folder]) -
                 said.target = t;
             } else if !f.restore && !ask.again && before(engine.conn(), &n.ns, &said.hash)? {
                 plan.gone += 1;
+            } else if !ask.again
+                && let Some(o) =
+                    old.find(engine.conn(), &n.ns, &n.text, n.created_at.filter(|_| f.restore))?
+            {
+                plan.replaced.push((held(&n), o));
             } else if crate::never::hit(
                 engine.conn(),
                 &[&n.ns, &ask.project],
@@ -492,7 +500,13 @@ pub fn remarks(plan: &Plan, saved: bool) -> String {
             out.push_str(&format!("  {}\n", held(&plan.held[*n])));
         }
     }
-    if !plan.held.is_empty() {
+    if !plan.replaced.is_empty() {
+        out.push_str("not saved, as you replaced it in hippo since:\n");
+        for (n, o) in &plan.replaced {
+            out.push_str(&format!("  {n}: was #{}, now #{}\n", o.id, o.now));
+        }
+    }
+    if !plan.held.is_empty() || !plan.replaced.is_empty() {
         out.push_str("to save what was held back too: --again\n");
     }
     if !plan.again.unsure.is_empty() {

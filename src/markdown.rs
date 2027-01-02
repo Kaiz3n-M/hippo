@@ -304,7 +304,7 @@ mod tests {
         let (md, _) = write(&mut a, None, None).unwrap();
         let mut b = Engine::in_memory(None).unwrap();
         let back = lines(&md).unwrap();
-        let r = transfer::import(&mut b, back.as_bytes(), None).unwrap();
+        let r = transfer::import(&mut b, back.as_bytes(), None, false).unwrap();
         assert_eq!((r.saved, r.duplicates), (4, 0), "{md}");
         let sorted = |s: String| {
             // Where it came from is "import" now.
@@ -315,7 +315,7 @@ mod tests {
         };
         assert_eq!(sorted(all(&mut a)), sorted(all(&mut b)));
         for e in [&mut a, &mut b] {
-            let r = transfer::import(e, back.as_bytes(), None).unwrap();
+            let r = transfer::import(e, back.as_bytes(), None, false).unwrap();
             assert_eq!((r.saved, r.duplicates), (0, 4));
         }
     }

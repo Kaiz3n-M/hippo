@@ -219,7 +219,7 @@ fn an_own_note_under_a_key_of_hippos_survives_export_and_import() {
     for (pkg, known) in [(true, true), (true, false), (false, true), (false, false)] {
         let root = repo("own", &[("package.json", if pkg { PKG } else { "{\"name\": \"shop\"}" })]);
         let mut e = Engine::in_memory(None).unwrap();
-        crate::transfer::import(&mut e, &file[..], None).unwrap();
+        crate::transfer::import(&mut e, &file[..], None, false).unwrap();
         if !known {
             e.conn().execute("UPDATE memories SET source_there = NULL", []).unwrap();
         }

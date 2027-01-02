@@ -427,6 +427,8 @@ imported at once, unless you add `--dry-run`.
   or empty. `--dry-run` shows all of this first. What you forgot or replaced
   yourself is not brought back, also when the file now says it in other words:
   the new wording is listed and not saved (`--again` saves everything held back).
+  The same goes for a note that says word for word what you replaced in hippo-mem,
+  wherever that was from.
   Of a forgotten note hippo-mem keeps no text, only a hash of it and the path of its
   file, so in a file with many notes it goes by the place between the
   neighbouring lines. A new line in that place is held back too, and a forgotten
@@ -587,7 +589,9 @@ The Markdown is grouped by project and kind. A comment before each memory holds
 its key, tags and dates; the text under it is what `import` reads, so you can
 edit it (without a key, an edited text comes in as a new memory). `import` of a
 folder takes the files of an export as records, with their projects and keys, and
-any other Markdown file beside them as notes. `--to` never
+any other Markdown file beside them as notes. An older export does not bring back
+what you have replaced since it was made: those memories are left out and named, and
+`--again` takes them too. What you forgot since does come back. `--to` never
 overwrites a file that hippo-mem did not write, or that was changed since it did.
 
 **Copying the database.** While hippo-mem runs, `memory.db` is not all of it:

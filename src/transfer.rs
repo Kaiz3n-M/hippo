@@ -72,6 +72,8 @@ pub struct Imported {
     pub older: usize,
     /// Left out: they name something on the never-save list.
     pub never: usize,
+    /// Left out: replaced here since.
+    pub replaced: Vec<crate::outdated::Old>,
 }
 
 /// One memory to store: (namespace, text, key, tags, created_at, expires_at, cues,
@@ -91,11 +93,11 @@ pub type Item = (
 
 /// Reads hippo's export format, or the reference memory server's
 /// `memory.jsonl` (entities with observations, and relations), which go to
-/// `into` or else the global scope.
-pub fn import(engine: &mut Engine, input: impl BufRead, into: Option<&str>) -> Result<Imported> {
+/// `into` or else the global scope. With `again` also what was replaced here since.
+pub fn import(engine: &mut Engine, input: impl BufRead, into: Option<&str>, again: bool) -> Result<Imported> {
     let mut r = Imported::default();
     let was = std::mem::replace(&mut engine.source, crate::engine::source::IMPORT);
-    let out = import_lines(engine, input, into, &mut r);
+    let out = import_lines(engine, input, into, again, &mut r);
     engine.source = was;
     out.map(|()| r)
 }
@@ -104,8 +106,10 @@ fn import_lines(
     engine: &mut Engine,
     input: impl BufRead,
     into: Option<&str>,
+    again: bool,
     r: &mut Imported,
 ) -> Result<()> {
+    let mut old = crate::outdated::Outdated::default();
     let mut batch: Vec<Item> = Vec::new();
     let mut touched: Vec<String> = Vec::new();
     for (i, line) in input.lines().enumerate() {
@@ -130,6 +134,10 @@ fn import_lines(
             // Already expired: nothing to keep.
             if it.5.is_some_and(|t| t <= engine.clock()) {
                 r.skipped += 1;
+                continue;
+            }
+            if !again && let Some(o) = old.find(engine.conn(), &it.0, &it.1, it.4)? {
+                r.replaced.push(o);
                 continue;
             }
             if !touched.contains(&it.0) {
@@ -330,13 +338,13 @@ mod tests {
         assert!(String::from_utf8_lossy(&out).contains(&key), "whole in the export");
         let mut b = Engine::in_memory(None).unwrap();
         for want in [(1, 0, 1), (0, 1, 0)] {
-            let r = import(&mut b, &out[..], None).unwrap();
+            let r = import(&mut b, &out[..], None, false).unwrap();
             assert_eq!((r.saved, r.duplicates, r.cut), want);
         }
         let m = b.list("shop", 9, None).unwrap().remove(0);
         assert_eq!(m.key.unwrap().chars().count(), crate::limits::KEY);
         assert_eq!(m.tags[0].chars().count(), crate::limits::TAG);
-        let r = import(&mut a, &out[..], None).unwrap();
+        let r = import(&mut a, &out[..], None, false).unwrap();
         assert_eq!((r.saved, r.duplicates), (0, 1), "it is there, under its long key");
     }
 
@@ -346,14 +354,14 @@ mod tests {
         e.remember("global", "User lives in Berlin", Some("user.city"), &[], None).unwrap();
         let backup = r#"{"namespace":"global","text":"User lives in London","key":"user.city","created_at":1700000000}
 {"namespace":"global","text":"User was born in Leeds","key":"user.birthplace","created_at":1700000000}"#;
-        let r = import(&mut e, backup.as_bytes(), None).unwrap();
+        let r = import(&mut e, backup.as_bytes(), None, false).unwrap();
         assert_eq!((r.saved, r.older), (1, 1));
         let texts: Vec<String> = e.list("global", 9, None).unwrap().into_iter().map(|m| m.text).collect();
         assert_eq!(texts, ["User was born in Leeds", "User lives in Berlin"]);
         // A value saved after the stored one replaces it, as ever.
         let newer =
             r#"{"namespace":"global","text":"User lives in Rome","key":"user.city","created_at":4000000000}"#;
-        assert_eq!(import(&mut e, newer.as_bytes(), None).unwrap().saved, 1);
+        assert_eq!(import(&mut e, newer.as_bytes(), None, false).unwrap().saved, 1);
         assert_eq!(e.list("global", 9, Some("user.city")).unwrap()[0].text, "User lives in Rome");
     }
 
@@ -369,7 +377,7 @@ mod tests {
         assert_eq!(export(&mut a, None, false, &mut buf).unwrap(), 2);
 
         let mut b = Engine::in_memory(None).unwrap();
-        let r = import(&mut b, buf.as_slice(), None).unwrap();
+        let r = import(&mut b, buf.as_slice(), None, false).unwrap();
         assert_eq!(r, Imported { saved: 2, ..Default::default() });
         let m = &b.list("shop", 10, None).unwrap()[0];
         assert_eq!((m.key.as_deref(), m.tags.clone()), (Some("deploy.target"), vec!["ops".to_string()]));
@@ -378,7 +386,7 @@ mod tests {
         assert_eq!(b.cues_of(pnpm).unwrap(), ["JavaScript tooling"]);
         assert_eq!(crate::guard::of(b.conn(), pnpm).unwrap().as_deref(), Some("npm install"));
         // Importing again adds nothing.
-        assert_eq!(import(&mut b, buf.as_slice(), None).unwrap().duplicates, 2);
+        assert_eq!(import(&mut b, buf.as_slice(), None, false).unwrap().duplicates, 2);
     }
 
     #[test]
@@ -387,7 +395,7 @@ mod tests {
 {"type":"relation","from":"John_Smith","to":"Anthropic","relationType":"works_at"}
 {"type":"something_else"}"#;
         let mut e = Engine::in_memory(None).unwrap();
-        let r = import(&mut e, graph.as_bytes(), None).unwrap();
+        let r = import(&mut e, graph.as_bytes(), None, false).unwrap();
         assert_eq!(r, Imported { saved: 3, skipped: 1, ..Default::default() });
         let texts: Vec<String> = e.list("global", 10, None).unwrap().into_iter().map(|m| m.text).collect();
         assert!(texts.contains(&"John_Smith: Speaks fluent Spanish".to_string()));

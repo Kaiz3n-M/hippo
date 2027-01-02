@@ -1458,7 +1458,7 @@ pub(crate) mod tests {
         let mut to = Engine::in_memory(None).unwrap();
         let fake = Fake::new("fake");
         to.set_encoder(fake.clone(), None);
-        crate::transfer::import(&mut to, out.as_slice(), None).unwrap();
+        crate::transfer::import(&mut to, out.as_slice(), None, false).unwrap();
         // Left to the next recall, which makes the few there are.
         assert_eq!(lacking(&to), 1);
         assert_eq!(close(&mut to, "target"), [1]);
