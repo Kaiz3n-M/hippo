@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the latest hippo-mem release:
 #   curl -fsSL https://raw.githubusercontent.com/Kaiz3n-M/hippo-mem/main/install.sh | sh
-# Options (environment): HIPPO_VERSION=v0.50.0, HIPPO_INSTALL_DIR=~/.local/bin
+# Options (environment): HIPPO_VERSION=v0.49.0, HIPPO_INSTALL_DIR=~/.local/bin
 set -eu
 
 REPO=Kaiz3n-M/hippo-mem

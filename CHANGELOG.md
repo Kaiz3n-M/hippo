@@ -1,21 +1,17 @@
 # Changelog
 
-## 0.50.0
+## Unreleased
 
 ### Fixed
 
-- **A note was marked "superseded" by a change of something else.** With "the image resizer runs on Hetzner" saved, "we moved the admin panel from Hetzner to Render" marked it, because both values are hosts. Now a change that says what moved
-  marks only notes on that. In 16 pairs built to hold this trap 12 were marked before and none is now; no true mark is lost in our sets. On 160 pairs by a stranger it makes little difference (3 false marks before, 2 now), which misses the
-  bar we had set.
-
-- **"Errors are now reported to Highlight instead of Sentry" marks the note on Sentry.** The word after "now" was taken for the new value, and as the old note had it too, nothing was marked.
 - **`hippo-mem history` never lists a value after the one that replaced it.** It went by time alone, and a note accepted in `hippo-mem review` keeps the time it was suggested.
-- **`forget --about` deletes only after the "yes" it asks for.** It took "y" as well.
+- **`forget --about` and `import --prune` delete only after the "yes" they ask for.** They took "y" as well.
 
 ### Corrected
 
-- **Most changes in natural wordings are not recognised.** On those 160 pairs "superseded by" came at 3 of 80 true changes ("billing is Tobiah's responsibility from today"). Our earlier, better figure was from pairs by the author of the
-  patterns. Both notes are shown with their dates all the same, and a new value under the same key replaces the old one as before. See [eval/falsemarks](eval/falsemarks/RESULT.md).
+- **"Superseded by" misses most changes in natural wordings, and is often wrong where two things share a tool.** On 80 changes worded by a stranger ("billing is Tobiah's responsibility from today") it came at 3. On 120 pairs that name both the
+  old and the new tool it came at 18 of 60 true changes, and at 22 of 60 where one thing moved and the note is about another. Our earlier, far better figures were from pairs by the author of the patterns. Three tries with better patterns missed
+  the bars we had set and are not in. Both notes are shown with their dates in any case. See [eval/falsemarks](eval/falsemarks/RESULT.md).
 
 ## 0.49.0
 

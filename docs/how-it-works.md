@@ -122,11 +122,9 @@ Only notes are read this way, memories of at most 30 words: a chat turn
 says "I used to", "now" and "got used to" in passing.
 
 A memory is **older** than a change when it holds every word of the old
-value and none of the new one, is about the same thing, and was not saved on a
-later day. The same thing: where the change says what moved ("the admin
-panel moved from Hetzner to Render"), a word of that, and not only "service"
-or "job"; otherwise any word of the subject, or both values are tools of one
-kind, npm and pnpm. Or it is older when it speaks only of the past and shares two words with the
+value and none of the new one, shares a word of the subject with it (or both
+values are tools of one kind, npm and pnpm), and was not saved on a later
+day; or when it speaks only of the past and shares two words with the
 change besides a name. Both must also have **one owner** (`src/owner.rs`):
 "Flintdock moved from MQTT to CoAP" says nothing about the sensors of
 another project that use MQTT. The owner is the project, person or product a
@@ -136,8 +134,9 @@ same owner when it is the name of the other's namespace; memories that name
 nobody must be in one namespace, or both be about the user. When in doubt
 there is no mark: a missing one still leaves both memories and their dates,
 a false one tells the reader to distrust a right answer
-([measured](../eval/marks/README.md)). Missing ones are the rule in free
-wording: of 80 changes as a stranger words them 3 were marked
+([measured](../eval/marks/README.md)). Both happen: of 80 changes as a
+stranger words them 3 were marked, and of 60 notes on one of two things that
+share a tool, where the other thing moved, 22 were
 ([falsemarks](../eval/falsemarks/RESULT.md)). Then:
 
 - **Order.** The change goes before the older memory, brought in from the
@@ -2415,7 +2414,11 @@ changed since.
 - **Marking outdated notes in the session brief** as `recall` marks them: over
   whole stores those marks were mostly wrong, and a rule strict enough to add
   no wrong one added none at all in 1,003 stores ([eval/now](../eval/now/README.md)). The reply to a
-  save asks the agent instead.
+  save asks the agent instead. With nearness in meaning as a second condition the nonsense went, but of the 55 nearest pairs about 4 were changes.
+- **Better patterns for what a change is about, and more wordings of one** ([eval/falsemarks](../eval/falsemarks/RESULT.md)). Three tries, each judged on pairs by a stranger: 2 instead of 3 false marks of 80; 6 instead of 3 true ones of 80;
+  22 instead of 18 true and 17 instead of 22 false ones of 60 each. Every one missed its bar.
+- **The second look and a command's other form**: after `uv sync`, the note that quotes `uv sync --extra cu124`. On 60 new cases twice as many wrong commands got the note that puts them right (16 instead of 8), but 17 more of 180 ordinary
+  ones got a note too (4 were allowed).
 - **Bringing up reasons from commit messages** that nobody saved as a memory. In one public library (boltons) an estimated 3.0% of 1,575 commits (95%: 2.3 to 7.0) hold a reason or
   decision that the code and docs of that commit don't say; 5% was asked for, so whether recall would find them was not measured. Of 60 commits of hippo-mem itself, 1. One judge read them: team applications may
   differ ([eval/commits](../eval/commits/RESULT.md)).
