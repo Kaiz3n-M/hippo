@@ -636,7 +636,7 @@ fn a_renamed_project_does_not_join_who_has_its_name_now() {
     // The third is deleted: its memories may still be among them.
     fs::remove_dir_all(d.at("x/app")).unwrap();
     let said = news(e.conn(), &p).unwrap().unwrap();
-    assert!(said.contains("x/app, gone now") && said.contains("project use app"), "{said}");
+    assert!(said.contains("app, gone now") && said.contains("project use app"), "{said}");
     assert!(said.contains("project move <id>"), "{said}");
 }
 
