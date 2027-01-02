@@ -8,6 +8,8 @@
   `hippo-mem stats` as `""`, and `hippo-mem project move --from ""`, run in the project, brings it back.
 - **`hippo-mem history <words>` showed one memory and said nothing of the others that matched.** Where several do, they are now named, those with earlier values first, each with the command that shows it. One
   clear match, a number or a key is shown as before. With `--json`, `lines` is as before and `others` has the rest.
+- **A team file that had lost lines was never refilled, and was said to be up to date.** `team sync` and `team status` now name the shared memories that have no line in the file, and `team share <id>` writes the
+  line again. A sync alone writes nothing back, as somebody may have taken it out. A memory that a teammate deleted or unshared is marked so in the file, and stays removed.
 
 ## 0.46.0
 

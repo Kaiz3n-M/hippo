@@ -3155,6 +3155,7 @@ async fn run() -> Result<()> {
             }
             if let Some(root) = shared_root {
                 team::share(&mut engine, target, &[id])?;
+                team::rewrite(&mut engine, target, root, &[id])?;
                 let r = team::sync(&mut engine, target, root)?;
                 eprintln_or(json, format!("shared with the team in {}", team::file_in(root).display()));
                 if r.imported + r.removed > 0 {
@@ -4906,6 +4907,7 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 anyhow::bail!("this repository does not share memories yet: run `hippo-mem team init` first");
             }
             team::share(engine, ns, &ids)?;
+            team::rewrite(engine, ns, root, &ids)?;
             let r = team::sync(engine, ns, root)?;
             print_report(engine, &r);
         }
@@ -4938,14 +4940,16 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 println!("{}: not shared (no {shown}). Start with: hippo-mem team init", shell::seen(ns));
                 return Ok(());
             }
-            let r = team::sync(engine, ns, root)?;
+            let mut r = team::sync(engine, ns, root)?;
+            // Said below, not as part of the sync.
+            let gone = std::mem::take(&mut r.missing);
             let all = team::shares_all(engine, ns, root)?;
             let ids = team::shared_ids(engine, ns)?;
             let not_yet = team::not_yet(engine, ns)?;
             let (missing, mems): (Vec<_>, Vec<_>) = engine
                 .list(ns, usize::MAX, None)?
                 .into_iter()
-                .filter(|m| ids.contains(&m.id))
+                .filter(|m| ids.contains(&m.id) && !gone.contains(&m.id))
                 .partition(|m| not_yet.contains(&m.id));
             println!(
                 "{}: shares {} {} in {shown} ({}); last sync: {}",
@@ -4953,7 +4957,10 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                 mems.len(),
                 if mems.len() == 1 { "memory" } else { "memories" },
                 if all { "every project memory" } else { "only marked ones" },
-                r.summary()
+                match r.summary() {
+                    s if !gone.is_empty() && s == "up to date" => "some lines are not in the file".into(),
+                    s => s,
+                }
             );
             if let Some(why) = team::paused(engine, &engine.own_names(ns), root)? {
                 println!("{why}");
@@ -4974,6 +4981,9 @@ fn run_team(engine: &mut Engine, ns: &str, root: &std::path::Path, cmd: TeamCmd)
                     "Run `hippo-mem team sync` there. If that folder is gone: hippo-mem team share {}",
                     ids.join(" ")
                 );
+            }
+            if !gone.is_empty() {
+                println!("{}", team::not_in_file(&gone));
             }
             for texts in team::stuck(root)? {
                 println!(

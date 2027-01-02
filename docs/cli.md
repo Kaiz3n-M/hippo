@@ -638,6 +638,11 @@ projects, and text that looks like a credential (cloud and API keys, tokens,
 private keys, `password=…`, URLs with a password, long random strings). These
 are refused even when asked for.
 
+**A line that is gone.** hippo-mem takes a memory out of the file by marking its line as deleted, never by
+removing it. A shared memory with no line there at all was taken out by hand, or lost with a bad conflict
+resolution, a revert or another branch, and nothing tells which. `team sync` and `team status` name it and write
+nothing: `hippo-mem team share <id>` writes the line again, `hippo-mem team unshare <id>` keeps the memory yours.
+
 **How teammates get them.** When a hook runs, or the MCP server answers, in a
 repository with a team file, hippo-mem checks whether the file changed since it
 last looked (a hash of a small file) and if so reads it into the project's
