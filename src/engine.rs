@@ -1638,6 +1638,9 @@ pub struct Engine {
     pub session: Option<String>,
     /// Notes of other sessions that this call may replace or forget (`name_by_number`).
     pub by_number: HashSet<i64>,
+    /// What was just saved of the message that is searched with: it says that
+    /// message again, and would be its best match before all others.
+    pub just_said: HashSet<i64>,
     /// The user paused saving (see `pause`): no new memory, whatever its
     /// namespace.
     pub paused: bool,
@@ -2221,6 +2224,7 @@ impl Engine {
             code: None,
             view: None,
             by_number: HashSet::new(),
+            just_said: HashSet::new(),
             apart: Default::default(),
             trace: Default::default(),
         })
@@ -4291,7 +4295,6 @@ impl Engine {
             .filter(|(s, c)| {
                 s.is_finite() && (scorer != Scorer::Rerank || c.rr.is_some() || c.need().is_some())
             })
-            .filter(|(_, c)| related(&p, scorer, c))
             .map(|(_, c)| c.id)
             .collect();
         let Some(&(top, _)) = ranked.first() else {
@@ -5843,8 +5846,8 @@ impl Engine {
         self.params.clock.unwrap_or_else(now)
     }
 
-    /// Live memories recall must not return here: expired, or another
-    /// session's (see `Engine::session`). Usually none: one indexed lookup.
+    /// Live memories recall must not return here: expired, another session's
+    /// (see `Engine::session`), or `just_said`. Usually none: one indexed lookup.
     fn hidden(&self) -> Result<HashSet<i64>> {
         let mut s = self.conn.prepare_cached(
             "SELECT id FROM memories INDEXED BY memories_expiring
@@ -5858,6 +5861,7 @@ impl Engine {
         if self.view.is_some() {
             v.extend(self.apart()?);
         }
+        v.extend(&self.just_said);
         Ok(v)
     }
 

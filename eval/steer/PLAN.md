@@ -20,3 +20,5 @@
 - g. The trial's own steps do what was expected.
 
 If 1 fails its bars it is taken out, and 2 and 3 go without it; the same the other way round.
+
+The 160 messages (sha256 78e23f4f2dce9ef5...) were written before the rule was committed, and not opened.

@@ -621,6 +621,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
         engine.theirs = false;
         // What the server chose has to fit into so many characters.
         let mut room = None;
+        engine.just_said = saved.iter().chain(&temporary).map(|(id, _)| *id).collect();
         let mut hits = if many {
             // The whole prompt asks for several memories: the wide reply, best
             // matches first when they do not all fit, in recall's order.
@@ -715,6 +716,7 @@ pub fn prompt(engine: &mut Engine, ns: &str, prompt: &str, recall: bool, until: 
             ));
         }
     }
+    engine.just_said.clear();
     saved.iter().chain(&temporary).for_each(|(id, _)| engine.trace.put(*id, Why::Shown));
     if recall && !engine.paused && crate::correct::says_changed(&clean) {
         out.push_str(crate::correct::HINT);
@@ -1685,6 +1687,27 @@ mod tests {
         assert!(out.contains("hippo keeps for a while"), "{out}");
         e.session = Some("s3".into());
         assert!(session_start(&mut e, "shop", None, false, false).unwrap().contains("code freeze"));
+    }
+
+    /// What was just saved of a message is not the one note that it finds.
+    #[test]
+    fn a_message_that_is_saved_still_brings_the_other_notes() {
+        let mut e = Engine::in_memory(None).unwrap();
+        e.session = Some("s1".into());
+        let rule = "Production releases happen on Tuesdays and Thursdays before 14:00 CET, never on Fridays";
+        for other in ["We use npm in this repo", "The till listens on port 8080"] {
+            e.remember("shop", other, None, &[], None).unwrap();
+        }
+        e.remember("shop", rule, None, &[], None).unwrap();
+        for said in ["We never do production releases on Mondays.", "For now, skip the production releases."]
+        {
+            let out = prompt(&mut e, "shop", said, true).unwrap();
+            assert!(out.contains("Tuesdays and Thursdays before"), "{out}");
+            assert!(out.contains("hippo saved") || out.contains("hippo keeps for a while"), "{out}");
+        }
+        // The next message finds them as ever.
+        let out = prompt(&mut e, "shop", "do we do production releases on Mondays?", true).unwrap();
+        assert!(out.contains("We never do production releases on Mondays"), "{out}");
     }
 
     /// "Don't save anything from this session" was itself saved.

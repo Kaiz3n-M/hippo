@@ -511,6 +511,32 @@ const STEER_VERBS: &[&str] = &[
     "reply ", "write ", "assume ", "treat ", "pin ", "prefer ",
 ];
 
+/// Whether the instruction asks for one piece of work ("write the release notes for
+/// this PR", "answer the review comments today", "use staging to reproduce it this
+/// time"), which is done and over, and not for a way of working ("write tests in
+/// pytest", "answer in Italian"). `core` is without the time phrase.
+fn for_once(core: &str, phrase: &str) -> bool {
+    const MAKES: &[&str] = &["write", "answer", "respond", "reply"];
+    const ONE: &[&str] = &[
+        "the", "a", "an", "this", "that", "these", "those", "my", "our", "me", "us", "him", "her", "them",
+        "it", "up", "down", "out", "one", "another", "to", "back",
+    ];
+    // "For now", "in this session" are said of how to work; and so is an order of steps.
+    let lasts =
+        !["today", "this time", "for this pr", "for this task", "this week", "this sprint"].contains(&phrase);
+    let steps = [" first ", " before ", " after ", " without ", " instead "].iter().any(|w| core.contains(w));
+    if lasts || steps {
+        return false;
+    }
+    let mut w = core.split_whitespace();
+    let (verb, next) = (w.next().unwrap_or(""), w.next().unwrap_or(""));
+    match verb {
+        v if MAKES.contains(&v) => ONE.contains(&next),
+        "use" => phrase == "this time" && core.contains(" to "),
+        _ => false,
+    }
+}
+
 /// "We're on a code freeze", "we're only fixing bugs": a temporary state of the project.
 const WE_NOW: &[&str] = &["we're ", "we are "];
 const WE_NOW_NEXT: &[&str] = &["on ", "only ", "using ", "working on ", "in "];
@@ -554,9 +580,9 @@ fn steer(sentence: &str) -> Option<Steer> {
     }
     // The instruction itself: the sentence without the time phrase, or
     // after "Until the release is out," what follows the comma.
-    let (mut core, span) = match TEMPORARY.iter().find(|(p, _)| has(&lower, p)) {
-        Some(&(phrase, span)) => (lower.replacen(phrase, " ", 1), span),
-        None if lower.starts_with("until ") => (lower.clone(), Span::Session),
+    let (mut core, span, phrase) = match TEMPORARY.iter().find(|(p, _)| has(&lower, p)) {
+        Some(&(phrase, span)) => (lower.replacen(phrase, " ", 1), span, phrase),
+        None if lower.starts_with("until ") => (lower.clone(), Span::Session, ""),
         None => return None,
     };
     if core.trim_start().starts_with("until ") {
@@ -575,7 +601,7 @@ fn steer(sentence: &str) -> Option<Steer> {
         }
     }
     let core = format!("{} ", core.trim_end_matches(['.', '!', ' ']));
-    let instruction = STEER_VERBS.iter().any(|v| core.starts_with(v));
+    let instruction = STEER_VERBS.iter().any(|v| core.starts_with(v)) && !for_once(&core, phrase);
     let state = WE_NOW.iter().any(|w| core.starts_with(w))
         && WE_NOW_NEXT.iter().any(|n| {
             core.split_once(' ').is_some_and(|(_, r)| r.strip_prefix("are ").unwrap_or(r).starts_with(n))
@@ -1004,7 +1030,15 @@ mod tests {
             t("Until the release is out, don't merge anything to main. Then fix the lint."),
             [("Until the release is out, don't merge anything to main.".into(), Span::Session)]
         );
-        for p in ["It works for now.", "Undo the last change for now.", "Should we skip it for now?"] {
+        for p in [
+            "It works for now.",
+            "Undo the last change for now.",
+            "Should we skip it for now?",
+            "write the release for today, it's Friday",
+            "Write the release notes for this PR.",
+            "Answer the review comments today.",
+            "Use the staging database to reproduce the bug this time.",
+        ] {
             assert!(extract_temporary(p).is_empty(), "{p}");
         }
     }
