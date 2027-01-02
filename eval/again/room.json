@@ -1,0 +1,416 @@
+{
+"written": [
+{
+"text": "no, we use pnpm here",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't touch the generated files",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, tests go next to the source file, not in a tests folder",
+"saved": false,
+"asked": true
+},
+{
+"text": "actually we never squash, we rebase and merge",
+"saved": true,
+"asked": false
+},
+{
+"text": "stop adding comments that just repeat the code",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, dates are stored in UTC, convert only in the UI",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't use any, type it properly",
+"saved": false,
+"asked": false
+},
+{
+"text": "never run migrations against staging yourself",
+"saved": true,
+"asked": false
+},
+{
+"text": "no new dependencies without asking me first",
+"saved": false,
+"asked": false
+},
+{
+"text": "use the logger, not print",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, commit messages are in the imperative",
+"saved": false,
+"asked": true
+},
+{
+"text": "we don't mock the database in integration tests",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't push, I push myself",
+"saved": false,
+"asked": false
+},
+{
+"text": "the API returns snake_case, don't camelCase it",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, British spelling in the docs",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't reformat files you didn't change",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, money is in integer cents, never floats",
+"saved": false,
+"asked": true
+},
+{
+"text": "feature flags go through the flags service, not env vars",
+"saved": false,
+"asked": false
+},
+{
+"text": "actually the main branch is called trunk",
+"saved": true,
+"asked": false
+},
+{
+"text": "don't write a README for every folder",
+"saved": false,
+"asked": false
+},
+{
+"text": "no default exports",
+"saved": false,
+"asked": false
+},
+{
+"text": "run the linter before you say it's done",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, we're on Python 3.9, no match statements",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't catch bare Exception",
+"saved": false,
+"asked": false
+},
+{
+"text": "secrets come from the vault, not from .env",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, use tabs in the Makefile and two spaces elsewhere",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't delete failing tests to make CI pass",
+"saved": false,
+"asked": false
+},
+{
+"text": "use uv, not pip",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, error messages for users are in Italian",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't add retries around that client, it retries already",
+"saved": false,
+"asked": false
+},
+{
+"text": "keep functions small, split that up",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, the config lives in config/app.toml",
+"saved": true,
+"asked": false
+},
+{
+"text": "don't use the ORM for reporting queries, write SQL",
+"saved": false,
+"asked": false
+},
+{
+"text": "no emojis in the output",
+"saved": false,
+"asked": false
+},
+{
+"text": "actually we deploy with Fly, not Heroku",
+"saved": true,
+"asked": false
+},
+{
+"text": "answer shorter, I don't need a summary every time",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, IDs are UUIDv7, not autoincrement",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't edit the lockfile by hand",
+"saved": false,
+"asked": false
+},
+{
+"text": "every endpoint needs an auth check",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, use fetch, we removed axios",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't commit directly to the release branch",
+"saved": false,
+"asked": false
+},
+{
+"text": "write the test first, then the fix",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, sizes are in bytes, not KB",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't use sleep in tests",
+"saved": false,
+"asked": false
+},
+{
+"text": "the mobile app still calls v1, don't break it",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, translations go through the i18n files",
+"saved": false,
+"asked": true
+},
+{
+"text": "never log email addresses",
+"saved": true,
+"asked": false
+},
+{
+"text": "use the existing Button component, don't make a new one",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, the server listens on 8081 here",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't start the dev server, I have one running",
+"saved": false,
+"asked": false
+},
+{
+"text": "explain before you change anything big",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, changelog entries go under Unreleased",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't use lodash for that, plain JS is fine",
+"saved": false,
+"asked": false
+},
+{
+"text": "we pin GitHub actions to a commit sha",
+"saved": true,
+"asked": false
+},
+{
+"text": "no, queries must filter by tenant_id",
+"saved": false,
+"asked": true
+},
+{
+"text": "don't wrap lines in markdown at 80",
+"saved": false,
+"asked": false
+},
+{
+"text": "use pathlib instead of os.path",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, the CSV is semicolon separated",
+"saved": true,
+"asked": false
+},
+{
+"text": "don't amend commits that are already pushed",
+"saved": false,
+"asked": false
+},
+{
+"text": "check with me before deleting anything",
+"saved": false,
+"asked": false
+}
+],
+"conversations": [
+{
+"text": "dont rank them either, alphabetical. its not a leaderboard",
+"saved": false,
+"asked": false
+},
+{
+"text": "never retime on top of the old version, make a copy, client changes their mind constantly",
+"saved": true,
+"asked": false
+},
+{
+"text": "no map drawing on it, its unreadable that small. words only",
+"saved": false,
+"asked": false
+},
+{
+"text": "no redraws ever, once its done its done even if a team drops, the opponent gets a bye",
+"saved": false,
+"asked": false
+},
+{
+"text": "no refunds after the first 14 days. moving house, the sub goes to the new address if its in the district",
+"saved": false,
+"asked": false
+},
+{
+"text": "no scorers shown for under 12s and below, or scores even. its meant to be development",
+"saved": false,
+"asked": false
+},
+{
+"text": "no status by then = assume ON. closing by default caused more grief",
+"saved": false,
+"asked": false
+},
+{
+"text": "no transfers at all after 28 feb",
+"saved": false,
+"asked": false
+},
+{
+"text": "no, inventing a day is how we got bad headstone replicas last time. store the text, sort by the year, show it as written",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. a left-out strike is written to the founder's log with the motor's temperature.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. a tune over 90 seconds is refused at upload.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. after the second retry only that bell is locked, the others go on.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. between 22:00 and 07:00 the start button is hidden for everybody.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. missed strikes are not made up for after a power cut.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. never more than four hammers draw current at once.",
+"saved": true,
+"asked": false
+},
+{
+"text": "no, not like that. on Sundays the practice keyboard stays mute until 11:00, even for the city carillonneur.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. staff see a fault with the name of the bell in the town's dialect.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. the frost rule goes by the mean of the last hour, not by one reading.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. the log goes out on the 3rd of the month, because the founder's office is closed on the 1st.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. the old program stays in the second slot for 30 days.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, not like that. the tune that lost is played on the next day at 18:00.",
+"saved": false,
+"asked": true
+},
+{
+"text": "no, only once the other person accepts",
+"saved": false,
+"asked": true
+}
+]
+}

@@ -1,0 +1,112 @@
+{
+ "table": [
+  {
+   "scorer": "potion",
+   "filter": true,
+   "threshold": 0.84,
+   "found": 1,
+   "same": 30,
+   "other": 0,
+   "oneoff": 0,
+   "reversed": 0,
+   "ordinary": 1,
+   "of": 399
+  },
+  {
+   "scorer": "rerank",
+   "filter": true,
+   "threshold": 4.11,
+   "found": 2,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 1,
+   "of": 399
+  },
+  {
+   "scorer": "fused",
+   "filter": true,
+   "threshold": 9.269,
+   "found": 2,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 1,
+   "of": 399
+  },
+  {
+   "scorer": "gte",
+   "filter": true,
+   "threshold": 0.9275044759256361,
+   "found": 2,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 1,
+   "of": 399
+  },
+  {
+   "scorer": "potion",
+   "filter": false,
+   "threshold": 0.93,
+   "found": 0,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 0,
+   "of": 399
+  },
+  {
+   "scorer": "rerank",
+   "filter": false,
+   "threshold": 6.91,
+   "found": 0,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 0,
+   "of": 399
+  },
+  {
+   "scorer": "fused",
+   "filter": false,
+   "threshold": 13.473,
+   "found": 1,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 0,
+   "of": 399
+  },
+  {
+   "scorer": "gte",
+   "filter": false,
+   "threshold": 0.9455831365052709,
+   "found": 0,
+   "same": 30,
+   "other": 0,
+   "oneoff": 1,
+   "reversed": 0,
+   "ordinary": 0,
+   "of": 399
+  }
+ ],
+ "choice": {
+  "scorer": "rerank",
+  "filter": true,
+  "threshold": 4.11,
+  "found": 2,
+  "same": 30,
+  "other": 0,
+  "oneoff": 1,
+  "reversed": 0,
+  "ordinary": 1,
+  "of": 399
+ }
+}
